@@ -291,7 +291,9 @@ ok('the page asks its own host only, with the session cookie and no other origin
   must(cloudRoutes.length === 6 && cloudRoutes.every((r) => r.startsWith('/kybernos-cloud/')), 'share routes: ' + cloudRoutes.join(' | '))
   must(cloudRoutes.filter((r) => r.startsWith('/kybernos-cloud/shares/comments')).length === 2 && cloudRoutes.includes('/kybernos-cloud/members'), 'the read-only routes')
   must(/const BASE = '\/kybernos-maquettes'/.test(source), 'BASE')
-  for (const bad of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'eval(', 'localStorage', 'sessionStorage', 'document.cookie']) must(!source.includes(bad), bad)
+  // One preference of this device is kept in the app's storage: « Original colours » (the pages of the preview follow dark mode otherwise). Nothing else.
+  const kept = source.replace('window.localStorage.getItem(ORIGINAL_KEY)', '').replace('window.localStorage.setItem(ORIGINAL_KEY,', '')
+  for (const bad of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'eval(', 'localStorage', 'sessionStorage', 'document.cookie']) must(!kept.includes(bad), bad)
   must(/credentials: 'same-origin'/.test(source), 'credentials')
 })
 ok('the bar and the page renderer are offered to other views (Office\'s tab, Creations\' full view), the page by its path', () => {

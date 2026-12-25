@@ -4,7 +4,7 @@
  *   - the project-data route adds the saved goals of the project's sessions to the live ones, once per session, from a cache keyed by the log's size.
  *  Usage: node packages/kybernos-plugin/test-project-goals.mjs   (exit 0 = all pass) */
 import assert from 'node:assert/strict'
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -85,7 +85,7 @@ ok('active first, then blocked, paused, complete; the latest change first')
   for (const hook of ['project-goal-row', 'project-goal-phase', 'project-goal-blocked', 'openSession(g.sessionId)']) assert.ok(tab.includes(hook), hook)
   assert.ok(tab.includes("word: kbe('Blocked'") && tab.includes("word: kbe('Done'") && tab.includes("word: kbe('Paused'") && tab.includes("word: kbe('Active'"))
   ok('a goal row says its phase, why it is blocked, which chat it is in, and opens that chat')
-  assert.ok(client.includes("React.useEffect(() => { if (tab === kbt('kbui.objectifs')) kbProjRefresh(projSidKey, projSids) }, [tab, projSidKey])"))
+  assert.ok(client.includes("React.useEffect(() => { if (tab === kbt('kbui.objectifs')) kbProjRefresh(projSidKey, projAsk) }, [tab, projSidKey])"))
   assert.ok(/const kbProjRefresh = \(key, sids\) => \{[^]*kbProjCache\[key\] = res; kbBumpProj\(\)/.test(client))
   ok('opening the Goals tab asks the host again, keeping the old answer on screen until the new one lands')
 }
@@ -190,6 +190,19 @@ try {
   assert.equal(opened.filter((x) => x === 'session-late').length, 1)
   assert.equal(r.goals.find((x) => x.sessionId === 'session-late').objective, 'Late, now done')
   ok('a log that did not grow is not read again; one that grew is')
+
+  // A workspace of 200 chats, the goal in the 150th, its log far too big to be read: the engine's projection cache says it.
+  const cacheDir = join(process.env.DSH_HOME, 'storages', 'session_projcache', 'sessions')
+  mkdirSync(cacheDir, { recursive: true })
+  const row = (current, subagent) => JSON.stringify({ version: 7, record: { identity: {}, rows: { goal: { ver: 6, seq: 1, val: { current, seenGoalIds: [], failure: null } }, subagent: { val: subagent || {} } } } })
+  const many = Array.from({ length: 200 }, (_, i) => 'session-many-' + i)
+  many.forEach((id, i) => { sizes[id] = 64 * 1024 * 1024; writeFileSync(join(cacheDir, id + '.json'), row(i === 150 ? { goal: snap({ objective: 'Far down the list' }), roundsStarted: 2, createdAt: 1, updatedAt: 9 } : null)) })
+  writeFileSync(join(cacheDir, 'session-many-7.json'), row({ goal: snap({ objective: 'Inherited' }), roundsStarted: 0, createdAt: 1, updatedAt: 9 }, { identity: { mode: 'continuable' } }))
+  opened.length = 0
+  r = await post(many)
+  assert.deepEqual(r.goals.map((g) => [g.sessionId, g.objective, g.roundsStarted, g.updatedAt]), [['session-many-150', 'Far down the list', 2, 9]])
+  assert.equal(opened.length, 0, 'no log is opened for it')
+  ok('every chat of a large workspace is asked for its goal, a sub-agent excepted')
 } finally {
   for (const d of disposers) { try { d() } catch (e) { /* best effort */ } }
   for (const k of Object.keys(saved)) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] }

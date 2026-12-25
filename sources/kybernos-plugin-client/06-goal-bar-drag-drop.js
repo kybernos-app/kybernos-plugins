@@ -248,7 +248,7 @@ const kbGoalCard = () => {
 const KB_PINS_ATTR = 'data-kb-pins-section'
 const KB_PINS_MIRROR = 'dsh.kyber.pins.v1'
 const KB_PINS_UI = 'dsh.kyber.pins.v1.ui'
-const kbPinsState = { loaded: false, host: false, workspaces: [], sessions: [] }
+const kbPinsState = { loaded: false, host: false, workspaces: [], sessions: [], auto: false }
 let kbPinsUiWorkspace = null
 let kbPinsCtx = null
 /** Le service uiWorkspace peut arriver APRÈS notre boot (constaté 30/09 : lu
@@ -299,6 +299,7 @@ const kbPinsFetch = async () => {
       kbPinsState.host = true
       kbPinsState.workspaces = kbPinsIds(p.workspaces)
       kbPinsState.sessions = kbPinsIds(p.sessions)
+      kbPinsState.auto = p.auto === true
       kbPinsMirrorWrite()
     }
   } catch (e) { /* hôte muet : miroir */ }
@@ -321,6 +322,7 @@ const kbPinsPost = (body) => fetch('/kybernos/pins', {
   if (p !== null) {
     kbPinsState.workspaces = kbPinsIds(p.workspaces)
     kbPinsState.sessions = kbPinsIds(p.sessions)
+    kbPinsState.auto = p.auto === true
     kbPinsMirrorWrite()
     kbPinsEmit()
   }
@@ -338,6 +340,9 @@ const kbPinsToggle = (kind, id, pinned) => {
   kbPinsEmit()
   return kbPinsPost({ kind, id, pinned })
 }
+
+/** « Pin the chats I write in »: the host pins them (it hears every message); returns the promise of the write. */
+const kbPinsSetAuto = (on) => { kbPinsState.auto = on === true; return kbPinsPost({ kind: 'auto', on: on === true }) }
 
 /** Reorders the session pins (`order` = the complete desired list). */
 const kbPinsReorder = (order) => {

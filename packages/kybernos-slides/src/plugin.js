@@ -1178,7 +1178,7 @@
             w.document.head.appendChild(el)
             G.style = el
           }
-          el.textContent = Array.from(G.hidden).map((k) => 'div:has(> [data-sidebar-right-guide-entry="' + k + '"]){display:none!important}').join('\n')
+          el.textContent = Array.from(G.hidden).map((k) => '[data-sidebar-right-guide]>div:has([data-sidebar-right-guide-entry="' + k + '"]){display:none!important}').join('\n')
         }
         const refresh = async () => {
           if (G.busy) return

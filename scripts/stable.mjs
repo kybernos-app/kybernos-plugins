@@ -22,7 +22,7 @@ import { spawnSync } from 'node:child_process'
 import { accessSync, chmodSync, constants, cpSync, existsSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cookieDeSession } from './cdp-lib.mjs'
 import { CORE_ROUTES, mustAnswer, applyRelink, expired, installerReasons, notActivated, planRelink, pointAt, restoreProfile, saveProfile, versionRoots } from './stable-lib.mjs'
 
@@ -249,6 +249,19 @@ const stage = () => {
   say('Validated ' + sha + '. The running app was not changed.')
 }
 
+/** Builds the Office editors again when the installed ones come from older sources. Never blocks a version: the old editors stay in place until the new ones are complete. */
+const freshEditors = async (dir) => {
+  const installed = readJson(join(dshHome, 'kybernos', 'kybernos-office', 'editors', 'manifest.json'), null)
+  if (installed === null) return // never installed here: that is the person's choice
+  const script = join(dir, 'packages', 'kybernos-office', 'build-editors.mjs')
+  try {
+    if (installed.version === (await import(pathToFileURL(script).href)).sourcesVersion()) return
+    say('Office editors : built again, the installed ones are older')
+    const r = run('node', [script, '--home', dshHome], { stdio: 'inherit' })
+    if (r.status !== 0) say('⚠ the editors could not be built: the previous ones stay')
+  } catch (e) { say('⚠ the editors could not be checked: ' + (e?.message ?? e)) }
+}
+
 const promote = async () => {
   const tree = sourceTree()
   const sha = git(tree, 'rev-parse', '--short=12', (words[1] || 'dev') + '^{commit}')
@@ -301,6 +314,8 @@ const promote = async () => {
     const r = run('node', [join(current, 'scripts', 'dsh-lifecycle.mjs'), 'upgrade', '--source', current], { stdio: 'inherit', env: { ...process.env, DSH_HOME: dshHome } })
     if (r.status !== 0) await undo('the installer refused this version')
   }
+  // The Office editors are built files beside the data, not part of a version: old ones keep an old look (a white page in dark mode, 2026-12-25).
+  await freshEditors(dir)
   const started = await restart()
   if (started.done && !started.ok) await undo(started.why)
 

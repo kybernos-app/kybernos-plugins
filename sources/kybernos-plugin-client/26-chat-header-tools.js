@@ -373,12 +373,11 @@
       const prive = auto !== null && auto.prive !== null && typeof auto.prive === 'object' && auto.prive.held > 0 ? auto.prive : null
       // Context stays with metrics. The plan has its own draggable section.
       const kbUM = typeof window.__KB_USAGE_METRICS__ === 'function' ? window.__KB_USAGE_METRICS__ : null
-      return h('div', { ref: root, className: 'kbcm-sec', 'data-kb': 'chat-metrics' },
-        totalTok === 0 && !modelName && !speed
-          ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
-          : h('dl', { className: 'kbcm-grid' },
+      const short = autoName !== '' ? autoName : modelName.split('/').pop()
+      const grid = () => h('dl', { className: 'kbcm-grid' },
             autoName !== '' ? whyRow('m', kbt('kbui.chat.metrics.model'), kbe('Auto · {m} · why', 'Auto · {m} · pourquoi').replace('{m}', autoName), {})
               : (modelName ? (door !== null && tours.length > 0 ? whyRow('m', kbt('kbui.chat.metrics.model'), modelName, {}) : row('m', kbt('kbui.chat.metrics.model'), modelName)) : null),
+            provider !== '' ? row('p0', kbe('Provider', 'Fournisseur'), kbProviderName(provider)) : null,
             effWords !== null ? row('e', kbe('Thinking', 'Réflexion'), kbe(effWords[0], effWords[1])) : null,
             totalTok > 0 ? row('t', kbt('kbui.chat.metrics.tokens'), fmtTok(inTok) + ' in · ' + fmtTok(outTok) + ' out') : null,
             cachePct !== null ? (door !== null
@@ -386,7 +385,12 @@
               : row('c', kbt('kbui.chat.metrics.cache'), cachePct + '%')) : null,
             masked > 0 ? whyRow('h', kbe('Private data', 'Données privées'), (masked > 1 ? kbe('{n} hidden', '{n} masquées') : kbe('1 hidden', '1 masquée')).replace('{n}', String(masked)), { focus: 'masked' }) : unread > 0 ? whyRow('h', kbe('Private data', 'Données privées'), kbe('not checked', 'non vérifiées'), { focus: 'masked' }) : null,
             prive !== null && door !== null ? whyRow('p', kbe('Private data', 'Données privées'), kbe('{n} blocked · #privacy', '{n} bloqué(s) · #privacy').replace('{n}', String(prive.held)), { focus: 'private' }) : null,
-            speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null),
+            speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null)
+      // One line: the model, and the context of the chat beside it. Everything else is in the card of the model.
+      return h('div', { ref: root, className: 'kbcm-sec kbcm-line', 'data-kb': 'chat-metrics' },
+        totalTok === 0 && !modelName && !speed
+          ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
+          : h(KbHoverCard, { className: 'kbcm-sum', dataKb: 'chat-metrics-more', label: kbt('kbui.chat.metrics') + (short !== '' ? ': ' + short : ''), card: grid }, Icon('chart', 14), h('span', null, short !== '' ? short : fmtTok(totalTok))),
         kbUM !== null ? h(kbUM, props) : null)
     }
     ctx.effect(() => slots.inject('conversation.session.panel.section', () => slots.register(
@@ -507,7 +511,7 @@
             role: g.rest !== '' ? g.rest : (typeof e.name === 'string' && e.name !== '' ? e.name : e.id),
             statusKey, status: word(statusKey), model, provider,
             mode: typeof e.mode === 'string' && e.mode !== '' ? e.mode : 'continuable',
-            elapsedMs,
+            elapsedMs, endedAt: timing !== null ? kbEquipeTimeOf(timing.lastTurnEndedAt) : NaN,
             children: [], total: 1, done: statusKey === 'done' ? 1 : 0, running: statusKey === 'running' ? 1 : 0,
             interrupted: statusKey === 'interrupted' ? 1 : 0, error: statusKey === 'error' ? 1 : 0,
           }
@@ -530,7 +534,7 @@
         for (const team of teams.values()) {
           for (const a of team.agents) {
             team.total += a.total; team.done += a.done; team.running += a.running; team.interrupted += a.interrupted; team.error += a.error
-            if (team.model === '' && a.model !== '') team.model = a.model
+            if (team.model === '' && a.model !== '') { team.model = a.model; team.provider = a.provider }
           }
         }
         return items
@@ -541,7 +545,7 @@
       tally(items)
       return { items, total: visited.size - 1, running, done, interrupted, error }
     }
-    /** Standalone subagents of the panel (labeled teams excluded): running, completed (done only), interrupted orphans and inactive (error/idle/external/partial unlabelled teams). */
+    /** Standalone subagents of the panel (labeled teams excluded): running, completed (done only), interrupted orphans, failed (error) and inactive (idle/external/partial unlabelled teams). */
     const kbEquipeSubGroups = (items) => {
       const subs = items.filter((n) => !(n.kind === 'team' && n.labelled === true))
       const runSubs = subs.filter((n) => n.running > 0)
@@ -552,8 +556,12 @@
       const collectOrphans = (nodes) => { for (const n of nodes) { if (n.kind === 'team') collectOrphans(n.agents); else { if (n.statusKey === 'interrupted') orphans.push(n); collectOrphans(n.children) } } }
       collectOrphans(items)
       const orphanIds = orphans.map((n) => n.id)
-      const inactiveSubs = subs.filter((n) => n.running === 0 && doneSubs.indexOf(n) < 0 && !(n.kind !== 'team' && n.statusKey === 'interrupted'))
-      return { runSubs, doneSubs, doneCount, orphans, orphanIds, inactiveSubs }
+      const rest = subs.filter((n) => n.running === 0 && doneSubs.indexOf(n) < 0 && !(n.kind !== 'team' && n.statusKey === 'interrupted'))
+      const failed = (n) => (n.kind === 'team' ? n.error > 0 : n.statusKey === 'error')
+      const errorSubs = rest.filter(failed)
+      const errorCount = errorSubs.reduce((s, n) => s + n.error, 0)
+      const inactiveSubs = rest.filter((n) => !failed(n))
+      return { runSubs, doneSubs, doneCount, orphans, orphanIds, errorSubs, errorCount, inactiveSubs }
     }
     // Only explicit team labels are evidence of participation. Keep nested teams in their
     // actual parent branch, without also listing them among unused definitions.
@@ -600,6 +608,8 @@
       const [, setTick] = React.useState(0)
       const [collapsed, setCollapsed] = React.useState(() => new Set())
       const [co, setCo] = React.useState(true)
+      const [eo, setEo] = React.useState(false)
+      kbUsePlans()
       const [ot, setOt] = React.useState(() => new Set())
       const [listViews, setListViews] = React.useState(() => new Set())
       const [relaunch, setRelaunch] = React.useState(() => ({}))
@@ -666,10 +676,10 @@
       // Native section labels are strings. Decorate the existing fold control without replacing it.
       React.useEffect(() => {
         const heading = panelRef.current?.closest('[data-session-panel-section]')?.querySelector('[data-section-collapse]')
-        if (!heading || !total) return
+        if (!heading || !running) return
         const count = document.createElement('span')
         count.className = 'eq-count'
-        count.textContent = running + ' / ' + total
+        count.textContent = String(running)
         count.title = count.ariaLabel = running + ' ' + kbe('running out of ', 'en cours sur ') + total
         heading.append(count)
         return () => count.remove()
@@ -732,15 +742,16 @@
         if (lo === (String(displayMain || '') + '-' + String(displaySub || '')).toLowerCase()) return ''
         return cand.length > 140 ? cand.slice(0, 139) + '…' : cand
       }
-      const ini = (r) => { const q = String(r).split(/[-_\s]+/).filter(Boolean); return (q.length > 1 ? q[0][0] + q[1][0] : String(r).slice(0, 2)).toUpperCase() }
-      const teamTone = (k) => /(recette|test|qa|audit|correct|verif)/i.test(k) ? 'rc' : /(dev|code|impl|build)/i.test(k) ? 'dev' : /(maquette|design|mock|atelier)/i.test(k) ? 'mq' : 'gen'
-      const teamSvg = (tone) => {
-        const p = { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.1, strokeLinecap: 'round', strokeLinejoin: 'round' }
+      const teamTone = (k) => /(recette|test|qa|audit|correct|v[eé]rif|contr[oô]l|valid|review|check)/i.test(k) ? 'rc' : /(dev|code|impl|build)/i.test(k) ? 'dev' : /(maquette|design|mock|atelier)/i.test(k) ? 'mq' : 'gen'
+      const teamSvg = (tone, size = 14, plain = 'users') => {
+        const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.1, strokeLinecap: 'round', strokeLinejoin: 'round' }
         if (tone === 'rc') return h('svg', p, h('path', { d: 'M21 12a9 9 0 1 1-2.64-6.36' }), h('path', { d: 'M21 3v6h-6' }), h('path', { d: 'm9 12.5 2 2 4-4.5' }))
         if (tone === 'dev') return h('svg', p, h('path', { d: 'm7 8-4 4 4 4' }), h('path', { d: 'm17 8 4 4-4 4' }), h('path', { d: 'm14 4-4 16' }))
         if (tone === 'mq') return h('svg', p, h('rect', { x: 3, y: 3, width: 18, height: 18, rx: 3 }), h('path', { d: 'M3 9h18' }), h('path', { d: 'M9 21V9' }))
-        return Icon('users', 14)
+        return Icon(plain, size)
       }
+      /** The icon of an agent: what its name says it does, else a plain agent. */
+      const agentIcon = (name, size = 12) => teamSvg(teamTone(name), size, 'bot')
       const tag = (txt, tone) => h('span', { className: 'eq-tag', 'data-tone': tone || 'neutral' }, txt)
       const chronoPill = (ms, live = true) => {
         const title = live ? w('Running, elapsed time', 'En cours, temps écoulé') : w('Completed, working time', 'Terminé, temps de travail')
@@ -753,9 +764,9 @@
         const logo = [/deepseek/i, /claude|anthropic/i, /gemini|google/i, /gpt|openai|codex/i, /kimi|moonshot/i].findIndex(re => re.test(model + ' ' + (node.provider || '')))
         const id = ['deepseek', 'anthropic', 'google', 'openai', 'moonshotai'][logo]
         const short = model.match(/astra|neon|opus|sonnet|haiku|deepseek|kimi/i)?.[0]
-        return h('span', { className: 'eq-model', title: [node.provider, node.model].filter(Boolean).join(' · ') },
+        return h('span', { className: 'eq-model', title: [kbProviderName(node.provider), node.model].filter(Boolean).join(' · ') },
           id ? h('span', { className: 'eq-brand', 'aria-hidden': true, style: { mask: 'url(/kybernos-models/logo?id=' + id + ') center / contain no-repeat' } }) : null,
-          h('span', null, compact && short ? short : model.replace(/^deepseek-v([\d.]+)-flash$/i, 'DS $1 Flash')))
+          h('span', null, compact && short ? short : model.replace(/^deepseek-v([\d.]+)-flash$/i, 'DS $1 Flash') + (node.provider ? ' · ' + kbProviderName(node.provider) : '')))
       }
       const fold = (k, op, label, onTog) => h('button', { type: 'button', className: 'eq-fb', 'aria-expanded': op, 'aria-label': label, onClick: () => onTog(k) }, Icon(op ? 'chevronDown' : 'chevronRight', 12))
       const bl = () => h('span', { className: 'eq-fl', 'aria-hidden': 'true' })
@@ -770,12 +781,13 @@
         // « why › » (lot 6): its model and who picked it, in the « Why this model » pane. Beside the label, never inside its button.
         const door = node && typeof node.id === 'string' && node.mode !== 'external' ? kbWhyDoor() : null
         if (door === null) return label
-        return h(React.Fragment, null, label, h('button', { type: 'button', className: 'eq-why', 'data-kb': 'session-panel-why', 'aria-label': w('Why this model: ', 'Pourquoi ce modèle : ') + main, onClick: (e) => { e.stopPropagation(); door.open({ sessionId: node.id, label: main + (node.model ? ' · ' + node.model.split('/').pop() : '') }) } }, w('why ›', 'pourquoi ›')))
+        return h(React.Fragment, null, label, h('button', { type: 'button', className: 'eq-why', 'data-kb': 'session-panel-why', 'aria-label': w('Why this model: ', 'Pourquoi ce modèle : ') + main, onClick: (e) => { e.stopPropagation(); door.open({ sessionId: node.id, label: main + (node.model ? ' · ' + node.model.split('/').pop() : '') }) } }, h('span', null, w('why ›', 'pourquoi ›')), Icon('circleHelp', 14)))
       }
       const row = (k, f, s, l, r, extraCls) => h('div', { key: k, className: 'eq-rw' + (extraCls ? ' ' + extraCls : '') }, f, s, l, r)
       const rr = (ms) => h('span', { className: 'eq-rt' }, chronoPill(ms, true))
       const rt = (ch) => h('span', { className: 'eq-rt' }, ch)
       const toneOf = (k) => k === 'done' ? 'success' : k === 'interrupted' ? 'warn' : k === 'error' ? 'danger' : k === 'external' ? 'outline' : null
+      const stateTag = (node) => node.statusKey === 'error' ? h(KbErrorTag, { id: node.id, at: node.endedAt }) : tag(node.status, toneOf(node.statusKey))
       const doRelaunch = (node) => {
         if (relaunch[node.id] === 'sending') return
         setRelaunch((r) => ({ ...r, [node.id]: 'sending' }))
@@ -800,9 +812,9 @@
       }
       const drawAgent = (node, mode) => {
         const k = 'agent:' + node.id; const flat = mode === 'flat'; const has = flat !== true && node.children.length > 0; const op = !collapsed.has(k)
-        const right = node.statusKey === 'running' ? rr(node.elapsedMs) : h('span', { className: 'eq-rt' }, flat ? null : node.statusKey === 'done' ? chronoPill(node.elapsedMs, false) : tag(node.status, toneOf(node.statusKey)), relaunchBtn(node))
+        const right = node.statusKey === 'running' ? rr(node.elapsedMs) : h('span', { className: 'eq-rt' }, flat ? null : node.statusKey === 'done' ? chronoPill(node.elapsedMs, false) : stateTag(node), relaunchBtn(node))
         const displayName = (isFillerSub(node.role) && metaById[node.id]?.name ? metaById[node.id].name : node.role).replace(/\s+\(kybernos-(?:plugins|server|website)\)$/, '')
-        const out = [row(flat ? 'orphan:' + node.id : node.id, has ? fold(k, op, displayName, tg) : (mode === 'comp' ? null : bl()), h('span', { className: 'eq-av', 'aria-hidden': 'true' }, ini(displayName)), lab(displayName, null, node.statusKey !== 'external' ? () => openAgent(node) : null, node), right, mode === 'comp' ? 'eq-comp-row' : '')]
+        const out = [row(flat ? 'orphan:' + node.id : node.id, has ? fold(k, op, displayName, tg) : (mode === 'comp' ? null : bl()), h('span', { className: 'eq-av', 'aria-hidden': 'true' }, agentIcon(displayName)), lab(displayName, null, node.statusKey !== 'external' ? () => openAgent(node) : null, node), right, mode === 'comp' ? 'eq-comp-row' : '')]
         if (has && op) out.push(h('div', { key: k + ':k', className: 'eq-kd' }, drawLevel(node.children, 'dot')))
         return out
       }
@@ -818,7 +830,7 @@
         const hasBody = subItems.length > 0 || act !== ''
         const op = !collapsed.has(k)
         const ms = elOf(node)
-        const head = row(k + ':h', hasBody ? fold(k, op, mainName, tg) : bl(), h('span', { className: 'eq-tl' }, ini(mainName)), lab(mainName, subName, sg && sg.statusKey !== 'external' ? () => openAgent(sg) : null, sg || node), rr(ms))
+        const head = row(k + ':h', hasBody ? fold(k, op, mainName, tg) : bl(), h('span', { className: 'eq-tl', 'data-tone': teamTone(mainName), 'aria-hidden': 'true' }, agentIcon(mainName, 14)), lab(mainName, subName, sg && sg.statusKey !== 'external' ? () => openAgent(sg) : null, sg || node), rr(ms))
         const bodyParts = []
         if (act !== '') bodyParts.push(h('p', { key: k + ':a', className: 'eq-act' }, act))
         if (subItems.length > 0) bodyParts.push(h('div', { key: k + ':b', className: 'eq-kd' }, drawLevel(subItems, 'dot')))
@@ -828,12 +840,12 @@
         const sg = node.agents.length === 1 && node.agents[0].children.length === 0 ? node.agents[0] : null
         if (sg !== null) {
           const sub = cleanSub(node.kyber, sg.role)
-          return [row(node.key, null, dot(sg), lab(node.kyber, sub, sg.statusKey !== 'external' ? () => openAgent(sg) : null, sg), rt(sg.statusKey === 'done' ? chronoPill(sg.elapsedMs, false) : tag(sg.status, toneOf(sg.statusKey))), 'eq-comp-row')]
+          return [row(node.key, null, dot(sg), lab(node.kyber, sub, sg.statusKey !== 'external' ? () => openAgent(sg) : null, sg), rt(sg.statusKey === 'done' ? chronoPill(sg.elapsedMs, false) : stateTag(sg)), 'eq-comp-row')]
         }
         const op = ot.has('done:' + node.key)
         const ad = node.done === node.total && node.total > 0
         const right = h('span', { className: 'eq-rt' }, tag(node.done + '/' + node.total, ad ? 'success' : null), ad ? chronoPill(elOf(node), false) : null, fold('done:' + node.key, op, node.kyber, tt))
-        const out = [row(node.key, null, h('span', { className: 'eq-av' }, ini(node.kyber)), lab(node.kyber, null, () => tt('done:' + node.key), node), right, 'eq-comp-row')]
+        const out = [row(node.key, null, h('span', { className: 'eq-av', 'aria-hidden': 'true' }, teamSvg(teamTone(node.kyber), 12)), lab(node.kyber, null, () => tt('done:' + node.key), node), right, 'eq-comp-row')]
         if (op) out.push(h('div', { key: node.key + ':k', className: 'eq-kd eq-kd-comp' }, drawLevel(node.agents, 'dot')))
         return out
       }
@@ -897,7 +909,7 @@
         for (const lt of teams) cards.push(drawTeamCard({ key: lt.key, id: lt.kyber, name: lt.kyber, running: lt.running, interrupted: lt.interrupted, elapsedMs: elOf(lt), live: lt }))
         return h('div', { ref: panelRef, className: 'kbcm-sec', 'data-kb': 'session-teams' }, h('div', { className: 'eq-root' }, cards))
       }
-      const { runSubs, doneSubs, orphans, inactiveSubs } = subGroups
+      const { runSubs, doneSubs, orphans, errorSubs, inactiveSubs } = subGroups
       const parts = []
       for (const n of runSubs) parts.push(...drawPin(n))
       if (orphans.length) {
@@ -907,6 +919,10 @@
       if (inactiveSubs.length) {
         parts.push(h('div', { key: 'ol', className: 'eq-sl', 'data-kb': 'subagents-inactive' }, w('Inactive', 'Inactifs')))
         for (const n of inactiveSubs) parts.push(...(n.kind === 'team' ? drawDoneGroup(n) : drawAgent(n, 'comp')))
+      }
+      if (errorSubs.length) {
+        parts.push(h('button', { key: 'et', type: 'button', className: 'eq-ct', 'data-kb': 'subagents-errors', 'aria-expanded': eo, onClick: () => setEo(!eo) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(eo ? 'chevronDown' : 'chevronRight', 12)), h('span', { key: 'l' }, w('Errors', 'Erreurs')), h('span', { key: 'c', className: 'eq-mu' }, String(subGroups.errorCount))))
+        if (eo) parts.push(h('div', { key: 'el', className: 'eq-comp-list' }, errorSubs.flatMap((n) => (n.kind === 'team' ? drawDoneGroup(n) : drawAgent(n, 'comp')))))
       }
       if (doneSubs.length) {
         parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 12)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, String(subGroups.doneCount || doneSubs.length))))
@@ -984,6 +1000,18 @@
 .kbcm-chev{color:var(--dsw-alias-label-secondary)}
 .eq-why{flex:none;border:0;background:none;padding:2px 4px;margin:0;font:inherit;font-size:11.5px;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap;border-radius:6px}
 .eq-why:hover,.eq-why:focus-visible{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-fill-l2,rgba(127,127,127,.12))}
+.kbcm-line{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.kbcm-line>.kbcm-sum{display:inline-flex;align-items:center;gap:6px;flex:1 1 90px;min-width:0;min-height:28px;padding:2px 6px;border:0;border-radius:8px;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:550;text-align:start;cursor:pointer}
+.kbcm-sum:hover,.kbcm-sum[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover)}
+.kbcm-sum>svg{flex:none;color:var(--dsw-alias-label-secondary)}
+.kbcm-sum>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbcm-line>[data-kb="usage-metrics"]{flex:0 1 auto;margin-inline-start:auto}
+.kbcm-line>[data-kb="usage-metrics"]:has([aria-expanded="true"]){flex:1 0 100%}
+.kbcm-line>[data-kb="usage-metrics"]:not(:has([aria-expanded="true"])) dt{display:none}
+.kbhov .kbcm-grid{min-width:210px}
+.eq-why>svg{display:none}
+@media(hover:hover){.eq-rw{position:relative}.eq-why{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);z-index:1;opacity:0;pointer-events:none;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base));padding:4px 8px}.eq-rw:hover>.eq-why,.eq-why:focus-visible{opacity:1;pointer-events:auto}.eq-rw:has(>.eq-rt [data-kb]):hover>.eq-why{inset-inline-end:auto;position:static;transform:none}}
+@media(hover:none){.eq-why{display:inline-grid;place-items:center;width:28px;padding:0}.eq-why>span{display:none}.eq-why>svg{display:block}}
 @media(pointer:coarse){.kbcm-why,.eq-why{min-height:32px}}
 [data-session-panel] > [data-session-panel-section] > div:has(>h2 [data-section-collapse]){min-height:32px;gap:5px;--section-fold-opacity:1}
 [data-session-panel] [data-section-collapse]>span{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:600}
@@ -1047,12 +1075,13 @@
     }
     // <chat-fold-native:begin> the rows (pure: test-chat-fold.mjs plays this block on its own)
     const KB_FOLD_ICON_PREFIX = 'kybernos.chat-fold.'
-    /** Pin, Rename and, on a wide screen only (folding is a wide-screen rule), Show chat tools. No mounted header: no row. */
+    /** Pin, Rename, Copy chat ID and, on a wide screen only (folding is a wide-screen rule), Show chat tools. No mounted header: no row. */
     const kbFoldNativeRows = (a, wide, t) => {
       if (a === undefined || a === null) return []
       const row = (id, label, run) => ({ id, label, icon: { key: KB_FOLD_ICON_PREFIX + id }, run: () => { run() } })
       const out = [row('pin', t(a.pinned() === true ? 'kbfold.unpin' : 'kbfold.pin'), a.pin), row('rename', t('kbfold.rename'), a.rename)]
       if (typeof a.archive === 'function') out.push(row('archive', t('kbfold.archive'), a.archive))
+      if (typeof a.copyId === 'function') out.push(row('copy-id', t('kbfold.copyid'), a.copyId))
       if (wide === true) out.push(row('toggle', t(a.open() === true ? 'kbfold.hide' : 'kbfold.show'), a.toggle))
       return out
     }
@@ -1060,10 +1089,21 @@
     const kbFoldPinIcon = (size) => h('svg', { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
       KB_PINS_GLYPHS.pin.stroke.map((d, i) => h('path', { key: 's' + i, d, stroke: 'currentColor', strokeWidth: 1, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' })),
       KB_PINS_GLYPHS.pin.fill.map((d, i) => h('path', { key: 'f' + i, d, fill: 'currentColor' })))
+    // Some engines list « Copy Session ID » far down the same menu: that row goes while ours, among the first rows, is there (one door, not two).
+    const KbCopyIdIcon = () => {
+      const ref = React.useRef(null)
+      React.useLayoutEffect(() => {
+        const menu = ref.current !== null ? ref.current.closest('[role="menu"]') : null
+        if (menu === null) return
+        for (const row of menu.querySelectorAll('[role="menuitem"]')) if (/^(Copy Session ID|Copier l.(ID|identifiant) de (la )?session)$/i.test(row.textContent.trim())) row.style.display = 'none'
+      }, [])
+      return h('span', { ref, style: { display: 'contents' } }, Icon('copy', 18))
+    }
     const KbFoldMenuIcon = (props) => {
       const key = props !== undefined && props !== null && props.icon !== undefined && props.icon !== null && typeof props.icon.key === 'string' ? props.icon.key : ''
       if (key === KB_FOLD_ICON_PREFIX + 'pin') return kbFoldPinIcon(18)
       if (key === KB_FOLD_ICON_PREFIX + 'rename') return Icon('pencil', 18)
+      if (key === KB_FOLD_ICON_PREFIX + 'copy-id') return h(KbCopyIdIcon)
       if (key === KB_FOLD_ICON_PREFIX + 'archive') return h('svg', { width: 18, height: 18, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, KB_PINS_GLYPHS.archive.stroke.map((d, i) => h('path', { key: i, d })))
       // the mark the line under the three rows is drawn from (style below)
       return h('span', { 'data-kb': 'fold-last', style: { display: 'contents' } }, Icon('cardLines', 18))
@@ -1082,6 +1122,8 @@
       const failed = failPair[0]
       const setFailed = failPair[1]
       const racine = React.useRef(null)
+      const seat = React.useRef(null)
+      const field = React.useRef(null)
 
       React.useEffect(() => {
         const tick = () => setTick((n) => n + 1)
@@ -1100,9 +1142,10 @@
       React.useEffect(() => {
         if (renaming !== true) return undefined
         const dehors = (e) => {
-          const r = racine.current
+          const r = field.current
           if (r !== null && r !== undefined && e !== null && e !== undefined && r.contains(e.target) === true) return
-          setRenaming(false)
+          // Leaving the field keeps what was typed, as in any title edited in place; Escape drops it.
+          if (live.current !== null) live.current.save()
         }
         const touche = (e) => { if (e !== null && e !== undefined && e.key === 'Escape') setRenaming(false) }
         document.addEventListener('pointerdown', dehors, true)
@@ -1125,11 +1168,27 @@
           // after the menu has closed and given the focus back, so the field keeps it
           rename: () => { setTimeout(() => { if (live.current !== null) live.current.rename() }, 120) },
           archive: () => { kbPinsArchive(sessionId) },
+          copyId: () => { const ok = kbChatCopy(sessionId) === true; kbChatToast(ok ? kbe('Chat ID copied', 'ID du chat copié') : sessionId, ok ? 'ok' : 'err', ok ? 3000 : 8000) },
           toggle: () => { if (live.current !== null) live.current.toggle() },
         }
         kbFoldActions.set(key, actions)
         return () => { if (kbFoldActions.get(key) === actions) kbFoldActions.delete(key) }
       }, [sessionId])
+
+      // The title itself is the way in: a click (Enter from the keyboard) turns it into a field, at its own place.
+      React.useEffect(() => {
+        const head = racine.current !== null ? racine.current.closest('[data-slot="conversation.session.header"]') : null
+        const crumb = head !== null ? head.querySelector('[class*="crumbCurrent"]') : null
+        if (crumb === null) return undefined
+        const go = () => { if (live.current !== null) live.current.rename() }
+        const key = (e) => { if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); go() } }
+        crumb.dataset.kbTitle = '1'
+        crumb.title = kbt('kbfold.rename')
+        const seat = crumb.parentElement
+        crumb.addEventListener('click', go)
+        seat.addEventListener('keydown', key)
+        return () => { crumb.removeEventListener('click', go); seat.removeEventListener('keydown', key) }
+      })
 
       if (sessionId === '') return null
       const open = kbFold.open === true
@@ -1144,7 +1203,10 @@
           return crumb !== null ? crumb.textContent.trim() : ''
         } catch (e) { return '' }
       }
-      const startRename = () => { setDraft(titleOf()); setFailed(false); setRenaming(true) }
+      const startRename = () => { seat.current = seatOf(); setDraft(titleOf()); setFailed(false); setRenaming(true)
+        // the header may still be sliding in when the menu asks
+        setTimeout(() => { seat.current = seatOf(); setTick((n) => n + 1) }, 320)
+      }
       const saveRename = () => {
         const value = draft.trim()
         if (value === '' || value === titleOf()) { setRenaming(false); return }
@@ -1158,12 +1220,21 @@
         } catch (e) { /* the tabs are DSH's: best effort */ }
         kbFoldSet(false)
       }
+      const seatOf = () => {
+        try {
+          const crumb = racine.current.closest('[data-slot="conversation.session.header"]').querySelector('[class*="crumbCurrent"]')
+          const r = crumb.getBoundingClientRect()
+          if (r.width < 1) return null
+          const room = Math.max(220, Math.min(760, (racine.current.closest('header') || document.body).getBoundingClientRect().right - r.left - 120))
+          return { left: r.left - 8, top: Math.max(8, r.top + r.height / 2 - 17), width: Math.min(room, Math.max(260, r.width + 24)), font: window.getComputedStyle(crumb).font }
+        } catch (e) { return null }
+      }
       const glyph = KB_PINS_GLYPHS.pin
       const pinLabel = kbt(pinned === true ? 'kbfold.unpin' : 'kbfold.pin')
       const toggleLabel = kbt(open === true ? 'kbfold.hide' : 'kbfold.show')
       const togglePin = () => { kbPinsToggle('session', sessionId, pinned !== true) }
       const toggle = () => { if (open === true) fold(); else kbFoldSet(true) }
-      live.current = { pinned, pin: togglePin, rename: startRename, toggle }
+      live.current = { pinned, pin: togglePin, rename: startRename, save: saveRename, toggle }
       return h('div', { className: 'kbfold-root' + (kbFoldMenu.on === true ? ' kbfold-native' : ''), ref: racine, 'data-kb': 'chat-fold' },
         h('button', {
           type: 'button',
@@ -1196,10 +1267,11 @@
           onClick: toggle,
         }, Icon('cardLines', 17)),
         renaming === true
-          ? h('form', {
-            className: 'kbfold-pop',
-            role: 'dialog',
-            'aria-label': kbt('kbfold.rename'),
+          ? kbPortalDe(h('form', {
+            ref: field,
+            className: 'kbfold-pop kbfold-place',
+            'data-kb': 'chat-title-edit',
+            style: seat.current !== null ? { left: seat.current.left, top: seat.current.top, width: seat.current.width, '--kbfold-font': seat.current.font } : { left: 16, top: 12, width: 320 },
             onSubmit: (e) => { e.preventDefault(); saveRename() },
           },
           h('input', {
@@ -1208,11 +1280,11 @@
             value: draft,
             maxLength: 200,
             autoFocus: true,
+            onFocus: (e) => { e.target.select() },
             'aria-label': kbt('kbfold.rename'),
             onChange: (e) => { setDraft(e.target.value); setFailed(false) },
           }),
-          h('button', { type: 'submit', className: 'kbfold-save' }, kbt('kbfold.save')),
-          failed === true ? h('span', { className: 'kbfold-err', role: 'alert' }, kbt('kbfold.err')) : null)
+          failed === true ? h('span', { className: 'kbfold-err', role: 'alert' }, kbt('kbfold.err')) : null))
           : null)
     }
     ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
@@ -1224,7 +1296,7 @@
         if (menus === null || menus === undefined || typeof menus.register !== 'function') return
         scope.effect(() => {
           const icons = []
-          for (const id of ['pin', 'rename', 'archive', 'toggle']) {
+          for (const id of ['pin', 'rename', 'archive', 'copy-id', 'toggle']) {
             const key = KB_FOLD_ICON_PREFIX + id
             try { icons.push(scope.slots.inject('contextMenu.icon', () => scope.slots.register({ name: 'contextMenu.icon', key }, KbFoldMenuIcon))) } catch (e) { /* the row shows without its icon */ }
           }
@@ -1259,11 +1331,17 @@
 .kbfold-pop{position:absolute;top:calc(100% + 8px);left:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:340px;max-width:80vw;padding:10px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.45))}
 .kbfold-input{flex:1 1 160px;min-width:0;height:34px;box-sizing:border-box;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit}
 .kbfold-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.kbfold-save{height:34px;padding:0 14px;border:0;border-radius:9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground,#fff);font:inherit;font-weight:500;cursor:pointer}
 .kbfold-err{flex:1 0 100%;font-size:12.5px;color:var(--dsw-alias-state-error-primary,#E5484D)}
 /* DSH 0.2.2-rc.5 draws the title cluster with overflow:clip AND a fade mask (mask-image), and both cut off whatever hangs below the title
    row: the three popovers of this header (rename, chat tools « + », teams) opened and nobody saw them (measured on the real DSH, 2026-11-18).
    While one of them is open the cluster gives up its vertical clip and its fade; the horizontal clip stays, so a long title is still cut. */
+.kbfold-place{position:fixed;padding:0;border:0;background:none;box-shadow:none;max-width:calc(100vw - 24px);z-index:1100}
+.kbfold-place .kbfold-input{flex:1 1 100%;padding:0 7px;border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-base);font:var(--kbfold-font,inherit)}
+body:has(>.kbfold-place) [data-kb-title]{visibility:hidden}
+.kbfold-place .kbfold-err{padding:4px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base))}
+/* The title of the chat shows whole; it is cut only where the header really ends. */
+[data-slot="conversation.session.header"] [data-kb-title]{max-width:none!important;cursor:text;border-radius:6px}
+[data-slot="conversation.session.header"] [data-kb-title]:hover{background:var(--dsw-alias-interactive-bg-hover)}
 [class*="_titleCluster"]:has(.kbfold-pop,.kbct-menu,.kbtg-pop){overflow-y:visible!important;-webkit-mask-image:none!important;mask-image:none!important}
 @media (min-width:701px){
   /* Items of a list slot: direct children up to DSH 0.2.3-alpha.2, children of a « data-slot-item » wrapper from alpha.3. Both are named; :where keeps the weight. */
@@ -1711,7 +1789,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
       // main agent to call them. Tools keeps the capabilities it mounts itself, and says where the assistants went.
       const kbt2Assistants = () => h('p', { className: 'kbt2-workers', 'data-kb': 'tool-workers' },
         kbToolsTxt({ fr: 'Les assistants de code (Codex, Claude Code, ZCode) se gèrent dans ', en: 'The coding assistants (Codex, Claude Code, ZCode) are managed in ' }),
-        h('button', { type: 'button', className: 'kbt2-link', 'data-kb': 'tool-open-workers', onClick: () => kbOpenSettingsPage(['kybernos-workers', 'workers']) }, kbToolsTxt({ fr: 'Réglages › Workers', en: 'Settings › Workers' })), '.')
+        h('button', { type: 'button', className: 'kbt2-link', 'data-kb': 'tool-open-workers', onClick: () => kbOpenSettingsPage(['kybernos-models']) }, kbToolsTxt({ fr: 'Réglages › Fournisseur IA et modèles', en: 'Settings › AI Providers and Models' })), '.')
       const kbt2BrowserGuard = (e) => {
         if (e.id !== 'browser-use') return null
         return h('div', { 'data-kb': 'tool-browser-guard', style: { marginTop: 8, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsw-alias-border-subtle, rgba(128,128,128,.22))', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 } },

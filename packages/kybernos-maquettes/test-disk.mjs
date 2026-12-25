@@ -6,7 +6,7 @@ import * as fsp from 'node:fs/promises'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, symlinkSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHost, sniffImage, STORAGE_SHIM, withShim } from './maquette-host.mjs'
+import { createHost, DARK_SHIM, sniffImage, STORAGE_SHIM, withShim } from './maquette-host.mjs'
 import { index } from './maquette-lib.mjs'
 import { fixtures } from './lib-fixtures.mjs'
 
@@ -77,6 +77,10 @@ const T = opened.token
   const css = await host.serve(T, 'dsh.css')
   check('a stylesheet is served as it is with its type', css.ok && css.type.startsWith('text/css') && css.body.toString('utf8') === fx.creator['dsh.css'])
   check('withShim puts it after <head>, or after <body>, or after the doctype', withShim('<html><head><title>x</title></head>').includes('<head>' + STORAGE_SHIM) && withShim('<body>a').startsWith('<body>' + STORAGE_SHIM) && withShim('<!doctype html><p>a</p>').startsWith('<!doctype html>' + STORAGE_SHIM))
+  check('the dark colours come with the page, wait for the app to ask, and are never part of the raw file', html.includes(DARK_SHIM) && DARK_SHIM.includes('ky-dark=1') && DARK_SHIM.includes('e.source===parent') && !(await host.serve(T, 'index.html', { raw: true })).body.toString('utf8').includes('ky-dark'))
+  let parsed = true
+  try { new Function(DARK_SHIM.replace(/<\/?script[^>]*>/g, '')) } catch (e) { parsed = false }
+  check('the dark script is valid', parsed && !DARK_SHIM.slice(8, -9).includes('</script'))
   const refused = []
   for (const rel of ['../secret.txt', 'a/../../x.css', '.hidden.css', 'images/.x.png', 'dsh.css/', '/etc/passwd', 'a\\b.css', 'noext', 'index.html.prev', 'x.sh', 'missing.css']) {
     const r = await host.serve(T, rel)

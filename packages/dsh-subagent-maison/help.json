@@ -9,8 +9,8 @@
       "en": "Leave this module on: it has no page of its own, the Workers page uses it."
     },
     {
-      "fr": "Ouvre Réglages › Workers et clique « Activer » sur la ligne de l'agent voulu.",
-      "en": "Open Settings › Workers and click “Turn on” on the row of the agent you want."
+      "fr": "Ouvre Réglages › Fournisseur IA et modèles et clique « Activer » sur la ligne de l'agent voulu.",
+      "en": "Open Settings › AI Providers and Models and click “Turn on” on the row of the agent you want."
     },
     {
       "fr": "Installe le programme de l'agent et connecte-toi, toujours depuis la page Workers.",
@@ -18,8 +18,8 @@
     }
   ],
   "where": {
-    "fr": "Réglages › Workers (pas de page propre)",
-    "en": "Settings › Workers (no page of its own)",
+    "fr": "Réglages › Fournisseur IA et modèles (pas de page propre)",
+    "en": "Settings › AI Providers and Models (no page of its own)",
     "page": false
   },
   "good": {

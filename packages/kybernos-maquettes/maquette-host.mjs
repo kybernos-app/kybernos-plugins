@@ -45,11 +45,34 @@ const COUNTERS = ['folders-added', 'opens', 'saves', 'save-refusals', 'conflicts
 // A page in the sandbox has no origin, so localStorage / sessionStorage throw. This runs before the page's own scripts and gives it
 // storage that lives as long as the page does, so a maquette that remembers its theme keeps working in the preview.
 export const STORAGE_SHIM = '<script data-ky-shim>try{window.localStorage.getItem("x")}catch(e){var mk=function(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}};Object.defineProperty(window,"localStorage",{value:mk(),configurable:true});Object.defineProperty(window,"sessionStorage",{value:mk(),configurable:true})}</script>'
-/** `html` with the shim at the start of <head> (or <body>, or the very start), so it comes before any script of the page. */
+// The app is dark: so is the page beside the chat, until the person asks for its original colours (`ky-dark` in the address at start, then a
+// message on each change). A page without colours of its own takes the browser's dark ones, a page that is already dark is left alone, and a
+// light page is turned over, pictures excepted. What is painted decides, not the style sheets. The rules live in a constructed sheet: nothing
+// is added to the document, so nothing of this can be saved into the file.
+export const DARK_SHIM = '<script data-ky-shim>' + `(function(){
+var on=/[?&]ky-dark=1(&|$)/.test(location.search),sheet=null,timer=0;
+var PLAIN=':root{color-scheme:dark}';
+var TURNED=':root{color-scheme:light;background:#fff;filter:invert(.9) hue-rotate(180deg)}img,video,canvas,iframe,embed,object,svg image,[style*="background-image"],[data-ky-ui]{filter:invert(1) hue-rotate(180deg) contrast(1.25)}@media print{:root,:root *{filter:none!important}}';
+function css(t){try{if(!sheet){sheet=new CSSStyleSheet();document.adoptedStyleSheets=document.adoptedStyleSheets.concat(sheet)}sheet.replaceSync(t)}catch(e){}}
+function rgb(c){var m=/rgba?\\(([\\d.]+)[, ]+([\\d.]+)[, ]+([\\d.]+)(?:[, /]+([\\d.]+))?/.exec(c);return m?{l:(.299*m[1]+.587*m[2]+.114*m[3])/255,a:m[4]===undefined?1:+m[4]}:null}
+function light(){var n=0,all=0,w=innerWidth,h=innerHeight;
+[[.5,.03],[.03,.5],[.5,.5],[.97,.5],[.5,.97],[.25,.25],[.75,.75]].forEach(function(p){
+var e=document.elementFromPoint(w*p[0],h*p[1]);if(!e||e.closest('[data-ky-ui]'))return;var el=e,c;if(e===document.documentElement)e=el=document.body;
+for(;e;e=e.parentElement){c=rgb(getComputedStyle(e).backgroundColor);if(c&&c.a>.5){all++;if(c.l>.5)n++;return}}
+c=rgb(getComputedStyle(el).color);all++;if(c&&c.l<.4)n++});
+return all>0&&n*2>=all}
+function apply(){if(!on){css('');return}css(PLAIN);if(document.body&&light())css(TURNED)}
+function soon(){clearTimeout(timer);timer=setTimeout(apply,60)}
+if(on)css(PLAIN);
+addEventListener('message',function(e){if(e.source===parent&&e.data&&e.data.type==='ky-dark'&&e.data.on!==on){on=e.data.on===true;apply()}});
+document.addEventListener('DOMContentLoaded',function(){apply();try{var o=new MutationObserver(soon),f={attributes:true,attributeFilter:['class','data-theme','style']};o.observe(document.documentElement,f);o.observe(document.body,f)}catch(e){}});
+addEventListener('load',function(){apply();setTimeout(apply,800)});
+})()` + '</script>'
+/** `html` with the shims at the start of <head> (or <body>, or the very start), so it comes before any script of the page. */
 export const withShim = (html) => {
   const m = /<head(\s[^>]*)?>/i.exec(html) || /<body(\s[^>]*)?>/i.exec(html)
   const at = m ? m.index + m[0].length : (/^\s*<!doctype[^>]*>/i.exec(html) || [''])[0].length
-  return html.slice(0, at) + STORAGE_SHIM + html.slice(at)
+  return html.slice(0, at) + STORAGE_SHIM + DARK_SHIM + html.slice(at)
 }
 
 const fail = (status, code, why) => ({ ok: false, status, code, why })

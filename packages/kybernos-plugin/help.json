@@ -216,8 +216,8 @@
         }
       ],
       "where": {
-        "fr": "Réglages › Automatisations",
-        "en": "Settings › Automations",
+        "fr": "Barre latérale › Automations, puis l’icône des réglages",
+        "en": "Sidebar › Automations, then the settings icon",
         "page": true
       }
     },

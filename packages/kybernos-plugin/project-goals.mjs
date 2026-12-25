@@ -61,6 +61,23 @@ export function goalFromEvents(events) {
   return goal
 }
 
+/**
+ * The goal the engine's own projection cache holds for a session (`storages/session_projcache/sessions/<id>.json`, row `goal`), whatever the size of its log.
+ * @param record the parsed file
+ * @returns undefined when the file does not say (no such row, another shape: the caller reads the log), null for no goal, else the goal as `goalFromEvents` gives it
+ */
+export function goalFromProjection(record) {
+  const rows = record !== null && typeof record === 'object' && record.record !== null && typeof record.record === 'object' ? record.record.rows : null
+  const cell = rows !== null && typeof rows === 'object' ? rows.goal : null
+  const val = cell !== null && typeof cell === 'object' ? cell.val : null
+  if (val === null || typeof val !== 'object' || Object.hasOwn(val, 'current') === false) return undefined
+  // A sub-agent starts from its parent's conversation: its goal is the parent's, already listed.
+  if (rows.subagent !== null && typeof rows.subagent === 'object' && rows.subagent.val !== null && typeof rows.subagent.val === 'object' && rows.subagent.val.identity !== undefined && rows.subagent.val.identity !== null) return null
+  const cur = val.current
+  if (cur === null || typeof cur !== 'object') return null
+  return goalFromEvents([{ type: 'goal/change', data: { kind: 'goal/change', operation: 'set', goal: cur.goal, roundsStarted: cur.roundsStarted, createdAt: cur.createdAt, updatedAt: cur.updatedAt } }])
+}
+
 /** Active first, then blocked, paused, complete; inside a phase the goal running in this DSH first (it has no date), then the most recently changed. */
 export function sortGoals(goals) {
   const order = ['active', 'blocked', 'paused', 'complete']

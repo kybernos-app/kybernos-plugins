@@ -43,7 +43,7 @@ for (const gone of ["callLocal('/memory", 'memoAct', "t('memoTitle')", 'setMemoR
 }
 sok('les anciennes pages du compte ne reviennent pas : ni leurs sections, ni la memoire, ni les lectures legal/referral directes, ni le profil local')
 // The bundle's Settings sections: the account's two pages. « Kybernos » (what stayed on this computer) is gone (2026-12-06): the instructions are on Kaby's
-// Instructions page, the models of the plan and the send of the chats are rows of My account.
+// Instructions page, the send of the chats is a row of My account; the models of the plan update by themselves (2026-12-25).
 assert.equal((clientSource.match(/name: 'settings\.section'/g) || []).length, 2, 'deux sections de Reglages : My account, Referral')
 assert.ok(!clientSource.includes("id: 'kybernos-local'"), 'plus de section Kybernos')
 for (const id of ['kybernos-my-account', 'kybernos-referral']) assert.ok(clientSource.includes("id: '" + id + "'"), 'la section ' + id + ' (cle de nav connue du plugin de base)')
@@ -51,10 +51,10 @@ for (const id of ['kybernos-my-account', 'kybernos-referral']) assert.ok(clientS
 for (const needle of ["useAccountRead('/account')", "useAccountRead('/account/referral')", "callLocal('/account/redeem', 'POST', { code })"]) {
   assert.ok(clientSource.includes(needle), 'cablage des pages du compte manquant: ' + needle)
 }
-for (const needle of ["callLocal('/instructions', 'GET')", "callLocal('/instructions/save', 'POST', { text: text })", "run('models', '/models/sync')", "run('chats', '/chats/push')"]) {
-  assert.ok(clientSource.includes(needle), 'cablage des instructions, des modeles et des chats manquant: ' + needle)
+for (const needle of ["callLocal('/instructions', 'GET')", "callLocal('/instructions/save', 'POST', { text: text })", "run('chats', '/chats/push')"]) {
+  assert.ok(clientSource.includes(needle), 'cablage des instructions et des chats manquant: ' + needle)
 }
-sok('instructions (lecture + enregistrement par la route hote), reimport des modeles, envoi des chats DSH')
+sok('instructions (lecture + enregistrement par la route hote), envoi des chats DSH')
 
 // Dictionnaires : toute clé littérale `t('…')` doit exister en fr ET en en.
 const frStart = clientSource.indexOf('      fr: {')
@@ -771,27 +771,25 @@ ok('carte : l espace personnel n a plus de jauge de quota (lu a l hote, mais jam
   const realFetch = globalThis.fetch
   globalThis.fetch = async (url, init) => ({ ok: true, status: 200, json: async () => answer(String(url), init) })
   const tag = (h, k) => { const i = h.indexOf('data-kb="' + k + '"'); return i < 0 ? '' : h.slice(h.lastIndexOf('<', i), h.indexOf('>', i)) }
-  // The local half reads « signed out » (the host lost its session): the two buttons are there, disabled.
+  // The local half reads « signed out » (the host lost its session): the button is there, disabled.
   let root = element(doc)
   let r = ReactClient.createRoot(root)
   await act(async () => { r.render(createElement(MyAccount, null)); await new Promise((res) => setTimeout(res, 40)) })
   let html = htmlDe(root)
-  assert.ok(html.includes('data-kb="acc-models"') && html.includes('No models imported') && html.includes('The list updates by itself when your plan or your server changes.'), 'the models row under the plan')
+  assert.ok(!html.includes('data-kb="acc-models"') && !html.includes('Re-import'), 'no models row: the list keeps itself up to date')
   assert.ok(html.includes('data-kb="ky-chats"') && html.includes('Nothing is sent until you confirm.') && html.includes('Send Kybernos chats'), 'the chats row in Your data, with what is sent')
-  assert.ok(/disabled/.test(tag(html, 'ky-models-run')) && /disabled/.test(tag(html, 'ky-chats-run')), 'no local session: both buttons are disabled')
+  assert.ok(/disabled/.test(tag(html, 'ky-chats-run')), 'no local session: the button is disabled')
   assert.ok(!calls.some((c) => c.startsWith('POST /models/sync') || c.startsWith('POST /chats/push')), 'nothing is sent at the read')
   r.unmount()
-  // Signed in: what the last import and the last send did; Re-import runs its route; Send asks first, Cancel sends nothing, Yes sends.
+  // Signed in: what the last send did; Send asks first, Cancel sends nothing, Yes sends.
   cloud = { ok: true, connected: true, state: { models: { count: 5, plan: 'free', settings: true, imported_at: '2026-10-14T10:00:00Z' }, chats_last_push: { ok: true, pushed: 2, at: '2026-10-14T11:00:00Z' } } }
   calls.length = 0
   root = element(doc)
   r = ReactClient.createRoot(root)
   await act(async () => { r.render(createElement(MyAccount, null)); await new Promise((res) => setTimeout(res, 40)) })
   html = htmlDe(root)
-  assert.ok(html.includes('5 models · plan free') && html.includes('Last send · 2') && html.includes('Re-import'), 'the last import and the last send')
-  assert.ok(!/disabled/.test(tag(html, 'ky-models-run')) && !/disabled/.test(tag(html, 'ky-chats-run')), 'signed in: both buttons are active')
-  await act(async () => { propsOf(find(root, byKb('ky-models-run'))).onClick({}); await new Promise((res) => setTimeout(res, 40)) })
-  assert.ok(calls.includes('POST /models/sync'), 'Re-import runs the host route')
+  assert.ok(html.includes('Last send · 2'), 'the last send')
+  assert.ok(!/disabled/.test(tag(html, 'ky-chats-run')), 'signed in: the button is active')
   await act(async () => { propsOf(find(root, byKb('ky-chats-run'))).onClick({}); await new Promise((res) => setTimeout(res, 20)) })
   assert.ok(find(root, byKb('ky-chats-confirm')) !== null && !calls.includes('POST /chats/push'), 'Send asks first')
   await act(async () => { propsOf(find(root, byKb('ky-chats-no'))).onClick({}); await new Promise((res) => setTimeout(res, 20)) })
@@ -802,7 +800,7 @@ ok('carte : l espace personnel n a plus de jauge de quota (lu a l hote, mais jam
   r.unmount()
   globalThis.fetch = realFetch
 }
-ok('Mon compte : les modeles de la formule (Reimporter) et l envoi des chats Kybernos (demande d abord), repris de l ancienne page Kybernos')
+ok('Mon compte : l envoi des chats Kybernos (demande d abord), repris de l ancienne page Kybernos')
 
 // Kaby's suggested section of the custom instructions (the ledger of the core plugin): a dashed block under the instructions, Add / Edit / Discard, nothing saved before a click.
 {

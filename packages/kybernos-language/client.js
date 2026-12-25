@@ -2276,6 +2276,8 @@ html[dir="rtl"] .kbln-qp-back svg{transform:scaleX(-1)}
       // Opens this page from anywhere in the settings: the nav entry is found by its
       // label (the one registered at boot, or either of its two source spellings).
       const openLanguagePage = () => {
+        // The core draws this page in a window over whatever is open; with an older core, it is a page of the Settings menu, found by its name.
+        try { if (typeof window.__KB_SETTINGS_POPUP__ === 'function' && (document.querySelector('[data-kb="settings-popup"][data-page="kybernos-language"]') !== null || window.__KB_SETTINGS_POPUP__('kybernos-language') === true)) return true } catch (e) { /* the menu below */ }
         const plain = (t) => String(t || '').replace(/[⟦⟧]/g, '').trim()
         const names = [plain(L('title')), S.title[0], S.title[1]]
         const entry = Array.from(document.querySelectorAll('button,[role="tab"],a')).find((b) => {

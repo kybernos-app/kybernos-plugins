@@ -2755,6 +2755,45 @@ window.__ModuleLoader__.load({
         footer: h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', onClick: close }, m('kb.pv.close'))
       }, h('p', { className: 'kbpv-hint' }, m('kb.way.tasks', { app: provider.app })), h(CliTasks, { provider, ro }))
 
+      /** The switch of a subscription's card: the one of its drawer, written at once. What it cannot switch on without the person (not installed, signed out,
+       *  no model) opens the drawer, which says what is missing. `on`: its CLI serves models; `apiRoute`: only its API way is on. */
+      const SubscriptionSwitch = ({ p, ro, on, apiRoute, open, offApi }) => {
+        const [busy, setBusy] = React.useState(false)
+        const [row, setRow] = React.useState(null)
+        const [failed, setFailed] = React.useState(false)
+        // A Worker that only takes tasks has no models: its switch is « Give it tasks ».
+        const read = async () => { const next = await workerRow(p.worker); setRow(next); return next }
+        React.useEffect(() => { if (p.tasksOnly === true && KBM.live === true) void read() }, [])
+        const post = async (body) => {
+          const res = await fetch('/kybernos-models/subscriptions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: p.id, ...body }) })
+          const data = await res.json()
+          if (!res.ok || data?.ok !== true) throw new Error('subscription')
+          return data
+        }
+        const flip = async () => {
+          if (apiRoute !== null) { offApi(apiRoute); return }
+          setBusy(true); setFailed(false)
+          try {
+            if (p.tasksOnly === true) {
+              const now = await read()
+              if (now === null || (now.ligne != null && now.ligne.nous !== true)) { open(); return }
+              const r = await workerPost('/kybernos/tools/apply', { family: p.worker, profile: now.profil, action: now.connexion === true ? 'disable' : (now.desactivee ? 'enable' : 'install') })
+              if (r.ok !== true) throw new Error('worker')
+              await read()
+              return
+            }
+            const now = await post({ action: 'status' })
+            const ids = now.models.map((x) => x.id)
+            const kept = now.selected.filter((id) => ids.length === 0 || ids.includes(id))
+            const selected = !on && kept.length === 0 ? ids : kept
+            if (!on && !(now.installed === true && now.connected === true && now.supported === true && selected.length > 0)) { open(); return }
+            await post({ action: 'save', enabled: !on, selected })
+            kbMRefresh()
+          } catch (e) { setFailed(true) } finally { setBusy(false) }
+        }
+        return h(CardSwitch, { on: on || apiRoute !== null || (p.tasksOnly === true && row?.connexion === true), name: p.nom, kbm: 'sub-switch', busy, locked: ro, why: failed ? m('kb.sub.fail') : undefined, onClick: () => { void flip() } })
+      }
+
       // The official CLI owns authentication. Never request a login token or log out the local user.
       const SubscriptionDrawer = ({ provider, ro, close, done, way }) => {
         const { id, app, nom, login, worker, key } = provider
@@ -2849,6 +2888,14 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline kbpv-danger', 'data-ky-sub-action': 'delete', style: { flex: 'none', whiteSpace: 'nowrap' }, disabled: locked, onClick: () => request('delete') }, m('kb.pv.menu.delete')))) : null)
       }
 
+      /** The switch of a card. The card itself is not a button (a button holds no button): a press outside its buttons opens it (`kbPvCardOpen`). */
+      const CardSwitch = ({ on, name, kbm, busy, locked, why, onClick }) => h('button', {
+        type: 'button', role: 'switch', 'aria-checked': on === true, 'aria-busy': busy === true, className: 'kbpv-sw' + (on === true ? ' on' : ''), 'data-kbm': kbm,
+        'aria-label': m('kb.pv.sw.aria', { slug: name }), title: why || m(on === true ? 'kb.prov.off.disable' : 'kb.prov.off.enable', { slug: name }), disabled: busy === true || locked === true,
+        onClick: (ev) => { ev.stopPropagation(); onClick() },
+      }, h('span', { className: 'kbpv-sw-k' }))
+      const kbPvCardOpen = (open) => (ev) => { if (ev.target.closest('button') === null) open() }
+
       // The cloud plugin owns the route and its credentials. Never open the generic key editor for it.
       const gpuRequest = async (action, body, signal) => {
         const res = await window.fetch('/kybernos-cloud/gpu/provider' + (action === 'summary' ? '?summary=1' : ''), {
@@ -2876,6 +2923,7 @@ window.__ModuleLoader__.load({
         const [query, setQuery] = React.useState('')
         const [busy, setBusy] = React.useState('')
         const [error, setError] = React.useState('')
+        const [flipping, setFlipping] = React.useState('')
         const pending = React.useRef(null)
         const close = () => {
           if (busy === 'save') return
@@ -2932,10 +2980,24 @@ window.__ModuleLoader__.load({
         const primary = 'kbm-btn kbm-btn-md kbm-btn-primary'
         const ghost = 'kbm-btn kbm-btn-sm kbm-btn-ghost'
         const empty = ready && draft.enabled && !selected.length
-        const card = h('button', { type: 'button', className: 'kbpv-card kbgpu-card', 'data-kbm': 'gpu-card', onClick: configured ? form : () => setView('offer') },
+        const openCard = configured ? form : () => setView('offer')
+        // The switch writes at once, with the models already chosen (all of them when none is); where there is nothing to switch on it opens the offer.
+        const flip = async () => {
+          if (!configured) { setView('offer'); return }
+          setFlipping('busy')
+          try {
+            const now = await gpuRequest('load')
+            const on = summary.enabled !== true
+            const selected = on && !now.selected.length ? now.models.map((x) => x.id) : now.selected
+            if (on && !selected.length) { setFlipping(''); form(); return }
+            setSummary(await gpuRequest('save', { scope: now.scope, enabled: on, selected })); setFlipping(''); kbMRefresh()
+          } catch (e) { setFlipping('ko') }
+        }
+        const card = h('div', { className: 'kbpv-card kbgpu-card', 'data-kbm': 'gpu-card', onClick: kbPvCardOpen(openCard) },
           h('span', { className: 'kbpv-logo' }, gpuIcon()),
-          h('span', { className: 'kbpv-cbody' }, h('b', null, 'Kybernos GPU'), h('span', { className: 'kbpv-meta' }, m(configured ? (summary.enabled ? 'kb.hero.connected' : 'kb.prov.off.badge') : 'kb.gpu.subtitle'))),
-          h('span', { className: 'kbgpu-more' }, configured ? null : m('kb.gpu.discover'), ' →'))
+          h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, h('button', { type: 'button', className: 'kbpv-link', 'data-kbm': 'gpu-open', onClick: openCard }, 'Kybernos GPU')),
+            h('span', { className: 'kbpv-meta', role: flipping === 'ko' ? 'alert' : undefined }, m(flipping === 'ko' ? 'kb.gpu.saveError' : configured ? (summary.enabled ? 'kb.hero.connected' : 'kb.prov.off.badge') : 'kb.gpu.subtitle'))),
+          h('div', { className: 'kbpv-right' }, h(CardSwitch, { on: configured === true && summary.enabled === true, name: 'Kybernos GPU', kbm: 'gpu-switch', busy: flipping === 'busy', locked: ro, onClick: () => { void flip() } })))
         if (view === 'closed') return card
         const catalog = ready ? h(React.Fragment, null,
           h('div', { className: 'kbpv-desc', role: 'status' }, m('kb.hero.connected'), ' · ', m('kb.gpu.text')),
@@ -3531,9 +3593,10 @@ window.__ModuleLoader__.load({
         const fkIds = fkCards.map((x) => x.fk)
         const subscriptionCards = subscriptions.map(p => ({
           route: p.id, tier: 'premium', waiting: false, hay: wordsOf(p.id) + ' ' + p.app,
-          node: h('button', { key: p.id, type: 'button', className: 'kbpv-card kbpv-sub-card', 'data-ky-subscription': p.id, 'data-prov': p.id, onClick: () => openSubscription(p) },
-            h(LogoTile, { p, taille: 18, tuile: 36 }),
-            h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, p.nom), h('span', { className: 'kbpv-meta' }, [p.worker && cliOn(p) ? p.app : null, apiOn(p) ? p.apiName : null].filter(Boolean).join(' + ') || p.app)), Ic('chevron', 14))
+          node: h('div', { key: p.id, className: 'kbpv-card kbpv-sub-card', 'data-ky-subscription': p.id, 'data-prov': p.id, onClick: kbPvCardOpen(() => openSubscription(p)) },
+            h(LogoTile, { p, taille: 30, tuile: 46 }),
+            h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, h('button', { type: 'button', className: 'kbpv-link', onClick: () => openSubscription(p) }, p.nom)), h('span', { className: 'kbpv-meta' }, [p.worker && cliOn(p) ? p.app : null, apiOn(p) ? p.apiName : null].filter(Boolean).join(' + ') || p.app)),
+            h('div', { className: 'kbpv-right' }, h(SubscriptionSwitch, { p, ro, on: cliOn(p), apiRoute: !cliOn(p) && apiOn(p) ? p.api : null, open: () => openSubscription(p), offApi: (route) => patch({ dlg: { type: 'off', id: route } }) })))
         }))
         const allCards = subscriptionCards.concat(allCards0.filter((x) => fkIds.indexOf(x.route) < 0), fkCards)
         const cards = tier === 'all' ? allCards : allCards.filter((x) => x.tier === tier)
@@ -3766,17 +3829,30 @@ window.__ModuleLoader__.load({
         const mine = KBM.live === true ? kbmHeroModels() : []
         const [cloud, setCloud] = React.useState(null) // null = unknown · false = disconnected · true = connected
         const [plan, setPlan] = React.useState(null) // the account's plan key ('free', …); null when the status does not say
+        const [off, setOff] = React.useState(false)
+        const [busy, setBusy] = React.useState(false)
+        const [failed, setFailed] = React.useState(false)
         React.useEffect(() => {
           if (KBM.live !== true) return undefined
           let mort = false
           fetch('/kybernos-cloud/status', { headers: { 'content-type': 'application/json' } })
             .then((r) => r.json())
-            .then((res) => { if (mort !== true) { KBM.cloud = res !== null && typeof res === 'object' && res.connected === true; kbmNotify(); setCloud(KBM.cloud); setPlan(kbHeroPlan(res)) } })
+            .then((res) => { if (mort !== true) { KBM.cloud = res !== null && typeof res === 'object' && res.connected === true; kbmNotify(); setCloud(KBM.cloud); setPlan(kbHeroPlan(res)); setOff(KBM.cloud && res.models_off === true) } })
             .catch(() => { if (mort !== true) { KBM.cloud = false; kbmNotify() } })
           return () => { mort = true }
         }, [])
         const connecte = cloud === true
         const n = mine.length
+        // Off: signed in, but the app keeps none of its models (the host remembers it until sign-out).
+        const flip = async () => {
+          setBusy(true)
+          try {
+            const res = await fetch('/kybernos-cloud/models/provider', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: off }) })
+            const data = await res.json()
+            if (!res.ok || data?.ok !== true) throw new Error('cloud')
+            setFailed(false); setOff(!off); kbMRefresh()
+          } catch (e) { setFailed(true) } finally { setBusy(false) }
+        }
         const ouvrirCloud = () => {
           try { window.dispatchEvent(new CustomEvent('kybernos-cloud:open')) } catch (e) { /* cloud card not mounted */ }
         }
@@ -3802,15 +3878,15 @@ window.__ModuleLoader__.load({
             h('span', { className: 'kbmh-hero-name' }, nom,
               connecte === true ? h('i', { className: 'kbmh-hero-dot', 'data-kbmh': 'badge-on', title: m('kb.hero.connected') }) : null),
             h('span', { className: 'kbmh-hero-sub', 'data-kbmh': 'title' },
-              connecte === true
+              connecte === true && (off || failed) ? m(failed ? 'kb.sub.fail' : 'kb.prov.off.badge') : connecte === true
                 ? (n > 0
                   ? [h('span', { key: 'sr', className: 'kbmh-hero-sr' }, m('kb.hero.connected') + '. '), m(kbHeroSubKey(connecte, n), { n })]
                   : m(kbHeroSubKey(connecte, n)))
                 : [h('span', { key: 'tag', className: 'kbmh-hero-tag', 'data-kbmh': 'badge' }, m('kb.hero.badge')), ' ', m('kb.hero.title.free')])),
           // (The load error is told once, by the panel's banner right under the tab bar, which also has the Retry.)
           h('div', { className: 'kbmh-hero-side' },
-            // Connected, there is nothing to press here: the account (e-mail, plan, teams, disconnect) is in the account menu, which is where « Manage » used to lead.
-            connecte === true ? null : h('button', {
+            // The account itself (e-mail, plan, teams, disconnect) is in the account menu, which is where « Manage » used to lead.
+            connecte === true ? h(CardSwitch, { on: !off, name: 'Kybernos Cloud', kbm: 'cloud-switch', busy, onClick: () => { void flip() } }) : h('button', {
               type: 'button', className: 'kbmh-hero-btn', 'data-kbmh': 'connect',
               title: m('kb.hero.connect.tip'), 'aria-label': m('kb.hero.connect'), onClick: ouvrirCloud,
             }, m('kb.hero.connect.short')),
@@ -4252,8 +4328,8 @@ window.__ModuleLoader__.load({
         '.kbpv-hostnote{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent);font-size:12px;color:var(--dsw-alias-label-secondary)}',
         '.kbpv-layer{position:fixed;inset:0;z-index:60}',
         '.kbgpu-card,.kbpv-layer[data-variant^="gpu-"]{--gpu-accent:color-mix(in srgb,color-mix(in srgb,var(--dsw-alias-state-success-primary),cyan 36%) 48%,var(--dsw-alias-label-primary));--gpu-tint:color-mix(in srgb,var(--gpu-accent) 9%,var(--dsw-alias-bg-base))}',
-        '.kbpv-card.kbgpu-card{width:100%;text-align:left;cursor:pointer;background:var(--gpu-tint);color:var(--gpu-accent);border-color:color-mix(in srgb,var(--gpu-accent) 30%,transparent);font-size:15px;gap:12px}',
-        '.kbpv-card.kbgpu-card:hover{border-color:var(--gpu-accent)}.kbgpu-card .kbpv-logo{background:var(--dsw-alias-bg-base)}.kbgpu-more{margin-left:auto;font-size:12px;font-weight:600;white-space:nowrap}',
+        '.kbpv-card.kbgpu-card{cursor:pointer;background:var(--gpu-tint);color:var(--gpu-accent);border-color:color-mix(in srgb,var(--gpu-accent) 30%,transparent)}',
+        '.kbpv-card.kbgpu-card:hover{border-color:var(--gpu-accent)}.kbgpu-card .kbpv-logo{background:var(--dsw-alias-bg-base)}',
         '.kbpv-layer[data-variant="gpu-offer"] .kbpv-drawer{inset:0;margin:auto;width:min(720px,96%);height:fit-content;max-height:94%;border:.5px solid var(--dsw-alias-border-l3);border-radius:18px;overflow:hidden}',
         '.kbpv-layer[data-variant^="gpu-"] .kbpv-body>*{flex:none}.kbpv-layer[data-variant^="gpu-"] footer{align-items:center;flex-wrap:wrap}.kbpv-layer[data-variant^="gpu-"] footer>:first-child{margin-right:auto;color:var(--gpu-accent)}',
         '.kbgpu-art{position:relative;overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 86% 60%,#114c48,#08191f 76%);color:white;padding:26px 36% 26px 24px}',
@@ -4269,7 +4345,7 @@ window.__ModuleLoader__.load({
         '.kbpv-dh{display:flex;align-items:center;gap:12px;min-width:0}',
         '.kbpv-dt{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.kbpv-body{flex:1;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:16px}',
-        '.kbpv-sub-card{font:inherit;text-align:start;color:inherit;cursor:pointer}.kbpv-sub-card>.kbpv-cbody{overflow-wrap:anywhere}.kbpv-sub-card>svg{transform:rotate(-90deg);flex:none}',
+        '.kbpv-sub-card{cursor:pointer}.kbpv-sub-card>.kbpv-cbody{overflow-wrap:anywhere}',
         '.kbpv-layer[data-variant="subscription"] .kbpv-body>*{flex:none;overflow-wrap:anywhere}.kbpv-layer[data-variant="subscription"] :is(.kbpv-dt,.kbpv-sm-id,.kbpv-sm-nm){white-space:normal;overflow-wrap:anywhere}',
         '.kbpv-drawer footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 16px;border-top:.5px solid var(--dsw-alias-border-l2)}',
         '.kbpv-fld{display:flex;flex-direction:column;gap:6px}',

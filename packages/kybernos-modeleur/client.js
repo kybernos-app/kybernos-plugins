@@ -1415,7 +1415,7 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
             w.document.head.appendChild(el)
             G.style = el
           }
-          el.textContent = Array.from(G.hidden).map((k) => 'div:has(> [data-sidebar-right-guide-entry="' + k + '"]){display:none!important}').join('\n')
+          el.textContent = Array.from(G.hidden).map((k) => '[data-sidebar-right-guide]>div:has([data-sidebar-right-guide-entry="' + k + '"]){display:none!important}').join('\n')
         }
         const refresh = async () => {
           if (G.busy) return

@@ -437,11 +437,11 @@
         (wsShare !== null ? h(KbShareDialog, { item: wsShare, onClose: () => setWsShare(null) }) : null))
     }
     // The multi-device satellite's cards for the Details tab (`part`: 'folder' or 'advanced'). Null when it is off or fails.
-    const kbMdExtras = (part, wsItem, openEnvironments) => {
+    const kbMdExtras = (part, wsItem) => {
       try {
         const md = globalThis[Symbol.for('kybernos.multiDevice')]
         if (md === undefined || md === null || typeof md.detailsExtras !== 'function' || wsItem === null || wsItem === undefined) return null
-        return md.detailsExtras({ part: part, workspaceId: wsItem.workspaceId, title: wsItem.title, path: typeof wsItem.path === 'string' ? wsItem.path : null, openEnvironments: openEnvironments })
+        return md.detailsExtras({ part: part, workspaceId: wsItem.workspaceId, title: wsItem.title, path: typeof wsItem.path === 'string' ? wsItem.path : null, openSettings: (page) => kbOpenSettingsPage([page]) })
       } catch (e) { return null }
     }
     // ── Instructions of a workspace: a text sent with the prompt of its sessions (host: workspace-instructions.mjs) ──
@@ -571,11 +571,13 @@
       // et quels documents l'utilisateur y a envoyes. Une route dediee y repond —
       // `load` ne paie pas ce cout. Les hooks de pagination sont appeles ici,
       // inconditionnellement, avant le retour anticipe « projet introuvable ».
-      const projSids = (ws !== null && Array.isArray(ws.sessionIds) === true) ? ws.sessionIds.filter((x) => typeof x === 'string').slice(0, 40) : []
+      const projSids = (ws !== null && Array.isArray(ws.sessionIds) === true) ? ws.sessionIds.filter((x) => typeof x === 'string') : []
+      // The most recent first: the host reads all of them for the goals, but only the first ones for what costs more (documents).
+      const projAsk = projSids.slice().sort((a, b) => ((byId[b]?.updatedAt || 0) - (byId[a]?.updatedAt || 0))).slice(0, 1000)
       const projSidKey = projSids.join(',')
       kbUseProjRev()
-      const projData = kbProjectData(projSidKey, projSids)
-      React.useEffect(() => { if (tab === kbt('kbui.objectifs')) kbProjRefresh(projSidKey, projSids) }, [tab, projSidKey])
+      const projData = kbProjectData(projSidKey, projAsk)
+      React.useEffect(() => { if (tab === kbt('kbui.objectifs')) kbProjRefresh(projSidKey, projAsk) }, [tab, projSidKey])
       const projLoading = (projData === null && projSidKey !== '')
       // Kybers du projet = ceux declares actifs dans au moins un de ses threads.
       const projActiveIds = []
@@ -909,10 +911,6 @@
       }, [tab, delivVp.page, delivVp.per, delivMine.length])
       const pageOf = (rows, vp) => vp.slice(rows)
       const pagerOf = (vp) => h(KbPager, { page: vp.page, setPage: vp.setPage, pages: vp.pages })
-      // La liste peut depasser la fenetre : la pagination est rappelee EN HAUT
-      // aussi, sinon elle reste sous la ligne de flottaison et l'onglet semble
-      // encore tronque.
-      const pagerTop = (vp) => (vp.pages > 1 ? h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, pagerOf(vp)) : null)
       if (ws === null) return h('div', { className: 'kb9-empty' }, kbt('kbui.project.notfound'))
       const saveDetails = async (patch) => {
         // « Save now » calls saveDetails() with no argument: without a guard,
@@ -951,7 +949,7 @@
       const environmentTab = kbe('Environment', 'Environnement')
       const allTabs = ['Threads', kbt('kbui.details'), kbt('kbui.instructions'), memoryTab, kbt('kbui.documents'), kbt('kbui.objectifs'), 'Deliverables', kbt('kbui.skills'), kbt('kbui.connecteurs'), 'Sources', kbe('Vault', 'Coffre'), kbt('kbui.devices'), environmentTab, kbt('kbui.budget'), kbt('kbui.insight'), kbt('kbui.dangerzone')]
       const tabIcons = ['message-square', 'settings-2', 'scroll-text', 'brain', 'folder', 'target', 'gallery-horizontal-end', 'puzzle', 'blocks', 'radio', 'vault', 'monitor-smartphone', 'container', 'wallet', 'chart-bar', 'shield-check']
-      const TABS = allTabs.filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))
+      const TABS = allTabs.filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null) && (t !== kbt('kbui.details') || kbMdExtras('folder', ws) !== null))
       const chooseTab = (t) => { setTab(t); setQ(''); try { set({ projectTab: t }) } catch (e) { /* store unavailable */ } }
       const openApps = () => set({ view: 'connectors' })
       const rowStyle = { display: 'flex', alignItems: 'center', gap: '13px', padding: '14px 16px', borderBottom: '1px solid var(--dsw-alias-border-l1)' }
@@ -959,6 +957,36 @@
       const editing = saveState === 'pending' || saveState === 'saving'
       const saveLabel = saveState === 'saving' ? kbt('kbui.saving') : (saveState === 'pending' ? kbt('kbui.unsaved') : (saveState === 'ok' ? kbt('kbui.saved.check') : (saveState === 'err' ? kbt('kbui.retry.save') : kbt('kbui.autosave'))))
       const saveColor = saveState === 'err' ? 'var(--dsw-alias-state-error-primary)' : (saveState === 'ok' ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-label-secondary)')
+      const goalsTab = kbt('kbui.objectifs')
+      // Deux verites cote a cote, jamais confondues : ce que les kybers du
+      // projet DECLARENT appeler, et ce qui est REELLEMENT connecte sur
+      // Composio. Le bandeau dit d'ou vient la seconde.
+      const connsNote = connsReal === null
+        ? kbe('Reading the Composio connections…')
+        : (connsReal.missing === true
+          ? kbe('Composio is not loaded (restart Kybernos once): only declared tools are listed.')
+          : (connsReal.offline === true
+            ? kbe('Composio unreachable: only declared tools are listed.')
+            : (connsReal.configured === false
+              ? kbe('No Composio key configured on this machine: no real connection can be listed.')
+              : (() => {
+                const n = (Array.isArray(connsReal.connections) === true ? connsReal.connections : []).filter((c) => Array.isArray(c.accounts) === true && c.accounts.length > 0).length
+                return kbe('Real Composio connections — ') + n + (n === 1 ? kbe(' connected tool') : kbe(' connected tools')) + (connsReal.scan === true ? kbe(' (whole account, not only what this project declares)') : '') + (connsReal.stale === true ? kbe(' (last known state)') : '') + '.'
+              })())))
+      const connsOk = connsReal !== null && connsReal.missing !== true && connsReal.offline !== true && connsReal.configured !== false && connsReal.stale !== true
+      const go = (act, label, view) => h('button', { type: 'button', className: 'kb8-primary', 'data-kb': act, onClick: () => { try { set({ view: view }) } catch (e) { /* store unavailable */ } } }, h(KbDynIcon, { name: 'plus', size: 15 }), label)
+      const viewCtl = (vp) => h(KbViewCtl, { mode: vp.mode, setMode: vp.setMode })
+      // The top line of each list: its name, how many, what it is about behind the (i), the search, one action.
+      const heads = {
+        Threads: { count: threadsRows.length },
+        [kbt('kbui.documents')]: { count: docsRows.length, help: kbe('The files you sent in the chats of this workspace.', 'Les fichiers que tu as envoyés dans les chats de cet espace.'), action: docsRows.length > 0 ? viewCtl(docsVp) : null },
+        [goalsTab]: { title: kbe('Chat goals', 'Objectifs des chats'), count: goalRows.length, help: kbe('Every goal of the chats of this workspace, the ones in progress first. Type /goal in a chat to set one.', 'Tous les objectifs des chats de cet espace, ceux en cours d’abord. Tape /goal dans un chat pour en fixer un.') },
+        Deliverables: { title: kbt('menu.deliverables'), count: mine.length, help: kbe('The pages, files and decks made in the chats of this workspace.', 'Les pages, fichiers et présentations créés dans les chats de cet espace.'), action: mine.length > 0 ? viewCtl(delivVp) : null },
+        [kbt('kbui.skills')]: { count: skillRows.filter((r) => r.attached === true).length, help: kbt('kbui.skills.hint') + (projActiveIds.length === 0 ? ' ' + kbe('No AI agent team has run in this project’s threads yet.') + ' ' + kbe('The list below is the environment’s skill catalog.') : ''), action: skillRows.length > 0 ? go('project-skills-browse', kbt('kbui.skills.browse'), 'skills') : null },
+        [kbt('kbui.connecteurs')]: { count: connSelCount, help: kbe('Tick the connectors this project works with — the selection saves automatically. Connecting or disconnecting an app applies to your whole account.', 'Coche les connecteurs avec lesquels ce projet travaille — la sélection est enregistrée automatiquement. Connecter ou déconnecter une app vaut pour tout ton compte.') + (connsOk ? ' ' + connsNote : ''), action: KB_CP === true && connRows.length > 0 ? go('project-conns-browse', kbe('Connect an app', 'Connecter une app'), 'connectors') : null },
+      }
+      const listed = { Threads: threadsRows, [kbt('kbui.documents')]: docsRows, [goalsTab]: goalRows, Deliverables: mine, [kbt('kbui.skills')]: skillRows, [kbt('kbui.connecteurs')]: connRows }[tab]
+      const head = heads[tab] === undefined ? null : kbWsHead(Object.assign({ title: tab, search: q !== '' || listed.length > 0 ? { value: q, onChange: setQ, label: kbt('kbui.search') + (tab === 'Deliverables' ? kbt('menu.deliverables') : tab).toLowerCase() + kbt('kbui.frag.inproject'), dataKb: 'project-search' } : null }, heads[tab]))
       const pane = (() => {
         if (tab === memoryTab) return h(KbWorkspaceMemory, { key: ws.workspaceId, ws })
         if (tab === 'Sources') return h(KbWorkspaceSources, { key: ws.workspaceId, ws, connsReal, openApps, startChatHere })
@@ -986,32 +1014,14 @@
                 (wsDelArm === true && wsDelBusy !== true ? h('button', { type: 'button', className: 'kb8-chip', onClick: () => setWsDelArm(false) }, kbe('Cancel', 'Annuler')) : null))))
         }
         if (tab === kbt('kbui.details')) {
-          // Laid out like the Identity tab of an Agent Team: one card, the save controls in the page header, the project's icon only once (up there).
-          const field = { height: '44px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '12px', background: 'var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1))', padding: '0 14px', fontSize: '14px', color: 'var(--dsw-alias-label-primary)', outline: 'none', width: '100%', boxSizing: 'border-box' }
-          return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
-            // Name, description, then the context of the multi-device satellite; the icon and colour are picked on the tile beside the title.
-            h('div', { className: 'kbpd-card', 'data-kb': 'project-details-card' },
-              h('span', { className: 'kb8-parent' }, kbt('kbui.col.name')),
-              h('input', { value: nameDraft, onChange: (e) => updateDetails({ name: e.target.value }), style: field }),
-              h('span', { className: 'kb8-sub' }, kbt('kbui.shown.project')),
-              // Short description: the project card only shows its start, the whole text is set and read here.
-              h('span', { className: 'kbpd-lh' }, h('span', { className: 'kb8-parent' }, kbt('ui.description')), h('span', { className: 'kb8-parent' }, String(descDraft.length) + ' / 280')),
-              h('textarea', {
-                value: descDraft, rows: 3, maxLength: 280, 'data-kb': 'project-description',
-                'aria-label': kbt('ui.description'),
-                onChange: (e) => updateDetails({ desc: e.target.value }),
-                placeholder: kbt('ui.description.ph'),
-                style: Object.assign({}, field, { height: 'auto', minHeight: '76px', padding: '11px 14px', lineHeight: '1.5', resize: 'vertical', fontFamily: 'inherit' }),
-              }),
-              // The context of the multi-device satellite: the folders (nothing when it is off).
-              kbMdExtras('folder', ws)),
-            // Archive and Delete live in the Danger zone tab (lot 4): Details only edits identity.
-            null)
+          // The name, the description, the icon and the colour are edited in the page's header, Archive and Delete in the Danger zone: what is left here is the
+          // context of the multi-device satellite, its folders (the tab is only listed when it is there).
+          return kbMdExtras('folder', ws)
         }
         // The body of the Devices tab comes from the multi-device satellite (the tab is only listed when it is there).
-        if (tab === kbt('kbui.devices')) return kbMdExtras('devices', ws, () => chooseTab(environmentTab))
+        if (tab === kbt('kbui.devices')) return h(React.Fragment, null, kbWsHead({ title: tab, help: kbe('Your phone opens this computer live, end-to-end encrypted: nothing is copied. It sees every workspace, not only this one, and this computer must be on. Keys, settings, plugins and the terminal stay closed to it.', 'Ton téléphone ouvre cet ordinateur en direct, avec un chiffrement de bout en bout : rien n’est copié. Il voit tous les espaces, pas seulement celui-ci, et cet ordinateur doit être allumé. Les clés, les réglages, les plugins et le terminal lui restent fermés.') }), kbMdExtras('devices', ws))
         if (tab === environmentTab) return h(KbWorkspaceEnvironments, { key: ws.workspaceId, ws, goTab: chooseTab })
-        if (tab === kbe('Vault', 'Coffre')) return kbVaultScope('workspace', ws.workspaceId, ws.title)
+        if (tab === kbe('Vault', 'Coffre')) return kbVaultScope('workspace', ws.workspaceId, ws.title, kbWsHead)
         if (tab === 'Threads') {
           // Plus de maquette : soit de vrais threads, soit un etat vide explicite.
           if (threadsRows.length === 0) {
@@ -1023,7 +1033,6 @@
             return emptyX({ kb: 'project-threads-empty', title: kbe('No thread yet', 'Aucun fil pour l’instant'), text: kbe('Chats you open in this project show up here.', 'Les chats ouverts dans ce projet apparaissent ici.'), action: chatAction(kbe('New chat in this project', 'Nouveau chat dans ce projet')) })
           }
           return h(React.Fragment, null,
-            pagerTop(threadsVp),
             h('div', { className: 'kb8-rows' }, pageOf(threadsRows, threadsVp).map((sn) => {
               // Vignette de catégorie (maquette 20/10) : le sidebar classe déjà
               // chaque session — l'onglet Threads reprend la même sémantique.
@@ -1108,8 +1117,6 @@
             h('span', { className: 'kb8-parent' }, docMeta(d)),
             (docOpen === d.id ? docFiche(d) : null))
           return h(React.Fragment, null,
-            h('div', { className: 'kb8-docbar' }, h(KbViewCtl, { mode: docsVp.mode, setMode: docsVp.setMode })),
-            pagerTop(docsVp),
             (docsVp.mode === 'list'
               ? h('div', { className: 'kb8-rows', 'data-kb': 'project-docs-list' }, pageOf(docsRows, docsVp).map(docRow))
               : h('div', { className: 'kb8-docgrid', 'data-kb': 'project-docs-grid', ref: docsVp.gridRef }, pageOf(docsRows, docsVp).map(docCard))),
@@ -1131,7 +1138,6 @@
               ? emptyX({ kb: 'project-goals-empty-search', title: kbe('No matching chat goal', 'Aucun objectif de chat correspondant'), text: kbe('Try another search.', 'Essaie un autre terme.'), action: null })
               : emptyX({ kb: 'project-goals-empty', title: kbe('No chat goal yet', 'Aucun objectif de chat'), text: kbe('Type /goal followed by what you want done in a workspace chat.', 'Tape /goal suivi de ce que tu veux obtenir dans un chat de cet espace.'), action: chatAction(kbe('Open a chat in this project', 'Ouvrir un chat dans ce projet')) })
             : h(React.Fragment, null,
-              pagerTop(goalsVp),
               h('div', { className: 'kb8-rows', 'data-kb': 'project-goals-list' }, pageOf(goalRows, goalsVp).map((g) => {
                 const max = typeof g.maxGoalRounds === 'number' && g.maxGoalRounds > 0 ? g.maxGoalRounds : null
                 const done = typeof g.roundsStarted === 'number' ? g.roundsStarted : null
@@ -1207,8 +1213,6 @@
             h('span', { className: 'kb8-parent' }, delivMeta(a)),
             (delivOpen === a.path ? delivFiche(a) : null))
           return h(React.Fragment, null,
-            h('div', { className: 'kb8-docbar' }, h(KbViewCtl, { mode: delivVp.mode, setMode: delivVp.setMode })),
-            pagerTop(delivVp),
             (delivVp.mode === 'list'
               ? h('div', { className: 'kb8-rows', 'data-kb': 'project-deliv-list' }, pageOf(mine, delivVp).map(delivRow))
               : h('div', { className: 'kb8-docgrid', 'data-kb': 'project-deliv-grid', ref: delivVp.gridRef }, pageOf(mine, delivVp).map(delivCard))),
@@ -1225,8 +1229,6 @@
                 : kbe('No skill detected in the environment — install an AI agent team that declares one, or import one from the repository.'),
               action: { act: 'browse-skills', label: kbt('kbui.skills.browse'), run: () => { try { set({ view: 'skills' }) } catch (e) { /* page unavailable */ } } } })
           }
-          const attachedCount = skillRows.filter((r) => r.attached === true).length
-          const countLabel = String(attachedCount) + ' ' + kbt(attachedCount === 1 ? 'kbui.skills.one' : 'kbui.skills.many')
           const pillAttached = Object.assign({}, pillStyle, { borderColor: 'var(--dsw-alias-state-success-primary)', color: 'var(--dsw-alias-state-success-primary)' })
           // Champ de fiche local : `docField` vit dans l'onglet Documents, et
           // `delivField` dans celui des livrables.
@@ -1234,15 +1236,7 @@
             ? null
             : h('div', { className: 'kb8-docfield', key: k }, h('span', { className: 'kb8-parent' }, lab), h('span', { className: 'kb8-docval', title: String(val) }, String(val))))
           return h(React.Fragment, null,
-            (projActiveIds.length === 0 ? h('div', { className: 'kb8-sub', style: { marginBottom: '8px' }, 'data-kb': 'project-skills-emptynote' },
-              kbe('No AI agent team has run in this project’s threads yet.') + ' ' + kbe('The list below is the environment’s skill catalog.')) : null),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px', flexWrap: 'wrap' } },
-              h('span', { className: 'kb8-sub', style: { flex: 1, minWidth: '220px' }, 'data-kb': 'project-skills-hint' },
-                kbt('kbui.skills.hint') + ' (' + countLabel + ')'),
-              h('button', { type: 'button', className: 'kb8-primary', style: { padding: '8px 14px', height: 'auto', marginInlineStart: 'auto' }, 'data-kb': 'project-skills-browse', title: kbt('kbui.skill.repo'), onClick: () => { try { set({ view: 'skills' }) } catch (e) { /* store unavailable */ } } },
-                '+ ' + kbt('kbui.skills.browse'))),
             (skillsErr !== null ? h('div', { role: 'alert', className: 'kb8-sub', style: { color: 'var(--dsw-alias-state-error-primary)', marginBottom: '8px' }, 'data-kb': 'project-skills-error' }, kbt('kbui.skills.savefail') + skillsErr) : null),
-            pagerTop(skillsVp),
             h('div', { className: 'kb8-rows', 'data-kb': 'project-skills-list' }, pageOf(skillRows, skillsVp).map((k) => h('div', {
               className: 'kb8-row', key: k.key, 'data-kb': 'project-skill-row', 'data-attached': k.attached === true ? '1' : '0',
               onClick: () => { toggleSkill(k) },
@@ -1312,21 +1306,6 @@
             pagerOf(skillsVp))
         }
         if (tab === kbt('kbui.connecteurs')) {
-          // Deux verites cote a cote, jamais confondues : ce que les kybers du
-          // projet DECLARENT appeler, et ce qui est REELLEMENT connecte sur
-          // Composio. Le bandeau dit d'ou vient la seconde.
-          const connsNote = connsReal === null
-            ? kbe('Reading the Composio connections…')
-            : (connsReal.missing === true
-              ? kbe('Composio is not loaded (restart Kybernos once): only declared tools are listed.')
-              : (connsReal.offline === true
-                ? kbe('Composio unreachable: only declared tools are listed.')
-                : (connsReal.configured === false
-                  ? kbe('No Composio key configured on this machine: no real connection can be listed.')
-                  : (() => {
-                    const n = (Array.isArray(connsReal.connections) === true ? connsReal.connections : []).filter((c) => Array.isArray(c.accounts) === true && c.accounts.length > 0).length
-                    return kbe('Real Composio connections — ') + n + (n === 1 ? kbe(' connected tool') : kbe(' connected tools')) + (connsReal.scan === true ? kbe(' (whole account, not only what this project declares)') : '') + (connsReal.stale === true ? kbe(' (last known state)') : '') + '.'
-                  })())))
           // While the account is being read (the first time, or again after a connect / disconnect) the page says so: an empty-state card would claim there is nothing.
           if (connRows.length === 0 && connsReal === null) return h('span', { className: 'kb8-parent', 'data-kb': 'connectors-source' }, connsNote)
           if (connRows.length === 0) {
@@ -1415,16 +1394,8 @@
                 : null)))
           })
           return h(React.Fragment, null,
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px', flexWrap: 'wrap' } },
-              h('span', { className: 'kb8-sub', style: { flex: 1, minWidth: '220px' }, 'data-kb': 'project-conns-hint' },
-                kbe('Tick the connectors this project works with — the selection saves automatically. Connecting or disconnecting an app applies to your whole account.', 'Coche les connecteurs avec lesquels ce projet travaille — la sélection est enregistrée automatiquement. Connecter ou déconnecter une app vaut pour tout ton compte.')
-                + ' (' + String(connSelCount) + kbe(' selected', ' sélectionné' + (connSelCount > 1 ? 's' : '')) + ')'),
-              (KB_CP === true
-                ? h('button', { type: 'button', className: 'kb8-primary', style: { padding: '8px 14px', height: 'auto', marginInlineStart: 'auto' }, 'data-kb': 'project-conns-browse', onClick: () => { try { set({ view: 'connectors' }) } catch (e) { /* store unavailable */ } } }, '+ ' + kbe('Connect an app', 'Connecter une app'))
-                : null)),
             (connPickErr !== null ? h('div', { role: 'alert', className: 'kb8-sub', style: { color: 'var(--dsw-alias-state-error-primary)', marginBottom: '8px' }, 'data-kb': 'project-conns-error' }, kbe('The selection could not be saved: ', 'La sélection n’a pas pu être enregistrée : ') + connPickErr) : null),
-            h('span', { className: 'kb8-parent', 'data-kb': 'connectors-source' }, connsNote),
-            pagerTop(connsVp),
+            connsOk ? null : h('span', { className: 'kb8-parent', role: 'status', 'data-kb': 'connectors-source' }, connsNote),
             h('div', { className: 'kb8-rows', 'data-kb': 'project-conns-list' }, connNodes),
             pagerOf(connsVp))
         }
@@ -1470,28 +1441,17 @@
               h('div', { className: 'kbpd-lookbg', onClick: () => lookPair[1](false) }),
               h(KbPinIconPicker, { icon: iconDraft, color: colorDraft, onIcon: (n) => updateDetails({ icon: n }), onColor: (c) => updateDetails({ color: c }), onReset: () => updateDetails({ icon: '', color: '' }) })) : null),
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: 220 } },
-            h('h1', { className: 'kb8-h1 kb8-hd-h1' }, nameDraft || ws.title || ws.workspaceId),
-            // La description du projet s'affiche ici, sur tous les onglets —
-            // meme role que la mission sur la fiche d'un Kyber.
-            h('p', { className: 'kb8-sub', 'data-kb': 'project-description-line' },
-              (typeof wsUi.desc === 'string' && wsUi.desc.length > 0)
-                ? wsUi.desc
-                : kbt('kbui.project.sub'))),
-          (tab === kbt('kbui.details')
-            ? h('div', { className: 'kbpd-save', 'data-kb': 'project-save' },
-              h('span', { style: { fontSize: '12.5px', color: saveColor } }, saveLabel),
-              h('button', { type: 'button', className: 'kb8-chip', onClick: () => saveDetails() }, kbt('kbui.save.now')))
-            : null)),
+            h(KbWsIdentity, { key: ws.workspaceId, name: nameDraft, desc: descDraft, onName: (v) => updateDetails({ name: v }), onDesc: (v) => updateDetails({ desc: v }) })),
+          saveState === null ? null : h('div', { className: 'kbpd-save', role: 'status', 'data-kb': 'project-save' },
+            h('span', { style: { fontSize: '12.5px', color: saveColor } }, saveLabel),
+            saveState === 'err' ? h('button', { type: 'button', className: 'kb8-chip', onClick: () => saveDetails() }, kbt('kbui.save.now')) : null)),
         h('style', null, kbWorkspaceStyles),
         h('div', { className: 'kbprojectv2-frame' },
           h(KbWorkspaceTabs, { tabs: TABS, tab, chooseTab, icon: (t) => tabIcons[allTabs.indexOf(t)] }),
           h('div', { className: 'kbprojectv2-panel' },
-            tab === kbt('kbui.objectifs') ? h(React.Fragment, null,
-              h(KbGoalObservations, { key: ws.workspaceId, ws, goals: projData && Array.isArray(projData.goals) ? projData.goals : [], openSources: () => chooseTab('Sources') }),
-              h('h3', { style: { fontSize: '15px', margin: '22px 0 10px' } }, kbe('Chat goals', 'Objectifs des chats'))) : null,
-            tab === kbt('kbui.connecteurs') ? h(KbWorkspaceApps, { key: ws.workspaceId, ws, openApps, sources: () => chooseTab('Sources') }) : null,
-            ((tab === 'Sources' || tab === memoryTab || (tab === kbt('kbui.objectifs') && !projData?.goals?.length) || tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === environmentTab || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
-            pane)))
+            head,
+            pane,
+            tab === goalsTab ? h(KbGoalObservations, { key: ws.workspaceId, ws, goals: projData && Array.isArray(projData.goals) ? projData.goals : [], openSources: () => chooseTab('Sources') }) : null)))
     }
     // La langue est resolue a l'APPEL, jamais a la definition : `kbCtx` n'est
     // renseigne qu'apres apply(), et le service `locale` peut ne pas etre injecte.

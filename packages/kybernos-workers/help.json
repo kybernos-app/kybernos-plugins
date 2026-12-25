@@ -5,8 +5,8 @@
   },
   "steps": [
     {
-      "fr": "Ouvre Réglages › Workers : une ligne par assistant, avec son état (« Prêt », « À installer », « À connecter »…).",
-      "en": "Open Settings › Workers: one row per assistant, with its state (“Ready”, “To install”, “To connect”…)."
+      "fr": "Ouvre Réglages › Fournisseur IA et modèles : une ligne par assistant, avec son état (« Prêt », « À installer », « À connecter »…).",
+      "en": "Open Settings › AI Providers and Models: one row per assistant, with its state (“Ready”, “To install”, “To connect”…)."
     },
     {
       "fr": "Clique le bouton de la ligne : Activer, Vérifier, Installer (Kybernos montre la commande et attend ton accord) ou Se connecter.",
@@ -22,8 +22,8 @@
     }
   ],
   "where": {
-    "fr": "Réglages › Workers",
-    "en": "Settings › Workers",
+    "fr": "Réglages › Fournisseur IA et modèles",
+    "en": "Settings › AI Providers and Models",
     "page": true
   },
   "good": {

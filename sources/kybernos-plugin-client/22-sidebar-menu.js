@@ -287,31 +287,31 @@
       { id: 'kybernos-app', title: 'kybernos app', group: 'connect' },
       { id: 'ai-models', title: 'ai providers and models', group: 'models' },
       { id: 'auto-routing', title: 'ai routing', group: 'models' },
-      { id: 'personal-data', title: 'personal data', group: 'models' },
-      { id: 'usage', title: 'usage', group: 'models' },
       { id: 'workers', title: 'workers', group: 'models' },
-      { id: 'kaby', title: 'kaby', group: 'agents' },
-      { id: 'automations', title: 'automations', group: 'agents' },
-      { id: 'commands', title: 'commands', group: 'agents' },
-      { id: 'agent-presets', title: 'agent presets', group: 'agents' },
-      { id: 'skills', title: 'skills', group: 'tools' },
-      { id: 'tools', title: 'tools', group: 'tools' },
-      { id: 'connectors', title: 'connectors', group: 'tools' },
-      { id: 'kaby-mcp', title: 'kaby mcp', group: 'tools' },
       { id: 'vault', title: 'vault', group: 'tools' },
       { id: 'web-search', title: 'web search', group: 'tools' },
-      { id: 'memory', title: 'memory & lessons', group: 'memory' },
-      { id: 'learned-skills', title: 'learned skills', group: 'memory' },
-      { id: 'atlas', title: 'atlas', group: 'memory' },
-      { id: 'voice', title: 'voice', group: 'voice' },
-      { id: 'calls', title: 'audio & video calls', group: 'voice' },
+      { id: 'tools', title: 'tools', group: 'tools' },
+      { id: 'connectors', title: 'connectors', group: 'tools' },
+      { id: 'skills', title: 'skills', group: 'tools' },
+      { id: 'kaby-mcp', title: 'kaby mcp', group: 'tools' },
+      { id: 'personal-data', title: 'personal data', group: 'tools' },
+      { id: 'usage', title: 'usage', group: 'tools' },
+      { id: 'calls', title: 'audio & video calls', group: 'calls' },
+      { id: 'kaby', title: 'kaby', group: 'agents' },
+      { id: 'agent-presets', title: 'agent presets', group: 'agents' },
+      { id: 'automations', title: 'automations', group: 'agents' },
+      { id: 'commands', title: 'commands', group: 'agents' },
+      { id: 'voice', title: 'voice', group: 'look' },
       { id: 'theme', title: 'theme', group: 'look' },
       { id: 'templates', title: 'templates', group: 'look' },
       { id: 'language', title: 'language', group: 'look' },
+      { id: 'memory', title: 'memory & lessons', group: 'memory' },
+      { id: 'learned-skills', title: 'learned skills', group: 'memory' },
+      { id: 'atlas', title: 'atlas', group: 'memory' },
       { id: 'remote-connection', title: 'remote connection', group: 'devices' },
-      { id: 'widget', title: 'widget', group: 'devices' },
       { id: 'remote-computers', title: 'remote computers', group: 'devices' },
       { id: 'phone-usb', title: 'android usb', group: 'devices' },
+      { id: 'widget', title: 'widget', group: 'system' },
       { id: 'activity-log', title: 'activity log', group: 'system' },
       { id: 'suite', title: 'kybernos suite', group: 'system' },
       // Batch 5 (2026-12-08): the Suite's own Plugins page, drawn inside Settings; the engine's page (« built-in plugins ») is kept for « Native manager ».
@@ -1110,7 +1110,8 @@
       return null
     }
     /** The 16 px tray-and-arrow icon, drawn here (a vector, no file). */
-    const kbImportIcon = (doc) => {
+    const kbImportIcon = (doc) => kbSvgNode(doc, ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14'])
+    const kbSvgNode = (doc, paths) => {
       const NS = 'http://www.w3.org/2000/svg'
       const svg = doc.createElementNS(NS, 'svg')
       svg.setAttribute('viewBox', '0 0 24 24')
@@ -1122,7 +1123,7 @@
       svg.setAttribute('stroke-linecap', 'round')
       svg.setAttribute('stroke-linejoin', 'round')
       svg.setAttribute('aria-hidden', 'true')
-      for (const d of ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14']) {
+      for (const d of paths) {
         const path = doc.createElementNS(NS, 'path')
         path.setAttribute('d', d)
         svg.appendChild(path)
@@ -1211,6 +1212,40 @@
       } catch (e) { /* no DOM, or the header moved: no icon */ }
       return changed
     }
+    const KB_VIEW_MENU = '[role="menu"][class*="viewOptionsMenu"]'
+    /** The switch « Pin the chats I write in », at the end of the native display menu of the Workspaces list (Group by, Order by, Filter): that menu takes no
+     *  row from outside, so the row is made from its own (same classes). Idempotent; nothing when the menu has another shape. */
+    const kbSyncAutoPin = (menu) => {
+      try {
+        const last = menu.querySelector('[class*="itemWrap"]:last-child')
+        const label = menu.querySelector('[class*="_label"]')
+        const rule = menu.querySelector('[role="separator"]')
+        if (last === null || label === null || rule === null || menu.querySelector('[data-kb="pins-auto"]') !== null) return false
+        const doc = menu.ownerDocument
+        const wrap = last.cloneNode(true)
+        const btn = wrap.querySelector('button')
+        const icon = wrap.querySelector('[class*="itemIcon"]')
+        const text = wrap.querySelector('[class*="itemLabel"]')
+        if (btn === null || icon === null || text === null) return false
+        const head = label.cloneNode(false)
+        head.textContent = kbe('Pinned', 'Épinglés')
+        text.textContent = kbe('Pin the chats I write in', 'Épingler les chats où j’écris')
+        icon.replaceChildren(kbSvgNode(doc, ['M12 17v5', 'M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.7l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z']))
+        btn.className = btn.className.split(' ').filter((c) => /selected/i.test(c) === false).join(' ')
+        while (text.nextSibling !== null) text.nextSibling.remove()
+        const knob = doc.createElement('span')
+        knob.className = 'kb-menusw'
+        knob.setAttribute('aria-hidden', 'true')
+        btn.appendChild(knob)
+        btn.setAttribute('role', 'menuitemcheckbox')
+        btn.setAttribute('data-kb', 'pins-auto')
+        const paint = () => btn.setAttribute('aria-checked', kbPinsState.auto === true ? 'true' : 'false')
+        paint()
+        btn.addEventListener('click', (ev) => { ev.stopPropagation(); void kbPinsSetAuto(kbPinsState.auto !== true).then(paint); paint() })
+        last.parentElement.append(rule.cloneNode(false), head, wrap)
+        return true
+      } catch (e) { return false }
+    }
     /** What the page shows of the Workspaces header, apart from our icon: the native search button is hidden (the search at the top of
      *  the sidebar, beside the logo, is the way in), and the icon group is as wide as its three buttons. */
     const KB_WS_HEADER_CSS = '[data-slot="sidebar.workspaces"] [class*="_searchSlot"] button{display:none!important}' +
@@ -1278,6 +1313,7 @@
           for (let r = 0; r < records.length; r += 1) {
             const added = records[r].addedNodes
             for (let i = 0; i < added.length; i += 1) {
+              if (added[i].nodeType === 1 && added[i].matches(KB_VIEW_MENU) === true) kbSyncAutoPin(added[i])
               if (worth(added[i]) === true) { kbHideNativeMoreRow(document); kbHideNativeExtraRows(document); kbSyncImportEntry(document, kbt('kbui.import.chats')); return }
             }
           }

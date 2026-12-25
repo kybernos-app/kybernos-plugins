@@ -99,7 +99,7 @@
       let clickedTab = false
       const walk = () => {
         tries += 1
-        const pane = dlg.querySelector('[data-slot="settings.section"]')
+        const pane = document.querySelector('[data-kb="settings-popup"] [data-slot="settings.section"]') || dlg.querySelector('[data-slot="settings.section"]')
         if (pane !== null) {
           // The Theme page opens on the studio: these settings live in the classic editor, asked for first.
           if (e.page === 'theme' && e.sec !== '' && pane.querySelector('[data-kb="theme-hub"], [data-kb="theme-studio8"]') !== null && tries < 20) {
@@ -227,7 +227,10 @@
         const cell = Array.from(dlg.querySelectorAll('[class*="navList"] [data-kb-t]')).find((c) => String(c.dataset.kbT) === key)
         setQ('')
         setSel(0)
-        if (cell !== undefined) { try { cell.click() } catch (er) { /* gone */ } }
+        // A page that left the menu opens in its window (one of another bundle, known by its title only, is still opened by its cell).
+        const popup = kbSettingsPopupOf(key)
+        const inWindow = popup !== null && kbSettingsPopupOpen !== null && kbSettingsPopupOpen(popup) === true
+        if (inWindow !== true && cell !== undefined) { try { cell.click() } catch (er) { /* gone */ } }
         if (x.kind === 'item') kbSsReveal(dlg, x.e)
       }
       const ph = kbt('settings.search')
@@ -331,7 +334,7 @@
    cible par son CONTENU (le seul [role=dialog] qui porte la navigation des
    sections) parce que les classes du shell sont hachees a chaque build, alors
    que l'attribut data-slot est le contrat public des slots. */
-html[data-kb-settings-full="on"] [role="dialog"]:has([data-slot="settings.section"]){width:100vw;height:100vh;max-width:100vw;max-height:100vh;border-radius:0}
+html[data-kb-settings-full="on"] [role="dialog"]:not(.kbsp):has([data-slot="settings.section"]){width:100vw;height:100vh;max-width:100vw;max-height:100vh;border-radius:0}
 /* Le retour : le gabarit d'une ligne de navigation du shell (14/22, poids 500),
    pose a la place du titre « Settings ». */
 .kbsb{display:inline-flex;align-items:center;gap:6px;margin:0;padding:2px 6px 2px 0;border:none;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;font-weight:500;line-height:22px;cursor:pointer}

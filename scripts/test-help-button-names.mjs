@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p) => readFileSync(join(root, p), 'utf8')
 const CASES = [
   { help: 'packages/kybernos-cloud/help.json', client: 'packages/kybernos-cloud/client.js',
-    names: { en: ['Re-import', 'Send Kybernos chats'], fr: ['Réimporter', 'Envoyer les chats Kybernos'] }, gone: ['Re-import models', '“Send chats”', 'Réimporter les modèles', '« Envoyer les chats »'] },
+    names: { en: ['Send Kybernos chats'], fr: ['Envoyer les chats Kybernos'] }, gone: ['Re-import', 'Réimporter', '“Send chats”', 'Réimporter les modèles', '« Envoyer les chats »'] },
   { help: 'packages/kybernos-plugin/help.json', client: 'packages/kybernos-plugin/client.js',
     // The Team step (2026-10-24): the segment next to « Yours » and the row action. Both are drawn by the page (the French « Équipe » and « Proposer à l’équipe… » too).
     names: { en: ['Suggest skills from stable automations', 'Team', 'Propose to team…'], fr: ['Suggérer des skills depuis les automatisations stables', 'Équipe', 'Proposer à l’équipe…'] }, gone: ['“Create skills”', '« Créer des skills »'] },

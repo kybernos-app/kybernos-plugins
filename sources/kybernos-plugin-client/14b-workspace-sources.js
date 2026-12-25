@@ -13,7 +13,7 @@
 .kbprojectv2-line{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
 .kbprojectv2-info{flex:1 1 175px;min-width:0;overflow-wrap:anywhere}.kbprojectv2-title{font-size:20px;line-height:1.35;font-weight:700;letter-spacing:-.4px}
 .kbprojectv2-sub,.kbprojectv2-note,.kbprojectv2-state{font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary)}.kbprojectv2-sub{margin-top:3px}.kbprojectv2-note{display:flex;align-items:center;gap:8px;margin-top:10px}.kbprojectv2-note svg{flex:none}
-.kbprojectv2-group{font-weight:680;font-size:15px;letter-spacing:-.2px}.kbprojectv2-group small{font-weight:500;margin-left:7px;color:var(--dsw-alias-label-secondary)}
+.kbprojectv2-group{display:flex;align-items:center;gap:4px;font-weight:680;font-size:15px;letter-spacing:-.2px}.kbprojectv2-group small{font-weight:500;margin-left:7px;color:var(--dsw-alias-label-secondary)}
 .kbprojectv2-stack .kb8-rows{margin-top:11px}.kbprojectv2-stack .kb8-row{cursor:default;min-height:70px;box-sizing:border-box;gap:13px;text-align:left}.kbprojectv2-stack .kb8-row:last-child{border-bottom:0}
 .kbprojectv2-stack .kb8-row .kbprojectv2-info{flex:1 1 0}.kbprojectv2-stack .kb8-row strong{font-weight:650}.kbprojectv2-state{font-size:12px;display:inline-flex;align-items:center;gap:6px}
 .kbprojectv2-state:before{content:'';width:6px;height:6px;flex:none;background:currentColor;border-radius:50%}.kbprojectv2-state.on:before{background:var(--dsw-alias-success-primary,currentColor)}
@@ -26,19 +26,57 @@
 .kbprojectv2-form label{display:grid;gap:5px;font-weight:600;font-size:13px;min-width:0}.kbprojectv2-form .kbprojectv2-field{background:var(--dsw-alias-bg-layer-2);width:100%;font-weight:400}.kbprojectv2-form select option,.kbprojectv2-select option{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
 @container kbws (max-width:740px){.kbprojectv2-nav{position:static;width:100%;overflow:visible}.kbprojectv2-nav .kb8-tab{display:none}.kbprojectv2-nav .kbprojectv2-select{display:block;width:100%;height:39px;font-size:14px;font-weight:600}.kbprojectv2-panel{flex-basis:100%}}
 @container kbpanel (max-width:480px){.kbprojectv2-stack .kb8-row{padding:12px;gap:10px;flex-wrap:wrap}.kbprojectv2-stack .kb8-row .kbprojectv2-info{flex-basis:calc(100% - 58px)}.kbprojectv2-stack .kb8-row .kbprojectv2-state{margin-left:46px}.kbprojectv2-stack .kb8-row button{margin-left:auto}.kbprojectv2-stack .kb8-search{width:100%}.kbprojectv2-stack{gap:20px}.kbprojectv2-title{font-size:18px}.kbprojectv2-stack .kbprojectv2-line>.kbprojectv2-info{flex-basis:100%}}
+.kbwsh{flex-wrap:nowrap}.kbwsh .kb8-primary,.kbwsh .kbprojectv2-btn,.kbwsh .kb-bar-search{flex:none}
+.kbwsh-t{display:flex;align-items:center;gap:8px}.kbwsh-t .kbprojectv2-title{margin:0;min-width:0}.kbwsh-n{font-size:13px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
+.kbwsh-i{appearance:none;display:inline-grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:9px;background:none;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kbwsh-i:hover,.kbwsh-i[aria-expanded=true]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}.kbwsh-i:focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:-2px}
+.kbprojectv2-panel .kb-bar-search:focus-within{width:min(245px,45cqw)}
+.kbwsh-edit{appearance:none;display:block;box-sizing:border-box;width:100%;margin:0 -8px;padding:2px 7px;border:1px solid transparent;border-radius:9px;background:none;color:inherit;font:inherit;letter-spacing:inherit;resize:none;overflow:hidden;text-overflow:ellipsis;outline:none}
+textarea.kbwsh-edit{font-family:inherit;font-size:14px;line-height:1.5;color:var(--dsw-alias-label-secondary)}.kbwsh-edit::placeholder{color:var(--dsw-alias-label-tertiary)}
+.kbwsh-edit:hover{background:var(--dsw-alias-bg-layer-2)}.kbwsh-edit:focus{background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l3,var(--dsw-alias-label-secondary))}
+.kbprojectv2-panel>.kb6-pager{margin-top:0}
+@container kbpanel (max-width:480px){.kbwsh{flex-wrap:wrap}.kbwsh .kb-bar-search{width:120px}}
 `
     const KbWorkspaceTabs = ({ tabs, tab, chooseTab, icon }) => {
-      const label = t => t === 'Deliverables' ? kbt('menu.deliverables') : t
+      const label = t => t === 'Deliverables' ? kbt('menu.deliverables') : t === kbt('kbui.details') ? kbe('Context', 'Contexte') : t
       const title = kbe('Workspace sections', 'Rubriques de l’espace')
       return h('nav', { className: 'kbprojectv2-nav', 'aria-label': title },
         h('select', { className: 'kbprojectv2-field kbprojectv2-select', 'aria-label': title, 'data-kb': 'project-section', value: tab, onChange: e => chooseTab(e.target.value) }, tabs.map(t => h('option', { key: t, value: t }, label(t)))),
         tabs.map(t => h('button', { type: 'button', key: t, className: 'kb8-tab' + (tab === t ? ' on' : ''), 'aria-current': tab === t ? 'page' : undefined, 'data-kb': 'project-tab-' + t.toLowerCase(), onClick: () => chooseTab(t) }, h(KbDynIcon, { name: icon(t), size: 15 }), label(t))))
     }
     const kbWsAction = (key, text, click, cls, icon, disabled) => h('button', { type: 'button', className: cls || 'kbprojectv2-btn', 'data-kb': 'ws-' + key, onClick: click, disabled: !!disabled }, icon ? h(KbDynIcon, { name: icon, size: 15 }) : null, text)
-    const kbWsTitle = (title, sub) => h('div', { className: 'kbprojectv2-info' }, h('div', { className: 'kbprojectv2-title' }, title), h('div', { className: 'kbprojectv2-sub' }, sub))
-    const KbWorkspaceApps = ({ openApps, sources }) => h('div', { className: 'kbprojectv2-line' },
-      kbWsTitle(kbt('kbui.connecteurs'), kbe('Connect once, then choose which inputs this workspace can use.', 'Connecte tes services, puis choisis les sources de cet espace.')),
-      kbWsAction('to-sources', 'Sources', sources), kbWsAction('add-connection', kbe('Manage connections', 'Gérer les connexions'), openApps, 'kb8-primary', 'blocks'))
+    // What a page explains stays behind its (i): one line of title, then the list (owner, 2026-12-25).
+    const KbWsInfo = ({ about, text }) => h(KbHoverCard, { className: 'kbwsh-i', dataKb: 'ws-help', label: kbe('About ', 'À propos de ') + about, card: () => h('p', { style: { margin: 0 } }, text) }, Icon('info', 15))
+    const kbWsTitle = (title, help, count) => h('div', { className: 'kbprojectv2-info kbwsh-t' }, h('h2', { className: 'kbprojectv2-title' }, title), typeof count === 'number' && count > 0 ? h('span', { className: 'kbwsh-n' }, String(count)) : null, help ? h(KbWsInfo, { about: title, text: help }) : null)
+    // The small search of the Workspaces page: it grows while it is used.
+    const kbWsSearch = (value, onChange, label, dataKb) => h('label', { className: 'kb-bar-search' }, Icon('search', 15), h('input', { type: 'search', value, 'data-kb': dataKb, 'aria-label': label, placeholder: kbt('tb.search.toggle') + '…', onChange: (e) => onChange(e.target.value) }))
+    /** The one line on top of a section: title, count, (i), search, then its action. `search` = { value, onChange, label, dataKb }. */
+    const kbWsHead = (o) => h('div', { className: 'kbprojectv2-line kbwsh', 'data-kb': 'ws-head' }, kbWsTitle(o.title, o.help, o.count), o.search ? kbWsSearch(o.search.value, o.search.onChange, o.search.label, o.search.dataKb) : null, o.action || null)
+    /** The name and the description of the workspace, written where they are read. Enter leaves the field, Escape puts back what was there. */
+    const KbWsIdentity = ({ name, desc, onName, onDesc }) => {
+      const before = React.useRef('')
+      const area = React.useRef(null)
+      React.useLayoutEffect(() => {
+        const el = area.current
+        if (el === null) return undefined
+        const fit = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' }
+        fit()
+        window.addEventListener('resize', fit)
+        return () => window.removeEventListener('resize', fit)
+      }, [desc])
+      const field = (value, change, needed) => ({
+        value, onChange: (e) => change(e.target.value), onFocus: () => { before.current = value },
+        onBlur: () => { if (needed && value.trim() === '' && before.current !== '') change(before.current) },
+        onKeyDown: (e) => {
+          if (e.nativeEvent && e.nativeEvent.isComposing) return
+          if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() }
+          else if (e.key === 'Escape') { e.stopPropagation(); if (value !== before.current) change(before.current); e.currentTarget.blur() }
+        },
+      })
+      return h(React.Fragment, null,
+        h('h1', { className: 'kb8-h1 kb8-hd-h1' }, h('input', { ...field(name, onName, true), className: 'kbwsh-edit', maxLength: 80, 'data-kb': 'project-name', 'aria-label': kbt('kbui.col.name') })),
+        h('textarea', { ...field(desc, (v) => onDesc(v.replace(/\s*\n\s*/g, ' ')), false), ref: area, rows: 1, maxLength: 280, className: 'kb8-sub kbwsh-edit', 'data-kb': 'project-description', 'aria-label': kbt('ui.description'), placeholder: kbt('ui.description.ph') }))
+    }
     const KbWorkspaceSources = ({ ws, connsReal, openApps, startChatHere }) => {
       const [data, setData] = React.useState(null)
       const [error, setError] = React.useState('')
@@ -107,15 +145,13 @@
           kbWsAction('add-source', kbe('Add source', 'Ajouter une source'), () => { const c = choices[0]; setDraft({ ref: c ? c.ref : '', name: c ? c.name : '' }); setError('') }, 'kb8-primary', 'plus', !data || busy || !!draft)),
         error ? h('div', { className: 'kbprojectv2-line', role: 'alert' }, error === 'duplicate' ? kbe('This source or name is already in use.', 'Cette source ou ce nom existe déjà.') : error === 'changed' ? kbe('Sources changed. Reload before editing.', 'Les sources ont changé. Actualise avant de modifier.') : kbe('Cannot load or save sources.', 'Impossible de charger ou d’enregistrer les sources.'), kbWsAction('retry', kbe('Reload', 'Actualiser'), retry)) : null,
         form,
-        h('div', null, h('div', { className: 'kbprojectv2-line' }, h('div', { className: 'kbprojectv2-group' }, kbe('On your devices', 'Sur tes appareils')), kbWsAction('source-chat', kbe('New thread', 'Nouveau fil'), startChatHere, 'kbprojectv2-source-link', 'message-square')),
+        h('div', null, h('div', { className: 'kbprojectv2-line' }, h('div', { className: 'kbprojectv2-group' }, kbe('On your devices', 'Sur tes appareils'), h(KbWsInfo, { about: kbe('devices', 'tes appareils'), text: kbe('No setup here. Kaby asks for your approval in the thread before each capture.', 'Rien à configurer ici. Kaby te demande ton accord dans le fil avant chaque capture.') })), kbWsAction('source-chat', kbe('New thread', 'Nouveau fil'), startChatHere, 'kbprojectv2-source-link', 'message-square')),
           h('div', { className: 'kb8-rows' },
             device('monitor', kbe('Computer', 'Ordinateur'), kbe('One screenshot of a tab, a window or the entire screen', 'Une capture d’un onglet, d’une fenêtre ou de l’écran entier')),
             device('smartphone', kbe('Phone or tablet', 'Téléphone ou tablette'), kbe('One screenshot of the selected Android device over USB', 'Une capture de l’appareil Android sélectionné en USB')),
-            device('mic', kbe('Microphone', 'Microphone'), kbe('A short audio clip from your microphone', 'Un court extrait audio du microphone'))),
-          h('div', { className: 'kbprojectv2-note' }, Icon('lock', 15), kbe('No setup here. Kaby asks for your approval in the thread before each capture.', 'Rien à configurer ici. Kaby te demande ton accord dans le fil avant chaque capture.'))),
-        h('div', null, h('div', { className: 'kbprojectv2-line' }, h('div', { className: 'kbprojectv2-group' }, kbe('From Apps', 'Depuis Apps'), data ? h('small', null, rows.length) : null),
-          rows.length ? h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { type: 'search', 'aria-label': kbe('Search sources', 'Rechercher une source'), placeholder: kbe('Search sources', 'Rechercher une source'), value: search, onChange: e => setSearch(e.target.value) })) : null),
+            device('mic', kbe('Microphone', 'Microphone'), kbe('A short audio clip from your microphone', 'Un court extrait audio du microphone')))),
+        h('div', null, h('div', { className: 'kbprojectv2-line' }, h('div', { className: 'kbprojectv2-group' }, kbe('From Apps', 'Depuis Apps'), data ? h('small', null, rows.length) : null, h(KbWsInfo, { about: kbe('sources', 'les sources'), text: kbe('Enabled does not mean listening. Kaby reads on request. Webhooks keep only the latest event in memory until paused or restarted. App, API and MCP permissions stay unchanged.', 'Activée ne signifie pas en écoute. Kaby lit à la demande. Les webhooks gardent le dernier événement en mémoire jusqu’à la pause ou au redémarrage. Les droits Apps, API et MCP restent inchangés.') })),
+          rows.length ? kbWsSearch(search, setSearch, kbe('Search sources', 'Rechercher une source')) : null),
           h('div', { className: 'kb8-rows' }, filtered.length ? filtered.map(sourceRow) : h('div', { className: 'kb8-row kbprojectv2-sub' }, !data ? (error ? '—' : kbt('kbui.loading')) : rows.length ? kbe('No matching sources.', 'Aucune source trouvée.') : kbe('No sources linked to this workspace yet.', 'Aucune source associée à cet espace pour le moment.'))),
-          h('div', { className: 'kbprojectv2-note' }, manage),
-          rows.length ? h('div', { className: 'kbprojectv2-sub' }, kbe('Enabled does not mean listening. Kaby reads on request. Webhooks keep only the latest event in memory until paused or restarted. App, API and MCP permissions stay unchanged.', 'Activée ne signifie pas en écoute. Kaby lit à la demande. Les webhooks gardent le dernier événement en mémoire jusqu’à la pause ou au redémarrage. Les droits Apps, API et MCP restent inchangés.')) : null))
+          h('div', { className: 'kbprojectv2-note' }, manage)))
     }

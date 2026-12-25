@@ -1755,6 +1755,13 @@ html:not([data-kb-domain="dev"]) [class*="panelRow"]:has([data-forge-glyph]){dis
   mask-size:contain;mask-repeat:no-repeat;mask-position:center;
   -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
   -webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center}
+/* The arrow that folds the list sits ON that icon and takes its place while the pointer is on the row (owner, 2026-12-25). On touch the icon itself is the button. */
+[data-sidebar-workspace-header]{position:relative}
+[data-sidebar-workspace-header] > [data-kb-ws-collapse]{position:absolute;z-index:1;left:var(--kb-ws-icon-x,8px);top:50%;width:24px;height:24px;margin:-12px 0 0 -4px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer}
+[data-kb-ws-collapse] svg{transition:transform .12s var(--ds-ease-in-out)}
+[data-kb-ws-collapse][aria-expanded="true"] svg{transform:rotate(90deg)}
+[data-sidebar-workspace-header]:is(:hover,:focus-within):has(> [data-kb-ws-collapse]) > [class*="_sectionLabel"]::before{visibility:hidden}
+@media (hover:none){[data-sidebar-workspace-header] > [data-kb-ws-collapse]{pointer-events:auto!important}[data-sidebar-workspace-header]:is(:hover,:focus-within) > [class*="_sectionLabel"]::before{visibility:visible!important}[data-kb-ws-collapse] svg{opacity:0}}
 /* Demande du 28/10 : dans le pied, les trois actions (recherche+, filtre, ajout) ET le bouton de recherche ne s'affichent
    QU'AU SURVOL de la rangée. L'hôte ne le fait pas seul — mesuré : sans ces règles, les trois icônes restent visibles au repos
    (mon premier essai les masquait, puis je les avais retirées à tort). La recherche reste visible quand elle est ouverte, sinon
@@ -2004,6 +2011,10 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 .kb6-viewbtn .kb6-viewlab{display:none;white-space:nowrap}
 .kb6-viewbtn.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);padding:0 11px}
 .kb6-viewbtn.on .kb6-viewlab{display:inline}
+.kb-menusw{flex:none;position:relative;width:28px;height:16px;margin-inline-start:auto;border-radius:999px;background:var(--dsw-alias-border-l3,var(--dsw-alias-border-l2))}
+.kb-menusw::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .15s}
+[aria-checked=true]>.kb-menusw{background:var(--dsw-alias-state-success-primary)}[aria-checked=true]>.kb-menusw::after{transform:translateX(12px)}
+@media (prefers-reduced-motion:reduce){.kb-menusw::after{transition:none}}
 .kb6-pager{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:12px}
 .kb6-pgbtn{width:26px;height:26px;border-radius:7px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer;line-height:1}
 .kb6-pgbtn:disabled{opacity:.35;cursor:default}

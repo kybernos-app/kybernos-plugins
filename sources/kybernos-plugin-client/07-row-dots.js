@@ -273,9 +273,7 @@ const kbWsCollapseApply = () => { try {
   const btn = header !== null ? header.querySelector('[data-kb-ws-collapse]') : null
   if (btn !== null) {
     const expanded = collapsed === true ? 'false' : 'true'
-    const label = collapsed === true ? '▸' : '▾'
     if (btn.getAttribute('aria-expanded') !== expanded) btn.setAttribute('aria-expanded', expanded)
-    if (btn.textContent !== label) btn.textContent = label
   }
 } catch (e) { /* untouched */ } }
 /* Toggle in the native header; re-run each scan (React recreates it). */
@@ -287,8 +285,8 @@ const kbWsCollapseEnsure = () => { try {
   const col = kbWsCollapsedRead() === true
   const btn = document.createElement('button'); btn.type = 'button'
   btn.setAttribute('data-kb-ws-collapse', ''); btn.setAttribute('aria-label', 'Workspaces'); btn.setAttribute('aria-expanded', col === true ? 'false' : 'true')
-  btn.textContent = col === true ? '▸' : '▾'
-  btn.style.cssText = 'background:transparent;border:none;color:inherit;cursor:pointer;padding:0 2px;flex:none'
+  // Drawn over the folder icon: the pointer on the row turns the icon into the arrow, as on each workspace row (rules beside the icon's, piece 05).
+  btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'
   btn.addEventListener('click', (ev) => { try { ev.stopPropagation() } catch (e) {} kbWsColCache = kbWsCollapsedRead() !== true; try { window.localStorage.setItem(KB_WS_COLLAPSE_KEY, kbWsColCache === true ? '1' : '0') } catch (e) {} kbWsCollapseApply() })
   header.insertBefore(btn, header.firstChild); kbWsCollapseApply()
 } catch (e) { /* no toggle this pass */ } }

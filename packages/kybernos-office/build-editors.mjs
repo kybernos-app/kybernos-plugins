@@ -30,6 +30,9 @@ export function manifestOf (dir, editors, version) {
   return { version, editors, files }
 }
 
+/** The version the sources of this checkout build to: when it differs from the installed manifest's, the installed editors are old. */
+export const sourcesVersion = () => sha256(Buffer.concat([readFileSync(join(pkg, 'editors', 'package-lock.json')), ...walk(join(pkg, 'editor-src')).sort().map((p) => readFileSync(p))])).slice(0, 12)
+
 function main () {
   const args = process.argv.slice(2)
   const arg = (name) => { const i = args.indexOf(name); return i < 0 ? null : (args[i + 1] || null) }
@@ -62,7 +65,7 @@ function main () {
 
   // 3. the manifest, then the swap (the old editors stay in place until the new ones are complete)
   const present = EDITORS.filter((id) => existsSync(join(fresh, id)))
-  const version = sha256(Buffer.concat([lock, ...walk(join(pkg, 'editor-src')).sort().map((p) => readFileSync(p))])).slice(0, 12)
+  const version = sourcesVersion()
   const manifest = manifestOf(fresh, present, version)
   writeFileSync(join(fresh, 'manifest.json'), JSON.stringify(manifest, null, 1))
   const old = join(base, 'editors.old')

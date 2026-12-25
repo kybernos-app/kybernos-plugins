@@ -817,6 +817,8 @@ try {
     '/kybernos-cloud/kaby-journal/cloud',
     // The picture, video and sound models of the composer's panel (creations.mjs).
     '/kybernos-cloud/creations',
+    // The switch of the Kybernos provider card (AI Providers and Models).
+    '/kybernos-cloud/models/provider',
     // When a cloud computer is awake and what it may reach, for the Environment tab of a workspace (computer-settings.mjs).
     '/kybernos-cloud/computers/settings', '/kybernos-cloud/computers/settings/set',
     // Sharing with Kybernos (lot 8): the person's shares, sending one (checked by the server first), withdrawing it, the community catalogue and its install counter.

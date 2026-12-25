@@ -5,16 +5,16 @@
   },
   "steps": [
     {
-      "fr": "Avec ta clé : crée-la sur dashboard.composio.dev, colle-la dans Réglages › Connecteurs, puis « Enregistrer ».",
-      "en": "With your key: create it on dashboard.composio.dev, paste it in Settings › Connectors, then click “Save”."
+      "fr": "Avec ta clé : crée-la sur dashboard.composio.dev, colle-la dans les réglages de la page Connecteurs, puis « Enregistrer ».",
+      "en": "With your key: create it on dashboard.composio.dev, paste it in the settings of the Connectors page, then click “Save”."
     },
     {
       "fr": "Barre latérale › Connecteurs › « Découvrir » : choisis une app, « Ajouter une connexion », puis autorise-la dans l'onglet qui s'ouvre.",
       "en": "Sidebar › Connectors › “Discover”: pick an app, click “Add a connection”, then authorize it in the tab that opens."
     },
     {
-      "fr": "Avec ton compte Kybernos (si ton serveur le propose) : « Kybernos Cloud » dans Réglages › Connecteurs, puis « Connecter une app ».",
-      "en": "With your Kybernos account (if your server offers it): “Kybernos Cloud” in Settings › Connectors, then “Connect an app”."
+      "fr": "Avec ton compte Kybernos (si ton serveur le propose) : « Kybernos Cloud » dans les réglages de cette page, puis « Connecter une app ».",
+      "en": "With your Kybernos account (if your server offers it): “Kybernos Cloud” in the settings of the Connectors page, then “Connect an app”."
     },
     {
       "fr": "Un serveur ou une API à toi : onglet « Serveurs MCP », « Ajouter » : formulaire, JSON, spec OpenAPI ou « Ajouter avec l'IA ».",
@@ -22,8 +22,8 @@
     }
   ],
   "where": {
-    "fr": "Barre latérale › Connecteurs ; le choix du service et la clé : Réglages › Connecteurs",
-    "en": "Sidebar › Connectors; the choice of service and the key: Settings › Connectors",
+    "fr": "Barre latérale › Connecteurs ; le choix du service et la clé : l’icône des réglages de cette page",
+    "en": "Sidebar › Connectors; the choice of service and the key: the settings icon of that page",
     "page": true
   },
   "good": {
@@ -34,8 +34,8 @@
   "pages": {
     "connectors": {
       "title": {
-        "fr": "Réglages › Connecteurs",
-        "en": "Settings › Connectors"
+        "fr": "Réglages des connecteurs",
+        "en": "Connectors settings"
       },
       "what": {
         "fr": "Brancher tes apps au chat : la clé Composio, les connexions actives (Gmail, Slack…), et qui assemble les outils de chaque app.",
@@ -56,8 +56,8 @@
         }
       ],
       "where": {
-        "fr": "Réglages › Connecteurs",
-        "en": "Settings › Connectors",
+        "fr": "Barre latérale › Connecteurs, puis l’icône des réglages",
+        "en": "Sidebar › Connectors, then the settings icon",
         "page": true
       },
       "good": {
