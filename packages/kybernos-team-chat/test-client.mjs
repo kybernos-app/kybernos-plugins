@@ -7,7 +7,7 @@ const ok = (label) => console.log('  ok   ' + label)
 const source = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
 const React = {
   Fragment: 'fragment', createElement: (type, props, ...kids) => (typeof type === 'function' ? type({ ...props, children: kids }) : { type, props: props || {}, kids: kids.flat(9).filter((k) => k !== null && k !== undefined && k !== false) }),
-  useState: (first) => [React.data !== undefined && first === null ? React.data : first, () => {}], useRef: (current) => ({ current }), useEffect: () => {}, useLayoutEffect: () => {}
+  useState: (first) => [React.data !== undefined && first === null ? React.data : typeof first === 'function' ? first() : first, () => {}], useRef: (current) => ({ current }), useEffect: () => {}, useLayoutEffect: () => {}
 }
 const load = (globals = {}) => {
   let made = null
@@ -19,7 +19,7 @@ const load = (globals = {}) => {
 const draw = (globals, data) => {
   const { bundle } = load(globals)
   let Body = null; let tab = null; const opened = []
-  bundle.apply({ effect: (f) => f(), slots: { inject: (n, f) => f(), register: (o, c) => { Body = c } }, get: (n) => ({ register: (x) => { tab = x }, openResource: (u) => opened.push(u), adapter: { current: { getSnapshot: () => ({ key: 'session-1' }) } } }) })
+  bundle.apply({ inject: (n, f) => { if (globals.scope) f(globals.scope) }, effect: (f) => f(), slots: { inject: (n, f) => f(), register: (o, c) => { Body = c } }, get: (n) => ({ register: (x) => { tab = x }, openResource: (u) => opened.push(u), adapter: { current: { getSnapshot: () => ({ key: 'session-1' }) } } }) })
   React.data = data
   return { tree: Body({}), tab, opened }
 }
@@ -70,5 +70,13 @@ assert.ok(text(draw({ window: { __KB_LANG_RESOLVE__: () => 'kybernos' }, lang: '
 ok('without the core or its portraits: readable names and initials, in English too')
 assert.match(text(draw({}, { agents: [], items: [] }).tree), /rien échangé/)
 ok('an empty chat says so')
+const calls = []
+const scope = (enabled) => ({ effect: (f) => f(), sessions: { list: { getSnapshot: () => ({ projectionsBySession: { 'session-1': { values: enabled === undefined ? {} : { agentTeam: { enabled } } } } }) } }, remote: { agentTeams: { setEnabled: async (...a) => { calls.push(a); return { ok: true } } } } })
+const mode = (enabled) => all(draw({ scope: scope(enabled) }, { agents: [], items: [] }).tree, (n) => n.props['data-kb'] === 'team-chat-mode')
+assert.equal(mode(false)[0].props['aria-checked'], false); assert.equal(mode(true)[0].props['aria-checked'], true)
+await mode(false)[0].props.onClick(); await mode(true)[0].props.onClick()
+assert.deepEqual(calls, [['session-1', true], ['session-1', false]])
+assert.equal(mode(undefined).length + all(draw({}, { agents: [], items: [] }).tree, (n) => n.props['data-kb'] === 'team-chat-mode').length, 0)
+ok('Team mode is turned on and off from the tab, for this chat; no switch where the engine has none')
 load().bundle.apply({ effect: () => { throw new Error('older engine') }, get: () => null, slots: {} })
 ok('an engine without this sidebar still loads the page')

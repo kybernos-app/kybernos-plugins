@@ -28,7 +28,7 @@ The gate sends a call back to its author, with the reason, when a message is too
 
 ## Limits
 
-- Needs Team mode in the chat (off by default in DSH). Played with DSH 0.3.0-rc.3 and 0.4.0-alpha.1. On an engine without these services the tab still opens and the agents keep their usual tone.
+- Needs Team mode in the chat (off by default in DSH): the switch at the top of the tab turns it on, because the engine’s own switch lives in the model menu that Kybernos replaces. Played with DSH 0.3.0-rc.3 and 0.4.0-alpha.1. On an engine without these services the tab still opens and the agents keep their usual tone.
 - The shared task board (`team_task_*`) stays hidden from « office » and « code » chats by the same profiles; the agents then hand work over by message.
 - The humour depends on the model.
 - Every message between agents already exists without this module, but reactions, breaks and refused calls are extra model steps, so a job costs a little more.

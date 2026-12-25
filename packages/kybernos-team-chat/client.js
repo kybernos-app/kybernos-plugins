@@ -33,12 +33,14 @@ window.__ModuleLoader__.load({
     const cup = () => glyph('kbtk-g', 'M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z', 'M16 10h1.5a2.5 2.5 0 0 1 0 5H16', 'M8 3v3', 'M12 3v3')
     const sheet = () => glyph('kbtk-g', 'M6 3h8l4 4v14H6z', 'M14 3v4h4', 'M9 12h6', 'M9 16h6')
     const sound = () => glyph('kbtk-g', 'M9 18V5l10-2v13', 'M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', 'M19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z')
-    const CSS = `.kbtk{height:100%;overflow:auto;box-sizing:border-box;padding:6px 42px 20px 16px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.45}
+    const CSS = `.kbtk-w{height:100%;display:flex;flex-direction:column}.kbtk-bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;padding:8px 16px 4px;color:var(--dsw-alias-label-secondary);font-size:13px}
+.kbtk-s{display:flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}.kbtk-s:disabled{opacity:.6;cursor:default}.kbtk-s i{width:30px;height:18px;border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 22%,transparent);position:relative;transition:background .15s}.kbtk-s i::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}.kbtk-s[aria-checked=true] i{background:var(--dsw-alias-brand-kybernos,#f2372a)}.kbtk-s[aria-checked=true] i::after{left:14px}
+.kbtk{flex:1;min-height:0;overflow:auto;box-sizing:border-box;padding:2px 16px 20px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.45}
 .kbtk-m{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 10px;padding-top:12px}.kbtk-m.same{padding-top:3px}
 .kbtk-a{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--dsw-alias-label-primary) 9%,transparent)}img.kbtk-a{object-fit:cover}.kbtk-a svg{width:22px;height:22px}
 .kbtk-h{display:flex;gap:6px;align-items:baseline}.kbtk-h b{font-weight:600}.kbtk-h small,.kbtk-t{color:var(--dsw-alias-label-secondary);font-size:12.5px}
 .kbtk p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.kbtk-j{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kbtk-r{margin:16px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 6%,transparent)}.kbtk-r b{display:block;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}.kbtk-q{display:block;margin:2px 0 3px;padding-left:8px;border-left:2px solid color-mix(in srgb,var(--dsw-alias-label-primary) 25%,transparent);color:var(--dsw-alias-label-secondary);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kbtk-e{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}.kbtk-e span{padding:1px 7px;border-radius:99px;font-size:12.5px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 9%,transparent)}.kbtk-f{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.kbtk-f button{display:flex;align-items:center;gap:8px;max-width:100%;padding:7px 11px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary) 14%,transparent);border-radius:10px;background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer;text-align:left}.kbtk-f button:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent)}.kbtk-f button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kbtk-f small{color:var(--dsw-alias-label-secondary);white-space:nowrap}.kbtk-f img,.kbtk-f video{display:block;max-width:min(100%,320px);max-height:220px;border-radius:10px;cursor:pointer}.kbtk-to{color:var(--dsw-alias-link,#4d93f8);font-weight:500}
-.kbtk-t{padding:8px 0 0 38px}.kbtk-help{margin-right:-32px;position:sticky;top:0;z-index:1;height:0;display:flex;justify-content:flex-end}.kbtk-help:empty{display:none}.kbtk-g{flex:none;vertical-align:-3px;color:var(--dsw-alias-label-secondary)}.kbtk-0{height:100%;display:grid;place-items:center;text-align:center;color:var(--dsw-alias-label-secondary);padding:24px}`
+.kbtk-t{padding:8px 0 0 38px}.kbtk-g{flex:none;vertical-align:-3px;color:var(--dsw-alias-label-secondary)}.kbtk-0{height:100%;display:grid;place-items:center;text-align:center;color:var(--dsw-alias-label-secondary);padding:24px}`
     function Face ({ name, character }) {
       const url = name === 'lead' ? kaby().portrait && kaby().portrait.url : member(name) && member(name).portrait
       const [broken, setBroken] = React.useState('')
@@ -62,6 +64,23 @@ window.__ModuleLoader__.load({
           if (f.kind === 'image') return h('img', { key: f.path, src, alt: f.name, title: f.name, loading: 'lazy', onClick: () => open(f) })
           if (f.kind === 'video') return h('video', { key: f.path, src, title: f.name, controls: true, preload: 'metadata' })
           return h('button', { key: f.path, type: 'button', title: f.name, onClick: () => open(f) }, f.kind === 'audio' ? sound() : sheet(), h('span', null, f.name), h('small', null, size(f.size)))
+        }
+        // Team mode lives in the engine's own model menu, which Kybernos replaces: this switch is where a person turns it on for the chat.
+        let team = null
+        try { ctx.inject(['sessions', 'remote', 'remote.agentTeams'], (scope) => { team = scope; scope.effect(() => () => { team = null }, 'kybernos-team-chat: team mode') }) } catch (e) { /* an engine without Team mode: no switch */ }
+        const modeNow = () => { try { const m = team.sessions.list.getSnapshot().projectionsBySession[chatId()].values.agentTeam; return m === undefined ? null : m.enabled === true } catch (e) { return null } }
+        function Mode () {
+          const [on, setOn] = React.useState(modeNow)
+          const [busy, setBusy] = React.useState(false)
+          const [fault, setFault] = React.useState('')
+          React.useEffect(() => { const timer = setInterval(() => setOn(modeNow()), 700); return () => clearInterval(timer) }, [])
+          if (on === null) return h('span')
+          const flip = async () => {
+            setBusy(true); setFault('')
+            try { const done = await team.remote.agentTeams.setEnabled(chatId(), !on); if (done && done.ok === false) setFault(String(done.error && done.error.message)); else setOn(!on) } catch (e) { setFault(String(e && e.message)) }
+            setBusy(false)
+          }
+          return h('button', { type: 'button', role: 'switch', className: 'kbtk-s', 'data-kb': 'team-chat-mode', 'aria-checked': on, disabled: busy, onClick: flip, title: fault || kt('Dans ce chat, les agents peuvent se parler et se passer des tâches. Consomme plus de tokens.', 'In this chat, the agents can talk to each other and hand over tasks. Uses more tokens.') }, h('i', { 'aria-hidden': true }), fault ? kt('Mode Team : échec, réessaie', 'Team mode: failed, try again') : kt('Mode Team', 'Team mode'))
         }
         function TeamChat () {
           const [data, setData] = React.useState(null)
@@ -99,7 +118,7 @@ window.__ModuleLoader__.load({
                   m.files ? h('div', { className: 'kbtk-f' }, m.files.map(File)) : null,
                   m.reactions ? h('div', { className: 'kbtk-e' }, m.reactions.map((r) => h('span', { key: r.emoji, title: r.by.map(nice).join(', '), 'aria-label': r.emoji + ' ' + r.by.map(nice).join(', ') }, r.emoji + (r.by.length > 1 ? ' ' + r.by.length : '')))) : null))
             })
-          return h(React.Fragment, null, h('style', null, CSS), h('div', { className: 'kbtk', 'data-kb': 'team-chat', ref: box, onScroll: (e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60 } }, h('div', { className: 'kbtk-help' }, typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-team-chat' }) : null), body, data && data.recap ? h('div', { className: 'kbtk-r' }, h('b', null, kt('En bref', 'In short')), h('p', null, data.recap)) : null))
+          return h(React.Fragment, null, h('style', null, CSS), h('div', { className: 'kbtk-w' }, h('div', { className: 'kbtk-bar' }, h(Mode), typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-team-chat' }) : null), h('div', { className: 'kbtk', 'data-kb': 'team-chat', ref: box, onScroll: (e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60 } }, body, data && data.recap ? h('div', { className: 'kbtk-r' }, h('b', null, kt('En bref', 'In short')), h('p', null, data.recap)) : null)))
         }
         try {
         ctx.effect(() => ctx.get('sidebarRightTabs').register({ id: ID, kind: 'team-chat', title: () => 'Team chat', guide: [{ id: 'team-chat', title: () => 'Team chat', description: () => kt('Ce que les agents se disent.', 'What the agents say to each other.'), icon: KB_TAB_ICON }] }), 'kybernos-team-chat: tab type')
