@@ -355,6 +355,7 @@ const publicState = (state) => ({
   active_workspace_id: espaceActif(state),
   // The team this DSH was started for, null in the personal DSH: the page sends "Personal" to the personal DSH and keeps to the team's own business there.
   team_dsh: pinnedSpace() !== '' ? pinnedSpace() : null,
+  ...(state.models_off === true ? { models_off: true } : {}),
   ...(spacePlanView(state) !== null ? { space_plan: spacePlanView(state) } : {}),
   // The working folder of the ACTIVE team (the composer's pill reads it) and of every team (the page tells a team's folder from the person's own when it picks a workspace for Personal).
   ...(spaceFolderOf(espaceActif(state)) !== null ? { space_folder: spaceFolderOf(espaceActif(state)) } : {}),
@@ -1522,6 +1523,11 @@ const catalogFingerprint = (state, entries, plan, embed, space, creation, vision
 const importLlmCatalog = async (cause, options = {}) => {
   const state = readState()
   if (isConnected(state) !== true) return { ok: true, connected: false, status: 'none' }
+  // Switched off by the person (AI Providers and Models): signed in as before, but the engine keeps no Kybernos Cloud model.
+  if (state.models_off === true) {
+    if (await removeCloudModels(state)) { const next = Object.assign({}, latestOr(state)); delete next.models; writeState(keepingLatestChoice(next)) }
+    return { ok: true, connected: true, off: true, summary: null }
+  }
   if (server().profile.services.llm === false) {
     const gone = await removeImportedCatalog(state)
     if (gone.removed === true) { const next = Object.assign({}, latestOr(state)); delete next.models; writeState(keepingLatestChoice(next)) }
@@ -1620,9 +1626,14 @@ const storeCredential = async (token) => {
  *  the pairing (models.provider absent → no-op). */
 const removeImportedCatalog = async (state) => {
   try { await gpuRoute.remove() } catch (e) { /* the next sync tries again */ }
+  return removeCloudModels(state, true)
+}
+
+/** The Kybernos Cloud route alone (« Mon GPU » stays). `true`: signing out, `out` says what went. */
+const removeCloudModels = async (state, full = false) => {
   const imported = state !== null && state.models !== undefined && state.models !== null
     && state.models.provider === PROVIDER_ID
-  if (imported !== true) return { removed: false }
+  if (imported !== true) return full ? { removed: false } : false
   const out = { removed: true, settings: false, credential: false }
   const svc = service('settings')
   if (svc !== null && typeof svc.mutate === 'function') {
@@ -1640,7 +1651,7 @@ const removeImportedCatalog = async (state) => {
       try { await cred.unset(CRED_REF); out.credential = true } catch (e) { /* left behind, with no consumer */ }
     }
   }
-  return out
+  return full ? out : out.settings
 }
 
 // ── « Mon GPU » (gpu-route.mjs) ─────────────────────────────────────────────────────────────────────────────────────
@@ -1941,6 +1952,18 @@ const marketplaceRoute = async () => {
   const cat = await lireCatalogue(marketplacePage(state))
   if (cat.echec === true) return { ok: false, connected: true, items: [], motif: cat.motif, raison: cat.raison }
   return Object.assign({ connected: true }, cat)
+}
+
+/** The switch of the Kybernos Cloud card: `{ enabled }`. Off is kept in the account state (gone at sign-out), so no refresh brings the models back. */
+const modelsProviderRoute = async (_req, body) => {
+  if (body === null || typeof body !== 'object' || typeof body.enabled !== 'boolean') return { ok: false, error: 'bad_request' }
+  const state = readState()
+  if (isConnected(state) !== true) return { ok: false, connected: false, error: 'not_connected' }
+  const next = Object.assign({}, state, { models_off: body.enabled !== true })
+  if (body.enabled) delete next.models_off
+  writeState(next)
+  const out = await importLlmCatalog('manuel', { force: true })
+  return { ok: out.ok === true, connected: true, enabled: body.enabled, error: out.error }
 }
 
 const modelsSyncRoute = async () => {
@@ -7661,6 +7684,7 @@ const ROUTES = [
   // The models that make a picture, a video or a sound, cloud and GPU, for the « Creations » columns of the composer's panel.
   { path: '/kybernos-cloud/creations', method: 'GET', guarded: true, run: creationsRoute },
   { path: '/kybernos-cloud/models/sync', method: 'POST', guarded: true, session: true, run: modelsSyncRoute },
+  { path: '/kybernos-cloud/models/provider', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: modelsProviderRoute },
   { path: '/kybernos-cloud/gpu/provider', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 65536,
     get: (req) => queryOf(req).get('summary') === '1' ? gpuRoute.summary() : gpuRoute.provider(), run: (_req, body) => gpuRoute.provider(body) },
   // The providers the workspace must accept (their statement and digest), and the acceptance the person gives in the Free models tab (owner decision 2026-12-07).

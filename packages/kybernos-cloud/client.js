@@ -339,7 +339,6 @@ window.__ModuleLoader__.load(((m) => {
         cueFolder: 'Dossier {name}',
         cuePlaceholder: 'Écrire à {name}…',
         cueHeading: 'Sur quoi travaille {name} ?',
-        kyModelsCount1: '1 modèle · formule {plan}',
         mfaBlockedShort: 'Second facteur requis',
         mfaBlockedLong: '{name} demande un second facteur à ses membres et tu n\'en as pas : active-en un dans ton compte Kybernos (Sécurité), puis recharge.',
         mfaGraceShort: 'Second facteur d\'ici le {date}',
@@ -827,16 +826,6 @@ window.__ModuleLoader__.load(((m) => {
         myaPlanUnknown: 'Ta formule n’a pas pu être lue.',
         myaPlanWeb: 'Ta formule se gère sur le web.',
         myaManage: 'Gérer',
-        myaPassword: 'Mot de passe',
-        myaPwSet: 'Défini.',
-        myaPwNone: 'Ce compte n’a pas de mot de passe.',
-        myaPwSetAction: 'Définir un mot de passe',
-        myaPwChange: 'Changer',
-        myaMfa: 'Second facteur',
-        myaMfaOn: 'Activé.',
-        myaMfaOff: 'Désactivé. Un code d’une application sur ton téléphone, demandé à la connexion.',
-        myaMfaNeedsPassword: 'Désactivé. Il faut d’abord un mot de passe.',
-        myaTurnOn: 'Activer',
         myaDevices: 'Appareils',
         myaDevicesHint: 'Là où ton compte est connecté.',
         myaDevicesUnknown: 'La liste n’a pas pu être lue.',
@@ -1194,22 +1183,12 @@ window.__ModuleLoader__.load(((m) => {
         kySave: 'Enregistrer',
         kySaving: 'Enregistrement…',
         kySaved: 'Enregistré ✓',
-        kyModelsTitle: 'Modèles',
-        kyModelsCount: '{n} modèles · formule {plan}',
-        kyModelsNone: 'Aucun modèle importé',
-        kyLastOn: 'dernier import le {date}',
-        kyModelsWarn: 'Import partiel : la route du fournisseur n\'a pas pu être écrite dans les réglages — « Réimporter » réessaie.',
-        kyModelsFail: 'Réimport impossible — réessaie.',
-        kyImport: 'Importer les modèles',
-        kyReimport: 'Réimporter',
-        kyImporting: 'Import…',
         kyChatsTitle: 'Chats Kybernos',
         kyChatsNote: 'Envoie le titre et la date de tes conversations Kybernos (jamais leur contenu) à ton compte Kybernos, pour que tu les retrouves dans l’application web. Rien n’est envoyé sans ta confirmation.',
         kyChatsSend: 'Envoyer les chats Kybernos',
         kyChatsAsk: 'Envoyer la liste maintenant ?',
         kyChatsYes: 'Oui, envoyer',
         kyChatsNo: 'Annuler',
-        kyModelsAuto: 'La liste se met à jour toute seule quand ta formule ou ton serveur change.',
         kyChatsSending: 'Envoi…',
         kyChatsLast: 'Dernier envoi',
         kyChatsFail: 'Envoi impossible — réessaie.',
@@ -1467,7 +1446,6 @@ window.__ModuleLoader__.load(((m) => {
         cueFolder: '{name} folder',
         cuePlaceholder: 'Message {name}…',
         cueHeading: 'What is {name} working on?',
-        kyModelsCount1: '1 model · plan {plan}',
         mfaBlockedShort: 'Second factor required',
         mfaBlockedLong: '{name} asks its members for a second factor and you have none: set one up in your Kybernos account (Security), then reload.',
         mfaGraceShort: 'Second factor by {date}',
@@ -1953,16 +1931,6 @@ window.__ModuleLoader__.load(((m) => {
         myaPlanUnknown: 'Your plan could not be read.',
         myaPlanWeb: 'Your plan is managed on the web.',
         myaManage: 'Manage',
-        myaPassword: 'Password',
-        myaPwSet: 'Set.',
-        myaPwNone: 'This account has no password.',
-        myaPwSetAction: 'Set a password',
-        myaPwChange: 'Change',
-        myaMfa: 'Second factor',
-        myaMfaOn: 'On.',
-        myaMfaOff: 'Off. A code from an app on your phone, asked when you sign in.',
-        myaMfaNeedsPassword: 'Off. It needs a password first.',
-        myaTurnOn: 'Turn on',
         myaDevices: 'Devices',
         myaDevicesHint: 'Where your account is signed in.',
         myaDevicesUnknown: 'The list could not be read.',
@@ -2320,22 +2288,12 @@ window.__ModuleLoader__.load(((m) => {
         kySave: 'Save',
         kySaving: 'Saving…',
         kySaved: 'Saved ✓',
-        kyModelsTitle: 'Models',
-        kyModelsCount: '{n} models · plan {plan}',
-        kyModelsNone: 'No models imported',
-        kyLastOn: 'last import on {date}',
-        kyModelsWarn: 'Partial import: the provider route could not be written to settings — "Re-import" tries again.',
-        kyModelsFail: 'Re-import failed — try again.',
-        kyImport: 'Import models',
-        kyReimport: 'Re-import',
-        kyImporting: 'Importing…',
         kyChatsTitle: 'Kybernos chats',
         kyChatsNote: 'Sends the title and date of your Kybernos chats (never what is said in them) to your Kybernos account, so you find them in the web app. Nothing is sent until you confirm.',
         kyChatsSend: 'Send Kybernos chats',
         kyChatsAsk: 'Send the list now?',
         kyChatsYes: 'Yes, send',
         kyChatsNo: 'Cancel',
-        kyModelsAuto: 'The list updates by itself when your plan or your server changes.',
         kyChatsSending: 'Sending…',
         kyChatsLast: 'Last send',
         kyChatsFail: 'Send failed — try again.',
@@ -8621,10 +8579,9 @@ ${PADLOCK_CSS}
         // The same host routes as before (/status, /models/sync, /chats/push); nothing is copied.
         const useKyLocal = () => {
           const [conn, setConn] = React.useState('loading')
-          const [models, setModels] = React.useState(null)
           const [lastPush, setLastPush] = React.useState(null)
           const [busy, setBusy] = React.useState('')
-          const [fail, setFail] = React.useState({ models: false, chats: false })
+          const [fail, setFail] = React.useState({ chats: false })
           const live = React.useRef(true)
           React.useEffect(() => () => { live.current = false }, [])
           const readStatus = React.useCallback(async () => {
@@ -8634,7 +8591,6 @@ ${PADLOCK_CSS}
             if (st !== null && st.connected === true) {
               const s = st.state !== undefined && st.state !== null ? st.state : {}
               setConn('in')
-              setModels(s.models !== undefined ? s.models : null)
               setLastPush(s.chats_last_push !== undefined ? s.chats_last_push : null)
             } else setConn('out')
           }, [])
@@ -8650,7 +8606,7 @@ ${PADLOCK_CSS}
             setFail((f) => Object.assign({}, f, { [which]: bad }))
             setBusy('')
           }
-          return { conn, models, lastPush, busy, fail, run }
+          return { conn, lastPush, busy, fail, run }
         }
 
         // ── Settings › Account: « My account » and « Referral » (the person's single entry point, 2026-11-26) ──────────────────────────────
@@ -9119,10 +9075,6 @@ ${PADLOCK_CSS}
               ? quotaFill(t('myaLeft'), { n: 100 - use.used_percent, window: quotaWindowLabel(use.window_seconds, t) })
               : quotaFill(t('myaUsed'), { n: use.used_percent }))
           }
-          const kyCount = ky.models !== null && typeof ky.models.count === 'number' ? ky.models.count : 0
-          const kyWhen = ky.models !== null ? fmtDate(ky.models.imported_at) : null
-          const password = profile.has_password
-          const mfa = profile.mfa
           // The server calls a browser it cannot name « Browser ».
           const deviceName = (d) => (d.kind === 'browser' && (d.label === null || d.label === 'Browser') ? t('myaBrowser') : (d.label !== null ? d.label : t('myaDevice')))
           // « Kybernos app · signed in 26 Nov »: what it runs (a browser is said by its name), since when, and when it was last used (not said of this one).
@@ -9152,22 +9104,7 @@ ${PADLOCK_CSS}
               // Inside the phone app nothing leads to a payment (store rules): the plan is said, and where it is managed.
               accRow('acc-plan', t('myaPlan'),
                 inPhoneApp ? h(React.Fragment, null, planText(), h('br', null), t('myaPlanWeb')) : planText(),
-                inPhoneApp ? null : webButton('acc-plan-open', free ? t('menuPlanCta') : t('myaManage'), 'plan', free ? 'primary' : undefined, plan === null ? undefined : plan.workspace_id)),
-              // What an older server does not say (`null`) is not stated.
-              accRow('acc-password', t('myaPassword'),
-                password === true ? t('myaPwSet') : (password === false ? t('myaPwNone') : null),
-                webButton('acc-password-open', password === true ? t('myaPwChange') : (password === false ? t('myaPwSetAction') : t('myaManage')), 'security')),
-              accRow('acc-mfa', t('myaMfa'),
-                mfa === true ? t('myaMfaOn') : (mfa === false ? (password === false ? t('myaMfaNeedsPassword') : t('myaMfaOff')) : null),
-                mfa === false && password === false ? null : webButton('acc-mfa-open', mfa === false ? t('myaTurnOn') : t('myaManage'), 'security')),
-              // The models the plan brings (they used to be on Settings › Kybernos): the list keeps itself up to date; Re-import reads the catalogue again by hand.
-              accRow('acc-models', t('kyModelsTitle'),
-                h(React.Fragment, null,
-                  kyCount > 0
-                    ? quotaCount(t, 'kyModelsCount', kyCount, { plan: (ky.models !== null && ky.models.plan) || t('none') }) + (kyWhen !== null ? ' · ' + quotaFill(t('kyLastOn'), { date: kyWhen }) : '')
-                    : t('kyModelsNone'),
-                  h('br', null), ky.fail.models === true ? t('kyModelsFail') : (kyCount > 0 && ky.models.settings !== true ? t('kyModelsWarn') : t('kyModelsAuto'))),
-                accButton('ky-models-run', ky.busy === 'models' ? t('kyImporting') : (kyCount > 0 ? t('kyReimport') : t('kyImport')), () => { void ky.run('models', '/models/sync') }, undefined, { disabled: ky.conn !== 'in' || ky.busy !== '' }))),
+                inPhoneApp ? null : webButton('acc-plan-open', free ? t('menuPlanCta') : t('myaManage'), 'plan', free ? 'primary' : undefined, plan === null ? undefined : plan.workspace_id))),
 
             // The list of the browsers and apps signed in is a web-account matter, not the app's: off this page (the « Manage » of the account page on the web has it). `window.__KB_ACCOUNT_DEVICES__ = true` brings it back.
             window.__KB_ACCOUNT_DEVICES__ !== true ? null : accSection('acc-devices', t('myaDevices'), t('myaDevicesHint'),

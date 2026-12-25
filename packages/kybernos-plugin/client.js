@@ -978,10 +978,7 @@ const KB_SS_INDEX = [
   ['templates', '', 'From a catalogue', 'The trade themes the catalogues you added offer, each with the level the verifier answered.', '', 'themes theme templates template market marketplace install sector packs'],
   // The account's two pages (kybernos-cloud); what they draw needs a signed-in account.
   ['my account', '', 'Plan', '', '', 'formule abonnement usage consommation facturation billing upgrade subscription'],
-  ['my account', '', 'Password', '', '', 'mot de passe connexion securite password security'],
-  ['my account', '', 'Models', 'The list updates by itself when your plan or your server changes.', 're-import import', 'modeles liste plan reimporter catalogue'],
   ['my account', '', 'Kybernos chats', 'Sends the title and date of your Kybernos chats (never what is said in them) to your Kybernos account, so they appear in the “DSH conversations” list of the web app. Nothing is sent until you confirm.', 'send kybernos chats', 'envoyer chats conversations liste web dsh'],
-  ['my account', '', 'Second factor', '', '', 'second facteur double authentification 2fa mfa totp securite security'],
   ['my account', '', 'Devices', 'Where your account is signed in.', '', 'appareils sessions deconnecter navigateur sign out browser'],
   ['my account', '', 'Your setup', 'Kept on each of your computers: AI Agent Teams, skills, lessons, workspaces, databases and automations.', 'copy download import computer cloud', 'configuration exporter importer copier ordinateur cloud equipes competences lecons bases automatisations sauvegarde export backup move'],
   ['my account', '', 'Your data', 'Kept on your Kybernos account.', '', 'exporter supprimer compte donnees rgpd export delete account gdpr data'],
@@ -1005,13 +1002,12 @@ const KB_SS_PAGE_KW = {
   'kybernos connect': 'messagerie telegram whatsapp wechat imessage kaby messaging canal bot appareils devices telephone mobile qr telecommande phone remote controle a distance', 'remote connection': 'connexion a distance qr navigateur lien prive remote login pairing', 'kybernos suite': 'plugins modules extensions install update restart',
   'activity log': 'journal activite envoie appels modeles connectors web search tools tokens metadata',
   'built-in plugins': 'plugins integres', about: 'a propos version licence mise a jour update restart relaunch',
-  'my account': 'compte profil abonnement formule mot de passe appareils profile account sign in', referral: 'parrainage inviter ami code lien invite friend reward'
+  'my account': 'compte profil abonnement formule mot de passe second facteur securite appareils profile account sign in password security 2fa', referral: 'parrainage inviter ami code lien invite friend reward'
 }
 // What the page draws in French: page|label of a row -> [label, description, text to go to when it is not the label]. A row the French menu draws in
 // English (DSH's own rows of General, Agent presets, Built-in plugins) is not listed: it keeps its English text, which is what the page shows. A
 // description left empty is one we have not seen drawn in French: never paraphrased. The related words stay French/English/Spanish for every language.
 const KB_SS_FR = {
-  'my account|Models': ['Modèles', 'La liste se met à jour toute seule quand ta formule ou ton serveur change.'],
   'my account|Kybernos chats': ['Chats Kybernos', 'Envoie le titre et la date de tes chats Kybernos (jamais ce qui s’y dit) à ton compte Kybernos, pour qu’ils apparaissent dans la liste « Conversations DSH » de l’app web. Rien ne part avant que tu confirmes.'],
   'about|Replay welcome': ['Rejouer l’accueil', 'Choisis de nouveau ton thème, ton but et ton kit de départ.'],
   'general|Name each chat when it ends': ['Nommer chaque conversation à sa fin', 'Activé : quand une session de travail se termine, la conversation reçoit un titre court qui dit ce qui a été fait, et une icône qui lui va.'],
@@ -1050,8 +1046,6 @@ const KB_SS_FR = {
   'memory & lessons|Memories': ['Souvenirs', '', 'Ta mémoire'],
   'memory & lessons|Lessons learned': ['Leçons apprises', '', 'Apprendre des chats'],
   'my account|Plan': ['Formule', ''],
-  'my account|Password': ['Mot de passe', ''],
-  'my account|Second factor': ['Second facteur', ''],
   'my account|Devices': ['Appareils', 'Là où ton compte est connecté.'],
   'my account|Your setup': ['Ta configuration', 'Gardée sur chacun de tes ordinateurs : équipes d’agents IA, compétences, leçons, espaces de travail, bases de données et automatisations.'],
   'my account|Your data': ['Tes données', 'Gardées sur ton compte Kybernos.'],
