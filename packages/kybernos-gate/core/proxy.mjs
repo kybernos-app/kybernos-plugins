@@ -31,12 +31,15 @@ const rawHead = (statusLine, rawHeaders) => {
 }
 
 /**
- * @param {URL} upstream where DSH listens
+ * @param {URL | {socketPath:string}} upstream where DSH listens
  * @param {(session: object, method: string, url: string) => string | null} [personOf] the person header of a request, for DSH only (an application is never told)
  * @returns {{ web: Function, upgrade: Function, closeTunnels: Function, sessions: Function, closeFor: Function }}
  */
 export function createProxy (upstream, personOf = () => null) {
-  const target = { hostname: upstream.hostname, port: upstream.port === '' ? 80 : Number(upstream.port) }
+  // Never reuse a pooled connection after a private relay has been retired.
+  const target = upstream instanceof URL
+    ? { hostname: upstream.hostname, port: upstream.port === '' ? 80 : Number(upstream.port) }
+    : { socketPath: upstream.socketPath, agent: false }
   // Upgraded sockets leave the HTTP server's own bookkeeping: keep them here so a shutdown can close them.
   const tunnels = new Set()
   // Every open answer and tunnel with the session it was opened by, so that a session that ends takes them with it.

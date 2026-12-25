@@ -3,7 +3,7 @@ import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import net from 'node:net'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHmac, randomBytes } from 'node:crypto'
@@ -656,7 +656,7 @@ test('a password and a ticket service can both be on, and half a ticket configur
 
 // ── who may still use it (acceptance pass of 2026-12-22, SEC-15 to SEC-17) ──
 /** A platform that names who came in and answers for each person as the test says. */
-async function startPeopleGate () {
+async function startPeopleGate (members) {
   const state = { allowed: true, down: false, checks: 0, clock: Date.now() }
   const server = http.createServer((req, res) => {
     const chunks = []
@@ -666,14 +666,14 @@ async function startPeopleGate () {
       const say = (status, out) => { res.writeHead(status, { 'content-type': 'application/json', connection: 'close' }); res.end(JSON.stringify(out)) }
       if (req.url === '/v1/computer/people/check') {
         state.checks += 1
-        return state.down ? say(503, {}) : say(200, { allowed: state.allowed && body.person === 'person-0001' })
+        return state.down ? say(503, {}) : say(200, { allowed: state.allowed && (members ? body.person !== state.removed : body.person === 'person-0001') })
       }
-      return String(body.ticket).startsWith('good') ? say(200, { ok: true, person: 'person-0001' }) : say(410, { error: 'ticket_invalid' })
+      return String(body.ticket).startsWith('good') ? say(200, { ok: true, person: members ? state.person : 'person-0001' }) : say(410, { error: 'ticket_invalid' })
     })
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const env = { ...noPassword, KYBERNOS_GATE_TICKET_URL: `http://127.0.0.1:${server.address().port}/v1/computer/tickets/redeem`, KYBERNOS_GATE_TICKET_TOKEN: 'kyd_the-computers-own-token' }
-  const started = await startGate(env, { now: () => state.clock })
+  const started = await startGate(env, { now: () => state.clock, members })
   const open = async () => {
     const r = await request(started.port, 'GET', '/__gate/ticket?t=' + GOOD, { headers: NAV })
     return { status: r.status, cookie: [].concat(r.headers['set-cookie'] ?? []).map((c) => c.split(';')[0]).join('; ') }
@@ -688,6 +688,133 @@ const tunnel = (port, cookie) => new Promise((resolve, reject) => {
   req.on('response', (res) => { res.resume(); reject(new Error('answered ' + res.statusCode)) })
   req.on('error', reject)
   req.end()
+})
+
+test('Business loopback transfer expires, fails closed on outage and invalidates the old generation', async (t) => {
+  const person = '00000000-0000-4000-8000-000000000001'
+  const localHost = 'a'.repeat(32) + '.localhost'
+  const { port, state, logs, close } = await startPeopleGate([{ person, localHost, port: 3081, secret: randomBytes(32) }])
+  t.after(close)
+  state.person = person
+  const host = `${localHost}:${port}`
+  const common = `team.localhost:${port}`
+  const get = host => request(port, 'GET', '/__gate/ticket?t=' + GOOD, { headers: { host } })
+  assert.equal((await get(host)).status, 403)
+  const begin = async () => {
+    const r = await get(common)
+    assert.equal(r.status, 200)
+    assert.equal(r.headers['set-cookie'], undefined)
+    assert.equal(r.headers['cache-control'], 'no-store')
+    assert.ok(!r.text.includes(GOOD))
+    return /name="pass" value="([\w-]{43})"/.exec(r.text)[1]
+  }
+  const finish = async (code, expected) => {
+    const r = await request(port, 'POST', '/__gate/transfer', {
+      headers: { host, origin: `http://${common}`, 'content-type': 'application/x-www-form-urlencoded' }, body: 'pass=' + code
+    })
+    assert.equal(r.status, expected)
+    assert.equal(Boolean(r.headers['set-cookie']), expected === 200)
+    assert.ok(!logs.join('').includes(code) && !logs.join('').includes(GOOD))
+  }
+  const expired = await begin()
+  state.clock += 30000
+  await finish(expired, 403)
+  assert.equal(state.checks, 0)
+  const pending = await begin()
+  const failed = await begin()
+  state.down = true
+  await finish(failed, 403)
+  state.down = false
+  await finish(failed, 403)
+  await finish(pending, 403)
+  await finish(await begin(), 200)
+  assert.equal(state.checks, 2)
+})
+
+for (const unix of [false, true]) test(`Business routes three simultaneous browsers and tunnels by ticket identity only (${unix ? 'Unix' : 'TCP'})`, { timeout: 10000 }, async (t) => {
+  const directory = unix ? mkdtempSync('/tmp/gate-') : null
+  const members = []
+  const peers = new Set()
+  const servers = []
+  t.after(() => { for (const s of peers) s.destroy(); for (const s of servers) { s.closeAllConnections(); s.close() } })
+  if (unix) t.after(() => rmdirSync(directory))
+  for (const id of [1, 2, 3]) {
+    const server = http.createServer((req, res) => res.end(String(id)))
+    server.on('upgrade', (_req, socket) => {
+      peers.add(socket)
+      socket.on('error', () => socket.destroy())
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nX-Runtime: ${id}\r\n\r\n`)
+    })
+    servers.push(server)
+    const person = `00000000-0000-4000-8000-00000000000${id}`
+    const socketPath = unix && join(directory, `${person}.sock`)
+    await new Promise((resolve) => unix ? server.listen(socketPath, resolve) : server.listen(0, '127.0.0.1', resolve))
+    if (unix) chmodSync(socketPath, 0o600)
+    members.push({ person, ...(unix ? { socketPath } : { port: server.address().port }), secret: randomBytes(32) })
+  }
+  const { config, gate, port, open, state, visit, close } = await startPeopleGate(members)
+  t.after(close)
+  const before = seen.length
+  if (unix) {
+    assert.throws(() => createGate(config, { members: [{ ...members[0], port: 3081 }] }), /Business socket/)
+    assert.throws(() => createGate(config, { members: [members[0], { ...members[1], socketPath: undefined, port: 3081 }] }), /Business socket/)
+    chmodSync(members[0].socketPath, 0o666)
+    assert.throws(() => createGate(config, { members }), /Unsafe Business socket/)
+    chmodSync(members[0].socketPath, 0o600)
+  }
+  for (const field of ['person', unix ? 'socketPath' : 'port', 'secret']) {
+    assert.throws(() => createGate(config, { members: [members[0], { ...members[1], [field]: members[0][field] }] }), /duplicate/)
+  }
+  for (const change of [{ verifier: 'password' }, { appsHost: 'example.test' }, { ticket: null }]) {
+    assert.throws(() => createGate({ ...config, ...change }, { members }), /Business requires/)
+  }
+  for (const person of [undefined, '-', '00000000-0000-4000-8000-000000000099']) {
+    state.person = person
+    const refused = await open()
+    assert.equal(refused.status, 403)
+    assert.ok(!refused.cookie)
+  }
+  const old = 'kybernos_gate=' + signSession(config.secret, { person: members[0].person, ttlMs: 60000 })
+  assert.equal(await visit(old), 401)
+  const cookies = []
+  for (const m of members) {
+    state.person = m.person
+    const r = await open()
+    assert.equal(r.status, 200)
+    const parts = r.cookie.split('; ').find((c) => c.startsWith('dsh-auth-'))?.split('.')
+    assert.ok(parts && createHmac('sha256', m.secret).update(parts[1]).digest('base64url') === parts[2])
+    cookies.push(r.cookie)
+  }
+  const tunnels = await Promise.all(cookies.map(async (cookie, i) => {
+    const headers = { cookie, origin: `http://127.0.0.1:${port}`, 'x-kybernos-person': members[(i + 1) % 3].person }
+    for (const method of ['GET', 'POST']) assert.equal((await request(port, method, '/echo', { headers })).text, String(i + 1))
+    const result = await rawUpgrade(port, headers)
+    assert.equal(result.status, 101)
+    assert.ok(result.head.includes(`X-Runtime: ${i + 1}\r\n`))
+    result.socket.resume()
+    return result.socket
+  }))
+  state.removed = members[1].person
+  state.clock += 31000
+  const closed = new Promise((resolve) => tunnels[1].once('close', resolve))
+  await gate.recheck()
+  await closed
+  assert.deepEqual(await Promise.all(cookies.map(visit)), [200, 401, 200])
+  state.removed = undefined
+  state.person = members[1].person
+  const fresh = await open()
+  assert.equal(await visit(fresh.cookie), 200)
+  assert.equal(await visit(cookies[1]), 401)
+  assert.equal((await request(port, 'GET', '/__gate/page/unknown', { headers: { cookie: cookies[0] } })).status, 404)
+  state.down = true
+  state.clock += 31000
+  await gate.recheck()
+  assert.equal(await visit(cookies[0]), 401)
+  state.down = false
+  state.clock += 61000
+  assert.equal(await visit(cookies[0]), 401)
+  assert.equal(seen.length, before)
+  for (const socket of tunnels) socket.destroy()
 })
 
 test('a person removed from the team loses the computer within a minute, and what they have open is closed', async () => {

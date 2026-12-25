@@ -8,8 +8,9 @@
 // login in front of everything, and DSH itself only knows a launch token. After a good password the gate also
 // gives the browser DSH's own session cookie (see dsh-session.mjs): one sign-in.
 import http from 'node:http'
-import { readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { isIPv4 } from 'node:net'
+import { lstatSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { verifyPassword } from './password.mjs'
 import { SESSION_COOKIE, clearCookie, readCookie, serializeCookie, sessionCookieName, signSession, verifySession } from './session.mjs'
@@ -36,9 +37,12 @@ const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest()
 
 /**
  * @param {Awaited<ReturnType<import('./config.mjs').loadConfig>>} config
- * @param {{ limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
+ * @param {{ shares?: Function, members?: Array<{person:string, port?:number, socketPath?:string, secret:Buffer, localHost?:string}>, ingress?: {host:string, peer:string}, limiter?: ReturnType<typeof createLimiter>, linkLimiter?: ReturnType<typeof createLimiter>, log?: (line: string) => void, now?: () => number, recheckMs?: number }} [deps]
  */
 export function createGate (config, {
+  members,
+  ingress,
+  shares,
   limiter = createLimiter(),
   // Links are 256 random bits: nobody guesses one, so this only slows a flood. It never locks everybody (a stranger's bad links must
   // not keep the owner out, SEC-17) and leaves room for someone behind the same address.
@@ -46,16 +50,65 @@ export function createGate (config, {
   log = (line) => console.log(line), now = () => Date.now(), recheckMs = RECHECK_MS
 } = {}) {
   // Reads remain anonymous upstream except the opt-in, exact Project read route.
-  const proxy = createProxy(config.upstream, (session, method, url) => {
+  const runtime = (target, secret) => ({ secret, proxy: createProxy(target, (session, method, url) => {
     if (!session?.p || session.p === UNNAMED) return null
     if (['/kybernos-db/project-assignment', '/kybernos-db/project-edit', '/kybernos-db/project-views', '/kybernos-db/project-preferences', '/kybernos-db/project-activity', '/kybernos-db/project-discussion'].includes(url) && config.projectRead !== true) return null
     if (SAFE_METHODS.has(method) && !(config.projectRead === true && method === 'GET' && url === '/kybernos-db/projects')) return null
-    return personHeader(session.p, readDshSecret(config.dshHome), now())
-  })
+    return personHeader(session.p, secret(), now())
+  }) })
+  // Only a trusted supervisor may inject this snapshot. No browser input selects a port.
+  // The supervisor must isolate the runtimes and keep the gate home outside their mounts.
+  const business = members !== undefined
+  const isolated = Array.isArray(members) && members.some(m => m.localHost !== undefined)
+  // The one public name of a Business computer and the one proxy allowed to speak for it.
+  const edge = ingress === undefined ? null : Object.freeze({ host: ingress?.host, peer: ingress?.peer })
+  if (edge && !business) throw new Error('Ingress requires Business')
+  const routes = new Map()
+  if (business) {
+    if (!Array.isArray(members) || !members.length || !config.ticket || config.verifier !== null || config.appsHost !== null || !config.dshSignIn) throw new Error('Business requires named ticket sessions without shared applications')
+    if (!edge && (config.trustProxy || !['127.0.0.1', '::1', 'localhost'].includes(config.host))) throw new Error('Business behind a proxy requires an ingress')
+    if (edge && (config.trustProxy !== true || members.length !== 3 || members.some(m => m.socketPath === undefined || m.localHost !== undefined) ||
+        typeof edge.host !== 'string' || !/^(?![0-]{36}\.)[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.kim\.dev\.kybernos\.dev$/u.test(edge.host) ||
+        typeof edge.peer !== 'string' || !isIPv4(edge.peer))) throw new Error('Invalid Business ingress')
+    const ports = new Set([config.port, Number(config.upstream.port || 80)])
+    const hosts = new Set()
+    const privateSockets = members.some(m => m.socketPath !== undefined)
+    let directory
+    for (const { person, port, socketPath, secret, localHost } of members) {
+      if (isolated) {
+        if (config.host !== '127.0.0.1' || config.trustProxy || typeof localHost !== 'string' ||
+            !/^[a-f0-9]{32}\.localhost$/u.test(localHost) || hosts.has(localHost)) throw new Error('Invalid local Business origin')
+        hosts.add(localHost)
+      }
+      if (typeof person !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(person) || routes.has(person) ||
+          !Buffer.isBuffer(secret) || secret.length !== 32 ||
+          [...routes.values()].some((r) => r.secret().equals(secret))) throw new Error('Invalid or duplicate Business runtime')
+      let target
+      if (privateSockets) {
+        if (port !== undefined || typeof socketPath !== 'string' || Buffer.byteLength(socketPath) > 103 ||
+            socketPath !== resolve(dirname(socketPath), `${person}.sock`) || (directory && dirname(socketPath) !== directory)) throw new Error('Invalid or duplicate Business socket')
+        directory = dirname(socketPath)
+        const parent = lstatSync(directory)
+        const endpoint = lstatSync(socketPath)
+        if (!parent.isDirectory() || !endpoint.isSocket() || parent.uid !== process.geteuid() || endpoint.uid !== parent.uid ||
+            (parent.mode & 0o777) !== 0o700 || (endpoint.mode & 0o777) !== 0o600) throw new Error('Unsafe Business socket')
+        target = { socketPath }
+      } else {
+        if (!Number.isInteger(port) || port < 1024 || port > 65535 || ports.has(port)) throw new Error('Invalid or duplicate Business runtime')
+        ports.add(port)
+        target = new URL(`http://127.0.0.1:${port}`)
+      }
+      const key = Buffer.from(secret)
+      routes.set(person, { ...runtime(target, () => key), generation: 1, localHost })
+    }
+    // A changed roster invalidates every old gate session, including legacy anonymous ones.
+    config = { ...config, secret: randomBytes(32), pageKey: null }
+  } else routes.set(null, runtime(config.upstream, () => readDshSecret(config.dshHome)))
+  const routeFor = (person) => routes.get(business ? person : null)
   const ttlMs = config.sessionDays * 86400000
   const userDigest = sha256(config.user)
   const attemptsInFlight = new Set()
-  const people = config.ticket === null ? null : createPeople(config.ticket, { now, log })
+  const people = config.ticket === null ? null : createPeople(config.ticket, { now, log, strict: business })
   const revoked = createRevoked(join(config.dshHome, 'kybernos', 'gate-ended-sessions.json'), { now, log })
   let activeLogins = 0
   let warnedDsh = false
@@ -97,10 +150,31 @@ export function createGate (config, {
   const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
   // Over HTTPS only the `__Host-` cookie counts: a plain-named copy may have been set by a sibling host of the same site, and one
   // signed in before the prefix existed is simply asked to sign in again (its next sign-in also deletes the old cookie).
-  const sessionOf = (req, secret) => verifySession(secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now())
+  const matchesHost = (req, person) => {
+    const host = routeFor(person)?.localHost
+    return host === undefined || req.headers.host === `${host}:${req.socket.localPort}`
+  }
+  const sessionOf = (req, secret) => {
+    const session = verifySession(secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now())
+    return session && matchesHost(req, session.p) ? session : null
+  }
   /** Whether a well-signed session still stands: not signed out, and its person may still use this computer. */
-  const stands = async (session) => {
+  const stands = async (session, fresh = false) => {
     if (session === null || revoked.has(session.sid) || revoked.has(session.from)) return false
+    const route = routeFor(session.p)
+    if (!route) return false
+    if (business) {
+      if (route.retired || session.generation !== route.generation || session.exp <= now()) return false
+      const allowed = await people.allowed(session.p, fresh)
+      if (session.generation !== route.generation) return false
+      if (!allowed) {
+        // Forget all sessions for this person, even idle tabs, until a fresh ticket arrives.
+        route.generation++
+        closeFor((other) => other.p === session.p)
+        return false
+      }
+      return !revoked.has(session.sid) && session.exp > now()
+    }
     // A password's session names nobody. A cloud computer has no password: one that names nobody there is from before people were asked about, and « Open » makes a new one.
     if (session.p === undefined) return config.verifier !== null
     if (people === null) return false
@@ -112,7 +186,7 @@ export function createGate (config, {
     if (!proxies.has(port)) proxies.set(port, createProxy(new URL(`http://127.0.0.1:${port}`)))
     return proxies.get(port)
   }
-  const allProxies = () => [proxy, ...proxies.values()]
+  const allProxies = () => [...Array.from(routes.values(), (r) => r.proxy), ...proxies.values()]
   const closeFor = (match) => { for (const p of allProxies()) p.closeFor(match) }
   // Someone who only keeps a page open asks for nothing more: they are asked about here, and what they have open is closed.
   let rechecking = false
@@ -120,10 +194,13 @@ export function createGate (config, {
     if (rechecking) return
     rechecking = true
     try {
-      for (const s of new Set(allProxies().flatMap((p) => p.sessions()))) if (!await stands(s)) closeFor((o) => o === s)
+      const sessions = new Set(allProxies().flatMap((p) => p.sessions()))
+      const check = async (s) => { if (!await stands(s)) closeFor((o) => o === s) }
+      if (business) await Promise.all(Array.from(sessions, check))
+      else for (const s of sessions) await check(s)
     } finally { rechecking = false }
   }
-  const recheckTimer = setInterval(() => { recheck().catch(() => {}) }, recheckMs)
+  const recheckTimer = setInterval(() => { recheck().catch(() => {}) }, business ? Math.min(recheckMs, 10000) : recheckMs)
   recheckTimer.unref()
   const isNavigation = (req) => (req.method === 'GET' || req.method === 'HEAD') && String(req.headers.accept ?? '').includes('text/html')
 
@@ -175,15 +252,53 @@ export function createGate (config, {
   /** The cookies of a signed-in browser: the gate's own session and, once, DSH's (one sign-in). */
   const signedInCookies = (req, person) => {
     const secure = isSecure(req)
-    const cookies = [serializeCookie(sessionCookieName(secure), signSession(config.secret, { now: now(), ttlMs, person }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })]
+    const generation = routeFor(person).generation
+    const cookies = [serializeCookie(sessionCookieName(secure), signSession(config.secret, { now: now(), ttlMs, person, generation }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })]
     // The cookie of the old name, from before the `__Host-` prefix, is deleted (it is never read over HTTPS any more).
     if (secure) cookies.push(clearCookie(SESSION_COOKIE, { secure }))
     if (config.dshSignIn) {
-      const dsh = mintDshCookie({ secret: readDshSecret(config.dshHome), hostHeader: req.headers.host, now: now(), ttlMs, secure })
+      const dsh = mintDshCookie({ secret: routeFor(person).secret(), hostHeader: req.headers.host, now: now(), ttlMs, secure })
       if (dsh !== null) cookies.push(dsh.header)
+      else if (business) throw new Error('Cannot establish Business session')
       else if (!warnedDsh) { warnedDsh = true; log('[gate] DSH session secret unreadable: the user will meet DSH\'s own sign-in page') }
     }
     return cookies
+  }
+
+  // Only for the loopback roster above. The common origin never sets cookies;
+  // the private one never receives the platform ticket, even as a referrer.
+  const transfers = new Map()
+  const commonHost = req => `team.localhost:${req.socket.localPort}`
+  function transfer (req, res, person) {
+    const route = routeFor(person)
+    const target = `http://${route.localHost}:${req.socket.localPort}`
+    for (const [key, pass] of transfers) if (pass.exp <= now()) transfers.delete(key)
+    if (transfers.size >= 128) return sendText(res, 503, 'busy')
+    const code = randomBytes(32).toString('base64url')
+    const sid = sha256(code).toString('hex')
+    transfers.set(sid, { sid, p: person, generation: route.generation, exp: now() + 30000 })
+    const n = nonce()
+    const html = `<!doctype html><meta charset="utf-8"><title>Opening…</title>` +
+      `<form method="post" action="${target}/__gate/transfer"><input type="hidden" name="pass" value="${code}"></form>` +
+      `<script nonce="${n}">history.replaceState(null,'','/');document.forms[0].submit()</script>`
+    return sendHtml(res, 200, html, n, {
+      'referrer-policy': 'strict-origin',
+      'content-security-policy': `default-src 'none'; script-src 'nonce-${n}'; form-action ${target}; frame-ancestors 'none'; base-uri 'none'`
+    })
+  }
+  async function finishTransfer (req, res) {
+    const deny = () => sendText(res, 403, 'invalid transfer')
+    if (req.method !== 'POST' || req.headers.origin !== `http://${commonHost(req)}` ||
+        req.headers['content-type'] !== 'application/x-www-form-urlencoded') return deny()
+    const raw = await readBody(req)
+    if (!raw || !/^pass=[A-Za-z0-9_-]{43}$/u.test(raw)) return deny()
+    const sid = sha256(raw.slice(5)).toString('hex')
+    const pass = transfers.get(sid)
+    if (!pass || !matchesHost(req, pass.p)) return deny()
+    transfers.delete(sid) // Claim before the membership round trip, even if it fails.
+    if (!await stands(pass, true)) return deny()
+    people.welcome(pass.p)
+    return opened(req, res, pass.p, '/')
   }
 
   /**
@@ -204,30 +319,40 @@ export function createGate (config, {
       log(`[gate] ticket refused from ${key}${after.locked ? ` (locked ${after.retryAfter}s)` : ''}`)
       return sendText(res, 403, 'This link is not valid any more: open the computer again from the Kybernos console.')
     }
+    if (isolated && req.headers.host !== commonHost(req)) return refuse()
     if (!/^[A-Za-z0-9_-]{20,128}$/u.test(t)) return refuse()
     let answered
     let person = UNNAMED
     try {
       const r = await fetch(config.ticket.url, {
         method: 'POST',
+        ...(business ? { redirect: 'error' } : {}),
         headers: { authorization: `Bearer ${config.ticket.token}`, 'content-type': 'application/json' },
         body: JSON.stringify({ ticket: t }),
         signal: AbortSignal.timeout(8000)
       })
       answered = r.status
       const body = await r.json().catch(() => null)
+      if (business && answered === 200 && body?.ok !== true) return refuse()
       if (typeof body?.person === 'string' && /^[A-Za-z0-9-]{8,64}$/u.test(body.person)) person = body.person
     } catch (e) {
       log('[gate] ticket service unreachable')
       return sendText(res, 502, 'The platform could not be reached: try again in a moment.', { 'retry-after': '3' })
     }
     if (answered === 429 || answered >= 500) return sendText(res, 503, 'The platform is busy: try again in a moment.', { 'retry-after': '3' })
-    if (answered !== 200) return refuse()
+    if (answered !== 200 || !routeFor(person) || routeFor(person).retired) return refuse()
+    if (isolated) {
+      linkLimiter.succeed(key)
+      return transfer(req, res, person)
+    }
+    if (!matchesHost(req, person)) return refuse()
     linkLimiter.succeed(key)
     if (person !== UNNAMED) people.welcome(person)
     log(`[gate] ticket ok from ${key}`)
+    return opened(req, res, person, safeNext(url.searchParams.get('next') ?? '/'))
+  }
+  function opened (req, res, person, next) {
     const n = nonce()
-    const next = safeNext(url.searchParams.get('next') ?? '/')
     const html = `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Opening…</title>` +
       `<style nonce="${n}">p{font:16px system-ui;margin:3rem auto;max-width:28rem}</style><p>Opening your computer…</p>` +
       `<script nonce="${n}">location.replace(${JSON.stringify(next)})</script>`
@@ -340,9 +465,15 @@ export function createGate (config, {
 
   async function gateRoute (req, res, url) {
     const route = url.pathname.slice(PREFIX.length)
+    if (business && shares && (route === 'shares' || route.startsWith('shares/'))) {
+      const session = sessionOf(req, config.secret)
+      if (!await stands(session, req.method === 'POST')) return sendText(res, 401, 'unauthorized')
+      return shares(req, res, session.p, () => stands(session, true))
+    }
     if (route === 'health') return req.method === 'GET' || req.method === 'HEAD' ? sendText(res, 200, 'ok') : sendText(res, 405, 'method not allowed')
     if (route === 'ticket') return ticket(req, res, url)
-    if (route.startsWith('page/')) return page(req, res, route)
+    if (isolated && route === 'transfer') return finishTransfer(req, res)
+    if (!business && route.startsWith('page/')) return page(req, res, route)
     if (route === 'login') {
       if (config.verifier === null) return toPlatform(req, res)
       if (req.method === 'POST') return login(req, res, url)
@@ -415,7 +546,7 @@ export function createGate (config, {
     if (url.pathname.startsWith(PREFIX)) return gateRoute(req, res, url)
     if (session !== null) {
       if (!SAFE_METHODS.has(req.method) && fromElsewhere(req)) return sendJson(res, 403, { error: 'origin' })
-      return proxy.web(req, res, () => unavailable(req, res), session)
+      return routeFor(session.p).proxy.web(req, res, () => unavailable(req, res), session)
     }
     // The query string is dropped on purpose: it may carry a token and has no business in the sign-in URL.
     if (isNavigation(req) && config.verifier === null) return toPlatform(req, res)
@@ -423,11 +554,23 @@ export function createGate (config, {
     return sendJson(res, 401, { error: 'unauthorized' })
   }
 
-  const server = http.createServer((req, res) => {
+  /** With an ingress, only its proxy speaks here, for its one name over HTTPS. Repeated headers are refused, never merged. */
+  const admitted = (req, needsOrigin = false) => {
+    if (edge === null) return true
+    const only = (name, value) => { const all = req.headersDistinct[name]; return all?.length === 1 && all[0] === value }
+    return req.socket.remoteAddress === edge.peer && only('host', edge.host) && only('x-forwarded-host', edge.host) && only('x-forwarded-proto', 'https') &&
+      ((!needsOrigin && req.headersDistinct.origin === undefined) || only('origin', `https://${edge.host}`))
+  }
+  const receive = (req, res) => {
+    if (!admitted(req)) return sendText(res, 403, 'forbidden', { connection: 'close' })
     Promise.resolve().then(() => handle(req, res)).catch(() => { if (!res.headersSent) sendText(res, 500, 'internal error'); else res.destroy() })
-  })
+  }
+  const server = http.createServer(receive)
+  // Node would otherwise invite the body of a request before it is admitted.
+  if (edge) server.on('checkContinue', (req, res) => { if (admitted(req)) res.writeContinue(); receive(req, res) })
   const upgrade = async (req, socket, head) => {
     const refuse = (line) => socket.end(`HTTP/1.1 ${line}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+    if (!admitted(req, true)) return refuse('403 Forbidden')
     if (String(req.url ?? '').startsWith(PREFIX)) return refuse('404 Not Found')
     const app = config.appsHost === null ? null : appOf(config.appsHost, publicHost(req))
     if (app !== null) {
@@ -439,7 +582,7 @@ export function createGate (config, {
     const session = await signedIn(req)
     if (session === null) return refuse('401 Unauthorized')
     if (fromElsewhere(req)) return refuse('403 Forbidden')
-    return proxy.upgrade(req, socket, head, session)
+    return routeFor(session.p).proxy.upgrade(req, socket, head, session)
   }
   server.on('upgrade', (req, socket, head) => {
     // The browser may leave while the platform is asked: its error is nobody's crash.
@@ -455,6 +598,15 @@ export function createGate (config, {
       server.listen(config.port, config.host, () => { server.off('error', reject); resolve(server.address()) })
     }),
     recheck,
-    close: () => new Promise((resolve) => { clearInterval(recheckTimer); server.close(() => resolve()); server.closeAllConnections?.(); proxy.closeTunnels(); for (const p of proxies.values()) p.closeTunnels() })
+    // Supervisor-only, never an HTTP endpoint. Re-enrollment needs a fresh runtime snapshot.
+    retire (person) {
+      const route = business && routes.get(person)
+      if (!route) throw new Error('Unknown Business member')
+      if (route.retired) return
+      route.retired = true
+      route.generation++
+      closeFor(s => s.p === person)
+    },
+    close: () => new Promise((resolve) => { clearInterval(recheckTimer); server.close(() => resolve()); server.closeAllConnections?.(); for (const p of allProxies()) p.closeTunnels() })
   }
 }

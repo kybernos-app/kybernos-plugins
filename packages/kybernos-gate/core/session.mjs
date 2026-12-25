@@ -21,8 +21,8 @@ const mac = (secret, body) => createHmac('sha256', secret).update(body).digest()
  * Create a session value valid for `ttlMs` from `now`. `person` is who the platform said came in (a cloud computer), `from` the
  * session this one was made from (an application's): ending that one ends this one.
  */
-export function signSession (secret, { now = Date.now(), ttlMs, person, from }) {
-  const body = b64(Buffer.from(JSON.stringify({ v: 1, iat: now, exp: now + ttlMs, sid: b64(randomBytes(12)), ...(person === undefined ? {} : { p: person }), ...(from === undefined ? {} : { from }) }), 'utf8'))
+export function signSession (secret, { now = Date.now(), ttlMs, person, from, generation }) {
+  const body = b64(Buffer.from(JSON.stringify({ v: 1, iat: now, exp: now + ttlMs, sid: b64(randomBytes(12)), ...(person === undefined ? {} : { p: person }), ...(from === undefined ? {} : { from }), ...(generation === undefined ? {} : { generation }) }), 'utf8'))
   return `v1.${body}.${b64(mac(secret, body))}`
 }
 

@@ -21,6 +21,9 @@ const INVITE = 'k3Zp9-Qw_7Lm2XvB0cR8sTnYh4JdUeA6oGfIiNaPqMc'
 const TOKEN = 'kys-' + 'j'.repeat(43)
 const PERSONAL = '11111111-1111-4111-8111-111111111111'
 const TEAM = '22222222-2222-4222-8222-222222222222'
+const COMPUTER = '33333333-3333-4333-8333-333333333333'
+const computersPath = '/v1/workspaces/' + TEAM + '/computers'
+const ticketPath = computersPath + '/' + COMPUTER + '/ticket'
 const LS = String.fromCharCode(0x2028)
 
 // Every request the account's server received, and the answers the next ones get.
@@ -34,6 +37,8 @@ const apiServer = http.createServer(async (req, res) => {
   if (req.method === 'POST' && path === '/v1/invitations/preview') return reply(api.preview)
   if (req.method === 'POST' && path === '/v1/invitations/accept') return reply(api.accept)
   if (req.method === 'GET' && path === '/v1/workspaces') return reply(api.workspaces)
+  if (req.method === 'GET' && path === computersPath) return reply(api.computers)
+  if (req.method === 'POST' && path === ticketPath) { api.beforeTicket?.(); return reply(api.ticket) }
   if (req.method === 'GET' && /^\/v1\/workspaces\/[^/]+\/plan$/.test(path)) return reply(api.plan)
   return reply({ status: 404, body: { error: 'not_found' } })
 })
@@ -168,6 +173,43 @@ try {
   assert.equal(r.text.includes(INVITE) || r.text.includes(TOKEN), false, 'no token in the answer')
   assert.equal(readFileSync(statePath, 'utf8').includes(INVITE), false, 'the invitation\'s token is never stored')
   ok('accepted: the team appears in the list, is not activated here, comes with its plan; the device token is the proof; no token in the answer or the state file')
+
+  const host = 'onboarding-team.kybernos.test'
+  const pin = [process.env.KYBERNOS_CLOUD_API, TEAM, COMPUTER, host].join('|')
+  process.env.KYBERNOS_BUSINESS_TRIAL = pin
+  const open = () => send('/kybernos-cloud/team-dsh/open', browser(), { workspace_id: TEAM, computer_id: PERSONAL, base: decoyUrl })
+  const machine = { id: COMPUTER, workspace_id: TEAM, kind: 'cloud', access: 'all', state: 'running', desired: 'running' }
+  const code = 'x'.repeat(43)
+  const link = { computer_id: COMPUTER, expires_in: 60, url: 'https://' + host + '/__gate/ticket?t=' + code }
+  api.computers = { status: 200, body: { computers: [{ ...machine, id: PERSONAL }, machine] } }
+  api.ticket = { status: 200, body: link }
+  assert.deepEqual((await open()).json, { ok: true, signed_url: link.url })
+  assert.deepEqual(readState(), state)
+  assert.equal(callsTo(ticketPath)[0].auth, 'Bearer ' + TOKEN)
+  const denied = async () => assert.deepEqual((await open()).json, { ok: false, error: 'business_unavailable' })
+  for (const computers of [[], [machine, machine], [{ ...machine, workspace_id: PERSONAL }], [{ ...machine, access: 'me' }], [{ ...machine, state: 'sleeping' }]]) {
+    api.computers.body = { computers }
+    await denied()
+  }
+  api.computers.body = { computers: [machine] }
+  process.env.KYBERNOS_BUSINESS_TRIAL = [decoyUrl, TEAM, COMPUTER, host].join('|')
+  await denied()
+  process.env.KYBERNOS_BUSINESS_TRIAL = pin
+  assert.equal(callsTo(ticketPath).length, 1)
+  for (const change of [{ url: link.url + '&next=other' }, { url: link.url.replace(host, 'other.kybernos.test') }, { computer_id: PERSONAL }, { expires_in: 0 }]) {
+    api.ticket.body = { ...link, ...change }
+    await denied()
+  }
+  api.ticket = { status: 404, body: link }
+  await denied()
+  api.ticket.status = 200
+  api.beforeTicket = () => writeState({ ...state, token: 'changed' })
+  await denied()
+  delete api.beforeTicket
+  delete process.env.KYBERNOS_BUSINESS_TRIAL
+  assert.equal(printed.join('').includes(code) || readFileSync(statePath, 'utf8').includes(code), false)
+  writeState(state)
+  ok('Business trial: pinned computer only, refusal on stale session, removal, ambiguity or wrong ticket')
 
   api.accept = { status: 200, body: { id: TEAM, name: 'Acme', role: 'owner', personal: false } }
   api.workspaces = { status: 503, body: { error: 'down' } }
