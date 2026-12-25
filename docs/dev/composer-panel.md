@@ -31,6 +31,8 @@ While the company's own servers hold the menu (`__KB_ENV_SELECTOR__`), nothing i
 - A GPU has no price per picture, only per hour. Studio pages and pictures made from a reference do not use a GPU.
 - The cloud voices that are paid for are listed and greyed: the server has no route for them yet.
 - Confirm writes the computer first. If it is refused, nothing else is written.
+- In the chat of a subtask, the engine takes a model only while the main chat above it is loaded, and nothing is loaded after a restart: it refuses with
+  `subagent/model-selection-unavailable`. The panel then loads the main chat (`POST /kybernos/chat-wake`, `chat-wake.mjs`: no turn, no message) and sends the choice once more.
 
 ## Checks
 

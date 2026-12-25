@@ -27,7 +27,7 @@ const start = source.indexOf('// KB-MODELSEL-PURE-BEGIN')
 const end = source.indexOf('// KB-MODELSEL-PURE-END')
 assert.ok(start > 0 && end > start, 'the seat\'s pure block is marked in client.js')
 const block = source.slice(start, end)
-const rules = new Function(block + '\nreturn { kbSelAutoDraft, kbSelSameList, kbSelWindowName, kbSelIn, kbSelUsage, kbSelUsageOf, kbSelLowest, kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY, kbSelAutoCle, kbSelSeatState, kbSelPassChips, kbSelAutoNext, KB_SEL_CHIPS, kbSelAutoPool, kbSelMemoryLocks, KB_SEL_KINDS, kbSelMakeRules, kbSelCreations, kbSelMakeFits, kbSelMakeRule, kbSelMakePool, kbSelMakeDirty, kbSelPlaceOf, kbSelPlaceNext, kbSelPlaceWrite }')()
+const rules = new Function(block + '\nreturn { kbSelAsleep, kbSelAutoDraft, kbSelSameList, kbSelWindowName, kbSelIn, kbSelUsage, kbSelUsageOf, kbSelLowest, kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY, kbSelAutoCle, kbSelSeatState, kbSelPassChips, kbSelAutoNext, KB_SEL_CHIPS, kbSelAutoPool, kbSelMemoryLocks, KB_SEL_KINDS, kbSelMakeRules, kbSelCreations, kbSelMakeFits, kbSelMakeRule, kbSelMakePool, kbSelMakeDirty, kbSelPlaceOf, kbSelPlaceNext, kbSelPlaceWrite }')()
 const { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept } = rules
 const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, kbSelReadLocalWorker, kbSelClearLocalWorker, kbSelReconcileHostWorker, kbSelShouldClearWorkerOnSnap } = rules
 
@@ -37,6 +37,13 @@ const DEEPSEEK = group('deepseek-official', 'DeepSeek', [model('deepseek-v4.1-fl
 const OPENCODE = group('opencode-go', 'opencode-go', [model('hy3', 'Hy3')])
 const KYBERNOS = group('kybernos', 'Kybernos Cloud', [model('kybernos/orchestrator-expert', 'Kybernos Orchestrator Expert')])
 
+console.log('a model picked in the chat of a subtask')
+{
+  const { kbSelAsleep } = rules
+  check('the engine\'s « temporarily unavailable » is known', kbSelAsleep({ ok: false, error: { code: 'subagent/model-selection-unavailable', message: 'x' } }) === true)
+  check('a success, another refusal and no answer are not it', [{ ok: true }, { ok: false, error: { code: 'subagent/model-unavailable' } }, { ok: false }, null, undefined].every((r) => kbSelAsleep(r) === false))
+  check('the main chat is woken, then the choice is sent once more', /let result = await select\(selection\)\n\s*if \(kbSelAsleep\(result\) && await wakeMain\(\)\) result = await select\(selection\)/.test(source))
+}
 console.log('the order: Kybernos first, the catalogue\'s order after it')
 {
   const ordered = kbSelOrder([DEEPSEEK, OPENCODE, KYBERNOS])

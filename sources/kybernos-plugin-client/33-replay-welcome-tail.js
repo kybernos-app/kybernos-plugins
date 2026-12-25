@@ -1085,6 +1085,9 @@
       }
     }
     // The composer's panel (owner, 2026-12-24): one window for the model of Kaby, its subtasks, the creations of the agents, and the computer each works on.
+    // The engine's refusal of a model in a subtask's chat, when the main chat above it is not loaded, or a message waits in the subtask.
+    const kbSelAsleep = (result) => result !== null && result !== undefined && result.ok !== true && result.error?.code === 'subagent/model-selection-unavailable'
+    const KB_SEL_ASLEEP = ['ce chat est celui d’une sous-tâche, et son modèle ne peut pas changer pour l’instant. Réessaie quand elle a fini, ou choisis le modèle dans le chat principal.', 'this chat belongs to a subtask, and its model cannot change right now. Try again once it has finished, or pick the model in the main chat.']
     const KB_SEL_KINDS = ['image', 'video', 'audio']
     const KB_SEL_ADV_KEY = 'kb.model.advanced.v1'
     /** `{ image: { mode, models, one }, … }` as the host sent it, checked; null when it did not. `models` null: never set, the two best then. Pure. */
@@ -1899,6 +1902,10 @@
             .catch(() => { /* optional background persistence */ })
         }
       }
+      // In a subtask's chat, the engine takes a model only while the main chat above it is loaded, which a restart undoes.
+      const wakeMain = async () => {
+        try { return (await (await fetch('/kybernos/chat-wake', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ sessionId }) })).json()).ok === true } catch (e) { return false }
+      }
       const pick = async (provider, model, reasoningEffort) => {
         if (select === null) return
         setBusy(true)
@@ -1907,11 +1914,12 @@
         try {
           const selection = { provider, model }
           if (reasoningEffort !== undefined) selection.reasoningEffort = reasoningEffort
-          const result = await select(selection)
+          let result = await select(selection)
+          if (kbSelAsleep(result) && await wakeMain()) result = await select(selection)
           if (result !== null && result !== undefined && result.ok !== true) {
             const code = result.error !== null && result.error !== undefined && typeof result.error.code === 'string' ? result.error.code : ''
             const message = result.error !== null && result.error !== undefined && typeof result.error.message === 'string' ? result.error.message : say(['refusé', 'refused'])
-            setErr((code !== '' ? code + ' — ' : '') + message)
+            setErr(kbSelAsleep(result) ? say(KB_SEL_ASLEEP) : (code !== '' ? code + ' — ' : '') + message)
           } else {
             await commitWorkerSel(null)
             confirmed('llm', provider, model, reasoningEffort)

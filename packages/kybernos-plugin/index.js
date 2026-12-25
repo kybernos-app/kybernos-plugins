@@ -51,6 +51,7 @@ import { createJournalLinks } from './journal-link.mjs'
 import { childStory, findSubagentChildren, subagentRun } from './journal-subagents.mjs'
 import { subagentPulseIds, subagentPulseStates } from './subagent-pulse.mjs'
 import { sendUserFile } from './serve-user-file.mjs'
+import { wakeMainChat } from './chat-wake.mjs'
 import { kbArtKeepExt, kbArtNameOk } from './art-names.mjs'
 import { kbArtifactsCut } from './art-limit.mjs'
 import { KB_OFFICE_EXTS, kbIsOfficeLock } from './art-office.mjs'
@@ -11475,6 +11476,15 @@ function boot(ctx) {
         if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
         sendJson(res, 200, await artifactAction(await readJsonBody(req)))
       } }), 'kybernos: route art-action')
+      // The model panel, in the chat of a subtask: loads the main chat above it, without which the engine refuses the choice (chat-wake.mjs).
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/chat-wake', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        const refused = writeGuard(req)
+        if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+        const body = await readJsonBody(req)
+        sendJson(res, 200, await wakeMainChat({ controller: ctx.get('sessionController'), query: ctx.get('sessionQuery'), sessionId: body?.sessionId }))
+      } }), 'kybernos: route chat-wake')
       // ── Registre de progression des artifacts (.progress.json) ─────────
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/art-progress', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
