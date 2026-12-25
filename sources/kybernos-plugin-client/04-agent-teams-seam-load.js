@@ -36,7 +36,20 @@ const kbAgentTeamsSeam = Object.freeze({
         prompt: typeof r.prompt === 'string' ? r.prompt : ''
       }))
     }
-  }
+  },
+  // A running member is named « <team>-<role> »: its role's name and the portrait the person sees in AI Agents (null when it has none), or null for a name that is no member of a team.
+  member: (label) => {
+    if (typeof label !== 'string') return null
+    const k = kbAgentTeamsNow.filter((x) => label.startsWith(x.id + '-')).sort((a, b) => b.id.length - a.id.length)[0]
+    if (k === undefined) return null
+    const id = label.slice(k.id.length + 1)
+    const role = (Array.isArray(k.roles) ? k.roles : []).find((r) => r !== null && r !== undefined && r.id === id)
+    if (role === undefined) return null
+    const face = k.ui !== null && k.ui !== undefined && k.ui.members !== null && k.ui.members !== undefined ? k.ui.members[id] : undefined
+    return { team: k.id, role: id, name: typeof role.name === 'string' && role.name !== '' ? role.name : id, portrait: face !== undefined && face !== null && typeof k.rootId === 'string' ? kbMemberAvatarUrl(k.rootId, k.id, id, face.avatarAt) : null }
+  },
+  // Reads the teams again, for a page that opens before anything loaded them.
+  refresh: () => { try { if (typeof kbStoreReload === 'function') kbStoreReload() } catch (e) { /* the seam keeps what it had */ } }
 })
 try { globalThis[Symbol.for('kybernos.agentTeams')] = kbAgentTeamsSeam } catch (e) { /* outside a browser */ }
 // Kybernos Connect's own seam, when it is installed: the connections and which agent answers each.

@@ -296,6 +296,12 @@
       "why": "Emoji reactions and replies on chat messages: new, 2 unit tests, one live check.",
       "unit": 2
     },
+    "kybernos-team-chat": {
+      "state": "off",
+      "call": "owner",
+      "why": "Team chat tab and the tone of the messages between agents: new, 2 unit tests, no live check on the owner's app.",
+      "unit": 2
+    },
     "kybernos-remote-computers": {
       "state": "off",
       "call": "owner",

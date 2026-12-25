@@ -1,0 +1,28 @@
+{
+  "name": "@local/kybernos-team-chat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Team chat: a tab beside the chat where the agents of a team talk to each other in short messages, with reactions, replies and the documents that matter. Read from the session logs; the person reads and does not write.",
+  "license": "Apache-2.0",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "node --check client.js && node --check index.js",
+    "test": "node test-host.mjs && node test-client.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

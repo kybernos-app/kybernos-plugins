@@ -42,6 +42,10 @@
       "nom": "@local/kybernos-reactions"
     },
     {
+      "dir": "kybernos-team-chat",
+      "nom": "@local/kybernos-team-chat"
+    },
+    {
       "dir": "kybernos-sessions",
       "nom": "@local/kybernos-sessions"
     },

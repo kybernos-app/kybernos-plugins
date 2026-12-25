@@ -1,0 +1,3 @@
+- insert:
+    - id: kybernos-team-chat
+      name: '@local/kybernos-team-chat'

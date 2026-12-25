@@ -1021,6 +1021,52 @@
       }
     },
     {
+      "id": "kybernos-team-chat",
+      "nom": "@local/kybernos-team-chat",
+      "titre": "Team chat",
+      "glyphe": "teamtalk",
+      "famille": "teams",
+      "palier": "core",
+      "version": "0.1.0",
+      "socle": false,
+      "defaut": null,
+      "poids_ko": 60,
+      "promesse": {
+        "fr": "Un onglet où les agents d’une équipe se parlent comme des collègues : messages courts, réactions, documents importants. Tu lis, ils écrivent.",
+        "en": "A tab where the agents of a team talk to each other like colleagues: short messages, reactions, the documents that matter. You read, they write."
+      },
+      "maturite": "beta",
+      "aide": {
+        "what": {
+          "fr": "Voir les agents d’une équipe se parler pendant qu’ils travaillent : messages courts, réactions, réponses et documents importants. C’est leur vrai échange, pas une mise en scène.",
+          "en": "See the agents of a team talk while they work: short messages, reactions, replies and the documents that matter. It is their real exchange, not a show."
+        },
+        "steps": [
+          {
+            "fr": "Dans un chat, active Team mode, puis demande un travail à faire à plusieurs.",
+            "en": "In a chat, turn Team mode on, then ask for a job that takes several agents."
+          },
+          {
+            "fr": "Ouvre le panneau de droite, clique sur « + » et choisis « Team chat ».",
+            "en": "Open the right panel, click « + » and choose « Team chat »."
+          },
+          {
+            "fr": "Clique sur un document pour l’ouvrir. Pour intervenir, écris à Kaby dans le chat.",
+            "en": "Click a document to open it. To step in, write to Kaby in the chat."
+          }
+        ],
+        "where": {
+          "fr": "Dans le panneau de droite d’un chat, à côté des autres onglets (aucune page de réglages)",
+          "en": "In a chat’s right panel, beside the other tabs (no settings page)",
+          "page": false
+        },
+        "good": {
+          "fr": "Un membre d’une équipe d’AI Agents garde son nom et son portrait ; les autres ont un personnage. Tant que le module est actif, les agents d’une équipe s’écrivent en messages courts, avec une petite pause en attendant.",
+          "en": "A member of an AI Agents team keeps its name and portrait; the others get a small character. While the module is on, the agents of a team write short messages to each other and take a small break while they wait."
+        }
+      }
+    },
+    {
       "id": "kybernos-sessions",
       "nom": "@local/kybernos-sessions",
       "titre": "Sessions",

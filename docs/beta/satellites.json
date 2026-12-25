@@ -131,6 +131,15 @@
         "lib_vendor": null
       },
       {
+        "dir": "kybernos-team-chat",
+        "nom": "@local/kybernos-team-chat",
+        "tier": 2,
+        "obligatoire": false,
+        "role": "Team chat tab: the agents of a team talk to each other in short messages, with reactions, replies and attached documents; the person reads. While it is on, it also sets the tone of the messages between agents",
+        "poids_ko": 60,
+        "lib_vendor": null
+      },
+      {
         "dir": "kybernos-pulse",
         "nom": "@local/kybernos-pulse",
         "tier": 2,
@@ -669,6 +678,7 @@
       "@local/kybernos-phone-usb",
       "@local/kybernos-session-msg",
       "@local/kybernos-reactions",
+      "@local/kybernos-team-chat",
       "@local/kybernos-pulse",
       "@local/kybernos-log",
       "@local/kybernos-webapp-creator",
