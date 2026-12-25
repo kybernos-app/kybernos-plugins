@@ -161,8 +161,8 @@
                   h('div', { className: 'kbenv-act' }, kbWsAction('env-edit', kbe('Edit', 'Modifier'), () => start(e), 'kbprojectv2-source-link', 'pencil', busy),
                     data.default === e.id ? null : kbWsAction('env-default', kbe('Make default', 'Par défaut'), () => { void post({ op: 'choose', id: e.id }) }, 'kbprojectv2-source-link', null, busy))))),
                 h('div', { className: 'kbprojectv2-line' }, h('span', { className: 'kbenv-g' }, sub(data.cloud === true ? kbe('The chats of this workspace work in the default environment, unless you choose another place in the chat.', 'Les chats de cet espace travaillent dans l’environnement par défaut, sauf si tu choisis un autre endroit dans le chat.')
-                  : kbe('The chats of this workspace work on this computer. Choose an environment with “Works on” in a chat, or for all of them in Devices.', 'Les chats de cet espace travaillent sur cet ordinateur. Choisis un environnement avec « Travaille sur » dans un chat, ou pour tous dans Appareils.'))),
-                  kbWsAction('env-devices', kbt('kbui.devices'), () => goTab(kbt('kbui.devices')), 'kbprojectv2-source-link', 'monitor-smartphone'))))
+                  : kbe('The chats of this workspace work on this computer, unless you choose an environment with “Works on” in the chat.', 'Les chats de cet espace travaillent sur cet ordinateur, sauf si tu choisis un environnement avec « Travaille sur » dans le chat.'))),
+                  kbWsAction('env-place', data.cloud === true ? kbe('Work on this computer', 'Travailler sur cet ordinateur') : kbe('Work in the default environment', 'Travailler dans l’environnement par défaut'), () => { void post({ op: 'choose', cloud: data.cloud !== true }) }, 'kbprojectv2-source-link', data.cloud === true ? 'monitor' : 'container', busy))))
       }
 
       const net = pc.next === null ? null : pc.next.network

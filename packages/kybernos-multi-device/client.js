@@ -77,38 +77,11 @@ window.__ModuleLoader__.load({
         ctxEmpty: ['Aucun dossier : Kaby travaille dans son propre dossier.', 'No folder: Kaby works in its own folder.'],
         settings: ['Settings', 'Settings'],
         // the Devices tab
-        todayCap: ["Aujourd'hui : le téléphone", 'Today: the phone'],
-        todayFlag: ['Existe déjà', 'Exists today'],
-        todayTitle: ["Accès direct à l'ordinateur", 'Direct access to the computer'],
-        todayBody: ["Le lien téléphone n'est pas une copie : il ouvre la page de ton ordinateur en direct, chiffrée de bout en bout.", 'The phone link is not a copy: it opens your computer’s own page live, end-to-end encrypted.'],
-        todayNote: ["Il voit tous les workspaces de l'ordinateur, pas un seul. L'ordinateur doit être allumé : il n'y a pas de file d'attente. Certaines actions lui sont refusées : clés, réglages, plugins, terminal.", 'It sees every workspace of the computer, not just one. The computer must be on: there is no queue. Some actions are refused to it: keys, settings, plugins, terminal.'],
-        soon: ['Bientôt · aperçu', 'Soon · preview'],
-        execCap: ['Exécution', 'Execution'],
-        execIntro: ['Où le travail de ce workspace se fait par défaut. Une discussion peut choisir un autre endroit depuis son composer.', 'Where the work of this workspace is done by default. A chat can pick another place from its composer.'],
-        execMac: ['Cet ordinateur', 'This computer'],
-        execMacSub: ['Les commandes tournent dans le dossier du workspace.', "Commands run in the workspace's folder."],
-        execHosted: ['Kybernos hébergé', 'Kybernos hosted'],
-        execHostedSub: ["L'agent tourne sur un ordinateur hébergé par Kybernos. Il ne voit pas le dossier du workspace.", 'The agent runs on a computer hosted by Kybernos. It cannot see the workspace folder.'],
-        execEnv: ['Environnement', 'Environment'],
-        execEdit: ['Voir les environnements', 'See the environments'],
-        execCreate: ['Créer un environnement', 'Create an environment'],
-        execErr: ["Le choix n'a pas été enregistré. Rien n'a changé.", 'The choice was not saved. Nothing changed.'],
-        execRead: ["Les environnements n'ont pas pu être lus.", 'The environments could not be read.'],
-        devCap: ['Appareils', 'Devices'],
-        devSwitch: ['Synchroniser avec mes autres appareils', 'Sync with my other devices'],
-        devSwitchSub: ["Tu choisiras, appareil par appareil, ce qu'il voit et ce qu'il peut envoyer.", 'You will choose, device by device, what it sees and what it may send.'],
-        devNone: ['Aucun', 'None'],
-        devView: ['Voir', 'View'],
-        devSend: ['Voir et envoyer', 'View and send'],
-        devThis: ['Cet ordinateur', 'This computer'],
-        devThisSub: ['Source des fichiers', 'Holds the files'],
+        devThisSub: ['Porte les fichiers de cet espace', 'Holds the files of this workspace'],
         devPhone: ['Téléphone', 'Phone'],
-        devWeb: ['kybernos.app', 'kybernos.app'],
-        devShows: ['Ce que « voir » montre', 'What “view” shows'],
-        devTitles: ['Titres', 'Titles'],
-        devMessages: ['Titres et messages', 'Titles and messages'],
-        devGuard: ["Un appareil qui envoie ne pourra pas relever la permission : « Accès complet » se règle sur l'ordinateur. Ce qui a attendu pendant que l'ordinateur dormait ne s'exécutera pas sans confirmation au réveil.", 'A device that sends will not be able to raise the permission: “Full access” is set on the computer. Whatever waited while the computer slept will not run without confirmation on wake-up.'],
-        devFiles: ['Les fichiers du dossier ne suivent jamais : ils restent sur l\'ordinateur qui les porte. Un nouvel appareil n\'a aucun accès tant que tu ne le choisis pas.', 'The folder’s files never travel: they stay on the computer that holds them. A new device has no access until you choose it.'],
+        devPhoneSub: ["Ouvre cet ordinateur en direct, tant qu'il est allumé", 'Opens this computer live, while it is on'],
+        devPhoneOpen: ['Relier un téléphone', 'Link a phone'],
+        devThis: ['Cet ordinateur', 'This computer'],
       }
       const L = (k, vars) => {
         const pair = S[k]
@@ -421,81 +394,21 @@ window.__ModuleLoader__.load({
           err !== null ? h('div', { className: 'kbmd-err', role: 'alert' }, err) : null)
       }
 
-      // ── where the chats of the workspace work by default: this computer, or one of its environments (kybernos-plugin, /kybernos/workspace-environments) ──
-      const Execution = (props) => {
-        const id = props.workspaceId
-        const [data, setData] = React.useState(null)
-        const [err, setErr] = React.useState(null)
-        const [busy, setBusy] = React.useState(false)
-        const call = async (body) => {
-          try {
-            const r = await fetch('/kybernos/workspace-environments' + (body === null ? '?workspaceId=' + encodeURIComponent(id) : ''), body === null ? { credentials: 'same-origin', cache: 'no-store' }
-              : { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ workspaceId: id, op: 'choose' }, body)) })
-            const j = await r.json()
-            return j !== null && typeof j === 'object' && j.ok === true ? j : null
-          } catch (e) { return null }
-        }
-        React.useEffect(() => {
-          let dead = false
-          void call(null).then((j) => { if (dead) return; if (j === null) setErr(L('execRead')); else setData(j) })
-          return () => { dead = true }
-        }, [id])
-        const choose = async (body) => {
-          if (busy) return
-          setBusy(true); setErr(null)
-          const j = await call(body)
-          if (j === null) setErr(L('execErr')); else setData(j)
-          setBusy(false)
-        }
-        const envs = data === null ? [] : data.environments
-        const cloud = data !== null && data.cloud === true
-        const opt = (key, on, title, sub, off, pick) => h('button', { type: 'button', role: 'radio', 'aria-checked': on ? 'true' : 'false', disabled: off, className: 'kbmd-ropt kbmd-rbtn' + (on ? ' kbmd-ron' : ''), 'data-kb': 'kybernos-multi-device-exec-' + key, onClick: pick },
-          h('span', { className: 'kbmd-radio', 'aria-hidden': 'true' }), h('span', { className: 'kbmd-ot' }, h('b', null, title), h('span', { className: 'kbmd-sub' }, sub)))
-        return h('div', { className: 'kbmd-card', 'data-kb': 'kybernos-multi-device-exec' },
-          h('span', { className: 'kbmd-cap' }, L('execCap')),
-          h('span', { className: 'kbmd-sub' }, L('execIntro')),
-          h('div', { role: 'radiogroup', 'aria-label': L('execCap'), className: 'kbmd-rgroup' },
-            opt('mac', data !== null && !cloud, L('execMac'), L('execMacSub'), data === null || busy, () => { if (cloud) void choose({ cloud: false }) }),
-            opt('cloud', cloud, L('execHosted'), L('execHostedSub'), data === null || busy || envs.length === 0, () => { if (!cloud) void choose({ cloud: true }) })),
-          h('div', { className: 'kbmd-execenv' },
-            envs.length === 0 ? null : h('select', { className: 'kbmd-select', 'aria-label': L('execEnv'), value: data.default, disabled: busy, 'data-kb': 'kybernos-multi-device-exec-env', onChange: (e) => { void choose({ id: e.target.value }) } },
-              envs.map((e) => h('option', { key: e.id, value: e.id }, e.name))),
-            data !== null && typeof props.openEnvironments === 'function' ? h('button', { type: 'button', className: 'kbmd-link', 'data-kb': 'kybernos-multi-device-exec-open', onClick: props.openEnvironments }, envs.length === 0 ? L('execCreate') : L('execEdit')) : null),
-          err !== null ? h('div', { className: 'kbmd-err', role: 'alert' }, err) : null)
-      }
-
       // ── the extras of the project page: the Context section of the Details tab, and the body of the Devices tab ──
       const Extras = (props) => {
         const part = props && typeof props.part === 'string' ? props.part : null
         const path = props && typeof props.path === 'string' ? props.path : null
         const folderCard = path === null ? null : h(Context, { workspaceId: props.workspaceId, path })
 
-        const lvl = (items, on) => h('span', { className: 'kbmd-lvl' }, items.map((it, i) => h('span', { key: i, className: i === on ? 'kbmd-on' : null }, it)))
+        // Who opens this workspace today: this computer, and what is linked to it. What it means is behind the (i) of the page around it.
         const dev = (title, sub, right) => h('div', { className: 'kbmd-dev' },
           h('span', { className: 'kbmd-ot' }, h('b', null, title), h('span', { className: 'kbmd-sub' }, sub)), right)
-
-        const today = h('div', { className: 'kbmd-card kbmd-today', 'data-kb': 'kybernos-multi-device-today' },
-          h('div', { className: 'kbmd-todaytxt' },
-            h('span', { className: 'kbmd-cap' }, L('todayCap'), ' ', h('span', { className: 'kbmd-flag kbmd-okflag' }, L('todayFlag'))),
-            h('b', null, L('todayTitle')),
-            h('span', { className: 'kbmd-sub' }, L('todayBody'))),
-          h('div', { className: 'kbmd-info' }, L('todayNote')))
-        const exec = h(Execution, { key: props.workspaceId, workspaceId: props.workspaceId, openEnvironments: props.openEnvironments })
-        const devices = h('div', { className: 'kbmd-card kbmd-locked', 'aria-disabled': 'true', 'data-kb': 'kybernos-multi-device-devices' },
-          h('span', { className: 'kbmd-cap' }, L('devCap'), ' ', h('span', { className: 'kbmd-flag' }, L('soon'))),
-          h('div', { className: 'kbmd-body' },
-            h('div', { className: 'kbmd-sw' }, h('span', { className: 'kbmd-switch', 'aria-hidden': 'true' }),
-              h('span', { className: 'kbmd-ot' }, h('b', null, L('devSwitch')), h('span', { className: 'kbmd-sub' }, L('devSwitchSub')))),
-            h('div', { className: 'kbmd-devs' },
-              dev(L('devThis'), L('devThisSub'), null),
-              dev(L('devPhone'), '', lvl([L('devNone'), L('devView'), L('devSend')], 2)),
-              dev(L('devWeb'), '', lvl([L('devNone'), L('devView'), L('devSend')], 1))),
-            h('div', { className: 'kbmd-shows' }, h('span', { className: 'kbmd-sub' }, L('devShows')), lvl([L('devTitles'), L('devMessages')], 0)),
-            h('div', { className: 'kbmd-info' }, L('devGuard')),
-            h('div', { className: 'kbmd-info' }, L('devFiles'))))
-
-        // `part`: 'folder' is the row of the Details tab, 'devices' the body of the Devices tab (today's phone card, then the two previews side by side).
-        const devicesBody = h('div', { className: 'kbmd-root', 'data-kb': 'kybernos-multi-device-extras' }, today, h('div', { className: 'kbmd-pair' }, exec, devices))
+        const open = (page) => { try { if (typeof props.openSettings === 'function') props.openSettings(page) } catch (e) { /* the page is not there */ } }
+        const link = (key, page, label) => (typeof props.openSettings === 'function' ? h('button', { type: 'button', className: 'kbmd-btn', 'data-kb': 'kybernos-multi-device-' + key, onClick: () => open(page) }, label) : null)
+        const devicesBody = h('div', { className: 'kbmd-root', 'data-kb': 'kybernos-multi-device-extras' },
+          h('div', { className: 'kbmd-devs', 'data-kb': 'kybernos-multi-device-today' },
+            dev(L('devThis'), L('devThisSub'), null),
+            dev(L('devPhone'), L('devPhoneSub'), link('phone', 'kybernos-mobile', L('devPhoneOpen')))))
         if (part === 'folder') return folderCard
         if (part === 'devices') return devicesBody
         return h('div', { className: 'kbmd-root', 'data-kb': 'kybernos-multi-device-extras' }, folderCard, devicesBody)
@@ -503,40 +416,14 @@ window.__ModuleLoader__.load({
 
       const CSS = `
 .kbmd-root{display:flex;flex-direction:column;gap:14px;min-width:0}
-.kbmd-card{background:var(--dsw-alias-bg-layer-1,transparent);border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:11px;min-width:0}
 .kbmd-cap{font-size:11px;font-weight:600;color:var(--dsw-alias-label-tertiary,#8a8a93);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.kbmd-flag{letter-spacing:0;text-transform:none;font-size:11px;font-weight:600;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:999px;padding:1px 8px;color:var(--dsw-alias-label-secondary,#a0a0aa)}
-.kbmd-okflag{border-color:var(--dsw-alias-state-success-primary,#22c55e);color:var(--dsw-alias-state-success-primary,#22c55e)}
 .kbmd-sub{font-size:13px;color:var(--dsw-alias-label-secondary,#a0a0aa);overflow-wrap:anywhere}
-.kbmd-info{font-size:13px;color:var(--dsw-alias-label-secondary,#a0a0aa);background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12));border-radius:10px;padding:9px 11px}
 .kbmd-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere;color:var(--dsw-alias-label-primary,inherit)}
-.kbmd-today{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;align-items:start}
-.kbmd-todaytxt{display:flex;flex-direction:column;gap:8px;min-width:0}
-.kbmd-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
-.kbmd-locked{border-style:dashed}
-.kbmd-locked .kbmd-body{opacity:.55;pointer-events:none;user-select:none;display:flex;flex-direction:column;gap:11px}
-.kbmd-ropt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:12px;padding:12px}
-.kbmd-rbtn{width:100%;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.kbmd-rbtn:disabled{cursor:default;opacity:.6}
-.kbmd-rgroup{display:flex;flex-direction:column;gap:11px}
-.kbmd-execenv{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
-.kbmd-select{font:inherit;font-size:13px;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,transparent);border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:11px;min-height:36px;padding:6px 11px;max-width:100%}
-.kbmd-select option{background:var(--dsw-alias-bg-layer-1,Canvas);color:var(--dsw-alias-label-primary,CanvasText)}
-.kbmd-ron{border-color:var(--dsw-alias-brand-primary,currentColor)}
-.kbmd-radio{flex:0 0 18px;height:18px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2,rgba(127,127,127,.5));margin-top:2px;box-sizing:border-box}
-.kbmd-ron .kbmd-radio{border-color:var(--dsw-alias-brand-primary,currentColor);background:radial-gradient(circle,var(--dsw-alias-brand-primary,currentColor) 0 40%,transparent 45%)}
 .kbmd-ot{display:flex;flex-direction:column;min-width:0;gap:2px}
 .kbmd-ot b{font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
-.kbmd-sw{display:flex;gap:12px;align-items:flex-start}
-.kbmd-switch{flex:0 0 44px;width:44px;height:26px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));background:var(--dsw-alias-brand-primary,#6a4fd8);position:relative}
-.kbmd-switch::after{content:'';position:absolute;top:2px;left:20px;width:20px;height:20px;border-radius:50%;background:var(--dsw-alias-label-primary-foreground,#fff)}
 .kbmd-devs{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:12px;overflow:hidden}
 .kbmd-dev{display:flex;gap:12px;align-items:center;padding:10px 12px;border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));flex-wrap:wrap;justify-content:space-between}
 .kbmd-dev:first-child{border-top:0}
-.kbmd-lvl{display:inline-flex;flex-wrap:wrap;border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:9px;padding:2px;gap:2px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12))}
-.kbmd-lvl span{padding:3px 9px;border-radius:7px;font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary,#a0a0aa)}
-.kbmd-lvl .kbmd-on{background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,inherit);box-shadow:0 0 0 1px var(--dsw-alias-border-l2,rgba(127,127,127,.35))}
-.kbmd-shows{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .kbmd-scrim{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px}
 .kbmd-dialog{width:min(480px,100%);max-height:100%;overflow:auto;background:var(--dsw-alias-bg-layer-1,#1b1b1c);color:var(--dsw-alias-label-primary,inherit);border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
 .kbmd-h{margin:0;font-size:17px;font-weight:600}
@@ -575,7 +462,7 @@ body:not([data-ds-dark-theme]) .kbmd-input::placeholder{color:var(--dsw-alias-la
 .kbmd-ib{flex:none;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#a0a0aa);cursor:pointer;padding:0}
 .kbmd-ib:hover{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.15));color:var(--dsw-alias-label-primary,inherit)}
 .kbmd-ib:disabled,.kbmd-link:disabled{opacity:.45;cursor:not-allowed}
-.kbmd-ctxsec{display:flex;flex-direction:column;gap:10px;min-width:0;margin-top:14px;padding-top:20px;border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25))}
+.kbmd-ctxsec{display:flex;flex-direction:column;gap:10px;min-width:0}
 .kbmd-ctxsec>.kbmd-ctxh .kbmd-cap{font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
 .kbmd-own{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08))}
 .kbmd-ctxsec>.kbmd-ctxh .kbmd-btn{display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:6px 12px}
@@ -605,7 +492,7 @@ body:not([data-ds-dark-theme]) .kbmd-input::placeholder{color:var(--dsw-alias-la
           part: opts && typeof opts.part === 'string' ? opts.part : null,
           path: opts && typeof opts.path === 'string' ? opts.path : null,
           workspaceId: opts && typeof opts.workspaceId === 'string' ? opts.workspaceId : null,
-          openEnvironments: opts && typeof opts.openEnvironments === 'function' ? opts.openEnvironments : null,
+          openSettings: opts && typeof opts.openSettings === 'function' ? opts.openSettings : null,
         }),
       }
 

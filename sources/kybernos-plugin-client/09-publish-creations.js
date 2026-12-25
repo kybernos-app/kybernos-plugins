@@ -616,8 +616,8 @@
           (p.counts !== undefined && p.counts !== null && typeof p.counts[id] === 'number' ? h('span', { className: 'n' }, String(p.counts[id])) : null)))), []))
     // The « Vault » page of an agent, a team or a workspace: drawn by the vault bundle (kybernos-vault, its seam `kybernos.vaultScope`), the same « Allowed for » list as
     // Settings › Vault seen from one side. `scope` is 'chats' (Kaby: the owner's own chats), 'team' or 'workspace'. Without that bundle, one line says so.
-    const kbVaultScope = (scope, id, name) => {
-      try { const f = globalThis[Symbol.for('kybernos.vaultScope')]; if (typeof f === 'function') { const el = f(h, { scope: scope, id: String(id), name: String(name || id), openVault: () => kbOpenSettingsPage(['kybernos-vault']) }); if (el) return el } } catch (e) { /* the line below */ }
+    const kbVaultScope = (scope, id, name, head) => {
+      try { const f = globalThis[Symbol.for('kybernos.vaultScope')]; if (typeof f === 'function') { const el = f(h, { scope: scope, id: String(id), name: String(name || id), head: head, openVault: () => kbOpenSettingsPage(['kybernos-vault']) }); if (el) return el } } catch (e) { /* the line below */ }
       return h('section', { className: 'c4', 'data-kb': 'vault-scope-off' }, h('p', { style: { margin: 0 } }, kbe('The Vault is not switched on in this app.', 'Le Coffre n’est pas activé dans cette app.')))
     }
     // A page head: its name, one sentence, and at most a few actions on the right (the mockup's .ph).

@@ -142,7 +142,7 @@ import { createModelsAudio } from './models-audio.mjs'
 import { expandOccurrences, parseOccurrenceRange } from './automation-occurrences.mjs'
 import { lastTurnOutcome } from './session-outcome.mjs'
 import { cachedProjectionValues, canReadProjectionCache } from './projection-cache-read.mjs'
-import { goalFromEvents, sortGoals } from './project-goals.mjs'
+import { goalFromEvents, goalFromProjection, sortGoals } from './project-goals.mjs'
 import { summarizeRun } from './automation-runs.mjs'
 import { localProgram } from './route-auth.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
@@ -7794,6 +7794,15 @@ function boot(ctx) {
         const home = await dshHomeOrNull()
         if (home === null) return { ok: false, error: 'DSH home not found' }
         const path = joinPath(home, PINS_FILE)
+        // The switch of the Workspaces display menu.
+        if (req.kind === 'auto') {
+          if (typeof req.on !== 'boolean') return { ok: false, error: 'on expected (boolean)' }
+          const state = await readPins()
+          const next = Object.assign({}, state, { auto: req.on })
+          if ((state.auto === true) !== req.on) await writeTextScoped(home, path, serializePins(next))
+          pinsAuto = req.on
+          return { ok: true, changed: (state.auto === true) !== req.on, path: path, pins: pinsPayload(next, pinnedNatives()) }
+        }
         // ── Réordonnancement (le seul geste qui n'existe pas en natif) ────────
         if (Array.isArray(req.order) === true) {
           const result = applyPinOrder(await readPins(), { kind: req.kind, order: req.order })
@@ -7858,6 +7867,21 @@ function boot(ctx) {
       pinsWriteQueue = run.then(() => null, () => null)
       return run
     }
+    // « Pin the chats I write in » (owner, 2026-12-25): a new chat at its first message, an older one when it gets a message again. Done here, so that it also
+    // holds for a message sent from the phone. The flag is read once, then follows the switch.
+    let pinsAuto = null
+    try {
+      if (typeof ctx.on === 'function') ctx.on('session/event', (session, event) => {
+        try {
+          if (pinsAuto === false || pinsItself(session, event) === false || kbRunSessions.has(session.id) === true) return
+          const id = session.id
+          void (async () => {
+            if (pinsAuto === null) { const read = (await readPins()).auto === true; if (pinsAuto === null) pinsAuto = read }
+            if (pinsAuto === true && (pinnedNatives() || (await readPins()).sessions).indexOf(id) < 0) await savePin({ kind: 'session', id: id, pinned: true })
+          })().catch(() => { /* the chat goes on, not pinned */ })
+        } catch (e) { /* never break a session */ }
+      })
+    } catch (e) { /* no such event here: pins stay by hand */ }
 
     // ── Partage des projets (`~/.dsh/.kyber-shares.json`) ─────────────────────
     // Le niveau d'accès d'un projet — workspace, livrable, kyber Agent Team —
@@ -8095,15 +8119,32 @@ function boot(ctx) {
     // host peut dire quels kybers y ont tourne (`.active/<sessionId>`) et ou en
     // sont leurs objectifs. Une seule route, en lecture seule, bornee : le
     // chargement `/load` reste rapide et n'attend jamais `goals`.
-    const KB_PROJECT_MAX_SESSIONS = 40
+    // Every chat of the workspace, up to this many: the 20 first used to be asked for their goal, and the goals of the others never showed (owner, 2026-12-25).
+    const KB_PROJECT_MAX_SESSIONS = 1000
+    const KB_PROJECT_MAX_ACTIVE = 200
+    // The chats asked through a slower way (the live agent of each, or its whole log) stay few; the engine's projection cache answers for all of them.
     const KB_PROJECT_MAX_GOALS = 20
     // The goal read from a session's log, kept by the log's size: a session that did not grow is not read again (the page asks at every visit).
     const goalCache = new Map()
-    const GOAL_CACHE_MAX = 200
+    const GOAL_CACHE_MAX = 2000
     const rememberGoal = (sid, size, goal) => {
       goalCache.delete(sid)
       goalCache.set(sid, { size: size, goal: goal })
       if (goalCache.size > GOAL_CACHE_MAX) goalCache.delete(goalCache.keys().next().value)
+    }
+    // The goal in the engine's projection cache, by the file's date and size: undefined when that file does not say.
+    const goalIndex = new Map()
+    const indexedGoal = (path) => {
+      let st = null
+      try { st = statSync(path) } catch (e) { return undefined }
+      const kept = goalIndex.get(path)
+      if (kept !== undefined && kept.mtimeMs === st.mtimeMs && kept.size === st.size) return kept.goal
+      let goal
+      try { goal = goalFromProjection(JSON.parse(readFileSync(path, 'utf8'))) } catch (e) { goal = undefined }
+      goalIndex.delete(path)
+      goalIndex.set(path, { mtimeMs: st.mtimeMs, size: st.size, goal: goal })
+      if (goalIndex.size > GOAL_CACHE_MAX) goalIndex.delete(goalIndex.keys().next().value)
+      return goal
     }
     // ── Documents envoyes par l'utilisateur dans un thread ──────────────────
     // Un document « envoye par l'utilisateur » vit dans le TRANSCRIPT
@@ -8200,7 +8241,7 @@ function boot(ctx) {
       const liveGoal = {}
       for (let i = 0; i < ids.length; i += 1) {
         const sid = ids[i]
-        try {
+        if (i < KB_PROJECT_MAX_ACTIVE) try {
           const entries = await readActiveKybers(sid)
           active[sid] = entries.map((e) => e.id)
         } catch (e) { active[sid] = []; warnings.push('active unreadable') }
@@ -8297,9 +8338,18 @@ function boot(ctx) {
       // open (after a restart, a resume, a fork) was invisible although the engine keeps it. The log is the engine's only store of a goal.
       if (persistence !== undefined && persistence !== null && typeof persistence.open === 'function') {
         let goalBytes = 0
-        for (let i = 0; i < ids.length && i < KB_PROJECT_MAX_GOALS; i += 1) {
+        const pushSavedGoal = (sid, saved) => goals.push({
+          sessionId: sid, goalId: saved.id, objective: saved.objective, phase: saved.phase, roundsStarted: saved.roundsStarted, maxGoalRounds: saved.maxGoalRounds,
+          blockedReason: saved.blockedReason, updatedAt: saved.updatedAt, live: false,
+        })
+        let logsRead = 0
+        for (let i = 0; i < ids.length; i += 1) {
           const sid = ids[i]
           if (liveGoal[sid] === true) continue
+          const indexed = storagesDir === null ? undefined : indexedGoal(joinPath(storagesDir, sid + '.json'))
+          if (i % 25 === 24) await new Promise((resolve) => setImmediate(resolve)) // hundreds of small files: the other requests keep their turn
+          if (indexed !== undefined) { if (indexed !== null) pushSavedGoal(sid, indexed); continue }
+          if (logsRead >= KB_PROJECT_MAX_GOALS) continue
           let size = null
           try {
             const st = await persistence.stat(sid)
@@ -8311,6 +8361,7 @@ function boot(ctx) {
           else {
             if (size !== null && (size > KB_DOCS_MAX_SESSION_BYTES || goalBytes + size > KB_DOCS_MAX_TOTAL_BYTES)) continue
             try {
+              logsRead += 1
               const handle = await persistence.open(sid, 'read')
               let header = null
               let events = []
@@ -8327,10 +8378,7 @@ function boot(ctx) {
             } catch (e) { warnings.push('goal unreadable'); continue }
           }
           if (saved === null) continue
-          goals.push({
-            sessionId: sid, goalId: saved.id, objective: saved.objective, phase: saved.phase, roundsStarted: saved.roundsStarted, maxGoalRounds: saved.maxGoalRounds,
-            blockedReason: saved.blockedReason, updatedAt: saved.updatedAt, live: false,
-          })
+          pushSavedGoal(sid, saved)
         }
       }
       for (const g of goals) g.thread = titleOf(g.sessionId)
@@ -11854,7 +11902,7 @@ function boot(ctx) {
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
         // L3-06: it answers which agent team worked in which chat, from the sessions on disk: a read, but a POST that only the pages (this one and Atlas) send, so it follows the rule.
         if (writeRefused(req, res)) return
-        sendJson(res, 200, await projectData(await readJsonBody(req)))
+        sendJson(res, 200, await projectData(await readJsonBody(req, 128 * 1024)))
       } }), 'kybernos: route project-data')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/menu-save', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
@@ -13976,7 +14024,9 @@ export function normalizePins(value) {
     }
     return out
   }
-  return { version: 1, workspaces: listOf('workspaces'), sessions: listOf('sessions') }
+  const state = { version: 1, workspaces: listOf('workspaces'), sessions: listOf('sessions') }
+  if (source.auto === true) state.auto = true // « Pin the chats I write in », written only when it is on
+  return state
 }
 /** Texte du fichier vers état : un JSON illisible vaut un état vide, jamais une exception. */
 export function parsePins(text) {
@@ -13995,14 +14045,22 @@ export function pinsPayload(pins, pinnedNatives) {
   // qui dit l'appartenance ; notre fichier ne porte plus que l'ORDRE, et les
   // identifiants pas encore ordonnés passent devant — même règle que DSH, qui
   // remonte une nouvelle épingle en tête de liste.
-  if (Array.isArray(pinnedNatives) !== true) return { workspaces: state.workspaces, sessions: state.sessions }
+  if (Array.isArray(pinnedNatives) !== true) return Object.assign({ workspaces: state.workspaces, sessions: state.sessions }, state.auto === true ? { auto: true } : null)
   const natifs = []
   for (const id of pinnedNatives) {
     if (isPinId(id) === true && natifs.indexOf(id) < 0) natifs.push(id)
   }
   const ordonnes = state.sessions.filter((id) => natifs.indexOf(id) >= 0)
   const nouveaux = natifs.filter((id) => state.sessions.indexOf(id) < 0)
-  return { workspaces: state.workspaces, sessions: nouveaux.concat(ordonnes), source: 'natif' }
+  return Object.assign({ workspaces: state.workspaces, sessions: nouveaux.concat(ordonnes), source: 'natif' }, state.auto === true ? { auto: true } : null)
+}
+/** Whether a chat is to be pinned by itself: a person wrote in it (not an automation, a goal round or a parent agent), and it is a chat of its own, not a sub-agent's. */
+export function pinsItself(session, event) {
+  if (event === null || typeof event !== 'object' || event.type !== 'user/message') return false
+  const source = event.data !== null && typeof event.data === 'object' ? event.data.source : null
+  if (source === null || typeof source !== 'object' || source.kind !== 'user') return false
+  const head = session !== null && typeof session === 'object' && session.header !== null && typeof session.header === 'object' ? session.header : {}
+  return isPinId(session === null || session === undefined ? null : session.id) && !(typeof head.parentSession === 'string' && head.parentSession !== '') && !(typeof head.delegationDepth === 'number' && head.delegationDepth > 0) && head.origin !== 'subagent'
 }
 /**
  * Applique une demande d'épinglage ou de désépinglage et renvoie un NOUVEL état

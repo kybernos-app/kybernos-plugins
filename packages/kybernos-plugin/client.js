@@ -7398,6 +7398,13 @@ html:not([data-kb-domain="dev"]) [class*="panelRow"]:has([data-forge-glyph]){dis
   mask-size:contain;mask-repeat:no-repeat;mask-position:center;
   -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
   -webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center}
+/* The arrow that folds the list sits ON that icon and takes its place while the pointer is on the row (owner, 2026-12-25). On touch the icon itself is the button. */
+[data-sidebar-workspace-header]{position:relative}
+[data-sidebar-workspace-header] > [data-kb-ws-collapse]{position:absolute;z-index:1;left:var(--kb-ws-icon-x,8px);top:50%;width:24px;height:24px;margin:-12px 0 0 -4px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer}
+[data-kb-ws-collapse] svg{transition:transform .12s var(--ds-ease-in-out)}
+[data-kb-ws-collapse][aria-expanded="true"] svg{transform:rotate(90deg)}
+[data-sidebar-workspace-header]:is(:hover,:focus-within):has(> [data-kb-ws-collapse]) > [class*="_sectionLabel"]::before{visibility:hidden}
+@media (hover:none){[data-sidebar-workspace-header] > [data-kb-ws-collapse]{pointer-events:auto!important}[data-sidebar-workspace-header]:is(:hover,:focus-within) > [class*="_sectionLabel"]::before{visibility:visible!important}[data-kb-ws-collapse] svg{opacity:0}}
 /* Demande du 28/10 : dans le pied, les trois actions (recherche+, filtre, ajout) ET le bouton de recherche ne s'affichent
    QU'AU SURVOL de la rangée. L'hôte ne le fait pas seul — mesuré : sans ces règles, les trois icônes restent visibles au repos
    (mon premier essai les masquait, puis je les avais retirées à tort). La recherche reste visible quand elle est ouverte, sinon
@@ -7647,6 +7654,10 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 .kb6-viewbtn .kb6-viewlab{display:none;white-space:nowrap}
 .kb6-viewbtn.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);padding:0 11px}
 .kb6-viewbtn.on .kb6-viewlab{display:inline}
+.kb-menusw{flex:none;position:relative;width:28px;height:16px;margin-inline-start:auto;border-radius:999px;background:var(--dsw-alias-border-l3,var(--dsw-alias-border-l2))}
+.kb-menusw::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .15s}
+[aria-checked=true]>.kb-menusw{background:var(--dsw-alias-state-success-primary)}[aria-checked=true]>.kb-menusw::after{transform:translateX(12px)}
+@media (prefers-reduced-motion:reduce){.kb-menusw::after{transition:none}}
 .kb6-pager{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:12px}
 .kb6-pgbtn{width:26px;height:26px;border-radius:7px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer;line-height:1}
 .kb6-pgbtn:disabled{opacity:.35;cursor:default}
@@ -8228,7 +8239,7 @@ const kbGoalCard = () => {
 const KB_PINS_ATTR = 'data-kb-pins-section'
 const KB_PINS_MIRROR = 'dsh.kyber.pins.v1'
 const KB_PINS_UI = 'dsh.kyber.pins.v1.ui'
-const kbPinsState = { loaded: false, host: false, workspaces: [], sessions: [] }
+const kbPinsState = { loaded: false, host: false, workspaces: [], sessions: [], auto: false }
 let kbPinsUiWorkspace = null
 let kbPinsCtx = null
 /** Le service uiWorkspace peut arriver APRÈS notre boot (constaté 30/09 : lu
@@ -8279,6 +8290,7 @@ const kbPinsFetch = async () => {
       kbPinsState.host = true
       kbPinsState.workspaces = kbPinsIds(p.workspaces)
       kbPinsState.sessions = kbPinsIds(p.sessions)
+      kbPinsState.auto = p.auto === true
       kbPinsMirrorWrite()
     }
   } catch (e) { /* hôte muet : miroir */ }
@@ -8301,6 +8313,7 @@ const kbPinsPost = (body) => fetch('/kybernos/pins', {
   if (p !== null) {
     kbPinsState.workspaces = kbPinsIds(p.workspaces)
     kbPinsState.sessions = kbPinsIds(p.sessions)
+    kbPinsState.auto = p.auto === true
     kbPinsMirrorWrite()
     kbPinsEmit()
   }
@@ -8318,6 +8331,9 @@ const kbPinsToggle = (kind, id, pinned) => {
   kbPinsEmit()
   return kbPinsPost({ kind, id, pinned })
 }
+
+/** « Pin the chats I write in »: the host pins them (it hears every message); returns the promise of the write. */
+const kbPinsSetAuto = (on) => { kbPinsState.auto = on === true; return kbPinsPost({ kind: 'auto', on: on === true }) }
 
 /** Reorders the session pins (`order` = the complete desired list). */
 const kbPinsReorder = (order) => {
@@ -9063,9 +9079,7 @@ const kbWsCollapseApply = () => { try {
   const btn = header !== null ? header.querySelector('[data-kb-ws-collapse]') : null
   if (btn !== null) {
     const expanded = collapsed === true ? 'false' : 'true'
-    const label = collapsed === true ? '▸' : '▾'
     if (btn.getAttribute('aria-expanded') !== expanded) btn.setAttribute('aria-expanded', expanded)
-    if (btn.textContent !== label) btn.textContent = label
   }
 } catch (e) { /* untouched */ } }
 /* Toggle in the native header; re-run each scan (React recreates it). */
@@ -9077,8 +9091,8 @@ const kbWsCollapseEnsure = () => { try {
   const col = kbWsCollapsedRead() === true
   const btn = document.createElement('button'); btn.type = 'button'
   btn.setAttribute('data-kb-ws-collapse', ''); btn.setAttribute('aria-label', 'Workspaces'); btn.setAttribute('aria-expanded', col === true ? 'false' : 'true')
-  btn.textContent = col === true ? '▸' : '▾'
-  btn.style.cssText = 'background:transparent;border:none;color:inherit;cursor:pointer;padding:0 2px;flex:none'
+  // Drawn over the folder icon: the pointer on the row turns the icon into the arrow, as on each workspace row (rules beside the icon's, piece 05).
+  btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'
   btn.addEventListener('click', (ev) => { try { ev.stopPropagation() } catch (e) {} kbWsColCache = kbWsCollapsedRead() !== true; try { window.localStorage.setItem(KB_WS_COLLAPSE_KEY, kbWsColCache === true ? '1' : '0') } catch (e) {} kbWsCollapseApply() })
   header.insertBefore(btn, header.firstChild); kbWsCollapseApply()
 } catch (e) { /* no toggle this pass */ } }
@@ -12298,8 +12312,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           (p.counts !== undefined && p.counts !== null && typeof p.counts[id] === 'number' ? h('span', { className: 'n' }, String(p.counts[id])) : null)))), []))
     // The « Vault » page of an agent, a team or a workspace: drawn by the vault bundle (kybernos-vault, its seam `kybernos.vaultScope`), the same « Allowed for » list as
     // Settings › Vault seen from one side. `scope` is 'chats' (Kaby: the owner's own chats), 'team' or 'workspace'. Without that bundle, one line says so.
-    const kbVaultScope = (scope, id, name) => {
-      try { const f = globalThis[Symbol.for('kybernos.vaultScope')]; if (typeof f === 'function') { const el = f(h, { scope: scope, id: String(id), name: String(name || id), openVault: () => kbOpenSettingsPage(['kybernos-vault']) }); if (el) return el } } catch (e) { /* the line below */ }
+    const kbVaultScope = (scope, id, name, head) => {
+      try { const f = globalThis[Symbol.for('kybernos.vaultScope')]; if (typeof f === 'function') { const el = f(h, { scope: scope, id: String(id), name: String(name || id), head: head, openVault: () => kbOpenSettingsPage(['kybernos-vault']) }); if (el) return el } } catch (e) { /* the line below */ }
       return h('section', { className: 'c4', 'data-kb': 'vault-scope-off' }, h('p', { style: { margin: 0 } }, kbe('The Vault is not switched on in this app.', 'Le Coffre n’est pas activé dans cette app.')))
     }
     // A page head: its name, one sentence, and at most a few actions on the right (the mockup's .ph).
@@ -18294,11 +18308,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         (wsShare !== null ? h(KbShareDialog, { item: wsShare, onClose: () => setWsShare(null) }) : null))
     }
     // The multi-device satellite's cards for the Details tab (`part`: 'folder' or 'advanced'). Null when it is off or fails.
-    const kbMdExtras = (part, wsItem, openEnvironments) => {
+    const kbMdExtras = (part, wsItem) => {
       try {
         const md = globalThis[Symbol.for('kybernos.multiDevice')]
         if (md === undefined || md === null || typeof md.detailsExtras !== 'function' || wsItem === null || wsItem === undefined) return null
-        return md.detailsExtras({ part: part, workspaceId: wsItem.workspaceId, title: wsItem.title, path: typeof wsItem.path === 'string' ? wsItem.path : null, openEnvironments: openEnvironments })
+        return md.detailsExtras({ part: part, workspaceId: wsItem.workspaceId, title: wsItem.title, path: typeof wsItem.path === 'string' ? wsItem.path : null, openSettings: (page) => kbOpenSettingsPage([page]) })
       } catch (e) { return null }
     }
     // ── Instructions of a workspace: a text sent with the prompt of its sessions (host: workspace-instructions.mjs) ──
@@ -18428,11 +18442,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // et quels documents l'utilisateur y a envoyes. Une route dediee y repond —
       // `load` ne paie pas ce cout. Les hooks de pagination sont appeles ici,
       // inconditionnellement, avant le retour anticipe « projet introuvable ».
-      const projSids = (ws !== null && Array.isArray(ws.sessionIds) === true) ? ws.sessionIds.filter((x) => typeof x === 'string').slice(0, 40) : []
+      const projSids = (ws !== null && Array.isArray(ws.sessionIds) === true) ? ws.sessionIds.filter((x) => typeof x === 'string') : []
+      // The most recent first: the host reads all of them for the goals, but only the first ones for what costs more (documents).
+      const projAsk = projSids.slice().sort((a, b) => ((byId[b]?.updatedAt || 0) - (byId[a]?.updatedAt || 0))).slice(0, 1000)
       const projSidKey = projSids.join(',')
       kbUseProjRev()
-      const projData = kbProjectData(projSidKey, projSids)
-      React.useEffect(() => { if (tab === kbt('kbui.objectifs')) kbProjRefresh(projSidKey, projSids) }, [tab, projSidKey])
+      const projData = kbProjectData(projSidKey, projAsk)
+      React.useEffect(() => { if (tab === kbt('kbui.objectifs')) kbProjRefresh(projSidKey, projAsk) }, [tab, projSidKey])
       const projLoading = (projData === null && projSidKey !== '')
       // Kybers du projet = ceux declares actifs dans au moins un de ses threads.
       const projActiveIds = []
@@ -18766,10 +18782,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }, [tab, delivVp.page, delivVp.per, delivMine.length])
       const pageOf = (rows, vp) => vp.slice(rows)
       const pagerOf = (vp) => h(KbPager, { page: vp.page, setPage: vp.setPage, pages: vp.pages })
-      // La liste peut depasser la fenetre : la pagination est rappelee EN HAUT
-      // aussi, sinon elle reste sous la ligne de flottaison et l'onglet semble
-      // encore tronque.
-      const pagerTop = (vp) => (vp.pages > 1 ? h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, pagerOf(vp)) : null)
       if (ws === null) return h('div', { className: 'kb9-empty' }, kbt('kbui.project.notfound'))
       const saveDetails = async (patch) => {
         // « Save now » calls saveDetails() with no argument: without a guard,
@@ -18808,7 +18820,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const environmentTab = kbe('Environment', 'Environnement')
       const allTabs = ['Threads', kbt('kbui.details'), kbt('kbui.instructions'), memoryTab, kbt('kbui.documents'), kbt('kbui.objectifs'), 'Deliverables', kbt('kbui.skills'), kbt('kbui.connecteurs'), 'Sources', kbe('Vault', 'Coffre'), kbt('kbui.devices'), environmentTab, kbt('kbui.budget'), kbt('kbui.insight'), kbt('kbui.dangerzone')]
       const tabIcons = ['message-square', 'settings-2', 'scroll-text', 'brain', 'folder', 'target', 'gallery-horizontal-end', 'puzzle', 'blocks', 'radio', 'vault', 'monitor-smartphone', 'container', 'wallet', 'chart-bar', 'shield-check']
-      const TABS = allTabs.filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))
+      const TABS = allTabs.filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null) && (t !== kbt('kbui.details') || kbMdExtras('folder', ws) !== null))
       const chooseTab = (t) => { setTab(t); setQ(''); try { set({ projectTab: t }) } catch (e) { /* store unavailable */ } }
       const openApps = () => set({ view: 'connectors' })
       const rowStyle = { display: 'flex', alignItems: 'center', gap: '13px', padding: '14px 16px', borderBottom: '1px solid var(--dsw-alias-border-l1)' }
@@ -18816,6 +18828,36 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const editing = saveState === 'pending' || saveState === 'saving'
       const saveLabel = saveState === 'saving' ? kbt('kbui.saving') : (saveState === 'pending' ? kbt('kbui.unsaved') : (saveState === 'ok' ? kbt('kbui.saved.check') : (saveState === 'err' ? kbt('kbui.retry.save') : kbt('kbui.autosave'))))
       const saveColor = saveState === 'err' ? 'var(--dsw-alias-state-error-primary)' : (saveState === 'ok' ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-label-secondary)')
+      const goalsTab = kbt('kbui.objectifs')
+      // Deux verites cote a cote, jamais confondues : ce que les kybers du
+      // projet DECLARENT appeler, et ce qui est REELLEMENT connecte sur
+      // Composio. Le bandeau dit d'ou vient la seconde.
+      const connsNote = connsReal === null
+        ? kbe('Reading the Composio connections…')
+        : (connsReal.missing === true
+          ? kbe('Composio is not loaded (restart Kybernos once): only declared tools are listed.')
+          : (connsReal.offline === true
+            ? kbe('Composio unreachable: only declared tools are listed.')
+            : (connsReal.configured === false
+              ? kbe('No Composio key configured on this machine: no real connection can be listed.')
+              : (() => {
+                const n = (Array.isArray(connsReal.connections) === true ? connsReal.connections : []).filter((c) => Array.isArray(c.accounts) === true && c.accounts.length > 0).length
+                return kbe('Real Composio connections — ') + n + (n === 1 ? kbe(' connected tool') : kbe(' connected tools')) + (connsReal.scan === true ? kbe(' (whole account, not only what this project declares)') : '') + (connsReal.stale === true ? kbe(' (last known state)') : '') + '.'
+              })())))
+      const connsOk = connsReal !== null && connsReal.missing !== true && connsReal.offline !== true && connsReal.configured !== false && connsReal.stale !== true
+      const go = (act, label, view) => h('button', { type: 'button', className: 'kb8-primary', 'data-kb': act, onClick: () => { try { set({ view: view }) } catch (e) { /* store unavailable */ } } }, h(KbDynIcon, { name: 'plus', size: 15 }), label)
+      const viewCtl = (vp) => h(KbViewCtl, { mode: vp.mode, setMode: vp.setMode })
+      // The top line of each list: its name, how many, what it is about behind the (i), the search, one action.
+      const heads = {
+        Threads: { count: threadsRows.length },
+        [kbt('kbui.documents')]: { count: docsRows.length, help: kbe('The files you sent in the chats of this workspace.', 'Les fichiers que tu as envoyés dans les chats de cet espace.'), action: docsRows.length > 0 ? viewCtl(docsVp) : null },
+        [goalsTab]: { title: kbe('Chat goals', 'Objectifs des chats'), count: goalRows.length, help: kbe('Every goal of the chats of this workspace, the ones in progress first. Type /goal in a chat to set one.', 'Tous les objectifs des chats de cet espace, ceux en cours d’abord. Tape /goal dans un chat pour en fixer un.') },
+        Deliverables: { title: kbt('menu.deliverables'), count: mine.length, help: kbe('The pages, files and decks made in the chats of this workspace.', 'Les pages, fichiers et présentations créés dans les chats de cet espace.'), action: mine.length > 0 ? viewCtl(delivVp) : null },
+        [kbt('kbui.skills')]: { count: skillRows.filter((r) => r.attached === true).length, help: kbt('kbui.skills.hint') + (projActiveIds.length === 0 ? ' ' + kbe('No AI agent team has run in this project’s threads yet.') + ' ' + kbe('The list below is the environment’s skill catalog.') : ''), action: skillRows.length > 0 ? go('project-skills-browse', kbt('kbui.skills.browse'), 'skills') : null },
+        [kbt('kbui.connecteurs')]: { count: connSelCount, help: kbe('Tick the connectors this project works with — the selection saves automatically. Connecting or disconnecting an app applies to your whole account.', 'Coche les connecteurs avec lesquels ce projet travaille — la sélection est enregistrée automatiquement. Connecter ou déconnecter une app vaut pour tout ton compte.') + (connsOk ? ' ' + connsNote : ''), action: KB_CP === true && connRows.length > 0 ? go('project-conns-browse', kbe('Connect an app', 'Connecter une app'), 'connectors') : null },
+      }
+      const listed = { Threads: threadsRows, [kbt('kbui.documents')]: docsRows, [goalsTab]: goalRows, Deliverables: mine, [kbt('kbui.skills')]: skillRows, [kbt('kbui.connecteurs')]: connRows }[tab]
+      const head = heads[tab] === undefined ? null : kbWsHead(Object.assign({ title: tab, search: q !== '' || listed.length > 0 ? { value: q, onChange: setQ, label: kbt('kbui.search') + (tab === 'Deliverables' ? kbt('menu.deliverables') : tab).toLowerCase() + kbt('kbui.frag.inproject'), dataKb: 'project-search' } : null }, heads[tab]))
       const pane = (() => {
         if (tab === memoryTab) return h(KbWorkspaceMemory, { key: ws.workspaceId, ws })
         if (tab === 'Sources') return h(KbWorkspaceSources, { key: ws.workspaceId, ws, connsReal, openApps, startChatHere })
@@ -18843,32 +18885,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 (wsDelArm === true && wsDelBusy !== true ? h('button', { type: 'button', className: 'kb8-chip', onClick: () => setWsDelArm(false) }, kbe('Cancel', 'Annuler')) : null))))
         }
         if (tab === kbt('kbui.details')) {
-          // Laid out like the Identity tab of an Agent Team: one card, the save controls in the page header, the project's icon only once (up there).
-          const field = { height: '44px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '12px', background: 'var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1))', padding: '0 14px', fontSize: '14px', color: 'var(--dsw-alias-label-primary)', outline: 'none', width: '100%', boxSizing: 'border-box' }
-          return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
-            // Name, description, then the context of the multi-device satellite; the icon and colour are picked on the tile beside the title.
-            h('div', { className: 'kbpd-card', 'data-kb': 'project-details-card' },
-              h('span', { className: 'kb8-parent' }, kbt('kbui.col.name')),
-              h('input', { value: nameDraft, onChange: (e) => updateDetails({ name: e.target.value }), style: field }),
-              h('span', { className: 'kb8-sub' }, kbt('kbui.shown.project')),
-              // Short description: the project card only shows its start, the whole text is set and read here.
-              h('span', { className: 'kbpd-lh' }, h('span', { className: 'kb8-parent' }, kbt('ui.description')), h('span', { className: 'kb8-parent' }, String(descDraft.length) + ' / 280')),
-              h('textarea', {
-                value: descDraft, rows: 3, maxLength: 280, 'data-kb': 'project-description',
-                'aria-label': kbt('ui.description'),
-                onChange: (e) => updateDetails({ desc: e.target.value }),
-                placeholder: kbt('ui.description.ph'),
-                style: Object.assign({}, field, { height: 'auto', minHeight: '76px', padding: '11px 14px', lineHeight: '1.5', resize: 'vertical', fontFamily: 'inherit' }),
-              }),
-              // The context of the multi-device satellite: the folders (nothing when it is off).
-              kbMdExtras('folder', ws)),
-            // Archive and Delete live in the Danger zone tab (lot 4): Details only edits identity.
-            null)
+          // The name, the description, the icon and the colour are edited in the page's header, Archive and Delete in the Danger zone: what is left here is the
+          // context of the multi-device satellite, its folders (the tab is only listed when it is there).
+          return kbMdExtras('folder', ws)
         }
         // The body of the Devices tab comes from the multi-device satellite (the tab is only listed when it is there).
-        if (tab === kbt('kbui.devices')) return kbMdExtras('devices', ws, () => chooseTab(environmentTab))
+        if (tab === kbt('kbui.devices')) return h(React.Fragment, null, kbWsHead({ title: tab, help: kbe('Your phone opens this computer live, end-to-end encrypted: nothing is copied. It sees every workspace, not only this one, and this computer must be on. Keys, settings, plugins and the terminal stay closed to it.', 'Ton téléphone ouvre cet ordinateur en direct, avec un chiffrement de bout en bout : rien n’est copié. Il voit tous les espaces, pas seulement celui-ci, et cet ordinateur doit être allumé. Les clés, les réglages, les plugins et le terminal lui restent fermés.') }), kbMdExtras('devices', ws))
         if (tab === environmentTab) return h(KbWorkspaceEnvironments, { key: ws.workspaceId, ws, goTab: chooseTab })
-        if (tab === kbe('Vault', 'Coffre')) return kbVaultScope('workspace', ws.workspaceId, ws.title)
+        if (tab === kbe('Vault', 'Coffre')) return kbVaultScope('workspace', ws.workspaceId, ws.title, kbWsHead)
         if (tab === 'Threads') {
           // Plus de maquette : soit de vrais threads, soit un etat vide explicite.
           if (threadsRows.length === 0) {
@@ -18880,7 +18904,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             return emptyX({ kb: 'project-threads-empty', title: kbe('No thread yet', 'Aucun fil pour l’instant'), text: kbe('Chats you open in this project show up here.', 'Les chats ouverts dans ce projet apparaissent ici.'), action: chatAction(kbe('New chat in this project', 'Nouveau chat dans ce projet')) })
           }
           return h(React.Fragment, null,
-            pagerTop(threadsVp),
             h('div', { className: 'kb8-rows' }, pageOf(threadsRows, threadsVp).map((sn) => {
               // Vignette de catégorie (maquette 20/10) : le sidebar classe déjà
               // chaque session — l'onglet Threads reprend la même sémantique.
@@ -18965,8 +18988,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('span', { className: 'kb8-parent' }, docMeta(d)),
             (docOpen === d.id ? docFiche(d) : null))
           return h(React.Fragment, null,
-            h('div', { className: 'kb8-docbar' }, h(KbViewCtl, { mode: docsVp.mode, setMode: docsVp.setMode })),
-            pagerTop(docsVp),
             (docsVp.mode === 'list'
               ? h('div', { className: 'kb8-rows', 'data-kb': 'project-docs-list' }, pageOf(docsRows, docsVp).map(docRow))
               : h('div', { className: 'kb8-docgrid', 'data-kb': 'project-docs-grid', ref: docsVp.gridRef }, pageOf(docsRows, docsVp).map(docCard))),
@@ -18988,7 +19009,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               ? emptyX({ kb: 'project-goals-empty-search', title: kbe('No matching chat goal', 'Aucun objectif de chat correspondant'), text: kbe('Try another search.', 'Essaie un autre terme.'), action: null })
               : emptyX({ kb: 'project-goals-empty', title: kbe('No chat goal yet', 'Aucun objectif de chat'), text: kbe('Type /goal followed by what you want done in a workspace chat.', 'Tape /goal suivi de ce que tu veux obtenir dans un chat de cet espace.'), action: chatAction(kbe('Open a chat in this project', 'Ouvrir un chat dans ce projet')) })
             : h(React.Fragment, null,
-              pagerTop(goalsVp),
               h('div', { className: 'kb8-rows', 'data-kb': 'project-goals-list' }, pageOf(goalRows, goalsVp).map((g) => {
                 const max = typeof g.maxGoalRounds === 'number' && g.maxGoalRounds > 0 ? g.maxGoalRounds : null
                 const done = typeof g.roundsStarted === 'number' ? g.roundsStarted : null
@@ -19064,8 +19084,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('span', { className: 'kb8-parent' }, delivMeta(a)),
             (delivOpen === a.path ? delivFiche(a) : null))
           return h(React.Fragment, null,
-            h('div', { className: 'kb8-docbar' }, h(KbViewCtl, { mode: delivVp.mode, setMode: delivVp.setMode })),
-            pagerTop(delivVp),
             (delivVp.mode === 'list'
               ? h('div', { className: 'kb8-rows', 'data-kb': 'project-deliv-list' }, pageOf(mine, delivVp).map(delivRow))
               : h('div', { className: 'kb8-docgrid', 'data-kb': 'project-deliv-grid', ref: delivVp.gridRef }, pageOf(mine, delivVp).map(delivCard))),
@@ -19082,8 +19100,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 : kbe('No skill detected in the environment — install an AI agent team that declares one, or import one from the repository.'),
               action: { act: 'browse-skills', label: kbt('kbui.skills.browse'), run: () => { try { set({ view: 'skills' }) } catch (e) { /* page unavailable */ } } } })
           }
-          const attachedCount = skillRows.filter((r) => r.attached === true).length
-          const countLabel = String(attachedCount) + ' ' + kbt(attachedCount === 1 ? 'kbui.skills.one' : 'kbui.skills.many')
           const pillAttached = Object.assign({}, pillStyle, { borderColor: 'var(--dsw-alias-state-success-primary)', color: 'var(--dsw-alias-state-success-primary)' })
           // Champ de fiche local : `docField` vit dans l'onglet Documents, et
           // `delivField` dans celui des livrables.
@@ -19091,15 +19107,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             ? null
             : h('div', { className: 'kb8-docfield', key: k }, h('span', { className: 'kb8-parent' }, lab), h('span', { className: 'kb8-docval', title: String(val) }, String(val))))
           return h(React.Fragment, null,
-            (projActiveIds.length === 0 ? h('div', { className: 'kb8-sub', style: { marginBottom: '8px' }, 'data-kb': 'project-skills-emptynote' },
-              kbe('No AI agent team has run in this project’s threads yet.') + ' ' + kbe('The list below is the environment’s skill catalog.')) : null),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px', flexWrap: 'wrap' } },
-              h('span', { className: 'kb8-sub', style: { flex: 1, minWidth: '220px' }, 'data-kb': 'project-skills-hint' },
-                kbt('kbui.skills.hint') + ' (' + countLabel + ')'),
-              h('button', { type: 'button', className: 'kb8-primary', style: { padding: '8px 14px', height: 'auto', marginInlineStart: 'auto' }, 'data-kb': 'project-skills-browse', title: kbt('kbui.skill.repo'), onClick: () => { try { set({ view: 'skills' }) } catch (e) { /* store unavailable */ } } },
-                '+ ' + kbt('kbui.skills.browse'))),
             (skillsErr !== null ? h('div', { role: 'alert', className: 'kb8-sub', style: { color: 'var(--dsw-alias-state-error-primary)', marginBottom: '8px' }, 'data-kb': 'project-skills-error' }, kbt('kbui.skills.savefail') + skillsErr) : null),
-            pagerTop(skillsVp),
             h('div', { className: 'kb8-rows', 'data-kb': 'project-skills-list' }, pageOf(skillRows, skillsVp).map((k) => h('div', {
               className: 'kb8-row', key: k.key, 'data-kb': 'project-skill-row', 'data-attached': k.attached === true ? '1' : '0',
               onClick: () => { toggleSkill(k) },
@@ -19169,21 +19177,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             pagerOf(skillsVp))
         }
         if (tab === kbt('kbui.connecteurs')) {
-          // Deux verites cote a cote, jamais confondues : ce que les kybers du
-          // projet DECLARENT appeler, et ce qui est REELLEMENT connecte sur
-          // Composio. Le bandeau dit d'ou vient la seconde.
-          const connsNote = connsReal === null
-            ? kbe('Reading the Composio connections…')
-            : (connsReal.missing === true
-              ? kbe('Composio is not loaded (restart Kybernos once): only declared tools are listed.')
-              : (connsReal.offline === true
-                ? kbe('Composio unreachable: only declared tools are listed.')
-                : (connsReal.configured === false
-                  ? kbe('No Composio key configured on this machine: no real connection can be listed.')
-                  : (() => {
-                    const n = (Array.isArray(connsReal.connections) === true ? connsReal.connections : []).filter((c) => Array.isArray(c.accounts) === true && c.accounts.length > 0).length
-                    return kbe('Real Composio connections — ') + n + (n === 1 ? kbe(' connected tool') : kbe(' connected tools')) + (connsReal.scan === true ? kbe(' (whole account, not only what this project declares)') : '') + (connsReal.stale === true ? kbe(' (last known state)') : '') + '.'
-                  })())))
           // While the account is being read (the first time, or again after a connect / disconnect) the page says so: an empty-state card would claim there is nothing.
           if (connRows.length === 0 && connsReal === null) return h('span', { className: 'kb8-parent', 'data-kb': 'connectors-source' }, connsNote)
           if (connRows.length === 0) {
@@ -19272,16 +19265,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 : null)))
           })
           return h(React.Fragment, null,
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px', flexWrap: 'wrap' } },
-              h('span', { className: 'kb8-sub', style: { flex: 1, minWidth: '220px' }, 'data-kb': 'project-conns-hint' },
-                kbe('Tick the connectors this project works with — the selection saves automatically. Connecting or disconnecting an app applies to your whole account.', 'Coche les connecteurs avec lesquels ce projet travaille — la sélection est enregistrée automatiquement. Connecter ou déconnecter une app vaut pour tout ton compte.')
-                + ' (' + String(connSelCount) + kbe(' selected', ' sélectionné' + (connSelCount > 1 ? 's' : '')) + ')'),
-              (KB_CP === true
-                ? h('button', { type: 'button', className: 'kb8-primary', style: { padding: '8px 14px', height: 'auto', marginInlineStart: 'auto' }, 'data-kb': 'project-conns-browse', onClick: () => { try { set({ view: 'connectors' }) } catch (e) { /* store unavailable */ } } }, '+ ' + kbe('Connect an app', 'Connecter une app'))
-                : null)),
             (connPickErr !== null ? h('div', { role: 'alert', className: 'kb8-sub', style: { color: 'var(--dsw-alias-state-error-primary)', marginBottom: '8px' }, 'data-kb': 'project-conns-error' }, kbe('The selection could not be saved: ', 'La sélection n’a pas pu être enregistrée : ') + connPickErr) : null),
-            h('span', { className: 'kb8-parent', 'data-kb': 'connectors-source' }, connsNote),
-            pagerTop(connsVp),
+            connsOk ? null : h('span', { className: 'kb8-parent', role: 'status', 'data-kb': 'connectors-source' }, connsNote),
             h('div', { className: 'kb8-rows', 'data-kb': 'project-conns-list' }, connNodes),
             pagerOf(connsVp))
         }
@@ -19327,28 +19312,17 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('div', { className: 'kbpd-lookbg', onClick: () => lookPair[1](false) }),
               h(KbPinIconPicker, { icon: iconDraft, color: colorDraft, onIcon: (n) => updateDetails({ icon: n }), onColor: (c) => updateDetails({ color: c }), onReset: () => updateDetails({ icon: '', color: '' }) })) : null),
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: 220 } },
-            h('h1', { className: 'kb8-h1 kb8-hd-h1' }, nameDraft || ws.title || ws.workspaceId),
-            // La description du projet s'affiche ici, sur tous les onglets —
-            // meme role que la mission sur la fiche d'un Kyber.
-            h('p', { className: 'kb8-sub', 'data-kb': 'project-description-line' },
-              (typeof wsUi.desc === 'string' && wsUi.desc.length > 0)
-                ? wsUi.desc
-                : kbt('kbui.project.sub'))),
-          (tab === kbt('kbui.details')
-            ? h('div', { className: 'kbpd-save', 'data-kb': 'project-save' },
-              h('span', { style: { fontSize: '12.5px', color: saveColor } }, saveLabel),
-              h('button', { type: 'button', className: 'kb8-chip', onClick: () => saveDetails() }, kbt('kbui.save.now')))
-            : null)),
+            h(KbWsIdentity, { key: ws.workspaceId, name: nameDraft, desc: descDraft, onName: (v) => updateDetails({ name: v }), onDesc: (v) => updateDetails({ desc: v }) })),
+          saveState === null ? null : h('div', { className: 'kbpd-save', role: 'status', 'data-kb': 'project-save' },
+            h('span', { style: { fontSize: '12.5px', color: saveColor } }, saveLabel),
+            saveState === 'err' ? h('button', { type: 'button', className: 'kb8-chip', onClick: () => saveDetails() }, kbt('kbui.save.now')) : null)),
         h('style', null, kbWorkspaceStyles),
         h('div', { className: 'kbprojectv2-frame' },
           h(KbWorkspaceTabs, { tabs: TABS, tab, chooseTab, icon: (t) => tabIcons[allTabs.indexOf(t)] }),
           h('div', { className: 'kbprojectv2-panel' },
-            tab === kbt('kbui.objectifs') ? h(React.Fragment, null,
-              h(KbGoalObservations, { key: ws.workspaceId, ws, goals: projData && Array.isArray(projData.goals) ? projData.goals : [], openSources: () => chooseTab('Sources') }),
-              h('h3', { style: { fontSize: '15px', margin: '22px 0 10px' } }, kbe('Chat goals', 'Objectifs des chats'))) : null,
-            tab === kbt('kbui.connecteurs') ? h(KbWorkspaceApps, { key: ws.workspaceId, ws, openApps, sources: () => chooseTab('Sources') }) : null,
-            ((tab === 'Sources' || tab === memoryTab || (tab === kbt('kbui.objectifs') && !projData?.goals?.length) || tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === environmentTab || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
-            pane)))
+            head,
+            pane,
+            tab === goalsTab ? h(KbGoalObservations, { key: ws.workspaceId, ws, goals: projData && Array.isArray(projData.goals) ? projData.goals : [], openSources: () => chooseTab('Sources') }) : null)))
     }
     // La langue est resolue a l'APPEL, jamais a la definition : `kbCtx` n'est
     // renseigne qu'apres apply(), et le service `locale` peut ne pas etre injecte.
@@ -19577,7 +19551,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
 .kbprojectv2-line{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
 .kbprojectv2-info{flex:1 1 175px;min-width:0;overflow-wrap:anywhere}.kbprojectv2-title{font-size:20px;line-height:1.35;font-weight:700;letter-spacing:-.4px}
 .kbprojectv2-sub,.kbprojectv2-note,.kbprojectv2-state{font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary)}.kbprojectv2-sub{margin-top:3px}.kbprojectv2-note{display:flex;align-items:center;gap:8px;margin-top:10px}.kbprojectv2-note svg{flex:none}
-.kbprojectv2-group{font-weight:680;font-size:15px;letter-spacing:-.2px}.kbprojectv2-group small{font-weight:500;margin-left:7px;color:var(--dsw-alias-label-secondary)}
+.kbprojectv2-group{display:flex;align-items:center;gap:4px;font-weight:680;font-size:15px;letter-spacing:-.2px}.kbprojectv2-group small{font-weight:500;margin-left:7px;color:var(--dsw-alias-label-secondary)}
 .kbprojectv2-stack .kb8-rows{margin-top:11px}.kbprojectv2-stack .kb8-row{cursor:default;min-height:70px;box-sizing:border-box;gap:13px;text-align:left}.kbprojectv2-stack .kb8-row:last-child{border-bottom:0}
 .kbprojectv2-stack .kb8-row .kbprojectv2-info{flex:1 1 0}.kbprojectv2-stack .kb8-row strong{font-weight:650}.kbprojectv2-state{font-size:12px;display:inline-flex;align-items:center;gap:6px}
 .kbprojectv2-state:before{content:'';width:6px;height:6px;flex:none;background:currentColor;border-radius:50%}.kbprojectv2-state.on:before{background:var(--dsw-alias-success-primary,currentColor)}
@@ -19590,19 +19564,57 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
 .kbprojectv2-form label{display:grid;gap:5px;font-weight:600;font-size:13px;min-width:0}.kbprojectv2-form .kbprojectv2-field{background:var(--dsw-alias-bg-layer-2);width:100%;font-weight:400}.kbprojectv2-form select option,.kbprojectv2-select option{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
 @container kbws (max-width:740px){.kbprojectv2-nav{position:static;width:100%;overflow:visible}.kbprojectv2-nav .kb8-tab{display:none}.kbprojectv2-nav .kbprojectv2-select{display:block;width:100%;height:39px;font-size:14px;font-weight:600}.kbprojectv2-panel{flex-basis:100%}}
 @container kbpanel (max-width:480px){.kbprojectv2-stack .kb8-row{padding:12px;gap:10px;flex-wrap:wrap}.kbprojectv2-stack .kb8-row .kbprojectv2-info{flex-basis:calc(100% - 58px)}.kbprojectv2-stack .kb8-row .kbprojectv2-state{margin-left:46px}.kbprojectv2-stack .kb8-row button{margin-left:auto}.kbprojectv2-stack .kb8-search{width:100%}.kbprojectv2-stack{gap:20px}.kbprojectv2-title{font-size:18px}.kbprojectv2-stack .kbprojectv2-line>.kbprojectv2-info{flex-basis:100%}}
+.kbwsh{flex-wrap:nowrap}.kbwsh .kb8-primary,.kbwsh .kbprojectv2-btn,.kbwsh .kb-bar-search{flex:none}
+.kbwsh-t{display:flex;align-items:center;gap:8px}.kbwsh-t .kbprojectv2-title{margin:0;min-width:0}.kbwsh-n{font-size:13px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
+.kbwsh-i{appearance:none;display:inline-grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:9px;background:none;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kbwsh-i:hover,.kbwsh-i[aria-expanded=true]{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}.kbwsh-i:focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:-2px}
+.kbprojectv2-panel .kb-bar-search:focus-within{width:min(245px,45cqw)}
+.kbwsh-edit{appearance:none;display:block;box-sizing:border-box;width:100%;margin:0 -8px;padding:2px 7px;border:1px solid transparent;border-radius:9px;background:none;color:inherit;font:inherit;letter-spacing:inherit;resize:none;overflow:hidden;text-overflow:ellipsis;outline:none}
+textarea.kbwsh-edit{font-family:inherit;font-size:14px;line-height:1.5;color:var(--dsw-alias-label-secondary)}.kbwsh-edit::placeholder{color:var(--dsw-alias-label-tertiary)}
+.kbwsh-edit:hover{background:var(--dsw-alias-bg-layer-2)}.kbwsh-edit:focus{background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l3,var(--dsw-alias-label-secondary))}
+.kbprojectv2-panel>.kb6-pager{margin-top:0}
+@container kbpanel (max-width:480px){.kbwsh{flex-wrap:wrap}.kbwsh .kb-bar-search{width:120px}}
 `
     const KbWorkspaceTabs = ({ tabs, tab, chooseTab, icon }) => {
-      const label = t => t === 'Deliverables' ? kbt('menu.deliverables') : t
+      const label = t => t === 'Deliverables' ? kbt('menu.deliverables') : t === kbt('kbui.details') ? kbe('Context', 'Contexte') : t
       const title = kbe('Workspace sections', 'Rubriques de l’espace')
       return h('nav', { className: 'kbprojectv2-nav', 'aria-label': title },
         h('select', { className: 'kbprojectv2-field kbprojectv2-select', 'aria-label': title, 'data-kb': 'project-section', value: tab, onChange: e => chooseTab(e.target.value) }, tabs.map(t => h('option', { key: t, value: t }, label(t)))),
         tabs.map(t => h('button', { type: 'button', key: t, className: 'kb8-tab' + (tab === t ? ' on' : ''), 'aria-current': tab === t ? 'page' : undefined, 'data-kb': 'project-tab-' + t.toLowerCase(), onClick: () => chooseTab(t) }, h(KbDynIcon, { name: icon(t), size: 15 }), label(t))))
     }
     const kbWsAction = (key, text, click, cls, icon, disabled) => h('button', { type: 'button', className: cls || 'kbprojectv2-btn', 'data-kb': 'ws-' + key, onClick: click, disabled: !!disabled }, icon ? h(KbDynIcon, { name: icon, size: 15 }) : null, text)
-    const kbWsTitle = (title, sub) => h('div', { className: 'kbprojectv2-info' }, h('div', { className: 'kbprojectv2-title' }, title), h('div', { className: 'kbprojectv2-sub' }, sub))
-    const KbWorkspaceApps = ({ openApps, sources }) => h('div', { className: 'kbprojectv2-line' },
-      kbWsTitle(kbt('kbui.connecteurs'), kbe('Connect once, then choose which inputs this workspace can use.', 'Connecte tes services, puis choisis les sources de cet espace.')),
-      kbWsAction('to-sources', 'Sources', sources), kbWsAction('add-connection', kbe('Manage connections', 'Gérer les connexions'), openApps, 'kb8-primary', 'blocks'))
+    // What a page explains stays behind its (i): one line of title, then the list (owner, 2026-12-25).
+    const KbWsInfo = ({ about, text }) => h(KbHoverCard, { className: 'kbwsh-i', dataKb: 'ws-help', label: kbe('About ', 'À propos de ') + about, card: () => h('p', { style: { margin: 0 } }, text) }, Icon('info', 15))
+    const kbWsTitle = (title, help, count) => h('div', { className: 'kbprojectv2-info kbwsh-t' }, h('h2', { className: 'kbprojectv2-title' }, title), typeof count === 'number' && count > 0 ? h('span', { className: 'kbwsh-n' }, String(count)) : null, help ? h(KbWsInfo, { about: title, text: help }) : null)
+    // The small search of the Workspaces page: it grows while it is used.
+    const kbWsSearch = (value, onChange, label, dataKb) => h('label', { className: 'kb-bar-search' }, Icon('search', 15), h('input', { type: 'search', value, 'data-kb': dataKb, 'aria-label': label, placeholder: kbt('tb.search.toggle') + '…', onChange: (e) => onChange(e.target.value) }))
+    /** The one line on top of a section: title, count, (i), search, then its action. `search` = { value, onChange, label, dataKb }. */
+    const kbWsHead = (o) => h('div', { className: 'kbprojectv2-line kbwsh', 'data-kb': 'ws-head' }, kbWsTitle(o.title, o.help, o.count), o.search ? kbWsSearch(o.search.value, o.search.onChange, o.search.label, o.search.dataKb) : null, o.action || null)
+    /** The name and the description of the workspace, written where they are read. Enter leaves the field, Escape puts back what was there. */
+    const KbWsIdentity = ({ name, desc, onName, onDesc }) => {
+      const before = React.useRef('')
+      const area = React.useRef(null)
+      React.useLayoutEffect(() => {
+        const el = area.current
+        if (el === null) return undefined
+        const fit = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' }
+        fit()
+        window.addEventListener('resize', fit)
+        return () => window.removeEventListener('resize', fit)
+      }, [desc])
+      const field = (value, change, needed) => ({
+        value, onChange: (e) => change(e.target.value), onFocus: () => { before.current = value },
+        onBlur: () => { if (needed && value.trim() === '' && before.current !== '') change(before.current) },
+        onKeyDown: (e) => {
+          if (e.nativeEvent && e.nativeEvent.isComposing) return
+          if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() }
+          else if (e.key === 'Escape') { e.stopPropagation(); if (value !== before.current) change(before.current); e.currentTarget.blur() }
+        },
+      })
+      return h(React.Fragment, null,
+        h('h1', { className: 'kb8-h1 kb8-hd-h1' }, h('input', { ...field(name, onName, true), className: 'kbwsh-edit', maxLength: 80, 'data-kb': 'project-name', 'aria-label': kbt('kbui.col.name') })),
+        h('textarea', { ...field(desc, (v) => onDesc(v.replace(/\s*\n\s*/g, ' ')), false), ref: area, rows: 1, maxLength: 280, className: 'kb8-sub kbwsh-edit', 'data-kb': 'project-description', 'aria-label': kbt('ui.description'), placeholder: kbt('ui.description.ph') }))
+    }
     const KbWorkspaceSources = ({ ws, connsReal, openApps, startChatHere }) => {
       const [data, setData] = React.useState(null)
       const [error, setError] = React.useState('')
@@ -19671,17 +19683,15 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           kbWsAction('add-source', kbe('Add source', 'Ajouter une source'), () => { const c = choices[0]; setDraft({ ref: c ? c.ref : '', name: c ? c.name : '' }); setError('') }, 'kb8-primary', 'plus', !data || busy || !!draft)),
         error ? h('div', { className: 'kbprojectv2-line', role: 'alert' }, error === 'duplicate' ? kbe('This source or name is already in use.', 'Cette source ou ce nom existe déjà.') : error === 'changed' ? kbe('Sources changed. Reload before editing.', 'Les sources ont changé. Actualise avant de modifier.') : kbe('Cannot load or save sources.', 'Impossible de charger ou d’enregistrer les sources.'), kbWsAction('retry', kbe('Reload', 'Actualiser'), retry)) : null,
         form,
-        h('div', null, h('div', { className: 'kbprojectv2-line' }, h('div', { className: 'kbprojectv2-group' }, kbe('On your devices', 'Sur tes appareils')), kbWsAction('source-chat', kbe('New thread', 'Nouveau fil'), startChatHere, 'kbprojectv2-source-link', 'message-square')),
+        h('div', null, h('div', { className: 'kbprojectv2-line' }, h('div', { className: 'kbprojectv2-group' }, kbe('On your devices', 'Sur tes appareils'), h(KbWsInfo, { about: kbe('devices', 'tes appareils'), text: kbe('No setup here. Kaby asks for your approval in the thread before each capture.', 'Rien à configurer ici. Kaby te demande ton accord dans le fil avant chaque capture.') })), kbWsAction('source-chat', kbe('New thread', 'Nouveau fil'), startChatHere, 'kbprojectv2-source-link', 'message-square')),
           h('div', { className: 'kb8-rows' },
             device('monitor', kbe('Computer', 'Ordinateur'), kbe('One screenshot of a tab, a window or the entire screen', 'Une capture d’un onglet, d’une fenêtre ou de l’écran entier')),
             device('smartphone', kbe('Phone or tablet', 'Téléphone ou tablette'), kbe('One screenshot of the selected Android device over USB', 'Une capture de l’appareil Android sélectionné en USB')),
-            device('mic', kbe('Microphone', 'Microphone'), kbe('A short audio clip from your microphone', 'Un court extrait audio du microphone'))),
-          h('div', { className: 'kbprojectv2-note' }, Icon('lock', 15), kbe('No setup here. Kaby asks for your approval in the thread before each capture.', 'Rien à configurer ici. Kaby te demande ton accord dans le fil avant chaque capture.'))),
-        h('div', null, h('div', { className: 'kbprojectv2-line' }, h('div', { className: 'kbprojectv2-group' }, kbe('From Apps', 'Depuis Apps'), data ? h('small', null, rows.length) : null),
-          rows.length ? h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { type: 'search', 'aria-label': kbe('Search sources', 'Rechercher une source'), placeholder: kbe('Search sources', 'Rechercher une source'), value: search, onChange: e => setSearch(e.target.value) })) : null),
+            device('mic', kbe('Microphone', 'Microphone'), kbe('A short audio clip from your microphone', 'Un court extrait audio du microphone')))),
+        h('div', null, h('div', { className: 'kbprojectv2-line' }, h('div', { className: 'kbprojectv2-group' }, kbe('From Apps', 'Depuis Apps'), data ? h('small', null, rows.length) : null, h(KbWsInfo, { about: kbe('sources', 'les sources'), text: kbe('Enabled does not mean listening. Kaby reads on request. Webhooks keep only the latest event in memory until paused or restarted. App, API and MCP permissions stay unchanged.', 'Activée ne signifie pas en écoute. Kaby lit à la demande. Les webhooks gardent le dernier événement en mémoire jusqu’à la pause ou au redémarrage. Les droits Apps, API et MCP restent inchangés.') })),
+          rows.length ? kbWsSearch(search, setSearch, kbe('Search sources', 'Rechercher une source')) : null),
           h('div', { className: 'kb8-rows' }, filtered.length ? filtered.map(sourceRow) : h('div', { className: 'kb8-row kbprojectv2-sub' }, !data ? (error ? '—' : kbt('kbui.loading')) : rows.length ? kbe('No matching sources.', 'Aucune source trouvée.') : kbe('No sources linked to this workspace yet.', 'Aucune source associée à cet espace pour le moment.'))),
-          h('div', { className: 'kbprojectv2-note' }, manage),
-          rows.length ? h('div', { className: 'kbprojectv2-sub' }, kbe('Enabled does not mean listening. Kaby reads on request. Webhooks keep only the latest event in memory until paused or restarted. App, API and MCP permissions stay unchanged.', 'Activée ne signifie pas en écoute. Kaby lit à la demande. Les webhooks gardent le dernier événement en mémoire jusqu’à la pause ou au redémarrage. Les droits Apps, API et MCP restent inchangés.')) : null))
+          h('div', { className: 'kbprojectv2-note' }, manage)))
     }
     // ── Workspace device request
     // One-shot device capture asked by Kaby from this workspace chat (host: workspace-device.mjs, routes /kybernos/workspace-device/*).
@@ -20941,8 +20951,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         h('style', null, KBGOALOBS_CSS),
         h('div', { className: 'kbgoalobs-head' },
           h('div', { className: 'kbgoalobs-heading' },
-            h('h3', { className: 'kbgoalobs-title' }, Icon('target', 16), h('span', null, kbe('Goal observations', 'Observations d’objectifs')), data && goals.length > 0 ? h('span', { className: 'kbgoalobs-total', 'data-kb': 'goalobs-total' }, String(goals.length)) : null),
-            h('p', { className: 'kbgoalobs-sub' }, kbe('Check a feed, compare images or measure sound. Only feeds support periodic checks.', 'Consulte un flux, compare des images ou mesure un son. Seuls les flux acceptent le suivi périodique.'))),
+            h('h3', { className: 'kbgoalobs-title' }, Icon('target', 16), h('span', null, kbe('Goal observations', 'Observations d’objectifs')), data && goals.length > 0 ? h('span', { className: 'kbgoalobs-total', 'data-kb': 'goalobs-total' }, String(goals.length)) : null, h(KbWsInfo, { about: kbe('goal observations', 'les observations d’objectifs'), text: kbe('Check a feed, compare images or measure sound. Only feeds support periodic checks.', 'Consulte un flux, compare des images ou mesure un son. Seuls les flux acceptent le suivi périodique.') }))),
           h('div', { className: 'kbgoalobs-head-acts' },
             h('button', { type: 'button', className: 'kbgoalobs-btn quiet', 'data-kb': 'goalobs-reload', disabled: loadErr === '' && data === null, 'aria-label': kbe('Reload observations', 'Actualiser les observations'), title: kbe('Reload', 'Actualiser'), onClick: () => { setLoadErr(''); setReloadTick(x => x + 1) } }, Icon('refresh', 14)),
             h('button', { type: 'button', className: 'kbgoalobs-btn pri', 'data-kb': 'goalobs-new', disabled: !data || anyBusy || form !== null, onClick: openNew }, Icon('plus', 14), kbe('New observation', 'Nouvelle observation')))),
@@ -22359,8 +22368,8 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
                   h('div', { className: 'kbenv-act' }, kbWsAction('env-edit', kbe('Edit', 'Modifier'), () => start(e), 'kbprojectv2-source-link', 'pencil', busy),
                     data.default === e.id ? null : kbWsAction('env-default', kbe('Make default', 'Par défaut'), () => { void post({ op: 'choose', id: e.id }) }, 'kbprojectv2-source-link', null, busy))))),
                 h('div', { className: 'kbprojectv2-line' }, h('span', { className: 'kbenv-g' }, sub(data.cloud === true ? kbe('The chats of this workspace work in the default environment, unless you choose another place in the chat.', 'Les chats de cet espace travaillent dans l’environnement par défaut, sauf si tu choisis un autre endroit dans le chat.')
-                  : kbe('The chats of this workspace work on this computer. Choose an environment with “Works on” in a chat, or for all of them in Devices.', 'Les chats de cet espace travaillent sur cet ordinateur. Choisis un environnement avec « Travaille sur » dans un chat, ou pour tous dans Appareils.'))),
-                  kbWsAction('env-devices', kbt('kbui.devices'), () => goTab(kbt('kbui.devices')), 'kbprojectv2-source-link', 'monitor-smartphone'))))
+                  : kbe('The chats of this workspace work on this computer, unless you choose an environment with “Works on” in the chat.', 'Les chats de cet espace travaillent sur cet ordinateur, sauf si tu choisis un environnement avec « Travaille sur » dans le chat.'))),
+                  kbWsAction('env-place', data.cloud === true ? kbe('Work on this computer', 'Travailler sur cet ordinateur') : kbe('Work in the default environment', 'Travailler dans l’environnement par défaut'), () => { void post({ op: 'choose', cloud: data.cloud !== true }) }, 'kbprojectv2-source-link', data.cloud === true ? 'monitor' : 'container', busy))))
       }
 
       const net = pc.next === null ? null : pc.next.network
@@ -36375,7 +36384,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       return null
     }
     /** The 16 px tray-and-arrow icon, drawn here (a vector, no file). */
-    const kbImportIcon = (doc) => {
+    const kbImportIcon = (doc) => kbSvgNode(doc, ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14'])
+    const kbSvgNode = (doc, paths) => {
       const NS = 'http://www.w3.org/2000/svg'
       const svg = doc.createElementNS(NS, 'svg')
       svg.setAttribute('viewBox', '0 0 24 24')
@@ -36387,7 +36397,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       svg.setAttribute('stroke-linecap', 'round')
       svg.setAttribute('stroke-linejoin', 'round')
       svg.setAttribute('aria-hidden', 'true')
-      for (const d of ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14']) {
+      for (const d of paths) {
         const path = doc.createElementNS(NS, 'path')
         path.setAttribute('d', d)
         svg.appendChild(path)
@@ -36476,6 +36486,40 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       } catch (e) { /* no DOM, or the header moved: no icon */ }
       return changed
     }
+    const KB_VIEW_MENU = '[role="menu"][class*="viewOptionsMenu"]'
+    /** The switch « Pin the chats I write in », at the end of the native display menu of the Workspaces list (Group by, Order by, Filter): that menu takes no
+     *  row from outside, so the row is made from its own (same classes). Idempotent; nothing when the menu has another shape. */
+    const kbSyncAutoPin = (menu) => {
+      try {
+        const last = menu.querySelector('[class*="itemWrap"]:last-child')
+        const label = menu.querySelector('[class*="_label"]')
+        const rule = menu.querySelector('[role="separator"]')
+        if (last === null || label === null || rule === null || menu.querySelector('[data-kb="pins-auto"]') !== null) return false
+        const doc = menu.ownerDocument
+        const wrap = last.cloneNode(true)
+        const btn = wrap.querySelector('button')
+        const icon = wrap.querySelector('[class*="itemIcon"]')
+        const text = wrap.querySelector('[class*="itemLabel"]')
+        if (btn === null || icon === null || text === null) return false
+        const head = label.cloneNode(false)
+        head.textContent = kbe('Pinned', 'Épinglés')
+        text.textContent = kbe('Pin the chats I write in', 'Épingler les chats où j’écris')
+        icon.replaceChildren(kbSvgNode(doc, ['M12 17v5', 'M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.7l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z']))
+        btn.className = btn.className.split(' ').filter((c) => /selected/i.test(c) === false).join(' ')
+        while (text.nextSibling !== null) text.nextSibling.remove()
+        const knob = doc.createElement('span')
+        knob.className = 'kb-menusw'
+        knob.setAttribute('aria-hidden', 'true')
+        btn.appendChild(knob)
+        btn.setAttribute('role', 'menuitemcheckbox')
+        btn.setAttribute('data-kb', 'pins-auto')
+        const paint = () => btn.setAttribute('aria-checked', kbPinsState.auto === true ? 'true' : 'false')
+        paint()
+        btn.addEventListener('click', (ev) => { ev.stopPropagation(); void kbPinsSetAuto(kbPinsState.auto !== true).then(paint); paint() })
+        last.parentElement.append(rule.cloneNode(false), head, wrap)
+        return true
+      } catch (e) { return false }
+    }
     /** What the page shows of the Workspaces header, apart from our icon: the native search button is hidden (the search at the top of
      *  the sidebar, beside the logo, is the way in), and the icon group is as wide as its three buttons. */
     const KB_WS_HEADER_CSS = '[data-slot="sidebar.workspaces"] [class*="_searchSlot"] button{display:none!important}' +
@@ -36543,6 +36587,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           for (let r = 0; r < records.length; r += 1) {
             const added = records[r].addedNodes
             for (let i = 0; i < added.length; i += 1) {
+              if (added[i].nodeType === 1 && added[i].matches(KB_VIEW_MENU) === true) kbSyncAutoPin(added[i])
               if (worth(added[i]) === true) { kbHideNativeMoreRow(document); kbHideNativeExtraRows(document); kbSyncImportEntry(document, kbt('kbui.import.chats')); return }
             }
           }
@@ -45205,8 +45250,6 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
    suggestions) : une seule mise en page, héritée des classes ci-dessus. */
 .kb8-look{display:flex;flex-direction:column;gap:10px}
 /* Details tab of a project: one card like the Identity tab of an Agent Team. */
-.kbpd-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:11px}
-.kbpd-lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .kbpd-danger{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 14px;border-radius:14px;border:1px dashed var(--dsw-alias-state-error-primary)}
 .kbpd-save{display:flex;align-items:center;gap:12px;flex:none}
 .kb8-look-chips{display:flex;gap:8px;flex-wrap:wrap}

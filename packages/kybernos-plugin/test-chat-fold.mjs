@@ -82,7 +82,7 @@ const css = block.slice(cssStart + 'styles.insert(`'.length, block.lastIndexOf('
 
 // 4. strings: both languages, French and English
 {
-  for (const key of ['show', 'hide', 'pin', 'unpin', 'rename', 'save', 'err']) {
+  for (const key of ['show', 'hide', 'pin', 'unpin', 'rename', 'err']) {
     assert.ok(hasEntry('kbfold.' + key), 'kbfold.' + key + ' has both languages')
   }
   assert.match(src, /\n  cardLines: \[/, 'the toggle glyph exists')

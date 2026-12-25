@@ -133,5 +133,13 @@ eq('service absent : notre liste fait foi',
   JSON.stringify(mod.pinsPayload(ordre, null).sessions) + '|' + String(mod.pinsPayload(ordre, null).source),
   '["' + S2 + '","' + S1 + '"]|undefined')
 
+/* ── 10. « Pin the chats I write in » ───────────────────────────────────── */
+const auto = mod.parsePins(mod.serializePins(Object.assign({}, ordre, { auto: true })))
+eq('auto: kept in the file, and through a reorder', String(auto.auto) + String(mod.applyPinOrder(auto, { kind: 'session', order: [S1, S2] }).pins.auto) + String(mod.pinsPayload(auto, [S1]).auto), 'truetruetrue')
+eq('auto: nothing is written while it is off', JSON.stringify(mod.normalizePins(Object.assign({}, ordre, { auto: 'yes' }))), JSON.stringify(ordre))
+const wrote = (kind) => ({ type: 'user/message', data: { source: { kind }, content: [] } })
+eq('auto: a person writing in a chat of its own', mod.pinsItself({ id: S1, header: {} }, wrote('user')), 'true')
+eq('auto: not a goal round, not a sub-agent, not an answer', [mod.pinsItself({ id: S1, header: {} }, wrote('goal')), mod.pinsItself({ id: S1, header: { parentSession: S2 } }, wrote('user')), mod.pinsItself({ id: S1, header: { delegationDepth: 1 } }, wrote('user')), mod.pinsItself({ id: S1, header: {} }, { type: 'assistant/message', data: {} }), mod.pinsItself(null, wrote('user'))].join(), 'false,false,false,false,false')
+
 console.log(fails === 0 ? '\n✓ ' + String(0) + ' échec — noyau épingles conforme' : '\n✗ ' + String(fails) + ' échec(s)')
 process.exit(fails === 0 ? 0 : 1)

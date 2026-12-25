@@ -1598,12 +1598,16 @@ window.__ModuleLoader__.load({
           const ql = q.trim().toLowerCase()
           const rows = all.filter((e) => (filter === 'all' || (filter === 'on' ? isOn(e) : e.kind === filter)) && (ql === '' || (String(e.name) + ' ' + sub(e)).toLowerCase().indexOf(ql) >= 0))
           const open = () => { try { if (typeof p.openVault === 'function') p.openVault() } catch (e) { /* nothing to open */ } }
+          const addButton = h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-kb': 'vault-scope-add', onClick: open }, ico('plus'), ' ' + kt('Ajouter au coffre', 'Add to the vault'))
+          // The page around it can draw the top line (title, count, help, search, action), like its other sections do.
+          let head = null
+          try { if (typeof p.head === 'function') head = p.head({ title: kt('Coffre', 'Vault'), count: nOn, help: hint, search: all.length === 0 ? null : { value: q, onChange: setQ, label: kt('Chercher dans le coffre', 'Search the vault'), dataKb: 'vault-scope-search' }, action: addButton }) || null } catch (e) { head = null }
           return h('div', { className: 'kbvsc', 'data-kb': 'vault-scope', 'data-scope': scope },
             fail !== '' ? h('div', { className: 'kbvlt-banner warn', 'data-kb': 'vault-scope-fail' }, fail === 'locked' ? kt('Le coffre est verrouillé : ouvre-le dans Réglages › Coffre.', 'The vault is locked: open it in Settings › Vault.') : kt('Le coffre ne répond pas pour l’instant.', 'The vault is not answering right now.')) : null,
-            h('div', { className: 'kbvsc-bar' },
+            head !== null ? head : h('div', { className: 'kbvsc-bar' },
               h('label', { className: 'kbvsc-search' }, ico('search'), h('input', { value: q, 'data-kb': 'vault-scope-search', placeholder: kt('Chercher dans le coffre…', 'Search the vault…'), 'aria-label': kt('Chercher dans le coffre', 'Search the vault'), onChange: (ev) => setQ(ev.target.value) })),
               h('span', { className: 'kbvsc-count', 'data-kb': 'vault-scope-count' }, kt(nOn + ' sur ' + all.length + ' activé' + (nOn > 1 ? 's' : ''), nOn + ' of ' + all.length + ' on')),
-              h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-kb': 'vault-scope-add', onClick: open }, ico('plus'), ' ' + kt('Ajouter au coffre', 'Add to the vault'))),
+              addButton),
             h('div', { className: 'kbvlt-chips', role: 'group', 'aria-label': kt('Filtrer', 'Filter') }, scopeFilters().map((f) => h('button', { type: 'button', key: f[0], className: 'kbvlt-chip', 'aria-pressed': filter === f[0], 'data-kb': 'vault-scope-filter', onClick: () => setFilter(f[0]) }, f[1]))),
             h('div', { className: 'kbvsc-list', 'data-kb': 'vault-scope-list' },
               all.length === 0 && fail === ''
@@ -1618,7 +1622,7 @@ window.__ModuleLoader__.load({
                       h('button', { type: 'button', role: 'switch', className: 'kbvsc-sw', 'aria-checked': on ? 'true' : 'false', 'aria-label': e.name, title: why || undefined, disabled: why !== '' || busy === e.id, 'data-kb': 'vault-scope-switch', onClick: () => flip(e) }, h('span', null)))
                   })),
             msg !== '' ? h('p', { className: 'kbvlt-err', role: 'alert', 'data-kb': 'vault-scope-error' }, msg) : null,
-            h('p', { className: 'kbvlt-hint' }, hint),
+            head !== null ? null : h('p', { className: 'kbvlt-hint' }, hint),
             scope === 'team' ? h('div', { className: 'kbvsc-uses', 'data-kb': 'vault-scope-uses' },
               h('h3', null, kt('Dernières utilisations par cette équipe', 'Last uses by this team')),
               uses.length === 0 ? h('p', { className: 'kbvlt-hint' }, kt('Aucune pour l’instant.', 'None yet.'))

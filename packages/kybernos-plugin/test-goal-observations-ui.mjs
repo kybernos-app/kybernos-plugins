@@ -26,7 +26,7 @@ const component = runInNewContext(code + '\nKbGoalObservations', {
     assert.equal(input, 'mic'); captured++
     return { value: -12, count: 15, privateData: 'never uploaded' }
   },
-  React, AbortController, Icon: () => null, kbe: en => en, kbLangResolve: () => 'en', kbApiBase: () => '/kybernos',
+  React, AbortController, Icon: () => null, KbWsInfo: () => null, kbe: en => en, kbLangResolve: () => 'en', kbApiBase: () => '/kybernos',
   h: (tag, props, ...children) => ({ tag, props, children: children.flat() }),
   fetch: async (url, opts) => {
     if (!opts.body) return { json: async () => fixture }

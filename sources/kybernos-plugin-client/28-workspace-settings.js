@@ -2066,8 +2066,6 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
    suggestions) : une seule mise en page, héritée des classes ci-dessus. */
 .kb8-look{display:flex;flex-direction:column;gap:10px}
 /* Details tab of a project: one card like the Identity tab of an Agent Team. */
-.kbpd-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:11px}
-.kbpd-lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .kbpd-danger{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 14px;border-radius:14px;border:1px dashed var(--dsw-alias-state-error-primary)}
 .kbpd-save{display:flex;align-items:center;gap:12px;flex:none}
 .kb8-look-chips{display:flex;gap:8px;flex-wrap:wrap}
