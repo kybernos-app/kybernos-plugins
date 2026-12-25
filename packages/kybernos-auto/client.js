@@ -706,6 +706,8 @@ window.__ModuleLoader__.load(((m) => {
       if (v === 'rules-fallback') return kt('Le modèle de décision n’a pas répondu : règles simples.', 'The decision model did not answer: simple rules.')
       return kt('Lu par les règles simples.', 'Read by the simple rules.')
     }
+    /** The provider as a person knows it (« Claude Max », not « claude-local »), from the core bundle when it is there. */
+    const fourn = (x) => { const f = x !== null && x !== undefined ? x.fournisseur || '' : ''; try { return f !== '' && typeof window.__KB_PROVIDER_NAME__ === 'function' ? window.__KB_PROVIDER_NAME__(f) || f : f } catch (e) { return f } }
     const pastille = (x, s) => h('span', { className: 'kar-logo' + (x.local ? ' loc' : ''), style: { width: s, height: s, fontSize: Math.round(s * 0.45) } }, (x.local ? 'L' : String(x.fournisseur || x.nom || '?')[0] || '?').toUpperCase())
     const ilYa = (ts) => {
       if (typeof ts !== 'number') return kt('jamais', 'never')
@@ -719,31 +721,40 @@ window.__ModuleLoader__.load(((m) => {
     const Carte = ({ d, sources, rq, chaud }) => {
       // A dot is pointed at or clicked: its card shows under the chart (owner, 2026-12-08: « the chart is a picture, nothing to select »).
       const [vu, setVu] = React.useState(null)
-      const W = 440, H = 300, L = 40, B = 34, T = 14
+      const W = 440, H = 300, B = 34, T = 14
       const media = d.field === 'image' || d.field === 'video'
-      const lo = media ? 0.002 : 0.1, hi = media ? 1 : 40
       // One bubble per model (lot 2026-12-13, 1b): `d.bulles` keeps, per model, the best score then the cheapest offer
       // (the pick always represents its model); a decision kept before that field draws its whole list as before.
       const bulles = (Array.isArray(d.bulles) === true && d.bulles.length > 0 ? d.bulles : d.list)
       const smin = Math.max(0, Math.min(...d.list.map((x) => x.score), d.bar) - 6)
+      // A logarithmic axis has no zero: a free model, or one on a subscription, stands in a lane of its own at the left (it used to be drawn
+      // outside the frame, and a chat answered by a subscription showed an empty chart). The axis then covers the prices of THIS list.
+      const paye = (x) => Number.isFinite(x.prix) && x.prix > 0
+      const voie = bulles.some((x) => !paye(x))
+      const G = 40, L = G + (voie ? 44 : 0)
+      const plis = bulles.filter(paye).map((x) => x.prix).concat(chaud && chaud.prix > 0 ? [chaud.prix] : [])
+      const lo = plis.length > 0 ? Math.min(...plis) / 1.6 : (media ? 0.002 : 0.1), hi = plis.length > 0 ? Math.max(...plis) * 1.6 : (media ? 1 : 40)
       // Zoom (wheel, the + and − buttons) and move (drag) (owner, 2026-12-08): the view is a window on log price × score.
       const base = { a: Math.log10(lo), b: Math.log10(hi), c: smin, e: 100 }
-      const [v, setV] = React.useState(base)
+      const [vue, setV] = React.useState(null) // null: the whole list, whatever it becomes
+      const v = vue || base
       const refSvg = React.useRef(null)
       const glisse = React.useRef(null)
-      const X = (p) => L + (Math.log10(Math.max(p || 0, media ? 0.0001 : 0.001)) - v.a) / (v.b - v.a) * (W - L - 20)
+      const X = (p) => !(p > 0) ? G + 20 : L + (Math.log10(p) - v.a) / (v.b - v.a) * (W - L - 20)
       const Y = (s) => T + (v.e - s) / Math.max(0.5, v.e - v.c) * (H - B - T)
       const versVue = (ev) => { const r = refSvg.current.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H] }
-      const zoomer = (f, px, py) => setV((o) => {
+      const zoomer = (f, px, py) => setV((avant) => {
+        const o = avant || base
         const ux = (Math.min(W - 20, Math.max(L, px)) - L) / (W - L - 20), uy = (Math.min(H - B, Math.max(T, py)) - T) / (H - B - T)
         const mx = o.a + ux * (o.b - o.a), my = o.e - uy * (o.e - o.c)
         const n = { a: mx - (mx - o.a) * f, b: mx + (o.b - mx) * f, c: my - (my - o.c) * f, e: my + (o.e - my) * f }
-        return n.b - n.a > base.b - base.a ? base : (n.b - n.a < 0.05 || n.e - n.c < 1 ? o : n)
+        return n.b - n.a > base.b - base.a ? null : (n.b - n.a < 0.05 || n.e - n.c < 1 ? o : n)
       })
       React.useEffect(() => {
         const s = refSvg.current
         if (s === null) return undefined
-        const roue = (ev) => { ev.preventDefault(); const [px, py] = versVue(ev); zoomer(ev.deltaY < 0 ? 0.8 : 1.25, px, py) }
+        // The wheel alone scrolls the page or the pane around the chart: it zooms with Ctrl or ⌘ held (a pinch says the same).
+        const roue = (ev) => { if (!ev.ctrlKey && !ev.metaKey) return; ev.preventDefault(); const [px, py] = versVue(ev); zoomer(ev.deltaY < 0 ? 0.8 : 1.25, px, py) }
         s.addEventListener('wheel', roue, { passive: false })
         return () => s.removeEventListener('wheel', roue)
       }, [])
@@ -763,15 +774,23 @@ window.__ModuleLoader__.load(((m) => {
       const lache = () => { glisse.current = null }
       const zoome = v.a !== base.a || v.b !== base.b || v.c !== base.c || v.e !== base.e
       const p10 = (l) => { const p = Math.pow(10, l); return p < 0.01 ? '$' + p.toFixed(3) : (p < 1 ? '$' + p.toFixed(2) : '$' + p.toFixed(p < 10 ? 1 : 0)) }
+      // Marks on both axes, so that one dot alone still reads.
+      const pasY = v.e - v.c > 50 ? 20 : v.e - v.c > 20 ? 10 : v.e - v.c > 8 ? 5 : 1
+      const repY = []
+      for (let s = Math.ceil(v.c / pasY) * pasY; s <= v.e + 1e-6; s += pasY) if (Y(s) > T + 14 && Y(s) < H - B - 4) repY.push(Math.round(s))
+      const repX = []
+      for (let k = Math.floor(v.a); k <= v.b; k++) for (const m of [1, 2, 5]) { const p = m * Math.pow(10, k); if (Math.log10(p) > v.a && Math.log10(p) < v.b) repX.push(p) }
       const kids = [
-        h('defs', { key: 'df' }, h('clipPath', { id: 'kar-clip' }, h('rect', { x: L - 11, y: T - 11, width: W - L - 20 + 22, height: H - B - T + 22 }))),
-        h('rect', { key: 'z', className: 'kar-zone', x: L, y: Math.max(T, Math.min(H - B, Y(v.e))), width: W - L - 20, height: Math.max(0, Math.min(H - B, Y(d.bar)) - Math.max(T, Y(v.e))) }),
-        Y(d.bar) >= T && Y(d.bar) <= H - B ? h('line', { key: 'b', className: 'kar-barl', x1: L, x2: W - 20, y1: Y(d.bar), y2: Y(d.bar) }) : null,
-        h('line', { key: 'ax', className: 'kar-ax', x1: L, x2: W - 20, y1: H - B, y2: H - B }),
+        h('defs', { key: 'df' }, h('clipPath', { id: 'kar-clip' }, h('rect', { x: G - 11, y: T - 11, width: W - G - 20 + 22, height: H - B - T + 22 }))),
+        h('rect', { key: 'z', className: 'kar-zone', x: G, y: Math.max(T, Math.min(H - B, Y(v.e))), width: W - G - 20, height: Math.max(0, Math.min(H - B, Y(d.bar)) - Math.max(T, Y(v.e))) }),
+        Y(d.bar) >= T && Y(d.bar) <= H - B ? h('line', { key: 'b', className: 'kar-barl', x1: G, x2: W - 20, y1: Y(d.bar), y2: Y(d.bar) }) : null,
+        ...repY.map((s) => h('g', { key: 'gy' + s }, h('line', { className: 'kar-gr', x1: G, x2: W - 20, y1: Y(s), y2: Y(s) }), h('text', { className: 'kar-ts', x: G - 8, y: Y(s) + 4, textAnchor: 'end' }, String(s)))),
+        ...repX.map((p) => h('line', { key: 'gx' + p, className: 'kar-gr', x1: X(p), x2: X(p), y1: T, y2: H - B })),
+        voie ? h('g', { key: 'v0' }, h('line', { className: 'kar-gr', x1: L - 4, x2: L - 4, y1: T, y2: H - B }), h('text', { className: 'kar-ts', x: G + 20, y: H - 10, textAnchor: 'middle' }, kt('inclus', 'free'))) : null,
+        h('line', { key: 'ax', className: 'kar-ax', x1: G, x2: W - 20, y1: H - B, y2: H - B }),
         h('text', { key: 'x0', className: 'kar-ts', x: L, y: H - 10 }, p10(v.a)),
         h('text', { key: 'x1', className: 'kar-ts', x: W - 20, y: H - 10, textAnchor: 'end' }, p10(v.b) + (media ? '' : ' / M') + kt(' · prix →', ' · price →')),
-        h('text', { key: 'y', className: 'kar-ts', x: 8, y: 20 }, '↑ ' + champTxt(d.field) + (zoome ? ' ' + Math.round(v.e) : '')),
-        zoome ? h('text', { key: 'y0', className: 'kar-ts', x: 8, y: H - B - 4 }, String(Math.round(v.c))) : null
+        h('text', { key: 'y', className: 'kar-ts', x: 8, y: 20 }, '↑ ' + champTxt(d.field))
       ]
       const points = []
       // Drawn from the back to the front (owner, 2026-12-08: the pick was hidden under the crowd): the other models small and faint, then
@@ -786,7 +805,7 @@ window.__ModuleLoader__.load(((m) => {
         const cx = X(x.prix), cy = Y(x.score)
         const sel = vu === x.cle
         // The provider is named on hover (the native title, the aria label and the detail line under the map).
-        const survol = [x.nom, x.fournisseur, Math.round(x.score), prixTxt(x)].filter((v) => v !== '' && v !== undefined && v !== null).join(' · ')
+        const survol = [x.nom, fourn(x), Math.round(x.score), prixTxt(x)].filter((v) => v !== '' && v !== undefined && v !== null).join(' · ')
         points.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : (me ? '' : ' bg')) + (x.auDessus ? '' : ' below') + (sel ? ' sel' : ''), tabIndex: 0, role: 'button', 'aria-label': survol, onMouseEnter: () => setVu(x.cle), onFocus: () => setVu(x.cle), onClick: () => setVu(x.cle) },
           h('title', null, survol),
           // A wider invisible target: the small dots are hard to point at.
@@ -795,8 +814,8 @@ window.__ModuleLoader__.load(((m) => {
         if (ci > 0) points.push(h('text', { key: 'n' + i, className: 'kar-dn', x: cx, y: cy + 3.5, textAnchor: 'middle' }, String(ci + 1)))
         if (me) {
           const mot = '1 · ' + x.nom
-          const larg = Math.min(W - L - 24, 12 + mot.length * 6.4)
-          const ex = Math.max(L + 2, Math.min(W - 22 - larg, cx - larg / 2))
+          const larg = Math.min(W - G - 24, 12 + mot.length * 6.4)
+          const ex = Math.max(G + 2, Math.min(W - 22 - larg, cx - larg / 2))
           const ey = cy - 34 < 16 ? cy + 16 : cy - 34
           labPos = { x1: ex, x2: ex + larg, y: ey }
           etiquette = h('g', { key: 'lab', className: 'kar-lab' }, h('rect', { x: ex, y: ey, width: larg, height: 20, rx: 6 }), h('text', { className: 'kar-ts', x: ex + larg / 2, y: ey + 14, textAnchor: 'middle' }, mot))
@@ -808,7 +827,7 @@ window.__ModuleLoader__.load(((m) => {
         const cx = X(chaud.prix), px = X(pickRow.prix), cy = Y(pickRow.score)
         const mot = kt('prix réel, cache chaud', 'real price, warm cache')
         const larg = 12 + mot.length * 6.2
-        const ex = Math.max(L + 2, Math.min(W - 22 - larg, cx - larg / 2))
+        const ex = Math.max(G + 2, Math.min(W - 22 - larg, cx - larg / 2))
         const ey = cy + 14 > H - B - 22 ? cy - 36 : cy + 14
         return h('g', { key: 'chaud', className: 'kar-warm', 'data-kb': 'routing-warm' },
           h('line', { x1: cx, x2: px, y1: cy, y2: cy }),
@@ -823,7 +842,7 @@ window.__ModuleLoader__.load(((m) => {
         const larg = mot.length * 6.2
         let by = Y(d.bar) + 16
         const croise = (x1) => labPos !== null && x1 < labPos.x2 && x1 + larg > labPos.x1 && by > labPos.y - 4 && by - 14 < labPos.y + 20
-        let bx = L + 6, ancre = 'start'
+        let bx = G + 6, ancre = 'start'
         if (croise(bx)) { if (!croise(W - 26 - larg)) { bx = W - 26; ancre = 'end' } else by = labPos.y + 36 }
         kids.push(h('text', { key: 'bt', className: 'kar-ts kar-bart', x: bx, y: by, textAnchor: ancre }, mot))
       }
@@ -837,11 +856,11 @@ window.__ModuleLoader__.load(((m) => {
         h('div', { className: 'kar-zoom' },
           h('button', { type: 'button', 'data-kb': 'routing-zoom-in', 'aria-label': kt('Zoomer', 'Zoom in'), onClick: () => zoomer(0.67, L + (W - L - 20) / 2, T + (H - B - T) / 2) }, '+'),
           h('button', { type: 'button', 'data-kb': 'routing-zoom-out', 'aria-label': kt('Dézoomer', 'Zoom out'), onClick: () => zoomer(1.5, L + (W - L - 20) / 2, T + (H - B - T) / 2) }, '−'),
-          zoome ? h('button', { type: 'button', 'data-kb': 'routing-zoom-reset', onClick: () => setV(base) }, kt('Tout voir', 'Show all')) : null),
-        h('svg', { ref: refSvg, className: 'kar-map' + (zoome ? ' zoomed' : ''), viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': kt('Scores et prix des modèles · molette pour zoomer, glisser pour déplacer', 'Model scores and prices · wheel to zoom, drag to move'), onMouseLeave: () => setVu(null), onPointerDown: appui, onPointerMove: bouge, onPointerUp: lache, onPointerCancel: lache, onDoubleClick: () => setV(base) }, kids),
+          zoome ? h('button', { type: 'button', 'data-kb': 'routing-zoom-reset', onClick: () => setV(null) }, kt('Tout voir', 'Show all')) : null),
+        h('svg', { ref: refSvg, className: 'kar-map' + (zoome ? ' zoomed' : ''), viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': kt('Scores et prix des modèles · Ctrl ou ⌘ + molette pour zoomer, glisser pour déplacer', 'Model scores and prices · Ctrl or ⌘ + wheel to zoom, drag to move'), onMouseLeave: () => setVu(null), onPointerDown: appui, onPointerMove: bouge, onPointerUp: lache, onPointerCancel: lache, onDoubleClick: () => setV(null) }, kids),
         x === null ? null : h('div', { className: 'kar-mapd', 'data-kb': 'routing-map-detail', 'aria-live': 'polite' },
           pastille(x, 22),
-          h('span', { className: 'kar-mapd-n' }, x.nom, h('small', null, x.fournisseur + (x.estime ? kt(' · score estimé', ' · estimated score') : '') + (Number.isFinite(x.vitesse) ? ' · ' + x.vitesse + kt(' jetons/s', ' tokens/s') : ''))),
+          h('span', { className: 'kar-mapd-n' }, x.nom, h('small', null, fourn(x) + (x.estime ? kt(' · score estimé', ' · estimated score') : '') + (Number.isFinite(x.vitesse) ? ' · ' + x.vitesse + kt(' jetons/s', ' tokens/s') : ''))),
           h('span', null, kt('Score ', 'Score ') + Math.round(x.score)),
           h('span', { title: tarifTxt(x) }, parQuestion(x, rq)),
           h('span', { className: 'kar-mapd-s' }, x.cle === d.pick ? kt('Choisi', 'Picked') : (ci > 0 ? kt('Essai n° ', 'Try no. ') + (ci + 1) : (x.auDessus ? kt('Au-dessus de la barre', 'Above the bar') : kt('Sous la barre', 'Below the bar')))),
@@ -849,7 +868,7 @@ window.__ModuleLoader__.load(((m) => {
         h('p', { className: 'kar-src', 'data-kb': 'routing-sources' },
           kt('Sources · scores : ', 'Sources · scores: '), lien('aa', 'Artificial Analysis'), ', ', lien('benchlm', 'BenchLM'), ', ', h('a', { href: 'https://epoch.ai/benchmarks', target: '_blank', rel: 'noopener noreferrer' }, 'Epoch AI'), ' (CC BY 4.0)', (quand !== null ? kt(' (mis à jour le ', ' (updated ') + quand + ')' : ''),
           kt(' · prix : Kybernos Cloud (facturé), sinon Artificial Analysis (~) · vitesse : Artificial Analysis. ', ' · prices: Kybernos Cloud (billed), else Artificial Analysis (~) · speed: Artificial Analysis. '),
-          kt('Molette : zoom · glisser : déplacer · double-clic : tout voir.', 'Wheel: zoom · drag: move · double-click: show all.')))
+          kt('Ctrl ou ⌘ + molette : zoom · glisser : déplacer · double-clic : tout voir.', 'Ctrl or ⌘ + wheel: zoom · drag: move · double-click: show all.')))
     }
 
     /** The routing triangle (owner, 2026-12-08): one cursor between Better, Cheaper and Faster. Its weights are whole percents adding up
@@ -1289,7 +1308,7 @@ window.__ModuleLoader__.load(((m) => {
             return h('div', { key: x.cle, className: 'kar-rk' + (x.cle === d.pick ? ' me' : '') + (x.auDessus ? '' : ' below') },
               ci >= 0 ? h('span', { className: 'kar-nb' + (ci === 0 ? ' one' : '') }, String(ci + 1)) : h('span', null),
               pastille(x, 22),
-              h('span', { className: 'kar-rk-n', title: x.cle }, x.nom, h('small', null, x.fournisseur + (x.estime ? kt(' · score estimé', ' · estimated score') : ''))),
+              h('span', { className: 'kar-rk-n', title: x.cle }, x.nom, h('small', null, fourn(x) + (x.estime ? kt(' · score estimé', ' · estimated score') : ''))),
               h('span', { className: 'kar-rk-bar' }, h('i', { style: { width: Math.max(0, Math.min(100, x.score)) + '%' } }), h('em', { style: { left: Math.max(0, Math.min(100, d.bar)) + '%' } })),
               h('span', { className: 'kar-rk-s' }, String(Math.round(x.score))),
               h('span', { className: 'kar-rk-p', title: tarifTxt(x) }, coutTxt(x, info.requete), h('small', null, prixTxt(x))))
@@ -1297,7 +1316,7 @@ window.__ModuleLoader__.load(((m) => {
         h('div', { className: 'kar-col kar-cc' },
           h('div', { className: 'kar-h' }, h('span', null, '3'), kt('Kaby choisit', 'Kaby picks')),
           choisi !== null && choisi !== undefined
-            ? h('div', { className: 'kar-pick', 'data-kb': 'routing-pick' }, pastille(choisi, 40), h('b', null, choisi.nom), h('small', null, choisi.fournisseur),
+            ? h('div', { className: 'kar-pick', 'data-kb': 'routing-pick' }, pastille(choisi, 40), h('b', null, choisi.nom), h('small', null, fourn(choisi)),
               h('div', { className: 'kar-pick-c', 'data-kb': 'routing-pick-cost' }, kt('Cette question : ', 'This question: ') + coutTxt(choisi, info.requete)),
               choisi.tarif ? h('small', { className: 'kar-pick-t' }, tarifTxt(choisi)) : null,
               w !== null && w.ready ? h('div', { className: 'kar-pick-c', 'data-kb': 'routing-worker' }, 'Worker : ' + w.label + kt(' · 0 $ en plus · ton abonnement', ' · $0 extra · your plan')) : null)
@@ -1789,7 +1808,7 @@ window.__ModuleLoader__.load(((m) => {
             h('div', { className: 'kwy-cands', 'data-kb': 'why-candidates' },
               h('div', { className: 'kwy-cands-h' }, kt('{n} modèle(s) au-dessus de la barre ({b})', '{n} model(s) above the bar ({b})').replace('{n}', String(Number.isFinite(carte.n) ? carte.n : dessus.length)).replace('{b}', String(carte.bar)), h('span', null, kt('par question', 'a question'))),
               dessus.slice(0, 12).map((x) => h('div', { key: x.cle, className: 'kwy-cand' + (x.cle === repondant ? ' me' : ''), 'data-kb': 'why-candidate' },
-                pastille(x, 20), h('span', { className: 'kwy-cand-n', title: x.cle }, x.nom, h('small', null, x.fournisseur)),
+                pastille(x, 20), h('span', { className: 'kwy-cand-n', title: x.cle }, x.nom, h('small', null, fourn(x))),
                 h('span', { className: 'kwy-cand-s' }, String(Math.round(x.score))),
                 h('span', { className: 'kwy-cand-p', title: tarifTxt(x) }, coutTxt(x, rqQ)),
                 x.cle === repondant ? h('b', { className: 'kwy-picked' }, kt('Choisi', 'Picked')) : h('span', { className: 'kwy-picked' }))),
@@ -1808,7 +1827,7 @@ window.__ModuleLoader__.load(((m) => {
           const suite = whySuiteTxt(t, noms, kt)
           const phrase = suite !== '' ? suite + (whyBouge(t) && t.suite !== 'pinned' && t.suite !== 'recipe' && t.suite !== 'privacy' && !t.retour ? ' ' + v.pick.phrase : '') : i > 0 && cout !== null && cout.lus > 0 ? whyChaud(q, cout, carte, nomRep, kt) : ''
           corps.push(bloc('pick', num(), kt('Kaby choisit', 'Kaby picks'), h('div', { className: 'kwy-pickc' },
-            h('div', { className: 'kwy-pickh' }, ligneRep ? pastille(ligneRep, 34) : null, h('span', null, h('b', { className: 'kwy-pick', 'data-kb': 'why-pick-name' }, nomRep), ligneRep && ligneRep.fournisseur ? h('small', null, ligneRep.fournisseur) : null)),
+            h('div', { className: 'kwy-pickh' }, ligneRep ? pastille(ligneRep, 34) : null, h('span', null, h('b', { className: 'kwy-pick', 'data-kb': 'why-pick-name' }, nomRep), ligneRep && ligneRep.fournisseur ? h('small', null, fourn(ligneRep)) : null)),
             cout !== null ? h('p', { className: 'kwy-cost', 'data-kb': 'why-question-cost' }, kt('Cette question : ', 'This question: '), h('b', null, usd(cout.reel)),
               cout.lus > 0 ? h('span', { className: 'kwy-warm' }, kt(' · cache chaud · prix catalogue {p}', ' · warm cache · list price {p}').replace('{p}', usd(cout.liste))) : null)
               : (estime !== null ? h('p', { className: 'kwy-cost', 'data-kb': 'why-question-cost' }, kt('Cette question, estimée : ', 'This question, estimated: '), h('b', null, estime)) : (v.pick.prix !== '' ? h('p', { className: 'kwy-dim' }, kt('Coût estimé : ', 'Estimated cost: ') + v.pick.prix) : null)),
@@ -2070,6 +2089,7 @@ window.__ModuleLoader__.load(((m) => {
       '.kar-zone{fill:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}',
       '.kar-barl{stroke:var(--dsw-alias-state-error-primary);stroke-width:1.5;stroke-dasharray:5 4}',
       '.kar-ax{stroke:var(--dsw-alias-border-l3)}',
+      '.kar-gr{stroke:var(--dsw-alias-border-l1);stroke-width:1}',
       '.kar-dot circle{fill:var(--dsw-alias-state-success-primary);stroke:var(--dsw-alias-bg-layer-1);stroke-width:2}',
       '.kar-dot.below circle{fill:var(--dsw-alias-label-tertiary);opacity:.5}',
       '.kar-dot.below text{opacity:.5}',
@@ -2083,7 +2103,7 @@ window.__ModuleLoader__.load(((m) => {
       '.kar-mapd-n{display:flex;flex-direction:column;font-weight:600;color:var(--dsw-alias-label-primary);flex:1;min-width:120px}.kar-mapd-n small{font-weight:400;color:var(--dsw-alias-label-tertiary)}',
       '.kar-mapd-s{font-weight:600;color:var(--dsw-alias-label-primary)}',
       '.kar-mapd-t{flex-basis:100%;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}',
-      '.kar-mapw{position:relative}.kar-map{touch-action:none;cursor:grab}.kar-map.zoomed{cursor:move}',
+      '.kar-mapw{position:relative}.kar-map{touch-action:pan-y;cursor:grab}.kar-map.zoomed{cursor:move}',
       '.kar-zoom{position:absolute;top:0;right:0;display:flex;gap:4px;z-index:1}.kar-zoom button{min-width:26px;height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12.5px;cursor:pointer}',
       '.kar-src{margin:6px 0 0;font-size:11px;line-height:1.45;color:var(--dsw-alias-label-tertiary)}.kar-src a{color:inherit;text-decoration:underline}',
       '.kar-pick-t{display:block;margin-top:6px;font-size:11px;line-height:1.4;color:inherit;opacity:.75}',

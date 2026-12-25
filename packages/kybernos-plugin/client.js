@@ -39497,6 +39497,222 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbsp-x:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 @media (max-width:700px),(max-height:500px) and (pointer:coarse){.kbsp-back{padding:0}.kbsp{width:100%;height:100%;max-height:none;border:0;border-radius:0}.kbsp .kbsp-body{padding:16px;padding-top:calc(16px + env(safe-area-inset-top))}.kbsp-x{width:44px;height:44px;top:calc(6px + env(safe-area-inset-top));inset-inline-end:6px}}
 `), 'kybers: settings popup styles')
+    // ── Session panel tools: provider names, a card on hover, and the jobs that call an AI provider
+    // The panel is narrow: a row shows the least it can, and the rest is one hover (a tap or Enter as well) away.
+    // KB-PANEL-TOOLS-PURE-BEGIN
+    const KB_PROVIDER_NAMES = { kybernos: 'Kybernos Cloud', 'kybernos-gpu': 'Kybernos GPU', 'claude-local': 'Claude subscription', 'agy-local': 'Antigravity subscription', 'openai-codex': 'ChatGPT subscription', openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', gemini: 'Google', deepseek: 'DeepSeek', openrouter: 'OpenRouter', opencode: 'OpenCode', xai: 'xAI', groq: 'Groq', mistral: 'Mistral', ollama: 'Ollama', lmstudio: 'LM Studio', moonshotai: 'Moonshot', zai: 'Z.ai', minimax: 'MiniMax', deepinfra: 'DeepInfra', huggingface: 'Hugging Face', copilot: 'GitHub Copilot', cursor: 'Cursor', hermes: 'Hermes', qwen: 'Qwen Code' }
+    /** A provider as a person knows it: « Claude Max », not « claude-local ». `plans` holds the plan of the signed-in subscriptions ({ claude: 'Max' }). */
+    const kbProviderNameOf = (id, plans) => {
+      const key = typeof id === 'string' ? id.trim() : ''
+      if (key === '') return ''
+      if (key === 'claude-local' && plans && typeof plans.claude === 'string' && plans.claude !== '') return 'Claude ' + plans.claude
+      if (key === 'openai-codex' && plans && typeof plans.chatgpt === 'string' && plans.chatgpt !== '') return 'ChatGPT ' + plans.chatgpt
+      if (Object.prototype.hasOwnProperty.call(KB_PROVIDER_NAMES, key)) return KB_PROVIDER_NAMES[key]
+      return key.split(/[-_]/).filter((x) => x !== '').map((x) => x[0].toUpperCase() + x.slice(1)).join(' ')
+    }
+    // The command-line tools that call a provider, and the provider each one speaks for.
+    const KB_PROVIDER_CLIS = { claude: 'claude-local', codex: 'openai-codex', agy: 'agy-local', gemini: 'gemini', qwen: 'qwen', opencode: 'opencode', hermes: 'hermes', copilot: 'copilot', 'cursor-agent': 'cursor' }
+    /** The provider a background job calls, or ''. Only a command that STARTS such a tool counts: a path or a word that names it does not. */
+    const kbJobProviderOf = (job) => {
+      const kind = job && typeof job.kind === 'string' ? job.kind.toLowerCase() : ''
+      if (kind !== '' && kind !== 'bash' && kind !== 'pwsh') {
+        const named = Object.keys(KB_PROVIDER_CLIS).find((c) => kind === c || kind.startsWith(c + '-'))
+        if (named !== undefined) return KB_PROVIDER_CLIS[named]
+      }
+      const text = job && typeof job.label === 'string' ? job.label.slice(0, 4000) : ''
+      for (const part of text.split(/&&|\|\||[;|&\n(`]/)) {
+        const words = part.trim().split(/\s+/)
+        let i = 0
+        while (i < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]) || /^(env|exec|nohup|nice|time|command|npx|bunx|caffeinate|stdbuf|sudo|do|then|timeout|gtimeout)$/.test(words[i]) || (i > 0 && /^(-\S*|\d+[smh]?)$/.test(words[i])))) i += 1
+        const tool = (words[i] || '').replace(/^["']|["']$/g, '').split('/').pop().replace(/\.(exe|cmd|js)$/, '')
+        if (Object.prototype.hasOwnProperty.call(KB_PROVIDER_CLIS, tool)) return KB_PROVIDER_CLIS[tool]
+      }
+      return ''
+    }
+    /** The words of a failure: a provider often answers « 400: {"message":"…"} », and only its message says something. */
+    const kbFailureText = (text) => {
+      const s = typeof text === 'string' ? text.trim() : ''
+      const i = s.indexOf('{')
+      if (i < 0) return s
+      try { const j = JSON.parse(s.slice(i)); const m = j && (typeof j.message === 'string' ? j.message : j.error && typeof j.error.message === 'string' ? j.error.message : ''); return m ? m + (i > 0 ? ' (' + s.slice(0, i).replace(/[\s:]+$/, '') + ')' : '') : s } catch (e) { return s }
+    }
+    // KB-PANEL-TOOLS-PURE-END
+    // The plan of each signed-in subscription, read once (again after ten minutes) and only when a name needs it.
+    const kbPlans = { at: 0, by: {}, subs: new Set() }
+    const kbProviderName = (id) => {
+      if ((id === 'claude-local' || id === 'openai-codex') && Date.now() - kbPlans.at > 600000) {
+        kbPlans.at = Date.now()
+        fetch(['', 'kybernos-models', 'plan-limits'].join('/'), { credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' } })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => {
+            for (const p of j !== null && Array.isArray(j.providers) ? j.providers : []) if (p && p.connected === true && typeof p.plan === 'string') kbPlans.by[p.id] = p.plan
+            for (const fn of Array.from(kbPlans.subs)) { try { fn() } catch (e) { /* gone */ } }
+          }).catch(() => null)
+      }
+      return kbProviderNameOf(id, kbPlans.by)
+    }
+    const kbUsePlans = () => {
+      const [, bump] = React.useState(0)
+      React.useEffect(() => { const fn = () => bump((n) => n + 1); kbPlans.subs.add(fn); return () => { kbPlans.subs.delete(fn) } }, [])
+    }
+    try { if (typeof window !== 'undefined') window.__KB_PROVIDER_NAME__ = kbProviderName } catch (e) { /* outside a browser */ }
+
+    /** A button whose detail shows in a card: on hover with a mouse, on a tap or Enter everywhere. `card` is drawn only while it is open. */
+    const KbHoverCard = (props) => {
+      const [at, setAt] = React.useState(null)
+      const btn = React.useRef(null)
+      const box = React.useRef(null)
+      const timer = React.useRef(null)
+      const later = (fn, ms) => { clearTimeout(timer.current); timer.current = setTimeout(fn, ms) }
+      const show = () => {
+        clearTimeout(timer.current)
+        if (btn.current === null) return
+        const r = btn.current.getBoundingClientRect()
+        setAt({ left: r.left, right: r.right, top: r.top, bottom: r.bottom })
+        if (typeof props.onOpen === 'function') props.onOpen()
+      }
+      const hide = () => { clearTimeout(timer.current); setAt(null) }
+      React.useEffect(() => () => clearTimeout(timer.current), [])
+      React.useEffect(() => {
+        if (at === null) return undefined
+        const out = (ev) => { if (!(btn.current && btn.current.contains(ev.target)) && !(box.current && box.current.contains(ev.target))) hide() }
+        const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); hide() } }
+        document.addEventListener('pointerdown', out, true)
+        document.addEventListener('keydown', key, true)
+        return () => { document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true) }
+      }, [at !== null])
+      // Placed under the button, or above it when the window ends there; never outside the window.
+      React.useLayoutEffect(() => {
+        const el = box.current
+        if (at === null || el === null) return
+        const w = el.offsetWidth, hh = el.offsetHeight
+        el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, at.right - w)) + 'px'
+        el.style.top = (at.bottom + 6 + hh > window.innerHeight - 8 ? Math.max(8, at.top - hh - 6) : at.bottom + 6) + 'px'
+      })
+      const mouse = (ev) => ev.pointerType === 'mouse'
+      return h(React.Fragment, null,
+        h('button', { ref: btn, type: 'button', className: props.className, 'data-kb': props.dataKb, 'data-tone': props.tone, 'aria-label': props.label, 'aria-expanded': at !== null, onPointerEnter: (ev) => { if (mouse(ev)) later(show, 120) }, onPointerLeave: (ev) => { if (mouse(ev)) later(hide, 200) }, onClick: (ev) => { ev.stopPropagation(); if (at === null) show(); else if (ev.detail === 0) hide() } }, props.children),
+        at === null ? null : kbPortalDe(h('div', { ref: box, className: 'kbhov', role: 'group', 'aria-label': props.label, 'data-kb': (props.dataKb || 'hover') + '-card', onPointerEnter: () => clearTimeout(timer.current), onPointerLeave: (ev) => { if (mouse(ev)) later(hide, 200) }, onClick: (ev) => ev.stopPropagation() }, props.card(hide))))
+    }
+
+    // Why a subagent failed: the engine's own reason, read when the person asks (kept for the page's life).
+    const kbFailures = {}
+    const KbErrorTag = (props) => {
+      const [, bump] = React.useState(0)
+      const key = props.id + ':' + (props.at || '')
+      const read = () => {
+        if (kbFailures[key] !== undefined) return
+        kbFailures[key] = null
+        fetch('/kybernos/tasks/outcomes?ids=' + encodeURIComponent(props.id), { credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' } })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => { const o = j !== null && j.outcomes && typeof j.outcomes === 'object' ? j.outcomes[props.id] : null; kbFailures[key] = o && typeof o === 'object' ? o : {} })
+          .catch(() => { delete kbFailures[key]; return null })
+          .then(() => bump((n) => n + 1))
+      }
+      const why = kbFailures[key]
+      const text = why === null || why === undefined ? '…' : why.message ? kbFailureText(why.message) : why.stopped === true ? kbe('Stopped before the end.', 'Arrêté avant la fin.') : why.code ? why.code : kbe('No reason was recorded.', 'Aucune raison n’a été enregistrée.')
+      return h(KbHoverCard, { className: 'eq-tag eq-err', tone: 'danger', dataKb: 'subagent-error', label: kbe('Error: why', 'Erreur : pourquoi'), onOpen: read, card: () => h(React.Fragment, null,
+        h('b', null, kbe('Error', 'Erreur')),
+        Number.isFinite(props.at) ? h('time', { dateTime: new Date(props.at).toISOString() }, new Date(props.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })) : null,
+        h('p', { 'data-kb': 'subagent-error-reason' }, text)) }, kbe('Error', 'Erreur'))
+    }
+
+    // Background jobs that call a provider (Claude, Codex…) get their own section; the engine keeps every other job in its own.
+    // The engine's section cannot be filtered from outside, so the rows moved here are hidden there by their ids.
+    const KB_JOBS_ID = 'kybernos-provider-jobs'
+    const kbJobLive = (j) => j.status === 'running' || j.status === 'stopping'
+    try {
+      ctx.inject(['sessionPanelActivities', 'jobs'], (scope) => {
+        const jobs = scope.jobs
+        const rowsOf = (sid) => { const r = jobs.state.getSnapshot().rows[sid]; return Array.isArray(r) ? r : [] }
+        const held = new Map() // the chats whose panel is on screen → how many panels show each
+        let sheet = null
+        const hideMoved = () => {
+          if (sheet === null) { sheet = document.createElement('style'); sheet.dataset.kb = 'provider-jobs'; document.head.append(sheet) }
+          const ids = [], whole = []
+          for (const sid of held.keys()) {
+            const rows = rowsOf(sid), mine = rows.filter((j) => kbJobProviderOf(j) !== '')
+            for (const j of mine) ids.push(String(j.id))
+            if (mine.length > 0 && mine.length === rows.length) whole.push(sid)
+          }
+          const css = ids.map((id) => '[data-session-panel-section="background-jobs"] [data-activity-item="' + window.CSS.escape(id) + '"]{display:none!important}')
+            .concat(whole.map((sid) => '#' + window.CSS.escape('dsh-session-panel-' + sid) + ' [data-session-panel-section="background-jobs"]{display:none!important}')).join('\n')
+          if (sheet.textContent !== css) sheet.textContent = css
+        }
+        scope.effect(() => {
+          const off = scope.sessionPanelActivities.register({
+            id: KB_JOBS_ID, order: 290, title: () => kbe('AI provider jobs', 'Tâches des fournisseurs d’IA'),
+            observe: (sessionId) => {
+              const sid = String(sessionId)
+              let seen = null, plans = '', cached = []
+              return {
+                getSnapshot: () => {
+                  const rows = rowsOf(sid), now = JSON.stringify(kbPlans.by) + kbe('en', 'fr')
+                  if (rows === seen && now === plans) return cached
+                  seen = rows; plans = now
+                  const mine = rows.map((job) => ({ job, provider: kbJobProviderOf(job) })).filter((x) => x.provider !== '')
+                  cached = mine.map(({ job, provider }) => {
+                    const live = kbJobLive(job)
+                    const failed = job.status === 'failed' || (job.status === 'completed' && Number.isFinite(job.exitCode) && job.exitCode !== 0)
+                    return {
+                      id: String(job.id), status: failed ? 'failed' : live ? 'running' : job.status === 'killed' ? 'canceled' : 'done', text: kbProviderName(provider) + ' · ' + job.label,
+                      time: live ? job.startedAt : (job.finishedAt ?? job.startedAt), weight: live ? undefined : 0,
+                      action: live || (job.output && job.output.total > 0) ? { kind: 'expand' } : undefined,
+                      onStop: job.status === 'running' ? async () => (await jobs.kill(sessionId, job.id)).ok : undefined,
+                      details: { title: kbProviderName(provider), statusText: failed && Number.isFinite(job.exitCode) ? kbe('Exit code ', 'Code de sortie ') + job.exitCode : job.status, usage: live ? undefined : { durationMs: Math.max(0, (job.finishedAt ?? job.startedAt) - job.startedAt) } },
+                    }
+                  })
+                  return cached
+                },
+                subscribe: (fn) => {
+                  const again = () => { fn(); hideMoved() }
+                  const offs = [jobs.state.subscribe(again), jobs.watchRows(sessionId)]
+                  kbPlans.subs.add(again)
+                  held.set(sid, (held.get(sid) || 0) + 1)
+                  hideMoved()
+                  return () => { for (const o of offs) o(); kbPlans.subs.delete(again); const n = held.get(sid) - 1; if (n > 0) held.set(sid, n); else held.delete(sid); hideMoved() }
+                },
+              }
+            },
+          })
+          return () => { off(); if (sheet !== null) sheet.remove(); sheet = null }
+        }, 'kybers: provider jobs of the Session panel')
+        const useRows = (sid) => { const [, bump] = React.useState(0); React.useEffect(() => jobs.state.subscribe(() => bump((n) => n + 1)), [sid]); return rowsOf(sid) }
+        /** The heading counts what runs NOW (the engine's badge counts every job of the chat). */
+        const count = (mine) => (props) => {
+          const ref = React.useRef(null)
+          const [sid, setSid] = React.useState(typeof props.sessionId === 'string' ? props.sessionId : '')
+          React.useEffect(() => { const panel = ref.current && ref.current.closest('[data-session-panel]'); if (sid === '' && panel) setSid(panel.id.replace(/^dsh-session-panel-/, '')) }, [])
+          const n = useRows(sid).filter((j) => kbJobLive(j) && (kbJobProviderOf(j) !== '') === mine).length
+          return h('span', { ref, className: 'eq-count kb-jobs-live', hidden: n === 0, title: kbe('Running now', 'En cours') }, String(n))
+        }
+        const Output = (props) => {
+          const id = String(props.itemId)
+          const [, bump] = React.useState(0)
+          React.useEffect(() => { const a = jobs.state.subscribe(() => bump((n) => n + 1)); const b = jobs.observe(props.sessionId, id); return () => { a(); if (typeof b === 'function') b() } }, [props.sessionId, id])
+          const job = rowsOf(String(props.sessionId)).find((j) => String(j.id) === id)
+          const view = jobs.state.getSnapshot().observed[id]
+          return h('pre', { className: 'kb-job-out', 'data-kb': 'provider-job-output' }, '$ ' + (job ? job.label : '') + '\n' + (view && typeof view.text === 'string' ? view.text : '…'))
+        }
+        const JobIcon = () => Icon('bot', 16)
+        for (const [name, key, component] of [
+          ['conversation.session.panel.section.actions', 'background-jobs', count(false)],
+          ['conversation.session.panel.section.actions', KB_JOBS_ID, count(true)],
+          ['conversation.session.panel.activity.icon', KB_JOBS_ID, JobIcon],
+          ['conversation.session.panel.activity.item.content', KB_JOBS_ID, Output],
+        ]) scope.effect(() => slots.inject(name, () => slots.register({ name, key }, component)), 'kybers: ' + key + ' ' + name)
+      })
+    } catch (e) { /* an engine without the jobs of the panel: its own section stays as it is */ }
+    ctx.effect(() => styles.insert(`
+.kbhov{position:fixed;z-index:1200;box-sizing:border-box;width:max-content;min-width:180px;max-width:min(320px,calc(100vw - 16px));max-height:min(420px,calc(100vh - 16px));overflow:auto;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base));color:var(--dsw-alias-label-primary);box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:12.5px;line-height:1.45}
+.kbhov time{display:block;color:var(--dsw-alias-label-secondary);font-size:12px}
+.kbhov p{margin:4px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.eq-err{border:0;font:inherit;font-size:11px;cursor:pointer}
+[data-session-panel-section="background-jobs"] [data-activity-badges],[data-session-panel-section="${KB_JOBS_ID}"] [data-activity-badges]{display:none}
+.kb-jobs-live{font:600 11px/17px var(--ds-font-family-code,monospace);padding:0 6px;border-radius:6px;color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,currentColor 10%,transparent)}
+.kb-jobs-live[hidden]{display:none}
+.kb-job-out{margin:0 6px 6px;padding:8px 10px;max-height:288px;overflow:auto;border-radius:8px;background:var(--dsw-alias-bg-layer-1);font:11.5px/18px var(--ds-font-family-code,monospace);white-space:pre-wrap;overflow-wrap:anywhere}
+`), 'kybers: session panel tools styles')
     // ── Chat tools: the occasional actions of a chat, behind ONE button of the header (2026-10-22, mockup variant B)
     // The header carried a button each for sending to another session, sharing the link, copying the chat id and the full screen: four icons that are rarely used and that
     // crowded the title line. They are entries of one menu now (the « + » at the right end of the actions). Any bundle adds its own entry:
@@ -39872,12 +40088,11 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const prive = auto !== null && auto.prive !== null && typeof auto.prive === 'object' && auto.prive.held > 0 ? auto.prive : null
       // Context stays with metrics. The plan has its own draggable section.
       const kbUM = typeof window.__KB_USAGE_METRICS__ === 'function' ? window.__KB_USAGE_METRICS__ : null
-      return h('div', { ref: root, className: 'kbcm-sec', 'data-kb': 'chat-metrics' },
-        totalTok === 0 && !modelName && !speed
-          ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
-          : h('dl', { className: 'kbcm-grid' },
+      const short = autoName !== '' ? autoName : modelName.split('/').pop()
+      const grid = () => h('dl', { className: 'kbcm-grid' },
             autoName !== '' ? whyRow('m', kbt('kbui.chat.metrics.model'), kbe('Auto · {m} · why', 'Auto · {m} · pourquoi').replace('{m}', autoName), {})
               : (modelName ? (door !== null && tours.length > 0 ? whyRow('m', kbt('kbui.chat.metrics.model'), modelName, {}) : row('m', kbt('kbui.chat.metrics.model'), modelName)) : null),
+            provider !== '' ? row('p0', kbe('Provider', 'Fournisseur'), kbProviderName(provider)) : null,
             effWords !== null ? row('e', kbe('Thinking', 'Réflexion'), kbe(effWords[0], effWords[1])) : null,
             totalTok > 0 ? row('t', kbt('kbui.chat.metrics.tokens'), fmtTok(inTok) + ' in · ' + fmtTok(outTok) + ' out') : null,
             cachePct !== null ? (door !== null
@@ -39885,7 +40100,12 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
               : row('c', kbt('kbui.chat.metrics.cache'), cachePct + '%')) : null,
             masked > 0 ? whyRow('h', kbe('Private data', 'Données privées'), (masked > 1 ? kbe('{n} hidden', '{n} masquées') : kbe('1 hidden', '1 masquée')).replace('{n}', String(masked)), { focus: 'masked' }) : unread > 0 ? whyRow('h', kbe('Private data', 'Données privées'), kbe('not checked', 'non vérifiées'), { focus: 'masked' }) : null,
             prive !== null && door !== null ? whyRow('p', kbe('Private data', 'Données privées'), kbe('{n} blocked · #privacy', '{n} bloqué(s) · #privacy').replace('{n}', String(prive.held)), { focus: 'private' }) : null,
-            speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null),
+            speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null)
+      // One line: the model, and the context of the chat beside it. Everything else is in the card of the model.
+      return h('div', { ref: root, className: 'kbcm-sec kbcm-line', 'data-kb': 'chat-metrics' },
+        totalTok === 0 && !modelName && !speed
+          ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
+          : h(KbHoverCard, { className: 'kbcm-sum', dataKb: 'chat-metrics-more', label: kbt('kbui.chat.metrics') + (short !== '' ? ': ' + short : ''), card: grid }, Icon('chart', 14), h('span', null, short !== '' ? short : fmtTok(totalTok))),
         kbUM !== null ? h(kbUM, props) : null)
     }
     ctx.effect(() => slots.inject('conversation.session.panel.section', () => slots.register(
@@ -40006,7 +40226,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
             role: g.rest !== '' ? g.rest : (typeof e.name === 'string' && e.name !== '' ? e.name : e.id),
             statusKey, status: word(statusKey), model, provider,
             mode: typeof e.mode === 'string' && e.mode !== '' ? e.mode : 'continuable',
-            elapsedMs,
+            elapsedMs, endedAt: timing !== null ? kbEquipeTimeOf(timing.lastTurnEndedAt) : NaN,
             children: [], total: 1, done: statusKey === 'done' ? 1 : 0, running: statusKey === 'running' ? 1 : 0,
             interrupted: statusKey === 'interrupted' ? 1 : 0, error: statusKey === 'error' ? 1 : 0,
           }
@@ -40029,7 +40249,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         for (const team of teams.values()) {
           for (const a of team.agents) {
             team.total += a.total; team.done += a.done; team.running += a.running; team.interrupted += a.interrupted; team.error += a.error
-            if (team.model === '' && a.model !== '') team.model = a.model
+            if (team.model === '' && a.model !== '') { team.model = a.model; team.provider = a.provider }
           }
         }
         return items
@@ -40040,7 +40260,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       tally(items)
       return { items, total: visited.size - 1, running, done, interrupted, error }
     }
-    /** Standalone subagents of the panel (labeled teams excluded): running, completed (done only), interrupted orphans and inactive (error/idle/external/partial unlabelled teams). */
+    /** Standalone subagents of the panel (labeled teams excluded): running, completed (done only), interrupted orphans, failed (error) and inactive (idle/external/partial unlabelled teams). */
     const kbEquipeSubGroups = (items) => {
       const subs = items.filter((n) => !(n.kind === 'team' && n.labelled === true))
       const runSubs = subs.filter((n) => n.running > 0)
@@ -40051,8 +40271,12 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const collectOrphans = (nodes) => { for (const n of nodes) { if (n.kind === 'team') collectOrphans(n.agents); else { if (n.statusKey === 'interrupted') orphans.push(n); collectOrphans(n.children) } } }
       collectOrphans(items)
       const orphanIds = orphans.map((n) => n.id)
-      const inactiveSubs = subs.filter((n) => n.running === 0 && doneSubs.indexOf(n) < 0 && !(n.kind !== 'team' && n.statusKey === 'interrupted'))
-      return { runSubs, doneSubs, doneCount, orphans, orphanIds, inactiveSubs }
+      const rest = subs.filter((n) => n.running === 0 && doneSubs.indexOf(n) < 0 && !(n.kind !== 'team' && n.statusKey === 'interrupted'))
+      const failed = (n) => (n.kind === 'team' ? n.error > 0 : n.statusKey === 'error')
+      const errorSubs = rest.filter(failed)
+      const errorCount = errorSubs.reduce((s, n) => s + n.error, 0)
+      const inactiveSubs = rest.filter((n) => !failed(n))
+      return { runSubs, doneSubs, doneCount, orphans, orphanIds, errorSubs, errorCount, inactiveSubs }
     }
     // Only explicit team labels are evidence of participation. Keep nested teams in their
     // actual parent branch, without also listing them among unused definitions.
@@ -40099,6 +40323,8 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const [, setTick] = React.useState(0)
       const [collapsed, setCollapsed] = React.useState(() => new Set())
       const [co, setCo] = React.useState(true)
+      const [eo, setEo] = React.useState(false)
+      kbUsePlans()
       const [ot, setOt] = React.useState(() => new Set())
       const [listViews, setListViews] = React.useState(() => new Set())
       const [relaunch, setRelaunch] = React.useState(() => ({}))
@@ -40165,10 +40391,10 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       // Native section labels are strings. Decorate the existing fold control without replacing it.
       React.useEffect(() => {
         const heading = panelRef.current?.closest('[data-session-panel-section]')?.querySelector('[data-section-collapse]')
-        if (!heading || !total) return
+        if (!heading || !running) return
         const count = document.createElement('span')
         count.className = 'eq-count'
-        count.textContent = running + ' / ' + total
+        count.textContent = String(running)
         count.title = count.ariaLabel = running + ' ' + kbe('running out of ', 'en cours sur ') + total
         heading.append(count)
         return () => count.remove()
@@ -40231,15 +40457,16 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         if (lo === (String(displayMain || '') + '-' + String(displaySub || '')).toLowerCase()) return ''
         return cand.length > 140 ? cand.slice(0, 139) + '…' : cand
       }
-      const ini = (r) => { const q = String(r).split(/[-_\s]+/).filter(Boolean); return (q.length > 1 ? q[0][0] + q[1][0] : String(r).slice(0, 2)).toUpperCase() }
-      const teamTone = (k) => /(recette|test|qa|audit|correct|verif)/i.test(k) ? 'rc' : /(dev|code|impl|build)/i.test(k) ? 'dev' : /(maquette|design|mock|atelier)/i.test(k) ? 'mq' : 'gen'
-      const teamSvg = (tone) => {
-        const p = { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.1, strokeLinecap: 'round', strokeLinejoin: 'round' }
+      const teamTone = (k) => /(recette|test|qa|audit|correct|v[eé]rif|contr[oô]l|valid|review|check)/i.test(k) ? 'rc' : /(dev|code|impl|build)/i.test(k) ? 'dev' : /(maquette|design|mock|atelier)/i.test(k) ? 'mq' : 'gen'
+      const teamSvg = (tone, size = 14, plain = 'users') => {
+        const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.1, strokeLinecap: 'round', strokeLinejoin: 'round' }
         if (tone === 'rc') return h('svg', p, h('path', { d: 'M21 12a9 9 0 1 1-2.64-6.36' }), h('path', { d: 'M21 3v6h-6' }), h('path', { d: 'm9 12.5 2 2 4-4.5' }))
         if (tone === 'dev') return h('svg', p, h('path', { d: 'm7 8-4 4 4 4' }), h('path', { d: 'm17 8 4 4-4 4' }), h('path', { d: 'm14 4-4 16' }))
         if (tone === 'mq') return h('svg', p, h('rect', { x: 3, y: 3, width: 18, height: 18, rx: 3 }), h('path', { d: 'M3 9h18' }), h('path', { d: 'M9 21V9' }))
-        return Icon('users', 14)
+        return Icon(plain, size)
       }
+      /** The icon of an agent: what its name says it does, else a plain agent. */
+      const agentIcon = (name, size = 12) => teamSvg(teamTone(name), size, 'bot')
       const tag = (txt, tone) => h('span', { className: 'eq-tag', 'data-tone': tone || 'neutral' }, txt)
       const chronoPill = (ms, live = true) => {
         const title = live ? w('Running, elapsed time', 'En cours, temps écoulé') : w('Completed, working time', 'Terminé, temps de travail')
@@ -40252,9 +40479,9 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         const logo = [/deepseek/i, /claude|anthropic/i, /gemini|google/i, /gpt|openai|codex/i, /kimi|moonshot/i].findIndex(re => re.test(model + ' ' + (node.provider || '')))
         const id = ['deepseek', 'anthropic', 'google', 'openai', 'moonshotai'][logo]
         const short = model.match(/astra|neon|opus|sonnet|haiku|deepseek|kimi/i)?.[0]
-        return h('span', { className: 'eq-model', title: [node.provider, node.model].filter(Boolean).join(' · ') },
+        return h('span', { className: 'eq-model', title: [kbProviderName(node.provider), node.model].filter(Boolean).join(' · ') },
           id ? h('span', { className: 'eq-brand', 'aria-hidden': true, style: { mask: 'url(/kybernos-models/logo?id=' + id + ') center / contain no-repeat' } }) : null,
-          h('span', null, compact && short ? short : model.replace(/^deepseek-v([\d.]+)-flash$/i, 'DS $1 Flash')))
+          h('span', null, compact && short ? short : model.replace(/^deepseek-v([\d.]+)-flash$/i, 'DS $1 Flash') + (node.provider ? ' · ' + kbProviderName(node.provider) : '')))
       }
       const fold = (k, op, label, onTog) => h('button', { type: 'button', className: 'eq-fb', 'aria-expanded': op, 'aria-label': label, onClick: () => onTog(k) }, Icon(op ? 'chevronDown' : 'chevronRight', 12))
       const bl = () => h('span', { className: 'eq-fl', 'aria-hidden': 'true' })
@@ -40269,12 +40496,13 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         // « why › » (lot 6): its model and who picked it, in the « Why this model » pane. Beside the label, never inside its button.
         const door = node && typeof node.id === 'string' && node.mode !== 'external' ? kbWhyDoor() : null
         if (door === null) return label
-        return h(React.Fragment, null, label, h('button', { type: 'button', className: 'eq-why', 'data-kb': 'session-panel-why', 'aria-label': w('Why this model: ', 'Pourquoi ce modèle : ') + main, onClick: (e) => { e.stopPropagation(); door.open({ sessionId: node.id, label: main + (node.model ? ' · ' + node.model.split('/').pop() : '') }) } }, w('why ›', 'pourquoi ›')))
+        return h(React.Fragment, null, label, h('button', { type: 'button', className: 'eq-why', 'data-kb': 'session-panel-why', 'aria-label': w('Why this model: ', 'Pourquoi ce modèle : ') + main, onClick: (e) => { e.stopPropagation(); door.open({ sessionId: node.id, label: main + (node.model ? ' · ' + node.model.split('/').pop() : '') }) } }, h('span', null, w('why ›', 'pourquoi ›')), Icon('circleHelp', 14)))
       }
       const row = (k, f, s, l, r, extraCls) => h('div', { key: k, className: 'eq-rw' + (extraCls ? ' ' + extraCls : '') }, f, s, l, r)
       const rr = (ms) => h('span', { className: 'eq-rt' }, chronoPill(ms, true))
       const rt = (ch) => h('span', { className: 'eq-rt' }, ch)
       const toneOf = (k) => k === 'done' ? 'success' : k === 'interrupted' ? 'warn' : k === 'error' ? 'danger' : k === 'external' ? 'outline' : null
+      const stateTag = (node) => node.statusKey === 'error' ? h(KbErrorTag, { id: node.id, at: node.endedAt }) : tag(node.status, toneOf(node.statusKey))
       const doRelaunch = (node) => {
         if (relaunch[node.id] === 'sending') return
         setRelaunch((r) => ({ ...r, [node.id]: 'sending' }))
@@ -40299,9 +40527,9 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       }
       const drawAgent = (node, mode) => {
         const k = 'agent:' + node.id; const flat = mode === 'flat'; const has = flat !== true && node.children.length > 0; const op = !collapsed.has(k)
-        const right = node.statusKey === 'running' ? rr(node.elapsedMs) : h('span', { className: 'eq-rt' }, flat ? null : node.statusKey === 'done' ? chronoPill(node.elapsedMs, false) : tag(node.status, toneOf(node.statusKey)), relaunchBtn(node))
+        const right = node.statusKey === 'running' ? rr(node.elapsedMs) : h('span', { className: 'eq-rt' }, flat ? null : node.statusKey === 'done' ? chronoPill(node.elapsedMs, false) : stateTag(node), relaunchBtn(node))
         const displayName = (isFillerSub(node.role) && metaById[node.id]?.name ? metaById[node.id].name : node.role).replace(/\s+\(kybernos-(?:plugins|server|website)\)$/, '')
-        const out = [row(flat ? 'orphan:' + node.id : node.id, has ? fold(k, op, displayName, tg) : (mode === 'comp' ? null : bl()), h('span', { className: 'eq-av', 'aria-hidden': 'true' }, ini(displayName)), lab(displayName, null, node.statusKey !== 'external' ? () => openAgent(node) : null, node), right, mode === 'comp' ? 'eq-comp-row' : '')]
+        const out = [row(flat ? 'orphan:' + node.id : node.id, has ? fold(k, op, displayName, tg) : (mode === 'comp' ? null : bl()), h('span', { className: 'eq-av', 'aria-hidden': 'true' }, agentIcon(displayName)), lab(displayName, null, node.statusKey !== 'external' ? () => openAgent(node) : null, node), right, mode === 'comp' ? 'eq-comp-row' : '')]
         if (has && op) out.push(h('div', { key: k + ':k', className: 'eq-kd' }, drawLevel(node.children, 'dot')))
         return out
       }
@@ -40317,7 +40545,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         const hasBody = subItems.length > 0 || act !== ''
         const op = !collapsed.has(k)
         const ms = elOf(node)
-        const head = row(k + ':h', hasBody ? fold(k, op, mainName, tg) : bl(), h('span', { className: 'eq-tl' }, ini(mainName)), lab(mainName, subName, sg && sg.statusKey !== 'external' ? () => openAgent(sg) : null, sg || node), rr(ms))
+        const head = row(k + ':h', hasBody ? fold(k, op, mainName, tg) : bl(), h('span', { className: 'eq-tl', 'data-tone': teamTone(mainName), 'aria-hidden': 'true' }, agentIcon(mainName, 14)), lab(mainName, subName, sg && sg.statusKey !== 'external' ? () => openAgent(sg) : null, sg || node), rr(ms))
         const bodyParts = []
         if (act !== '') bodyParts.push(h('p', { key: k + ':a', className: 'eq-act' }, act))
         if (subItems.length > 0) bodyParts.push(h('div', { key: k + ':b', className: 'eq-kd' }, drawLevel(subItems, 'dot')))
@@ -40327,12 +40555,12 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         const sg = node.agents.length === 1 && node.agents[0].children.length === 0 ? node.agents[0] : null
         if (sg !== null) {
           const sub = cleanSub(node.kyber, sg.role)
-          return [row(node.key, null, dot(sg), lab(node.kyber, sub, sg.statusKey !== 'external' ? () => openAgent(sg) : null, sg), rt(sg.statusKey === 'done' ? chronoPill(sg.elapsedMs, false) : tag(sg.status, toneOf(sg.statusKey))), 'eq-comp-row')]
+          return [row(node.key, null, dot(sg), lab(node.kyber, sub, sg.statusKey !== 'external' ? () => openAgent(sg) : null, sg), rt(sg.statusKey === 'done' ? chronoPill(sg.elapsedMs, false) : stateTag(sg)), 'eq-comp-row')]
         }
         const op = ot.has('done:' + node.key)
         const ad = node.done === node.total && node.total > 0
         const right = h('span', { className: 'eq-rt' }, tag(node.done + '/' + node.total, ad ? 'success' : null), ad ? chronoPill(elOf(node), false) : null, fold('done:' + node.key, op, node.kyber, tt))
-        const out = [row(node.key, null, h('span', { className: 'eq-av' }, ini(node.kyber)), lab(node.kyber, null, () => tt('done:' + node.key), node), right, 'eq-comp-row')]
+        const out = [row(node.key, null, h('span', { className: 'eq-av', 'aria-hidden': 'true' }, teamSvg(teamTone(node.kyber), 12)), lab(node.kyber, null, () => tt('done:' + node.key), node), right, 'eq-comp-row')]
         if (op) out.push(h('div', { key: node.key + ':k', className: 'eq-kd eq-kd-comp' }, drawLevel(node.agents, 'dot')))
         return out
       }
@@ -40396,7 +40624,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         for (const lt of teams) cards.push(drawTeamCard({ key: lt.key, id: lt.kyber, name: lt.kyber, running: lt.running, interrupted: lt.interrupted, elapsedMs: elOf(lt), live: lt }))
         return h('div', { ref: panelRef, className: 'kbcm-sec', 'data-kb': 'session-teams' }, h('div', { className: 'eq-root' }, cards))
       }
-      const { runSubs, doneSubs, orphans, inactiveSubs } = subGroups
+      const { runSubs, doneSubs, orphans, errorSubs, inactiveSubs } = subGroups
       const parts = []
       for (const n of runSubs) parts.push(...drawPin(n))
       if (orphans.length) {
@@ -40406,6 +40634,10 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       if (inactiveSubs.length) {
         parts.push(h('div', { key: 'ol', className: 'eq-sl', 'data-kb': 'subagents-inactive' }, w('Inactive', 'Inactifs')))
         for (const n of inactiveSubs) parts.push(...(n.kind === 'team' ? drawDoneGroup(n) : drawAgent(n, 'comp')))
+      }
+      if (errorSubs.length) {
+        parts.push(h('button', { key: 'et', type: 'button', className: 'eq-ct', 'data-kb': 'subagents-errors', 'aria-expanded': eo, onClick: () => setEo(!eo) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(eo ? 'chevronDown' : 'chevronRight', 12)), h('span', { key: 'l' }, w('Errors', 'Erreurs')), h('span', { key: 'c', className: 'eq-mu' }, String(subGroups.errorCount))))
+        if (eo) parts.push(h('div', { key: 'el', className: 'eq-comp-list' }, errorSubs.flatMap((n) => (n.kind === 'team' ? drawDoneGroup(n) : drawAgent(n, 'comp')))))
       }
       if (doneSubs.length) {
         parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 12)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, String(subGroups.doneCount || doneSubs.length))))
@@ -40483,6 +40715,18 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbcm-chev{color:var(--dsw-alias-label-secondary)}
 .eq-why{flex:none;border:0;background:none;padding:2px 4px;margin:0;font:inherit;font-size:11.5px;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap;border-radius:6px}
 .eq-why:hover,.eq-why:focus-visible{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-fill-l2,rgba(127,127,127,.12))}
+.kbcm-line{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.kbcm-line>.kbcm-sum{display:inline-flex;align-items:center;gap:6px;flex:1 1 90px;min-width:0;min-height:28px;padding:2px 6px;border:0;border-radius:8px;background:none;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:550;text-align:start;cursor:pointer}
+.kbcm-sum:hover,.kbcm-sum[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover)}
+.kbcm-sum>svg{flex:none;color:var(--dsw-alias-label-secondary)}
+.kbcm-sum>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbcm-line>.kbus-metrics{flex:0 1 auto;margin-inline-start:auto}
+.kbcm-line>.kbus-metrics:has([aria-expanded="true"]){flex:1 0 100%}
+.kbcm-line>.kbus-metrics:not(:has([aria-expanded="true"])) dt{display:none}
+.kbhov .kbcm-grid{min-width:210px}
+.eq-why>svg{display:none}
+@media(hover:hover){.eq-rw{position:relative}.eq-why{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);z-index:1;opacity:0;pointer-events:none;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base));padding:4px 8px}.eq-rw:hover>.eq-why,.eq-why:focus-visible{opacity:1;pointer-events:auto}.eq-rw:has(>.eq-rt [data-kb]):hover>.eq-why{inset-inline-end:auto;position:static;transform:none}}
+@media(hover:none){.eq-why{display:inline-grid;place-items:center;width:28px;padding:0}.eq-why>span{display:none}.eq-why>svg{display:block}}
 @media(pointer:coarse){.kbcm-why,.eq-why{min-height:32px}}
 [data-session-panel] > [data-session-panel-section] > div:has(>h2 [data-section-collapse]){min-height:32px;gap:5px;--section-fold-opacity:1}
 [data-session-panel] [data-section-collapse]>span{color:var(--dsw-alias-label-primary);font-size:13px;font-weight:600}

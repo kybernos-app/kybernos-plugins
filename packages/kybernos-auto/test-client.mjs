@@ -182,7 +182,11 @@ ok('Add is greyed with its reason while the field is empty (it used to look pres
 // Lot 2026-12-13 (1b): the score × price map draws one bubble per model (d.bulles, decided host-side in routing.mjs),
 // and the provider is named on hover. A decision without `bulles` falls back to its whole list.
 ok('the map draws d.bulles when present (one bubble per model), the detail reads the bubble then the list', src.indexOf("const bulles = (Array.isArray(d.bulles) === true && d.bulles.length > 0 ? d.bulles : d.list)") !== -1 && src.indexOf("const ordre = bulles.map((x, i) => ({ x, i }))") !== -1 && src.indexOf("bulles.find((m) => m.cle === cle) || d.list.find((m) => m.cle === cle)") !== -1)
-ok('the provider is named on hover: the bubble title and aria label carry the model, its provider, its score and its price', src.indexOf("const survol = [x.nom, x.fournisseur, Math.round(x.score), prixTxt(x)]") !== -1 && src.indexOf("h('title', null, survol)") !== -1 && src.indexOf("'aria-label': survol") !== -1)
+ok('the provider is named on hover: the bubble title and aria label carry the model, its provider, its score and its price', src.indexOf("const survol = [x.nom, fourn(x), Math.round(x.score), prixTxt(x)]") !== -1 && src.indexOf("h('title', null, survol)") !== -1 && src.indexOf("'aria-label': survol") !== -1)
+// Owner's video, 2026-12-25: a chat answered by a subscription (price 0) showed an empty chart, its dot drawn left of the frame; and the wheel
+// zoomed the chart while the person only scrolled the pane.
+ok('a free model stands in a lane of its own inside the frame, and the price axis covers the prices of the list', src.includes('const X = (p) => !(p > 0) ? G + 20 : L +') && src.includes('Math.min(...plis) / 1.6'))
+ok('the wheel zooms the map only with Ctrl or ⌘ held', src.includes('if (!ev.ctrlKey && !ev.metaKey) return'))
 ok('the ranking still lists every offer (d.list), not the deduplicated bubbles', src.indexOf("essais.concat(d.list.filter((x) => essais.indexOf(x) < 0))") !== -1)
 
 // The picker's « Auto Mode settings » pane (lot 3, 2026-12-18): drawn by this bundle inside the seat, with the routing's own triangle and

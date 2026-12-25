@@ -179,7 +179,8 @@ const tree = kbEquipeModel(byId, 'root', word, NOW)
   assert.match(src, /fetch\('\/kybernos\/subagents-pulse\?ids='/, 'the poll asks the host live registry route')
   assert.match(src, /fetch\('\/kybernos\/subagent-relaunch', \{ method: 'POST'/, 'an interrupted continuable agent offers a relaunch')
   assert.match(src, /'data-kb': 'subagents-interrupted'/, 'interrupted agents get their own pinned block')
-  assert.match(src, /'data-kb': 'subagents-inactive'/, 'error/idle/external agents and partial teams get their own inactive block')
+  assert.match(src, /'data-kb': 'subagents-inactive'/, 'idle/external agents and partial teams get their own inactive block')
+  assert.match(src, /'data-kb': 'subagents-errors'/, 'failed agents get their own folded block')
   assert.match(src, /else if \(!orphanIdSet\.has\(n\.id\)\) out\.push\(\.\.\.drawAgent\(n, mode\)\)/, 'a pinned orphan is not drawn a second time under its parent')
 ok('the section is « Subagents », agents open natively, the duplicate native list is hidden only while the merge renders')
 }
@@ -222,7 +223,9 @@ ok('the section is « Subagents », agents open natively, the duplicate native l
   assert.equal(g.doneCount, 1, 'the displayed completed counter counts only truly completed agents')
   assert.deepEqual(g.orphans.map((n) => n.id).sort(), ['dead', 'okkid'], 'interrupted agents (the top-level one and the done agent’s child) are pinned as orphans, never counted as done')
   assert.deepEqual([...g.orphanIds].sort(), ['dead', 'okkid'], 'the pinned orphan ids let the renderer skip them under their parent (no duplicate)')
-  assert.deepEqual(inactifs, ['err', 'idle', 'ext', 'team:mygroup'], 'error, idle, external and partially done unlabelled teams stay visible in the inactive list')
+  assert.deepEqual(g.errorSubs.map((n) => n.id), ['err'], 'failed agents have a block of their own, folded like Completed')
+  assert.equal(g.errorCount, 1)
+  assert.deepEqual(inactifs, ['idle', 'ext', 'team:mygroup'], 'idle, external and partially done unlabelled teams stay visible in the inactive list')
   ok('standalone interrupted / error / idle / external and partial unlabelled teams are all rendered once, never inflating Completed')
   const onlyTeams = kbEquipeModel({
     root: p({ subagentCatalog: [{ id: 'ta', label: '[crew] work', name: 'crew-work', mode: 'continuable' }] }),
