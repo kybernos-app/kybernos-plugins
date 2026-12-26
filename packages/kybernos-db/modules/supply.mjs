@@ -200,7 +200,9 @@ function settled (db, object, id, was, given, by, sign) {
       const p = live(db, parent, pid)
       if (p === null) return no('no_parent', 'this line belongs to nothing: say which ' + parent.replace('_', ' ') + ' it is for')
       const counts = object === 'count_line' && Object.keys(changes).every((k) => k === 'counted')
-      if (!states.includes(p.values.status || states[0]) && !(object === 'transfer_line' && Object.keys(changes).length === 0)) return no(parent === 'bom' ? 'bom_used' : 'sent', parent === 'bom' ? 'this version is in use: make a new version to change it' : counts ? 'this count was applied' : 'it was already sent: its lines do not change any more')
+      // where a component goes in the drawing says nothing about what it takes: it can be set at any time
+      const drawn = object === 'bom_line' && was !== null && Object.keys(changes).length > 0 && Object.keys(changes).every((k) => k === 'spot')
+      if (!states.includes(p.values.status || states[0]) && !drawn && !(object === 'transfer_line' && Object.keys(changes).length === 0)) return no(parent === 'bom' ? 'bom_used' : 'sent', parent === 'bom' ? 'this version is in use: make a new version to change it' : counts ? 'this count was applied' : 'it was already sent: its lines do not change any more')
     }
   }
   // a check or an issue about a lot is about its product

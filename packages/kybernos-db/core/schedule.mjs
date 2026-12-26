@@ -88,7 +88,8 @@ export function scheduleOf (S, { now, nowMs = 0, by = 'due' }) {
     b.sort((p, q) => p.w - q.w)
     return { a: H.toTime(w), b: H.toTime(w + n, true), by: who }
   }
-  const rest = (s) => Math.max(5, (s.plan || 0) - spentOf(s, nowMs))
+  /** What a step still takes: its time less what was spent, or less what was already made when nobody ran its clock. */
+  const rest = (s) => { const o = S.get('production', s.production); const part = o?.quantity > 0 ? Math.min(1, S.leftOf(o) / o.quantity) : 1; return Math.max(5, Math.min((s.plan || 0) - spentOf(s, nowMs), (s.plan || 0) * part)) }
   const work = S.openWork()
 
   for (const c of centers) {
@@ -147,6 +148,7 @@ export function scheduleOf (S, { now, nowMs = 0, by = 'due' }) {
     let end = 0
     let before = null
     let last = null
+    let held = null
     for (const s of list) {
       if (s.status === 'done') continue
       let e = steps.get(s.id)
@@ -164,10 +166,12 @@ export function scheduleOf (S, { now, nowMs = 0, by = 'due' }) {
       end = Math.max(end, e.b)
       before = s.id
       last = e
+      // what really held it: a step that only follows another one says nothing about it
+      if (!['doing', 'soon', 'after'].includes(e.why.k)) held = e.why
     }
     r.b = end || r.wait
     r.late = blank(o.due) ? 0 : Math.max(0, dayOf(r.b) - daysFrom(o.due, today))
-    if (r.why === null && last !== null && !['doing', 'soon'].includes(last.why.k)) r.why = last.why
+    if (r.why === null) r.why = held ?? (last !== null && last.why.k === 'after' ? last.why : null)
     return r
   }
   for (const o of work) visit(o)
@@ -186,7 +190,9 @@ export function scheduleOf (S, { now, nowMs = 0, by = 'due' }) {
     const q = o.quantity || 0
     if (s.status === 'done') return q
     const e = steps.get(s.id)
-    const start = s.status === 'doing' ? Math.max(q ? S.madeOf(o.id) / q : 0, Math.min(0.98, spentOf(s, nowMs) / (s.plan || 1))) : s.status === 'paused' && q ? S.madeOf(o.id) / q : 0
+    // what was declared went through every step, whether somebody ran its clock or not
+    const made = q ? Math.min(1, S.madeOf(o.id) / q) : 0
+    const start = s.status === 'doing' ? Math.max(made, Math.min(0.98, spentOf(s, nowMs) / (s.plan || 1))) : made
     if (e === undefined || t <= e.a) return Math.floor(start * q + 1e-6)
     if (t >= e.b) return q
     const H = hours.get(s.center)

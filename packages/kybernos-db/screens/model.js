@@ -173,12 +173,6 @@ Object.assign(SCREEN_APPS, {
   discussions: { name: kt('Discussions', 'Discussions'), icon: 'message-circle', color: '#a8620a', rules: ['channel'], tables: ['project', 'project_task'], side: [['channel'], ['decision']], home: () => ['dsopen', 'dspause', 'dslist', 'dsdone', 'dswork'].map(panelOf) },
   calls: { name: kt('Appels', 'Calls'), icon: 'phone', color: '#5b45c9', rules: ['meeting'], tables: ['contact'], side: [['meeting'], ['Reports', 'Rapports', 'notepad-text', [['meeting', 'result', 'Calls by Result', 'Appels par résultat'], ['meeting', 'kind', 'Calls by Kind', 'Appels par type']]]], home: () => ['clnow', 'clnext', 'clok', 'clrep', 'clsoon', 'clgoals'].map(panelOf) },
 });
-const APP = (id => ({ id, ...SCREEN_APPS[id] }))(Object.hasOwn(SCREEN_APPS, QS.get('app') || '') ? QS.get('app') : 'alm');
-if (APP.id === 'recruiting') CALC.job = [['apps', 'Applications', 'Candidatures', 'Int']];
-if (APP.id === 'events') CALC.event = [['taken', 'Seats taken', 'Places prises', 'Int']];
-if (APP.id === 'courses') CALC.course = [['people', 'People', 'Personnes', 'Int']];
-if (APP.id === 'project-work') CALC.project = [['done', 'Progress', 'Avancement', 'Percent']];
-const appTables = () => new Set([...APP.side.flatMap(x => x.length === 1 ? [x[0]] : x[3].map(k => Array.isArray(k) ? k[0] : k)), ...APP.tables]);
 /* what they share is in supply.js, which works their figures out with the files of the host */
 const SUPPLY_APPS = ['inventory', 'purchases', 'manufacturing', 'quality', 'maintenance', 'pos'];
 {

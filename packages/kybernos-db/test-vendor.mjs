@@ -25,13 +25,14 @@ ok('every file of vendor/ has the sha256 NOTICES.md gives for it', () => {
     assert.equal(sha(file), m[1], file)
   }
 })
-ok('the folder holds the map library, the two PDF libraries, their licences and the notice, nothing else', () => {
-  assert.deepEqual(readdirSync(dir).sort(), ['MAPLIBRE-LICENSE', 'NOTICES.md', 'PDF-LIB-LICENSE.md', 'PDFJS-LICENSE', 'maplibre-gl.css', 'maplibre-gl.js', 'pdf-lib.esm.min.js', 'pdf.min.mjs', 'pdf.worker.min.mjs'])
+ok('the folder holds the map library, the two PDF libraries, three.js, their licences and the notice, nothing else', () => {
+  assert.deepEqual(readdirSync(dir).sort(), ['MAPLIBRE-LICENSE', 'NOTICES.md', 'PDF-LIB-LICENSE.md', 'PDFJS-LICENSE', 'THREE-LICENSE', 'maplibre-gl.css', 'maplibre-gl.js', 'pdf-lib.esm.min.js', 'pdf.min.mjs', 'pdf.worker.min.mjs', 'three-kit.min.mjs'])
+  assert.ok(/three\.js 0\.187\.0 — MIT/.test(notices))
   assert.ok(/BSD 3-Clause/.test(notices) && /5\.24\.0/.test(notices))
   assert.ok(/PDF\.js \(pdfjs-dist\) 4\.10\.38 — Apache/.test(notices) && /pdf-lib 1\.17\.1 — MIT/.test(notices))
 })
-ok('the routes name the map library and pdf.js only (pdf-lib stays on the host)', () => {
-  assert.deepEqual(Object.keys(VENDOR_ROUTES).sort(), ['vendor/maplibre-gl.css', 'vendor/maplibre-gl.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs'])
+ok('the routes name the map library, pdf.js and three.js only (pdf-lib stays on the host)', () => {
+  assert.deepEqual(Object.keys(VENDOR_ROUTES).sort(), ['vendor/maplibre-gl.css', 'vendor/maplibre-gl.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'vendor/three-kit.min.mjs'])
   for (const [file] of Object.values(VENDOR_ROUTES)) assert.ok(readdirSync(dir).includes(file), file)
 })
 

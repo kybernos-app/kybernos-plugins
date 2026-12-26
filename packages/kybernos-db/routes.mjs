@@ -368,6 +368,8 @@ export const VENDOR_ROUTES = {
   // the owner's side of the e-signature (esign/page/owner.mjs) shows the document where the signers' places are put
   'vendor/pdf.min.mjs': ['pdf.min.mjs', 'text/javascript; charset=utf-8'],
   'vendor/pdf.worker.min.mjs': ['pdf.worker.min.mjs', 'text/javascript; charset=utf-8'],
+  // the drawings in three dimensions of Manufacturing (screens/view3d.js)
+  'vendor/three-kit.min.mjs': ['three-kit.min.mjs', 'text/javascript; charset=utf-8'],
 }
 /**
  * Serves one file of vendor/ (GET and HEAD). It carries the same guards as the data routes (this listener's Host, DSH's signed session: the page's own <script> and <link> send
@@ -422,7 +424,7 @@ export const siteHandler = (site) => async (req, res) => {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'qr', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'talks', 'publish', 'supply', 'goods', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'qr', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'talks', 'publish', 'supply', 'goods', 'making', 'view3d', 'plant', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'planning.css': ['planning.css', 'text/css; charset=utf-8'],
@@ -443,7 +445,10 @@ export const SCREEN_FILES = {
 const SCREEN_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 /** The app that shows a map also reads its tiles from OpenFreeMap, and MapLibre draws them in a worker it makes itself. No other app gets this. */
 const MAP_CSP = SCREEN_CSP.replace("worker-src 'self'", "worker-src 'self' blob:").replace("connect-src 'self'", "connect-src 'self' https://tiles.openfreemap.org").replace("img-src 'self' data:", "img-src 'self' data: blob:")
-const cspOf = (url) => (new URL(url, 'http://127.0.0.1').searchParams.get('app') === 'properties' ? MAP_CSP : SCREEN_CSP)
+/** The textures of a 3D file are read from the file itself, which the page holds in memory. */
+const MODEL_CSP = SCREEN_CSP.replace("connect-src 'self'", "connect-src 'self' blob:").replace("img-src 'self' data:", "img-src 'self' data: blob:")
+const APP_CSP = new Map([['properties', MAP_CSP], ['manufacturing', MODEL_CSP]])
+const cspOf = (url) => APP_CSP.get(new URL(url, 'http://127.0.0.1').searchParams.get('app')) ?? SCREEN_CSP
 /** Serves the page of the ALM: a GET with the person's session, shown only in a frame of this same origin. It may read this server and nothing else. */
 export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
   try {
