@@ -11,6 +11,9 @@ import { pathsOf } from './host.mjs'
 import { projectTasksDoor } from './project-tasks.mjs'
 import { projectsDoor } from './projects.mjs'
 import { validateModule } from './spec.mjs'
+import { CALLS, COURSES, DISCUSSIONS, EVENTS } from './meet-rows.mjs'
+import { CONTRACTS, FLEET, RECRUITING, RESOURCES } from './office-rows.mjs'
+import { SIGNATURES_MODULE } from './signatures.mjs'
 import { LEAVE, PAYROLL, PROJECT_WORK, TIME } from './team-rows.mjs'
 
 export const KNOWLEDGE = 'knowledge'
@@ -23,10 +26,12 @@ export const FORMS = 'forms'
 export const BLOG = 'blog'
 export const SHOP = 'shop'
 /** The work of a team (team-rows.mjs). */
-export const TEAM = Object.freeze([PROJECT_WORK, TIME, LEAVE, PAYROLL])
+export const TEAM = Object.freeze([PROJECT_WORK, TIME, LEAVE, PAYROLL, CONTRACTS, RECRUITING, DISCUSSIONS, CALLS, RESOURCES, FLEET, EVENTS, COURSES])
 export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, NOTES, HELPDESK, PEOPLE, APPOINTMENTS, WEBSITE, FORMS, BLOG, SHOP, ...TEAM, CREATIVE, ...COMMERCE])
+/** Modules with amounts: they take the currency the base already uses. */
+const PRICED = Object.freeze([SHOP, PAYROLL, CONTRACTS, FLEET, RESOURCES, EVENTS])
 /** Shipped modules nobody asks for by name: they go in with one that needs them, never back on when the person turned them off. */
-const NEEDED = Object.freeze(['crm', 'crm-activities'])
+const NEEDED = Object.freeze(['crm', 'crm-activities', SIGNATURES_MODULE])
 /** Two that go in, are brought up to date and come back on through their own door. */
 const DOORS = Object.freeze({ projects: projectsDoor, 'project-tasks': projectTasksDoor })
 /** A manifest as shipped, raw. */
@@ -58,7 +63,7 @@ export function installShipped (service, { id, lang = 'en', by = 'person', snaps
     }
     const v = validateModule(shippedManifest(want), known ? [] : base.db.objects({ all: true }), { lang: languageOfDb(base.db) })
     if (!known && !v.ok) return no('invalid', String(v.errors[0] || 'the module does not fit this base'), { errors: v.errors })
-    const r = installModule({ db: base.db, module: known ? { id: want } : want === SHOP || want === PAYROLL ? priced(base.db, v.resolved) : v.resolved, source: 'shipped', by, snapshots: snapshots(base.id), taken: copy })
+    const r = installModule({ db: base.db, module: known ? { id: want } : PRICED.includes(want) ? priced(base.db, v.resolved) : v.resolved, source: 'shipped', by, snapshots: snapshots(base.id), taken: copy })
     if (!r.ok) return r
     if (!known) copy = r.entry.snapshot
     installed.push(want)

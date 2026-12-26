@@ -15,12 +15,14 @@
 //   POST /kybernos-db/open-web                      { db } -> { url }: the one-time link that signs the owner in to the web app (ten minutes, once); the page opens it in a new tab
 //   POST /kybernos-db/refresh                       { db } brings the read-only copy up to date with the web app now
 //   POST /kybernos-db/team {db, op, …}             a gesture of the team modules that writes several rows: a month of pay, the days earned (modules/team-acts.mjs)
+//   POST /kybernos-db/contract {db, op, id, …}     a contract made into a PDF and prepared for signature, or the letter that ends it (modules/contract-door.mjs)
 //   GET  /kybernos-db/pages?db=                     the pages of a published app that are online, for everybody or for the team, each with its recipe and its address
 //   POST /kybernos-db/page                          { db, page, recipe } puts a page online for everybody, or replaces it; { db, page, recipe: null } takes it off
 //   GET  /kybernos-db/core/<file>.mjs               the pure rules of core/, so the browser runs the very code the agent runs
 //   GET  /kybernos-db/layouts?db=                   what the screens of an app show, when it is not the standard screen (screen-layouts.mjs)
 //   POST /kybernos-db/layout                        { db, screen, value }: one of them, whole; an empty value is the standard screen again
 //   POST /kybernos-db/ticket-chat                   { db, id, op: open | new | ask, lang? }: the DSH session of a ticket, made the first time (modules/ticket-chat.mjs); only `ask` runs Kaby
+//   POST /kybernos-db/record-chat {db, object, id, op: open | new | report}  the DSH session of a channel or of a call (modules/record-chat.mjs); only `report` runs Kaby
 //   GET  /kybernos-db/site?db=                      what of an app is published, and the state of each record (web/register.mjs)
 //   POST /kybernos-db/site-act                      { db, op, ... }: publish, schedule, take off, the name of the site, the files for Kaby
 //   GET  /kybernos-db/site-view?db=&path= | &object=&id=&edit=   one page of the site, whole, for a frame without origin
@@ -141,7 +143,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher, comments, layouts, tickets, rules, site) => ({
+export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
@@ -170,6 +172,8 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules, si
     'site-act': { method: 'POST', run: (b, req) => site.act(b, { via: 'page', person: pagePerson(req) }) },
     'site-visit': { method: 'POST', run: (b, req) => site.visit(b, { via: 'page', person: pagePerson(req) }) },
   } : {}),
+  ...(contracts ? { contract: { method: 'POST', run: (b, req) => contracts.act(b, { via: 'page', person: pagePerson(req) }) } } : {}),
+  ...(talks ? { 'record-chat': { method: 'POST', run: (b, req) => talks.act(b, pagePerson(req)) } } : {}),
   ...(tickets ? { 'ticket-chat': { method: 'POST', run: (b, req) => tickets.act(b, pagePerson(req)) } } : {}),
   ...(publisher ? {
     'publish-check': { method: 'GET', run: (q) => through(publisher, q, (id) => publisher.check(id)) },
@@ -417,7 +421,7 @@ export const siteHandler = (site) => async (req, res) => {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'publish', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'talks', 'publish', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'planning.css': ['planning.css', 'text/css; charset=utf-8'],
@@ -459,9 +463,9 @@ export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
 }
 
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site) {
+export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site, contracts, talks) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site, contracts, talks))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }

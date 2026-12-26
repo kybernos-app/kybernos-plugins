@@ -1,0 +1,212 @@
+{
+  "id": "discussions",
+  "version": "1.0.0",
+  "name": {
+    "en": "Discussions",
+    "fr": "Discussions"
+  },
+  "description": {
+    "en": "A room for each subject, with the real chat of Kybernos: Kaby and the agents work in it with their tools, and what is decided is kept.",
+    "fr": "Un canal par sujet, avec le vrai chat de Kybernos : Kaby et les agents y travaillent avec leurs outils, et ce qui est décidé est gardé."
+  },
+  "requires": [
+    "core",
+    "projects"
+  ],
+  "objects": [
+    {
+      "key": "channel",
+      "label": {
+        "en": "Channels",
+        "fr": "Canaux"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Channel",
+            "fr": "Canal"
+          }
+        },
+        {
+          "key": "about",
+          "type": "longtext",
+          "label": {
+            "en": "Subject",
+            "fr": "Sujet"
+          }
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "to": "project",
+          "inverse": {
+            "en": "Channels",
+            "fr": "Canaux"
+          },
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "open",
+              "label": {
+                "en": "Open",
+                "fr": "Ouvert"
+              },
+              "color": "green"
+            },
+            {
+              "key": "paused",
+              "label": {
+                "en": "Paused",
+                "fr": "En pause"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "archived",
+              "label": {
+                "en": "Put away",
+                "fr": "Archivé"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "answers",
+          "type": "choice",
+          "options": [
+            {
+              "key": "called",
+              "label": {
+                "en": "When called by name",
+                "fr": "Quand on l’appelle"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "mine",
+              "label": {
+                "en": "When it is for it",
+                "fr": "Quand c’est pour lui"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "all",
+              "label": {
+                "en": "To every message",
+                "fr": "À chaque message"
+              },
+              "color": "amber"
+            }
+          ],
+          "label": {
+            "en": "Kaby answers",
+            "fr": "Kaby répond"
+          }
+        },
+        {
+          "key": "chat_session",
+          "type": "text",
+          "label": {
+            "en": "Chat",
+            "fr": "Chat"
+          }
+        }
+      ]
+    },
+    {
+      "key": "decision",
+      "label": {
+        "en": "Decisions",
+        "fr": "Décisions"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Decision",
+            "fr": "Décision"
+          }
+        },
+        {
+          "key": "channel",
+          "type": "relation",
+          "to": "channel",
+          "inverse": {
+            "en": "Decisions",
+            "fr": "Décisions"
+          },
+          "label": {
+            "en": "Channel",
+            "fr": "Canal"
+          }
+        },
+        {
+          "key": "who",
+          "type": "text",
+          "label": {
+            "en": "Decided by",
+            "fr": "Décidé par"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "why",
+          "type": "longtext",
+          "label": {
+            "en": "Why",
+            "fr": "Pourquoi"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "channel",
+      "id": "discussions-1-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    },
+    {
+      "object": "decision",
+      "id": "discussions-2-days",
+      "name": {
+        "en": "By day",
+        "fr": "Par jour"
+      },
+      "kind": "calendar",
+      "date": "date"
+    }
+  ]
+}

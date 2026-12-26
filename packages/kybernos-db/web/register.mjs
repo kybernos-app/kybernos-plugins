@@ -15,6 +15,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 import { changeRow, createRow, freeSlots, nowHere } from '../modules/appointments.mjs'
 import { minutesOf, timeOf } from '../modules/hours.mjs'
+import { seatsLeft } from '../modules/meet-rows.mjs'
 import { PRODUCT } from '../modules/stock.mjs'
 import { choicesOf, feeOf, leftOf, order, priceOf, quote, shopCopy } from './shop.mjs'
 import { COLORS, WEB, pathOf, siteOf, slugOf } from './site.mjs'
@@ -30,6 +31,14 @@ const PICTURES = 6 * 1024 * 1024
 /** What the host of static pages takes (docs/dev/site-publish-contract.md). */
 export const FILES_MAX = 50
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
+
+const liveOf = (object) => WEB[object].live ?? 'live'
+/** What an event asks somebody who registers: a name and an address for the ticket, then its own questions, one per line (a star at the end: an answer is needed). */
+const askedAt = (text0, lang) => [
+  { title: lang === 'en' ? 'Your name' : 'Ton nom', kind: 'short', must: true, choices: [], answer: '' },
+  { title: lang === 'en' ? 'Your e-mail' : 'Ton e-mail', kind: 'email', must: true, choices: [], answer: '' },
+  ...String(text0 ?? '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 20).map((l) => ({ title: l.replace(/\s*\*$/, ''), kind: 'short', must: l.endsWith('*'), choices: [], answer: '' })),
+]
 
 export function makeSite ({ service, owner = service, file, folder, now = () => nowHere(), stamp = Date.now }) {
   let kept = null
@@ -61,6 +70,7 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
   const copyOf = (t, object, rec) => ({
     ...Object.fromEntries(WEB[object].fields.filter((k) => t.field(object, k)?.protection === 'normal').map((k) => [k, rec.values[k] ?? null])),
     ...(object === 'form' ? { questions: questionsOf(t, rec.id) } : {}),
+    ...(object === 'event' ? { questions: askedAt(rec.values.questions, mine(t.id).site.lang) } : {}),
     ...(object === PRODUCT ? shopCopy(t, rec) : {}),
   })
   const offered = (object, rec) => { return [WEB[object].whole, WEB[object].also].every((x) => x === undefined || rec.values[x[0]] === x[1]) }
@@ -79,12 +89,12 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
     for (let i = 1; ; i++) { const s = i === 1 ? base : base + '-' + i; if (!taken.has(s)) return s }
   }
   const put = (t, m, object, rec, values = copyOf(t.whole, object, t.whole.db.get(object, rec.id))) => { m.shown[rec.id] = { object, slug: slugFor(m, object, { ...rec, values: { ...rec.values, ...values } }), at: stamp(), values }; delete m.sched[rec.id] }
-  const RESERVED = new Set(['/rdv', '/equipe', '/blog', '/f', '/boutique'])
+  const RESERVED = new Set(['/rdv', '/equipe', '/blog', '/f', '/boutique', '/evenements'])
   /** Why a page cannot take the address it asks for. */
   const clash = (m, object, rec) => {
     if (object !== 'site_page') return null
     const at = slugFor(m, object, rec)
-    if (RESERVED.has(at) || /^\/(blog|f|boutique)\//.test(at)) return no('address', 'the address ' + at + ' belongs to another module: choose another one')
+    if (RESERVED.has(at) || /^\/(blog|f|boutique|evenements)\//.test(at)) return no('address', 'the address ' + at + ' belongs to another module: choose another one')
     return Object.entries(m.shown).some(([id, x]) => id !== rec.id && x.object === 'site_page' && x.slug === at) ? no('address', 'another page is already at ' + at) : null
   }
   /** Why a record cannot be shown, or null. */
@@ -116,8 +126,7 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
           continue
         }
         delete m.sched[rid]
-        if (status !== 'live') delete m.shown[rid]
-        else if (!m.shown[rid] && refusal(t, m, object, rec) === null) put(t, m, object, rec)
+        if (status !== liveOf(object)) { if (!WEB[object].stays?.includes(status)) delete m.shown[rid] } else if (!m.shown[rid] && refusal(t, m, object, rec) === null) put(t, m, object, rec)
       }
     }
     if (JSON.stringify(m) !== was || all()[id] === undefined) save(id, m)
@@ -137,8 +146,10 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
   const listOf = (m) => Object.entries(m.shown).map(([id, x]) => ({ id, ...x }))
   /** What the pages of the shop ask: the price of the day and what is left. The stock is read once a page, when a product asks. */
   const shopNow = (id) => { let left; const { date } = now(); return { price: (v, variant) => priceOf(v, variant, date), left: (product, variant) => (left ??= leftOf(owner.byId(id).db, date))(product, variant) } }
-  const siteNow = (id, m, picture, shown = listOf(m), still = false) => siteOf({ site: { ...m.site, name: nameOf(m, id) }, shown, picture, still, shop: shopNow(id) })
-  const EMPTY = { fr: { boutique: 'Boutique', 'rendez-vous': 'Rendez-vous', equipe: 'Équipe', blog: 'Blog', formulaire: 'Formulaires' }, en: { boutique: 'Online shop', 'rendez-vous': 'Appointments', equipe: 'People', blog: 'Blog', formulaire: 'Forms' } }
+  /** What an event page asks, read when it is drawn: the seats that are left, and whether the registration is open (a page not published yet is drawn as it will be). */
+  const doorNow = (id) => { const at = (rid) => { const { db } = owner.byId(id); const e = db.get('event', rid); return e === null || e.deleted !== null ? null : { db, e } }; return { left: (rid) => { const x = at(rid); return x === null ? null : seatsLeft(x.db, x.e) }, open: (rid) => { const x = at(rid); return x === null || x.e.values.status === 'open' } } }
+  const siteNow = (id, m, picture, shown = listOf(m), still = false) => siteOf({ site: { ...m.site, name: nameOf(m, id) }, shown, picture, still, shop: shopNow(id), door: doorNow(id) })
+  const EMPTY = { fr: { boutique: 'Boutique', evenements: 'Évènements', 'rendez-vous': 'Rendez-vous', equipe: 'Équipe', blog: 'Blog', formulaire: 'Formulaires' }, en: { boutique: 'Online shop', evenements: 'Events', 'rendez-vous': 'Appointments', equipe: 'People', blog: 'Blog', formulaire: 'Forms' } }
 
   /** The files of the site, for a host that only serves files: what needs a computer to answer is left out, and said. */
   const filesOf = (t, id, m) => {
@@ -175,7 +186,7 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
       if (rec === null || WEB[b.object].whole) return no('missing', 'no such record to publish')
       const bad = refusal(t.whole, m, b.object, rec)
       if (bad !== null) return bad
-      const r = mark(t, b.object, rec, 'live', sign, 'person')
+      const r = mark(t, b.object, rec, liveOf(b.object), sign, 'person')
       if (!r.ok) return refused(r)
       put(t, m, b.object, live(t, b.object, b.id))
       return null
@@ -244,7 +255,7 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
       for (const rec of t.db.list(object)) {
         const state = stateOf(t, m, object, rec)
         if (state !== 'off') records[rec.id] = { object, state, ...(m.sched[rec.id] ? { on: m.sched[rec.id].at } : {}), ...(m.shown[rec.id] ? { at: m.shown[rec.id].at, path: pathAt(m, object, rec.id) } : {}) }
-        else if (WEB[object].whole ? offered(object, rec) : rec.values.status === 'live') records[rec.id] = { object, state, ...(WEB[object].whole ? {} : { why: refusal(t.whole, m, object, rec)?.error }) }
+        else if (WEB[object].whole ? offered(object, rec) : rec.values.status === liveOf(object)) records[rec.id] = { object, state, ...(WEB[object].whole ? {} : { why: refusal(t.whole, m, object, rec)?.error }) }
       }
     }
     return { ok: true, site: { ...m.site, name: nameOf(m, t.id) }, has: Object.keys(WEB).filter(t.has), records, paths: s.paths, sent: m.sent }
@@ -270,11 +281,11 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
     const m = due(t.id)
     const s = siteNow(t.id, m, pictureHere(t.whole))
     if (q.object === undefined) { const p = String(q.path ?? '/'); return { ok: true, html: (s.page(p, VISIT) ?? s.lost().replace('</body>', () => VISIT + '</body>')) } }
-    const rec = ['site_page', 'blog_post', 'form'].includes(q.object) ? live(t, q.object, q.id) : null
+    const rec = ['site_page', 'blog_post', 'form', 'event'].includes(q.object) ? live(t, q.object, q.id) : null
     if (rec === null) return no('missing', 'no such page')
     const tongue = m.site.lang === 'en' ? 'en' : 'fr', said = EMPTY[tongue]
     const hint = (type) => `<div class="sec"><p class="said">${said[type] ? said[type] + { en: ': nothing published in this module, visitors see nothing here.', fr: ' : rien de publié dans ce module, le visiteur ne voit rien ici.' }[tongue] : { en: 'Unknown block', fr: 'Bloc inconnu' }[tongue]}</p></div>`
-    return { ok: true, html: s.draft(q.object, copyOf(t, q.object, rec), { more: q.edit ? EDIT : '', hint, questions: questionsOf(t, rec.id) }) }
+    return { ok: true, html: s.draft(q.object, copyOf(t, q.object, rec), { more: q.edit ? EDIT : '', hint, questions: q.object === 'event' ? askedAt(rec.values.questions, m.site.lang) : questionsOf(t, rec.id) }) }
   }
 
   const visit = (b, sign) => {
@@ -285,7 +296,7 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
     const today = now()
     if (typeof b.form === 'string') {
       const x = m.shown[b.form]
-      if (x?.object !== 'form' || !t.has('form_answer') || live(t, 'form', b.form) === null) return no('missing', 'this form is not published')
+      if (x?.object === 'event' ? live(t, 'event', b.form) === null : x?.object !== 'form' || !t.has('form_answer') || live(t, 'form', b.form) === null) return no('missing', 'this form is not published')
       const given = plain(b.answers) ? b.answers : {}
       const lines = []
       let who = '', email = '', right = 0, marked = 0
@@ -299,6 +310,16 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
         lines.push(q.title + ' : ' + v.join(', '))
       }
       if (lines.every((l) => l.endsWith(' : '))) return no('required', x.values.questions[0].title)
+      if (x.object === 'event') {
+        const en = m.site.lang === 'en'
+        if (live(t, 'event', b.form).values.status !== 'open') return no('closed', en ? 'The registration is closed.' : 'Les inscriptions sont fermées.')
+        const r = createRow(t.db, 'attendee', { title: text([].concat(given.q0)[0], 120), event: b.form, email, answers: lines.slice(2).filter((l) => !l.endsWith(' : ')).join('\n') }, 'person', sign)
+        if (!r.ok) return r.code === 'already' ? no('already', en ? 'This address is already registered.' : 'Cette adresse est déjà inscrite.') : refused(r)
+        const { status, code } = r.record.values
+        const shown = code.replace(/(.{5})/, '$1-')
+        return { ok: true, code, said: status === 'wait' ? (en ? 'It is full: you are on the waiting list.' : 'C’est complet : tu es sur la liste d’attente.')
+          : status === 'unpaid' ? (en ? 'Your seat is kept until it is paid. Your ticket: ' : 'Ta place est gardée jusqu’au paiement. Ton billet : ') + shown : (en ? 'You are registered. Your ticket, to show at the door: ' : 'Tu es inscrit. Ton billet, à montrer à l’entrée : ') + shown }
+      }
       return t.db.together(() => {
         let contact
         if (live(t, 'form', b.form).values.after === 'contact' && t.has('contact') && (who || email)) {

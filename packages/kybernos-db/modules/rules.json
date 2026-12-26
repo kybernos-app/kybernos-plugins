@@ -307,6 +307,86 @@
               "color": "purple"
             },
             {
+              "key": "contract",
+              "label": {
+                "en": "Contracts",
+                "fr": "Contrats"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "candidate",
+              "label": {
+                "en": "Applications",
+                "fr": "Candidatures"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "channel",
+              "label": {
+                "en": "Channels",
+                "fr": "Canaux"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "meeting",
+              "label": {
+                "en": "Calls",
+                "fr": "Appels"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "resource",
+              "label": {
+                "en": "Resources",
+                "fr": "Ressources"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "vehicle_event",
+              "label": {
+                "en": "Vehicles",
+                "fr": "Véhicules"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "event",
+              "label": {
+                "en": "Events",
+                "fr": "Évènements"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "attendee",
+              "label": {
+                "en": "Registrations",
+                "fr": "Inscriptions"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "enrolment",
+              "label": {
+                "en": "Course enrolments",
+                "fr": "Inscriptions aux cours"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "course",
+              "label": {
+                "en": "Courses",
+                "fr": "Cours"
+              },
+              "color": "purple"
+            },
+            {
               "key": "skill",
               "label": {
                 "en": "Skills",
@@ -669,6 +749,86 @@
               "label": {
                 "en": "Payroll lines",
                 "fr": "Lignes de paie"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "contract",
+              "label": {
+                "en": "Contracts",
+                "fr": "Contrats"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "candidate",
+              "label": {
+                "en": "Applications",
+                "fr": "Candidatures"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "channel",
+              "label": {
+                "en": "Channels",
+                "fr": "Canaux"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "meeting",
+              "label": {
+                "en": "Calls",
+                "fr": "Appels"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "resource",
+              "label": {
+                "en": "Resources",
+                "fr": "Ressources"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "vehicle_event",
+              "label": {
+                "en": "Vehicles",
+                "fr": "Véhicules"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "event",
+              "label": {
+                "en": "Events",
+                "fr": "Évènements"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "attendee",
+              "label": {
+                "en": "Registrations",
+                "fr": "Inscriptions"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "enrolment",
+              "label": {
+                "en": "Course enrolments",
+                "fr": "Inscriptions aux cours"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "course",
+              "label": {
+                "en": "Courses",
+                "fr": "Cours"
               },
               "color": "purple"
             },

@@ -37,6 +37,8 @@ import { stockTools } from './agent/stock-tools.mjs'
 import { almTools } from './agent/alm-tools.mjs'
 import { ALM, ALM_FIXES, activeIn } from './modules/alm.mjs'
 import { APPOINTMENTS, OFFERED } from './modules/shipped.mjs'
+import { makeContractDoor } from './modules/contract-door.mjs'
+import { COURSES } from './modules/meet-rows.mjs'
 import { LEAVE, PAYROLL } from './modules/team-rows.mjs'
 import { teamTool } from './agent/team-tools.mjs'
 import { slotTool } from './agent/slot-tool.mjs'
@@ -47,6 +49,7 @@ import { makeLinks } from './live/links.mjs'
 import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
 import { contactsDoor } from './modules/contacts.mjs'
+import { RECORD_CONTEXT, makeRecordChat } from './modules/record-chat.mjs'
 import { makeTicketChat, mountChatContext, mountTicketContext } from './modules/ticket-chat.mjs'
 import { makeSharing } from './share/service.mjs'
 import { mountRightsRoutes, mountRoutes, projectReadHandler, projectChangeHandler, projectViewRoutes, ROUTE } from './routes.mjs'
@@ -436,12 +439,15 @@ export function apply (ctx, options = {}) {
     // The chat of a ticket is a session of DSH, one per ticket (modules/ticket-chat.mjs).
     const tickets = makeTicketChat({ service, seen, folder: join(dirname(dbsDir(home)), 'helpdesk'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [] })
     mountTicketContext(ctx, tickets, access.asAgent, say)
+    // So is the chat of a channel or of a call (modules/record-chat.mjs).
+    const talks = makeRecordChat({ service, seen, folder: join(dirname(dbsDir(home)), 'discussions'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [] })
+    mountChatContext(ctx, { name: RECORD_CONTEXT, chat: talks, asAgent: access.asAgent, log: say })
     mountChatContext(ctx, { name: 'kybernos:app-chat', chat: comments, asAgent: access.asAgent, log: say })
     const mountWeb = (c) => {
       try {
         const own = c.get('webServer')
         const webServer = own === undefined ? undefined : access.guardServer(own, isReserved)
-        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site))
+        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site, makeContractDoor({ api, service, signatures }), talks))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
         if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }
@@ -470,7 +476,7 @@ export function apply (ctx, options = {}) {
         // these tools cost words in every chat: they are there only once the base has a module they serve
         const there = new Set()
         const once = (name, tools) => { if (!there.has(name)) { there.add(name); for (const tool of tools()) put(tool) } }
-        const toolsFor = (id) => { once('layout', () => [layouts.tool()]); if (id === ALM || id === ALM_FIXES) once('alm', () => almTools(seen, { signer })); if (id === APPOINTMENTS) once('slots', () => [slotTool(seen)]); if (id === LEAVE || id === PAYROLL) once('team', () => [teamTool(seen, { signer })]) }
+        const toolsFor = (id) => { once('layout', () => [layouts.tool()]); if (id === ALM || id === ALM_FIXES) once('alm', () => almTools(seen, { signer })); if (id === APPOINTMENTS) once('slots', () => [slotTool(seen)]); if (id === LEAVE || id === PAYROLL || id === COURSES) once('team', () => [teamTool(seen, { signer })]) }
         moduleAdded = toolsFor
         for (const tool of [...dbTools(seen, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(seen, { paths: pathsOf(dbsDir(home)), added: toolsFor }), ...stockTools(seen, { signer, hold }), comments.tool(signer), ruleTool(rules, signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
         const base = businessOf(service, pathsOf(dbsDir(home)))

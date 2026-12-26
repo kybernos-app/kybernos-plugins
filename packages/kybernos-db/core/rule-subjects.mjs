@@ -1,10 +1,11 @@
-// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Projects, Time and Payroll can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
+// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Projects, Time, Payroll, Contracts, Recruiting, Discussions, Calls, Resources, Fleet, Events and Courses can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
 // are made by `workRow` and `workTimes` below, so a subject is described in this one file. Pure.
 //
 //   m, f, n   as in business-rules.mjs. `say` is how a condition reads in a sentence ({a}: the measure, {de}: the same after « de »), `when` how a gesture does
 //   to        a gesture that is a choice: { field, one of these values }
 //   by, as    a state that is a measure said without a number: « is late » is « late by at least 1 day »
 //   down      a number of days that shrinks (what is left before a date)
+//   ends      the date a number of days « left » runs to: [the date, the choice that says it is over, its values]
 //   from      what a measure is worked out from, when it is not a field of its own
 
 import { isPlain } from './text.mjs'
@@ -178,12 +179,108 @@ export const WORK = Object.freeze({
     f: [{ k: 'spam', re: /(est |is )?(un )?(indesirable|spam)/, label: { en: 'spam', fr: 'indésirable' }, does: true, to: ['status', ['spam']], when: { en: 'An answer is marked as spam', fr: 'Une réponse est marquée indésirable' } }],
     n: ['status'],
   },
+  contract: {
+    app: 'contracts', one: { en: 'a contract', fr: 'un contrat' }, re: /contrats?|contracts?|baux|bail|leases?|preavis|resiliations?/, ends: ['act_by', 'status', ['draft', 'ended']],
+    m: [
+      { k: 'left', unit: 'day', re: /(il )?reste|dernier jour|preavis|pour agir|last day|to act|notice|left/, label: { en: 'Days left to act', fr: 'Jours restants pour agir' }, daily: true, down: true, say: { en: 'the last day to act is in {a}', fr: 'le dernier jour pour agir est dans {a}' } },
+      { ...amount(/montants?|prix|loyers?|amounts?|prices?|rents?|contrats?|contracts?/), of: 'amount' },
+    ],
+    f: [
+      { k: 'sign', re: /(est |soit |is |gets )?(signe\w*|signs?|signed|en vigueur|in force)/, label: { en: 'signed', fr: 'signé' }, does: true, to: ['status', ['active']], when: { en: 'A contract comes into force', fr: 'Un contrat entre en vigueur' } },
+      { k: 'end', re: /(est |soit |is |gets )?(resili\w+|terminated?|ends|ended)/, label: { en: 'ended', fr: 'résilié' }, does: true, to: ['status', ['ending', 'ended']], when: { en: 'A contract is ended', fr: 'Un contrat est résilié' } },
+    ],
+    n: ['kind', 'status', 'renew'],
+  },
+  candidate: {
+    app: 'recruiting', one: { en: 'an application', fr: 'une candidature' }, re: /candidat(ure)?s?|applica(tion|nt)s?/, open: ['status', ['new']],
+    m: [{ k: 'age', unit: 'day', re: /attend\w*( une reponse)?( depuis)?|sans reponse depuis|depuis|(has been |is )?wait(s|ing)?( for)?|unanswered( for)?/, label: { en: 'Waiting for', fr: 'Attend depuis' }, daily: true, say: { en: 'nobody has read it for {a}', fr: 'personne ne l’a lue depuis {a}' } }],
+    f: [
+      { k: 'invite', re: /(est |soit |is |be )?(invit\w+)( (un|une|le|la|a|an|the) (?=candidat|applica))?( (a|pour) (un|l) entretien| to an interview)?/, label: { en: 'invited', fr: 'invitée' }, does: true, to: ['status', ['invited']], when: { en: 'An applicant is invited to an interview', fr: 'Une personne est invitée à un entretien' } },
+      { k: 'interviewed', re: /(a |has |did )?(fait|passe|termine|finished|done|had) (son|un|l|an|the|their) (entretien|interview)|entretien (est )?(fait|termine)|interview is (done|over)/, label: { en: 'interview done', fr: 'entretien fait' }, does: true, to: ['status', ['interviewed']], when: { en: 'An interview is done', fr: 'Un entretien est fait' } },
+      { k: 'nocv', re: /(sans|aucun) cv|(without|no) (a |any )?(cv|resume)/, label: { en: 'without a CV', fr: 'sans CV' }, say: { en: 'it has no CV', fr: 'elle n’a pas de CV' } },
+    ],
+    n: ['status', 'source'],
+  },
+  channel: {
+    app: 'discussions', one: { en: 'a channel', fr: 'un canal' }, re: /canal|canaux|channels?|discussions?/,
+    m: [],
+    f: [{ k: 'pause', re: /(est |soit |is )?((mis\w*|met(tre)?) ((un|le|a|the) (?=canal))?)?(en pause|paused?s?)/, label: { en: 'paused', fr: 'en pause' }, does: true, to: ['status', ['paused']], when: { en: 'A channel is paused', fr: 'Un canal est en pause' } },
+      { k: 'archive', re: /(est |soit |is |be )?(archiv\w+|put away)/, label: { en: 'put away', fr: 'archivé' }, does: true, to: ['status', ['archived']], when: { en: 'A channel is put away', fr: 'Un canal est archivé' } }],
+    n: ['status'],
+  },
+  meeting: {
+    app: 'calls', one: { en: 'a call', fr: 'un appel' }, re: /appels?|visios?(conferences?)?|reunions?|calls?|meetings?/,
+    m: [],
+    f: [
+      { k: 'missed', re: /(goal|objectif)( d un appel| of a call)? (n est pas |n a pas ete |is not |was not |not )(atteint|reached)|(ne |does not |doesn t )?(atteint|reach) pas (son|l) objectif|(misses|missed) (its|the) goal/, label: { en: 'goal not reached', fr: 'objectif pas atteint' }, does: true, to: ['result', ['no']], when: { en: 'A call does not reach its goal', fr: 'Un appel n’atteint pas son objectif' } },
+      { k: 'finish', re: /(se |est |is )?(termin\w+|finie?|over|ends|finish(es|ed)?)\b/, label: { en: 'over', fr: 'terminé' }, does: true, to: ['status', ['done']], when: { en: 'A call is over', fr: 'Un appel est terminé' } },
+      { k: 'nogoal', re: /(sans|aucun) objectif|(without|no) (a |any )?goal/, label: { en: 'without a goal', fr: 'sans objectif' }, say: { en: 'it has no goal', fr: 'il n’a pas d’objectif' } },
+    ],
+    n: ['kind', 'status', 'channel', 'result'],
+  },
+  resource: {
+    app: 'resources', one: { en: 'a resource', fr: 'une ressource' }, re: /ressources?|appareils?|machines?|cameras?|capteurs?|portails?|resources?|devices?|sensors?|gates?/,
+    m: [{ ...amount(/(prix|cout|price|cost)( (par|de l|an|per) heure| an hour| per hour)?|coutent?|costs?/, 'Cost an hour', 'Coût par heure'), of: 'cost' }],
+    f: [
+      { k: 'lost', re: /(ne |n )?(repond\w*) (plus|pas)|(does not|doesn t|stops?|no longer) (answer\w*|respond\w*)|not answering/, label: { en: 'not answering', fr: 'ne répond plus' }, does: true, to: ['status', ['lost']], when: { en: 'A resource no longer answers', fr: 'Une ressource ne répond plus' } },
+      { k: 'start', re: /(est |soit |is )?(allum\w+|demarr\w+|turn(s|ed)? on|switch(es|ed)? on|start(s|ed)?)( (une|un|la|le|a|the) (?=machine|ressource|appareil|resource|device))?/, label: { en: 'turned on', fr: 'allumée' }, does: true, to: ['status', ['on']], when: { en: 'A resource is turned on', fr: 'Une ressource est allumée' } },
+    ],
+    n: ['kind', 'status', 'family'],
+  },
+  vehicle_event: {
+    app: 'fleet', one: { en: 'a follow-up', fr: 'un suivi' }, re: /suivis?|follow.ups?|vehicules?|vehicles?|flotte|fleet|echeances?/, due: 'due_date', open: ['status', ['todo', 'booked']], ends: ['due_date', 'status', ['done']],
+    m: [
+      { k: 'left', unit: 'day', re: /(il )?reste|avant (un |l )?echeance|due in|before (it is |a )?due|left/, label: { en: 'Days left', fr: 'Jours restants' }, daily: true, down: true, say: { en: 'it is due in {a}', fr: 'l’échéance est dans {a}' } },
+      LATE_M,
+      { ...amount(/couts?|coute\w*|montants?|prix|costs?|amounts?|prices?|suivis?|follow.ups?/, 'Cost', 'Coût'), of: 'cost' },
+    ],
+    f: [LATE_F, { k: 'nostaff', re: /(sans|aucun) conducteur|(without|no) (a |any )?driver/, label: { en: 'without a driver', fr: 'sans conducteur' }, say: { en: 'nobody is named as the driver', fr: 'aucun conducteur n’est nommé' } }],
+    n: ['kind', 'status'],
+  },
+  event: {
+    app: 'events', one: { en: 'an event', fr: 'un évènement' }, re: /evenements?|events?|ateliers?|workshops?/,
+    m: [{ ...amount(/prix|billets?|prices?|tickets?/, 'Price', 'Prix'), of: 'price' }],
+    f: [
+      { k: 'open', re: /(ouvre|ouvrir|opens?) (les |l |the )?(inscriptions?|registrations?)|(inscriptions?|registrations?)( (d un|of an) (evenement|event))? (est |sont |is |are )?(ouverte?s?|open(ed|s)?)/, label: { en: 'registration open', fr: 'inscriptions ouvertes' }, does: true, to: ['status', ['open']], when: { en: 'The registration of an event opens', fr: 'Les inscriptions d’un évènement ouvrent' } },
+      { k: 'cancel', re: /(est |soit |is |be )?(annul\w+|cancel\w*)/, label: { en: 'cancelled', fr: 'annulé' }, does: true, to: ['status', ['cancelled']], when: { en: 'An event is cancelled', fr: 'Un évènement est annulé' } },
+    ],
+    n: ['status', 'pay'],
+  },
+  attendee: {
+    app: 'events', one: { en: 'a registration', fr: 'une inscription' }, re: /inscriptions?|inscrits?|registrations?|attendees?/, contact: true,
+    m: [{ k: 'filled', unit: '%', re: /(rempli\w*|prend|prennent|fill\w*|takes?)( (plus|more|over|au moins|at least))?|places?( prises)?|seats?( taken)?/, label: { en: 'Seats taken', fr: 'Places prises' }, say: { en: '{a} of the seats are taken with it', fr: '{a} des places sont prises avec elle' } }],
+    f: [
+      { k: 'wait', re: /(est |arrive |goes |is )?(sur |en |dans |on )?((la |the )?liste d attente|(the )?waiting list)/, label: { en: 'on the waiting list', fr: 'en liste d’attente' }, does: true, to: ['status', ['wait']], when: { en: 'Somebody is put on the waiting list', fr: 'Une personne est mise en liste d’attente' } },
+      { k: 'cancel', re: /(est |soit |is |be )?(annul\w+|cancel\w*)/, label: { en: 'cancelled', fr: 'annulée' }, does: true, to: ['status', ['cancelled']], when: { en: 'A registration is cancelled', fr: 'Une inscription est annulée' } },
+    ],
+    n: ['status'],
+  },
+  enrolment: {
+    app: 'courses', one: { en: 'an enrolment', fr: 'une inscription' }, re: /inscriptions?|formations?|enrolments?|trainings?/, due: 'due_date', open: ['status', ['invited', 'doing', 'failed']], ends: ['expires', 'status', ['invited', 'doing', 'failed']],
+    m: [
+      { k: 'left', unit: 'day', re: /(il )?reste|expire\w*|n est plus valable|(is )?no longer valid|valable|left/, label: { en: 'Days it still holds', fr: 'Jours de validité restants' }, daily: true, down: true, say: { en: 'it holds for {a} more', fr: 'elle est encore valable {a}' } },
+      LATE_M,
+      { k: 'score', unit: '%', re: /notes?|scores?|resultats?|results?/, label: { en: 'Score', fr: 'Note' }, from: (v) => num(v.score), say: { en: 'the score is {a}', fr: 'la note est {de}' } },
+    ],
+    f: [
+      LATE_F,
+      { k: 'pass', re: /(est |is )?(reussi\w*|pass(es|ed)?)\b/, label: { en: 'passed', fr: 'réussie' }, does: true, to: ['status', ['passed']], when: { en: 'A course is passed', fr: 'Un cours est réussi' } },
+      { k: 'fail', re: /(est |is )?(ratee?s?|echou\w+|a repasser|fail(s|ed)?|to take again)\b/, label: { en: 'to take again', fr: 'à repasser' }, does: true, to: ['status', ['failed']], when: { en: 'A quiz is failed', fr: 'Un quiz est raté' } },
+    ],
+    n: ['status'],
+  },
+  course: {
+    app: 'courses', one: { en: 'a course', fr: 'un cours' }, re: /cours|courses?/,
+    m: [],
+    f: [PUBLISH('Un cours est publié', 'A course is published', 'live'), { k: 'retire', re: /(est |soit |is |be )?(retiree?|retired?)/, label: { en: 'retired', fr: 'retiré' }, does: true, to: ['status', ['retired']], when: { en: 'A course is retired', fr: 'Un cours est retiré' } }],
+    n: ['status', 'audience'],
+  },
 })
 export const isWork = (object) => Object.hasOwn(WORK, object)
 
 const FLAGS = {
   noaddress: (v) => blank(v.address), nostaff: (v) => blank(v.staff), notracking: (v) => blank(v.tracking), nophoto: (v) => blank(v.photo), noenergy: (v) => blank(v.energy), nofix: (v) => blank(v.fix), failed: (v) => v.verdict === 'failed', noproof: (v) => blank(v.evidence),
-  nobug: (v) => blank(v.bugs), empty: (v) => blank(v.body), nohtml: (v) => blank(v.html), nosummary: (v) => blank(v.summary), nolicence: (v) => blank(v.licence), noproject: (v) => blank(v.project),
+  nobug: (v) => blank(v.bugs), empty: (v) => blank(v.body), nohtml: (v) => blank(v.html), nosummary: (v) => blank(v.summary), nolicence: (v) => blank(v.licence), noproject: (v) => blank(v.project), nocv: (v) => blank(v.cv), nogoal: (v) => blank(v.goal),
   norights: (v, get) => (Array.isArray(v.assets) ? v.assets : [v.assets]).some((id) => { const a = blank(id) ? null : get('creative_asset', id); return isPlain(a) && a.deleted === null && a.values.rights === 'to_check' }),
 }
 /** The most people of the team already off on one of the days of this time off, beside its own. `others`: the values of the rows of the table. */
@@ -192,6 +289,12 @@ function awayWith (v, others) {
   const off = others.filter((o) => o.status === 'ok' && !blank(o.date) && o.staff !== v.staff && o.date <= (v.until || v.date) && (o.until || o.date) >= v.date)
   // the count only grows on the first day of somebody's: those days are enough
   return Math.max(0, ...[v.date, ...off.map((o) => o.date).filter((d) => d > v.date)].map((d) => new Set(off.filter((o) => o.date <= d && (o.until || o.date) >= d).map((o) => o.staff)).size))
+}
+/** How full an event is with this registration, in %. `others`: the values of the rows of the table; its own is known by its code. */
+function filledWith (v, event, others) {
+  if (!isPlain(event) || !(event.values.seats > 0)) return undefined
+  const seated = (a) => ['unpaid', 'ok', 'in'].includes(a.status)
+  return (others.filter((a) => a.event === v.event && a.code !== v.code && seated(a)).length + (seated(v) ? 1 : 0)) / event.values.seats * 100
 }
 /** The flat row of a record. `get(object, id)` reads another one, `all(object)` the values of every row of a table. */
 export function workRow (object, v, get, all = () => []) {
@@ -202,6 +305,7 @@ export function workRow (object, v, get, all = () => []) {
     ...Object.fromEntries(S.m.filter((y) => y.from !== undefined).map((y) => [y.k, y.from(v)])),
     ...(object === 'property' ? { price: num(v.price) } : S.m.some((y) => y.k === 'amount') ? { amount: num(v[S.m.find((y) => y.k === 'amount').of ?? 'value']) } : {}),
     ...(object === 'time_off' && !blank(v.date) ? { length: Math.round((Date.parse(v.until || v.date) - Date.parse(v.date)) / DAY) + 1, away: v.status === 'no' ? 0 : awayWith(v, all(object)) } : {}),
+    ...(object === 'attendee' && !blank(v.event) ? { filled: filledWith(v, get('event', v.event), all(object)) } : {}),
   }
 }
 /** The gestures of a write: the choices it has just reached. `was` is null for a new record. */
@@ -211,7 +315,7 @@ export function workTimes (object, rec) {
   const S = WORK[object]
   const v = rec.values
   const open = S.open === undefined || S.open[1].includes(v[S.open[0]])
-  const at = { late: open && !blank(v[S.due]) ? Date.parse(v[S.due]) : NaN, age: open ? Date.parse(rec.created.at) : NaN, stale: Date.parse(rec.modified.at), left: object === 'property' && !['sold', 'mandate-draft'].includes(v.status) && !blank(v.mandate_until) ? Date.parse(v.mandate_until) + DAY : NaN }
+  const at = { late: open && !blank(v[S.due]) ? Date.parse(v[S.due]) : NaN, age: open ? Date.parse(rec.created.at) : NaN, stale: Date.parse(rec.modified.at), left: S.ends !== undefined ? (blank(v[S.ends[0]]) || S.ends[2].includes(v[S.ends[1]]) ? NaN : Date.parse(v[S.ends[0]]) + DAY) : object === 'property' && !['sold', 'mandate-draft'].includes(v.status) && !blank(v.mandate_until) ? Date.parse(v.mandate_until) + DAY : NaN }
   return Object.fromEntries(S.m.filter((y) => Number.isFinite(at[y.k])).map((y) => [y.k, at[y.k]]))
 }
 /** Those moments as numbers of days, today. A date that is over leaves nothing « left ». */

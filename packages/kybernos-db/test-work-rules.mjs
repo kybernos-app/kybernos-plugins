@@ -1,4 +1,4 @@
-// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Shop, Projects, Time, Leave and Payroll on real SQLite: what a sentence becomes, and each effect on real records.
+// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Shop, Projects, Time, Leave, Payroll and the modules of the office on real SQLite: what a sentence becomes, and each effect on real records.
 //
 //   node packages/kybernos-db/test-work-rules.mjs
 
@@ -25,7 +25,7 @@ const root = mkdtempSync(join(tmpdir(), 'kb-work-rules-'))
 test.after(() => rmSync(root, { recursive: true, force: true }))
 const NORA = { name: 'Nora' }
 const DAY = 86400000
-const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms', 'shop', 'project-work', 'time', 'leave', 'payroll']
+const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms', 'shop', 'project-work', 'time', 'leave', 'payroll', 'contracts', 'recruiting', 'discussions', 'calls', 'resources', 'fleet', 'events', 'courses']
 /** Every module whose tables these apps have rules on: the projects and their tasks are modules of their own. */
 const MODULES = [...APPS, 'projects', 'project-tasks']
 let n = 0

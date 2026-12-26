@@ -4,6 +4,7 @@
 // list is never in a page, and a `personal` one cannot be put in it.
 //   whole     the table goes online in one go (the services, the team), not record by record
 //   also      a second value the record must hold; `with`: a field another module adds, without which the table has no page
+//   live      the status that puts a record online, « live » when nothing is said; `stays`: the ones that leave its page there
 //   needs     what the visitor does needs a computer that answers: these pages are not in the folder of files sent to a host
 
 export const WEB = Object.freeze({
@@ -12,6 +13,7 @@ export const WEB = Object.freeze({
   form: { app: 'forms', route: 'f', fields: ['title', 'kind', 'intro', 'thanks'], needs: true },
   service: { app: 'appointments', route: 'rdv', fields: ['title', 'description', 'duration', 'price', 'place', 'staff'], may: ['description', 'duration', 'price', 'place', 'staff'], whole: ['status', 'live'], needs: true },
   product: { app: 'shop', route: 'boutique', fields: ['title', 'description', 'category', 'price', 'photo', 'currency', 'variants', 'promos'], may: ['description', 'category', 'photo'], whole: ['online', true], also: ['status', 'live'], with: 'online' },
+  event: { app: 'events', route: 'evenements', live: 'open', stays: ['closed'], fields: ['title', 'date', 'time', 'place', 'about', 'pay', 'price', 'cover'], may: ['place', 'about', 'cover'], needs: true },
   staff: { app: 'people', route: 'equipe', fields: ['title', 'role', 'bio', 'photo'], may: ['role', 'bio', 'photo'], whole: ['status', 'active'] },
 })
 export const COLORS = Object.freeze({ blue: '#2f5bd7', green: '#217a4b', plum: '#8a3f73', brick: '#a6482f', ink: '#24272e' })
@@ -48,8 +50,8 @@ export function markdown (text) {
 }
 
 const WORDS = {
-  fr: { book: 'Réserver', team: 'L’équipe', blog: 'Blog', read: 'Lire l’article', all: 'Tous les articles', with: 'Avec', any: 'Peu importe', day: 'Jour', pick: 'Choisis une prestation', free: 'Moments libres', none: 'Aucun moment libre ce jour-là.', name: 'Ton nom', email: 'Ton e-mail', phone: 'Ton téléphone', ask: 'Demander ce rendez-vous', send: 'Envoyer', thanks: 'Merci, c’est bien reçu.', booked: 'Ta demande est envoyée.', wrong: 'Cela n’a pas marché. Vérifie et recommence.', gone: 'Page introuvable', back: 'Retour à l’accueil', min: 'min', shop: 'Sur place', home: 'À domicile', online: 'En visio', phoneP: 'Par téléphone', closed: 'Ce formulaire est fermé.', must: 'obligatoire', soon: 'Il n’y a encore rien ici.', store: 'La boutique', goods: 'Tous les produits', out: 'Épuisé', few: 'Plus que', choose: 'Choix', count: 'Quantité', add: 'Ajouter au panier', cart: 'Panier', yours: 'Ton panier', empty: 'Il est vide.', how: 'Comment le recevoir', address: 'Adresse de livraison', word: 'Un mot pour nous', order: 'Commander', total: 'Total', fee: 'Livraison', nopay: 'Rien n’est payé sur cette page.', asking: 'Prix sur demande', until: 'jusqu’au' },
-  en: { book: 'Book', team: 'The team', blog: 'Blog', read: 'Read the article', all: 'All the articles', with: 'With', any: 'Anyone', day: 'Day', pick: 'Choose a service', free: 'Free times', none: 'No free time on that day.', name: 'Your name', email: 'Your email', phone: 'Your phone', ask: 'Ask for this appointment', send: 'Send', thanks: 'Thank you, we have it.', booked: 'Your request is sent.', wrong: 'That did not work. Check it and try again.', gone: 'Page not found', back: 'Back to the start', min: 'min', shop: 'At our place', home: 'At your place', online: 'Video call', phoneP: 'By phone', closed: 'This form is closed.', must: 'required', soon: 'Nothing here yet.', store: 'The shop', goods: 'All the products', out: 'Sold out', few: 'Only', choose: 'Option', count: 'Quantity', add: 'Add to the cart', cart: 'Cart', yours: 'Your cart', empty: 'It is empty.', how: 'How to receive it', address: 'Delivery address', word: 'A word for us', order: 'Order', total: 'Total', fee: 'Delivery', nopay: 'Nothing is paid on this page.', asking: 'Price on request', until: 'until' },
+  fr: { book: 'Réserver', team: 'L’équipe', blog: 'Blog', read: 'Lire l’article', all: 'Tous les articles', with: 'Avec', any: 'Peu importe', day: 'Jour', pick: 'Choisis une prestation', free: 'Moments libres', none: 'Aucun moment libre ce jour-là.', name: 'Ton nom', email: 'Ton e-mail', phone: 'Ton téléphone', ask: 'Demander ce rendez-vous', send: 'Envoyer', thanks: 'Merci, c’est bien reçu.', booked: 'Ta demande est envoyée.', wrong: 'Cela n’a pas marché. Vérifie et recommence.', gone: 'Page introuvable', back: 'Retour à l’accueil', min: 'min', shop: 'Sur place', home: 'À domicile', online: 'En visio', phoneP: 'Par téléphone', closed: 'Ce formulaire est fermé.', must: 'obligatoire', soon: 'Il n’y a encore rien ici.', store: 'La boutique', goods: 'Tous les produits', out: 'Épuisé', few: 'Plus que', choose: 'Choix', count: 'Quantité', add: 'Ajouter au panier', cart: 'Panier', yours: 'Ton panier', empty: 'Il est vide.', how: 'Comment le recevoir', address: 'Adresse de livraison', word: 'Un mot pour nous', order: 'Commander', total: 'Total', fee: 'Livraison', nopay: 'Rien n’est payé sur cette page.', asking: 'Prix sur demande', until: 'jusqu’au', events: 'Évènements', join: 'S’inscrire', joinWait: 'M’inscrire sur la liste d’attente', free0: 'Gratuit', atDoor: 'à payer sur place', before: 'à payer avant le jour', left: 'places libres', one: 'place libre', full: 'Complet', over: 'Les inscriptions sont fermées.' },
+  en: { book: 'Book', team: 'The team', blog: 'Blog', read: 'Read the article', all: 'All the articles', with: 'With', any: 'Anyone', day: 'Day', pick: 'Choose a service', free: 'Free times', none: 'No free time on that day.', name: 'Your name', email: 'Your email', phone: 'Your phone', ask: 'Ask for this appointment', send: 'Send', thanks: 'Thank you, we have it.', booked: 'Your request is sent.', wrong: 'That did not work. Check it and try again.', gone: 'Page not found', back: 'Back to the start', min: 'min', shop: 'At our place', home: 'At your place', online: 'Video call', phoneP: 'By phone', closed: 'This form is closed.', must: 'required', soon: 'Nothing here yet.', store: 'The shop', goods: 'All the products', out: 'Sold out', few: 'Only', choose: 'Option', count: 'Quantity', add: 'Add to the cart', cart: 'Cart', yours: 'Your cart', empty: 'It is empty.', how: 'How to receive it', address: 'Delivery address', word: 'A word for us', order: 'Order', total: 'Total', fee: 'Delivery', nopay: 'Nothing is paid on this page.', asking: 'Price on request', until: 'until', events: 'Events', join: 'Register', joinWait: 'Join the waiting list', free0: 'Free', atDoor: 'to pay at the door', before: 'to pay before the day', left: 'seats left', one: 'seat left', full: 'Full', over: 'The registration is closed.' },
 }
 
 export const SITE_CSS = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;font:400 17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d1f24;background:#fff;--ink2:#5c6068;--line:#e4e5e2;--soft:#f5f5f2;--r:14px}
@@ -69,9 +71,9 @@ const dayOf = (d, lang) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? new Date(d +
 
 /**
  * The pages of a site. `site` is `{ name, line, color, lang, fields }`, `shown` the published copies (`{ id, object, slug, at, values }`), `picture(object, id, field, value)` the address of a
- * picture or ''. `shop` is `{ price(values, variant), left(id, variant) }`, for the products; `still` draws a site nothing answers for: products and prices, without a cart. Answers `{ paths, page(path) }`; `page` is null for an address that does not exist.
+ * picture or ''. `door` is `{ left(id), open(id) }`, for the events: the seats left (null when nobody counts them) and whether somebody can register. `shop` is `{ price(values, variant), left(id, variant) }`, for the products; `still` draws a site nothing answers for: products and prices, without a cart. Answers `{ paths, page(path) }`; `page` is null for an address that does not exist.
  */
-export function siteOf ({ site, shown, picture = () => '', shop = {}, still = false }) {
+export function siteOf ({ site, shown, picture = () => '', shop = {}, door = { left: () => null, open: () => true }, still = false }) {
   const lang = site.lang === 'en' ? 'en' : 'fr'
   const w = WORDS[lang]
   const hidden = (object, k) => WEB[object].may?.includes(k) === true && site.fields?.[object]?.includes(k) === true
@@ -80,6 +82,7 @@ export function siteOf ({ site, shown, picture = () => '', shop = {}, still = fa
   const services = of('service')
   const staff = of('staff')
   const forms = of('form')
+  const events = of('event').sort((a, b) => String(a.values.date ?? '').localeCompare(String(b.values.date ?? '')))
   const goods = of('product').sort((a, b) => String(a.values.category ?? '\uffff').localeCompare(String(b.values.category ?? '\uffff'), lang) || String(a.values.title).localeCompare(String(b.values.title), lang))
   const pages = of('site_page').sort((a, b) => (a.values.order ?? 1e9) - (b.values.order ?? 1e9) || String(a.values.title).localeCompare(String(b.values.title)))
   const img = (x, k) => { const u = picture(x.object, x.id, k, x.values[k]); return u === '' ? '' : `<img src="${esc(u)}" alt="">` }
@@ -114,18 +117,28 @@ export function siteOf ({ site, shown, picture = () => '', shop = {}, still = fa
     const type = { email: 'email', phone: 'tel', number: 'number', date: 'date' }[q.kind] ?? 'text'
     return `<label><span>${label}</span>${q.kind === 'long' ? `<textarea name="${n}" maxlength="5000"${req}></textarea>` : `<input type="${type}" name="${n}" maxlength="300"${req}>`}</label>`
   }
-  const asked = (x) => `<form data-kyb-form="${esc(x.id)}">${x.questions.map(field).join('')}<button class="btn">${w.send}</button><p class="said" role="status"></p></form>`
+  const asked = (x, send = w.send) => `<form data-kyb-form="${esc(x.id)}">${x.questions.map(field).join('')}<button class="btn">${send}</button><p class="said" role="status"></p></form>`
+
+  const whenAt = (x) => [dayOf(x.values.date, lang), x.values.time, x.values.place].filter(Boolean).join(', ')
+  const eventCards = (l) => `<div class="cards">${l.map((x) => `<a class="card" href="/evenements/${x.slug}">${img(x, 'cover')}<h3>${esc(x.values.title)}</h3><p>${esc(whenAt(x))}</p></a>`).join('')}</div>`
+  const eventPage = (x) => {
+    const [left, open] = [door.left(x.id), door.open(x.id)]
+    const price = x.values.pay === 'free' || typeof x.values.price !== 'number' ? w.free0 : eur(x.values.price, lang) + ', ' + (x.values.pay === 'door' ? w.atDoor : w.before)
+    const seats = !open || left === null ? '' : left > 0 ? left + ' ' + (left === 1 ? w.one : w.left) : w.full
+    return `<div class="read"><h1>${esc(x.values.title)}</h1><p class="lead">${esc(whenAt(x))}</p>${img(x, 'cover')}${markdown(x.values.about)}<p class="price">${esc([price, seats].filter(Boolean).join(', '))}</p>${open ? asked(x, left !== null && left < 1 ? w.joinWait : w.join) : `<p class="said">${w.over}</p>`}</div>`
+  }
 
   /** A block a page asks for by name; '' when its module has nothing online. */
   const block = (type, more) => {
     if (type === 'rendez-vous') return services.length > 0 ? `<section class="sec" id="rdv"><h2>${w.book}</h2>${booking()}</section>` : ''
     if (type === 'equipe') return staff.length > 0 ? `<section class="sec"><h2>${w.team}</h2>${team()}</section>` : ''
     if (type === 'boutique') return goods.length > 0 ? `<section class="sec"><h2>${w.store}</h2>${shelf(goods.slice(0, 6))}<p><a href="/boutique">${w.goods}</a></p></section>` : ''
+    if (type === 'evenements') return events.length > 0 ? `<section class="sec"><h2>${w.events}</h2>${eventCards(events.slice(0, 3))}</section>` : ''
     if (type === 'blog') return posts.length > 0 ? `<section class="sec"><h2>${w.blog}</h2>${blogCards(posts.slice(0, 3))}<p><a href="/blog">${w.all}</a></p></section>` : ''
     if (type === 'formulaire') { const f = forms.find((x) => x.slug === more) ?? (more ? undefined : forms[0]); return f ? `<section class="sec"><h2>${esc(f.values.title)}</h2><p class="lead">${esc(f.values.intro)}</p>${asked(f)}</section>` : '' }
     return ''
   }
-  const menu = () => `<nav class="menu">${[services.length > 0 && ['/rdv', w.book], staff.length > 0 && ['/equipe', w.team], goods.length > 0 && ['/boutique', w.store], posts.length > 0 && ['/blog', w.blog], ...pages.filter((p) => p.values.menu === true && p.slug !== '/').map((p) => [p.slug, p.values.title])].filter(Boolean).map(([a, t]) => `<a href="${esc(a)}">${esc(t)}</a>`).join('')}</nav>`
+  const menu = () => `<nav class="menu">${[services.length > 0 && ['/rdv', w.book], staff.length > 0 && ['/equipe', w.team], goods.length > 0 && ['/boutique', w.store], events.length > 0 && ['/evenements', w.events], posts.length > 0 && ['/blog', w.blog], ...pages.filter((p) => p.values.menu === true && p.slug !== '/').map((p) => [p.slug, p.values.title])].filter(Boolean).map(([a, t]) => `<a href="${esc(a)}">${esc(t)}</a>`).join('')}</nav>`
   const foot = () => `<footer class="foot">${esc([site.name, site.line].filter(Boolean).join(', '))}</footer>`
   const frame = (body) => `<header class="top"><a href="/">${esc(site.name)}</a><kybernos-menu></kybernos-menu></header>\n<main>${body}</main>\n<kybernos-pied></kybernos-pied>`
   /** The blocks filled in. `hint`, in the editor, says what an empty block waits for. */
@@ -144,6 +157,8 @@ ${js ? `<script>{${String(js).replace(/<\/script/gi, '<\\/script')}\n}</script>`
   const post = (x) => ({ title: x.values.title, description: x.values.summary, body: frame(`<article class="read"><h1>${esc(x.values.title)}</h1><p class="meta">${esc([x.values.author, dayOf(x.values.date, lang)].filter(Boolean).join(', '))}</p>${x.values.summary ? `<p class="lead">${esc(x.values.summary)}</p>` : ''}${img(x, 'cover')}${markdown(x.values.body)}</article>`) })
   const form = (x) => ({ title: x.values.title, description: x.values.intro, body: frame(`<div class="read"><h1>${esc(x.values.title)}</h1><p class="lead">${esc(x.values.intro)}</p>${asked(x)}</div>`) })
 
+  const event = (x) => ({ title: x.values.title, description: x.values.about, body: frame(eventPage(x)) })
+
   const map = new Map()
   for (const p of pages) map.set(p.slug, () => own(p.values))
   if (posts.length > 0) map.set('/blog', () => ({ title: w.blog, body: frame(`<div class="sec"><h1>${w.blog}</h1>${blogCards(posts)}</div>`) }))
@@ -157,11 +172,13 @@ ${js ? `<script>{${String(js).replace(/<\/script/gi, '<\\/script')}\n}</script>`
       for (const x of goods) map.set('/boutique/' + x.slug, () => ({ title: x.values.title, description: x.values.description, body: frame(good(x)) }))
     }
   }
+  if (events.length > 0) map.set('/evenements', () => ({ title: w.events, body: frame(`<div class="sec"><h1>${w.events}</h1>${eventCards(events)}</div>`) }))
+  for (const x of events) map.set('/evenements/' + x.slug, () => event(x))
   for (const x of forms) map.set('/f/' + x.slug, () => form(x))
   // a site without a home page starts on what it has
   if (!map.has('/') && map.size > 0) {
     const l = [...map.keys()].filter((p) => !p.startsWith('/boutique/'))
-    map.set('/', l.length === 1 ? map.get(l[0]) : () => ({ title: site.name, body: frame(`<div class="sec hero"><h1>${esc(site.name)}</h1><p class="lead">${esc(site.line)}</p></div><kybernos-bloc type="rendez-vous"></kybernos-bloc><kybernos-bloc type="boutique"></kybernos-bloc><kybernos-bloc type="blog"></kybernos-bloc><kybernos-bloc type="equipe"></kybernos-bloc>`) }))
+    map.set('/', l.length === 1 ? map.get(l[0]) : () => ({ title: site.name, body: frame(`<div class="sec hero"><h1>${esc(site.name)}</h1><p class="lead">${esc(site.line)}</p></div><kybernos-bloc type="rendez-vous"></kybernos-bloc><kybernos-bloc type="boutique"></kybernos-bloc><kybernos-bloc type="evenements"></kybernos-bloc><kybernos-bloc type="blog"></kybernos-bloc><kybernos-bloc type="equipe"></kybernos-bloc>`) }))
   }
   return {
     paths: [...map.keys()],
@@ -169,7 +186,7 @@ ${js ? `<script>{${String(js).replace(/<\/script/gi, '<\\/script')}\n}</script>`
     /** A record as it would be, online or not: what the editor and the previews show. */
     draft (object, values, { more = '', hint, questions } = {}) {
       const x = { id: 'draft', object, values: { ...values }, slug: '', questions: questions ?? [] }
-      return draw(object === 'site_page' ? own(values) : object === 'blog_post' ? post(x) : form(x), more, hint)
+      return draw(object === 'site_page' ? own(values) : object === 'blog_post' ? post(x) : object === 'event' ? event(x) : form(x), more, hint)
     },
     lost: () => draw({ title: w.gone, body: frame(`<div class="read"><h1>${w.gone}</h1><p><a href="/">${w.back}</a></p></div>`) }),
   }

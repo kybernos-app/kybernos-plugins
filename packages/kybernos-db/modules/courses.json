@@ -1,0 +1,452 @@
+{
+  "id": "courses",
+  "version": "1.0.0",
+  "name": {
+    "en": "Courses",
+    "fr": "Cours"
+  },
+  "description": {
+    "en": "Lessons and a quiz, for the team or for customers: who has to follow what, how far they are, and until when it holds.",
+    "fr": "Des leçons et un quiz, pour l’équipe ou les clients : qui doit suivre quoi, où il en est, et jusqu’à quand c’est valable."
+  },
+  "requires": [
+    "core",
+    "people"
+  ],
+  "objects": [
+    {
+      "key": "course",
+      "label": {
+        "en": "Courses",
+        "fr": "Cours"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Course",
+            "fr": "Cours"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "review",
+              "label": {
+                "en": "To read again",
+                "fr": "À relire"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "live",
+              "label": {
+                "en": "Published",
+                "fr": "Publié"
+              },
+              "color": "green"
+            },
+            {
+              "key": "retired",
+              "label": {
+                "en": "Retired",
+                "fr": "Retiré"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "audience",
+          "type": "choice",
+          "options": [
+            {
+              "key": "team",
+              "label": {
+                "en": "The team",
+                "fr": "L’équipe"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "clients",
+              "label": {
+                "en": "Customers",
+                "fr": "Les clients"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "both",
+              "label": {
+                "en": "Both",
+                "fr": "Les deux"
+              },
+              "color": "purple"
+            }
+          ],
+          "label": {
+            "en": "For",
+            "fr": "Pour qui"
+          }
+        },
+        {
+          "key": "must",
+          "type": "checkbox",
+          "label": {
+            "en": "Everybody must follow it",
+            "fr": "Obligatoire"
+          }
+        },
+        {
+          "key": "pass",
+          "type": "number",
+          "label": {
+            "en": "Score to pass (%)",
+            "fr": "Note pour réussir (%)"
+          }
+        },
+        {
+          "key": "valid",
+          "type": "number",
+          "label": {
+            "en": "Holds for (months)",
+            "fr": "Valable (mois)"
+          }
+        },
+        {
+          "key": "about",
+          "type": "longtext",
+          "label": {
+            "en": "About",
+            "fr": "Présentation"
+          }
+        },
+        {
+          "key": "cover",
+          "type": "attachment",
+          "label": {
+            "en": "Picture",
+            "fr": "Image"
+          }
+        }
+      ]
+    },
+    {
+      "key": "lesson",
+      "label": {
+        "en": "Lessons",
+        "fr": "Leçons"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Lesson",
+            "fr": "Leçon"
+          }
+        },
+        {
+          "key": "course",
+          "type": "relation",
+          "to": "course",
+          "inverse": {
+            "en": "Lessons",
+            "fr": "Leçons"
+          },
+          "label": {
+            "en": "Course",
+            "fr": "Cours"
+          }
+        },
+        {
+          "key": "order",
+          "type": "number",
+          "label": {
+            "en": "Order",
+            "fr": "Ordre"
+          }
+        },
+        {
+          "key": "minutes",
+          "type": "number",
+          "label": {
+            "en": "Minutes",
+            "fr": "Minutes"
+          }
+        },
+        {
+          "key": "body",
+          "type": "longtext",
+          "label": {
+            "en": "Text",
+            "fr": "Texte"
+          }
+        },
+        {
+          "key": "media",
+          "type": "attachment",
+          "label": {
+            "en": "Video, picture or file",
+            "fr": "Vidéo, image ou fichier"
+          }
+        }
+      ]
+    },
+    {
+      "key": "quiz_question",
+      "label": {
+        "en": "Questions",
+        "fr": "Questions"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Question",
+            "fr": "Question"
+          }
+        },
+        {
+          "key": "course",
+          "type": "relation",
+          "to": "course",
+          "inverse": {
+            "en": "Questions",
+            "fr": "Questions"
+          },
+          "label": {
+            "en": "Course",
+            "fr": "Cours"
+          }
+        },
+        {
+          "key": "order",
+          "type": "number",
+          "label": {
+            "en": "Order",
+            "fr": "Ordre"
+          }
+        },
+        {
+          "key": "choices",
+          "type": "longtext",
+          "required": true,
+          "label": {
+            "en": "Answers, one per line",
+            "fr": "Réponses, une par ligne"
+          }
+        },
+        {
+          "key": "answer",
+          "type": "text",
+          "label": {
+            "en": "The right one",
+            "fr": "La bonne"
+          }
+        },
+        {
+          "key": "why",
+          "type": "text",
+          "label": {
+            "en": "Why",
+            "fr": "Pourquoi"
+          }
+        }
+      ]
+    },
+    {
+      "key": "enrolment",
+      "label": {
+        "en": "Enrolments",
+        "fr": "Inscriptions"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Person",
+            "fr": "Personne"
+          }
+        },
+        {
+          "key": "course",
+          "type": "relation",
+          "to": "course",
+          "inverse": {
+            "en": "Enrolments",
+            "fr": "Inscriptions"
+          },
+          "label": {
+            "en": "Course",
+            "fr": "Cours"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "inverse": {
+            "en": "Courses",
+            "fr": "Cours"
+          },
+          "label": {
+            "en": "Employee",
+            "fr": "Employé"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "to": "contact",
+          "inverse": {
+            "en": "Courses",
+            "fr": "Cours"
+          },
+          "label": {
+            "en": "Contact",
+            "fr": "Contact"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "invited",
+              "label": {
+                "en": "Invited",
+                "fr": "Invité"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "doing",
+              "label": {
+                "en": "Under way",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "passed",
+              "label": {
+                "en": "Passed",
+                "fr": "Réussi"
+              },
+              "color": "green"
+            },
+            {
+              "key": "failed",
+              "label": {
+                "en": "To take again",
+                "fr": "À repasser"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "progress",
+          "type": "number",
+          "label": {
+            "en": "Progress (%)",
+            "fr": "Avancement (%)"
+          }
+        },
+        {
+          "key": "done",
+          "type": "longtext",
+          "label": {
+            "en": "Lessons read",
+            "fr": "Leçons lues"
+          }
+        },
+        {
+          "key": "due_date",
+          "type": "date",
+          "label": {
+            "en": "Finish by",
+            "fr": "À finir avant"
+          }
+        },
+        {
+          "key": "score",
+          "type": "number",
+          "label": {
+            "en": "Score (%)",
+            "fr": "Note (%)"
+          }
+        },
+        {
+          "key": "passed_on",
+          "type": "date",
+          "label": {
+            "en": "Passed on",
+            "fr": "Réussi le"
+          }
+        },
+        {
+          "key": "expires",
+          "type": "date",
+          "label": {
+            "en": "Holds until",
+            "fr": "Valable jusqu’au"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "enrolment",
+      "id": "courses-1-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    },
+    {
+      "object": "course",
+      "id": "courses-2-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    }
+  ]
+}

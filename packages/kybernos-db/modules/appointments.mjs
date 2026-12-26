@@ -168,4 +168,4 @@ export function freeSlots (db, { service: serviceId, staff, from, days = 7, step
   return { ok: true, service: service.id, duration: length, days: out }
 }
 /** The moment it is on this computer, the way `freeSlots` reads it. */
-export const nowHere = (d = new Date()) => ({ date: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), minutes: d.getHours() * 60 + d.getMinutes() })
+export { nowHere } from './row-kit.mjs'

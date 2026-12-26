@@ -29,6 +29,7 @@ import { rollbackModule, setModuleState } from './modules/engine.mjs'
 import { installShipped, planShipped } from './modules/shipped.mjs'
 import { businessOf } from './agent/module-tools.mjs'
 import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts } from './modules/stock.mjs'
+import { hasTalk } from './modules/record-chat.mjs'
 import { ACTS as TEAM_ACTS, act as teamAct, isAct as isTeamAct } from './modules/team-acts.mjs'
 import { changeRow, createRow, freeSlots, nowHere, removeRow, restoreRow } from './modules/appointments.mjs'
 
@@ -336,7 +337,7 @@ export function makeApi ({ service, ports = {} }) {
       if (db.published === true) return fail('published', PUBLISHED_MESSAGE)
       if (!['create', 'update', 'delete', 'restore'].includes(a.op)) return fail('invalid', 'op is create, update, delete or restore')
       const values = plain(a.values) ? a.values : {}
-      if (obj.key === TICKET && CHAT_FIELD in values) return fail('forbidden', 'the chat of a ticket is chosen by the host')
+      if ((obj.key === TICKET || hasTalk(obj.key)) && CHAT_FIELD in values) return fail('forbidden', 'the chat of a record is chosen by the host')
       const make = () => {
         switch (a.op) {
           case 'create': return createRow(db, obj.key, values, by, sign)

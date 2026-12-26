@@ -1,0 +1,340 @@
+{
+  "id": "recruiting",
+  "version": "1.0.0",
+  "name": {
+    "en": "Recruiting",
+    "fr": "Recrutement"
+  },
+  "description": {
+    "en": "Jobs and applications: what each person says, criterion by criterion, and a person who decides.",
+    "fr": "Des postes et des candidatures : ce que chacun dit, critère par critère, et une personne qui décide."
+  },
+  "requires": [
+    "core",
+    "people"
+  ],
+  "objects": [
+    {
+      "key": "job",
+      "label": {
+        "en": "Jobs",
+        "fr": "Postes"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Job",
+            "fr": "Poste"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "open",
+              "label": {
+                "en": "Open",
+                "fr": "Ouvert"
+              },
+              "color": "green"
+            },
+            {
+              "key": "filled",
+              "label": {
+                "en": "Filled",
+                "fr": "Pourvu"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "closed",
+              "label": {
+                "en": "Closed",
+                "fr": "Fermé"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "place",
+          "type": "text",
+          "label": {
+            "en": "Place",
+            "fr": "Lieu"
+          }
+        },
+        {
+          "key": "terms",
+          "type": "text",
+          "label": {
+            "en": "Contract",
+            "fr": "Contrat"
+          }
+        },
+        {
+          "key": "pay",
+          "type": "text",
+          "label": {
+            "en": "Pay announced",
+            "fr": "Salaire annoncé"
+          }
+        },
+        {
+          "key": "owner",
+          "type": "relation",
+          "to": "staff",
+          "inverse": {
+            "en": "Jobs",
+            "fr": "Postes"
+          },
+          "label": {
+            "en": "In charge",
+            "fr": "Responsable"
+          }
+        },
+        {
+          "key": "ad",
+          "type": "longtext",
+          "label": {
+            "en": "Advert",
+            "fr": "Annonce"
+          }
+        },
+        {
+          "key": "criteria",
+          "type": "longtext",
+          "label": {
+            "en": "What to judge, one per line",
+            "fr": "Ce qu’il faut évaluer, un par ligne"
+          }
+        }
+      ]
+    },
+    {
+      "key": "candidate",
+      "label": {
+        "en": "Applications",
+        "fr": "Candidatures"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "job",
+          "type": "relation",
+          "to": "job",
+          "inverse": {
+            "en": "Applications",
+            "fr": "Candidatures"
+          },
+          "label": {
+            "en": "Job",
+            "fr": "Poste"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "new",
+              "label": {
+                "en": "Received",
+                "fr": "Reçue"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "invited",
+              "label": {
+                "en": "Invited to an interview",
+                "fr": "Invité à l’entretien"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "interviewed",
+              "label": {
+                "en": "Interview done",
+                "fr": "Entretien fait"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "met",
+              "label": {
+                "en": "Met",
+                "fr": "Rencontre"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "hired",
+              "label": {
+                "en": "Hired",
+                "fr": "Embauché"
+              },
+              "color": "green"
+            },
+            {
+              "key": "no",
+              "label": {
+                "en": "Not kept",
+                "fr": "Pas retenu"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Step",
+            "fr": "Étape"
+          }
+        },
+        {
+          "key": "email",
+          "type": "email",
+          "protection": "personal",
+          "label": {
+            "en": "E-mail",
+            "fr": "E-mail"
+          }
+        },
+        {
+          "key": "phone",
+          "type": "phone",
+          "protection": "personal",
+          "label": {
+            "en": "Phone",
+            "fr": "Téléphone"
+          }
+        },
+        {
+          "key": "source",
+          "type": "text",
+          "label": {
+            "en": "Comes from",
+            "fr": "Vient de"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Received on",
+            "fr": "Reçue le"
+          }
+        },
+        {
+          "key": "cv",
+          "type": "attachment",
+          "protection": "personal",
+          "label": {
+            "en": "CV",
+            "fr": "CV"
+          }
+        },
+        {
+          "key": "summary",
+          "type": "longtext",
+          "label": {
+            "en": "Summary",
+            "fr": "Résumé"
+          }
+        },
+        {
+          "key": "review",
+          "type": "longtext",
+          "label": {
+            "en": "Criterion by criterion",
+            "fr": "Critère par critère"
+          }
+        },
+        {
+          "key": "ask",
+          "type": "longtext",
+          "label": {
+            "en": "To clear up",
+            "fr": "À éclaircir"
+          }
+        },
+        {
+          "key": "answer",
+          "type": "longtext",
+          "label": {
+            "en": "Message to the person",
+            "fr": "Message à la personne"
+          }
+        },
+        {
+          "key": "keep_until",
+          "type": "date",
+          "label": {
+            "en": "Erase after",
+            "fr": "Effacer après"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "inverse": {
+            "en": "Application",
+            "fr": "Candidature"
+          },
+          "label": {
+            "en": "Employee",
+            "fr": "Employé"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "candidate",
+      "id": "recruiting-1-steps",
+      "name": {
+        "en": "By step",
+        "fr": "Par étape"
+      },
+      "kind": "board",
+      "by": "status"
+    },
+    {
+      "object": "job",
+      "id": "recruiting-2-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    }
+  ]
+}

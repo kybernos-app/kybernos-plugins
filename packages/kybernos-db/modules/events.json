@@ -1,0 +1,353 @@
+{
+  "id": "events",
+  "version": "1.0.0",
+  "name": {
+    "en": "Events",
+    "fr": "Évènements"
+  },
+  "description": {
+    "en": "A date, seats, tickets and a door: who comes, who waits for a seat, who paid and who is in.",
+    "fr": "Une date, des places, des billets et une entrée : qui vient, qui attend une place, qui a payé et qui est entré."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "event",
+      "label": {
+        "en": "Events",
+        "fr": "Évènements"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Event",
+            "fr": "Évènement"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "open",
+              "label": {
+                "en": "Registration open",
+                "fr": "Inscriptions ouvertes"
+              },
+              "color": "green"
+            },
+            {
+              "key": "closed",
+              "label": {
+                "en": "Registration closed",
+                "fr": "Inscriptions fermées"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Over",
+                "fr": "Terminé"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "cancelled",
+              "label": {
+                "en": "Cancelled",
+                "fr": "Annulé"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "required": true,
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "time",
+          "type": "text",
+          "label": {
+            "en": "Time",
+            "fr": "Heure"
+          }
+        },
+        {
+          "key": "place",
+          "type": "text",
+          "label": {
+            "en": "Place",
+            "fr": "Lieu"
+          }
+        },
+        {
+          "key": "seats",
+          "type": "number",
+          "label": {
+            "en": "Seats",
+            "fr": "Places"
+          }
+        },
+        {
+          "key": "pay",
+          "type": "choice",
+          "options": [
+            {
+              "key": "free",
+              "label": {
+                "en": "Free",
+                "fr": "Gratuit"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "door",
+              "label": {
+                "en": "At the door",
+                "fr": "Sur place"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "before",
+              "label": {
+                "en": "Before the day",
+                "fr": "Avant le jour"
+              },
+              "color": "green"
+            }
+          ],
+          "label": {
+            "en": "Payment",
+            "fr": "Paiement"
+          }
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Ticket price",
+            "fr": "Prix du billet"
+          }
+        },
+        {
+          "key": "about",
+          "type": "longtext",
+          "label": {
+            "en": "About",
+            "fr": "Présentation"
+          }
+        },
+        {
+          "key": "questions",
+          "type": "longtext",
+          "label": {
+            "en": "Asked when registering, one per line",
+            "fr": "Questions à l’inscription, une par ligne"
+          }
+        },
+        {
+          "key": "cover",
+          "type": "attachment",
+          "label": {
+            "en": "Picture",
+            "fr": "Image"
+          }
+        }
+      ]
+    },
+    {
+      "key": "attendee",
+      "label": {
+        "en": "Attendees",
+        "fr": "Inscrits"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "event",
+          "type": "relation",
+          "to": "event",
+          "inverse": {
+            "en": "Attendees",
+            "fr": "Inscrits"
+          },
+          "label": {
+            "en": "Event",
+            "fr": "Évènement"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "wait",
+              "label": {
+                "en": "Waiting list",
+                "fr": "Liste d’attente"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "unpaid",
+              "label": {
+                "en": "To pay",
+                "fr": "À payer"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "ok",
+              "label": {
+                "en": "Registered",
+                "fr": "Inscrit"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "in",
+              "label": {
+                "en": "In",
+                "fr": "Entré"
+              },
+              "color": "green"
+            },
+            {
+              "key": "cancelled",
+              "label": {
+                "en": "Cancelled",
+                "fr": "Annulé"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "email",
+          "type": "email",
+          "protection": "personal",
+          "label": {
+            "en": "E-mail",
+            "fr": "E-mail"
+          }
+        },
+        {
+          "key": "phone",
+          "type": "phone",
+          "protection": "personal",
+          "label": {
+            "en": "Phone",
+            "fr": "Téléphone"
+          }
+        },
+        {
+          "key": "code",
+          "type": "text",
+          "label": {
+            "en": "Ticket code",
+            "fr": "Code du billet"
+          }
+        },
+        {
+          "key": "entered",
+          "type": "text",
+          "label": {
+            "en": "In since",
+            "fr": "Entré à"
+          }
+        },
+        {
+          "key": "paid_on",
+          "type": "date",
+          "label": {
+            "en": "Paid on",
+            "fr": "Payé le"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "to": "contact",
+          "inverse": {
+            "en": "Events",
+            "fr": "Évènements"
+          },
+          "label": {
+            "en": "Contact",
+            "fr": "Contact"
+          }
+        },
+        {
+          "key": "answers",
+          "type": "longtext",
+          "label": {
+            "en": "Answers",
+            "fr": "Réponses"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "event",
+      "id": "events-1-days",
+      "name": {
+        "en": "By day",
+        "fr": "Par jour"
+      },
+      "kind": "calendar",
+      "date": "date"
+    },
+    {
+      "object": "attendee",
+      "id": "events-2-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    }
+  ]
+}

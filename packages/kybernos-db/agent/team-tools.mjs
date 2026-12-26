@@ -1,4 +1,4 @@
-// kybernos-db — the agent's hands in Leave and Payroll (modules/team-acts.mjs). Projects, tasks, hours, requests for time off and pay items are ordinary rows: what an agent may not decide
+// kybernos-db — the agent's hands in Leave, Payroll and Courses (modules/team-acts.mjs). Projects, tasks, hours, requests for time off and pay items are ordinary rows: what an agent may not decide
 // alone is refused there (modules/team-rows.mjs).
 
 import { ACTS, act } from '../modules/team-acts.mjs'
@@ -10,6 +10,7 @@ const WORDS = Object.freeze({
   pay_gather: 'the month of pay brought up to date with the approved hours and the accepted time off: { month: "2027-01" }. `waiting` lists the employees whose hours are not all approved.',
   pay_file: 'the CSV file for the payroll office, and what is still missing: { id: the pay_run }. Nothing is sent.',
   closed_year: 'the French public holidays of a year as closed days: { year: 2027 }.',
+  course_enrol: 'people who have to follow a published course: { course, staff: [ids], due: "2027-01-31" }. Without `staff`, the whole team; whoever already follows it is left alone.',
 })
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
@@ -18,7 +19,7 @@ export function teamTool (service, ports = {}) {
   const words = Object.entries(WORDS).filter(([op]) => Object.hasOwn(ACTS, op))
   return {
     name: TEAM_TOOL,
-    description: 'One gesture of Leave or Payroll that writes several rows, all of them or none:\n' + words.map(([op, w]) => op + ': ' + w).join('\n') + '\nA person approves hours, answers a request for time off, changes a balance and closes a month: never say that it is done, ask them.',
+    description: 'One gesture of Leave, Payroll or Courses that writes several rows, all of them or none:\n' + words.map(([op, w]) => op + ': ' + w).join('\n') + '\nA person approves hours, answers a request for time off, changes a balance and closes a month: never say that it is done, ask them.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['op', 'about'],
       properties: {

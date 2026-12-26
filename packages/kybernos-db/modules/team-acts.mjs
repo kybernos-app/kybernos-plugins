@@ -6,6 +6,10 @@
 
 import { EARNED_A_MONTH, countOf, countedDays, frenchHolidays, isMonth, lastDayOf, overtimeOf, payFile, round2, weeksOf } from '../core/workdays.mjs'
 import { createRow, removeRow, updateRow } from './appointments.mjs'
+import { isDate } from '../core/dates.mjs'
+import { COURSES, EVENTS, atDoor, lessonsOf, marked, questionsOf } from './meet-rows.mjs'
+import { CONTRACTS, RECRUITING } from './office-rows.mjs'
+import { plain, today } from './row-kit.mjs'
 import { LEAVE, PAYROLL, blank, closedDays, live, moduleOn, no, rowsOf, say, troublesOf } from './team-rows.mjs'
 
 class Refused extends Error { constructor (r) { super(r.message); this.answer = r } }
@@ -91,7 +95,97 @@ export const ACTS = Object.freeze({
     for (const [date, title] of due) w.add('closed_day', { title, date })
     return { object: 'closed_day', added: due.length }
   } },
+  /** What a contract is made of, and the request for signature it already has: for modules/contract-door.mjs. */
+  contract_open: { module: CONTRACTS, object: 'contract', right: 'update', reads: true, run (db, a) {
+    const c = live(db, 'contract', a.id)
+    if (c === null) refuse('missing', 'no such contract')
+    const asked = rowsOf(db, 'signature_requests').find((r) => r.values.contract === c.id && !['declined', 'cancelled'].includes(r.values.status) && !blank(r.values.request_ref))
+    return { object: 'contract', id: c.id, title: c.values.title, body: c.values.body ?? '', file: c.values.document?.[0]?.hash ?? null, request: asked?.values.request_ref ?? null }
+  } },
+  /** The request that was just made is the one of this contract. */
+  contract_asked: { module: CONTRACTS, object: 'contract', right: 'update', decides: true, run (db, a, w) {
+    if (live(db, 'signature_requests', a.record) === null) refuse('missing', 'no such request')
+    w.put('signature_requests', a.record, { contract: a.id })
+    if (live(db, 'contract', a.id)?.values.status === 'draft') w.put('contract', a.id, { status: 'tosign' })
+    return { object: 'contract', id: a.id }
+  } },
+  /** Somebody is hired: their employee, the job filled, and the draft of their contract where Contracts is on. */
+  hire: { module: RECRUITING, object: 'candidate', right: 'update', decides: true, run (db, a, w) {
+    const c = live(db, 'candidate', a.id)
+    if (c === null) refuse('missing', 'no such application')
+    if (c.values.status === 'hired') refuse('already', 'this person is already hired')
+    if (!isDate(a.start)) refuse('dates', 'say which day they start')
+    if (!blank(a.pay) && !(a.pay > 0)) refuse('invalid', 'the pay is an amount')
+    const job = live(db, 'job', c.values.job)
+    const { title, email, phone } = c.values
+    const staff = live(db, 'staff', c.values.staff) ?? w.add('staff', { title, status: 'active', since: a.start, ...(job === null ? {} : { role: job.values.title }), ...(blank(email) ? {} : { email }), ...(blank(phone) ? {} : { phone }) })
+    w.put('candidate', c.id, { status: 'hired', staff: staff.id })
+    if (job !== null && a.filled !== false) w.put('job', job.id, { status: 'filled' })
+    const contract = !moduleOn(db, CONTRACTS) ? null : w.add('contract', { title: say(db, 'Work contract, ', 'Contrat de travail, ') + title, party: title, kind: 'work', renew: 'open', start: a.start, ...(blank(a.pay) ? {} : { amount: a.pay }), body: workText(db, { name: title, job: job?.values, start: a.start, pay: a.pay }) })
+    return { object: 'candidate', id: c.id, staff: staff.id, contract: contract?.id ?? null }
+  } },
+  /** The applications whose time is over are emptied: who it was, what they said and their CV. The line stays, for the count. */
+  applicants_erase: { module: RECRUITING, object: 'candidate', right: 'update', decides: true, run (db, a, w) {
+    const due = rowsOf(db, 'candidate').filter(({ values: v }) => v.status !== 'hired' && !blank(v.keep_until) && v.keep_until < today() && v.title !== GONE[0] && v.title !== GONE[1])
+    for (const c of due) w.put('candidate', c.id, { title: say(db, ...GONE), email: null, phone: null, cv: null, summary: null, review: null, ask: null, answer: null, source: null })
+    return { object: 'candidate', erased: due.length }
+  } },
+  /** A ticket shown at the door: who comes in, or why not. */
+  event_enter: { module: EVENTS, object: 'attendee', right: 'update', decides: true, run (db, a, w) {
+    const r = atDoor(db, a.event, a.code)
+    if (!r.ok) refuse(r.code, r.message, { record: r.record, name: live(db, 'attendee', r.record)?.values.title })
+    const got = w.put('attendee', r.record.id, { status: 'in' })
+    return { object: 'attendee', id: got.id, name: got.values.title }
+  } },
+  /** People who have to follow a course: the ones given, or the whole team. Whoever already follows it is left alone. */
+  course_enrol: { module: COURSES, object: 'enrolment', right: 'create', run (db, a, w) {
+    if (live(db, 'course', a.course)?.values.status !== 'live') refuse('not_live', 'publish this course first')
+    const wanted = Array.isArray(a.staff) ? a.staff : working(db).map((s) => s.id)
+    let added = 0
+    for (const id of wanted) {
+      const s = live(db, 'staff', id)
+      if (s === null) refuse('missing', 'no such employee')
+      if (rowsOf(db, 'enrolment').some(({ values: e }) => e.course === a.course && e.staff === id && (e.status !== 'passed' || blank(e.expires) || e.expires >= today()))) continue
+      w.add('enrolment', { title: s.values.title, course: a.course, staff: id, ...(isDate(a.due) ? { due_date: a.due } : {}) })
+      added++
+    }
+    return { object: 'enrolment', added }
+  } },
+  /** A lesson was read: the progress follows. */
+  course_read: { module: COURSES, object: 'enrolment', right: 'update', decides: true, run (db, a, w) {
+    const e = live(db, 'enrolment', a.id)
+    const lessons = e === null ? [] : lessonsOf(db, e.values.course)
+    if (!lessons.some((l) => l.id === a.lesson)) refuse('missing', 'no such lesson in this course')
+    const done = [...new Set([...String(e.values.done ?? '').split('\n').filter((id) => lessons.some((l) => l.id === id)), a.lesson])]
+    const quiz = questionsOf(db, e.values.course).length > 0
+    const all = done.length === lessons.length
+    if (e.values.status === 'passed') return { object: 'enrolment', id: e.id, progress: e.values.progress, quiz }
+    // without a quiz, reading it all is passing it
+    const next = all && !quiz ? { status: 'passed' } : { status: e.values.status === 'failed' ? 'failed' : 'doing', progress: Math.round(done.length / (lessons.length + (quiz ? 1 : 0)) * 100) }
+    const got = w.put('enrolment', e.id, { done: done.join('\n'), ...next })
+    return { object: 'enrolment', id: e.id, progress: got.values.progress, quiz }
+  } },
+  /** The quiz, marked here: the page never says which answer is right before it is given. */
+  course_answer: { module: COURSES, object: 'enrolment', right: 'update', decides: true, run (db, a, w) {
+    const e = live(db, 'enrolment', a.id)
+    const questions = e === null ? [] : questionsOf(db, e.values.course)
+    if (questions.length === 0) refuse('missing', 'this course has no quiz')
+    const answers = plain(a.answers) ? a.answers : {}
+    if (questions.some((q) => blank(answers[q.id]))) refuse('answers', 'answer every question')
+    const m = marked(questions, answers)
+    const got = w.put('enrolment', e.id, { score: m.score })
+    return { object: 'enrolment', id: e.id, ...m, passed: got.values.status === 'passed' }
+  } },
 })
+const GONE = ['Application erased', 'Candidature effacée']
+/** The first words of a work contract, for a person to finish: nothing here is legal advice. */
+function workText (db, { name, job, start, pay }) {
+  const lines = (en, fr) => say(db, en, fr).filter(Boolean).join('\n\n')
+  const [sum, when] = [blank(pay) ? '' : String(pay), start.split('-').reverse().join('/')]
+  return lines(
+    ['Between the company and ' + name + '.', 'Job: ' + (job?.title ?? '') + '.', job?.terms ? 'Contract: ' + job.terms + '.' : '', job?.place ? 'Place of work: ' + job.place + '.' : '', 'From: ' + start + '.', sum && 'Gross pay a month: €' + sum + '.', 'To complete: collective agreement, trial period, working time.'],
+    ['Entre l’entreprise et ' + name + '.', 'Poste : ' + (job?.title ?? '') + '.', job?.terms ? 'Contrat : ' + job.terms + '.' : '', job?.place ? 'Lieu de travail : ' + job.place + '.' : '', 'À partir du ' + when + '.', sum && 'Salaire brut par mois : ' + sum + ' €.', 'À compléter : convention collective, période d’essai, durée du travail.'])
+}
 export const isAct = (op) => typeof op === 'string' && Object.hasOwn(ACTS, op)
 
 export function act (db, { op, ...a }, by, sign) {

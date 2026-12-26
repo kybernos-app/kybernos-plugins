@@ -7,30 +7,24 @@
 //   a line of a balance is never changed or deleted: a mistake is put right by another line.
 
 import { COUNTERS, countOf, countedDays, isMonth, payTroubles, round2 } from '../core/workdays.mjs'
+import { MEET } from './meet-rows.mjs'
+import { OFFICE } from './office-rows.mjs'
 import * as below from './orders.mjs'
-import { languageOfDb } from './engine.mjs'
+import { alone, blank, has, live, moduleOn, no, person, plain, rowsOf, say } from './row-kit.mjs'
 
 export const PROJECT_WORK = 'project-work'
 export const TIME = 'time'
 export const LEAVE = 'leave'
 export const PAYROLL = 'payroll'
 
-export const blank = (v) => v === undefined || v === null || v === ''
-export const no = (code, message, extra) => ({ ok: false, code, message, ...(extra || {}) })
-const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
-export const moduleOn = (db, id) => typeof db.modules === 'function' && db.modules().some((m) => m.id === id && m.state === 'active')
-export const has = (db, object) => db.objects().some((o) => o.key === object)
-export const rowsOf = (db, object) => (has(db, object) ? db.list(object) : [])
-export const live = (db, object, id) => { const r = blank(id) || !has(db, object) ? null : db.get(object, id); return r === null || r.deleted !== null ? null : r }
-export const say = (db, en, fr) => (languageOfDb(db) === 'fr' ? fr : en)
-/** An agent on its own: what it writes was not said yes to by a person. */
-const alone = (by, sign) => (by === 'agent' || by === 'kaby') && blank(sign?.approval)
-const person = (what) => no('person_only', what + ': a person decides this. Prepare it, say what you think, and ask them')
+export { blank, has, live, moduleOn, no, rowsOf, say }
 /** The closed days of the company, when Leave is there. */
 export const closedDays = (db) => new Set(rowsOf(db, 'closed_day').map((r) => r.values.date))
 
-/** Each: `{ module, settle(db, c), after?(db, rec, was, by, sign), kept?(db, rec) }`. `c` is `{ id, was, now, by, sign, set(values), touched(key) }`; `settle` answers a refusal or nothing. */
+/** Each: `{ module, settle(db, c), after?(db, rec, was, by, sign), kept?(db, rec, by, sign) }`. `c` is `{ id, was, now, by, sign, set(values), touched(key) }`; `settle` answers a refusal or nothing. */
 const TABLES = {
+  ...OFFICE,
+  ...MEET,
   project_task: {
     module: PROJECT_WORK,
     settle (db, c) {
@@ -208,7 +202,7 @@ export function removeRow (db, object, id, by, sign) {
   if (!watched(db, object)) return below.removeRow(db, object, id, by, sign)
   return db.together(() => {
     const rec = db.get(object, id)
-    const kept = rec === null ? null : TABLES[object].kept?.(db, rec) ?? null
+    const kept = rec === null ? null : TABLES[object].kept?.(db, rec, by, sign) ?? null
     if (kept !== null) return kept
     // before it goes: a new row cannot name a deleted one
     const failed = rec === null || rec.deleted !== null ? null : TABLES[object].after?.(db, { ...rec, deleted: true }, rec.values, by, sign) ?? null
