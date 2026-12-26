@@ -35,3 +35,18 @@ export function pagePerson (req, account = accountPerson) {
     return isLoopback(req.headers.host) ? signedIn : undefined
   } catch (e) { return undefined }
 }
+
+/**
+ * Who is at the page, for their rights (access/): `{ owner: true, person? }` for the owner of this Kybernos, `{ owner: false, person }` for somebody else the gate names, null when nobody can
+ * say. On this computer's own address it is the owner, signed in to the account or not.
+ */
+export function pageSeat (req, account = accountPerson) {
+  try {
+    const signedIn = account()
+    const given = req.headers[PERSON_HEADER]
+    if (given === undefined) return isLoopback(req.headers.host) ? { owner: true, ...(signedIn === undefined ? {} : { person: signedIn }) } : null
+    const id = readPersonHeader(given, sessionSource.secret(), sessionSource.now())
+    if (id === null) return null
+    return signedIn !== undefined && signedIn.id === id ? { owner: true, person: signedIn } : { owner: false, person: { id } }
+  } catch (e) { return null }
+}

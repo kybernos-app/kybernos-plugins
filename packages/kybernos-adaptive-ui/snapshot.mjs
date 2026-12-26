@@ -82,7 +82,10 @@ const escaped = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;'
  */
 export const facesHandler = ({ kept, offered, guard = writeGuard, open = openSnapshot }) => {
   let wanted = null
-  const read = open({ list: () => [...kept().filter((v) => v.kept), ...offered().map((v) => ({ ...v, kept: true }))].filter((v) => wanted === null || wanted.includes(v.id)) })
+  const start = () => open({ list: () => [...kept().filter((v) => v.kept), ...offered().map((v) => ({ ...v, kept: true }))].filter((v) => wanted === null || wanted.includes(v.id)) })
+  const everything = start()
+  // the tables a snapshot remembers are those of whoever read them first: somebody with fewer rights gets one of their own
+  const read = (req) => (globalThis[Symbol.for('kybernos.db')]?.rights?.closed(req) === true ? start() : everything)()
   return (req, res) => {
     const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
     try {
@@ -92,7 +95,7 @@ export const facesHandler = ({ kept, offered, guard = writeGuard, open = openSna
       if (refusal !== null) return send(refusal.status, { ok: false, error: 'refused' })
       const ids = new URL(req.url, 'http://localhost').searchParams.get('ids')
       wanted = ids === null ? null : ids.split(',').slice(0, 200)
-      const widgets = read().map(({ id, title, status, examples, incomplete, face }) => ({
+      const widgets = read(req).map(({ id, title, status, examples, incomplete, face }) => ({
         id, title, status, examples: examples ?? null, incomplete: incomplete === true,
         ...(face && { html: faceHtml(face).replace('%FOOT%', () => escaped(face.foot)) }),
       }))

@@ -7617,10 +7617,10 @@ const ROUTES = [
   // Allowing sends an e-mail or places a call in the person's name: same origin strictly AND DSH's signed browser session, and never from the phone link's replay.
   { path: '/kybernos-cloud/outbound-approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_card' } : outboundAsk.decide(body)) },
   // The « To approve » page: every request of every circuit, once. The read hands out the one-time values « Approve » carries back, so it is guarded like the write; every answer is the person's own click.
-  { path: '/kybernos-cloud/approvals', method: 'GET', guarded: true, strict: true, session: true, run: () => approvalsThread.list() },
+  { path: '/kybernos-cloud/approvals', method: 'GET', guarded: true, strict: true, session: true, run: (req) => approvalsThread.list({ person: threadPerson(req) }) },
   { path: '/kybernos-cloud/approvals/answer', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : approvalsThread.answer(body, threadPerson(req))) },
   { path: '/kybernos-cloud/approvals/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => approvalsThread.stop(body) },
-  { path: '/kybernos-cloud/approvals/rules', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : approvalsThread.setRules(body)) },
+  { path: '/kybernos-cloud/approvals/rules', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : approvalsThread.setRules(body, threadPerson(req))) },
   { path: '/kybernos-cloud/computers/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => computersPublish.decide(body) },
   // The sign-in by e-mail code: it signs this computer in, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/signin/code', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.sendCode(body) },

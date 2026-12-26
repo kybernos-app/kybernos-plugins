@@ -1451,6 +1451,14 @@ function toolList (filePath) {
   ]
 }
 
+/** The rights of the Tables (kybernos-db/access), or null without that bundle. The CRM has no rights of its own: once somebody here is limited, it is an administrator's. */
+const rightsOfTables = () => { try { return globalThis[Symbol.for('kybernos.db')]?.rights ?? null } catch (e) { return null } }
+/** Whether this request of the page is refused the CRM. */
+export const crmClosedTo = (req) => rightsOfTables()?.closed(req) === true
+const CLOSED = Object.freeze({ ok: false, error: 'forbidden', text: 'The CRM is for administrators only while the rights of this Kybernos are on, and somebody else could be asking you: tell the person to do it on the CRM page.' })
+/** A tool of the CRM, refused while an agent cannot say for whom it works. */
+export const guardedCrmTool = (def) => ({ ...def, execute: async (...args) => (rightsOfTables()?.shared() === true ? CLOSED : def.execute(...args)) })
+
 /**
  * Registers CRM tools and systemPrompt.context chunk on the plugin context.
  */
@@ -1463,7 +1471,7 @@ export function registerCrmTools (ctx, filePath, guard) {
     ctx.inject(['tools'], (scope) => {
       if (scope.tools === undefined || typeof scope.tools.register !== 'function') return
       for (const def of crmToolDefinitions(filePath)) {
-        scope.tools.register(def)
+        scope.tools.register(guardedCrmTool(def))
       }
     })
   })

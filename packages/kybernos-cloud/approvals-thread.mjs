@@ -8,8 +8,10 @@
 //   - a request past its deadline is never carried out, whatever its source says;
 //   - what was answered is remembered (who, when, what, the reason of a refusal), without the texts and values that were in it.
 //
-// A source is `{ name, list() → { ok, items }, decide({ id, decision, by, item }) → { ok, error? }, rules? }`. An item is
+// A source is `{ name, list(for?) → { ok, items }, decide({ id, decision, by, item }) → { ok, error? }, rules? }`. An item is
 //   { id, module: { en, fr }, kind, title: { en, fr }, agent?, person?, session?, reason?, text?, facts: [{ label, was?, now }], files?, why?, at?, expiresAt?, turn? }
+// `list` is given `{ viewer: { person } }` when it is for somebody's eyes: a source that knows rights then leaves out what this person may not answer (kybernos-db/access), and its `remembers(viewer)` says false to
+// whom what was answered is not told; what they answered themselves they always see.
 // with times in ms and every value exactly as it will be used. Two items with one `id` are one request seen through two doors: the first source keeps it. Another bundle joins through
 // the register `Symbol.for('kybernos.approvals')` ({ version, open, sources }), made by whichever comes first.
 //
@@ -55,8 +57,8 @@ export function createApprovalsThread ({ sources, file, now = () => Date.now(), 
   }
   const note = (item, outcome, extra = {}) => {
     const aged = now() - DONE_DAYS * 86400000
-    done = [{ key: item.key, at: now(), source: item.source, module: item.module, kind: item.kind, title: item.title, agent: item.agent ?? null, outcome, ...extra }, ...readDone()]
-      .slice(0, DONE_MAX).map((d) => (d.at < aged ? { key: d.key, at: d.at, source: d.source, module: d.module, kind: d.kind, agent: d.agent, outcome: d.outcome, by: d.by } : d))
+    done = [{ key: item.key, at: now(), source: item.source, module: item.module, kind: item.kind, title: item.title, agent: item.agent ?? null, ...(item.person === undefined ? {} : { person: item.person }), outcome, ...extra }, ...readDone()]
+      .slice(0, DONE_MAX).map((d) => (d.at < aged ? { key: d.key, at: d.at, source: d.source, module: d.module, kind: d.kind, agent: d.agent, ...(d.person === undefined ? {} : { person: d.person }), outcome: d.outcome, by: d.by } : d))
     try {
       const to = file()
       mkdirSync(dirname(to), { recursive: true, mode: 0o700 })
@@ -66,9 +68,9 @@ export function createApprovalsThread ({ sources, file, now = () => Date.now(), 
   }
 
   /** Every request of every source, once each: `{ items, unreachable: [source name] }`. A source that fails hides nobody else's. */
-  const gather = async () => {
+  const gather = async (viewer) => {
     const list = sources()
-    const answers = await Promise.all(list.map(async (s) => { try { return await s.list() } catch (e) { return { ok: false } } }))
+    const answers = await Promise.all(list.map(async (s) => { try { return await s.list(viewer === undefined ? undefined : { viewer }) } catch (e) { return { ok: false } } }))
     const items = []
     const ids = new Set()
     const unreachable = []
@@ -84,8 +86,8 @@ export function createApprovalsThread ({ sources, file, now = () => Date.now(), 
   }
   const late = (item) => Number.isFinite(item.expiresAt) && item.expiresAt <= now()
 
-  const list = async () => {
-    const { items, unreachable } = await gather()
+  const list = async (viewer) => {
+    const { items, unreachable } = await gather(viewer)
     const there = new Set(items.filter((i) => !late(i)).map((i) => i.key))
     for (const [key, item] of seen) {
       if (there.has(key) || unreachable.includes(item.source)) continue
@@ -102,7 +104,7 @@ export function createApprovalsThread ({ sources, file, now = () => Date.now(), 
         return { ...i, nonce: nonces.issue(i.key + '#' + printOf(i)), ...(go === undefined ? {} : { leavesAt: go.at, decision: go.decision }) }
       }),
       unreachable,
-      done: readDone().slice(0, DONE_SHOWN),
+      done: readDone().filter((d) => viewer === undefined || (typeof d.by?.id === 'string' && d.by.id === viewer.person?.id) || sources().find((s) => s.name === d.source)?.remembers?.(viewer) !== false).slice(0, DONE_SHOWN),
       rules: rules(),
     }
   }
@@ -161,10 +163,10 @@ export function createApprovalsThread ({ sources, file, now = () => Date.now(), 
 
   /** The simple rules of the sources that have some: `{ products: { price, stock, sale, remove } }`. */
   const rules = () => Object.fromEntries(sources().filter((s) => plain(s.rules)).map((s) => { try { return [s.name, s.rules.view()] } catch (e) { return [s.name, null] } }))
-  const setRules = (body) => {
+  const setRules = (body, by) => {
     const s = plain(body) ? sources().find((x) => x.name === body.source && plain(x.rules)) : undefined
     if (s === undefined || !plain(body.rules)) return { ok: false, error: 'invalid_request' }
-    try { s.rules.set(body.rules) } catch (e) { return { ok: false, error: 'failed' } }
+    try { s.rules.set(body.rules, by) } catch (e) { return { ok: false, error: 'failed' } }
     return { ok: true, rules: rules() }
   }
 

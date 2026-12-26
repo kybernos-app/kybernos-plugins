@@ -178,6 +178,36 @@ one day add up. Approved, it is made with the agent's signature and the person's
 together or not at all. The person sets the rules on that page; no tool reaches them. Without a thread (the Kybernos account's bundle is off), such a change is refused, with what to tell the person.
 A person at the page, a feed and a shop's orders are not held. Not covered: an app published on the web.
 
+## Who may do what (`core/roles.mjs`, `access/`, since 2026-12-26)
+
+Roles, role profiles and who holds them, for people and for AI agents. **Off until the owner turns them on**: without `<dsh home>/kybernos/kybernos-db/rights.json` everything works as before. The routes
+are `GET /kybernos-db/rights` and `POST /kybernos-db/rights-save { policy, revision }`.
+
+**The screens**: Applications › Access (`screens/rights.html`, `rights.js`, on the engine of the ALM's screens): Members, Role Profiles, Roles (the matrix) and To Approve, which shows and answers the
+one approvals thread. The members are those of the workspace, read only (`GET /kybernos-cloud/members`); « Invite » opens the members page of the site and sends nothing. The workspace's owner and admins are
+administrators until a profile is given to them. Everybody listed is written in the policy, without a profile too: an agent is limited by the people it knows of.
+
+- **A role** gives, table by table, `see`, `create`, `edit`, `delete` and `approve` a word: `no`, `own` (their own records), `ask` (with an approval), `mix` (freely on their own, with an approval on the
+  others) or `yes`. **A profile** is a set of roles. **A person** has several profiles, and the widest right wins. `administrator` is built in and cannot be changed; the owner of this Kybernos always is one.
+- **Own** is: made by them, made for them by an agent (`sign.person`), or a person field that names them.
+- **An agent** has its profile, under the rights of the person it works for, and never approves. The engine does not say who typed in a chat: as soon as the policy lists somebody who is not an
+  administrator, an agent has only what everybody listed has, and builds nothing (tables, modules, links, signatures).
+- **One place enforces it**: `access/guard.mjs`, the app's handle as somebody sees it. The page's door, the tools, the stock and the test runs are given that handle. A store call that nobody thought about
+  is not on it (a test compares the two lists). What runs as nobody (a feed, a timer, a signer) is the host's own work.
+- **An approval**: the whole gesture waits in « To approve » (`held.mjs`, rule `rights`) and only somebody with `approve` in every table it writes in sees it and answers. A gesture that writes in several
+  tables outside the products (`alm_*`) is refused instead.
+- **A damaged file** closes everything to everybody but the owner. No tool writes that file, and a call of an agent that names it or its route is refused (`kybernos-cloud/approval-guard.mjs`).
+
+- **The other bundles** come through the seam (`globalThis[Symbol.for('kybernos.db')]`): `shape` and `read` give what the one who asks may see (`rights.as(req, fn)`), and nothing to a call that names nobody
+  once somebody here is limited. The widgets follow. The CRM has no rights of its own: with the rights on it is an administrator's, and its tools are refused as soon as somebody is limited. Its door
+  (`contacts`) and `install` are not limited themselves: a new caller asks `rights` first.
+- **Behind the gate** (a shared cloud computer) a read is anonymous unless `KYBERNOS_GATE_RIGHTS_READ=1` (`kybernos-gate/core/config.mjs`): without it nobody there is an administrator on the Access page, so
+  nobody can turn the rights on, and rights that are on show no app.
+
+**These rights are about the apps, not a wall between people who share one Kybernos.** Whoever opens it has its terminal and its files, and so do its agents: the databases are files there. For data
+somebody must not reach, each person needs a Kybernos of their own. Not covered either: the database viewer (it opens files), somebody who can open this Kybernos and is not listed but talks to an agent,
+and the web app of a published app, which has its own profiles (`core/profiles.mjs`).
+
 ## Comments on the screens (`screen-comments.mjs`, since 2026-12-22)
 
 « Ask Kaby » in the header of an app: write for the whole screen, or click a row, a cell or a column and say what to change; it goes to Kaby in a chat and her answer comes back in the panel

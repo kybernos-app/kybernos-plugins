@@ -68,6 +68,7 @@ const PUBLISHED_MESSAGE = 'This app is published: its rows are written through t
  * `service` is agent/service.mjs; `ports.today()` gives « today » as YYYY-MM-DD, `ports.markers()` `{ <template id>: <db id> }` (which template made which database).
  * `ports.remote` (DSH only) is `{ info(dbId) → published | null, hosting() → { available, … } }`: the page learns from it which apps are published. A published app's rows are
  * written through the host's forwarding (routes.mjs), never by this door: if a write or an upload reaches it for a published db, it is refused.
+ * `ports.hold` (held.mjs `call`) keeps what somebody's rights only let them do with an approval: `service` gives them an app seen with their rights (access/), whose handle says `limited`.
  */
 export function makeApi ({ service, ports = {} }) {
   const today = typeof ports.today === 'function' ? ports.today : localDay
@@ -99,6 +100,19 @@ export function makeApi ({ service, ports = {} }) {
     const r = service.resolve(typeof a.db === 'string' && a.db !== '' ? a.db : undefined)
     return r.ok ? { db: r.db, a } : { err: fail(r.code, r.message) }
   }
+  /** A gesture on an app: made at once, unless the rights of who asks say no, or say that it waits for an approval (then `{ ok: false, error: 'waiting' }`, with nothing written). */
+  const within = (db, change, by, sign, reason, go) => {
+    if (db.limited !== true || typeof ports.hold !== 'function') return go()
+    const held = ports.hold(db, sign ?? {}, reason, by)
+    const kept = held.take(change)
+    if (kept === null) return go()
+    if (kept.held !== true) return fail(kept.error, kept.detail)
+    const r = held.close()
+    return r.waiting === undefined ? fail('failed', r.waitingError) : fail('waiting', 'Sent to « To approve »: nothing changes until somebody who may answer says yes.', { waiting: r.waiting })
+  }
+  /** What belongs to an administrator once there are rights. */
+  const reserved = (db) => (db.limited === true ? fail('forbidden', 'only an administrator changes this', { reason: 'admin-only' }) : null)
+
   /** Takes one change back with an ordinary write through `door`, so whoever asks needs the right to make that write. */
   const undoBy = (door, may) => (body, sign) => {
     const t = base(body)
@@ -115,7 +129,9 @@ export function makeApi ({ service, ports = {} }) {
     const { op, product, variant, quantity, reason, document } = t.a
     const act = { count: countStock, adjust: adjustStock }[op]
     if (act === undefined) return fail('invalid', 'op is count or adjust')
-    const r = act(t.db, { product, variant, quantity, reason, document }, by, { ...sign, reason })
+    const about = { product, variant, document }
+    const r = within(t.db, { op, about, quantity }, by, sign, reason, () => act(t.db, { ...about, quantity, reason }, by, { ...sign, reason }))
+    if (r.error !== undefined) return r
     return r.ok ? { ok: true, move: shape(r.move), variant: r.variant, before: r.before, after: r.after } : { ...fromStore(r), ...(r.variants === undefined ? {} : { variants: r.variants }) }
   }
 
@@ -137,6 +153,7 @@ export function makeApi ({ service, ports = {} }) {
       for (const d of service.list()) {
         const r = service.byId(d.id)
         if (d.archived !== null) {
+          if (r.ok && r.db.limited === true) continue
           if (r.ok) { try { archived.push({ id: d.id, name: d.name, archived: d.archived, tables: r.db.objects({ all: true }).length, objects: r.db.objects({ all: true }).map((o) => ({ key: o.key, fields: o.fields.map((f) => ({ key: f.key, ...(f.total === undefined ? {} : { total: f.total }) })) })), rows: sumRows(r.db) }) } catch (e) { /* a db that fails here is not listed */ } }
           continue
         }
@@ -145,7 +162,7 @@ export function makeApi ({ service, ports = {} }) {
         try { fingerprint = r.db.fingerprint() } catch (e) { unreadable.push({ id: d.id, name: d.name, error: 'failed', message: 'the database could not be read' }); continue }
         dbs.push({
           id: d.id, name: d.name, ...madeOf(made, d.id), modules: typeof r.db.modules === 'function' ? r.db.modules() : [], version: r.db.info().version, fingerprint, ...(remote === null ? {} : { published: publishedOf(d.id) }),
-          objects: r.db.objects().map((o) => ({ ...o, count: r.db.count(o.key), views: r.db.listViews(o.key), stamps: r.db.viewStamps(o.key) })),
+          objects: r.db.objects().map((o) => ({ ...o, count: r.db.count(o.key), views: r.db.listViews(o.key), stamps: r.db.viewStamps(o.key), ...(r.db.limited === true ? { rights: r.db.rights(o.key) } : {}) })),
           archivedObjects: r.db.objects({ all: true }).filter((o) => o.archived !== undefined).map((o) => ({ key: o.key, label: o.label, archived: o.archived, count: r.db.count(o.key) })),
         })
       }
@@ -164,6 +181,7 @@ export function makeApi ({ service, ports = {} }) {
       }
       const t = service.byId(a.db)
       if (!t.ok) return fromStore(t)
+      if (reserved(t.db)) return reserved(t.db)
       const obj = findObject(t.db.objects({ all: true }), a.object)
       if (!obj) return fail('unknown_object', 'no such table in this app')
       if (a.op === 'delete' && a.confirm !== obj.label) return fail('confirm', 'type the name of the table to confirm')
@@ -177,6 +195,7 @@ export function makeApi ({ service, ports = {} }) {
       if (!['on', 'off', 'rollback'].includes(a.op)) return fail('invalid', 'op is on, off or rollback')
       const t = service.byId(typeof a.db === 'string' ? a.db : '')
       if (!t.ok) return fromStore(t)
+      if (reserved(t.db)) return reserved(t.db)
       if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
       const r = a.op === 'rollback'
         ? rollbackModule({ db: t.db, id: String(a.id), by, cascade: true })
@@ -188,6 +207,7 @@ export function makeApi ({ service, ports = {} }) {
       const a = plain(q) ? q : {}
       const t = service.byId(typeof a.db === 'string' ? a.db : '')
       if (!t.ok) return fromStore(t)
+      if (reserved(t.db)) return reserved(t.db)
       const objects = t.db.objects({ all: true })
       const rowsOf = (o, only) => t.db.list(o.key, { deleted: 'all' }).filter(only || (() => true))
       const filesOf = (o, rows) => rows.reduce((n, r) => n + o.fields.filter((f) => f.type === 'attachment').reduce((m, f) => m + (Array.isArray(r.values[f.key]) ? r.values[f.key].length : 0), 0), 0)
@@ -276,12 +296,20 @@ export function makeApi ({ service, ports = {} }) {
       if (t.err) return t.err
       const { db, obj, a } = t
       if (db.published === true) return fail('published', PUBLISHED_MESSAGE)
-      switch (a.op) {
-        case 'create': { const r = createRow(db, obj.key, plain(a.values) ? a.values : {}, by, sign); return r.ok ? { ok: true, record: shape(r.record) } : fromStore(r) }
-        case 'update': { const r = db.update(obj.key, a.id, plain(a.values) ? a.values : {}, by, sign); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
-        case 'delete': case 'restore': { const r = (a.op === 'delete' ? removeRow : restoreRow)(db, obj.key, a.id, by, sign); return r.ok ? { ok: true, record: shape(r.record), applied: r.applied !== false } : fromStore(r) }
-        default: return fail('invalid', 'op is create, update, delete or restore')
+      if (!['create', 'update', 'delete', 'restore'].includes(a.op)) return fail('invalid', 'op is create, update, delete or restore')
+      const values = plain(a.values) ? a.values : {}
+      const make = () => {
+        switch (a.op) {
+          case 'create': return createRow(db, obj.key, values, by, sign)
+          case 'update': return db.update(obj.key, a.id, values, by, sign)
+          case 'delete': return removeRow(db, obj.key, a.id, by, sign)
+          default: return restoreRow(db, obj.key, a.id, by, sign)
+        }
       }
+      const change = { op: a.op, object: obj.key, ...(a.op === 'create' ? {} : { id: a.id }), ...(a.op === 'create' || a.op === 'update' ? { values } : {}) }
+      const r = within(db, change, by, sign, undefined, make)
+      if (r.error !== undefined) return r
+      return r.ok ? { ok: true, record: shape(r.record), ...(a.op === 'create' ? {} : { applied: r.applied !== false }) } : fromStore(r)
     },
 
     view (body) {

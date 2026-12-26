@@ -106,7 +106,7 @@ let LINE = Promise.resolve(), WAIT = 0;
 const real = v => Array.isArray(v) ? v.map(real) : IDS.get(v) ?? v;
 const same = (a, b) => Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a || []) === JSON.stringify(b || []) : (a ?? '') === (b ?? '');
 const queue = fn => { WAIT++; LINE = LINE.then(fn).catch(() => {}).finally(() => { WAIT--; }); };
-const why = r => r.errors?.[0]?.message || r.message || kt('le serveur local ne répond pas', 'the local server does not answer');
+const why = r => r.error === 'waiting' ? kt('envoyé dans « À valider », rien ne change avant un accord', 'sent to “To Approve”, nothing changes before somebody approves') : r.error === 'forbidden' ? kt('tes droits ne le permettent pas', 'your rights do not allow it') : r.errors?.[0]?.message || r.message || kt('le serveur local ne répond pas', 'the local server does not answer');
 async function refused(d, r) { await loadTable(d); calc(); if (S.name && S.dt === d.name && !live()) Object.assign(S, { name: null, dirty: false }); draw(); toast(kt('Pas enregistré : ', 'Not saved: ') + why(r)); }
 function sync() {
   let hit = false; const seen = new Set();

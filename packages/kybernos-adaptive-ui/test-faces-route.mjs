@@ -33,5 +33,10 @@ try {
   assert.ok(body.css.includes('.kf'))
   assert.deepEqual((await call('?ids=mine:two,mine:draft', signed)).body.widgets.map((w) => w.id), ['mine:two'])
   assert.equal(reads, 1, 'a table that did not change is read once')
+  // somebody the rights limit (kybernos-db/access) never gets what was read for another
+  globalThis[Symbol.for('kybernos.db')] = { rights: { closed: () => true } }
+  await call('', signed)
+  assert.equal(reads, 2)
+  delete globalThis[Symbol.for('kybernos.db')]
 } finally { server.close() }
 console.log('test-faces-route: ok')

@@ -25,6 +25,8 @@ import { createRevoked } from './revoked.mjs'
 import { appHost, appOf, appPort, appSecret, makePass, readPass } from './apps.mjs'
 
 const PREFIX = '/__gate/'
+/** The reads whose answer follows the rights of the person: the apps, the widgets and the CRM made of them, and what waits for an approval. */
+const RIGHTS_READ = /^\/(?:kybernos-db|kybernos\/crm|kybernos-adaptive-ui|kybernos-pulse)\/|^\/kybernos-cloud\/approvals$/
 // The person of a session made by a platform too old to say who came in.
 const UNNAMED = '-'
 const MAX_BODY = 4096
@@ -49,11 +51,13 @@ export function createGate (config, {
   linkLimiter = createLimiter({ maxTries: 30, maxLockMs: 45000, globalMax: Infinity }),
   log = (line) => console.log(line), now = () => Date.now(), recheckMs = RECHECK_MS
 } = {}) {
-  // Reads remain anonymous upstream except the opt-in, exact Project read route.
+  // Reads remain anonymous upstream except two opt-ins: the exact Project read route, and those the rights decide.
   const runtime = (target, secret) => ({ secret, proxy: createProxy(target, (session, method, url) => {
     if (!session?.p || session.p === UNNAMED) return null
     if (['/kybernos-db/project-assignment', '/kybernos-db/project-edit', '/kybernos-db/project-views', '/kybernos-db/project-preferences', '/kybernos-db/project-activity', '/kybernos-db/project-discussion'].includes(url) && config.projectRead !== true) return null
-    if (SAFE_METHODS.has(method) && !(config.projectRead === true && method === 'GET' && url === '/kybernos-db/projects')) return null
+    // What a read shows depends on the rights of who reads (kybernos-db/access), so these are named too; the Projects routes keep their own switch.
+    const path = url.split('?')[0]
+    if (SAFE_METHODS.has(method) && !(path === '/kybernos-db/projects' ? config.projectRead === true && method === 'GET' && url === path : config.rightsRead === true && RIGHTS_READ.test(path) && !path.startsWith('/kybernos-db/project'))) return null
     return personHeader(session.p, secret(), now())
   }) })
   // Only a trusted supervisor may inject this snapshot. No browser input selects a port.

@@ -656,7 +656,7 @@ test('a password and a ticket service can both be on, and half a ticket configur
 
 // ── who may still use it (acceptance pass of 2026-12-22, SEC-15 to SEC-17) ──
 /** A platform that names who came in and answers for each person as the test says. */
-async function startPeopleGate (members) {
+async function startPeopleGate (members, extra = {}) {
   const state = { allowed: true, down: false, checks: 0, clock: Date.now() }
   const server = http.createServer((req, res) => {
     const chunks = []
@@ -672,7 +672,7 @@ async function startPeopleGate (members) {
     })
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
-  const env = { ...noPassword, KYBERNOS_GATE_TICKET_URL: `http://127.0.0.1:${server.address().port}/v1/computer/tickets/redeem`, KYBERNOS_GATE_TICKET_TOKEN: 'kyd_the-computers-own-token' }
+  const env = { ...noPassword, KYBERNOS_GATE_TICKET_URL: `http://127.0.0.1:${server.address().port}/v1/computer/tickets/redeem`, KYBERNOS_GATE_TICKET_TOKEN: 'kyd_the-computers-own-token', ...extra }
   const started = await startGate(env, { now: () => state.clock, members })
   const open = async () => {
     const r = await request(started.port, 'GET', '/__gate/ticket?t=' + GOOD, { headers: NAV })
@@ -845,6 +845,25 @@ test('DSH is told who changes something, signed, and never what the browser clai
     assert.match(await send('POST'), /^v1\.person-0001\.\d+\.[A-Za-z0-9_-]{43}$/)
     assert.equal(await send('GET'), undefined, 'reading tells nothing')
   } finally { await close() }
+})
+
+test('the reads the rights decide are signed only when this computer asks for it', async () => {
+  for (const on of [false, true]) {
+    const { port, open, close } = await startPeopleGate(undefined, on ? { KYBERNOS_GATE_RIGHTS_READ: '1' } : {})
+    try {
+      const { cookie } = await open()
+      const told = async (path) => {
+        await request(port, 'GET', path, { headers: { cookie, 'x-kybernos-person': 'v1.someone-else.1.forged' } })
+        return seen.at(-1).headers['x-kybernos-person']
+      }
+      for (const path of ['/kybernos-db/records?db=a', '/kybernos/crm/data', '/kybernos-cloud/approvals']) {
+        const person = await told(path)
+        if (on) assert.match(person, /^v1\.person-0001\.\d+\.[A-Za-z0-9_-]{43}$/)
+        else assert.equal(person, undefined)
+      }
+      for (const path of ['/kybernos-db/projects', '/kybernos-db/project-view', '/kybernos-cloud/members', '/api/anything']) assert.equal(await told(path), undefined, path)
+    } finally { await close() }
+  }
 })
 
 test('a platform that does not answer keeps the people it just let in, not for ever', async () => {

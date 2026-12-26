@@ -322,6 +322,15 @@ function makeDb (handle, file, ports) {
     const where = opts.deleted === 'all' ? '' : opts.deleted === true ? 'WHERE deleted_at IS NOT NULL' : 'WHERE deleted_at IS NULL'
     return withTotals(obj, prepare(`SELECT * FROM ${q(tableName(obj.key))} ${where} ORDER BY id`).all().map((row) => toRecord(obj, row)))
   }
+  /** Who made the records of an object, or one of them: `Map record → { by, person }`; `person` is the id of the one it was made by or for, null when no signature says it. */
+  const makers = (objectKey, id) => {
+    live()
+    const obj = need(objectKey)
+    const one = id === undefined ? '' : ' AND o.record = ?'
+    const rows = prepare(`SELECT o.record, o.actor, ${hasSigns() ? 's.person' : 'NULL'} AS person FROM ops o ${hasSigns() ? 'LEFT JOIN op_signs s ON s.op = o.id' : ''} WHERE o.kind = 'create' AND o.object = ?${one} ORDER BY o.seq`)
+      .all(...(id === undefined ? [obj.key] : [obj.key, id]))
+    return new Map(rows.map((r) => [r.record, { by: r.actor, person: r.person ?? null }]))
+  }
   const count = (objectKey) => { live(); return Number(prepare(`SELECT count(*) AS n FROM ${q(tableName(need(objectKey).key))} WHERE deleted_at IS NULL`).get().n) }
 
   /** Gives an id to the operations that raw SQL made (the triggers cannot make one). Returns how many it sealed. */
@@ -870,6 +879,7 @@ function makeDb (handle, file, ports) {
     backlinks,
     list,
     count,
+    makers,
     journal,
     recordActivity,
     seal,

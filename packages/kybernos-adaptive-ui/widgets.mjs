@@ -20,6 +20,9 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const arr = (v) => (Array.isArray(v) ? v : [])
 
 /** How the person's Tables are made (kybernos-db), [] when there is none. Never a row. */
+/** Runs a route as the person who asks, so that it reads the Tables with their rights (kybernos-db/access); without that bundle, as it is. */
+export const asAsked = (handler) => (req, res) => { const rights = globalThis[Symbol.for('kybernos.db')]?.rights; return rights ? rights.as(req, () => handler(req, res)) : handler(req, res) }
+
 export function shapeNow () {
   try { const shape = globalThis[Symbol.for('kybernos.db')]?.shape?.(); return Array.isArray(shape) ? shape : [] } catch (e) { return [] }
 }

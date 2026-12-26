@@ -1,0 +1,22 @@
+/* The rights, on the engine's own sheet (screens.css): the cells of the matrix, the bar that says whether the rights are on, and the box of a request. */
+[data-a=brush],.brb,#br{display:none!important}
+.rt{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:2px 8px;border-radius:8px;font-size:13px;font-weight:500;line-height:1.15;text-align:left;color:var(--ink2);background:transparent}.rt .ic{flex:none}
+.r3{background:var(--greenb);color:var(--green)}.r2{background:var(--blueb);color:var(--blue)}.r1{background:var(--orangeb);color:var(--orange)}.r0{color:var(--ink3)}.rm{color:var(--ink2);background:var(--grayb)}
+button.rt:hover{box-shadow:0 0 0 1.5px var(--line2)}.rt[data-cut]{outline:1.5px solid currentColor;outline-offset:-1px}
+.rx .tw{overflow-x:auto;container-type:inline-size}.mx{width:100%;table-layout:fixed}.mx th:first-child{width:29%}.mx tbody th{color:var(--ink);font-weight:460;white-space:normal}.mx td,.mx th{padding:5px 5px}.mx tbody tr:not(.mo) th:first-child{padding-left:30px}
+.mo{background:var(--side)}.mo th button{display:flex;align-items:center;gap:8px;min-height:32px;font-weight:600;width:100%;text-align:left}
+.rh{display:flex;align-items:center;gap:10px;min-height:36px;margin-bottom:8px}.rh h3{margin:0!important}.nt{color:var(--ink3);font-size:14px;margin:0 0 12px}.tw+.nt{margin:12px 0 0}.fs .nt:last-child{margin-bottom:0}
+.lg2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px;color:var(--ink3);font-size:13.5px}.fr2{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:12px}
+.lr .m time,.lr .m i{display:none}
+.ban{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px;padding:10px 14px;border-radius:11px;background:var(--side);color:var(--ink2);font-size:14px}.ban span{flex:1 1 220px}.fb>.ban{margin:14px 18px 6px}.fr2 select{max-width:min(420px,60vw)}.fr2 .qf{width:auto;max-width:none}.ban b{font-weight:600;color:var(--ink)}
+.fd input:disabled,.fd select:disabled,.fd textarea:disabled{opacity:1;color:var(--ink2);-webkit-text-fill-color:var(--ink2)}
+.dg p{margin:0 0 10px}.dg ul{margin:0 0 10px;padding-left:20px}.dg li{margin:4px 0}
+@media(max-width:760px){.ban span{flex-basis:100%}}
+/* The five actions are always all visible: beside a list the words wrap, on a phone only the signs of the legend stay (each cell keeps its words for a screen reader). */
+@container(max-width:760px){.mx{font-size:13.5px}.mx th:first-child{width:27%}.mx td,.mx th{padding:4px 2px}.mx tbody tr:not(.mo) th:first-child{padding-left:12px}.mx .rt{font-size:12.5px;gap:4px;padding:2px 5px}}
+@container(max-width:520px){.mx th:first-child{width:38%}.mx .rt{min-width:36px;justify-content:center}.mx .rt .ic+span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.mx .rm span{display:none}.mx .rm:before{content:'•••';font-size:10px}.mx thead th:not(:first-child){writing-mode:vertical-rl;height:86px;font-size:12.5px;padding:4px 0}.mx td{text-align:center}}
+/* The lists have no age and no comment, so the last column gives its room to the words, which take a second line before they are cut. */
+@media(min-width:761px){.lh,.lr{grid-template-columns:30px minmax(120px,200fr) repeat(var(--c),minmax(0,190fr)) 97px!important}[data-t=request] :is(.lh,.lr){grid-template-columns:30px minmax(200px,420fr) minmax(0,170fr) minmax(0,130fr) 158px 118px 97px!important}[data-t=member] :is(.lh,.lr){grid-template-columns:30px minmax(120px,190fr) 96px 116px minmax(0,190fr) minmax(0,230fr) 97px!important}
+  .lr>.t,.lr>.x{white-space:normal!important;overflow-wrap:break-word;line-height:1.2;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  .lh>.x,.lr>.x,.lh>.st,.lr>.st{padding-left:8px!important;padding-right:4px!important}}
+.lw>.ban{margin-right:7px}.mi.two small{white-space:normal}.mi.two{height:auto}

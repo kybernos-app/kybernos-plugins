@@ -67,7 +67,7 @@ import { mountAutomationTools } from './automation-tools.mjs'
 import { mountTeamCreateTool } from './team-create-tool.mjs'
 import { BUILTIN_APPS, handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
 import { ARRANGE, LAUNCHER_ROUTE, PHOTO_MAX, PHOTO_ROUTE, arrangeTool, handleLauncher, openLauncher } from './launcher-store.mjs'
-import { crmStatusOf, handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
+import { crmClosedTo, crmStatusOf, handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
 import { fetchAssetEventRecording, onCloudComputer, registerAssetsTools } from './assets-tools.mjs'
 import { mountExecutionPolicy } from './execution-policy.mjs'
 import { CORE_IDS as AUTO_CORE_IDS, CORE_LEDGER_FILE as AUTO_CORE_LEDGER_FILE, coreTaskInput as autoCoreTaskInput, coreOf as autoCoreOf, coreLedgerParse as autoCoreLedgerParse, corePlan as autoCorePlan, coreLedgerWith as autoCoreLedgerWith } from './automation-core.mjs'
@@ -12028,6 +12028,8 @@ function boot(ctx) {
         // No outbound request for a caller the route will refuse anyway: the origin is checked first, and a write needs the signed
         // session. handleThemes runs the same guards in their frozen order; this only keeps a refused caller from spending the fetch.
         const mayRead = (req.method === 'POST' ? sameOriginStrict(req) : sameOriginLax(req)) === true && (req.method !== 'POST' || writeGuard(req) === null)
+        // A theme installs apps: with the rights on, an administrator's (kybernos-db/access).
+        if (mayRead && req.method === 'POST' && crmClosedTo(req)) return sendJson(res, 403, { ok: false, error: 'forbidden' })
         // Templates switched off: nothing is read, fetched or written. A refused caller, or another method, still gets the usual refusal, below.
         if (mayRead && (req.method === 'GET' || req.method === 'POST') && templatesOff()) return sendJson(res, 404, { ok: false, error: 'templates-off' })
         if (mayRead && (req.method === 'GET' || action === 'refresh' || action === 'install')) ports.catalogues = await themesCatalogues(dir)
@@ -13045,6 +13047,7 @@ function boot(ctx) {
       }
       // ── Shared CRM store: GET /kybernos/crm/data, POST /kybernos/crm/sync-assets, POST/PATCH/DELETE contacts, companies, activities, GET /kybernos/crm/journal, POST /kybernos/crm/journal/:id/undo ──
       const kbCrmHandler = async (req, res) => {
+        if (crmClosedTo(req)) return sendJson(res, 403, { ok: false, error: 'forbidden' })
         if (req.method !== 'GET') {
           if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
           const refused = await kbTasksRefused(req)

@@ -179,3 +179,6 @@ button.tl{width:100%;text-align:left}:where(.kbsc) .cz label{display:flex;align-
 @media(max-width:1250px){:where(.kbsc) .brushing .m time{display:none}}
 @media(max-width:760px){:where(.kbsc) .bs>.ic{display:none}:where(.kbsc) .pg{padding-left:10px;padding-right:10px;gap:6px}}
 :where(.kbsc) .qf input,:where(.kbsc) .qf select{text-overflow:ellipsis}
+/* the comment mode folds the menu here, so the record beside the list has that room */
+@media(min-width:901px) and (max-width:1250px){:where(.kbsc) .brushing .pk{width:min(640px,calc(100vw - 428px))}}
+@media(min-width:901px) and (max-width:1000px){:where(.kbsc) .brushing .pk .hd .bd{display:none}}

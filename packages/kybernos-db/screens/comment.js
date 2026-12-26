@@ -226,7 +226,7 @@ async function start() {
   $('#main').innerHTML = `<div class="em" role="status"><p>${T('Loading…')}</p></div>`;
   const st = await api('GET', '/state'), db = st.ok && st.dbs.find(x => x.id === DB); if (!db) return sorry(st.ok ? T('This app is not on this computer any more.') : T('The local server is not answering.'));
   NAME = db.name; const labels = new Map(); db.objects.forEach(o => { if (!LAY[o.key]) return; const d = tableOf(o); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); DT[d.name] = BYKEY[d.key] = d; labels.set(o.key, d.name); });
-  Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = labels.get(f.o.slice(1)) || f.o; })); if (!BYKEY.test_run && !BYKEY.bug) return sorry(T('This app has no ALM tables.'));
+  Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = labels.get(f.o.slice(1)) || f.o; })); if (!Object.keys(DT).length) return sorry(T('This app has no ALM tables.'));
   APPS.ALM = { icon: 'flask-conical', color: 'var(--dsw-alias-state-success-primary,#2f9e44)', side: sideOf() }; stdSide.ALM = JSON.stringify(APPS.ALM.side);
   const m = memo(); (m.pins || []).forEach(x => PINS.add(x)); Object.assign(SAVED, m.saved); BSEEN = m.seen === true; MINI = m.mini === true; Object.assign(S, { fold: m.fold === true, per: m.per || 20, open: m.open || {} });
   const got = await Promise.all(Object.values(DT).map(loadTable)), bad = got.find(r => !r.ok); if (bad) return sorry(why(bad));
@@ -235,4 +235,5 @@ async function start() {
   if (to && rowOf(to, QS.get('record'))) go({ dt: to.name, name: QS.get('record') }); else if (at.page === 'doc' && d) go({ dt: d.name, view: viewsOf(d).includes(at.view) ? at.view : 'list' }); else { S.dt = Object.keys(DT)[0]; go({ page: 'home' }); }
   setInterval(watch, 5000); document.addEventListener('visibilitychange', watch);
 }
-start();
+/* rights.html shows its own tables on this same engine (rights.js) */
+(window.KB_START || start)();
