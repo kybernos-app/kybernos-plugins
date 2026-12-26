@@ -17352,7 +17352,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     ]
     // <kb-launcher-tiles>
     // The tiles a plugin puts on the Applications page (docs/dev/business-menu.md, « A tile on the Applications page »). The core knows no such plugin by name; the artwork stays here.
-    //   window.__KB_LAUNCHER__.register({ id, label: { en, fr }, art, group, order, open: () => void, ready: () => Promise<boolean> })
+    //   window.__KB_LAUNCHER__.register({ id, label: { en, fr }, art, group, order, open: () => void, ready: () => Promise<boolean|'archived'|'install'>, plan?, install? })
+    //   ready answers 'install' for a shipped module the page can put in with one click: plan() lists what it adds, install() does it, then open() shows it.
     const kbLauncherArt = {
       helpdesk: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M10 14q0-7 7-7h38q7 0 7 7v26H10Z" fill="#ffb132"></path><rect x="18" y="16" width="30" height="5" rx="2.5" fill="#fff"></rect><rect x="18" y="26" width="20" height="5" rx="2.5" fill="#fff"></rect><path d="M6 36h17q3 11 13 11t13-11h17v22q0 8-8 8H14q-8 0-8-8Z" fill="#ff7641"></path></svg>',
       knowledge: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#0bc6ab" d="M5 11Q21 7 36 18V63Q20 53 5 56Z"></path><path fill="#3869ef" d="M67 11Q51 7 36 18V63Q52 53 67 56Z"></path><path fill="#263aa6" d="M36 18L45 14V58L36 63Z"></path><path fill="#ffb132" d="M48 13l10-2v25l-5-4-5 5z"></path></svg>',
@@ -17379,6 +17380,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       return Object.freeze({
         id: e.id, label: Object.freeze({ en: e.label.en, fr: word(e.label.fr) ? e.label.fr : e.label.en }), art: e.art, open: e.open,
         group: [2, 3, 4, 5, 6].includes(e.group) ? e.group : 3, order: Number.isFinite(e.order) ? e.order : 100, ready: typeof e.ready === 'function' ? e.ready : null, over,
+        plan: typeof e.plan === 'function' ? e.plan : null, install: typeof e.install === 'function' ? e.install : null,
       })
     }
     const kbLauncherTiles = (() => {
@@ -17429,6 +17431,25 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
 @container(max-width:730px){.khla-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @container(max-width:560px){.khla-grid{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:22px}.khla .khla-open,.khla nav button{font-size:12px}.khla-pic{width:60px;height:60px;border-radius:13px}.khla .khla-star{left:calc(50% + 13px)}.khla nav button{padding:8px 10px}}
 @container(max-width:370px){.khla-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.khla small.khla-go{color:var(--dsw-alias-brand-primary);font-weight:600}
+.khh .khh-label.go{border-color:color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent);font-weight:600}
+.kbmi-bg{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.45))}
+.kbmi{box-sizing:border-box;width:100%;max-width:420px;padding:18px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base));color:var(--dsw-alias-label-primary);box-shadow:0 18px 48px rgba(0,0,0,.28)}
+.kbmi-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.kbmi-head h3{margin:0;font-size:16px;font-weight:650;line-height:1.3}
+.kbmi-x{border:0;background:none;color:var(--dsw-alias-label-secondary);cursor:pointer;font:inherit;font-size:15px;line-height:1;padding:3px 5px;border-radius:6px}
+.kbmi-x:hover{color:var(--dsw-alias-label-primary)}
+.kbmi p{margin:10px 0 0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
+.kbmi-list{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.kbmi-list li{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:550;line-height:1.35}
+.kbmi-list li::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-brand-primary)}
+.kbmi p.kbmi-err{color:var(--dsw-alias-state-error-primary,#c0392b)}
+.kbmi-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.kbmi-btn{font:inherit;font-size:13px;font-weight:550;padding:8px 14px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:inherit;cursor:pointer}
+.kbmi-btn:hover:not(:disabled){border-color:currentColor}
+.kbmi-btn.main{border-color:transparent;background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-inverted,#fff)}
+.kbmi-btn:disabled{opacity:.6;cursor:default}
+@media(max-width:420px){.kbmi{padding:16px}.kbmi-btn{flex:1}}
 `
     // The page arranged like a phone (launcher/, served by the host: client.js is at its 4 MB cap). While it loads: nothing; if it cannot load: the list below, as before.
     let kbHome = null
@@ -17454,11 +17475,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }, [demo])
       const [down, offline] = React.useState(false)
       const [tiles, setTiles] = React.useState(kbLauncherTiles.list)
-      const [empty, setEmpty] = React.useState({}) // a plugin's tile that has nothing to open: false (to create) or 'archived'
+      const [empty, setEmpty] = React.useState({}) // a plugin's tile that has nothing to open: false (to create), 'archived' or 'install' (a shipped module one click puts in)
+      const [offer, setOffer] = React.useState(null) // the shipped module being installed: { tile, name, adds, busy, error }; `adds` is null while its plan is read
       React.useEffect(() => { setTiles(kbLauncherTiles.list()); return kbLauncherTiles.subscribe(() => setTiles(kbLauncherTiles.list())) }, [])
       React.useEffect(() => {
         let on = true
-        void Promise.all(tiles.map(async (t) => { try { return t.ready === null ? null : await t.ready() } catch (e) { return null } })).then((all) => { if (on) setEmpty(Object.fromEntries(tiles.map((t, i) => [t.id, all[i]]).filter((x) => x[1] === false || x[1] === 'archived'))) })
+        void Promise.all(tiles.map(async (t) => { try { return t.ready === null ? null : await t.ready() } catch (e) { return null } })).then((all) => { if (on) setEmpty(Object.fromEntries(tiles.map((t, i) => [t.id, all[i]]).filter((x) => x[1] === false || x[1] === 'archived' || x[1] === 'install'))) })
         return () => { on = false }
       }, [tiles])
       const tags = [kbe('All','Tout'), kbe('Favorites','Favoris'), 'Web & commerce', kbe('Sales','Ventes'), kbe('Creation','Création'), kbe('AI','IA'), kbe('Customization','Personnalisation')]
@@ -17470,14 +17492,47 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         ? kbe('This app runs on its own server, on this computer, and that server is stopped. Start it, then retry.','Cette application a son propre serveur, sur cet ordinateur, et il est arrêté. Démarre-le, puis réessaie.')
         : kbe('This app is not in your menu yet. Add its address with “Add app”, under the title ' + name + '.','Cette application n’est pas encore dans ton menu. Ajoute son adresse avec « Ajouter une app », sous le titre ' + name + '.'))
       const status = (i,name) => {
-        if (typeof i === 'string') return empty[i] === 'archived' ? kbe('Archived', 'Rangé') : empty[i] === false ? kbe('To create','À créer') : ''
+        if (typeof i === 'string') return empty[i] === 'archived' ? kbe('Archived', 'Rangé') : empty[i] === 'install' ? kbe('Install', 'Installer') : empty[i] === false ? kbe('To create','À créer') : ''
         if (i === 7 && !pin(name)) return kbe('To connect','À brancher')
         if (i === 4 || i === 7) return !pin(name) || (i === 7 && down) ? kbe('Unavailable','Indisponible') : ''
         return ''
       }
+      // A shipped module that is not in the base yet: read what installing it adds, ask the person to confirm, then install it and open it.
+      const askInstall = async (tile, name) => {
+        setOffer({ tile, name, adds: null, busy: true, error: null })
+        try {
+          const p = await tile.plan()
+          setOffer((o) => (o !== null && o.tile === tile ? (p !== null && typeof p === 'object' && p.ok === true && Array.isArray(p.adds) ? { ...o, adds: p.adds, busy: false, error: null } : { ...o, busy: false, error: (p !== null && typeof p === 'object' && typeof p.message === 'string' && p.message !== '') ? p.message : kbe('The list of what will be added could not be read. Try again in a moment.', 'La liste de ce qui sera ajouté n’a pas pu être lue. Réessaie dans un instant.') }) : o))
+        } catch (e) {
+          setOffer((o) => (o !== null && o.tile === tile ? { ...o, busy: false, error: kbe('The list of what will be added could not be read. Try again in a moment.', 'La liste de ce qui sera ajouté n’a pas pu être lue. Réessaie dans un instant.') } : o))
+        }
+      }
+      const runInstall = async () => {
+        if (offer === null || offer.adds === null) return
+        const tile = offer.tile
+        setOffer((o) => (o !== null && o.tile === tile ? { ...o, busy: true, error: null } : o))
+        try {
+          const r = await tile.install()
+          if (r === null || typeof r !== 'object' || r.ok !== true) {
+            setOffer((o) => (o !== null && o.tile === tile ? { ...o, busy: false, error: (r !== null && typeof r === 'object' && typeof r.message === 'string' && r.message !== '') ? r.message : kbe('The installation did not go through. Try again in a moment.', 'L’installation n’a pas abouti. Réessaie dans un instant.') } : o))
+            return
+          }
+          setOffer(null)
+          setEmpty((prev) => { const next = { ...prev }; delete next[tile.id]; return next })
+          try { await tile.open() } catch (e) { /* the page of the module says it */ }
+        } catch (e) {
+          setOffer((o) => (o !== null && o.tile === tile ? { ...o, busy: false, error: kbe('The installation did not go through. Try again in a moment.', 'L’installation n’a pas abouti. Réessaie dans un instant.') } : o))
+        }
+      }
       const open = async ([i,name]) => {
         const tile = tiles.find((t) => t.id === i)
-        if (tile) { try { await tile.open() } catch (e) { /* the page of the tile says it */ } return }
+        if (tile) {
+          let state = empty[i]
+          if (state === undefined && typeof tile.ready === 'function') { try { state = await tile.ready() } catch (e) { /* the tile cannot say */ } }
+          if (state === 'install' && typeof tile.plan === 'function' && typeof tile.install === 'function') { await askInstall(tile, name); return }
+          try { await tile.open() } catch (e) { /* the page of the tile says it */ }
+          return
+        }
         const over = tiles.find((t) => t.over === i)
         if (over) { try { if (over.ready !== null && await over.ready() === true) { await over.open(); return } } catch (e) { /* the card opens what it always did */ } }
         if (routes[i]) { set(i === 12 ? {view:'gallery',nav:'kybers',detailPath:null,detailRoot:null} : {view:routes[i]}); return }
@@ -17506,15 +17561,38 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const cards = all.filter(([i,,group]) => tag === 0 || (tag === 1 ? fav.includes(i) : group === tag))
       const item = core.find(([i]) => i === detail)
       const chat = typeof window.__KB_OPEN__?.chat === 'function' ? (text) => window.__KB_OPEN__.chat(text) : null
+      // What installing a shipped module will add, shown before anything is written; an error stays in the window, with « Try again ».
+      const installBox = offer === null ? null : kbPortalDe(h('div', { className: 'kbmi-bg', onClick: (e) => { if (e.target === e.currentTarget && offer.busy !== true) setOffer(null) } },
+        h('div', { className: 'kbmi', role: 'dialog', 'aria-modal': 'true', 'aria-label': kbe('Install ', 'Installer ') + offer.name, 'data-kb': 'tile-install', onKeyDown: (e) => { if (e.key === 'Escape' && offer.busy !== true) setOffer(null) } },
+          h('div', { className: 'kbmi-head' },
+            h('h3', null, kbe('Install ', 'Installer ') + offer.name),
+            h('button', { type: 'button', className: 'kbmi-x', 'aria-label': kbe('Close', 'Fermer'), disabled: offer.busy === true, onClick: () => setOffer(null) }, '✕')),
+          offer.adds === null && offer.error === null
+            ? h('p', null, kbe('Reading what will be added…', 'Lecture de ce qui sera ajouté…'))
+            : offer.adds === null
+              ? h(React.Fragment, null,
+                h('p', { className: 'kbmi-err', role: 'alert' }, offer.error),
+                h('div', { className: 'kbmi-acts' },
+                  h('button', { type: 'button', className: 'kbmi-btn', disabled: offer.busy === true, onClick: () => setOffer(null) }, kbe('Close', 'Fermer')),
+                  h('button', { type: 'button', className: 'kbmi-btn main', disabled: offer.busy === true, onClick: () => { void askInstall(offer.tile, offer.name) } }, kbe('Try again', 'Réessayer'))))
+              : h(React.Fragment, null,
+                h('p', null, offer.adds.length > 1 ? kbe('These modules will be added to your base:', 'Ces modules seront ajoutés à ta base :') : kbe('This module will be added to your base:', 'Ce module sera ajouté à ta base :')),
+                h('ul', { className: 'kbmi-list', 'data-kb': 'tile-install-list' }, offer.adds.map((m) => h('li', { key: m.id }, m.name !== null && typeof m.name === 'object' ? kbe(String(m.name.en || m.id), String(m.name.fr || m.name.en || m.id)) : m.id))),
+                h('p', null, kbe('A copy of the base is kept first. You can turn it off later: its tables are put away, nothing is deleted.', 'Une copie de la base est gardée d’abord. Tu pourras le désactiver plus tard : ses tables sont rangées, rien n’est supprimé.')),
+                offer.error !== null ? h('p', { className: 'kbmi-err', role: 'alert' }, offer.error) : null,
+                h('div', { className: 'kbmi-acts' },
+                  h('button', { type: 'button', className: 'kbmi-btn', disabled: offer.busy === true, onClick: () => setOffer(null) }, kbe('Cancel', 'Annuler')),
+                  h('button', { type: 'button', className: 'kbmi-btn main', 'data-kb': 'tile-install-go', disabled: offer.busy === true, onClick: () => { void runInstall() } }, offer.busy === true ? kbe('Installing…', 'Installation…') : offer.error !== null ? kbe('Try again', 'Réessayer') : kbe('Install', 'Installer')))))))
       // The modules that are not built yet: mock-ups to click through, apart from what works (launcher/demos.js).
       const demos = home === 'ready' ? kbHome.DEMOS : []
       if (demo !== null && home === 'ready') return h('div',{className:'khh','data-kb-pw-full':''},h(kbHome.Demo,{ runtime, sessions: sessionsSvc, workspace: uiWorkspaceSvc, id: demo, open: showDemo, module: (to) => { if (tiles.some((t) => t.id === to)) { showDemo(null); void open([to]) } }, close: () => showDemo(null) }))
       if (!item && !list && home !== 'none') {
         const placed = all.map((card) => {
           const label = status(card[0],card[1])
-          return { id: typeof card[0] === 'number' ? 'core:' + card[0] : 'tile:' + card[0], name: card[1], src: kbSvgSrc(card[3]), label, off: label !== '', open: () => open(card) }
+          const install = typeof card[0] === 'string' && empty[card[0]] === 'install'
+          return { id: typeof card[0] === 'number' ? 'core:' + card[0] : 'tile:' + card[0], name: card[1], src: kbSvgSrc(card[3]), label, ...(install ? { install: true } : {}), off: label !== '' && !install, open: () => open(card) }
         }).concat(demos.map((d) => ({ id: 'demo:' + d.id, name: kbe(d.en, d.fr), src: kbHome.demoSrc(d), label: kbe('Mock-up','Maquette'), demo: true, open: () => showDemo(d.id) })), pins.filter((a) => !kbLauncherPin(a) && kbPinnedSafeUrl(a.url)).map((a) => ({ id: 'pin:' + a.id, name: a.title, icon: kbPinnedIconOf(a), tint: kbPinnedColorOf(a), extra: true, open: () => set({view:'pinned-app',pinnedAppId:a.id}) })))
-        return h('div',{'data-kb-pw-full':'',style:{boxSizing:'border-box',width:'100%',height:'100%',minHeight:0}},home === 'ready' ? h(kbHome.Home,{ apps: placed, showAll: () => setList(true), chat }) : null)
+        return h(React.Fragment, null, h('style', null, kbLauncherCss), h('div',{'data-kb-pw-full':'',style:{boxSizing:'border-box',width:'100%',height:'100%',minHeight:0}},home === 'ready' ? h(kbHome.Home,{ apps: placed, showAll: () => setList(true), chat }) : null), installBox)
       }
       return h('div',{className:'khla'}, h('style',null,kbLauncherCss), h('main',null,
         h('div',{className:'khla-top'},h('h2',null,'Applications'),item || home === 'none' ? null : h('button',{className:'khla-back',onClick:()=>setList(false)},kbe('My page','Ma page'))),
@@ -17527,8 +17605,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         h('div',{className:'khla-grid'},cards.length === 0 ? h('p',{style:{gridColumn:'1/-1',textAlign:'center'}},kbe('Select a star to add a favorite.','Sélectionne une étoile pour ajouter un favori.')) : cards.map(card=>{
           const [i,name,,svg] = card
           const label = status(i,name), active = fav.includes(i)
+          const install = typeof i === 'string' && empty[i] === 'install'
           return h('div',{key:i,className:'khla-tile'},h('button',{className:'khla-open','data-kh-app':i,onClick:()=>open(card)},
-            h('span',{className:'khla-pic'+(label ? ' khla-off' : '')},h('img',{src:kbSvgSrc(svg),alt:''})),name,label ? h('small',null,label) : null),
+            h('span',{className:'khla-pic'+(label && !install ? ' khla-off' : '')},h('img',{src:kbSvgSrc(svg),alt:''})),name,label ? h('small', install ? { className: 'khla-go' } : null,label) : null),
             h('button',{className:'khla-star','aria-label':tags[1]+' · '+name,'aria-pressed':active,onClick:()=>{
               const next = active ? fav.filter(x=>x!==i) : fav.concat(i)
               star(next); try { localStorage.setItem('kb.launcher.stars',JSON.stringify(next)) } catch (e) { /* in-memory only */ }
@@ -17536,7 +17615,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         })),
         item || demos.length === 0 || tag !== 0 ? null : h('div',{className:'khla-apart'},h('h2',null,kbe('Mock-ups','Maquettes')),h('p',null,kbe('Not built yet. Click through them and say what you want changed.','Pas encore développées. Parcours-les et dis ce que tu veux changer.')),
           h('div',{className:'khla-grid'},demos.map((d) => h('div',{key:d.id,className:'khla-tile'},h('button',{className:'khla-open','data-kh-app':'demo:'+d.id,onClick:()=>showDemo(d.id)},h('span',{className:'khla-pic'},h('img',{src:kbHome.demoSrc(d),alt:''})),kbe(d.en,d.fr)))))),
-        item ? null : h('nav',{'aria-label':kbe('Filters','Filtres')},tags.map((t,i)=>i > 1 && !all.some((c) => c[2] === i) ? null : h('button',{key:i,'aria-pressed':tag===i,onClick:()=>filter(i)},t)))) )
+        item ? null : h('nav',{'aria-label':kbe('Filters','Filtres')},tags.map((t,i)=>i > 1 && !all.some((c) => c[2] === i) ? null : h('button',{key:i,'aria-pressed':tag===i,onClick:()=>filter(i)},t)))), installBox )
     }
     const KbPinnedAppsBlock = (props) => {
       try {

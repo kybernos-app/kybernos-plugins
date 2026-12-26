@@ -198,5 +198,30 @@ await ok('the Apps page sees the modules and both templates of the base, and the
   service.close()
 })
 
+await ok('planning a shipped module says exactly what installing it adds, and writes nothing', () => {
+  for (const id of ['knowledge', 'notes', 'helpdesk', 'products', 'sales', 'properties', 'alm-fixes', 'creative']) {
+    const service = fresh()
+    const paths = pathsOf(service.dir)
+    const api = makeApi({ service, ports: { paths } })
+    const plan = api.module({ op: 'plan', id })
+    assert.equal(plan.ok, true, id + ': ' + JSON.stringify(plan))
+    assert.ok(plan.adds.length > 0 && plan.adds.every((a) => typeof a.id === 'string' && a.name && a.name.en && a.name.fr), id + ': every module added has a name in both languages')
+    assert.equal(service.list().length, 0, id + ': the plan creates nothing')
+    assert.equal(readBusiness(paths.business).db, undefined, id + ': no business base is made by a plan')
+    const r = api.module({ op: 'add', id, lang: 'en' })
+    assert.equal(r.ok, true, id + ': ' + JSON.stringify(r))
+    const active = business(service).modules().filter((m) => m.state === 'active' && m.id !== 'core').map((m) => m.id)
+    assert.deepEqual(active, plan.adds.map((a) => a.id), id + ': the plan is what the install added')
+    assert.deepEqual(api.module({ op: 'plan', id }).adds, [], id + ': active, nothing more to add')
+    service.close()
+  }
+  const service = fresh()
+  const paths = pathsOf(service.dir)
+  const api = makeApi({ service, ports: { paths } })
+  assert.equal(api.module({ op: 'plan', id: 'nope' }).error, 'unknown_module')
+  assert.equal(makeApi({ service }).module({ op: 'plan', id: 'knowledge' }).error, 'unavailable')
+  service.close()
+})
+
 rmSync(root, { recursive: true, force: true })
 console.log('\nkybernos-db modules: ' + count + ' checks passed')

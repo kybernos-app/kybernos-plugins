@@ -18,8 +18,9 @@ Two windows: a save names the revision it started from; an older one is refused 
 Its id is stable: `core:<n>` (a card of `kbLauncherCards`), `tile:<id>` (a plugin's tile), `pin:<id>` (a pinned app), `demo:<id>` (a mock-up). A layout that names an app that is gone
 keeps its place without drawing it; a new app takes the first free cell.
 
-A plugin adds its tile through `window.__KB_LAUNCHER__.register({ id, label: { en, fr }, art, group, order, ready, open })`. `art` is a name of `kbLauncherArt`; `ready` answers false when
-the module has no data yet (the tile then says « To create »). With `over: <n>` the plugin has no tile: the card `core:<n>` opens it once `ready` answers true, and what it always opened until then (Creative Studio: the
+A plugin adds its tile through `window.__KB_LAUNCHER__.register({ id, label: { en, fr }, art, group, order, ready, open, plan?, install? })`. `art` is a name of `kbLauncherArt`; `ready` answers false when
+the module has no data yet (the tile then says « To create »). For a shipped module the plugin can answer `'install'` instead: the tile says « Install », `plan()` gives what the install would add (the
+modules it needs included, `{ ok: true, adds: [{ id, name: { en, fr } }] }`), the page asks the person to confirm, then calls `install()` and opens the module. With `over: <n>` the plugin has no tile: the card `core:<n>` opens it once `ready` answers true, and what it always opened until then (Creative Studio: the
 video editor alone, then the app).
 
 ## One module, one page

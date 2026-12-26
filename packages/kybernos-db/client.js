@@ -828,6 +828,7 @@ window.__ModuleLoader__.load({
           missing: kt('Cet enregistrement n’existe plus.', 'This record no longer exists.'),
           deleted: kt('Cet enregistrement a été supprimé.', 'This record was deleted.'),
           unknown_db: kt('Cette app n’existe plus.', 'This app no longer exists.'),
+          unknown_module: kt('Ce module n’est pas proposé par cette version de Kybernos.', 'This module is not offered by this version of Kybernos.'),
           archived: kt('Cette app ou cette table est rangée : rétablis-la d’abord.', 'This app or table is put away: restore it first.'),
           'not-archived': kt('Range-la d’abord : on ne supprime que ce qui est rangé.', 'Put it away first: only what is archived can be deleted.'),
           published: kt('Cette app est publiée : arrête sa publication d’abord.', 'This app is published: unpublish it first.'),
@@ -5177,7 +5178,8 @@ window.__ModuleLoader__.load({
       const openRowOf = ({ db, object, id }) => { const m = MODULES.find((x) => x.tables.includes(object)); creationSource().open({ id: db }, object, m === undefined ? '' : m.id, id) }
 
       // The modules of this plugin on the Applications page (the core's registry, window.__KB_LAUNCHER__), each opened alone on the app that holds it: the one open last, else the first.
-      // Put away with its app, the tile says « Archived » and leads to the archived apps. With no such app it says « To create », and asks Kaby for one (the page of the apps when no chat can open).
+      // Put away with its app, the tile says « Archived » and leads to the archived apps. With no such app, a shipped module says « Install »: the page confirms what it adds, then
+      // calls `install` and opens it. Any other says « To create » and asks Kaby for one (the page of the apps when no chat can open).
       const launcherTiles = () => MODULES.map((m) => {
         const find = async () => {
           const r = await call('GET', '/state')
@@ -5191,22 +5193,38 @@ window.__ModuleLoader__.load({
         }
         return {
           id: m.id, label: m.label, art: m.id, group: 3, order: m.order, over: m.over,
-          ready: async () => { if (m.free === true) return true; const f = await find(); return f.away ? 'archived' : !f.ok || f.db !== null },
+          // 'install': the module is shipped and can be put in with one click; false: only Kaby can make it
+          ready: async () => {
+            if (m.free === true) return true
+            const f = await find()
+            if (f.away) return 'archived'
+            if (!f.ok || f.db !== null) return true
+            return m.adds === undefined ? false : 'install'
+          },
+          // What installing the module would add (its needs included), read from the host: only the shipped modules have it
+          plan: m.adds === undefined ? null : async () => { const r = await call('POST', '/module', { op: 'plan', id: m.adds }); return r.ok && Array.isArray(r.adds) ? { ok: true, adds: r.adds } : { ok: false, message: errorText(r) } },
+          install: m.adds === undefined ? null : () => moduleSeam.add(m.adds),
           open: async () => {
             const f = await find()
             if (f.db !== null) return creationSource().open({ id: f.db.id }, firstOf(m, f.db), m.id)
             if (m.free === true) return creationSource().open({ id: '' }, '', m.id)
             if (f.away) return creationSource().home()
-            const wish = m.adds !== undefined ? kt('Active le module « ' + m.adds + ' » dans ma base (module_turn).', 'Turn on the module “' + m.adds + '” in my base (module_turn).') : kt('Crée-moi le module « ' + m.label.fr + ' » dans mes Tables, avec quelques vues utiles. Montre-moi ce que tu vas créer avant de le faire.', 'Create the “' + m.label.en + '” module in my Tables, with a few useful views. Show me what you will create before doing it.')
+            if (m.adds !== undefined) {
+              // the Applications page confirms first and calls `install` itself; opened directly, the module goes in and its page opens
+              const done = await moduleSeam.add(m.adds)
+              const g = done.ok ? await find() : null
+              return g !== null && g.db !== null ? creationSource().open({ id: g.db.id }, firstOf(m, g.db), m.id) : creationSource().home()
+            }
+            const wish = kt('Crée-moi le module « ' + m.label.fr + ' » dans mes Tables, avec quelques vues utiles. Montre-moi ce que tu vas créer avant de le faire.', 'Create the “' + m.label.en + '” module in my Tables, with a few useful views. Show me what you will create before doing it.')
             try { if (f.ok && m.any !== true && typeof window.__KB_ASK__ === 'function' && window.__KB_ASK__(wish) !== false) return undefined } catch (e) { /* the chat could not open */ }
             return creationSource().home()
           },
         }
       })
 
-      /** For the page a module takes the place of: `offered` is true when no app has it, put away or not; `add` puts it in the base; `open` opens it. */
+      /** For the page a module takes the place of: `offered` is true when no app has it, put away or not (shipped modules, ready to install); `add` puts it in the base; `open` opens it. */
       const moduleSeam = Object.freeze({
-        offered: async (id) => { const tile = launcherTiles().find((t) => t.id === id); return tile !== undefined && await tile.ready() === false },
+        offered: async (id) => { const tile = launcherTiles().find((t) => t.id === id); if (tile === undefined) return false; const state = typeof tile.ready === 'function' ? await tile.ready() : true; return state === false || state === 'install' },
         add: async (id) => { const r = await call('POST', '/module', { op: 'add', id, lang: kt('fr', 'en') }); return r.ok ? { ok: true } : { ok: false, message: errorText(r) } },
         open: (id) => launcherTiles().find((t) => t.id === id).open(),
       })

@@ -26,7 +26,7 @@ import { can, fieldAccess, grantOf, grantUpdates, isGroup, profileOf, queryRecor
 import { findObject } from './store/catalog.mjs'
 import { planUndo, readHistory } from './history.mjs'
 import { rollbackModule, setModuleState } from './modules/engine.mjs'
-import { installShipped } from './modules/shipped.mjs'
+import { installShipped, planShipped } from './modules/shipped.mjs'
 import { businessOf } from './agent/module-tools.mjs'
 import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts } from './modules/stock.mjs'
 import { changeRow, createRow, removeRow, restoreRow } from './modules/orders.mjs'
@@ -204,10 +204,18 @@ export function makeApi ({ service, ports = {} }) {
       return { ok: true, db: r.db, installed: r.installed }
     },
 
+    /** What adding a shipped module would add, without writing: `{ op: 'plan', id }` → `{ ok, id, adds: [{ id, name: { en, fr } }] }`. */
+    planModule ({ id }) {
+      if (!plain(ports.paths)) return fail('unavailable', 'no module can be added from here')
+      const r = planShipped(service, { id })
+      return r.ok ? { ok: true, id: r.id, adds: r.adds } : fail(r.code, r.message)
+    },
+
     /** A module of the business base turned on or off, or taken back, by the person on the Modules tab: `{ db, id, op: on|off|rollback }`. Off and back also put away the modules that need it. */
     module (body) {
       const a = plain(body) ? body : {}
       if (a.op === 'add') return this.addModule(a)
+      if (a.op === 'plan') return this.planModule(a)
       if (!['on', 'off', 'rollback'].includes(a.op)) return fail('invalid', 'op is on, off or rollback')
       const t = service.byId(typeof a.db === 'string' ? a.db : '')
       if (!t.ok) return fromStore(t)
