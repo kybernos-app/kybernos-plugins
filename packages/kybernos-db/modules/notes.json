@@ -1,0 +1,261 @@
+{
+  "id": "notes",
+  "version": "1.0.0",
+  "name": {
+    "en": "Notes",
+    "fr": "Notes"
+  },
+  "description": {
+    "en": "Your ideas, meetings and calls, linked to your customers, orders and products, with a graph and whiteboards. A new note is visible to its author only. In the text of a note, [[contact/ID]] or [[note/ID]] is a link to a record.",
+    "fr": "Tes idées, tes réunions et tes appels, reliés à tes clients, tes commandes et tes produits, avec un graphe et des tableaux blancs. Une nouvelle note n’est visible que par son auteur. Dans le texte d’une note, [[contact/ID]] ou [[note/ID]] est un lien vers une fiche."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "note_board",
+      "label": {
+        "en": "Whiteboards",
+        "fr": "Tableaux blancs"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          }
+        },
+        {
+          "key": "book",
+          "type": "text",
+          "label": {
+            "en": "Notebook",
+            "fr": "Carnet"
+          }
+        },
+        {
+          "key": "scope",
+          "type": "choice",
+          "label": {
+            "en": "Visible to",
+            "fr": "Visible par"
+          },
+          "options": [
+            {
+              "key": "me",
+              "label": {
+                "en": "Only me",
+                "fr": "Moi seul"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "team",
+              "label": {
+                "en": "My team",
+                "fr": "Mon équipe"
+              },
+              "color": "teal"
+            }
+          ]
+        },
+        {
+          "key": "about",
+          "type": "longtext",
+          "label": {
+            "en": "About",
+            "fr": "Concerne"
+          }
+        },
+        {
+          "key": "items",
+          "type": "longtext",
+          "label": {
+            "en": "Drawing",
+            "fr": "Dessin"
+          }
+        },
+        {
+          "key": "files",
+          "type": "attachment",
+          "label": {
+            "en": "Pictures",
+            "fr": "Photos"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "note",
+      "fields": [
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {
+            "en": "Kind",
+            "fr": "Genre"
+          },
+          "options": [
+            {
+              "key": "meeting",
+              "label": {
+                "en": "Meeting",
+                "fr": "Réunion"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "call",
+              "label": {
+                "en": "Call",
+                "fr": "Appel"
+              },
+              "color": "green"
+            },
+            {
+              "key": "visit",
+              "label": {
+                "en": "Visit",
+                "fr": "Visite"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "idea",
+              "label": {
+                "en": "Idea",
+                "fr": "Idée"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "decision",
+              "label": {
+                "en": "Decision",
+                "fr": "Décision"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "page",
+              "label": {
+                "en": "Page",
+                "fr": "Page"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "day",
+              "label": {
+                "en": "Journal",
+                "fr": "Journal"
+              },
+              "color": "pink"
+            }
+          ]
+        },
+        {
+          "key": "book",
+          "type": "text",
+          "label": {
+            "en": "Notebook",
+            "fr": "Carnet"
+          }
+        },
+        {
+          "key": "scope",
+          "type": "choice",
+          "label": {
+            "en": "Visible to",
+            "fr": "Visible par"
+          },
+          "options": [
+            {
+              "key": "me",
+              "label": {
+                "en": "Only me",
+                "fr": "Moi seul"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "team",
+              "label": {
+                "en": "My team",
+                "fr": "Mon équipe"
+              },
+              "color": "teal"
+            }
+          ]
+        },
+        {
+          "key": "day",
+          "type": "date",
+          "label": {
+            "en": "Day",
+            "fr": "Jour"
+          }
+        },
+        {
+          "key": "tags",
+          "type": "text",
+          "label": {
+            "en": "Tags",
+            "fr": "Étiquettes"
+          }
+        },
+        {
+          "key": "text",
+          "type": "longtext",
+          "label": {
+            "en": "Text",
+            "fr": "Texte"
+          }
+        },
+        {
+          "key": "about",
+          "type": "longtext",
+          "label": {
+            "en": "About",
+            "fr": "Concerne"
+          }
+        },
+        {
+          "key": "cover",
+          "type": "attachment",
+          "label": {
+            "en": "Cover",
+            "fr": "Couverture"
+          }
+        },
+        {
+          "key": "files",
+          "type": "attachment",
+          "label": {
+            "en": "Pictures",
+            "fr": "Photos"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "note_board",
+      "id": "note_board-1-all",
+      "name": {
+        "en": "All whiteboards",
+        "fr": "Tous les tableaux blancs"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ]
+}

@@ -104,6 +104,8 @@ const SCREEN_APPS = {
 };
 /* the skills are files, not tables: skills.js reads them, makes the side and the home */
 SCREEN_APPS.skills = { name: 'Skills', icon: 'sparkles', color: '#7048e8', rules: ['skill'], tables: [], side: [], home: () => [] };
+/* the page of notes.html (notes.js), which reads the tables a note can name when the base has them */
+SCREEN_APPS.notes = { name: 'Notes', icon: 'notepad-text', color: '#b07900', side: [['note'], ['note_board']], tables: ['contact', 'orders', 'order_line', 'product', 'support_ticket', 'project', 'property', 'knowledge_article'], home: () => [] };
 /* the rules of the CRM, drawn inside the CRM's own page (kybernos-plugin/apps/crm): `solo`, one page without a menu */
 SCREEN_APPS.crm = { name: 'CRM', icon: 'user', color: '#0b7285', solo: 'rules', rules: ['deal', 'company', 'contact'], tables: ['contact'], side: [], home: () => [] };
 const APP = (id => ({ id, ...SCREEN_APPS[id] }))(Object.hasOwn(SCREEN_APPS, QS.get('app') || '') ? QS.get('app') : 'alm');
@@ -146,7 +148,8 @@ function calc() {
 
 /* ---------- writing: what differs from the last known state goes to the host, in order ---------- */
 let LINE = Promise.resolve(), WAIT = 0;
-const real = v => Array.isArray(v) ? v.map(real) : IDS.get(v) ?? v;
+/* `PARTS.refs(text)`: what an app does with a text that names a record inside it */
+const real = v => Array.isArray(v) ? v.map(real) : IDS.get(v) ?? (PARTS.refs && typeof v === 'string' ? PARTS.refs(v) : v);
 const same = (a, b) => Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a || []) === JSON.stringify(b || []) : (a ?? '') === (b ?? '');
 /* the host may change other records after a write (a total, a stock): they are read again as soon as nothing waits */
 const queue = fn => { WAIT++; LINE = LINE.then(fn).catch(() => {}).finally(() => { WAIT--; if (!WAIT) setTimeout(watch, 40); }); };

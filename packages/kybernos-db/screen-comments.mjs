@@ -9,6 +9,7 @@
 // Kept in one small file (`comments.json`), written then renamed. No value of a row is kept or sent, only its title when that field is not protected. Nothing here is for an app published
 // on the web: its rows are written there.
 
+import { KEPT_ROWS } from './access/guard.mjs'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -42,6 +43,9 @@ export function placeOf (db, at) {
   if (at.field !== undefined) { if (!obj.fields.some((f) => f.key === at.field)) return null; out.field = at.field }
   return out
 }
+
+/** A comment on a record that its maker keeps (a private note), for somebody who cannot see this record: what was said about it is not shown either. */
+const keptAway = (db, at) => at.record !== undefined && Object.hasOwn(KEPT_ROWS, at.object) && db.get(at.object, at.record) === null
 
 /** The words for a place, read from the app each time: `{ object, record, field, gone }`. */
 export function nameOf (db, at) {
@@ -262,7 +266,7 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
     const chat = rows === null ? null : chatOf(id, t.db, rows)
     const undoable = new Set(load().passes.filter((p) => p.db === id && canUndo(t.db, p)).map((p) => p.id))
     return {
-      ok: true, comments: load().comments.filter((c) => c.db === id).map((c) => shown(t.db, c, undoable)),
+      ok: true, comments: load().comments.filter((c) => c.db === id && !keptAway(t.db, c.at)).map((c) => shown(t.db, c, undoable)),
       reachable: rows !== null, chat,
       chats: (rows ?? []).filter((r, i) => i < CHATS_SHOWN || r.sessionId === chat).map((r) => ({ id: r.sessionId, title: chatTitle(r) })),
     }

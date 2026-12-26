@@ -51,7 +51,7 @@ test('it is offered by name, approved on a card, and put in once with what it ne
   ok(await tools.module_turn.execute(on.arguments))
   const listed = ok(await tools.module_list.execute({}))
   assert.deepEqual(listed.modules.filter((m) => m.state === 'active').map((m) => m.id).sort(), ['alm', 'alm-fixes', 'core', 'project-tasks', 'projects'])
-  assert.deepEqual(listed.available.map((m) => m.id ?? m), ['knowledge', 'helpdesk', 'creative', 'products', 'sales', 'properties'])
+  assert.deepEqual(listed.available.map((m) => m.id ?? m), ['knowledge', 'notes', 'helpdesk', 'creative', 'products', 'sales', 'properties'])
   assert.deepEqual(ok(installAlm(service, { id: 'alm-fixes', snapshots: paths.snapshots })).installed, [])
   const db = service.byId(listed.db).db
   ok(await tools.module_turn.execute({ id: 'alm', on: false }))

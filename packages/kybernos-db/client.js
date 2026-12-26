@@ -1771,6 +1771,7 @@ window.__ModuleLoader__.load({
       // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the activity log); `shop`: it needs the Products
       // module; `names`: what a table is called there; `adds`: the shipped module Kaby turns on when no app has it. Inventory shows the goods of the products as « Stock ».
       // `over`: the card of the page this module opens from once a base has it, instead of a tile of its own (9: Creative Studio, else the video editor alone).
+      // `page`: the file of screens/ that holds it, when it is not the shared one.
       // `screens`: the app of screens/ that shows it, in a frame, when its module is in the base (or when the database has every table of `whole`).
       const MODULES = Object.freeze([
         { id: 'products', label: { en: 'Products', fr: 'Produits' }, tables: ['product', 'product_variant'], shop: true, adds: 'products', screens: 'products', whole: ['product', 'product_variant', 'stock_move'], order: 10 },
@@ -1779,6 +1780,7 @@ window.__ModuleLoader__.load({
         { id: 'properties', label: { en: 'Real estate agency', fr: 'Agence immobilière' }, tables: ['property', 'lettings', 'sales'], needs: ['property'], adds: 'properties', screens: 'properties', whole: ['property', 'sales', 'lettings'], order: 13 },
         { id: 'issues', label: { en: 'ALM', fr: 'ALM' }, tables: ['test_run', 'bug', 'test_case', 'test_scenario', 'test_plan', 'test_result', 'milestone', 'alm_version', 'fix_campaign', 'worktree', 'delivery', 'improvement', 'case_proposal', 'handoff', 'issue', 'ticket'], needs: ['test_run', 'bug', 'issue', 'ticket'], adds: 'alm-fixes', screens: 'alm', whole: ['test_run', 'bug'], order: 14 },
         { id: 'knowledge', label: { en: 'Knowledge', fr: 'Connaissances' }, tables: ['knowledge_article'], adds: 'knowledge', screens: 'knowledge', whole: ['knowledge_article'], order: 15 },
+        { id: 'notes', label: { en: 'Notes', fr: 'Notes' }, tables: ['note_board', 'note'], needs: ['note_board'], adds: 'notes', screens: 'notes', whole: ['note', 'note_board'], page: 'notes.html', order: 15 },
         { id: 'helpdesk', label: { en: 'HelpDesk', fr: 'HelpDesk' }, tables: ['support_ticket'], adds: 'helpdesk', screens: 'helpdesk', whole: ['support_ticket'], order: 16 },
         { id: 'creative', label: { en: 'Creative Studio', fr: 'Creative Studio' }, tables: ['creation', 'creative_asset', 'creation_export', 'campaign'], needs: ['creation'], adds: 'creative', screens: 'creative', whole: ['creation', 'creative_asset'], over: 9, order: 16 },
         { id: 'memory', label: { en: 'Memory', fr: 'Mémoire' }, tables: [LOG_TAB], any: true, free: true, order: 17 },
@@ -1789,7 +1791,7 @@ window.__ModuleLoader__.load({
       /** Whether this module has its own screens for this database (screens/, in a frame). An app published on the web keeps the Tables. Somebody whose rights show only one table of it has the screens too. */
       const ownScreens = (m, d) => m !== null && typeof m.screens === 'string' && plain(d) && ((Array.isArray(d.modules) && d.modules.some((x) => x.id === m.screens && x.state === 'active') && d.objects.some((o) => m.tables.includes(o.key))) || m.whole.every((k) => d.objects.some((o) => o.key === k))) && pubOf(d) === null
       /** The address of those screens, on a record when one was asked for. */
-      const screensUrl = (app, d, object, record, lang, chat) => BASE + '/screens/' + qs(Object.assign({ db: d, lang, app }, chat ? { chat: 1 } : {}, record ? { object, record } : {}))
+      const screensUrl = (app, d, object, record, lang, chat) => BASE + '/screens/' + ((MODULES.find((m) => m.screens === app) || {}).page || '') + qs(Object.assign({ db: d, lang, app }, chat ? { chat: 1 } : {}, record ? { object, record } : {}))
       /** The members, their profiles and what these may do (screens/rights.html): one page for the whole Kybernos, whatever app is open. */
       const rightsUrl = (lang, object) => BASE + '/screens/rights.html' + qs(Object.assign({ lang }, object ? { object } : {}))
       /** What Kaby remembers (screens/memory.html): the memories of the account, the lessons of the agent teams, those of the workspace. No app holds them. */

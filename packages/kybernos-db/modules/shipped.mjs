@@ -10,7 +10,8 @@ import { validateModule } from './spec.mjs'
 
 export const KNOWLEDGE = 'knowledge'
 export const HELPDESK = 'helpdesk'
-export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, HELPDESK, CREATIVE, ...COMMERCE])
+export const NOTES = 'notes'
+export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, NOTES, HELPDESK, CREATIVE, ...COMMERCE])
 /** Shipped modules nobody asks for by name: they go in with one that needs them, never back on when the person turned them off. */
 const NEEDED = Object.freeze(['crm', 'crm-activities'])
 /** A manifest as shipped, raw. */

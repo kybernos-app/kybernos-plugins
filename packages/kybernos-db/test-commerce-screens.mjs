@@ -125,7 +125,7 @@ test('the reason of a request starts with a capital when it is a rule of the per
 })
 
 test('one look for every page: the same bar, and the theme of the person (colours, corners, text) followed in all of them', () => {
-  for (const page of ['index.html', 'rights.html', 'memory.html', 'skills.html']) {
+  for (const page of ['index.html', 'rights.html', 'memory.html', 'skills.html', 'notes.html']) {
     const html = src(page)
     assert.ok(html.includes('smart.css') && html.includes('<script src="smart.js"></script>'), page)
   }

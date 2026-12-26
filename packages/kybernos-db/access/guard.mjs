@@ -20,6 +20,8 @@ export const NEEDS_APPROVAL = 'this needs an approval: it cannot be done as a pa
 export const ADMIN_CALLS = Object.freeze(['setProfiles', 'replaceRules', 'addObject', 'archiveObject', 'restoreObject', 'deleteObject', 'archive', 'unarchive', 'setModules', 'addField', 'updateObject', 'updateField', 'saveView', 'removeView', 'apply'])
 const OPS = Object.freeze({ create: 'create', update: 'edit', delete: 'delete', restore: 'delete' })
 const JOURNAL_PAGE = 1000
+/** Tables whose records can be kept by their maker: while the choice holds this value nobody else sees the record, whatever the rights on the table say. */
+export const KEPT_ROWS = Object.freeze({ note: ['scope', 'me'], note_board: ['scope', 'me'] })
 
 export function guardDb ({ db, rights, mine }) {
   /** While a gesture is rehearsed: what it touches, and whether a part of it needs an approval. */
@@ -28,7 +30,10 @@ export function guardDb ({ db, rights, mine }) {
   const objects = (opts) => db.objects(opts).filter((o) => seen(o.key))
   const objectOf = (key) => findObject(objects({ all: true }), key)
   /** A table where own records and the others' do not have the same rights is the only one where it matters whose a record is. */
-  const splits = (key) => Object.values(rights(key)).some(([own, others]) => own !== others)
+  const splits = (key) => keeps(key) || Object.values(rights(key)).some(([own, others]) => own !== others)
+  const keeps = (key) => Object.hasOwn(KEPT_ROWS, key)
+  /** A record its maker keeps, and the maker is somebody else. */
+  const closed = (key, rec, own) => keeps(key) && !own && rec.values[KEPT_ROWS[key][0]] === KEPT_ROWS[key][1]
 
   const isMine = (obj, rec, maker) => {
     if (mine === null) return false
@@ -40,7 +45,7 @@ export function guardDb ({ db, rights, mine }) {
     return obj.fields.some((f) => f.type === 'person' && typeof rec.values[f.key] === 'string' && (rec.values[f.key] === mine.id || mine.names.includes(rec.values[f.key].trim().toLowerCase())))
   }
   const ownership = (obj, rec) => splits(obj.key) && isMine(obj, rec, db.makers(obj.key, rec.id).get(rec.id))
-  const visible = (obj, rec) => answerOf(rights(obj.key), 'see', ownership(obj, rec)) === 'allow'
+  const visible = (obj, rec) => { const own = ownership(obj, rec); return !closed(obj.key, rec, own) && answerOf(rights(obj.key), 'see', own) === 'allow' }
 
   const secrets = (obj) => obj.fields.filter((f) => f.protection === 'secret').map((f) => f.key)
   const clean = (obj, rec) => {
@@ -89,7 +94,7 @@ export function guardDb ({ db, rights, mine }) {
     if (obj === undefined) return []
     const all = db.list(obj.key, opts)
     const [own, others] = rights(obj.key).see
-    const kept = own === others ? all : (() => { const by = db.makers(obj.key); return all.filter((r) => isMine(obj, r, by.get(r.id)) ? own > 0 : others > 0) })()
+    const kept = own === others && !keeps(obj.key) ? all : (() => { const by = db.makers(obj.key); return all.filter((r) => { const me = isMine(obj, r, by.get(r.id)); return !closed(obj.key, r, me) && (me ? own : others) > 0 }) })()
     return secrets(obj).length === 0 ? kept : kept.map((r) => clean(obj, r))
   }
 
@@ -130,13 +135,13 @@ export function guardDb ({ db, rights, mine }) {
     objects,
     get: (key, id) => { const at = reach(key, id); return at === null ? null : clean(at.obj, at.rec) },
     list,
-    count: (key) => { const obj = objectOf(key); if (obj === undefined) return 0; const [own, others] = rights(obj.key).see; return own === others ? db.count(obj.key) : list(obj.key).length },
+    count: (key) => { const obj = objectOf(key); if (obj === undefined) return 0; const [own, others] = rights(obj.key).see; return own === others && !keeps(obj.key) ? db.count(obj.key) : list(obj.key).length },
     makers: (key, id) => (objectOf(key) === undefined ? new Map() : db.makers(key, id)),
     backlinks (key, id, opts) {
       if (reach(key, id) === null) return []
       return db.backlinks(key, id, opts).filter((g) => seen(g.object)).map((g) => {
         const [own, others] = rights(g.object).see
-        if (own === others) return g
+        if (own === others && !keeps(g.object)) return g
         // the count the store gives is of every link: it is counted again on what is seen
         const field = objectOf(g.object).fields.find((f) => f.key === g.field)
         const ids = list(g.object).filter((r) => [r.values[field.key]].flat().includes(id)).map((r) => r.id)
