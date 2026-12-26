@@ -209,12 +209,14 @@ try {
   {
     const w = world({ net: { ...NET, now: { 'acme/skills/ship': md('ship', 'Ships', 'changed') } } })
     let needs = ['audit', 'runs', 'installs']
-    const checked = []; const saved = []
+    const checked = []; const saved = []; const looks = []
     const rule = { id: 'r1', title: 'Audits', phrase: 'If a check failed, prevent it' }
-    globalThis[DB] = { rules: { skills: { needs: () => needs, check: (f, by) => { checked.push([f, by]); return f.audit === 'fail' ? rule : null }, saved: (f) => saved.push(f.name) } } }
+    globalThis[DB] = { rules: { skills: { needs: () => needs, check: (f, by, o) => { looks.push(o.look); checked.push([f, by]); return f.audit === 'fail' ? rule : null }, saved: (f) => saved.push(f.name) } } }
     const stop = await w.app.request({ source: 'acme/skills', skill: 'ship', reason: 'to ship', sessionId: 's' })
     assert.deepEqual([stop.error, stop.rule], ['rule', rule])
     assert.deepEqual(checked[0], [{ name: 'ship', origin: 'public', github: true, source: 'acme/skills', runs: true, audit: 'fail', installs: 0 }, 'kaby'])
+    assert.equal((await w.app.repo('acme/skills')).skills.some((s) => s.stop?.rule === rule), true)
+    assert.deepEqual([looks[0], new Set(looks.slice(1))], [false, new Set([true])], 'an install asks the rules, a reading only looks')
     const tool = installTool(w.app.request, () => 's')
     const args = { source: 'acme/skills', skill: 'seo', reason: 'pages' }
     const asked = await tool.execute(args, {})

@@ -603,13 +603,13 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       const l = t === null ? [] : t.db.businessRules().filter((r) => r.spec.on === 'skill' && r.spec.eff === 'block')
       return l.length === 0 ? null : [...new Set(l.flatMap((r) => r.spec.conds).map((c) => ({ runs: 'runs', auditfail: 'audit', auditwarn: 'audit', installs: 'installs' })[c.f ?? c.k]).filter(Boolean))]
     },
-    /** The rule that stops this install, as `{ id, title, phrase }`, or null. `facts`: `{ name, origin, github, runs?, audit?, installs? }`. */
-    check (facts, by) {
+    /** The rule that stops this install, as `{ id, title, phrase }`, or null. `facts`: `{ name, origin, github, runs?, audit?, installs? }`. With `look`, nobody is installing: the answer is only shown, and the rule did nothing worth counting. */
+    check (facts, by, { look = false } = {}) {
       const t = on()
       if (t === null) return null
       const rule = stopping(t.db.businessRules(), [skillView(facts)], by)
       if (rule === null) return null
-      note(t.db, { rule: rule.id, on: 'skill', record: facts.name, name: facts.name, outcome: 'blocked', text: by === 'kaby' ? 'Kaby' : '' })
+      if (!look) note(t.db, { rule: rule.id, on: 'skill', record: facts.name, name: facts.name, outcome: 'blocked', text: by === 'kaby' ? 'Kaby' : '' })
       return stopped(rule).extra.rule
     },
     /** A skill was installed: what follows from it. */

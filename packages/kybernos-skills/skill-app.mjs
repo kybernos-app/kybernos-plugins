@@ -70,7 +70,7 @@ export function makeSkillApp (api, { now = () => Date.now(), model = () => db()?
     return facts
   }
   /** Null when nothing prevents it, else `{ error, rule }`. A rule whose facts cannot be read stops: letting it through would be a rule that sleeps. */
-  const gate = async (what, by = 'you') => {
+  const gate = async (what, by = 'you', look = false) => {
     const r = rules()
     if (r === null) return null
     try {
@@ -78,7 +78,7 @@ export function makeSkillApp (api, { now = () => Date.now(), model = () => db()?
       if (needs === null) return null
       const facts = await factsFor(needs, what)
       if (facts === null) return { ok: false, error: 'rule_facts' }
-      const stop = r.check(facts, by)
+      const stop = r.check(facts, by, { look })
       return stop === null ? null : { ok: false, error: 'rule', rule: stop }
     } catch (e) { return { ok: false, error: 'rule_facts' } }
   }
@@ -199,7 +199,7 @@ export function makeSkillApp (api, { now = () => Date.now(), model = () => db()?
   // ── a repository, and what is found for a need ─────────────────────────────────────────────────────────────
   const facts = async (source, name, text, extra) => {
     const a = await api.audit(source, name)
-    const stop = await gate({ name, source, kind: 'github', text })
+    const stop = await gate({ name, source, kind: 'github', text }, 'you', true)
     return { source, name, ...extra, audits: a.ok === true ? a.audits : null, runs: runsCommands(text), stop }
   }
   const repo = async (given) => {

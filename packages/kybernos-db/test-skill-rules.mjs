@@ -72,6 +72,7 @@ test('a rule stops an install, for whom it says, and is noted', () => {
   const all = w.write('Empêcher d’installer un skill dont un contrôle de sécurité a échoué')
   assert.deepEqual(w.rules.skills.needs(), ['audit'])
   assert.equal(w.rules.skills.check(fact({ audit: 'fail' }), 'you').id, all.id)
+  assert.equal(w.rules.skills.check(fact({ audit: 'fail' }), 'you', { look: true }).id, all.id, 'reading a repository shows the rule, and counts nothing (the count is below)')
   assert.equal(w.rules.skills.check(fact({ audit: 'warn' }), 'you'), null)
   w.write('Empêcher Kaby d’installer un skill qui peut lancer des commandes')
   assert.deepEqual(w.rules.skills.needs().sort(), ['audit', 'runs'])
