@@ -74,6 +74,11 @@ export function contactsDoor (service) {
     create: (values, by = 'crm') => write((db) => db.create('activity', values, by), ACTIVITIES_MODULE),
     update: (id, values, by = 'crm') => write((db) => db.update('activity', id, values, by), ACTIVITIES_MODULE),
     remove: (id, by = 'crm') => write((db) => db.remove('activity', id, by), ACTIVITIES_MODULE),
+    /** Brings back the deleted row of a CRM id (the last one deleted), with everything the CRM does not know of it; `missing` when there is none. */
+    revive: (ref, by = 'crm') => write((db) => {
+      const gone = db.list('activity', { deleted: true }).filter((r) => (r.values.crm_ref || r.id) === ref).sort((a, b) => (a.deleted.at < b.deleted.at ? 1 : -1))[0]
+      return gone === undefined ? { ok: false, code: 'missing', message: 'no deleted row' } : db.restore('activity', gone.id, by)
+    }, ACTIVITIES_MODULE),
   })
   return Object.freeze({
     activities,

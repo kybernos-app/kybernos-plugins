@@ -153,6 +153,9 @@ export function activitiesFromBase (records, contacts) {
   }).sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
 }
 
+/** Whether a stored value already says what the CRM would write: the same, or the whole text of which the CRM keeps the first part. */
+const holds = (stored, v) => (blank(stored) && blank(v)) || stored === v || (v === false && blank(stored)) || (typeof stored === 'string' && typeof v === 'string' && v.length >= 300 && stored.startsWith(v))
+
 /** Sends the CRM's changes of activities to the base. Throws when the base refuses one, so the CRM file is not written either. */
 export function pushActivities (door, changes, by = 'crm') {
   const mine = changes.filter((c) => c.kind === 'activity')
@@ -165,7 +168,14 @@ export function pushActivities (door, changes, by = 'crm') {
     const there = index.get(c.entityId)
     if (c.after === null) { if (there) must(door.activities.remove(there.id, by)); continue }
     const next = rowOf(c.after, (id) => contacts.get(id)?.id)
-    if (!there) { must(door.activities.create(next, by)); continue }
+    if (!there) {
+      // an undone delete, or an event the server sends again: the same row comes back, with what another module keeps on it (a transcript, a ticket)
+      const back = typeof door.activities.revive === 'function' ? door.activities.revive(c.entityId, by) : { ok: false }
+      if (!back.ok) { must(door.activities.create(next, by)); continue }
+      const values = Object.fromEntries(Object.entries(next).filter(([k, v]) => k !== 'crm_ref' && !holds(back.record.values[k], v)))
+      if (Object.keys(values).length > 0) must(door.activities.update(back.record.id, values, by))
+      continue
+    }
     const was = c.before === null ? {} : rowOf(c.before, (id) => contacts.get(id)?.id)
     const values = Object.fromEntries(Object.entries(next).filter(([k, v]) => k !== 'crm_ref' && v !== was[k]))
     if (Object.keys(values).length > 0) must(door.activities.update(there.id, values, by))

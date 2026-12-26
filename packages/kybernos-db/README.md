@@ -137,13 +137,27 @@ does not name goes in « More ». The tables stay reachable in Apps, and an ALM 
 
 `screens/?app=<id>` draws any app declared in `SCREEN_APPS` (`model.js`): its name, icon, tables, menu and home blocks; `LAY` arranges its tables. The tile is an entry of `MODULES` in `client.js`
 (`screens`, `whole`, `adds`), the module is a JSON file named in `OFFERED` (`modules/shipped.mjs`), a script of its own goes in `index.html` and in `SCREEN_FILES`. Such a script hooks in through `PARTS`:
-`list[table]` draws the list itself, `top[table]` a block above the fields of a record, `field['table.field']` one field, `after` runs once the page is drawn. The home of an app is kept under `home:<app>`.
+`list[table]` draws the list itself, `top[table]` a block above the fields of a record, `field['table.field']` one field, `after` runs once the page is drawn,
+`quick[table]` replaces the quick filters, `below[table]` draws a block under the first section of a record. `only` in `SCREEN_APPS` keeps some rows of a table (`{ activity: ['type', ['call', …]] }`), and a
+`LAY` entry named `<app>:<table>` arranges a shared table for that app alone (`plain`: a list without grouping or other views; `noband`: no summary ring). The home of an app is kept under `home:<app>`.
 
 ## Knowledge: articles (`modules/knowledge.json`, `screens/knowledge.js`, since 2026-12-26)
 
 One table, `knowledge_article`: title, topic, status (draft, in review, published), who it is for (the team, or customers), and the text in Markdown, read as a page or written. The Markdown is escaped
 first: an article cannot bring HTML or a script. Kaby finds the published ones with `knowledge_search` (`kybernos-knowledge/articles.mjs`), within the rights of the agent who asks; what is for the team is
 never returned to the front desk. Tests: `test-rights.mjs`, `test-client.mjs`.
+
+## HelpDesk: tickets and interactions (`modules/helpdesk.json`, `screens/helpdesk.js`, since 2026-12-26)
+
+A call, an e-mail and a chat are one record, an interaction: a row of the CRM's `activity`, told apart by `type`. The module adds the option `chat` and three fields (`transcript`, `outcome`, `ticket`) to that
+table, and one table of its own, `support_ticket`. Nothing in `crm-activities` changes: installing the module is the upgrade, after the usual copy of the base. The CRM only writes the fields it maps, so an
+edit or a sync there never erases these; a row deleted here and sent again by the CRM is restored with them (`activities.revive`).
+
+- `transcript` is a JSON list: `{ t, who: customer | kaby | person, text }` or `{ t, action }`, `t` in seconds. It is personal: hidden from members until granted. Without it, the plain
+  `Caller:` / `Assistant:` text of today's calls is shown, with no times.
+- The player only loads `/kybernos/crm/recording/<id>`; an `https` address is a link, anything else is refused. No recording is said in words.
+- A ticket with no number gets the next one (`createRow`); deleted ones count, so a number is never used twice.
+- The module sends nothing, calls nobody and refunds nothing. Real calls do not carry a timed transcript yet. Tests: `test-helpdesk.mjs`.
 
 ## Products and their stock (`modules/products*`, `modules/stock.mjs`, since 2026-12-22)
 

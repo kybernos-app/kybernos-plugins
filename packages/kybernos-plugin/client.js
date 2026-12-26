@@ -12062,7 +12062,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (s.indexOf('widget') >= 0) return 'widget'
       if (s.indexOf('whatsapp') >= 0) return 'whatsapp'
       if (s.indexOf('telegram') >= 0) return 'telegram'
-      if (s.indexOf('session') >= 0 || s.indexOf('chat') >= 0) return 'session'
+      if (s.indexOf('session') >= 0 || s.indexOf('chat') >= 0 || a.type === 'chat') return 'session'
       if (a.type === 'call') return 'phone'
       if (a.type === 'sms' || a.type === 'email') return a.type
       return 'note'
@@ -17342,6 +17342,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // The tiles a plugin puts on the Applications page (docs/dev/business-menu.md, « A tile on the Applications page »). The core knows no such plugin by name; the artwork stays here.
     //   window.__KB_LAUNCHER__.register({ id, label: { en, fr }, art, group, order, open: () => void, ready: () => Promise<boolean> })
     const kbLauncherArt = {
+      helpdesk: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M10 14q0-7 7-7h38q7 0 7 7v26H10Z" fill="#ffb132"></path><rect x="18" y="16" width="30" height="5" rx="2.5" fill="#fff"></rect><rect x="18" y="26" width="20" height="5" rx="2.5" fill="#fff"></rect><path d="M6 36h17q3 11 13 11t13-11h17v22q0 8-8 8H14q-8 0-8-8Z" fill="#ff7641"></path></svg>',
       knowledge: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#0bc6ab" d="M5 11Q21 7 36 18V63Q20 53 5 56Z"></path><path fill="#3869ef" d="M67 11Q51 7 36 18V63Q52 53 67 56Z"></path><path fill="#263aa6" d="M36 18L45 14V58L36 63Z"></path><path fill="#ffb132" d="M48 13l10-2v25l-5-4-5 5z"></path></svg>',
       access: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#3869ef" d="M36 5l27 9v20q0 23-27 33Q9 57 9 34V14Z"></path><path fill="#263aa6" d="M36 5l27 9v20q0 23-27 33Z"></path><circle cx="36" cy="28" r="9" fill="#ffb132"></circle><path fill="#fff" d="M20 50q2-11 16-11t16 11q-6 7-16 11-10-4-16-11Z"></path></svg>',
       properties: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M36 6L5 32h9v32h44V32h9Z" fill="#fc6180"></path><path d="M36 6v58h22V32h9Z" fill="#9042ab"></path><rect x="29" y="42" width="14" height="22" rx="2" fill="#ffb132"></rect><rect x="20" y="33" width="10" height="9" rx="2" fill="#fff"></rect><rect x="42" y="33" width="10" height="9" rx="2" fill="#fff"></rect></svg>',

@@ -389,7 +389,7 @@
       if (s.indexOf('widget') >= 0) return 'widget'
       if (s.indexOf('whatsapp') >= 0) return 'whatsapp'
       if (s.indexOf('telegram') >= 0) return 'telegram'
-      if (s.indexOf('session') >= 0 || s.indexOf('chat') >= 0) return 'session'
+      if (s.indexOf('session') >= 0 || s.indexOf('chat') >= 0 || a.type === 'chat') return 'session'
       if (a.type === 'call') return 'phone'
       if (a.type === 'sms' || a.type === 'email') return a.type
       return 'note'

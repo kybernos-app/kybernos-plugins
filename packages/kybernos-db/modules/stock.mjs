@@ -19,6 +19,7 @@ export const PROMO = 'product_promo'
 export const COMBO = 'product_combo'
 export const DEFAULT_VARIANT = 'Standard'
 export const REASON_MAX = 500
+const TICKET = 'support_ticket' // of the HelpDesk module
 
 const no = (code, message, extra) => ({ ok: false, code, message, ...extra })
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -134,6 +135,11 @@ function moveRow (db, values, by, sign) {
  * first movement. A product an agent makes is a draft: putting it on sale is another decision. A table that only shares the name `stock_move` is written like any other.
  */
 export function createRow (db, object, values, by, sign) {
+  if (object === TICKET && plain(values) && blank(values.number) && db.modules().some((m) => m.id === 'helpdesk' && m.state === 'active' && m.objects.includes(TICKET))) {
+    // the next number, a deleted ticket keeping its own: people say it aloud, so it never means two requests
+    const last = db.list(TICKET, { deleted: 'all' }).reduce((n, r) => Math.max(n, Number.isInteger(r.values.number) ? r.values.number : 0), 0)
+    return db.create(object, { ...values, number: last + 1 }, by, sign)
+  }
   if (plain(values) && object === COMBO) {
     const [combo, part] = [values.combo, values.product].map((id) => (blank(id) ? null : db.get(PRODUCT, id)))
     if (combo !== null && typeOf(combo.values) !== 'combo') return no('not_combo', 'this product is not a combo: change its type first')
