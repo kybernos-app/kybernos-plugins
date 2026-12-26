@@ -221,6 +221,8 @@ async function start() {
   Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = labels.get(f.o.slice(1)) || f.o; })); if (!Object.keys(DT).length && !APP.solo) return sorry(T('There is no table for this app here yet.'));
   document.title = APP.name; APPS[APP.name] = { icon: APP.icon, color: APP.color, side: sideOf() }; stdSide[APP.name] = JSON.stringify(APPS[APP.name].side);
   const m = memo(); (m.pins || []).forEach(x => PINS.add(x)); Object.assign(SAVED, m.saved); BSEEN = m.seen === true; MINI = m.mini === true; Object.assign(S, { fold: m.fold === true, per: m.per || 20, open: m.open || {} });
+  /* what an app works its figures out with, when it is a file of the host (supply.js) */
+  if (PARTS.ready && await PARTS.ready !== true) return sorry(T('The local server is not answering.'));
   const got = await Promise.all(Object.values(DT).map(loadTable)), bad = got.find(r => !r.ok); if (bad) return sorry(why(bad));
   FP = db.fingerprint; SEQ = await lastSeq(); takeViews(db); calc(); await readLayout(); await cRead();
   const at = m.at || {}, d = BYKEY[at.dt], to = BYKEY[QS.get('object')];
