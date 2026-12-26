@@ -288,12 +288,12 @@ const originOf = (url) => { try { const u = new URL(url); return u.origin } catc
 
 /**
  * The page to fill: with `url`, the open page that already shows it, else an open page of the same site navigated to it, else the blank tab, else a new page; without `url`, the last open page whose origin
- * is one of the entry's sites. Resolves to `{ targetId }` or `{ reason: 'no_page' }`.
+ * is one of the entry's sites. Resolves to `{ targetId }` or `{ reason: 'no_page' }`. `skip(targetInfo)`: pages that are never chosen (the person's own, in the right pane).
  */
-export async function pickPage (cdp, { origins, url } = {}) {
+export async function pickPage (cdp, { origins, url, skip = () => false } = {}) {
   const accepted = acceptableOrigins(origins)
   const { targetInfos } = await cdp.send('Target.getTargets')
-  const pages = targetInfos.filter((t) => t.type === 'page')
+  const pages = targetInfos.filter((t) => t.type === 'page' && !skip(t))
   if (typeof url === 'string' && url !== '') {
     const same = pages.filter((t) => t.url.split('#')[0] === url.split('#')[0])
     if (same.length > 0) return { targetId: same[same.length - 1].targetId, navigated: false }

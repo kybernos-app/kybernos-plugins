@@ -20,6 +20,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 export const BODY_LIMIT = 24 * 1024
+export const VIEW_LIMIT = 256 * 1024 // a text the person pastes into the page of the live view
 export const IMPORT_LIMIT = 900 * 1024 // Hands refuses a line of more than 1 MiB: the CSV, once in JSON, must fit in one
 export const KINDS = ['login', 'apikey', 'secret', 'card']
 export const FORMATS = ['chrome', '1password', 'bitwarden']
@@ -44,7 +45,7 @@ const HTTP = {
   bad_request: 400, bad_kind: 400, bad_name: 400, bad_secret: 400, bad_origin: 400, bad_origins: 400, too_many_origins: 400, bad_card_number: 400, bad_card_expiry: 400, bad_totp: 400, bad_note: 400,
   bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, bad_kit: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, bad_currency: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
   json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, wrong_kit: 409, no_vault: 404, damaged: 409, cannot_be_opened: 409,
-  no_chrome: 503, crash_loop: 503, browser_unavailable: 503, chrome_failed: 503, profile_in_use: 409, no_window: 409, nothing_typed: 409, several_password_fields: 409, no_username: 409, bad_url: 400,
+  no_chrome: 503, crash_loop: 503, browser_unavailable: 503, chrome_failed: 503, profile_in_use: 409, no_window: 409, view_gone: 410, private_step: 409, nothing_typed: 409, several_password_fields: 409, no_username: 409, bad_url: 400,
   unknown_request: 404, expired: 410, replaced: 409, cancelled: 409, already_used: 409, card_changed: 409, cvv_required: 400, approval_needed: 409, not_approved: 409,
   not_implemented: 501, not_available: 503, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
 }
@@ -521,6 +522,28 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     await asked(() => browser().ownerDone())
     return { done: true }
   })
+
+  // ── the live view (hands-ops-view.mjs): the dedicated browser in the right pane. The page asks for one picture after the other and sends the person's mouse and keyboard back. The first call
+  // that starts anything is « open », a write: the person asked for that page.
+  const VIEW_ID = /^v\d+-[a-z0-9]{1,8}$/
+  const checkView = (id) => { if (!isText(id) || !VIEW_ID.test(id)) throw refuse('bad_request', 'The page is missing.', 'id'); return id }
+  const view = (name, params) => asked(() => browser().view(name, params))
+
+  routes['/kybernos-vault/browser/view/list'] = route(['GET'], {}, async () => {
+    const r = await view('list', {})
+    return { state: r.state, pages: r.pages }
+  })
+
+  routes['/kybernos-vault/browser/view/open'] = route(['POST'], { body: true }, async ({ body }) => {
+    if (body.targetId !== undefined && !(isText(body.targetId) && /^[A-Za-z0-9-]{8,64}$/.test(body.targetId))) throw refuse('bad_request', 'The page is missing.', 'targetId')
+    return view('open', pick(body, ['url', 'targetId', 'width', 'height', 'scale']))
+  })
+
+  routes['/kybernos-vault/browser/view/frame'] = route(['GET'], {}, async ({ query }) => view('frame', { id: checkView(query.get('id')), after: Number(query.get('after') ?? 0), waitMs: Number(query.get('wait') ?? 0) }))
+
+  routes['/kybernos-vault/browser/view/act'] = route(['POST'], { body: true, limit: VIEW_LIMIT }, async ({ body }) => view('act', { id: checkView(body.id), acts: body.acts }))
+
+  routes['/kybernos-vault/browser/view/close'] = route(['POST'], { body: true }, async ({ body }) => view('close', { id: checkView(body.id) }))
 
   // ── payments (lot 5): the payment panel beside the chat ─────────────────────────────────────────────────────────────────────────────────────
   // The panel lists the requests that wait for the OWNER (summaries and their words: never the card number, the expiry or a code), approves one (with the code the owner typed, when none is saved)

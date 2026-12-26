@@ -103,6 +103,8 @@ import { mountShellCompressor } from './shell-compress.mjs'
 import { mountToolProfiles, mountWorkerExecutionGuard, readHarnessWorkerPolicy } from './tool-profiles.mjs'
 import { setSwitch as toolsSetSwitch, switchOf as toolsSwitchOf } from './tools-patch.mjs'
 import { computerUseState, setComputerUse } from './computer-use-switch.mjs'
+import { engineOf, fetchPackages } from './tool-packages.mjs'
+import { frameCheck } from './frame-check.mjs'
 import { poserForceProposition } from './agents-proposition.mjs'
 import { translateBatch as i18nTranslateBatch, modelList as i18nModelList } from './i18n-translate.mjs'
 import { createI18nStore, serveI18nStore } from './i18n-store.mjs'
@@ -13600,38 +13602,28 @@ function boot(ctx) {
         if (list.indexOf('web') !== -1) return { profile: 'web', source: 'default' }
         return { profile: list.length > 0 ? list[0] : null, source: 'fallback' }
       }
-      // Catalogue verifie. `workers` = l outil se gere dans la page Workers (la page Outils ne le dessine pas : elle lit ce meme etat, via cette route).
-      // `drivers` = les pilotes connus d'un registre a place
-      // unique ; `known: false` = paquet inconnu, on le DIT au lieu de peindre
-      // un bouton qui echouerait.
+      // What this route can mount in a profile. Browser Use and Computer Use are switched in Kybernos Suite; Codex, Claude Code and ZCode in AI Providers and Models.
+      // `drivers` = the known drivers of a registry with one place.
       const KB_TOOLS_CATALOG = [
-        { id: 'browser-use', group: 'exp', label: 'Browser Use',
+        { id: 'browser-use', label: 'Browser Use',
           registry: { id: 'browser-use', name: '@deepseek-ai/dsh-browser-use' },
-          slot: 'browserUse', prefix: 'mcp__playwright-mcp__', toolCount: 24,
-          needs: 'The Vault\'s dedicated browser (Settings > Vault > Browser) when switched on there, guarded by kybernos-guard.',
-          profileDir: nodePathJoin(dshHomeSync(), 'kybernos', 'browser-profile'),
           drivers: [
             { id: 'browser-use-playwright', name: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp', label: 'Playwright MCP', def: true,
-              config: { mode: 'launch', headless: false, userDataDir: nodePathJoin(dshHomeSync(), 'kybernos', 'browser-profile'), executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' } },
+              config: { mode: 'launch', headless: false, userDataDir: nodePathJoin(dshHomeSync(), 'kybernos', 'browser-profile'), ...(process.platform === 'darwin' ? { executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' } : {}) } },
             { id: 'browser-use-devtools', name: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp', label: 'Chrome DevTools MCP',
               config: { userDataDir: nodePathJoin(dshHomeSync(), 'kybernos', 'browser-profile') } },
             { id: 'browser-use-stagehand', name: '@deepseek-ai/dsh-experimental-browser-use-stagehand-native', label: 'Stagehand' } ] },
         // The engine ships its driver: nothing to install, the profile only says on or off (computer-use-switch.mjs). It runs with kybernos-guard or not at all.
-        { id: 'computer-use', group: 'exp', label: 'Computer Use', engine: '@deepseek-ai/dsh-cua-macos',
-          slot: 'computerUse', prefix: 'cua', toolCount: 1, supported: process.platform === 'darwin',
-          needs: 'Uses the apps of this Mac, one checked step at a time. Asks before sending, deleting or paying. Needs Accessibility + Screen Recording (System Settings > Privacy).' },
-        { id: 'auto-review', group: 'exp', label: 'Auto review', known: false,
-          why: 'An engine capability (the current model reviews its own work): no package to mount from this plugin.' },
-        { id: 'codex', group: 'ext', label: 'Codex', workers: true, connection: '@deepseek-ai/dsh-subagent-codex' },
-        { id: 'claude-code', group: 'ext', label: 'Claude Code', workers: true, connection: '@deepseek-ai/dsh-subagent-claude-code' },
+        { id: 'computer-use', label: 'Computer Use', engine: '@deepseek-ai/dsh-cua-macos',
+          supported: process.platform === 'darwin' },
+        { id: 'codex', label: 'Codex', connection: '@deepseek-ai/dsh-subagent-codex' },
+        { id: 'claude-code', label: 'Claude Code', connection: '@deepseek-ai/dsh-subagent-claude-code' },
         // ZCode n’est pas un paquet npm : c’est un connecteur MCP personnalisé
         // (dsh-mcp-client + un serveur local). `mcp` porte donc de quoi écrire le
         // bloc ET reconnaître qu’il est déjà monté — sinon la page proposerait de
         // l’installer une seconde fois et le profil porterait deux entrées.
-        { id: 'zcode', group: 'ext', label: 'ZCode', workers: true, mcp: { id: 'mcp-client-zcode', serverName: 'zcode',
-            file: nodePathJoin(dshHomeSync(), 'mcp', 'zcode-mcp-server.mjs'), command: process.execPath, toolCallTimeoutMs: 600000 } },
-        { id: 'workbuddy', group: 'ext', label: 'WorkBuddy', known: false,
-          why: 'Community plugin: no package verified on our side, so no installation is offered here.' }
+        { id: 'zcode', label: 'ZCode', mcp: { id: 'mcp-client-zcode', serverName: 'zcode',
+            file: nodePathJoin(dshHomeSync(), 'mcp', 'zcode-mcp-server.mjs'), command: process.execPath, toolCallTimeoutMs: 600000 } }
       ]
       const kbToolsPatchPath = (profile) => {
         const dir = kbToolsProfilesDir()
@@ -13666,13 +13658,14 @@ function boot(ctx) {
         fallbackNames: e.registry !== undefined ? [e.registry.name] : [],
         ids: e.mcp !== undefined ? [e.mcp.id] : []
       })
-      // A tool the engine ships (Computer Use): null when it can be switched on here, else the sentence that says why not.
+      // A tool the engine ships (Computer Use): null when it can be switched on here, else why not (`guard` | `driver`; the Suite has the words, the route answers these).
+      const KB_TOOLS_BLOCKED = { guard: 'Computer Use only runs with the security guard: switch kybernos-guard on first.', driver: 'This version of the engine has no Computer Use driver.' }
       const kbToolsEngineReady = (e) => {
-        if (globalThis[Symbol.for('kybernos.guard')] === undefined) return 'Computer Use only runs with the security guard: switch kybernos-guard on first.'
+        if (globalThis[Symbol.for('kybernos.guard')] === undefined) return 'guard'
         try {
           for (let dir = dirname(realpathSync(process.argv[1])); dir !== dirname(dir); dir = dirname(dir)) if (existsSync(nodePathJoin(dir, 'node_modules', e.engine))) return null
         } catch (err) { /* told below */ }
-        return 'This version of the engine has no Computer Use driver.'
+        return 'driver'
       }
       const kbToolsSwitchRefusal = (why, label) => (why === 'no-row' ? label + ' is not mounted in this profile: nothing to switch.'
         : (why === 'expression' ? 'The "disabled" line of ' + label + ' is an expression (!!js) in the config file: only its owner can change it, edit it by hand.'
@@ -13682,7 +13675,7 @@ function boot(ctx) {
       // the file's mode. DSH reloads the file by itself a few seconds later.
       const kbToolsSwitchWrite = (cur, entry, raw, off, dry) => {
         if (raw === null && entry.engine === undefined) return { ok: false, error: 'no config file in ' + cur.profile }
-        if (entry.engine !== undefined && off !== true && kbToolsEngineReady(entry) !== null) return { ok: false, error: kbToolsEngineReady(entry) }
+        if (entry.engine !== undefined && off !== true && kbToolsEngineReady(entry) !== null) return { ok: false, error: KB_TOOLS_BLOCKED[kbToolsEngineReady(entry)] }
         const res = entry.engine !== undefined ? setComputerUse(raw, off !== true) : toolsSetSwitch(raw, kbToolsSwitchTarget(entry), off)
         if (res.ok !== true) return { ok: false, error: kbToolsSwitchRefusal(res.error, entry.label) }
         const action = off ? 'disable' : 'enable'
@@ -13723,18 +13716,10 @@ function boot(ctx) {
           const sw = eng !== null ? { disabled: eng.on === null ? null : eng.on !== true, can: eng.can, why: eng.why }
             : mounted === true ? toolsSwitchOf(txt, kbToolsSwitchTarget(e)) : { disabled: null, can: false, why: 'no-row' }
           return {
-            id: e.id, group: e.group, label: e.label,
-            disabled: sw.disabled, canSwitch: sw.can, switchWhy: sw.why, worker: e.workers === true,
-            known: e.known !== false, supported: e.supported !== false,
-            slot: e.slot !== undefined ? e.slot : null,
-            prefix: e.prefix !== undefined ? e.prefix : null,
-            toolCount: e.toolCount !== undefined ? e.toolCount : null,
-            needs: e.needs !== undefined ? e.needs : null,
-            why: e.why !== undefined ? e.why : null,
+            id: e.id, label: e.label,
+            disabled: sw.disabled, canSwitch: sw.can, switchWhy: sw.why,
+            supported: e.supported !== false,
             mounted, driver, builtin: e.engine !== undefined, blocked: e.engine !== undefined ? kbToolsEngineReady(e) : null,
-            packages: e.registry !== undefined
-              ? [e.registry.name].concat(Array.isArray(e.drivers) ? e.drivers.map((d) => d.name) : [])
-              : (isConn ? [e.connection] : []),
             drivers: Array.isArray(e.drivers) ? e.drivers.map((d) => ({ id: d.id, name: d.name, label: d.label, installed: kbToolsInstalled(cur.profile, d.name), isDefault: d.def === true })) : [],
             installed: e.registry !== undefined ? kbToolsInstalled(cur.profile, e.registry.name)
               : (isConn ? kbToolsInstalled(cur.profile, e.connection)
@@ -13757,7 +13742,7 @@ function boot(ctx) {
       const kbToolsBlock = (entry, driver, stamp) => {
         const L = []
         L.push('')
-        L.push('# ── Tools · ' + entry.label + ' — added ' + stamp + ' by the Tools tab (Kybers)')
+        L.push('# ── Tools · ' + entry.label + ' — added ' + stamp + ' by Kybernos')
         L.push('# Rollback: restore cordis.patch.yml.bak-outils-' + entry.id + '-' + stamp + ', then restart DSH.')
         L.push('- insert:')
         if (entry.registry !== undefined) {
@@ -13804,9 +13789,14 @@ function boot(ctx) {
         const entry = KB_TOOLS_CATALOG.filter((e) => e.id === family)[0]
         if (entry === undefined) return { ok: false, error: 'unknown family: ' + family }
         const path = kbToolsPatchPath(cur.profile)
+        // The packages of a driver family (the registry and its default driver), without mounting anything: the Suite's « Install », before it switches the ability on.
+        if (b.action === 'fetch') {
+          if (entry.registry === undefined) return { ok: false, error: 'nothing to fetch for ' + entry.label }
+          return fetchPackages({ profile: cur.profile, profileDir: dirname(path), packages: [entry.registry.name, entry.drivers.find((d) => d.def === true).name] })
+        }
         // « Install » (the recommended preset) and « remove » of a tool the engine ships are its switch: a backup put back would undo the rest of the file too.
         if (b.action === 'disable' || b.action === 'enable' || entry.engine !== undefined) {
-          if (entry.known === false || entry.supported === false) return { ok: false, error: entry.why !== undefined ? entry.why : 'unsupported tool' }
+          if (entry.supported === false) return { ok: false, error: 'unsupported tool' }
           return kbToolsSwitchWrite(cur, entry, kbToolsReadPatch(cur.profile), b.action === 'disable' || b.action === 'revert', b.dry === true)
         }
         if (b.action === 'revert') {
@@ -13832,7 +13822,7 @@ function boot(ctx) {
           } catch (e) { return { ok: false, error: 'write refused: ' + errText(e) } }
           return { ok: true, action: 'revert', profile: cur.profile, path, backup: name, chars: content.length, removed: content.length === 0, restart: true }
         }
-        if (entry.known === false || entry.supported === false) return { ok: false, error: entry.why !== undefined ? entry.why : 'unsupported tool' }
+        if (entry.supported === false) return { ok: false, error: 'unsupported tool' }
         const raw = kbToolsReadPatch(cur.profile)
         const txt = raw === null ? '' : raw
         const alreadyInstalled = entry.registry !== undefined ? (txt.indexOf(entry.registry.name) !== -1)
@@ -13851,7 +13841,7 @@ function boot(ctx) {
         const stamp = kbToolsStamp()
         const block = kbToolsBlock(entry, driver, stamp)
         const after = txt.length === 0
-          ? '# Profile patch — written by the Tools tab (Kybers).\n' + block
+          ? '# Profile patch — written by Kybernos.\n' + block
           : (txt.charAt(txt.length - 1) === '\n' ? txt + block : txt + '\n' + block)
         if (b.dry === true) {
           return { ok: true, dry: true, action: 'install', profile: cur.profile, source: cur.source, path,
@@ -13871,6 +13861,17 @@ function boot(ctx) {
           backup: backupName, driver: driver !== null && driver !== undefined ? driver.id : null,
           block, chars: after.length, restart: true }
       }
+      // The Browser tab of the right pane asks before it trusts its frame: may this website be drawn in a frame of ours? (frame-check.mjs: one word, never a header nor the page).
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/frame-check', handler: async (req, res) => {
+        if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
+        if (writeRefused(req, res)) return // it makes this computer ask a website: only for the signed-in page
+        const url = queryOf(req).get('url')
+        if (url === null || url.length > 4000) return sendJson(res, 400, { ok: false, error: 'an address is needed' })
+        const secure = String(req.headers['x-forwarded-proto'] ?? '') === 'https' ? 'https://' : 'http://'
+        let appOrigin = 'http://127.0.0.1'
+        try { appOrigin = new URL(secure + String(req.headers.host ?? '')).origin } catch (e) { /* the default refuses the same sites */ }
+        sendJson(res, 200, { ok: true, ...(await frameCheck(url, { appOrigin })) })
+      } }), 'kybernos: route frame-check')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/tools/state', handler: async (req, res) => {
         if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
         sendJson(res, 200, await kbToolsState(queryOf(req).get('profile')))
@@ -13879,7 +13880,7 @@ function boot(ctx) {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
         // L3-06: it adds or removes a driver (Computer Use, Browser Use, a coding agent) in the profile's cordis.patch.yml, which DSH reloads at once, and the agent has a shell: the
-        // write needs the signed session too. Its callers are the Tools tab and the Workers page, both pages.
+        // write needs the signed session too. Its callers are Kybernos Suite and the AI Providers page, both pages.
         if (writeRefused(req, res)) return
         sendJson(res, 200, await kbToolsApply(await readJsonBody(req, 200000)))
       } }), 'kybernos: route tools/apply')
@@ -14405,20 +14406,7 @@ const kbFeedbackSuiteVersion = (path, read) => {
 const kbFeedbackDshVersion = () => {
   const fromEnv = (typeof process !== 'undefined' && process.env !== undefined) ? str(process.env.DSH_VERSION) : null
   if (fromEnv !== null && fromEnv.trim() !== '') return fromEnv.trim()
-  try {
-    let dir = dirname(realpathSync(process.argv[1]))
-    for (let i = 0; i < 8; i++) {
-      const file = nodePathJoin(dir, 'package.json')
-      if (existsSync(file)) {
-        const pkg = JSON.parse(readFileSync(file, 'utf8'))
-        if (pkg !== null && pkg.name === '@deepseek-ai/dsh' && typeof pkg.version === 'string') return pkg.version
-      }
-      const up = dirname(dir)
-      if (up === dir) break
-      dir = up
-    }
-  } catch (e) { /* not started from a package: the version stays unknown, never made up */ }
-  return null
+  return engineOf()?.version ?? null // not started from a package: the version stays unknown, never made up
 }
 
 /** One POST to the relay, whatever goes wrong: a verdict, never an exception. `net` = the network (or the runtime) failed. */

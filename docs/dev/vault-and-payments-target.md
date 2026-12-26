@@ -108,6 +108,13 @@ Nod enters a login or a card through Chromium over CDP, with these properties, a
 - One Chrome per profile (a second one exits); headless and headed need a restart, which drops session-only cookies.
 - The guard (`kybernos-guard`) today allows `browser_run_code_unsafe` and navigation to loopback, link-local and the owner's own app: to be closed in lot 4, independently of the Vault.
 
+**Built 2026-12-26 (branch `feat/live-browser`): the person sees this browser in the right pane.** `hands-ops-view.mjs` gives a page as pictures (`Page.startScreencast`, or a sharp `Page.captureScreenshot` on a dense screen) and sends the person's mouse, keys and text back; the page side is `sources/kybernos-plugin-client/25d-live-browser.js`.
+
+- Routes: `GET /kybernos-vault/browser/view/list|frame`, `POST …/open|act|close`. All need the signed session; refused from the phone link and on a cloud computer.
+- A page the person opens is **hidden from the model**: the relay drops its events, filters it from `Target.getTargets` and refuses calls that name it, its popups included (`hide`, `createHidden`).
+- The person's input makes the model wait (`yieldTo`), which is not the private hold: during a private step the view has no picture and takes no act.
+- `GET /kybernos/frame-check?url=` (core plugin) reads one thing from a site, whether it may be framed, and answers a word. Sites that accept keep the engine's frame.
+
 ## 8. Payments
 
 - The card (number, expiry, holder) is sealed like any secret and stays on the owner's machine. **The security code is optional and off by default** (decision 2026-12-04, below): by default the owner types it for each payment, in a panel outside the chat, and it never reaches the model or the history; if the owner chose to save it, it is sealed in the card and only the payment step reads it.

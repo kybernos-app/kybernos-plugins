@@ -15,16 +15,6 @@ let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
 const src = readFileSync(process.env.KB_PLUGIN_CLIENT || join(dirname(fileURLToPath(import.meta.url)), 'client.js'), 'utf8')
 
-// Settings › Tools: the profile card is a column of rows. `.kbt2-stat` wraps (flex-wrap: wrap), and a column that wraps stretches its
-// rows to their content width instead of its own: the config path (max 340 px) pushed the copy button 36 px past the card and the
-// whole Settings page scrolled sideways at 390 px. The card says « no wrap » where it says « column ».
-{
-  const cards = [...src.matchAll(/className: '(kbt2-stat[^']*)'[^\n]*style: \{ flexDirection: 'column',([^}]*)\}/g)]
-  assert.ok(cards.length >= 2, 'the profile card and its skeleton are where the test expects them (' + cards.length + ')')
-  for (const c of cards) assert.match(c[0], /flexDirection: 'column', flexWrap: 'nowrap'/, 'a column card of the Tools page does not wrap: ' + c[1].trim())
-  ok('the Tools profile card (and its skeleton) is a column that does not wrap')
-}
-
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** The body of the stylesheet rule `sel{...}` (a whole line starts with it), or null. */
 const rule = (sel) => { const m = new RegExp('(?:^|\\n)' + esc(sel) + '\\{([^}]*)\\}').exec(src); return m === null ? null : m[1] }

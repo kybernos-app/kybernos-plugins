@@ -701,21 +701,21 @@ The form keeps a link to the older interview (the seeded skill `report-feedback`
 `kybernos_report_feedback`). No screenshot: a page cannot be captured without the screen-capture permission prompt. Code: `feedback-box.mjs`
 (the file, and the form-to-report mapping), the three routes in `index.js`, `test-feedback-box.mjs`, `test-feedback-form.mjs`.
 
-## Settings › Tools: on/off without uninstalling
+## Browser Use and Computer Use: on/off without uninstalling
 
-Each mounted tool card (Browser Use, Computer Use) has a switch. Off writes `disabled: true` on the tool's row of `profiles/<profile>/cordis.patch.yml`: the loader's own entry option, so the
+The two switches are cards of Kybernos Suite (`packages/kybernos-hub/client.js`, `modulesOutils`); there is no Tools page. With the Vault on, Browser Use is switched by the Vault's own route
+(its Chrome is the one the assistant drives); otherwise by `tools/apply`. A missing package is fetched by the card's Install button, at the engine's version. The allowed sites are on the Browser Use sheet.
+Off writes `disabled: true` on the tool's row of `profiles/<profile>/cordis.patch.yml`: the loader's own entry option, so the
 entry is stopped and not started while the package, the row and its config stay (zero engine patch). DSH reloads that file by itself a few seconds after the write
-(the profile's `hmr` entry watches it, measured 2026-10-06 and again on 0.2.2-alpha.2), so **no restart**: the page says so. On removes the line again. The state is
+(the profile's `hmr` entry watches it, measured 2026-10-06 and again on 0.2.2-alpha.2), so **no restart**. On removes the line again. The state is
 read the way the loader reads it: the last entry of the file that names the row and carries `disabled` wins, whether it is the row itself or a patch entry aimed at its
 id (the « light mode » block of the real profile switches the Browser Use and Computer Use drivers that way; ZCode has `disabled: true` in its own row). A family is switched at
 the row that publishes tools (the driver; its registry "publishes nothing by itself" and stays), a connection at its package row, ZCode at `mcp-client-zcode`. A
 `disabled: !!js …` expression, or a tool whose row is not in the file, is named and refused: the switch is greyed with the reason, nothing is written. Before each write a
 dated `cordis.patch.yml.bak-outils-onoff-<tool>-<stamp>` is kept (its own name, so « Remove (restore the backup) » never restores a switch), the rewrite is atomic and keeps the file's
-mode, and off-then-on gives the original file back byte for byte (`test-tools-patch.mjs`, and a sandbox round trip). A switched-off tool counts for nothing in « tools exposed to
-the model » and the Workers page reads it as « not turned on » (its « Turn on » asks `tools/apply` for `enable`).
-Codex, Claude Code and ZCode (`workers: true` in `KB_TOOLS_CATALOG`) have no card here any more: the page filters them out of the cards, the list and every counter, and the External
-tools group carries one line that opens Settings › Workers. The same host route serves them there: the Workers page reads `tools/state` for their switch state and their add-time backup
-and calls `tools/apply` for the dry run (`install` with `dry`), *Turn on*, the switch (`disable` / `enable`) and *Remove* (`revert`). Code: `tools-patch.mjs` (pure), `test-tools-patch.mjs`, `kbToolsState` / `kbToolsApply` in `index.js`, `KbToolsPage` in `client.js`.
+mode, and off-then-on gives the original file back byte for byte (`test-tools-patch.mjs`, and a sandbox round trip). The Workers page reads a switched-off connection as « not turned on » (its « Turn on » asks `tools/apply` for `enable`).
+Codex, Claude Code and ZCode are managed in Settings › AI Providers and Models. The same host route serves them there: the Workers page reads `tools/state` for their switch state and their add-time backup
+and calls `tools/apply` for the dry run (`install` with `dry`), *Turn on*, the switch (`disable` / `enable`) and *Remove* (`revert`). Code: `tools-patch.mjs` (pure), `test-tools-patch.mjs`, `kbToolsState` / `kbToolsApply` in `index.js`.
 
 ## The CRM store: change journal and undo
 
@@ -746,7 +746,7 @@ Under `$DSH_HOME` (else `~/.dsh`): `kybers/<id>/{kyber.yml,.kyber-ui.json,.kyber
 `kybernos/{i18n/jobs/<lang>.{plan,state}.json (the host-side translation run: what to translate, and where it is; deleted when the language is removed),tasks.json (0600), tasks.json.lock (a directory, held while a writer changes the file: the scheduler and the automation-creator skill both take it),settings.json,onboarding.json,gateway-sync-state.json,seeded-skills.json,quality/*.jsonl,i18n/<lang>.json}`,
 `skills/automation-creator/SKILL.md`,
 `kybernos-widget/{configs.json,conversations/,accounts/,bridge-state.json}` (accounts hold visitor emails), `beta-reports/`,
-`profiles/<profile>/cordis.patch.yml` (+ `.bak-outils-*`, Tools tab only; `.bak-outils-onoff-<tool>-*` for its on/off switch) and `AGENTS.md`. Reads `kybernos-cloud.json` (token, API
+`profiles/<profile>/cordis.patch.yml` (+ `.bak-outils-*`, by `tools/apply`; `.bak-outils-onoff-<tool>-*` for its on/off switch) and `AGENTS.md`. Reads `kybernos-cloud.json` (token, API
 base) and `.credentials.yaml` (browser-session secret). The quiz and cards score registry is `kybernos/progress.json`. Env: `DSH_HOME`, `HOME`, `DSH_WEB_PORT` (3080), `DSH_PROFILE`, `DSH_VERSION`,
 `KYBERNOS_CLOUD_STATE`, `AA_API_KEY`, `KB_RETRY_PLAFOND`, `KYBERNOS_AUTOMATION_MAX_PARALLEL`, `KYBERNOS_AUTOMATION_LOAD_GUARD`, `KYBERNOS_AUTOMATION_LOAD_FORCE`.
 

@@ -46,7 +46,8 @@ ok('a module with no illustration keeps its glyph (the fallback exists for each 
 
 console.log('the Settings links')
 ok('the table is there', REGLAGES !== null && Object.keys(REGLAGES).length > 5)
-ok('every key is a module of the catalogue', Object.keys(REGLAGES).every((id) => ids.has(id)), Object.keys(REGLAGES).filter((id) => !ids.has(id)))
+const unknown = Object.keys(REGLAGES).filter((id) => !ids.has(id) && id !== 'browser-use') // Browser Use has a card and no bundle (test-suite-outils.mjs)
+ok('every key is a module of the catalogue, or Browser Use', unknown.length === 0, unknown)
 // A section id must be one a bundle registers (`settings.section`), or the link would never find its cell.
 const PACKAGES = join(HUB, '..')
 const registered = new Set()

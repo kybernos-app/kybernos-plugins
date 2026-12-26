@@ -36,10 +36,12 @@ const browser = {
   async hide () { calls.push('hide'); return { hidden: true } },
   async ownerOpen (p) { calls.push(['ownerOpen', p]); if (fail) throw fail; return { opened: true, origin: new URL(p.url).origin } },
   async ownerSave (p) { calls.push(['ownerSave', p]); return p.name === 'dup' ? { saved: false, duplicate: true } : { saved: true, entry: { id: 'x1', name: p.name, origins: ['https://shop.example.com'], secret: { password: 'LEAK' } } } },
-  async ownerDone () { calls.push('ownerDone'); return { done: true } }
+  async ownerDone () { calls.push('ownerDone'); return { done: true } },
+  async view (name, p) { calls.push(['view', name, p]); if (fail) throw fail; return { list: { state: 'running', pages: [] }, open: { id: 'v1-abc', own: true }, frame: { seq: 3, data: 'AAAA' }, act: { copied: 'x' }, close: { closed: true } }[name] }
 }
 const routes = createVaultRoutes({ seam: { keySource: () => 'file', hands: async () => ({ call: async () => ({}) }), browser } })
-const PATHS = ['status', 'connect', 'disconnect', 'forget', 'hide', 'owner-open', 'owner-save', 'owner-done'].map((n) => '/kybernos-vault/browser/' + n)
+const isRead = (p) => /\/(status|view\/list|view\/frame)$/.test(p)
+const PATHS = ['status', 'connect', 'disconnect', 'forget', 'hide', 'owner-open', 'owner-save', 'owner-done', 'view/list', 'view/open', 'view/frame', 'view/act', 'view/close'].map((n) => '/kybernos-vault/browser/' + n)
 
 console.log('the routes are there and fenced like the others')
 ok('every browser route exists', PATHS.every((p) => routes[p] !== undefined))
@@ -47,19 +49,35 @@ ok('every browser route exists', PATHS.every((p) => routes[p] !== undefined))
   const before = calls.length
   const bodies = { '/kybernos-vault/browser/owner-open': { url: 'https://shop.example.com/login' }, '/kybernos-vault/browser/owner-save': { name: 'Shop' }, '/kybernos-vault/browser/forget': { confirm: true } }
   for (const p of PATHS) {
-    const method = p.endsWith('/status') ? 'GET' : 'POST'
+    const method = isRead(p) ? 'GET' : 'POST'
     const a = await request(routes, p, { method, body: bodies[p] ?? {}, headers: {} })
     const b = await request(routes, p, { method, body: bodies[p] ?? {}, headers: { origin: 'http://evil.example', cookie: browserHeaders().cookie } })
     const c = await request(routes, p, { method, body: bodies[p] ?? {}, headers: { origin: 'http://' + AUTHORITY } })
     ok(p.slice(24) + ': no header → 403, a foreign Origin → 403, no cookie → 401', (method === 'GET' ? a.status === 401 : a.status === 403) && b.status === 403 && c.status === 401, [a.status, b.status, c.status])
   }
   const phone = { ...browserHeaders(), 'x-kybernos-tunnel': '1' }
-  for (const p of PATHS.filter((x) => !x.endsWith('/status'))) {
+  for (const p of PATHS.filter((x) => !isRead(x))) {
     const r = await POST(routes, p, bodies[p] ?? {}, { headers: phone })
     ok(p.slice(24) + ': through the phone link → refused_on_phone', r.status === 403 && r.json.error === 'refused_on_phone')
   }
   ok('every refusal left the browser alone', calls.length === before)
   ok('the wrong method is 405', (await POST(routes, '/kybernos-vault/browser/status', {})).status === 405 && (await GET(routes, '/kybernos-vault/browser/connect')).status === 405)
+}
+
+console.log('the live view')
+{
+  const base = '/kybernos-vault/browser/view/'
+  const opened = await POST(routes, base + 'open', { url: 'https://a.example/', width: 800, height: 600, scale: 2, headed: true })
+  ok('open: only what a view takes is passed on', opened.json.id === 'v1-abc' && JSON.stringify(calls.at(-1)) === JSON.stringify(['view', 'open', { url: 'https://a.example/', width: 800, height: 600, scale: 2 }]), calls.at(-1))
+  const req = { method: 'GET', url: base + 'frame?id=v1-abc&after=2&wait=500', headers: { host: AUTHORITY, ...browserHeaders() }, socket: { localPort: 3080 } }
+  let out = ''
+  await routes[base + 'frame'].handle(req, { writeHead () {}, end (t) { out = t } })
+  ok('frame: the picture, after the one the page has', JSON.parse(out).data === 'AAAA' && calls.at(-1)[2].after === 2 && calls.at(-1)[2].waitMs === 500, out)
+  ok('an id that is not one is refused before the browser is asked', (await POST(routes, base + 'act', { id: '../x', acts: [] })).status === 400 && (await POST(routes, base + 'open', { targetId: 'a b' })).status === 400)
+  fail = Object.assign(new Error('This page is no longer open.'), { code: 'view_gone' })
+  const gone = await POST(routes, base + 'act', { id: 'v1-abc', acts: [{ do: 'copy' }] })
+  fail = null
+  ok('a page that left says so', gone.status === 410 && gone.json.error === 'view_gone')
 }
 
 console.log('status: what the page may see')

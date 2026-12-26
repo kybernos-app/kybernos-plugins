@@ -1,5 +1,5 @@
-// The help button of the core pages has ONE form, the round « ? » (its name is « How it works ») the Suite draws on the other pages (A5-19), and the
-// Tools page says what it is for next to Workers (V-32). client.js is a browser bundle: it is read as text, as the neighbours do.
+// The help button of the core pages has ONE form, the round « ? » (its name is « How it works ») the Suite draws on the other pages (A5-19).
+// client.js is a browser bundle: it is read as text, as the neighbours do.
 //   node packages/kybernos-plugin/test-help-pill.mjs
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -26,19 +26,6 @@ console.log('the help button of Agent Teams and Automations')
   check('Agent Teams and Automations still hang their panels on it', /h\(KbHelpButton, \{ open: helpOpen === true, dataKb: 'kybers-help'/.test(src) && /h\(KbHelpButton, \{ open: guide === true, dataKb: 'automation-help'/.test(src))
   check('Automations draws no guide button where the home it would open is already on screen (a phone draws the Suite\'s « ? » there, see below), and opens the guide on the other tabs (UJ-15)', /list\.length === 0 && section === 'yours' \? \(kbOnPhone\(\) \? kbPagePill\('automations'[^\n]*\) : null\) : h\(KbHelpButton, \{ open: guide === true, dataKb: 'automation-help'/.test(src) && /guide === true && !\(list\.length === 0 && section === 'yours'\) \? kbaOnboard\(true\)/.test(src))
   check('no other bare « ? » help button is left in a title row (the pages share this one)', (src.match(/className: 'kb6-helpbtn'/g) || []).length === 1)
-}
-
-console.log('the Tools page says what it is for (in the card of its « ? »)')
-{
-  const lead = from('const leadTools = [', 1800)
-  const head = from('const entete = () => h(\'header\', { className: \'kbt2-entete\' }', 1400)
-  check('the card’s lead says what Tools adds and where the coding assistants are managed', /kbToolsTxt\(\{ fr: 'Les outils ajoutent des capacités à un profil Kybernos/.test(lead) && /en: 'Tools add abilities to a Kybernos profile/.test(lead), lead.slice(0, 300))
-  check('it names Workers, in both languages, as the one place the coding assistants are managed', /Workers/.test(lead.slice(lead.indexOf('Les outils ajoutent'), lead.indexOf('Les outils ajoutent') + 700)) && /managed only in Workers/.test(lead) && /se gèrent uniquement dans Workers/.test(lead))
-  check('the pill hands both sentences to the card, and the page no longer draws them under its title unless the help cannot be drawn', /pageHead\(\{ as: 'h1', className: 'kbt2-h1', id: 'kybernos-plugin', page: 'tools', lead: leadTools, title: kbt\('kbui\.tools'\) \}\)/.test(head) && /leadTools\.map\(\(x, i\) => kbSubFallback\('kbt2-sub', x, 'p', 'lead' \+ i\)\)/.test(head))
-  check('how a change applies (by itself, and it can be undone) is a note, not a description: it stays on the page', /Each change applies by itself within a few seconds, and can be undone/.test(head) && !/Nothing is hot-reloaded/.test(head))
-  check('the coding assistants (Codex, Claude Code, ZCode) are managed in Workers only: the page neither draws, counts nor lists their cards', /const entries = \(Array\.isArray\(data\.entries\) \? data\.entries : \[\]\)\.filter\(\(e\) => e\.worker !== true\)/.test(src) && !/kbt2Workers/.test(src) && !/squareTerminal|codeXml/.test(src) && !/codex: '|'claude-code': '|zcode: '/.test(from('const kbt2IconOf = ', 400)))
-  check('the External tools group carries one line that opens Settings › AI Providers and Models (cards, filtered cards and list)', /g\.id === 'ext' \? kbt2Assistants\(\) : null/.test(src) && /filtre === 'ext' \? kbt2Assistants\(\) : null/.test(src) && /filtre !== 'exp' \? kbt2Assistants\(\) : null/.test(src) && /'data-kb': 'tool-open-workers', onClick: \(\) => kbOpenSettingsPage\(\['kybernos-models'\]\)/.test(from('const kbt2Assistants = ', 800)))
-  check('the Tools help copies say the same: no restart, and the assistants are managed only in Workers', ![readFileSync(new URL('./help.json', import.meta.url), 'utf8'), readFileSync(new URL('../kybernos-hub/catalog.json', import.meta.url), 'utf8')].some((t) => /nothing is hot-reloaded|own page, Workers/.test(t)))
 }
 
 console.log('the pages of this bundle hand their description to the card of their « ? »')

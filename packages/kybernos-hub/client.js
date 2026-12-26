@@ -458,22 +458,69 @@ window.__ModuleLoader__.load(((m) => {
       return null
     }
 
+    // ── Browser Use and Computer Use ────────────────────────────────────────────────────────────────────────────────────
+    // Two abilities of the engine, not modules: no bundle, a row of the profile that the core's route switches (`/kybernos/tools/*`), or the Vault's for Browser Use when the
+    // Vault is there (its Chrome is the one the assistant drives). They sit in the list with the modules, with the same card, row, page and switch.
+    const OUTILS = [
+      { id: 'browser-use', titre: 'Browser Use', glyphe: 'globe', famille: 'base', maturite: 'beta', socle: false,
+        promesse: { fr: 'Kaby va sur le web pour toi, dans un Chrome à part : ouvrir une page, la lire, cliquer, remplir un formulaire.', en: 'Kaby goes on the web for you, in a Chrome of its own: open a page, read it, click, fill in a form.' },
+        points: [
+          { fr: 'Tu regardes sa page en direct dans le volet de droite, onglet Browser, et tu prends la main en cliquant dedans.', en: 'You watch its page live in the right pane, Browser tab, and take over by clicking in it.' },
+          { fr: 'Kaby n’y lit ni tes fichiers ni tes mots de passe, et te demande avant de payer, d’envoyer ou de supprimer.', en: 'Kaby reads neither your files nor your passwords there, and asks you before it pays, sends or deletes.' },
+          { fr: 'Avec le Coffre allumé, il se connecte à tes sites sans voir tes mots de passe.', en: 'With the Vault on, it signs in to your sites without seeing your passwords.' }
+        ],
+        bon: { fr: 'Éteins-le quand tu n’en as pas besoin : ses outils allongent chaque message envoyé au modèle.', en: 'Switch it off when you do not need it: its tools make every message to the model longer.' } },
+      { id: 'computer-use', titre: 'Computer Use', glyphe: 'pc', famille: 'base', maturite: 'beta', socle: false,
+        promesse: { fr: 'Kaby se sert des apps de ce Mac, un geste contrôlé à la fois.', en: 'Kaby uses the apps of this Mac, one checked step at a time.' },
+        points: [
+          { fr: 'Kaby te demande avant d’envoyer, de supprimer ou de payer.', en: 'Kaby asks you before it sends, deletes or pays.' },
+          { fr: 'Le Mac demande deux autorisations : Accessibilité et Enregistrement de l’écran (Réglages système › Confidentialité).', en: 'The Mac asks for two permissions: Accessibility and Screen Recording (System Settings › Privacy).' }
+        ],
+        bon: { fr: 'Il ne marche qu’avec le garde-fou de Kybernos.', en: 'It only runs with Kybernos’ security guard.' } }
+    ]
+    /**
+     * Pure. The two cards, from what the routes say (`tools`: /kybernos/tools/state, `coffre`: /kybernos-vault/browser/status; null when a route is not there).
+     * `outil` is what the page shows: 'active' | 'off' | 'available' (its package is not in the profile) | 'indispo' (not on this computer); `bloque` ([fr, en]) says why the switch cannot go on.
+     */
+    const modulesOutils = (tools, coffre) => {
+      if (tools === null || tools === undefined || !Array.isArray(tools.entries)) return []
+      return OUTILS.map((o) => {
+        const e = tools.entries.find((x) => x.id === o.id)
+        if (e === undefined) return null
+        const pilotes = Array.isArray(e.drivers) ? e.drivers : []
+        const pilote = pilotes.find((d) => (e.driver ? d.id === e.driver : d.isDefault === true))
+        const present = e.builtin === true || (e.installed === true && pilote !== undefined && pilote.installed === true)
+        const actif = present && e.mounted === true && e.disabled !== true
+        const parCoffre = o.id === 'browser-use' && coffre !== null && coffre !== undefined && coffre.ok === true && pilote !== undefined && pilote.isDefault === true
+        const bloque = e.supported === false ? pair('Sur Mac seulement', 'Mac only')
+          : actif ? null
+            : e.blocked === 'guard' ? pair('Allume d’abord le garde-fou (kybernos-guard).', 'Switch the security guard (kybernos-guard) on first.')
+              : e.blocked === 'driver' ? pair('Cette version de Kybernos ne le propose pas.', 'This version of Kybernos does not have it.')
+                : parCoffre && coffre.browser && coffre.browser.chromeFound === false ? pair('Installe d’abord Google Chrome sur cet ordinateur.', 'Install Google Chrome on this computer first.')
+                  : e.mounted === true && e.canSwitch !== true ? pair('Son réglage a été écrit à la main dans le profil : change-le là.', 'Its setting was written by hand in the profile: change it there.') : null
+        return { ...o, nom: 'outil:' + o.id, outil: e.supported === false ? 'indispo' : !present ? 'available' : actif ? 'active' : 'off', bloque, parCoffre, monte: e.mounted === true, profil: tools.profile }
+      }).filter((m) => m !== null)
+    }
+    /** Pure. The sites typed in the field, one list: commas, spaces or lines between them, each once. */
+    const listeSites = (texte) => Array.from(new Set(String(texte || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter((x) => x !== '')))
+
     /** Pure. Is this the locked card of something in development? Locked unless a developer switched it on by command (`voulu`), or the profile still runs its bundle. */
     const verrouillee = (m, bundle) => m.experimental === true && m.voulu !== true && !(bundle != null && bundle.enabled === true)
     /** Pure. On this machine: a bundle the profile holds, or a switch of the core (no bundle) that is on. */
-    const estInstalle = (m, installes) => (m.fonction === true ? m.voulu === true : installes.has(m.nom) && !verrouillee(m, installes.get(m.nom)))
+    const estInstalle = (m, installes) => (m.outil !== undefined ? m.outil === 'active' || m.outil === 'off' : m.fonction === true ? m.voulu === true : installes.has(m.nom) && !verrouillee(m, installes.get(m.nom)))
     /** Pure. Can be installed from here: not on this machine, not locked, and something there is to install. */
-    const estDisponible = (m, installes) => m.fonction !== true && !installes.has(m.nom) && !verrouillee(m, null)
+    const estDisponible = (m, installes) => m.outil !== undefined ? m.outil === 'available' : m.fonction !== true && !installes.has(m.nom) && !verrouillee(m, null)
     /** Pure. Does this entry come from the signed release? A module only this copy knows, and a part of the core, never do. */
-    const signe = (m, source) => source === 'signe' && m.local !== true && m.fonction !== true
+    const signe = (m, source) => source === 'signe' && m.local !== true && m.fonction !== true && m.outil === undefined
 
     /**
      * Pure. The state a card shows:
-     *   busy · pending · experimental · available · safe · update · active · off
+     *   busy · pending · experimental · available · safe · update · active · off · indispo (an ability this computer cannot have)
      */
     const etatCarte = ({ module: m, bundle, occupe, enAttente, securite }) => {
       if (occupe === true) return 'busy'
       if (enAttente === true) return 'pending'
+      if (m.outil !== undefined) return m.outil
       if (verrouillee(m, bundle)) return 'experimental'
       if (m.fonction === true) return 'active'
       if (bundle == null) return 'available'
@@ -1262,6 +1309,8 @@ window.__ModuleLoader__.load(((m) => {
       mockup:'<rect class="a" x="3" y="4" width="26" height="22" rx="3"/><path class="b" d="M3 7a3 3 0 0 1 3-3h20a3 3 0 0 1 3 3v3H3z"/><rect class="l" x="3" y="4" width="26" height="22" rx="3"/><path class="l" d="M3 10h26M7.5 15h6M7.5 19h4"/><rect class="l" x="15.5" y="14" width="10" height="8" rx="1.5"/><circle class="w" cx="15.5" cy="14" r="1.4"/><circle class="w" cx="25.5" cy="14" r="1.4"/><circle class="w" cx="15.5" cy="22" r="1.4"/><circle class="w" cx="25.5" cy="22" r="1.4"/>',
       // A page and a grid with a pencil: a Word or Excel file you change in place (kybernos-office).
       office:'<path class="a" d="M5 3h14l6 6v20H5z"/><path class="b" d="M19 3l6 6h-6z"/><path class="l" d="M5 3h14l6 6v20H5zM9.5 15h11M9.5 19h11M9.5 23h6M15 15v8"/><path class="w" d="M20.5 24l4.5-4.5 2.5 2.5-4.5 4.5-3.2.7z"/>',
+      // A globe: the web pages the assistant opens (Browser Use).
+      globe:'<circle class="a" cx="16" cy="16" r="13"/><path class="l" d="M16 3a13 13 0 1 0 0 26a13 13 0 1 0 0-26M3.5 16h25M16 3.5c-9 8-9 17 0 25M16 3.5c9 8 9 17 0 25"/>',
       cube:'<path class="a" d="M16 3.5l11.5 6.5v12L16 28.5 4.5 22V10z"/><path class="b" d="M16 16l11.5-6v12L16 28.5z"/><path class="l" d="M16 3.5l11.5 6.5v12L16 28.5 4.5 22V10zM4.5 10L16 16l11.5-6M16 16v12.5"/><circle class="w" cx="16" cy="16" r="1.8"/>',
       palette:'<path class="a" d="M16 3a13 13 0 1 0 0 26c2 0 3-1.2 3-2.6 0-1.9-1.6-2.2-1.6-3.8 0-1.4 1.1-2.2 2.6-2.2H23a6 6 0 0 0 6-6C29 8 23.5 3 16 3z"/><path class="l" d="M16 3a13 13 0 1 0 0 26c2 0 3-1.2 3-2.6 0-1.9-1.6-2.2-1.6-3.8 0-1.4 1.1-2.2 2.6-2.2H23a6 6 0 0 0 6-6C29 8 23.5 3 16 3z"/><circle class="w" cx="9.5" cy="14" r="2"/><circle class="w" cx="14" cy="8.5" r="2"/><circle class="w" cx="20.5" cy="9" r="2"/><circle class="b" cx="9" cy="20" r="2"/>',
       lang:'<rect class="a" x="3" y="4" width="17" height="14" rx="4"/><path class="d" d="M9 18l-1 5 5-4z"/><path class="l" d="M7.5 13.5L11.5 7l4 6.5M9 11.5h5"/><rect class="b" x="12" y="13" width="17" height="14" rx="4"/><path class="l" d="M17.5 17.5h8M21.5 16v1.5M18.5 24c3-1.5 4.5-3.5 5.2-6.5M24.5 24c-3-1-4.5-3-5-6.5"/>',
@@ -1350,7 +1399,7 @@ window.__ModuleLoader__.load(((m) => {
     // Where a module's own Settings page is: the id of the section it registers (`settings.section`), the same in every language. Kaby MCP and the phone
     // link live inside Kybernos Connect (kybernos-kyber): their own menu lines are hidden there.
     const REGLAGES = {
-      'kybernos-plugin': 'kybernos-tools', 'kybernos-models': 'kybernos-models', 'kybernos-auto': 'kybernos-auto-page',
+      'browser-use': 'kybernos-vault', 'kybernos-models': 'kybernos-models', 'kybernos-auto': 'kybernos-auto-page',
       'kybernos-modeles-locaux': 'kybernos-models', 'kybernos-memory': 'kybernos-memory', 'kybernos-theme': 'kybernos-theme', 'kybernos-language': 'kybernos-language',
       'kybernos-slash': 'kybernos-slash', 'kybernos-atlas': 'kybernos-atlas', 'kybernos-workers': 'kybernos-workers', 'kybernos-maintenance': 'kybernos-maintenance',
       'kybernos-call': 'kybernos-call',
@@ -1849,6 +1898,32 @@ window.__ModuleLoader__.load(((m) => {
 
       let Plugins = null
       try { Plugins = construirePlugins(React, { ic, artwork, lireJson, ReactDOM: ReactDOM || null }) } catch (e) { Plugins = null } // the segment is optional: a failure here must not take the Suite page with it
+      // The sites the assistant's browser may open: a setting of kybernos-guard, shown on the page of Browser Use. Nothing is drawn when the guard is not there.
+      const SitesAutorises = () => {
+        const [sites, setSites] = React.useState(null) // null: no guard
+        const [texte, setTexte] = React.useState('')
+        const [etat, setEtat] = React.useState('')
+        const poser = (r) => {
+          const liste = r !== null && r.settings && Array.isArray(r.settings.browserAllowedDomains) ? r.settings.browserAllowedDomains : null
+          if (liste !== null) { setSites(liste); setTexte(liste.join(', ')) }
+          return liste !== null
+        }
+        React.useEffect(() => { let la = true; lireJson('/kybernos-guard/status').then((r) => { if (la) poser(r) }); return () => { la = false } }, [])
+        if (sites === null) return null
+        const enregistrer = async (e) => {
+          e.preventDefault(); setEtat('envoi')
+          const voulus = listeSites(texte)
+          const r = await post('/kybernos-guard/settings', { guardBrowser: true, browserAllowedDomains: voulus })
+          setEtat(r.ok !== true || !poser(r) ? 'refus' : r.settings.browserAllowedDomains.length < voulus.length ? 'partiel' : 'ok')
+        }
+        return h('form', { 'data-kb': 'suite-sites', onSubmit: enregistrer, style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+          h('h5', null, kt('Sites autorisés', 'Allowed sites')),
+          h('p', { className: 'kbsu-st', id: 'kbsu-sites-aide' }, kt('Kaby ne peut ouvrir que ces sites. Champ vide : tous les sites publics.', 'Kaby can only open these sites. Empty field: every public site.')),
+          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 8 } },
+            h('span', { className: 'kbsu-search' }, h('input', { type: 'text', value: texte, dir: 'ltr', spellCheck: false, autoCapitalize: 'off', 'data-kb': 'suite-sites-champ', 'aria-label': kt('Sites autorisés', 'Allowed sites'), 'aria-describedby': 'kbsu-sites-aide', placeholder: 'github.com, *.linear.app', onChange: (e) => { setTexte(e.target.value); setEtat('') } })),
+            h('button', { type: 'submit', className: 'kbsu-btn', 'data-kb': 'suite-sites-enregistrer', disabled: etat === 'envoi' || listeSites(texte).join() === sites.join() }, kt('Enregistrer', 'Save'))),
+          etat === 'ok' || etat === 'refus' || etat === 'partiel' ? h('p', { className: 'kbsu-st ' + (etat === 'ok' ? 'ok' : 'bad'), role: 'status' }, etat === 'ok' ? kt('Enregistré.', 'Saved.') : etat === 'partiel' ? kt('Enregistré, sauf ce qui n’est pas une adresse de site.', 'Saved, except what is not a site address.') : kt('Pas enregistré : le garde-fou n’a pas répondu.', 'Not saved: the security guard did not answer.')) : null)
+      }
       const Panneau = (props) => {
         // `mode: 'plugins'`: the Settings › Plugins page (batch 5 item 6), the same panel opened on its Plugins segment, titled « Plugins ».
         const pluginsPage = props !== null && props !== undefined && props.mode === 'plugins'
@@ -1946,10 +2021,12 @@ window.__ModuleLoader__.load(((m) => {
             if (deballer(premier) !== null) return premier
             return Promise.resolve().then(() => mgr.listBundles()).catch(() => null)
           }
-          const [suite, maint, rep, reg, brou] = await Promise.all([
+          const [suite, maint, rep, tools, coffre, reg, brou] = await Promise.all([
             lireJson('/kybernos-hub/suite'),
             lireJson('/kybernos-maintenance/state'),
             lireBundles(),
+            lireJson('/kybernos/tools/state'),
+            lireJson('/kybernos-vault/browser/status'),
             // The plugin registry may be absent (an install that predates it): the Plugins segment then simply is not there. `fresh` reads the profile again now.
             lireJson('/kybernos-registry/state?fresh=1'),
             lireJson('/kybernos-registry/drafts?fresh=1')
@@ -1958,6 +2035,7 @@ window.__ModuleLoader__.load(((m) => {
           const registre = reg !== null && reg.ok === true && Array.isArray(reg.plugins) && Array.isArray(reg.points) ? Object.assign({}, reg, { plugins: reg.plugins.map(enFrancais) }) : null
           const brouillons = registre !== null && brou !== null && brou.ok === true && Array.isArray(brou.drafts) ? brou.drafts : []
           if (suite === null || suite.ok !== true) { setCharge({ etat: 'error', suite: null, bundles, maint, registre: null, brouillons: [] }); return }
+          suite.modules = modulesOutils(tools, coffre).concat(suite.modules)
           setCharge({ etat: 'ok', suite, bundles, maint, registre, brouillons })
         }, [])
 
@@ -2083,7 +2161,28 @@ window.__ModuleLoader__.load(((m) => {
           setEnAttente((a) => ({ ...a, ['eteint:' + m.id]: true })); recharger()
         }
 
+        // Browser Use and Computer Use: DSH reads the profile again by itself a few seconds after the write, nothing restarts.
+        const poserOutil = async (m, allumer) => {
+          const r = m.parCoffre ? await post('/kybernos-vault/browser/' + (allumer ? 'connect' : 'disconnect'), {})
+            : await post('/kybernos/tools/apply', { family: m.id, profile: m.profil, action: !allumer ? 'disable' : m.monte ? 'enable' : 'install' })
+          if (r.ok !== true || (allumer && r.browserUse === 'unavailable')) return kt('Ça n’a pas marché. ', 'It did not work. ') + String(r.note || r.message || r.error || '')
+          return allumer ? kt('Allumé. Prêt dans quelques secondes.', 'On. Ready in a few seconds.') : kt('Éteint.', 'Off.')
+        }
+        const basculerOutil = async (m) => {
+          note(m.id, null); occuper(m.id, true)
+          note(m.id, await poserOutil(m, m.outil !== 'active'))
+          await recharger(); occuper(m.id, false)
+        }
+        // Its packages first (the engine's own command, run by the host), then it is switched on: that is what was asked.
+        const installerOutil = async (m) => {
+          note(m.id, null); occuper(m.id, true)
+          const r = await post('/kybernos/tools/apply', { family: m.id, profile: m.profil, action: 'fetch' })
+          note(m.id, r.ok === true ? await poserOutil(m, true) : kt('Pas installé. ', 'Not installed. ') + String(r.error || ''))
+          await recharger(); occuper(m.id, false)
+        }
+
         const basculer = async (m, bundle) => {
+          if (m.outil !== undefined) return basculerOutil(m)
           if (m.fonction === true) return eteindreFonction(m)
           note(m.id, null); occuper(m.id, true)
           const r = await poserInterrupteur({ mgr, nom: m.nom, voulu: bundle.enabled !== true, dabordDsh: m.experimental === true, enregistrer: (v) => post('/kybernos-hub/module', { id: m.id, action: v ? 'activer' : 'desactiver' }) })
@@ -2099,6 +2198,7 @@ window.__ModuleLoader__.load(((m) => {
         }
 
         const installer = async (m) => {
+          if (m.outil !== undefined) return installerOutil(m)
           note(m.id, null); occuper(m.id, true)
           const r = await post('/kybernos-hub/module', { id: m.id, action: 'installer' })
           occuper(m.id, false)
@@ -2162,7 +2262,11 @@ window.__ModuleLoader__.load(((m) => {
           const comp = bundle !== null && bundle.enabled === true ? composantReglages(m.nom) : null
           const estOuvert = ouvert === m.id && comp !== null
           const parts = { bundle, etat, fam, comp, estOuvert, statut: null, install: null, reglages: null, sw: null }
-          if (etat === 'busy') {
+          if (m.outil !== undefined && etat === 'busy') {
+            parts.statut = h('span', { className: 'kbsu-st' }, ic('refresh', 'spin'), kt('Un instant…', 'One moment…'))
+          } else if (etat === 'indispo') {
+            parts.statut = h('span', { className: 'kbsu-st', 'data-kb': 'suite-indispo' }, kt(m.bloque[0], m.bloque[1]))
+          } else if (etat === 'busy') {
             const long = kt('Installation en cours : photo de sécurité, liaison, contrôle du démarrage. Quelques minutes.', 'Installing: safety snapshot, link, boot check. A few minutes.')
             parts.statut = h('span', { className: 'kbsu-st', title: compact ? long : undefined }, ic('refresh', 'spin'), compact ? kt('Installation…', 'Installing…') : long)
           } else if (etat === 'pending') {
@@ -2174,7 +2278,7 @@ window.__ModuleLoader__.load(((m) => {
             parts.sw = h('button', { type: 'button', className: 'kbsu-sw', 'data-verrou': 'experimental', role: 'switch', 'aria-checked': 'false', 'aria-label': libelleInterrupteur(false, m), title: long, disabled: true }, h('i'))
           } else if (etat === 'available') {
             parts.statut = h('span', { className: 'kbsu-st' }, kt('Non installé', 'Not installed'))
-            parts.install = h('button', { type: 'button', className: 'kbsu-btn sm', onClick: () => installer(m) }, kt('Installer', 'Install'))
+            parts.install = h('button', { type: 'button', className: 'kbsu-btn sm', title: m.bloque ? kt(m.bloque[0], m.bloque[1]) : undefined, disabled: Array.isArray(m.bloque), onClick: () => installer(m) }, kt('Installer', 'Install'))
           } else if (etat === 'update') {
             parts.statut = h('span', { className: 'kbsu-st warn' }, ic('refresh'), kt('Version ', 'Version ') + m.version + kt(' disponible', ' available'))
             parts.install = h('button', { type: 'button', className: 'kbsu-btn sm accent', onClick: () => (suite.distant && suite.distant.plusRecent === true ? demanderMaj(m) : installer(m)) }, kt('Mettre à jour', 'Update'))
@@ -2184,7 +2288,7 @@ window.__ModuleLoader__.load(((m) => {
             const libelle = actif ? (compact && m.socle === true ? kt('Socle', 'Base') : kt('Actif', 'Active')) : etat === 'safe' ? kt('Désactivé par le mode sans échec', 'Off in safe mode') : kt('Désactivé', 'Off')
             parts.statut = h('span', { className: 'kbsu-st ' + (actif ? 'ok' : etat === 'safe' ? 'warn' : '') }, actif ? ic('check') : etat === 'safe' ? ic('alert') : null, libelle)
             if (comp !== null) parts.reglages = h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'aria-expanded': estOuvert ? 'true' : 'false', onClick: () => setOuvert(estOuvert ? null : m.id) }, kt('Paramètres', 'Settings'))
-            parts.sw = h('button', { type: 'button', className: 'kbsu-sw' + (actif ? ' on' : ''), role: 'switch', 'aria-checked': actif ? 'true' : 'false', 'aria-label': libelleInterrupteur(actif, m), title: verrou ? kt('Socle : toujours actif', 'Base: always on') : '', disabled: verrou || (mgr === null && m.fonction !== true), onClick: () => basculer(m, bundle) }, h('i'))
+            parts.sw = h('button', { type: 'button', className: 'kbsu-sw' + (actif ? ' on' : ''), role: 'switch', 'aria-checked': actif ? 'true' : 'false', 'aria-label': libelleInterrupteur(actif, m), title: verrou ? kt('Socle : toujours actif', 'Base: always on') : m.bloque ? kt(m.bloque[0], m.bloque[1]) : '', disabled: verrou || Array.isArray(m.bloque) || (mgr === null && m.fonction !== true && m.outil === undefined), onClick: () => basculer(m, bundle) }, h('i'))
           }
           return parts
         }
@@ -2213,16 +2317,21 @@ window.__ModuleLoader__.load(((m) => {
             direct ? h('button', { type: 'button', className: 'kbsu-act', 'data-kb': 'suite-reglages', title: kt('Ouvrir la page de réglages de ce module', 'Open this module’s Settings page'), onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Réglages', 'Settings')) : null,
             h('button', { type: 'button', className: 'kbsu-act', 'data-kb': 'suite-fiche-btn', onClick: () => { setDetail(m.id); setOngletFiche('description') } }, kt('Détails', 'Details')))
         }
+        /** What the last press answered, else why an ability's switch cannot go on. */
+        const ligneNote = (m) => {
+          const texte = notes[m.id] || (m.outil !== undefined && m.outil !== 'indispo' && m.bloque ? kt(m.bloque[0], m.bloque[1]) : '')
+          return texte ? h('p', { className: 'kbsu-note', role: 'status' }, texte) : null
+        }
         const carte = (m, vedette) => {
           const p = cardParts(m, false)
-          const version = 'v' + (p.bundle !== null && typeof p.bundle.version === 'string' ? p.bundle.version : m.version)
+          const version = m.outil !== undefined ? '' : ' · v' + (p.bundle !== null && typeof p.bundle.version === 'string' ? p.bundle.version : m.version)
           return h('article', { key: m.id, className: 'kbsu-card' + (vedette ? ' kbsu-vedette' : '') + (p.estOuvert ? ' open' : '') + (p.etat === 'safe' ? ' dim' : '') + (p.etat === 'experimental' ? ' exp' : ''), 'data-kb': 'suite-card', 'data-id': m.id, 'data-etat': p.etat, tabIndex: 0, 'aria-label': titreDe(m) + ', ' + kt('ouvrir sa page', 'open its page'), onClick: ouvrirFiche(m.id), onKeyDown: clavierFiche(m.id) },
             h('div', { className: 'kbsu-top' }, artwork(m, p.fam, vedette ? 'mid' : 'card'), h('div', { className: 'kbsu-name' },
               vedette && m.accroche ? h('div', { className: 'kbsu-tag' }, kt(m.accroche.fr, m.accroche.en)) : null,
-              h('b', null, titreDe(m)), h('small', { title: m.id }, kt('par Kybernos · ', 'by Kybernos · ') + version))),
+              h('b', null, titreDe(m)), h('small', { title: m.id }, kt('par Kybernos', 'by Kybernos') + version))),
             h('p', { className: 'kbsu-promise' }, vedette && m.description ? kt(m.description.fr, m.description.en) : kt(m.promesse.fr, m.promesse.en)),
             h('div', { className: 'kbsu-badges' }, chipFamille(p.fam), chipEtape(m), m.socle ? h('span', { className: 'kbsu-b' }, kt('Toujours actif', 'Always on')) : null, chipCompat(false)),
-            notes[m.id] ? h('p', { className: 'kbsu-note', role: 'status' }, notes[m.id]) : null,
+            ligneNote(m),
             h('div', { className: 'kbsu-foot' }, p.statut, p.install, actionsSurvol(m, p), p.reglages !== null || p.sw !== null ? h('span', { className: 'kbsu-right' }, p.reglages, p.sw) : null),
             p.estOuvert ? h('div', { className: 'kbsu-cfg', 'data-kb': 'suite-config' }, h(p.comp, { key: m.nom })) : null)
         }
@@ -2274,7 +2383,7 @@ window.__ModuleLoader__.load(((m) => {
           const accroche = m.accroche ? kt(m.accroche.fr, m.accroche.en) : kt(m.promesse.fr, m.promesse.en)
           const texte = m.description ? kt(m.description.fr, m.description.en) : kt(m.promesse.fr, m.promesse.en)
           const onglet = (id, libelle) => h('button', { key: id, type: 'button', role: 'tab', 'aria-selected': ongletFiche === id ? 'true' : 'false', 'data-kb': 'suite-onglet-' + id, onClick: () => setOngletFiche(id) }, libelle)
-          const corps = ongletFiche === 'compat'
+          const corps = ongletFiche === 'compat' && m.outil === undefined
             ? h('div', { className: 'kbsu-body' },
               h('dl', { className: 'kbsu-dl' },
                 h('dt', null, kt('Ton Kybernos', 'Your Kybernos')), h('dd', null, dsh),
@@ -2284,6 +2393,8 @@ window.__ModuleLoader__.load(((m) => {
             : h('div', { className: 'kbsu-body', style: { '--c': p.fam.couleur } },
               h('p', null, texte),
               Array.isArray(m.points) && m.points.length > 0 ? h('div', null, h('h5', { style: { marginBottom: 10 } }, kt('Ce que ça fait', 'What it does')), h('ul', { className: 'kbsu-ticks' }, m.points.map((pt, i) => h('li', { key: i }, kt(pt.fr, pt.en))))) : null,
+              m.bon ? h('p', { className: 'kbsu-good' }, kt(m.bon.fr, m.bon.en)) : null,
+              m.id === 'browser-use' ? h(SitesAutorises, null) : null,
               m.aide !== undefined && m.aide !== null ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 12 }, 'data-kb': 'suite-aide' },
                 h('div', null, h('h5', { style: { marginBottom: 10 } }, kt('Comment l’utiliser', 'How to use it')), h('ol', { className: 'kbsu-steps' }, m.aide.steps.map((st, i) => h('li', { key: i }, kt(st.fr, st.en))))),
                 h('p', { className: 'kbsu-where' }, h('b', null, kt('Où le trouver : ', 'Where to find it: ')), kt(m.aide.where.fr, m.aide.where.en)),
@@ -2297,20 +2408,20 @@ window.__ModuleLoader__.load(((m) => {
             h('section', { className: 'kbsu-hero' }, artwork(m, p.fam, 'big'),
               h('div', { className: 'kbsu-htitle' }, h('h4', null, titreDe(m)), h('p', null, accroche), h('div', { className: 'kbsu-badges' }, chipFamille(p.fam), chipEtape(m), p.statut, chipCompat(true))),
               h('div', { className: 'kbsu-hact' }, p.install, p.reglages, p.etat === 'active' && celluleReglages(m.id) !== null ? h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-reglages', onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Ouvrir les réglages', 'Open Settings')) : null, p.sw)),
-            notes[m.id] ? h('p', { className: 'kbsu-note', role: 'status' }, notes[m.id]) : null,
+            ligneNote(m),
             p.estOuvert ? h('div', { className: 'kbsu-cfg', 'data-kb': 'suite-config' }, h(p.comp, { key: m.nom })) : null,
             h('div', { className: 'kbsu-cols' },
-              h('main', { className: 'kbsu-panel' }, h('div', { className: 'kbsu-tabs', role: 'tablist' }, onglet('description', kt('Description', 'Description')), onglet('compat', kt('Compatibilité', 'Compatibility'))), corps),
+              h('main', { className: 'kbsu-panel' }, h('div', { className: 'kbsu-tabs', role: 'tablist' }, onglet('description', kt('Description', 'Description')), m.outil !== undefined ? null : onglet('compat', kt('Compatibilité', 'Compatibility'))), corps),
               h('aside', { className: 'kbsu-panel kbsu-side' }, h('b', null, kt('Détails', 'Details')),
                 h('dl', { className: 'kbsu-dl' },
-                  h('dt', null, 'Version'), h('dd', null, installee !== null && m.version !== undefined && comparerVersions(installee, m.version) < 0 ? installee + ' → ' + m.version : (installee || m.version)),
+                  m.outil !== undefined ? null : h('dt', null, 'Version'), m.outil !== undefined ? null : h('dd', null, installee !== null && m.version !== undefined && comparerVersions(installee, m.version) < 0 ? installee + ' → ' + m.version : (installee || m.version)),
                   h('dt', null, kt('Famille', 'Family')), h('dd', null, kt(p.fam.fr, p.fam.en)),
-                  h('dt', null, kt('Poids', 'Size')), h('dd', null, tailleTexte(m.poids_ko)),
+                  m.outil !== undefined ? null : h('dt', null, kt('Poids', 'Size')), m.outil !== undefined ? null : h('dd', null, tailleTexte(m.poids_ko)),
                   h('dt', null, 'Id'), h('dd', null, h('code', null, m.id)),
                   // Batch 5 item 12: the module's own Settings page, from its page here (when it has one and it is switched on).
                   p.etat === 'active' && celluleReglages(m.id) !== null ? h('dt', null, kt('Réglages', 'Settings')) : null,
                   p.etat === 'active' && celluleReglages(m.id) !== null ? h('dd', null, h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-reglages-detail', title: kt('Ouvrir sa page de réglages', 'Open its Settings page'), onClick: () => ouvrirReglages(m.id) }, kt('Ouvrir', 'Open') + ' →')) : null,
-                  h('dt', null, 'Source'), h('dd', null, signe(m, suite.catalogue.source) ? kt('Catalogue signé', 'Signed catalogue') : kt('Catalogue livré avec la suite', 'Catalogue shipped with the suite'))))))
+                  h('dt', null, 'Source'), h('dd', null, m.outil !== undefined ? kt('Une capacité du moteur de Kybernos', 'An ability of Kybernos’ engine') : signe(m, suite.catalogue.source) ? kt('Catalogue signé', 'Signed catalogue') : kt('Catalogue livré avec la suite', 'Catalogue shipped with the suite'))))))
         }
 
         // ── Reordering (list view). The order is saved after every change, in this browser only.
@@ -2380,7 +2491,7 @@ window.__ModuleLoader__.load(((m) => {
               h('span', { className: 'kbsu-mv' },
                 h('button', { type: 'button', className: 'kbsu-ib', 'data-kb': 'suite-up', disabled: i === 0, 'aria-label': kt('Monter ', 'Move up ') + titreDe(m), title: kt('Monter', 'Move up'), onClick: () => moveRow(m.id, -1) }, ic('up')),
                 h('button', { type: 'button', className: 'kbsu-ib', 'data-kb': 'suite-down', disabled: i === n - 1, 'aria-label': kt('Descendre ', 'Move down ') + titreDe(m), title: kt('Descendre', 'Move down'), onClick: () => moveRow(m.id, 1) }, ic('down')))),
-            notes[m.id] ? h('p', { className: 'kbsu-note', role: 'status' }, notes[m.id]) : null,
+            ligneNote(m),
             p.estOuvert ? h('div', { className: 'kbsu-cfg', 'data-kb': 'suite-config' }, h(p.comp, { key: m.nom })) : null)
         }
 
@@ -2741,6 +2852,6 @@ window.__ModuleLoader__.load(((m) => {
 
     const demarrer = (ctx) => { apply(ctx); try { appliquerSuite(ctx) } catch (e) { /* optional */ } }
 
-    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, markEngineMenus, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, poserInterrupteur, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, resoudreBundles, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
+    return { name: NAME, inject: [], apply: demarrer, __test: { modulesOutils, listeSites, OUTILS, plainNativeWords, markEngineMenus, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, poserInterrupteur, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, resoudreBundles, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
   }
 }))

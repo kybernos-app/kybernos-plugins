@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Settings › Tools: the on/off switch of a tool, as it reads and writes the profile's cordis.patch.yml (tools-patch.mjs).
+// The on/off switch of a tool, as it reads and writes the profile's cordis.patch.yml (tools-patch.mjs).
 // Pure text in, text out: no disk, no engine. The fixtures are the shapes of the real profile of this machine (2026-11-02): a row the
-// Tools tab wrote, a row switched off inside its own block (ZCode), a row switched off by a patch entry aimed at its id further down
+// Tools route wrote, a row switched off inside its own block (ZCode), a row switched off by a patch entry aimed at its id further down
 // (the « light mode » block of 2026-10-27: Browser Use and Computer Use drivers), and a bare entry left behind by an earlier « on ».
 //
 //   node packages/kybernos-plugin/test-tools-patch.mjs   (exit 0 = all pass)

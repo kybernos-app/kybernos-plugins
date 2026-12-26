@@ -48,8 +48,11 @@
     ctx.effect(() => slots.inject('sidebar.right.tab.guide.actions', () => slots.register({ name: 'sidebar.right.tab.guide.actions', id: 'kybernos-made-views', order: -10 }, KbRpMadeRows)), 'kybernos: made views under More tools')
 
     // The Browser tab: « Comment » lays a sheet over the page; a click puts a numbered note, « Add to the chat » writes them all in the message field (never sent alone).
-    // A page of another site cannot be read from here (the browser forbids it), so a note says where it is; the desktop app can also say what is under it.
-    const kbRpUnder = async (frame, x, y) => {
+    // The page of a frame cannot be read from here (the browser forbids it), so a note says where it is; the live view and the desktop app also say what is under it.
+    const kbRpUnder = async (seat, e, x, y) => {
+      if (seat.live !== null) return seat.live.under(e)
+      const frame = seat.frame
+      if (frame === null) return null
       if (frame.dataset.sidebarBrowserFrame !== 'webview' || typeof frame.executeJavaScript !== 'function') return null
       try {
         const r = await frame.executeJavaScript('(function(){var e=document.elementFromPoint(' + Math.round(x) + ',' + Math.round(y) + ');if(!e)return null;var p=[];for(var n=e;n&&n.nodeType===1&&p.length<4;n=n.parentElement){var s=n.tagName.toLowerCase();if(n.id){p.unshift(s+"#"+n.id);break}var c=(typeof n.className==="string"?n.className:"").trim().split(/\\s+/)[0];p.unshift(c?s+"."+c:s)}return{path:p.join(" > "),text:(e.innerText||"").trim().slice(0,60)}})()')
@@ -57,9 +60,10 @@
       } catch (e) { return null }
     }
     const kbRpUrl = (seat) => {
+      if (seat.live !== null) return seat.live.url()
       try { if (typeof seat.frame.getURL === 'function') return seat.frame.getURL() } catch (e) { /* not ready */ }
-      const typed = seat.bar !== null ? seat.bar.querySelector('input') : null
-      return typed !== null && /^https?:/i.test(typed.value) ? typed.value : seat.frame.src
+      const typed = seat.bar.querySelector('input')
+      return typed !== null && /^https?:/i.test(typed.value) || seat.frame === null ? typed.value : seat.frame.src
     }
     const KbRpSheet = ({ seat }) => {
       const [on, setOn] = React.useState(false)
@@ -83,7 +87,7 @@
         const at = { x: Math.round((e.clientX - r.left) / r.width * 100), y: Math.round((e.clientY - r.top) / r.height * 100), w: Math.round(r.width), h: Math.round(r.height) }
         const key = Date.now()
         setDraft({ ...at, text: '', on: null, pass, key })
-        kbRpUnder(seat.frame, e.clientX - r.left, e.clientY - r.top).then((under) => { if (under !== null) { setDraft((d) => (d !== null && d.key === key ? { ...d, on: under } : d)); setNotes((l) => l.map((n) => (n.key === key ? { ...n, on: under } : n))) } })
+        kbRpUnder(seat, { clientX: e.clientX, clientY: e.clientY }, e.clientX - r.left, e.clientY - r.top).then((under) => { if (under !== null) { setDraft((d) => (d !== null && d.key === key ? { ...d, on: under } : d)); setNotes((l) => l.map((n) => (n.key === key ? { ...n, on: under } : n))) } })
       }
       const send = () => {
         const all = keep()
@@ -96,7 +100,7 @@
       const count = notes.length + (draft !== null && draft.edit === undefined && draft.text.trim() !== '' ? 1 : 0)
       const label = kbe('Comment', 'Commenter')
       return h(React.Fragment, null,
-        seat.bar !== null ? kbPortal(h('button', { type: 'button', className: 'kbrgt-btn', 'data-kb': 'browser-comment', 'aria-pressed': on, title: label, onClick: toggle }, Icon('messageSquare', 15), h('span', null, label), count > 0 && !on ? h('b', null, count) : null), seat.button) : null,
+        seat.frame !== null || seat.live !== null ? kbPortal(h('button', { type: 'button', className: 'kbrgt-btn', 'data-kb': 'browser-comment', 'aria-pressed': on, title: label, onClick: toggle }, Icon('messageSquare', 15), h('span', null, label), count > 0 && !on ? h('b', null, count) : null), seat.button) : null,
         on ? kbPortal(h('div', { className: 'kbrgt-sheet', 'data-kb': 'browser-sheet', onClick: place, onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (draft !== null) setDraft(null); else setOn(false) } } },
           // The page was moved since an earlier round of notes: their place no longer means anything on screen, they stay in the count and in the message.
           notes.map((n, i) => (n.pass !== pass ? null : h('button', { key: i, type: 'button', className: 'kbrgt-pin', style: { left: n.x + '%', top: n.y + '%' }, title: n.text, onClick: () => { setDraft({ ...n, edit: i, key: Date.now() }) } }, i + 1))),
@@ -115,29 +119,30 @@
       const [seats, setSeats] = React.useState([])
       const held = React.useRef([])
       React.useEffect(() => {
-        const drop = (s) => { try { s.button.remove(); s.layer.remove() } catch (e) { /* gone with its tab */ } }
+        const drop = (s) => { try { s.tools.remove(); s.button.remove(); s.live0.remove(); s.layer.remove(); s.bar.removeAttribute('data-kb-live') } catch (e) { /* gone with its tab */ } }
         const look = () => {
-          const frames = Array.from(document.querySelectorAll('[data-sidebar-browser-frame]'))
+          // One seat per Browser tab on screen, by its address bar: a tab with no page yet has no frame.
+          const tabs = Array.from(document.querySelectorAll('[data-plugin="@deepseek-ai/dsh-client-ui-sidebar-browser"] form')).map((bar) => ({ bar, frame: bar.parentElement.querySelector('[data-sidebar-browser-frame]'), host: bar.parentElement.lastElementChild }))
           const now = held.current
           const next = []
-          for (const frame of frames) {
-            const host = frame.parentElement
-            if (host === null) continue
+          let moved = false
+          for (const { bar, frame, host } of tabs) {
+            if (host === bar) continue
             const same = now.find((s) => s.host === host && s.button.isConnected && s.layer.isConnected)
             // The page loaded again in the same tab: same notes, the new frame.
-            if (same !== undefined) { same.frame = frame; next.push(same); continue }
-            const root = host.parentElement !== null ? host.parentElement.parentElement : null
-            const bar = root !== null ? root.querySelector('form') : null
+            if (same !== undefined) { if (same.frame !== frame) { same.frame = frame; moved = true; if (frame !== null && typeof same.onFrame === 'function') same.onFrame(frame) } next.push(same); continue }
             const button = document.createElement('span')
             const layer = document.createElement('div')
-            button.className = 'kbrgt-seat'; layer.className = 'kbrgt-layer'
-            if (bar !== null) bar.appendChild(button)
+            const tools = document.createElement('span')
+            const live0 = document.createElement('div')
+            button.className = 'kbrgt-seat'; layer.className = 'kbrgt-layer'; tools.className = 'kbrgt-seat kblv-seat'; live0.className = 'kblv-live'
+            bar.append(tools, button)
             if (window.getComputedStyle(host).position === 'static') host.style.position = 'relative'
-            host.appendChild(layer)
-            next.push({ id: ++kbRpSeq, frame, host, bar, button, layer })
+            host.append(live0, layer)
+            next.push({ id: ++kbRpSeq, frame, host, bar, button, layer, tools, live0, live: null, onFrame: null, redraw: () => { setSeats(held.current.slice()) } })
           }
           const gone = now.filter((s) => !next.includes(s))
-          if (gone.length === 0 && next.length === now.length) return
+          if (gone.length === 0 && next.length === now.length && !moved) return
           gone.forEach(drop)
           held.current = next
           setSeats(next)
@@ -146,7 +151,8 @@
         const timer = setInterval(look, 700)
         return () => { clearInterval(timer); held.current.forEach(drop); held.current = [] }
       }, [])
-      return kbPortal === null ? null : h(React.Fragment, null, seats.map((s) => h(KbRpSheet, { key: s.id, seat: s })))
+      const pages = useKbLvPages(seats.length > 0)
+      return kbPortal === null ? null : h(React.Fragment, null, seats.map((s) => h(React.Fragment, { key: s.id }, h(KbLvTab, { seat: s, pages }), h(KbRpSheet, { seat: s }))))
     }
     ctx.effect(() => slots.inject('shell.overlay', () => slots.register({ name: 'shell.overlay', id: 'kybernos-browser-comments', order: 61 }, KbRpBrowsers)), 'kybernos: comments on the Browser tab')
     ctx.effect(() => styles.insert(`

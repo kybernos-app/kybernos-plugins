@@ -290,7 +290,6 @@
       { id: 'workers', title: 'workers', group: 'models' },
       { id: 'vault', title: 'vault', group: 'tools' },
       { id: 'web-search', title: 'web search', group: 'tools' },
-      { id: 'tools', title: 'tools', group: 'tools' },
       { id: 'connectors', title: 'connectors', group: 'tools' },
       { id: 'skills', title: 'skills', group: 'tools' },
       { id: 'kaby-mcp', title: 'kaby mcp', group: 'tools' },

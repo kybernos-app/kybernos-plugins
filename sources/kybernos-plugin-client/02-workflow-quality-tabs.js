@@ -350,7 +350,6 @@
   'Capture PCM indisponible dans ce navigateur': 'PCM capture unavailable in this browser',
   'lecture des fichiers d’équipe…': 'reading the team files…',
   'erreur : ': 'error: ',
-  'lecture impossible': 'cannot read',
   'host TTS indisponible (': 'TTS host unavailable (',
   ' · Jamais joué': ' · Never played',
   'Déjà ouvert': 'Already open',

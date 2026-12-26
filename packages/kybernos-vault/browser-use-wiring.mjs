@@ -14,7 +14,7 @@
 //
 //   planWiring(text, { endpoint, enable })   pure: the file's new text, or an error code
 //   readWiring(text)                          pure: { mounted, mode, endpoint, disabled, owned }
-//   currentProfile({ home, argv, env })       the profile DSH runs, the way the Tools tab finds it
+//   currentProfile({ home, argv, env })       the profile DSH runs, the way kybernos-plugin finds it
 //   wireBrowserUse({ endpoint, enable })      the whole thing on disk
 //   unwireBrowserUse()                        switches the driver off again (the config is left as it is)
 //   wiringSnapshot()                          host-only: state plus endpoint and ownership, for resume
@@ -27,7 +27,7 @@ export const REGISTRY = '@deepseek-ai/dsh-browser-use'
 export const DRIVER = '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'
 /** Inside the driver's `config:` block: proves this attach row was wired by the Vault (an arbitrary hand-written attach row is never resumed). */
 export const OWNED_MARK = '# kybernos-vault: owned relay'
-/** What the Tools tab switches for Browser Use: the driver row; the registry row publishes nothing by itself. */
+/** What Kybernos Suite switches for Browser Use: the driver row; the registry row publishes nothing by itself. */
 const TARGET = { names: [DRIVER], fallbackNames: [REGISTRY], ids: [] }
 
 const endpointOk = (e) => typeof e === 'string' && /^wss?:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+\/[A-Za-z0-9_-]{16,}$/.test(e)
@@ -75,7 +75,7 @@ export function planWiring (text, { endpoint, enable = true, now = new Date() } 
   const actions = []
   let after = before
   if (row === undefined) {
-    // Not mounted yet (the package is installed): the same block the Tools tab writes, with the attach config.
+    // Not mounted yet (the package is installed): the same block kybernos-plugin writes, with the attach config.
     const hasRegistry = entries.some((e) => e.fields.name === REGISTRY)
     const block = ['', '# ── Browser Use for the dedicated browser — added ' + stamp(now) + ' by the Vault (Settings › Vault › Browser)',
       '# Rollback: restore cordis.patch.yml.bak-vault-browser-' + stamp(now) + ', then restart DSH.', '- insert:',
@@ -150,7 +150,7 @@ export function wireBrowserUse ({ endpoint, enable = true, expect, home, profile
   const cur = currentProfile({ ...(home === undefined ? {} : { home }), ...(argv === undefined ? {} : { argv }), ...(env === undefined ? {} : { env }) })
   const found = asked !== undefined ? { profile: asked, dir: join(home ?? dshHome(process.env), 'profiles', asked) } : cur
   if (found === null || !existsSync(found.dir)) return { ok: false, error: 'no_profile', message: 'No DSH profile was found to change.' }
-  if (!driverInstalled(found.dir)) return { ok: false, error: 'not_installed', message: 'Browser Use is not installed in this profile. Install it from Settings › Tools first.' }
+  if (!driverInstalled(found.dir)) return { ok: false, error: 'not_installed', message: 'Browser Use is not installed in this profile. Install it from Kybernos Suite first.' }
   const path = join(found.dir, 'cordis.patch.yml')
   let text = ''
   try { text = existsSync(path) ? readFileSync(path, 'utf8') : '' } catch (e) { return { ok: false, error: 'unreadable', message: 'The profile\'s config file could not be read.' } }
