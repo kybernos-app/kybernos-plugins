@@ -33,7 +33,7 @@ put(join(tree, 'packages', 'maison', 'extra', 'index.js'), 'export default 1\n')
 put(join(tree, 'docs', 'beta', 'satellites.json'), JSON.stringify({ socle: { bundles: [{ nom: '@local/alpha' }] } }))
 put(join(tree, 'packages', 'maison', 'node_modules', '.marker'), 'installed\n')
 // The tests of a version, here one line each in a file outside it.
-for (const name of ['run-all-tests', 'garde-depot', 'test-lifecycle-engine', 'test-paquet']) put(join(tree, 'scripts', name + '.mjs'), "import { appendFileSync } from 'node:fs'\nappendFileSync(process.env.KB_TEST_RUNS, '" + name + "\\n')\n")
+for (const name of ['run-all-tests', 'garde-depot', 'test-lifecycle-engine', 'test-paquet']) put(join(tree, 'scripts', name + '.mjs'), "import { appendFileSync } from 'node:fs'\nif ('" + name + "' === 'run-all-tests' && !process.argv.includes('--no-cache')) process.exit(1)\nappendFileSync(process.env.KB_TEST_RUNS, '" + name + "\\n')\n")
 spawnSync('git', ['init', '-q', '-b', 'dev', tree])
 git('config', 'user.email', 'test@example.invalid')
 git('config', 'user.name', 'test')
@@ -60,7 +60,7 @@ put(actives, "import { appendFileSync, readFileSync } from 'node:fs'\nappendFile
 const environment = { ...process.env, HOME: sandbox, DSH_HOME: home, KB_STABLE_ROOT: root, KB_SOURCE_TREE: tree, KB_STABLE_ACTIVES: actives, KB_TEST_ASKED: join(sandbox, 'asked'), KB_TEST_RUNS: join(sandbox, 'runs') }
 delete environment.DSH_SESSION_ID
 const cli = (...argv) => spawnSync('node', [join(here, 'stable.mjs'), ...argv, '--port', '1'], { encoding: 'utf8', env: environment })
-const stable = (...argv) => cli(...argv, '--force', '--no-gate')
+const stable = (...argv) => cli(...argv, '--force')
 const current = join(root, 'current')
 const loads = () => readFileSync(join(profile, 'node_modules', '@local', 'alpha', 'version.txt'), 'utf8').trim()
 
@@ -92,6 +92,7 @@ check('a checkout-only USB plugin stays linked when the pinned version predates 
   assert.equal(readlinkSync(join(profile, 'node_modules', 'phone-usb')), usb)
 })
 
+check('even force cannot skip the promotion gate', () => assert.notEqual(stable('promote', '--apply', '--no-gate').status, 0))
 const dry = stable('promote')
 check('without --apply nothing is written', () => {
   assert.equal(dry.status, 0, dry.stderr)
@@ -129,9 +130,9 @@ check('a chat that started during the tests stops the switch, and the app is unt
   assert.equal(existsSync(join(root, 'current')), false)
 })
 const again = cli('promote', '--apply')
-check('the next run does not test the same version twice', () => {
+check('promotion rechecks the full suite despite an earlier marker', () => {
   assert.equal(again.status, 0, again.stdout + again.stderr)
-  assert.equal(readFileSync(join(sandbox, 'runs'), 'utf8').trim().split('\n').length, 4)
+  assert.equal(readFileSync(join(sandbox, 'runs'), 'utf8').trim().split('\n').length, 8)
 })
 rmSync(root, { recursive: true, force: true })
 put(join(profile, 'package.json'), pkgText)
