@@ -427,7 +427,7 @@ export function apply (ctx, options = {}) {
     // The e-invoicing platform and the card payments (connect/): asked on a click, and what they answered looked at again from time to time.
     let services = null
     try {
-      services = makeServices({ service, ...options.servicePorts })
+      services = makeServices({ service, cards, ...options.servicePorts })
       const timer = setInterval(() => { services.tick().catch((e) => say('the invoicing services could not be looked at: ' + why(e))) }, Number.isFinite(options.servicesEveryMs) ? options.servicesEveryMs : 600000)
       if (typeof timer.unref === 'function') timer.unref()
       retraits.push(() => clearInterval(timer))

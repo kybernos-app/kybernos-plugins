@@ -49,7 +49,8 @@ const saidBy = (body) => {
   return l.map((x) => (plain(x) ? x.Description ?? x.description ?? x.message ?? x.Message ?? x.Code ?? x.code : x)).filter((x) => typeof x === 'string').join(', ').replace(/\s+/g, ' ').slice(0, 240)
 }
 
-export function makeServices ({ service, fetch = globalThis.fetch, hosts = HOSTS, stripe = STRIPE, ms = 20000 }) {
+/** `cards`: the account the card readers use (pay/cards.mjs). The company has one: it serves the payment links too, unless a key was given here. */
+export function makeServices ({ service, cards, fetch = globalThis.fetch, hosts = HOSTS, stripe = STRIPE, ms = 20000 }) {
   const file = () => join(pathsOf(service.dir).root, SERVICES_FILE)
   const read = () => { try { const d = JSON.parse(readFileSync(file(), 'utf8')); return plain(d?.dbs) ? d.dbs : {} } catch (e) { return {} } }
   const change = (db, fn) => {
@@ -61,10 +62,11 @@ export function makeServices ({ service, fetch = globalThis.fetch, hosts = HOSTS
     writeFileSync(tmp, JSON.stringify({ version: 1, dbs }, null, 2) + '\n', { mode: 0o600 })
     renameSync(tmp, f)
   }
+  const connsOf = (db) => { const own = read()[db] ?? {}; const shared = own.stripe === undefined ? cards?.account() : undefined; return shared === undefined ? own : { ...own, stripe: { ...shared, shared: true } } }
   /** What the page may know: never a key. */
   const shown = (db) => {
-    const { billit, stripe: card } = read()[db] ?? {}
-    return { billit: billit === undefined ? null : { mode: billit.mode, party: billit.party, seen: billit.seen ?? null, trouble: billit.trouble ?? null }, stripe: card === undefined ? null : { mode: card.mode, seen: card.seen ?? null, trouble: card.trouble ?? null } }
+    const { billit, stripe: card } = connsOf(db)
+    return { billit: billit === undefined ? null : { mode: billit.mode, party: billit.party, seen: billit.seen ?? null, trouble: billit.trouble ?? null }, stripe: card === undefined ? null : { mode: card.mode, seen: card.seen ?? null, trouble: card.trouble ?? null, ...(card.shared === true ? { shared: true } : {}) } }
   }
 
   async function call (what, url, init) {
@@ -280,7 +282,7 @@ export function makeServices ({ service, fetch = globalThis.fetch, hosts = HOSTS
     if (!kept(t.db, 'invoice')) return fail('no_module', 'the invoicing module is not on in this app')
     const { id } = t.db.info()
     const at = { id, db: t.db }
-    const conns = read()[id] ?? {}
+    const conns = connsOf(id)
     try {
       if (a.op === 'state') return { ok: true, ...shown(id) }
       if (a.op === 'connect') return await connect(at, a)

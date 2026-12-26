@@ -329,6 +329,8 @@ variant is taken back by an opposite movement. Prices are brought to the cents o
 - Not here: a connection to a bank, a transfer, the declaration of sales to private persons and abroad (e-reporting), credit notes received through the platform, an invoice in another currency paid by card in that currency, more than
   one company in an app. `connect/` was only tried against pretend services (`test-services.mjs`), never with a real account.
 
+**One Stripe account for the company.** The account connected in Point of Sale (`pay/cards.mjs`) also serves the payment links, unless a key was given in Invoicing. An invoice can be paid on a reader: the page asks `POST /kybernos-db/card`, then `pay` with `card`, and the host checks with `ports.cards.paid` that this amount went through, once. What a test account says is never noted on an invoice.
+
 ## What an agent may not do alone (`held.mjs`, since 2026-12-22)
 
 In the products, four simple rules: a price lowered by 20% or more (a promotion or a variant's price counts), a stock moved by 10 units or more, a product put on sale, a product taken off sale or

@@ -155,8 +155,17 @@ export function makeApi ({ service, ports = {} }) {
       for (const p of about.payments.filter((x) => plain(x) && x.card !== undefined)) { const c = ports.cards?.paid(p.card, p.amount) ?? fail('card_not_paid', 'no reader is connected'); if (!c.ok || taken.includes(p.card)) return c.ok ? fail('card_used', 'the same card payment is there twice') : c; taken.push(p.card) }
       about.payments = about.payments.map((p) => (!plain(p) ? p : p.card === undefined ? { ...p, ref: /^pi_/.test(p.ref) ? null : p.ref } : { method: 'card', amount: p.amount, ref: ports.cards.paid(p.card, p.amount).ref }))
     }
+    // the same for an invoice; what a test account says is never noted on a real one
+    if (about.op === 'pay' && about.card !== undefined) {
+      if (ports.cards?.read().mode === 'test') return fail('test_card', 'this payment was made with a test account: it is not noted')
+      const c = ports.cards?.paid(about.card, about.amount) ?? fail('card_not_paid', 'no reader is connected')
+      if (!c.ok) return c
+      taken.push(about.card)
+      Object.assign(about, { method: 'in_person', ref: c.ref })
+      delete about.card
+    }
     const r = within(t.db, { op: 'supply', object: ACTS[about.op].object, about }, by, sign, reason, () => act(t.db, about, by, { ...sign, reason }))
-    if (r.ok) for (const id of taken) ports.cards.used(id, r.title)
+    if (r.ok) for (const id of taken) ports.cards.used(id, r.title ?? r.id)
     if (r.ok || r.error !== undefined) return r
     const { ok, code, message, ...more } = r
     return { ...fromStore(r), ...more }

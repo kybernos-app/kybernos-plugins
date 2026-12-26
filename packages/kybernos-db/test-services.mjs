@@ -9,6 +9,7 @@ import test from 'node:test'
 import { isReserved } from './access/index.mjs'
 import { DOABLE } from './agent/finance-tools.mjs'
 import { makeService } from './agent/service.mjs'
+import { makeApi } from './api.mjs'
 import { orderFor, placeOf, stateOf } from './connect/billit.mjs'
 import { SERVICES_FILE, makeServices } from './connect/service.mjs'
 import { cents } from './core/money.mjs'
@@ -308,4 +309,33 @@ test('a link is closed by hand, and by itself once the invoice is paid another w
   await o.services.tick()
   assert.deepEqual(refs.map((r) => o.w.links.get(r).active), [false, false])
   assert.equal(o.get('invoice', j).pay_link ?? null, null)
+})
+
+test('one Stripe account for the company: the one of the till serves the links until another key is given', async () => {
+  const o = await office({ connect: false })
+  const w = world()
+  const services = makeServices({ service: o.service, fetch: w.fetch, cards: { account: () => ({ key: 'sk_test_0123456789', mode: 'test' }) } })
+  const state = (r) => r.stripe
+  assert.deepEqual(state(await services.run({ db: o.dbId, op: 'state' })), { mode: 'test', seen: null, trouble: null, shared: true })
+  assert.equal(good(await services.run({ db: o.dbId, op: 'link', id: o.issue(o.client()) })).test, true)
+  assert.equal(good(await services.run({ db: o.dbId, op: 'connect', what: 'stripe', key: 'sk_live_0123456789' })).stripe.shared, undefined)
+})
+
+test('a card on a reader pays an invoice only when it went through, for this amount, once, and never from a test account', async () => {
+  const o = await office({ connect: false })
+  const i = o.issue(o.client())
+  const used = {}
+  let mode = 'live'
+  const cards = { read: () => ({ mode }), paid: (id, amount) => (used[id] ? { ok: false, error: 'card_used' } : id === 'went' && amount === 1000 ? { ok: true, ref: 'pi_1' } : { ok: false, error: 'card_not_paid' }), used: (id, by) => { used[id] = by } }
+  const api = makeApi({ service: o.service, ports: { cards } })
+  const pay = (card, amount) => api.supply({ db: o.dbId, op: 'pay', parts: [{ k: 'invoice', id: i, amount }], amount, card })
+  assert.equal(pay('other', 1000).error, 'card_not_paid')
+  assert.equal(pay('went', 2000).error, 'card_not_paid')
+  mode = 'test'
+  assert.equal(pay('went', 1000).error, 'test_card')
+  mode = 'live'
+  good(pay('went', 1000))
+  assert.equal(pay('went', 1000).error, 'card_used')
+  assert.deepEqual(o.db.list('payment').map((p) => [p.values.amount, p.values.method, p.values.ref]), [[1000, 'in_person', 'pi_1']])
+  assert.equal(o.get('invoice', i).left, 1880)
 })

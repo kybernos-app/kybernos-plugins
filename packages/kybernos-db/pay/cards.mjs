@@ -8,7 +8,7 @@
 //   act({ op, … })                             connect { key } · disconnect · refresh · pair { code, label, place? } · unpair { reader }
 //                                              start { id, amount, currency, reader, label? } · look { id } · again { id } · stop { id } · drop { id }
 //                                              back { key, ref, amount, currency } · try { reader }
-//   paid(id, amount) / used(id, by)            what the till asks before it writes a ticket, and says once it is written
+//   paid(id, amount) / used(id, by)            what the till, or an invoice, asks before a payment is written, and says once it is
 //
 // A payment is `waiting`, `paid`, `declined`, `cancelled`, `failed` (it never reached the reader) or `lost` (no answer: nobody knows yet). The id comes from the page, and the payment is written down BEFORE
 // anything is sent: a button pressed twice, a page closed or a network that drops never charges somebody twice, and `look` always finds out what happened.
@@ -232,6 +232,8 @@ export function makeCards ({ file, fetch = globalThis.fetch, now = Date.now, liv
   }
   return {
     read,
+    /** For the host itself (connect/service.mjs): the account is the company's, so a payment link uses it too. Never in an answer. */
+    account: () => (all().key === undefined ? undefined : { key: all().key, mode: all().mode }),
     async act (b) {
       const op = plain(b) ? b.op : undefined
       if (!Object.hasOwn(ops, op)) return no('invalid', 'no such gesture')
