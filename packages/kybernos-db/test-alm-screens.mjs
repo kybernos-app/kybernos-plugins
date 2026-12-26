@@ -147,6 +147,16 @@ test('the page of the rights is served by the same rule, with every script befor
   assert.equal((await get(SCREENS_ROUTE + 'rights.html', {})).status, 401)
 })
 
+test('the page of the memory is served by the same rule, and starts last', async () => {
+  const page = await get(SCREENS_ROUTE + 'memory.html?lang=fr')
+  assert.equal(page.status, 200)
+  assert.doesNotMatch(page.body, /<script>|\son[a-z]+=/)
+  const scripts = [...page.body.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
+  assert.deepEqual(scripts.slice(-2), ['memory.js', 'comment.js'])
+  for (const f of [...scripts, 'rights.css', 'memory.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
+  assert.equal((await get(SCREENS_ROUTE + 'memory.html', {})).status, 401)
+})
+
 test('the routes are mounted once, and only with a store of layouts', () => {
   const w = world()
   const mounted = (layouts) => { const paths = []; mountRoutes({ register: (r) => { paths.push(r.path); return () => {} } }, makeApi({ service: w.service }), undefined, undefined, layouts); return paths }

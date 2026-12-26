@@ -1,0 +1,5 @@
+/* The memory page, on the engine's own sheet (screens.css) and the banners of rights.css. A memory is a sentence, so the first column has the room and two lines. */
+@media(min-width:761px){[data-t=memory] :is(.lh,.lr){grid-template-columns:30px minmax(220px,460fr) 118px minmax(0,120fr) minmax(0,190fr) 118px 97px!important}}
+[data-t=memory] .fd textarea{min-height:112px}
+.mm{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.mm+.nt{margin:12px 0 0}

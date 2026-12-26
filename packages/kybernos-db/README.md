@@ -229,6 +229,21 @@ the calls to models, connections and web searches of `kybernos-log` (grouped by 
 - Somebody limited sees the records of the apps they may see, and neither the changes of the rights nor the approvals of others. The routes of `kybernos-log` follow no rights yet.
 - Signing in is not recorded here: the account keeps it.
 
+## Memory (`screens/memory.html`, `memory.js`, since 2026-12-26)
+
+Applications › Memory: one table of what Kaby remembers, on the engine of the ALM's screens. It is in no app and nothing is copied: the page reads and writes through the routes of the places that keep the rows.
+
+| Rows | Kept by | For whom | What can be done |
+| --- | --- | --- | --- |
+| Memories of the account | `kybernos-cloud`, `/memory/*` | the person | add, edit, pin, keep for some days, delete with Undo (30 days) |
+| Lessons of the agent teams | `kybernos-memory`, `/lessons/*` | the person | add, edit, delete with Undo (30 days) |
+| Lessons of the workspace | `kybernos-cloud`, `/team/lessons/*` | the team | propose; an owner or an administrator approves, refuses, retires, deletes |
+
+- Personal by default. « Propose to the team » copies one text to the workspace, after a dialog that shows it, and an administrator answers.
+- The personal rows are shown to the owner of this Kybernos only (`me.owner` of `GET /rights`); somebody else sees the lessons of the team, read only. This is the page's own rule: the routes of
+  `kybernos-cloud` and `kybernos-memory` follow no rights yet, so it does not protect the memories of a Kybernos that several people open.
+- A place that does not answer says so in a banner, and the others are still shown. The switches of the memory stay in Settings › Memory & Lessons.
+
 ## Comments on the screens (`screen-comments.mjs`, since 2026-12-22)
 
 « Ask Kaby » in the header of an app: write for the whole screen, or click a row, a cell or a column and say what to change; it goes to Kaby in a chat and her answer comes back in the panel

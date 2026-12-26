@@ -342,7 +342,7 @@ await ok('an agent’s stock and its test runs go through the same door; the pro
 await ok('the rights are read and written by an administrator, over what they read', () => {
   const w = world()
   const view = (id) => w.access.view({ id })
-  assert.deepEqual([view(NORA).on, view(NORA).me.name, view(NORA).me.administrator, view(NORA).policy], [true, 'Nora', false, undefined])
+  assert.deepEqual([view(NORA).on, view(NORA).me.name, view(NORA).me.administrator, view(NORA).me.owner, view(NORA).policy], [true, 'Nora', false, false, undefined])
   const { policy, revision } = view(OWNER)
   assert.equal(policy.people.length, 3)
   for (const id of [undefined, NORA, LEA]) assert.equal(w.access.save({ id }, { policy, revision }).error, 'forbidden')

@@ -253,7 +253,7 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     for (const t of T.launcherTiles()) assert.ok(new RegExp('^ {6}' + t.art + ": '.svg ", 'm').test(art), 'no artwork for the tile ' + t.id)
     assert.equal(T.screensUrl('alm', 'a1', 'bug', 'r&1', 'fr'), '/kybernos-db/screens/?db=a1&lang=fr&app=alm&object=bug&record=r%261')
     assert.equal(T.screensUrl('knowledge', 'a1', 'knowledge_article', '', 'en'), '/kybernos-db/screens/?db=a1&lang=en&app=knowledge')
-    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'knowledge', 'journal', 'access'])
+    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'knowledge', 'memory', 'journal', 'access'])
     assert.deepEqual([T.rightsUrl('fr'), T.rightsUrl('en', 'activity')], ['/kybernos-db/screens/rights.html?lang=fr', '/kybernos-db/screens/rights.html?lang=en&object=activity'])
     await tile('issues').open()
     assert.deepEqual(sel(), { db: 'qa', object: 'bug', views: {}, solo: 'issues' })

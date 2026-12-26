@@ -183,7 +183,7 @@ export function makeAccess ({ file, account = accountPerson, seat = (req) => pag
     view (req) {
       const { state, policy, revision } = store.read()
       const me = personOf(policy, seat(req))
-      return { ok: true, on: state !== 'off', broken: state === 'broken', me: { id: me.id ?? null, name: me.name ?? null, administrator: me.admin }, ...(me.admin ? { policy, revision } : {}) }
+      return { ok: true, on: state !== 'off', broken: state === 'broken', me: { id: me.id ?? null, name: me.name ?? null, administrator: me.admin, owner: me.owner }, ...(me.admin ? { policy, revision } : {}) }
     },
     /** Every change of the rights (log.mjs), for an administrator. */
     history (req, q) {
