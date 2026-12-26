@@ -1778,7 +1778,7 @@ window.__ModuleLoader__.load({
       const MODULES = Object.freeze([
         { id: 'products', label: { en: 'Products', fr: 'Produits' }, tables: ['product', 'product_variant'], shop: true, adds: 'products', screens: 'products', whole: ['product', 'product_variant', 'stock_move'], order: 10 },
         { id: 'sales', label: { en: 'Sales', fr: 'Ventes' }, tables: ['orders', 'product_promo'], adds: 'sales', screens: 'sales', whole: ['orders', 'order_line'], order: 11 },
-        { id: 'inventory', label: { en: 'Inventory', fr: 'Stock' }, tables: ['product', 'stock_move'], names: { product: { en: 'Stock', fr: 'Stock' } }, shop: true, adds: 'inventory', screens: 'inventory', whole: ['stock_transfer', 'stock_count', 'product', 'stock_move'], order: 12 },
+        { id: 'inventory', label: { en: 'Inventory', fr: 'Stock' }, tables: ['product', 'stock_move'], names: { product: { en: 'Stock', fr: 'Stock' } }, needs: ['stock_transfer'], adds: 'inventory', screens: 'inventory', whole: ['stock_transfer', 'stock_count', 'product', 'stock_move'], order: 12 },
         { id: 'purchases', label: { en: 'Purchases', fr: 'Achats' }, tables: ['purchase_order', 'receipt'], adds: 'purchases', screens: 'purchases', whole: ['purchase_order', 'purchase_line', 'receipt'], order: 12 },
         { id: 'manufacturing', label: { en: 'Manufacturing', fr: 'Fabrication' }, tables: ['production', 'bom'], adds: 'manufacturing', screens: 'manufacturing', whole: ['production', 'production_step', 'bom'], order: 12 },
         { id: 'quality', label: { en: 'Quality', fr: 'Qualité' }, tables: ['quality_check', 'quality_point', 'quality_issue'], adds: 'quality', screens: 'quality', whole: ['quality_check', 'quality_point', 'quality_issue'], order: 12 },

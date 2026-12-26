@@ -228,7 +228,7 @@ ok('an item opens the page on that app (the selection the page reads at mount), 
   } finally { globalThis.localStorage = keep; delete window.__KB_OPEN__ }
 })
 
-await okAsync('a module of the Applications page opens alone on the app that holds it, the way in of Apps forgets it, and a missing module is installed from the page or asked of Kaby', async () => {
+await okAsync('a module of the Applications page opens alone on the app that holds it, the way in of Apps forgets it, and a missing module is installed from the page', async () => {
   const store = {}, pages = [], asked = [], reqs = []
   const keep = globalThis.localStorage, real = globalThis.fetch
   globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v) } }
@@ -295,7 +295,7 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     dbs = [app('bare', 'contact'), app('shop', 'contact', 'orders')]
     await tile('sales').open()
     assert.equal(sel().db + '/' + sel().object + '/' + sel().solo, 'shop/orders/sales')
-    assert.equal(await tile('inventory').ready(), false, 'no products of the module, no stock')
+    assert.equal(await tile('inventory').ready(), 'install', 'no locations and no transfers: the shipped Inventory can be installed')
     pages.length = 3
     dbs = [app('qa', 'scenario', 'improvement')]
     assert.equal(await tile('issues').ready(), 'install', 'ideas for later are not a bug tracker: the shipped ALM can be installed')
@@ -318,24 +318,24 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     moduleAnswer = { ok: true, db: 'b1', installed: ['alm-fixes'] }
     await tile('issues').open()
     assert.ok(asked.length === 0 && pages.length === 4)
-    // a module nobody ships is still asked of Kaby
+    // Stock goes in the same way when the app only has the old list of its products
     await tile('inventory').open()
-    assert.ok(asked.length === 1 && (asked[0].includes('Inventaire') || asked[0].includes('Inventory')), String(asked[0]))
-    assert.equal(pages.length, 4)
+    assert.ok(reqs.some((r) => r.url.endsWith('/module') && r.body.op === 'add' && r.body.id === 'inventory') && asked.length === 0)
+    assert.equal(pages.length, 5)
     // put away with its app: the tile says so and leads to the archived apps, it never asks for a second one
     away = [app('shop', 'contact', 'orders')]
     assert.equal(await tile('sales').ready(), 'archived')
     await tile('sales').open()
-    assert.ok(asked.length === 1 && pages.length === 5)
+    assert.ok(asked.length === 0 && pages.length === 6)
     // no app at all: the memory needs none and opens, the rights still do
     dbs = []; away = []
     assert.deepEqual([await tile('memory').ready(), await tile('access').ready()], [true, false])
     await tile('access').open()
-    assert.equal(pages.length, 6)
+    assert.equal(pages.length, 7)
     await tile('memory').open()
-    assert.deepEqual([sel().db, sel().solo, asked.length, pages.length], ['', 'memory', 1, 7])
+    assert.deepEqual([sel().db, sel().solo, asked.length, pages.length], ['', 'memory', 0, 8])
     await tile('skills').open()
-    assert.deepEqual([await tile('skills').ready(), sel().solo, pages.length], [true, 'skills', 8])
+    assert.deepEqual([await tile('skills').ready(), sel().solo, pages.length], [true, 'skills', 9])
     assert.match(T.freeUrl('skills', 'fr'), /\/screens\/skills\.html\?app=skills&lang=fr$/)
     assert.match(T.freeUrl('skills', 'fr', true), /&chat=1$/)
     assert.doesNotMatch(T.freeUrl('memory', 'fr', true), /chat/)
