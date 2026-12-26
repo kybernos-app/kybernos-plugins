@@ -2,7 +2,7 @@
 // every line is checked here, and an answer with anything unknown in it is dropped whole (null), so that the small grammar (`readRule`) reads the sentence instead. Once a rule is on, no model
 // takes any part in it.
 
-import { APP_SUBJECTS, EFFECTS, FIELD_NAMES, KINDS, SUBJECTS, checkSpec, flat, readRule } from './business-rules.mjs'
+import { APP_SUBJECTS, EFFECTS, FIELD_NAMES, SUBJECTS, checkSpec, flat, kindOf, readRule } from './business-rules.mjs'
 import { isPlain } from './text.mjs'
 
 /** The fields compared with a word when the table has no list of choices for them. */
@@ -22,6 +22,7 @@ export function rulePrompt (text, { app, words = {} }) {
     })
     return [`  on "${on}" (${S.one.en})`, ...S.m.map((m) => `    k "${m.k}": ${m.label.en}, ${UNITS[m.unit]}${m.moves ? ', only at the moment it changes' : ''}`), ...S.f.map((f) => `    f "${f.k}": ${f.label.en}`), ...named].join('\n')
   }).join('\n')
+  const hands = APP_SUBJECTS[app].includes('support_ticket')
   return [
     'A person who does not code wrote a business rule as one sentence. Fill in the form below with what the sentence says, and nothing it does not say.',
     '',
@@ -29,13 +30,13 @@ export function rulePrompt (text, { app, words = {} }) {
     about,
     '',
     'The form, one JSON object and nothing else:',
-    '{"on":"<subject>","ev":"save|create","conds":[{"k":"<measure>","op":">|>=|<","v":<number>},{"f":"<state>"},{"n":"<field>","v":"<choice>"}],"eff":"block|ask|act|guide|","who":"all|agents","act":"<words>","kind":"call|message|task","search":false,"unread":[]}',
+    '{"on":"<subject>","ev":"save|create","conds":[{"k":"<measure>","op":">|>=|<","v":<number>},{"f":"<state>"},{"n":"<field>","v":"<choice>"}],"eff":"block|ask|act|guide|","who":"all|agents","act":"<words>","kind":"call|message|task' + (hands ? '|person' : '') + '","search":false,"unread":[]}',
     '',
     '- ev is "create" only when the sentence is about a new record; else "save".',
     '- All the conditions must hold together. ">" is « more than » or « over », ">=" is « at least » or « or more », "<" is « less than » or « under ».',
     '- eff: "block" the change is refused; "ask" the AI assistant (Kaby) must get the person\'s approval first; "act" something is to be done or the person is told; "guide" a way of working for the assistant, with no exact condition; "" when the sentence does not say what to do.',
     '- who is "agents" when the sentence only speaks of Kaby or the agents.',
-    '- act, only with eff "act": what is to be done, in the words and the language of the sentence. kind: "call" to plan a phone call, "message" to prepare a message, else "task".',
+    '- act, only with eff "act": what is to be done, in the words and the language of the sentence. kind: "call" to plan a phone call, "message" to prepare a message, ' + (hands ? '"person" to hand the ticket over to a person, ' : '') + 'else "task".',
     '- search is true when it asks to look something up outside (the web, LinkedIn).',
     '- unread: every part of the sentence this form cannot say (an "or" between conditions, an exception, a field that is not listed). Never drop one in silence, never put something close in its place.',
     '',
@@ -82,7 +83,7 @@ export function readAnswer (raw, text, { app, words = {} }) {
   if (conds.length > 6) return null
   const act = j.eff === 'act' ? line(j.act).slice(0, 200) : ''
   if (j.eff === 'act' && act === '') return null
-  const spec = { on: j.on, ev: j.ev === 'create' ? 'create' : 'save', conds, eff: j.eff, who: j.eff === 'ask' || j.eff === 'guide' || j.who === 'agents' ? 'agents' : 'all', act, kind: j.eff === 'act' ? (KINDS.includes(j.kind) ? j.kind : 'task') : '' }
+  const spec = { on: j.on, ev: j.ev === 'create' ? 'create' : 'save', conds, eff: j.eff, who: j.eff === 'ask' || j.eff === 'guide' || j.who === 'agents' ? 'agents' : 'all', act, kind: j.eff === 'act' ? (kindOf(j.on, j.kind)) : '' }
   const unread = j.eff === 'guide' || !Array.isArray(j.unread) ? [] : j.unread.map((w) => line(typeof w === 'string' ? w : '').slice(0, 80)).filter((w) => w !== '').slice(0, 20)
   return { phrase: readRule(text, { app, words }).phrase, spec, unread, guessed: false, search: j.eff === 'act' && j.search === true }
 }

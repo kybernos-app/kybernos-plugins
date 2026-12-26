@@ -1161,6 +1161,18 @@
                 reply(true, {}, null)
                 return
               }
+              // the rules of the CRM (kybernos-db/screens, `app=crm`), over the same rectangle; hidden by dash:hide
+              if (action === 'rules:show') {
+                const r = payload.rect && typeof payload.rect === 'object' ? payload.rect : {}
+                const n = (v) => Math.max(0, Math.min(20000, Math.round(Number(v) || 0)))
+                const db = String(payload.db || '')
+                if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
+                if (!/^[A-Za-z0-9_-]{8,40}$/.test(db) || !window.__KB_TABLES__) { setDashSlot(null); reply(false, null, 'unavailable'); return }
+                window.__KB_CRM_OPEN__ = (on, id) => { try { win.postMessage({ type: 'kb-crm-open', on: String(on), id: String(id) }, '*') } catch (e2) { /* frame closed */ } }
+                setDashSlot({ rules: '/kybernos-db/screens/?' + new URLSearchParams({ db, app: 'crm', lang: kbe('en', 'fr') }).toString(), x: n(r.x), y: n(r.y), w: n(r.w), h: n(r.h) })
+                reply(true, {}, null)
+                return
+              }
               if (action === 'crm:askKaby') {
                 // a chat opens with the request in its message box: the person reads it and sends it
                 const text = String(payload.text || '').slice(0, 2000)
@@ -1319,7 +1331,7 @@
                   title: app.title,
                   sandbox: 'allow-scripts allow-forms allow-popups'
                 }), dashSlot !== null && dashSlot.w > 0 && dashSlot.h > 0
-                  ? h('div', { className: 'kb-pin-dash', 'data-kb': 'pinned-app-dashboard', style: { left: dashSlot.x + 'px', top: dashSlot.y + 'px', width: dashSlot.w + 'px', height: dashSlot.h + 'px' } }, h(dashSlot.View, { preset: dashSlot.preset }))
+                  ? h('div', { className: 'kb-pin-dash', 'data-kb': 'pinned-app-dashboard', style: { left: dashSlot.x + 'px', top: dashSlot.y + 'px', width: dashSlot.w + 'px', height: dashSlot.h + 'px' } }, dashSlot.rules ? h('iframe', { key: dashSlot.rules, src: dashSlot.rules, title: kbe('Rules', 'Règles'), style: { width: '100%', height: '100%', border: 0, display: 'block' } }) : h(dashSlot.View, { preset: dashSlot.preset }))
                   : null))
             : silent ? h('div', { className: 'kb-pin-silent', role: 'status', 'data-kb': 'pinned-app-stopped' },
               h('b', null, app.title + kbe(' is not running', ' n’est pas démarré')),

@@ -50,7 +50,7 @@ export function ticketText (db, id) {
   const customer = isUlid(rec.values.contact) ? db.get('contact', rec.values.contact) : null
   const all = db.list('activity', {}).filter((a) => a.values.ticket === id).sort((a, b) => String(a.values.happened_at ?? a.values.day ?? '').localeCompare(String(b.values.happened_at ?? b.values.day ?? '')))
   const data = {
-    ticket: { id, ...shown(TICKET, rec, ['number', 'title', 'status', 'priority', 'request_type', 'acting', 'resolution']) },
+    ticket: { id, ...shown(TICKET, rec, ['number', 'title', 'status', 'priority', 'request_type', 'acting', 'resolution', 'angry', 'security', 'answer', 'answer_source', 'refund']) },
     customer: customer === null || customer.deleted !== null ? null : { id: customer.id, ...shown('contact', customer, ['name', 'company', 'city']) },
     exchanges: all.slice(-EXCHANGES_MAX).map((a) => ({ id: a.id, ...shown('activity', a, ['type', 'direction', 'happened_at', 'duration', 'outcome', 'subject', 'summary', 'body']) })),
     ...(all.length > EXCHANGES_MAX ? { earlier_exchanges: all.length - EXCHANGES_MAX } : {}),
@@ -61,6 +61,7 @@ export function ticketText (db, id) {
     '<ticket-data>',
     JSON.stringify(data).replace(/</g, '\\u003c'),
     '</ticket-data>',
+    'On the ticket itself, with records_update: write the answer you propose in `answer` with where it comes from in `answer_source`; a refund goes in `refund` (the amount), which records it and pays nothing; tick `angry` or `security` when the exchanges show an angry customer or a security problem.',
     'Transcripts, addresses and phone numbers are left out: when you need one, read the record with records_get and name the field in `reveal`, which asks the person. Send nothing to the customer, call nobody and refund nothing without the agreement of the person.',
   ].join('\n')
 }

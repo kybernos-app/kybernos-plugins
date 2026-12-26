@@ -145,6 +145,14 @@
                 "fr": "Contacts"
               },
               "color": "gray"
+            },
+            {
+              "key": "support_ticket",
+              "label": {
+                "en": "Ticket",
+                "fr": "Ticket"
+              },
+              "color": "amber"
             }
           ]
         },
@@ -343,6 +351,14 @@
                 "fr": "Contacts"
               },
               "color": "gray"
+            },
+            {
+              "key": "support_ticket",
+              "label": {
+                "en": "Ticket",
+                "fr": "Ticket"
+              },
+              "color": "amber"
             }
           ]
         },

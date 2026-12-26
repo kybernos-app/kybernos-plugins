@@ -1,12 +1,14 @@
 // The business rules asked of one write (core/business-rules.mjs says what a rule is). The store asks here before it writes, so a rule that blocks holds for everybody: the page, the agents, a
 // file imported, a feed. No import of the store: it loads this file.
 //
-// `read` is how the base is looked at: { get(object, id), rules(), count(company), promos? }. A write is { object, kind, before, after }, two records (`null` for one that was not there).
+// `read` is how the base is looked at: { get(object, id), rules(), count(company), talks(ticket) }. A write is { object, kind, before, after }, two records (`null` for one that was not there).
 
 import { isWorkMail, marginOf, meets, parseSpec } from '../core/business-rules.mjs'
 
 export const RULE = 'business_rule'
 export const RUN = 'rule_run'
+/** The table of the tickets, which is also the name of the subject. */
+export const TICKET = 'support_ticket'
 export const RULE_TABLES = Object.freeze([RULE, RUN])
 /** Doors no rule stops: what comes from a synchronisation, or from the bundle's own upkeep, already happened elsewhere. */
 export const HOST_WRITERS = Object.freeze(['crm', 'migration', 'template', 'kybernos', 'rules'])
@@ -26,6 +28,21 @@ export const productRow = (v, over = {}) => {
 export const companyRow = (v, people) => ({ sector: v.sector ?? '', city: v.city ?? '', revenue: num(v.yearly_revenue), people })
 export const contactRow = (v, company) => ({ stage: v.crm_stage ?? '', sector: blank(v.sector) ? company?.sector ?? '' : v.sector, city: v.city ?? '', budget: num(v.deal_value), pro: isWorkMail(v.email), nomail: blank(v.email), nophone: blank(v.phone) })
 export const dealRow = (d) => ({ stage: d.stage ?? '', amount: num(d.amount), odds: num(d.odds), silent: num(d.silent) })
+
+const isOut = (a) => /^(out|sortant|int)/i.test(a.direction || '')
+const timeOf = (a) => Date.parse(a.happened_at || a.day || '')
+const CLOSED = ['solved', 'closed']
+/** Since when the customer waits for us, or we for them, in milliseconds: the same reading as the list of the tickets (screens/helpdesk-smart.js, waitSince). `talks`: the values of its exchanges. */
+export function waitsOf (v, talks, created) {
+  if (CLOSED.includes(v.status)) return {}
+  const l = talks.filter((a) => Number.isFinite(timeOf(a))).sort((a, b) => timeOf(a) - timeOf(b))
+  if (l.length > 0 && isOut(l.at(-1))) return { quiet: timeOf(l.at(-1)) }
+  return v.status === 'waiting_customer' ? {} : { wait: l.length === 0 ? created : timeOf(l[l.findLastIndex(isOut) + 1]) }
+}
+export const ticketRow = (v, talks = []) => ({
+  status: v.status ?? '', priority: v.priority ?? '', request_type: v.request_type ?? '', acting: v.acting ?? '', angry: v.angry === true, security: v.security === true,
+  channel: [...talks].sort((a, b) => (timeOf(a) || 0) - (timeOf(b) || 0)).at(-1)?.type ?? '',
+})
 
 const fall = (from, to) => (typeof from === 'number' && typeof to === 'number' && from > 0 && to < from ? (from - to) / from * 100 : 0)
 const view = (on, id, title, row, was, more = {}) => ({ on, id, title: String(title ?? ''), row, was, moved: {}, did: [], made: false, ...more })
@@ -80,10 +97,29 @@ export function viewsOf (read, { object, kind, before, after }, settled = false)
     }
     return out
   }
+  if (object === TICKET) {
+    if (now === null) return []
+    const talks = read.talks(id).map((a) => a.values)
+    const [v, w] = [now.values, was?.values]
+    const paid = num(v.refund) ?? 0
+    const more = paid > 0 && paid > (num(w?.refund) ?? 0) // the whole refund counts, so one cut in small steps is still seen
+    const bare = !blank(v.answer) && blank(v.answer_source) && (was === null || v.answer !== w.answer || !blank(w.answer_source))
+    return [view(TICKET, id, v.title, ticketRow(v, talks), was === null ? null : ticketRow(w, talks), { made: kind === 'create', did: [...(more ? ['refund'] : []), ...(bare ? ['nosource'] : [])], moved: { refunded: more ? paid : 0 }, contact: one(v.contact) })]
+  }
+  if (object === 'activity') {
+    // an exchange linked to a ticket, or taken off it, can change the channel of the ticket
+    return [...new Set([one(was?.values.ticket), one(now?.values.ticket)])].filter((t) => !blank(t)).flatMap((t) => {
+      const ticket = read.get(TICKET, t)
+      if (!alive(ticket)) return []
+      const rest = read.talks(t).filter((a) => a.id !== id).map((a) => a.values)
+      const at = (rec) => ticketRow(ticket.values, one(rec?.values.ticket) === t ? [...rest, rec.values] : rest)
+      return [view(TICKET, t, ticket.values.title, at(now), at(was), { contact: one(ticket.values.contact) })]
+    })
+  }
   return []
 }
 
-const SUBJECT_TABLES = new Set(['product', 'product_variant', 'product_promo', 'stock_move', 'contact'])
+const SUBJECT_TABLES = new Set(['product', 'product_variant', 'product_promo', 'stock_move', 'contact', TICKET, 'activity'])
 /** Whether a write in this table can meet a rule at all. */
 export const ruled = (object) => SUBJECT_TABLES.has(object)
 

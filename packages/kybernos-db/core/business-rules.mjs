@@ -1,7 +1,7 @@
 // The rules a person writes in a sentence (« If a deal is over 2,000 €, schedule a call »): how one is kept, read, said and judged. Pure: no storage, no clock, no model.
 //
 //   spec = { on, ev, conds, eff, who, act, kind }
-//     on      what it is about: product | deal | company | contact (`SUBJECTS`)
+//     on      what it is about: product | deal | company | contact | support_ticket (`SUBJECTS`)
 //     ev      'save' (created or changed) or 'create'
 //     conds   all of them must hold:  { k, op, v } a measure · { f } a state or a gesture · { n, v, l } a field that says this value (`l`: how it is shown)
 //     eff     block  the write is refused, whoever makes it
@@ -9,7 +9,7 @@
 //             act    once it is written, something is done, once per record (rules.mjs)
 //             guide  words the agents read; nothing enforces them
 //     who     all | agents
-//     act     for `act`: the person's own words; kind: call | message | task
+//     act     for `act`: the person's own words; kind: call | message | task, or person (a ticket handed to somebody)
 //
 // A view of a record (`view`) is a flat row the host makes: { row, was, moved: { drop, gap }, did: ['sell'|'gone'], made }. `drop` and `gap` only exist while a price or a stock changes, so they
 // are never true of a record at rest; the other conditions can be, and a rule plays when a change MAKES them true: a record already outside a rule can still be corrected.
@@ -20,7 +20,9 @@ import { isPlain } from './text.mjs'
 
 export const EFFECTS = Object.freeze(['block', 'ask', 'act', 'guide'])
 export const STATES = Object.freeze(['draft', 'active', 'paused'])
-export const KINDS = Object.freeze(['call', 'message', 'task'])
+export const KINDS = Object.freeze(['call', 'message', 'task', 'person'])
+/** Only a ticket is handed to a person. */
+export const kindOf = (on, kind) => (KINDS.includes(kind) && (kind !== 'person' || on === 'support_ticket') ? kind : 'task')
 export const OPS = Object.freeze(['>', '>=', '<'])
 export const PHRASE_MAX = 400
 const ACT_MAX = 200
@@ -72,11 +74,27 @@ export const SUBJECTS = Object.freeze({
     ],
     n: ['stage', 'sector', 'city'],
   },
+  // the row is a ticket and the exchanges linked to it. Nothing here judges a tone or finds a security report: `angry` and `security` are boxes that a person or Kaby ticks
+  support_ticket: {
+    app: 'helpdesk', one: { en: 'a ticket', fr: 'un ticket' }, re: /tickets?|demandes?|requests?|clients?|customers?|reponses?|answers?|priorites?|priorit(y|ies)|canal|channel|responsable|owner/,
+    m: [
+      m('refunded', 'money', /rembours\w+|refund\w*|accorde|inscrit|granted|entered/, 'Refund', 'Remboursement', { moves: true }),
+      m('wait', 'day', /attend\w*( une reponse)?|sans reponse( de notre part)?|personne n a repondu|(has been |is )?waiting( for an answer)?|unanswered|(nobody|no one) (has )?answered/, 'Customer waiting for', 'Le client attend depuis', { daily: true }),
+      m('quiet', 'day', /(client |customer )?((n a )?pas repondu|(has not|hasn t|did not) (answered|answer|replied|reply))|sans nouvelles|no news/, 'No answer from the customer for', 'Le client n’a pas répondu depuis', { daily: true }),
+    ],
+    f: [
+      f('refund', /rembourse[rz]?\b|remboursement (est )?(inscrit|accorde|fait)|refund (is )?(entered|granted|made)|refund(s|ed|ing)\b|(gives?|makes?|grants?) a refund/, 'refund entered', 'remboursement inscrit', { does: true, by: 'refunded' }),
+      f('nosource', /(est ecrite |is written )?(sans (citer |donner |dire )?(la |sa |une )?source|(without|no) (giving )?(a |its |the )?source)/, 'answer without a source', 'réponse sans source', { does: true }),
+      f('security', /((signal\w*|reports?|c est|it is) )?((un|une|a|the) )?((probleme|faille|incident|signalement|alerte) de )?(securite|security)( (reports?|issue|problem|incident|breach))?/, 'security report', 'signalement de sécurité'),
+      f('angry', /en colere|furieu\w+|mecontent\w*|enerve\w*|angry|furious|upset/, 'angry customer', 'client en colère'),
+    ],
+    n: ['priority', 'status', 'request_type', 'channel', 'acting'],
+  },
 })
 /** The names of the fields compared with a word. */
-export const FIELD_NAMES = Object.freeze({ category: { en: 'category', fr: 'catégorie' }, status: { en: 'status', fr: 'état' }, stage: { en: 'stage', fr: 'étape' }, sector: { en: 'sector', fr: 'secteur' }, city: { en: 'city', fr: 'ville' } })
+export const FIELD_NAMES = Object.freeze({ category: { en: 'category', fr: 'catégorie' }, status: { en: 'status', fr: 'état' }, stage: { en: 'stage', fr: 'étape' }, sector: { en: 'sector', fr: 'secteur' }, city: { en: 'city', fr: 'ville' }, priority: { en: 'priority', fr: 'priorité' }, request_type: { en: 'request type', fr: 'type de demande' }, channel: { en: 'channel', fr: 'canal' }, acting: { en: 'owner', fr: 'responsable' } })
 /** What each app has rules on, the most usual first. */
-export const APP_SUBJECTS = Object.freeze({ products: ['product'], crm: ['deal', 'company', 'contact'] })
+export const APP_SUBJECTS = Object.freeze({ products: ['product'], crm: ['deal', 'company', 'contact'], helpdesk: ['support_ticket'] })
 
 /** Lower case, no accent, no apostrophe: what every comparison of words is made on. The length never changes, so a place found in it is a place in the sentence. */
 export const flat = (s) => Array.from(String(s ?? '').normalize('NFC')).map((c) => { const x = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /[’'\u00a0\u202f]/.test(c) ? ' ' : x.length === c.length ? x : c }).join('')
@@ -111,7 +129,7 @@ export function checkSpec (given) {
   if ((given.eff === 'block' || given.eff === 'ask') && conds.some((c) => measureOf(given.on, c.k)?.daily)) return null
   const act = given.eff === 'act' ? String(given.act ?? '').replace(/\s+/g, ' ').trim().slice(0, ACT_MAX) : ''
   if (given.eff === 'act' && act === '') return null
-  return { on: given.on, ev, conds, eff: given.eff, who: given.eff === 'ask' || given.eff === 'guide' ? 'agents' : given.who === 'agents' ? 'agents' : 'all', act, kind: given.eff === 'act' && KINDS.includes(given.kind) ? given.kind : given.eff === 'act' ? 'task' : '' }
+  return { on: given.on, ev, conds, eff: given.eff, who: given.eff === 'ask' || given.eff === 'guide' ? 'agents' : given.who === 'agents' ? 'agents' : 'all', act, kind: given.eff === 'act' ? kindOf(given.on, given.kind) : '' }
 }
 /** From the text a row keeps. */
 export function parseSpec (text) { try { return checkSpec(JSON.parse(text)) } catch (e) { return null } }
@@ -158,6 +176,8 @@ const VERBS = 'demande[rz]?|programme[rz]?|planifie[rz]?|prepare[rz]?|empeche[rz
 const OPENING = /^(si|quand|lorsqu\w*|lorsque|des qu?|des que|apres|avant|chaque fois|pour|a chaque|en cas|if|when|whenever|once|after|before|for|every time|each time)\b/
 const MIDDLE = / (si|quand|lorsqu\w*|lorsque|des que?|avant|apres|en cas|if|when|whenever|once|before|after|unless) /
 const KIND_WORDS = [['call', /appel\w*|telephon\w*|rappel(er|le\w*)\b|\bcall\w*|phone/], ['message', /messages?|e-?mails?|relanc\w+|ecri\w+|follow.?up|write/], ['task', /taches?|rappel\w*|previen\w*|prevenir|alert\w*|avert\w*|contacts?|demand\w+|reassort|rachet\w+|tasks?|remind\w*|notify|tell|warn|ask|commande[rz]?|recommander|acheter|(re)?order|restock|buy|verifi\w+|check|corrig\w+|fix/]]
+/** « hand it over to a person », « le confier à une personne »: only said of a ticket. */
+const HANDING = /\b(confi\w*|pass\w*|transf\w*|donn\w*|hand\w*|give\w*|assign\w*|escalat\w*)\b.*\b(personne|humain|collegue|person|human|colleague|teammate)\b/
 const SEARCHING = /linkedin|logo|recherch\w+|cherch\w+|look up|search/
 const OPERATORS = [['>=', /au moins|minimum|a partir d\w*|ou plus|atteint|at least|\bor more|reaches/], ['<', /moins d\w*|sous|inferieur\w*( a)?|en dessous d\w*|descend\w*( a)?|<|less than|fewer than|under|below/], ['>', /plus d\w*|depass\w+|superieur\w*( a)?|au dessus d\w*|>|depuis|more than|over|above|exceeds?|\bfor\b/]]
 const UNITS = [['money', /^(k?€|k|euros?|\$|dollars?)/], ['%', /^(%|pour|percent|per cent)/], ['unit', /^(piece|unit)/], ['day', /^(jour|day)/], ['contact', /^(contact|people)/]]
@@ -188,16 +208,17 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
     if (sep > 0) { cond = [0, sep]; action = [sep + n.slice(sep).match(/^(,|->|→|alors|then)\s*((alors|then) )?/)[0].length, n.length] } else if ((x = n.slice(3).search(new RegExp('\\b(' + VERBS + ')\\b'))) > 0) { cond = [0, x + 3]; action = [x + 3, n.length] }
   } else if ((x = n.search(MIDDLE)) > 0) { action = [0, x]; cond = [x + 1, n.length] }
   const doing = n.slice(...action)
-  const eff = effectOf(doing, n)
+  const mine = APP_SUBJECTS[app] ?? APP_SUBJECTS.products
+  const hand = mine.includes('support_ticket') && HANDING.test(doing)
+  const eff = effectOf(doing, n) || (hand ? 'act' : '')
   const spec = { on: '', ev: 'save', conds: [], eff, who: 'all', act: '', kind: '' }
   let t = ' ' + n.slice(...cond) + ' '
   if (eff === 'act') {
     spec.act = q.slice(...action).trim().replace(/^(kaby )/i, '').replace(/^./, (c) => c.toLowerCase())
-    spec.kind = KIND_WORDS.find((w) => w[1].test(doing))?.[0] ?? 'task'
+    spec.kind = hand ? 'person' : KIND_WORDS.find((w) => w[1].test(doing))?.[0] ?? 'task'
   }
   if (eff === 'guide' || eff === 'ask' || /\bkaby\b|\bagents?\b/.test(t)) spec.who = 'agents'
 
-  const mine = APP_SUBJECTS[app] ?? APP_SUBJECTS.products
   // the subject is the thing named first: in « a company with fewer than 2 contacts » it is the company
   const places = Object.keys(SUBJECTS).filter((s) => mine.includes(s)).map((s) => {
     const S = SUBJECTS[s]
@@ -233,6 +254,8 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
     if (op !== undefined) left = left.replace(new RegExp(op[1].source, 'g'), ' ')
     t = t.replace(seg, left)
   }
+  // « refunds more than 50 € » is one condition, not a gesture and an amount
+  spec.conds = spec.conds.filter((c) => { const by = c.f === undefined ? undefined : stateOf(spec.on, c.f).by; return by === undefined || !spec.conds.some((o) => o.k === by) })
   // the choices of a list, by their own names
   for (const name of S.n) {
     for (const o of words[spec.on]?.[name] ?? []) {
@@ -297,15 +320,18 @@ function sayCond (on, c, lang, currency) {
     if (c.k === 'drop') return fr ? 'le prix baisse ' + de(a) : 'the price drops by ' + a
     if (c.k === 'gap') return fr ? 'le stock change ' + de(a) : 'the stock changes by ' + a
     if (c.k === 'silent') return fr ? 'rien n’a bougé depuis ' + a : 'nothing has moved for ' + a
+    if (c.k === 'wait') return fr ? 'le client attend une réponse depuis ' + a : 'the customer has been waiting for an answer for ' + a
+    if (c.k === 'quiet') return fr ? 'le client n’a pas répondu depuis ' + a : 'the customer has not answered for ' + a
     if (c.k === 'people') return fr ? 'elle a ' + a : 'it has ' + (c.op === '<' ? a.replace('less', 'fewer') : a)
     const { label } = measureOf(on, c.k)
     if (c.k === 'odds') return fr ? 'les chances sont ' + de(a) : 'the odds are ' + a
-    const the = { margin: 'la ', stock: 'le ', cost: 'le ', price: 'le ', amount: 'le ', revenue: 'le ', budget: 'la ' }[c.k]
+    const the = { margin: 'la ', stock: 'le ', cost: 'le ', price: 'le ', amount: 'le ', revenue: 'le ', budget: 'la ', refunded: 'le ' }[c.k]
     return fr ? the + label.fr.toLowerCase() + ' est ' + de(a) : 'the ' + label.en.toLowerCase() + ' is ' + a
   }
-  if (c.f !== undefined) return { nophoto: fr ? 'il n’a pas de photo' : 'it has no photo', pro: fr ? 'il a un e-mail professionnel' : 'they have a work e-mail', nomail: fr ? 'il n’a pas d’e-mail' : 'they have no e-mail', nophone: fr ? 'il n’a pas de téléphone' : 'they have no phone number', sell: fr ? 'il est mis en vente' : 'it is put on sale', gone: fr ? 'il est retiré ou supprimé' : 'it is taken off or deleted' }[c.f]
+  if (c.f !== undefined) return { nophoto: fr ? 'il n’a pas de photo' : 'it has no photo', pro: fr ? 'il a un e-mail professionnel' : 'they have a work e-mail', nomail: fr ? 'il n’a pas d’e-mail' : 'they have no e-mail', nophone: fr ? 'il n’a pas de téléphone' : 'they have no phone number', sell: fr ? 'il est mis en vente' : 'it is put on sale', gone: fr ? 'il est retiré ou supprimé' : 'it is taken off or deleted',
+    refund: fr ? 'un remboursement est inscrit' : 'a refund is entered', nosource: fr ? 'la réponse est écrite sans source' : 'the answer is written without a source', security: fr ? 'c’est un signalement de sécurité' : 'it is a security report', angry: fr ? 'le client est en colère' : 'the customer is angry' }[c.f]
   const name = FIELD_NAMES[c.n][fr ? 'fr' : 'en']
-  return fr ? (/^[aeiouyéèê]/.test(name) || c.n === 'sector' || c.n === 'status' ? 'son ' : 'sa ') + name + ' est « ' + (c.l ?? c.v) + ' »' : 'its ' + name + ' is “' + (c.l ?? c.v) + '”'
+  return fr ? (/^[aeiouyéèê]/.test(name) || ['sector', 'status', 'request_type', 'channel', 'acting'].includes(c.n) ? 'son ' : 'sa ') + name + ' est « ' + (c.l ?? c.v) + ' »' : 'its ' + name + ' is “' + (c.l ?? c.v) + '”'
 }
 /** When it plays, in words. */
 export function whenOf (spec, lang) {
@@ -315,6 +341,9 @@ export function whenOf (spec, lang) {
   if (does?.f === 'gone') return fr ? 'Un produit est retiré ou supprimé' : 'A product is taken off or deleted'
   if (does?.k === 'drop') return fr ? 'Le prix d’un produit change' : 'The price of a product changes'
   if (does?.k === 'gap') return fr ? 'Le stock d’un produit est corrigé' : 'The stock of a product is corrected'
+  if (does?.f === 'refund') return fr ? 'Un remboursement est inscrit' : 'A refund is entered'
+  if (does?.k === 'refunded') return fr ? 'Le remboursement d’un ticket change' : 'The refund of a ticket changes'
+  if (does?.f === 'nosource') return fr ? 'Une réponse au client est écrite sans source' : 'An answer to the customer is written without a source'
   if (isDaily(spec)) return fr ? 'Chaque jour' : 'Every day'
   const one = upper(SUBJECTS[spec.on].one[fr ? 'fr' : 'en'])
   const e = SUBJECTS[spec.on].one.fr.startsWith('une') ? 'e' : ''

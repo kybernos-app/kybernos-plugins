@@ -13,13 +13,14 @@
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { APP_SUBJECTS, FIELD_NAMES, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
+import { APP_SUBJECTS, FIELD_NAMES, KINDS, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
 import { isPlain, sameJson } from '../core/index.mjs'
 import { readAnswer, rulePrompt } from '../core/rule-model.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { activeIn, almManifest } from './alm.mjs'
 import { installModule, languageOfDb, readBusiness } from './engine.mjs'
-import { HOST_WRITERS, RULE, RUN, companyRow, contactRow, dealRow, productRow, stopped, stopping } from './rule-check.mjs'
+import { upgradeModule } from './module-upgrade.mjs'
+import { HOST_WRITERS, RULE, RUN, TICKET, companyRow, contactRow, dealRow, productRow, ruled, stopped, stopping, ticketRow, waitsOf } from './rule-check.mjs'
 import { validateModule } from './spec.mjs'
 
 export const RULES_MODULE = 'rules'
@@ -31,6 +32,19 @@ export const FOUR = Object.freeze({
   sale: { fr: 'Avant que Kaby mette un produit en vente, demander mon accord.', en: 'Before Kaby puts a product on sale, ask for my approval.', name: { fr: 'Mise en vente', en: 'Put on sale' }, cond: () => ({ f: 'sell' }) },
   remove: { fr: 'Avant que Kaby retire ou supprime un produit, demander mon accord.', en: 'Before Kaby takes off or deletes a product, ask for my approval.', name: { fr: 'Retrait d’un produit', en: 'Product taken off' }, cond: () => ({ f: 'gone' }) },
 })
+/**
+ * What the HelpDesk starts with. On at once: what the store or « To approve » really enforces, the two tickets handed to a person, and one instruction, which is read and not enforced. The two that
+ * write to a customer or call one start as drafts.
+ */
+export const HELPDESK_START = Object.freeze({
+  refund: { fr: 'Avant que Kaby rembourse un client, demander mon accord.', en: 'Before Kaby refunds a customer, ask for my approval.', name: { fr: 'Remboursement', en: 'Refund' }, on: true },
+  source: { fr: 'Empêcher Kaby de répondre à un client sans source.', en: 'Block an answer from Kaby to a customer without a source.', name: { fr: 'Réponse sans source', en: 'Answer without a source' }, on: true },
+  security: { fr: 'Si un ticket signale un problème de sécurité, le confier à une personne.', en: 'If a ticket reports a security problem, hand it over to a person.', name: { fr: 'Signalement de sécurité', en: 'Security report' }, on: true },
+  angry: { fr: 'Si un client est en colère, confier son ticket à une personne.', en: 'If a customer is angry, hand the ticket over to a person.', name: { fr: 'Client en colère', en: 'Angry customer' }, on: true },
+  identity: { fr: 'Au téléphone, toujours vérifier l’identité du client avant de parler de son dossier.', en: 'On the phone, always check who the customer is before talking about their file.', name: { fr: 'Identité au téléphone', en: 'Identity on the phone' }, on: true },
+  followup: { fr: 'Si un client n’a pas répondu depuis au moins 3 jours, préparer une relance.', en: 'If a customer has not answered for at least 3 days, prepare a follow-up.', name: { fr: 'Relance sans réponse', en: 'Follow up without an answer' }, on: false },
+  callback: { fr: 'Si un client attend une réponse depuis au moins 1 jour, le rappeler.', en: 'If a customer has been waiting for an answer for at least 1 day, call them back.', name: { fr: 'Rappel du client', en: 'Call the customer back' }, on: false },
+})
 const BULK = 50
 const PAGE = 1000
 const DAY = 86400000
@@ -38,6 +52,7 @@ const RUNS_SHOWN = 200
 const STAGES = { fr: { Lead: 'Prospect', Qualified: 'Qualifiée', Proposal: 'Proposition', Won: 'Gagnée', Lost: 'Perdue' }, en: { Lead: 'Lead', Qualified: 'Qualified', Proposal: 'Proposal', Won: 'Won', Lost: 'Lost' } }
 
 const no = (error, message, extra) => ({ ok: false, error, message, ...extra })
+const one = (v) => (Array.isArray(v) ? v[0] : v) || null
 const langOf = (v) => (v === 'fr' ? 'fr' : 'en')
 const crmSeam = () => { try { const s = globalThis[Symbol.for('kybernos.crm')]; return s?.version === 1 ? s : null } catch (e) { return null } }
 
@@ -77,14 +92,35 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     }
     return { ok: true }
   }
+  /** The rules the HelpDesk starts with, each put once: one that was changed, paused or taken away is left as it is. */
+  const seedHelpdesk = (db, by) => {
+    const lang = langOf(languageOfDb(db))
+    for (const [key, t] of Object.entries(HELPDESK_START)) {
+      const origin = 'helpdesk-' + key
+      if (db.list(RULE, { deleted: 'all' }).some((r) => r.values.origin === origin)) continue
+      const r = db.create(RULE, rowOf(checkSpec(readRule(t[lang], { app: 'helpdesk' }).spec), t[lang], { title: t.name[lang], origin, ...(t.on ? { status: 'active', since: new Date(now()).toISOString() } : { status: 'draft' }) }), by)
+      if (!r.ok) return r
+    }
+    return { ok: true }
+  }
+  /** Rules put in a base before there was a new subject get it among their choices. */
+  const fitSubjects = (db, by) => {
+    for (const { key, fields } of validateModule(almManifest(RULES_MODULE), [], { lang: languageOfDb(db) }).resolved.objects) {
+      const want = fields.find((f) => f.key === 'subject').options
+      const has = findObject(db.objects(), key)?.fields.find((f) => f.key === 'subject')?.options ?? want
+      const more = want.filter((o) => !has.some((x) => x.key === o.key))
+      if (more.length > 0) { const r = db.updateField(key, 'subject', { options: [...has, ...more] }, by); if (!r.ok) return r }
+    }
+    return { ok: true }
+  }
   /**
-   * Puts the module in the business base when it has the products or the CRM: `{ ok, db, installed }`, or null when there is nothing to put it in. One turned off by a person stays off.
+   * Puts the module in the business base when it has the products, the CRM or the HelpDesk: `{ ok, db, installed }`, or null when there is nothing to put it in. One turned off by a person stays off.
    */
   function ensure (by = 'kybernos') {
     const b = base()
     if (b === null || b.db.published === true) return null
     const { db } = b
-    if (!activeIn(db, 'products') && !activeIn(db, 'crm')) return null
+    if (!activeIn(db, 'products') && !activeIn(db, 'crm') && !activeIn(db, 'helpdesk')) return null
     const known = db.modules().find((m) => m.id === RULES_MODULE)
     if (known !== undefined && known.state !== 'active') return no('off', 'the rules are turned off')
     let installed = false
@@ -96,6 +132,12 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       installed = true
     }
     if (activeIn(db, 'products')) { const s = db.together(() => seed(db, by)); if (!s.ok) return no(s.code, s.message) }
+    if (activeIn(db, 'helpdesk')) {
+      // the fields these rules look at first (a copy of the base is made before): without them a rule would seem to protect and would not
+      const u = upgradeModule({ db, manifest: almManifest('helpdesk'), snapshots: paths.snapshots(b.id), by })
+      if (!u.ok) log('the HelpDesk has no starting rules: ' + u.message)
+      else { const s = db.together(() => { const f = fitSubjects(db, by); return f.ok ? seedHelpdesk(db, by) : f }); if (!s.ok) return no(s.code, s.message) }
+    }
     if (installed) log('the business rules are in the business base')
     listen(db)
     return { ok: true, db: b.id, installed }
@@ -131,8 +173,17 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   const viewDeal = (d) => dealRow({ ...d, silent: quiet(d) })
   /** Every record a subject has now: `[{ id, title, row }]`. */
   function recordsOf (db, subject) {
-    if (subject === 'deal') return dealsNow().map((d) => ({ id: d.id, title: d.title, row: viewDeal(d), extra: d }))
+    if (subject === 'deal') return dealsNow().map((d) => ({ id: d.id, title: d.title, row: viewDeal(d), since: { silent: Date.parse(d.touched ?? '') }, contactId: d.contactId, companyId: d.companyId }))
     if (subject === 'product') return findObject(db.objects(), 'product') === undefined ? [] : db.list('product').filter((r) => r.values.status !== 'archived').map((r) => ({ id: r.id, title: r.values.title, row: productRow(r.values) }))
+    if (subject === TICKET) {
+      if (findObject(db.objects(), TICKET) === undefined) return []
+      const talks = new Map()
+      for (const { values: a } of findObject(db.objects(), 'activity') === undefined ? [] : db.list('activity')) if (a.ticket) talks.set(a.ticket, [...(talks.get(a.ticket) ?? []), a])
+      return db.list(TICKET).map((r) => {
+        const since = waitsOf(r.values, talks.get(r.id) ?? [], Date.parse(r.created.at))
+        return { id: r.id, title: r.values.title, since, contact: one(r.values.contact), row: { ...ticketRow(r.values, talks.get(r.id)), ...Object.fromEntries(Object.entries(since).map(([k, t]) => [k, Math.floor((now() - t) / DAY)])) } }
+      })
+    }
     if (findObject(db.objects(), 'contact') === undefined) return []
     const all = db.list('contact')
     const at = (r) => (Array.isArray(r.values.company) ? r.values.company[0] : r.values.company)
@@ -146,7 +197,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   function wordsOf (db, lang) {
     const options = (object, field) => findObject(db.objects(), object)?.fields.find((f) => f.key === field)?.options?.map((o) => ({ key: o.key, label: o.label })) ?? []
     const stage = Object.entries(STAGES[lang]).flatMap(([key, label]) => [{ key, label }, ...(label === key ? [] : [{ key, label: key }])])
-    return { product: { category: options('product', 'category').filter((o) => o.key !== 'other') }, deal: { stage }, contact: { stage: options('contact', 'crm_stage') } }
+    return { product: { category: options('product', 'category').filter((o) => o.key !== 'other') }, deal: { stage }, contact: { stage: options('contact', 'crm_stage') },
+      support_ticket: { ...Object.fromEntries(['priority', 'status', 'request_type', 'acting'].map((k) => [k, options(TICKET, k).flatMap((o) => (o.key === 'urgent' && lang === 'fr' ? [{ key: o.key, label: 'Urgent' }, o] : [o]))])), channel: options('activity', 'type').filter((o) => ['call', 'email', 'chat'].includes(o.key)) } }
   }
 
   // ── a card of what was understood ───────────────────────────────────────────────────────────────────────
@@ -184,17 +236,19 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     let of = 0
     for (const op of db.journal({ newest: true, limit: 5000 })) {
       if (Date.parse(op.at) < since) break
-      if (!['product', 'product_variant', 'product_promo', 'stock_move'].includes(op.object) || (spec.who === 'agents' && op.by !== 'agent')) continue
+      if (!ruled(op.object) || op.object === 'contact' || (spec.who === 'agents' && op.by !== 'agent')) continue
       for (const v of viewsAt(db, op)) {
-        if (v.did.length === 0 && !(v.moved.drop > 0) && !(v.moved.gap > 0)) continue
+        if (v.on !== spec.on || (v.did.length === 0 && !Object.values(v.moved).some((x) => x > 0))) continue
         of += 1
-        if (meets({ ...spec, eff: 'act' }, v)) hits.push({ id: v.id, on: 'product', title: v.title, text: saidOf(v, lang, currency), at: op.at, by: op.by === 'agent' ? 'kaby' : 'person' })
+        if (meets({ ...spec, eff: 'act' }, v)) hits.push({ id: v.id, on: spec.on, title: v.title, text: saidOf(v, lang, currency), at: op.at, by: op.by === 'agent' ? 'kaby' : 'person' })
       }
     }
     return { past: true, of, n: hits.length, records: hits.slice(0, 5) }
   }
   const saidOf = (v, lang, currency) => {
     const cash = (n) => amountOf('product', { k: 'price', v: n }, lang, currency)
+    if (v.moved.refunded > 0) return amountOf(TICKET, { k: 'refunded', v: v.moved.refunded }, lang, currency)
+    if (v.did.includes('nosource')) return lang === 'fr' ? 'Réponse sans source' : 'Answer without a source'
     if (v.moved.drop > 0) return lang === 'fr' ? cash(v.was.price) + ' à ' + cash(v.row.price) : cash(v.was.price) + ' to ' + cash(v.row.price)
     if (v.moved.gap > 0) return amountOf('product', { k: 'gap', v: v.moved.gap }, lang, currency)
     return v.did.includes('sell') ? (lang === 'fr' ? 'Mis en vente' : 'Put on sale') : lang === 'fr' ? 'Retiré' : 'Taken off'
@@ -204,7 +258,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const obj = findObject(db.objects(), op.object)
     const rec = obj === undefined ? null : db.get(op.object, op.record)
     if (rec === null) return []
-    const after = { ...rec, deleted: op.kind === 'delete' ? {} : null, values: { ...rec.values, ...op.set } }
+    // what was written on a ticket later was not there when it was opened: a refund counts once
+    const after = { ...rec, deleted: op.kind === 'delete' ? {} : null, values: op.kind === 'create' && op.object === TICKET ? op.set : { ...rec.values, ...op.set } }
     const before = op.kind === 'create' ? null : { ...rec, deleted: op.kind === 'restore' ? {} : null, values: { ...rec.values, ...op.set, ...op.prev } }
     return db.ruleViews(op.object, op.kind, before, op.kind === 'delete' ? { ...rec, deleted: {} } : after, true)
   }
@@ -225,7 +280,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   function given (b) {
     const s = isPlain(b.spec) ? b.spec : {}
     if (typeof b.phrase !== 'string' || !Object.hasOwn(SUBJECTS, s.on) || !Array.isArray(s.conds) || s.conds.length > 6) return null
-    const spec = { on: s.on, ev: s.ev === 'create' ? 'create' : 'save', conds: s.conds.filter(isPlain), eff: ['block', 'ask', 'act', 'guide'].includes(s.eff) ? s.eff : '', who: s.who === 'agents' ? 'agents' : 'all', act: clip(s.act, 200), kind: ['call', 'message', 'task'].includes(s.kind) ? s.kind : '' }
+    const spec = { on: s.on, ev: s.ev === 'create' ? 'create' : 'save', conds: s.conds.filter(isPlain), eff: ['block', 'ask', 'act', 'guide'].includes(s.eff) ? s.eff : '', who: s.who === 'agents' ? 'agents' : 'all', act: clip(s.act, 200), kind: KINDS.includes(s.kind) ? s.kind : '' }
     // each condition on its own: a page never sends one the reader could not have made
     if (spec.conds.some((c) => checkSpec({ on: spec.on, eff: 'act', act: 'x', conds: [c] }) === null)) return null
     return { phrase: clip(b.phrase, PHRASE_MAX), spec, unread: Array.isArray(b.unread) ? b.unread.filter((w) => typeof w === 'string').slice(0, 20) : [], guessed: b.guessed === true, search: b.search === true }
@@ -251,7 +306,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       case 'drop': if (c === undefined) return null; spec.conds.splice(change.i, 1); break
       case 'ev': spec.ev = v === 'create' ? 'create' : 'save'; break
       case 'who': spec.who = v === 'agents' ? 'agents' : 'all'; break
-      case 'act': spec.act = clip(v, 200) || (lang === 'fr' ? 'me prévenir' : 'tell me'); spec.kind = readRule((lang === 'fr' ? 'Si cela arrive, ' : 'If it happens, ') + spec.act, {}).spec.kind || 'task'; read.search = readRule((lang === 'fr' ? 'Si cela arrive, ' : 'If it happens, ') + spec.act, {}).search; break
+      case 'act': spec.act = clip(v, 200) || (lang === 'fr' ? 'me prévenir' : 'tell me'); { const said = readRule((lang === 'fr' ? 'Si cela arrive, ' : 'If it happens, ') + spec.act, { app: SUBJECTS[spec.on].app }); spec.kind = said.spec.kind || 'task'; read.search = said.search } break
       case 'eff':
         if (!['block', 'ask', 'act', 'guide'].includes(v)) return null
         spec.eff = v; read.search = false
@@ -384,7 +439,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   function draft ({ app, phrase, lang }, sign) {
     if (!Object.hasOwn(APP_SUBJECTS, app)) return no('invalid', 'app is ' + Object.keys(APP_SUBJECTS).join(' or '))
     const t = on()
-    if (t === null) return no('no_rules', 'the rules are there once the Products or CRM app is open')
+    if (t === null) return no('no_rules', 'the rules are there once the Products, CRM or HelpDesk app is open')
     const l = langOf(lang)
     const read = readRule(phrase, { app, words: wordsOf(t.db, l) })
     const c = card(t.db, read, l)
@@ -396,6 +451,16 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
 
   // ── carried out ─────────────────────────────────────────────────────────────────────────────────────────
   let place = null
+  /** The HelpDesk turned on while Kybernos runs gets its rules at once, not when somebody opens the page « Rules ». */
+  let desk = ''
+  const wake = () => {
+    const b = base()
+    const m = b?.db.modules().find((x) => x.id === 'helpdesk')
+    const key = m === undefined ? '' : b.id + m.state + m.version
+    if (key === desk) return
+    desk = key
+    if (m?.state === 'active') ensure()
+  }
   const load = () => {
     if (place !== null) return place
     try { place = JSON.parse(readFileSync(file, 'utf8')) } catch (e) { place = {} }
@@ -406,13 +471,16 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   const played = (db, rule, record) => db.list(RUN).some((r) => r.values.rule === rule && r.values.record === record && ['todo', 'done'].includes(r.values.outcome))
 
   /** One rule carried out for one record: a planned task in the CRM when it is about somebody there, else a line to do. */
-  function perform (db, rule, { on: subject, id, title, contactId, companyId }) {
+  function perform (db, rule, { on: subject, id, title, contactId, companyId, contact }) {
     if (played(db, rule.id, id)) return false
-    const door = subject === 'product' ? null : crm()
+    // a ticket handed over really changes hands, and the line « to do » tells the person
+    if (rule.spec.kind === 'person' && !db.update(TICKET, id, { acting: 'person' }, RULES_BY).ok) return false
+    // of a ticket, only what is said to its customer goes to the CRM
+    const door = subject === 'product' || (subject === TICKET && (!contact || !['call', 'message'].includes(rule.spec.kind))) ? null : crm()
     let outcome = 'todo'
     if (door !== null && typeof door.plan === 'function') {
       let r = null
-      try { r = door.plan({ kind: rule.spec.kind, title: clip(rule.spec.act.replace(/^./, (c) => c.toUpperCase()), 200), about: title, contactId, companyId, ...(subject === 'contact' ? { contact: id } : subject === 'company' ? { company: id } : {}) }) } catch (e) { r = null }
+      try { r = door.plan({ kind: rule.spec.kind, title: clip(rule.spec.act.replace(/^./, (c) => c.toUpperCase()), 200), about: title, contactId, companyId, ...(subject === TICKET ? { contact } : subject === 'contact' ? { contact: id } : subject === 'company' ? { company: id } : {}) }) } catch (e) { r = null }
       if (r?.ok === true) outcome = 'done'
     }
     const n = note(db, { rule: rule.id, on: subject, record: id, name: title, outcome, text: rule.spec.act, kind: rule.spec.kind })
@@ -422,6 +490,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
 
   /** Reads what the journal says since last time and carries out the rules it makes true. Called often; the first call only notes where the journal stands. */
   function tick () {
+    wake()
     const t = on()
     if (t === null || t.db.published === true) return 0
     const { db } = t
@@ -454,10 +523,10 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     lastDaily = now()
     let n = 0
     for (const r of acting(db).filter((x) => isDaily(x.spec))) {
-      const c = r.spec.conds.find((x) => x.k === 'silent')
-      for (const d of dealsNow()) {
-        const reached = Date.parse(d.touched ?? '') + (c.op === '>' ? c.v + 1 : c.v) * DAY
-        if (holdsNow(r.spec, viewDeal(d)) && reached >= Date.parse(r.since) && perform(db, r, { on: 'deal', id: d.id, title: d.title, contactId: d.contactId, companyId: d.companyId })) n += 1
+      const c = r.spec.conds.find((x) => isDaily({ on: r.spec.on, conds: [x] }))
+      for (const d of recordsOf(db, r.spec.on)) {
+        const reached = d.since[c.k] + (c.op === '>' ? c.v + 1 : c.v) * DAY
+        if (holdsNow(r.spec, d.row) && reached >= Date.parse(r.since) && perform(db, r, { ...d, on: r.spec.on })) n += 1
       }
     }
     return n

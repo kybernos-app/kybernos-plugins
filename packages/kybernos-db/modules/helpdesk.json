@@ -1,6 +1,6 @@
 {
   "id": "helpdesk",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": {"en": "HelpDesk", "fr": "HelpDesk"},
   "description": {"en": "The customers' requests: a ticket for each, and the calls, e-mails and chats about it. Those are the CRM's activities, with a transcript, an outcome and a ticket.", "fr": "Les demandes des clients : un ticket pour chacune, et les appels, e-mails et chats qui en parlent. Ce sont les activités du CRM, avec une transcription, un résultat et un ticket."},
   "requires": ["core", "crm", "crm-activities"],
@@ -40,7 +40,12 @@
           {"key": "other", "label": {"en": "Other", "fr": "Autre"}, "color": "gray"}
         ]},
         {"key": "resolution", "type": "longtext", "label": {"en": "Resolution", "fr": "Résolution"}},
-        {"key": "chat_session", "type": "text", "protection": "personal", "label": {"en": "Kaby chat", "fr": "Chat avec Kaby"}}
+        {"key": "chat_session", "type": "text", "protection": "personal", "label": {"en": "Kaby chat", "fr": "Chat avec Kaby"}},
+        {"key": "answer", "type": "longtext", "label": {"en": "Answer to the customer", "fr": "Réponse au client"}},
+        {"key": "answer_source", "type": "text", "label": {"en": "Source of the answer", "fr": "Source de la réponse"}},
+        {"key": "refund", "type": "money", "currency": "EUR", "label": {"en": "Refund", "fr": "Remboursement"}},
+        {"key": "angry", "type": "checkbox", "label": {"en": "Angry customer", "fr": "Client en colère"}},
+        {"key": "security", "type": "checkbox", "label": {"en": "Security report", "fr": "Signalement de sécurité"}}
       ]
     }
   ],

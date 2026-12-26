@@ -9,9 +9,10 @@ import { languageOfDb, snapshot } from './engine.mjs'
 import { resolveModule } from './spec.mjs'
 
 /** Per module: its table, and the fields each older version of it lacks. */
+const TICKET_RULES = ['answer', 'answer_source', 'refund', 'angry', 'security'] // what the business rules of the HelpDesk look at
 const UPGRADES = Object.freeze({
   projects: { table: 'project', added: { '1.0.0': ['budget', 'currency', 'progress', 'health'] } },
-  helpdesk: { table: 'support_ticket', added: { '1.0.0': ['chat_session'] } },
+  helpdesk: { table: 'support_ticket', added: { '1.0.0': ['chat_session', ...TICKET_RULES], '1.1.0': TICKET_RULES } },
 })
 const no = (code, message, extra) => ({ ok: false, code, message, ...(extra || {}) })
 const troubles = (db) => db.verify().problems.map((p) => [p.code, p.object, p.record, p.field, p.view, p.op].join('/'))

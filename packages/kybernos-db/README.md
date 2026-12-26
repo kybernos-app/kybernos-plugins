@@ -187,7 +187,7 @@ edit or a sync there never erases these; a row deleted here and sent again by th
   strangers; transcripts, addresses and phone numbers are left out, and read with `records_get` when the person agrees. The session's title is `Ticket #N`, with no customer name.
 - `POST /kybernos-db/ticket-chat` `{ db, id, op: open | new | ask }` asks for the right to change the ticket, and the page write refuses `chat_session`. This guards the ticket's own door only: DSH's list of chats
   is the same for everybody on one DSH.
-- A base with version 1.0.0 gets the field at the first opening (`modules/module-upgrade.mjs`, after a copy of the base).
+- A base with an older version gets the fields that came since at the first opening, or with the rules (`modules/module-upgrade.mjs`, after a copy of the base).
 - The module sends nothing, calls nobody and refunds nothing. Real calls do not carry a timed transcript yet. Tests: `test-helpdesk.mjs`, `test-ticket-chat.mjs`.
 
 ## Creative Studio (`modules/creative*`, `screens/creative*`, since 2026-12-26)
@@ -250,7 +250,7 @@ A person at the page, a feed and a shop's orders are not held. Not covered: an a
 
 ## Business rules (`core/business-rules.mjs`, `modules/rule*`, `screens/rules.js`, since 2026-12-26)
 
-A person writes a rule as a sentence on the « Rules » page of an app (Products, CRM): the person's current model reads it once (`core/rule-model.mjs`, `agent/ask-once.mjs`: only the sentence and the names of the fields and choices are sent, no record), the answer is checked line by line, and a small grammar (French and English) reads it instead when no model gives an answer that holds. No model takes part once the rule is on. The page shows what was understood and which records it concerns today, then the person switches it on. A word it did not read is said, and the rule stays a draft.
+A person writes a rule as a sentence on the « Rules » page of an app (Products, CRM, HelpDesk): the person's current model reads it once (`core/rule-model.mjs`, `agent/ask-once.mjs`: only the sentence and the names of the fields and choices are sent, no record), the answer is checked line by line, and a small grammar (French and English) reads it instead when no model gives an answer that holds. No model takes part once the rule is on. The page shows what was understood and which records it concerns today, then the person switches it on. A word it did not read is said, and the rule stays a draft.
 
 - Four effects. `block`: the write is refused, whoever makes it (person, agent, import), inside the write itself (`store/db.mjs`, and `commitCrm` for deals). `ask`: an agent's write waits in « To approve » (`held.mjs`). `act`: after the write, once per record, a call, a message or a task is prepared; nothing leaves Kybernos by itself, and a synchronisation or a call that changes more than 50 records (a file imported) sets off no action. `guide`: words agents read in their context; nothing enforces them.
 - A rule plays when a change MAKES its conditions true, never on what was already there. `> 2000` is strict.
@@ -259,7 +259,19 @@ A person writes a rule as a sentence on the « Rules » page of an app (Products
 - Only an administrator writes rules. An agent can only leave a draft (`rule_draft`).
 - `ask` does not exist for deals: no agent changes a deal today.
 
-For another app: its subject in `SUBJECTS` and `APP_SUBJECTS` (`core/business-rules.mjs`), its flat rows in `viewsOf` and `SUBJECT_TABLES` (`modules/rule-check.mjs`), `rules: ['<its object>']` in `SCREEN_APPS` (`screens/model.js`), three examples in `REX` (`screens/rules.js`). Starting rules are not general yet: `FOUR` only serves Products. Checks: `test-business-rules.mjs`.
+For another app: its subject in `SUBJECTS` and `APP_SUBJECTS` (`core/business-rules.mjs`), its flat rows in `viewsOf` and `SUBJECT_TABLES` (`modules/rule-check.mjs`), `rules: ['<its object>']` in `SCREEN_APPS` (`screens/model.js`), three examples in `REX` (`screens/rules.js`). Checks: `test-business-rules.mjs`.
+
+**HelpDesk** (subject `support_ticket`, `test-helpdesk-rules.mjs`). A rule looks at the ticket and at the exchanges linked to it. Version 1.2.0 of the module adds the five fields it needs (`answer`, `answer_source`, `refund`, `angry`, `security`); a base with an older one gets them, after a copy, when Kybernos starts or when the module is turned on. The starting rules (`HELPDESK_START`, `modules/rules.mjs`) are put once each, and never again once a person changed, paused or removed one:
+
+| Rule | State | What holds |
+|---|---|---|
+| A refund asks for approval | on, `ask` | Kaby's write of an amount in `refund` waits. Kybernos pays nothing: a refund made in another tool is not seen here |
+| No answer without a source | on, `block`, agents | An answer written by Kaby in `answer` needs `answer_source`. That a source is given is checked, not that it is right; an answer written elsewhere is not seen |
+| Security report, angry customer | on, `act` | Once the box is ticked, by a person or by Kaby, the ticket goes to a person (`acting`, kind `person`) with a line « To do », once per ticket. Nothing here judges a tone |
+| Identity on the phone | on, `guide` | Read by the agents of this Kybernos, never enforced |
+| Follow up, call back | drafts | Do nothing until a person switches them on; then a task or a call is planned in the CRM |
+
+The whole refund counts each time it goes up, so one cut in small steps is still seen.
 
 ## Who may do what (`core/roles.mjs`, `access/`, since 2026-12-26)
 

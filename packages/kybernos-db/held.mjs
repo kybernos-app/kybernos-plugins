@@ -174,11 +174,12 @@ function askedBy (db, change, now, sign, by) {
   }
   for (const r of rules) {
     const moves = passing(r.spec)
-    const met = moves.length === 0
+    // the gestures of a stock are measured with those of the day; any other is read on the row, where the whole amount is written
+    const met = moves.length === 0 || moves.some((c) => gestureOf(c) === undefined)
       ? after().some((v) => v.on === r.spec.on && meets(r.spec, v))
       : moves.every((c) => { const key = gestureOf(c); return ruleOf(db, change, { ...NONE, [key]: c.k === undefined ? true : c.op === '>' ? c.v + 1e-6 : c.v }, now) === key }) &&
         (moves.length === r.spec.conds.length || after().some((v) => v.on === r.spec.on && holdsNow({ ...r.spec, conds: r.spec.conds.filter((c) => !moves.includes(c)) }, v.row)))
-    if (met) return { rule: moves.length === 0 ? 'rule' : gestureOf(moves[0]), id: r.id, phrase: r.phrase }
+    if (met) return { rule: (moves.length > 0 && gestureOf(moves[0])) || 'rule', id: r.id, phrase: r.phrase }
   }
   return null
 }

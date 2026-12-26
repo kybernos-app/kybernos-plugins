@@ -7,13 +7,13 @@ const MISSING = {
 
 export const ruleTool = (rules, signer) => ({
   name: 'rule_draft',
-  description: 'Writes a draft of a business rule for the Products or CRM app, from one sentence: « If a deal is over 2,000 €, schedule a call », « Block a price if the margin is under 30% », « If Kaby lowers a price by 15% or more, ask for my approval », « Never share our costs with a customer ». '
+  description: 'Writes a draft of a business rule for the Products, CRM or HelpDesk app, from one sentence: « If a deal is over 2,000 €, schedule a call », « Block a price if the margin is under 30% », « If Kaby lowers a price by 15% or more, ask for my approval », « Never share our costs with a customer ». '
     + 'Use it when the user asks for a rule, an automatic step or a limit in one of these apps. The rule does nothing until the user reads it in the app (Rules) and switches it on: tell them so. One case and one consequence per rule.',
   parameters: {
     type: 'object',
     additionalProperties: false,
     properties: {
-      app: { type: 'string', enum: ['products', 'crm'], description: 'products, or crm (deals, companies, contacts).' },
+      app: { type: 'string', enum: ['products', 'crm', 'helpdesk'], description: 'products, crm (deals, companies, contacts), or helpdesk (tickets).' },
       phrase: { type: 'string', description: 'The rule in one sentence, in the language of the user: the case, a comma, what happens.' },
       lang: { type: 'string', enum: ['en', 'fr'], description: 'The language of the sentence.' },
     },

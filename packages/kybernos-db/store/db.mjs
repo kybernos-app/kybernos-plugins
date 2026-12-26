@@ -195,6 +195,8 @@ function makeDb (handle, file, ports) {
     get: (key, id) => { const o = objOf(key); return o === undefined || !isUlid(id) ? null : readRecord(o, id) },
     count: (id) => { const o = objOf('contact'); const f = o?.fields.find((x) => x.key === 'company'); if (f === undefined) return 0
       return Number(prepare(`SELECT count(*) AS n FROM ${q(tableName('contact'))} WHERE deleted_at IS NULL AND ` + (f.many ? 'EXISTS (SELECT 1 FROM json_each("company") WHERE value = ?)' : '"company" = ?')).get(id).n) },
+    /** The exchanges linked to a ticket. */
+    talks: (id) => { const o = objOf('activity'); return o === undefined || !o.fields.some((x) => x.key === 'ticket') ? [] : prepare(`SELECT * FROM ${q(tableName('activity'))} WHERE deleted_at IS NULL AND "ticket" = ?`).all(id).map((row) => toRecord(o, row)) },
   }
   /** What a write changes as the rules see it: asked before it is made, or once it is (`settled`). */
   const ruleViews = (object, kind, before, after, settled) => (ruled(object) ? ruleViewsOf(ruleRead, { object, kind, before, after }, settled) : [])
