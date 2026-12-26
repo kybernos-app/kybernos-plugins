@@ -625,8 +625,8 @@
   [data-kbmob-fit~="scroll"]::-webkit-scrollbar {
     display: none;
   }
-  /* the search field of a wrapped toolbar takes its own line; the buttons share the next ones */
-  [data-kbmob-fit~="wrap"] > :has(input) {
+  /* the search field of a wrapped toolbar takes its own line; the buttons share the next ones (a button whose closed menu holds a field stays a button) */
+  [data-kbmob-fit~="wrap"] > :has(input):not(.kb6-tb-mwrap) {
     flex: 1 1 100%;
   }
   /* a menu's rows (DSH draws them 35.6 px high) are rows for a finger */

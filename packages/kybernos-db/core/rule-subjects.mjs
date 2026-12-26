@@ -1,7 +1,7 @@
 // What the rules of Sales, Real estate, ALM, Knowledge and Creative Studio can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
 // are made by `workRow` and `workTimes` below, so a subject is described in this one file. Pure.
 //
-//   m, f, n   as in business-rules.mjs. `say` is how a condition reads in a sentence, `when` how a gesture does
+//   m, f, n   as in business-rules.mjs. `say` is how a condition reads in a sentence ({a}: the measure, {de}: the same after « de »), `when` how a gesture does
 //   to        a gesture that is a choice: { field, one of these values }
 //   by, as    a state that is a measure said without a number: « is late » is « late by at least 1 day »
 //   down      a number of days that shrinks (what is left before a date)
@@ -13,8 +13,8 @@ const blank = (v) => v === undefined || v === null || v === '' || (Array.isArray
 const num = (v) => (typeof v === 'number' ? v : undefined)
 const one = (v) => (Array.isArray(v) ? v[0] : v)
 
-const amount = (re, en = 'Amount', fr = 'Montant') => ({ k: 'amount', unit: 'money', re, label: { en, fr }, say: { en: (a) => 'the ' + en.toLowerCase() + ' is ' + a, fr: (a) => 'le ' + fr.toLowerCase() + ' est ' + (/^au /.test(a) ? 'd’' : 'de ') + a } })
-const LATE_M = { k: 'late', unit: 'day', re: /(en )?retard|late|overdue/, label: { en: 'Delay', fr: 'Retard' }, daily: true, say: { en: (a) => 'it is late by ' + a, fr: (a) => 'le retard est ' + (/^au /.test(a) ? 'd’' : 'de ') + a } }
+const amount = (re, en = 'Amount', fr = 'Montant') => ({ k: 'amount', unit: 'money', re, label: { en, fr }, say: { en: 'the ' + en.toLowerCase() + ' is {a}', fr: 'le ' + fr.toLowerCase() + ' est {de}' } })
+const LATE_M = { k: 'late', unit: 'day', re: /(en )?retard|late|overdue/, label: { en: 'Delay', fr: 'Retard' }, daily: true, say: { en: 'it is late by {a}', fr: 'le retard est {de}' } }
 const LATE_F = { k: 'islate', re: /(est |is )?(en retard|late|overdue)/, label: { en: 'late', fr: 'en retard' }, by: 'late', as: { k: 'late', op: '>=', v: 1 } }
 const PUBLISH = (fr, en) => ({ k: 'publish', re: /(est|soit|is|gets?|be) (publiee?s?|published)|publier\b|publi(e|ent) (un|une|l|le|la|les|cet|cette|ce|des)\b|publish(es|ing)?\b/, label: { en: 'published', fr: 'publié' }, does: true, to: ['status', ['published']], when: { en, fr } })
 
@@ -34,8 +34,8 @@ export const WORK = Object.freeze({
   property: {
     app: 'properties', one: { en: 'a property', fr: 'un bien' }, re: /biens?|mandats?|mandates?|logements?|propriete?s?|propert(y|ies)|homes?/,
     m: [
-      { k: 'lowered', unit: '%', re: /(baiss\w*|remises?|reductions?|lower\w*|drops?|cut\w*)( (le |du |the |in )?(the )?(prix|prices?))?|(prix|price) (qui )?(baisse|drops?)/, label: { en: 'Price drop', fr: 'Baisse du prix' }, moves: true, say: { en: (a) => 'the price drops by ' + a, fr: (a) => 'le prix baisse ' + (/^au /.test(a) ? 'd’' : 'de ') + a } },
-      { k: 'left', unit: 'day', re: /(il )?reste|mandats?|mandates?|se termine|expire\w*|ends?|left/, label: { en: 'Days left on the mandate', fr: 'Jours restants du mandat' }, daily: true, down: true, say: { en: (a) => 'the mandate ends in ' + a, fr: (a) => 'le mandat se termine dans ' + a } },
+      { k: 'lowered', unit: '%', re: /(baiss\w*|remises?|reductions?|lower\w*|drops?|cut\w*)( (le |du |the |in )?(the )?(prix|prices?))?|(prix|price) (qui )?(baisse|drops?)/, label: { en: 'Price drop', fr: 'Baisse du prix' }, moves: true, say: { en: 'the price drops by {a}', fr: 'le prix baisse {de}' } },
+      { k: 'left', unit: 'day', re: /(il )?reste|mandats?|mandates?|se termine|expire\w*|ends?|left/, label: { en: 'Days left on the mandate', fr: 'Jours restants du mandat' }, daily: true, down: true, say: { en: 'the mandate ends in {a}', fr: 'le mandat se termine dans {a}' } },
       { ...amount(/prix|prices?/, 'Price', 'Prix'), k: 'price' },
     ],
     f: [
@@ -57,7 +57,7 @@ export const WORK = Object.freeze({
   },
   bug: {
     app: 'alm', one: { en: 'a bug', fr: 'un bug' }, re: /bugs?|anomalies?|defauts?|defects?/, open: ['status', ['open', 'in_fix', 'reopened']],
-    m: [{ k: 'age', unit: 'day', re: /(est |reste |is |has been |stays )?(ouverte?|open|unresolved)( depuis| for)?|depuis/, label: { en: 'Age of the open bug', fr: 'Âge du bug ouvert' }, daily: true, say: { en: (a) => 'it is still open ' + a + ' after it was created', fr: (a) => 'il est encore ouvert ' + a + ' après sa création' } }],
+    m: [{ k: 'age', unit: 'day', re: /(est |reste |is |has been |stays )?(ouverte?|open|unresolved)( depuis| for)?|depuis/, label: { en: 'Age of the open bug', fr: 'Âge du bug ouvert' }, daily: true, say: { en: 'it is still open {a} after it was created', fr: 'il est encore ouvert {a} après sa création' } }],
     f: [{ k: 'nofix', re: /(le |son )?correctif (n est pas|pas) (decrit|ecrit|rempli|explique)|(the |its )?fix is not (written|described|filled in|explained)|(sans|aucune?) (dire |donner |decrire |expliquer |explication |description )*(le |la |du |de la |de )*(correctif|correction|solution)|(without|no) (saying |giving |describing |explaining )*(how |the |a )*(fix|correction|solution)/, label: { en: 'without its fix written', fr: 'sans correctif décrit' }, say: { en: 'its fix is not written', fr: 'son correctif n’est pas décrit' } }],
     n: ['severity', 'status', 'nature', 'decision'],
   },
@@ -73,7 +73,7 @@ export const WORK = Object.freeze({
   },
   knowledge_article: {
     app: 'knowledge', one: { en: 'an article', fr: 'un article' }, re: /articles?|documentations?/,
-    m: [{ k: 'stale', unit: 'day', re: /(n est |n a |is |has )?(pas|sans|not|hasn t|isn t|without)( ete| been)? (mis\w* a jour|mise a jour|modifie\w*|change\w*|relue?s?|updated?|edited|reviewed|touched)|unchanged/, label: { en: 'Not changed for', fr: 'Pas modifié depuis' }, daily: true, say: { en: (a) => 'it has not changed for ' + a, fr: (a) => 'il n’a pas été modifié depuis ' + a } }],
+    m: [{ k: 'stale', unit: 'day', re: /(n est |n a |is |has )?(pas|sans|not|hasn t|isn t|without)( ete| been)? (mis\w* a jour|mise a jour|modifie\w*|change\w*|relue?s?|updated?|edited|reviewed|touched)|unchanged/, label: { en: 'Not changed for', fr: 'Pas modifié depuis' }, daily: true, say: { en: 'it has not changed for {a}', fr: 'il n’a pas été modifié depuis {a}' } }],
     f: [PUBLISH('Un article est publié', 'An article is published'), { k: 'empty', re: /(est |is )?vide\b|(sans|aucun) (texte|contenu)|(is )?empty|(without|no) (any )?(text|content)/, label: { en: 'without text', fr: 'sans texte' }, say: { en: 'it has no text', fr: 'il n’a pas de texte' } }],
     n: ['status', 'audience', 'topic'],
   },

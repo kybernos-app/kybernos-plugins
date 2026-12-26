@@ -386,7 +386,11 @@ const de = (s) => (/^au /.test(s) ? 'd’' : 'de ') + s
 function sayCond (on, c, lang, currency) {
   const fr = lang === 'fr'
   const own = isWork(on) ? (c.k !== undefined ? measureOf(on, c.k) : c.f !== undefined ? stateOf(on, c.f) : undefined)?.say?.[fr ? 'fr' : 'en'] : undefined
-  if (own !== undefined) return c.k === undefined ? own : own(OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(on, c, lang, currency))
+  if (own !== undefined) {
+    if (c.k === undefined) return own
+    const a = OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(on, c, lang, currency)
+    return own.replace(/\{(a|de)\}/, (_, w) => (w === 'de' ? de(a) : a))
+  }
   if (c.k !== undefined) {
     const a = OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(on, c, lang, currency)
     if (c.k === 'drop') return inLang('le prix baisse ' + de(a), 'the price drops by ' + a, lang)

@@ -148,7 +148,7 @@ each one that keeps it on top, a total that follows the filter, a calendar) and 
 and `ideas.js` what Kaby proposes on a record, except in an app with `band: 1` (ALM, Knowledge, Creative Studio), which keeps its ring of statuses. What each table adds is in `SMART[table]` (`commerce.js`,
 `estate.js`, `work.js`), what a home page adds in `PANELS`, drawn by blocks of type `panel`. Pins, total and summary are kept in the browser of each person.
 
-**One theme.** The colours, the corners and the text size come from Settings > Themes: `watchDocTheme` (`comment.js`) reads them behind the frame and sets the palette, `--rk` (corners) and `--tk` (text), 1 at
+**One theme.** The colours and the corners come from Settings > Theme, the text size from Settings > General: `watchDocTheme` (`comment.js`) reads them behind the frame and sets the palette, `--rk` (corners) and `--tk` (text), 1 at
 the usual setting. A page calls it, never `theme()` alone. A size in a style sheet here is `calc(13px*var(--tk))`, a corner of 5 px or more `calc(8px*var(--rk))`.
 
 - **Ideas are requests, not results.** A price for a target margin and a reorder are worked out in the page and applied by a click. The others (market price, photos, variants, video, messages) open the text
