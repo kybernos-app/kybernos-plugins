@@ -29,7 +29,7 @@ test('the page is served with a session only, holds no script of its own, and st
   const r = await get(SCREENS_ROUTE + 'skills.html?app=skills&lang=fr')
   assert.equal(r.status, 200)
   assert.doesNotMatch(r.body, /<script>|\son[a-z]+=/)
-  assert.deepEqual(scripts.slice(-3), ['skills.js', 'skills-kaby.js', 'comment.js'])
+  assert.deepEqual(scripts.slice(-4), ['skills.js', 'skills-kaby.js', 'kaby.js', 'comment.js'])
   for (const f of [...scripts, 'skills.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
   assert.equal((await get(SCREENS_ROUTE + 'skills.html', {})).status, 401)
 })

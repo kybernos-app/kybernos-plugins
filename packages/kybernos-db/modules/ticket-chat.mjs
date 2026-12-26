@@ -9,11 +9,11 @@
 //             which ask the person
 
 import { randomUUID } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
 import { isUlid } from '../core/index.mjs'
 import { businessOf } from '../agent/module-tools.mjs'
 import { activeIn } from './alm.mjs'
 import { pathsOf } from './host.mjs'
+import { WAIT_MS, makeKeptChats } from './kept-chat.mjs'
 import { upgradeModule } from './module-upgrade.mjs'
 import { HELPDESK, shippedManifest } from './shipped.mjs'
 import { CHAT_FIELD, TICKET } from './stock.mjs'
@@ -22,9 +22,7 @@ export const CONTEXT_NAME = 'kybernos:ticket'
 export const CONTEXT_ORDER = 161 // just after the agent of a connection (160): the most specific comes last
 const EXCHANGES_MAX = 12
 const TEXT_MAX = 600
-const WAIT_MS = 15000
 const no = (error, message) => ({ ok: false, error, message })
-const valueOf = (r) => (r !== null && typeof r === 'object' && 'ok' in r ? (r.ok === true ? r.value ?? r : null) : r ?? null)
 
 const ASK = {
   en: 'Handle ticket {n}: read the request and what was exchanged, tell me what you understand, then propose the answer or the next step. Send nothing to the customer, call nobody and refund nothing without my agreement.',
@@ -73,6 +71,7 @@ export function ticketText (db, id) {
  */
 export function makeTicketChat ({ service, seen, controller, archived = () => [], folder = null }) {
   const paths = pathsOf(service.dir)
+  const kept = makeKeptChats({ controller, archived, folder })
   const base = () => { const b = businessOf(service, paths); return b.err ? b : activeIn(b.db, HELPDESK) ? b : { err: no('unknown_object', 'the HelpDesk is not on in this app') } }
 
   /** The ticket as the person sees it, if they may work on it. */
@@ -84,29 +83,14 @@ export function makeTicketChat ({ service, seen, controller, archived = () => []
     return typeof may === 'object' ? no('forbidden', 'your rights do not let you work on this ticket') : { ok: true, number: rec.values.number }
   }
 
-  /** `there`, `deleted`, `archived`, or null when DSH does not say. */
-  const stateOf = async (session) => {
-    try {
-      if (archived().includes(session)) return 'archived'
-      const r = await controller().projections({ sessionId: session }, AbortSignal.timeout(WAIT_MS))
-      if (r?.ok === false) return /not.?found/i.test(String(r.error?.code ?? r.code ?? r.error)) ? 'deleted' : null
-      return valueOf(r) === null ? 'deleted' : 'there'
-    } catch (e) { return /not.?found/i.test(String(e?.code ?? '') + ' ' + String(e?.message ?? '')) ? 'deleted' : null }
-  }
-
   const name = (n) => 'Ticket' + (Number.isInteger(n) ? ' #' + n : '')
 
   const make = async (b, id, number, sign) => {
-    const sc = controller()
-    let session = null
-    // Its own folder: started in a checkout, DSH's default, the chat would be taken for coding and lose the tools that read the records.
-    try { if (folder !== null) mkdirSync(folder, { recursive: true, mode: 0o700 }) } catch (e) { /* create says so below */ }
-    try { session = valueOf(await sc.create(folder === null ? {} : { cwd: folder }))?.sessionId ?? null } catch (e) { session = null }
-    if (typeof session !== 'string' || session === '') return no('no_chat', 'a new chat could not be opened')
+    const session = await kept.create()
+    if (session === null) return no('no_chat', 'a new chat could not be opened')
     const r = b.db.update(TICKET, id, { [CHAT_FIELD]: session }, 'person', sign)
     if (!r.ok) return no('failed', r.message)
-    // a title is a comfort: without it the chat is the same one
-    try { await sc.rename({ sessionId: session, title: name(number) }) } catch (e) { /* DSH names it */ }
+    await kept.name(session, name(number))
     return { ok: true, session, made: true }
   }
 
@@ -115,7 +99,7 @@ export function makeTicketChat ({ service, seen, controller, archived = () => []
     if (!u.ok) return no('failed', u.message)
     const session = b.db.get(TICKET, id).values[CHAT_FIELD]
     if (session === null || session === undefined || session === '') return make(b, id, number, sign)
-    const state = await stateOf(session)
+    const state = await kept.stateOf(session)
     if (state === null) return no('no_chat', 'the chats cannot be reached right now')
     if (state === 'there') return { ok: true, session, made: false }
     return again ? make(b, id, number, sign) : { ok: true, session: null, gone: state }
@@ -171,17 +155,18 @@ export function makeTicketChat ({ service, seen, controller, archived = () => []
   }
 }
 
-/** Adds the ticket to the context of its own chat. `interpolate: false`: a customer who writes `{{…}}` is only quoted. */
-export function mountTicketContext (ctx, chat, asAgent, log = () => {}) {
+/** Adds what a chat is about to its own context, and to no other. `interpolate: false`: a customer who writes `{{…}}` is only quoted. */
+export function mountChatContext (ctx, { name, chat, asAgent, log = () => {} }) {
   if (typeof ctx.inject !== 'function') return
   ctx.inject(['systemPrompt'], (scope) => {
     try {
       scope.systemPrompt.context({
-        name: CONTEXT_NAME,
+        name,
         order: CONTEXT_ORDER,
         interpolate: false,
         text: (context) => { try { return chat.textFor(context.agent.session.id, (fn) => asAgent({ agent: context.agent }, fn)) } catch (e) { return '' } },
       })
-    } catch (e) { log('the chat of a ticket has no context: ' + String(e?.message ?? e)) }
+    } catch (e) { log(name + ' has no context: ' + String(e?.message ?? e)) }
   })
 }
+export const mountTicketContext = (ctx, chat, asAgent, log) => mountChatContext(ctx, { name: CONTEXT_NAME, chat, asAgent, log })

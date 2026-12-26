@@ -984,7 +984,7 @@ window.__ModuleLoader__.load({
         .kbtb *{box-sizing:border-box}
         .kbtb button{font:inherit}
         .kbtb :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-        .kbtb-scr{position:relative}.kbtb-scrchat{position:absolute;margin:1px;border-radius:0 0 15px 15px;overflow:hidden;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base)}
+        .kbtb-scr{position:relative}.kbtb-scrchat{position:absolute;margin:1px;border-radius:0 0 15px 15px;overflow:hidden;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base)}.kbtb-scrchat.float{z-index:2;border-radius:0 0 18px 18px}
         .kbtb-alm{display:block;width:100%;min-height:420px;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1)}
         .kbtb-main{container:kbtb-page / inline-size;display:flex;flex-direction:column;gap:14px;min-width:0}
         .kbtb .kb6-headrow .kb8-primary{gap:7px;transition:transform .14s cubic-bezier(.2,.8,.2,1),filter .14s}
@@ -2463,7 +2463,7 @@ window.__ModuleLoader__.load({
           const now = useRef('')
           now.current = dbId
           const list = st.db === dbId ? st.comments : []
-          const read = async () => { const id = now.current; if (id === '') return; const r = await call('GET', '/comments' + qs({ db: id })); if (r.ok && now.current === id) setSt({ db: id, comments: r.comments }) }
+          const read = async () => { const id = now.current; if (id === '') return; const r = await call('GET', '/comments' + qs({ db: id })); if (r.ok && now.current === id) setSt({ db: id, comments: r.comments.filter((c) => c.at.object !== undefined) }) }
           useEffect(() => { setAsk(null); setNote(''); if (dbId === '') setOn(false); read() }, [dbId])
           const sent = list.some((c) => c.status === 'sent')
           useEffect(() => {
@@ -5080,7 +5080,8 @@ window.__ModuleLoader__.load({
             toast !== null ? h('div', { className: 'kbtb-toast', role: 'status', 'data-kb': 'tables-toast', key: toast.id }, svg('check', 15), h('span', null, toast.text), toast.action ? h('button', { type: 'button', className: 'kbtb-tact', 'data-kb': 'tables-toast-action', onClick: () => { const run = toast.action.run; setToast(null); run() } }, toast.action.label) : null) : null)
         }
         /** The screens of an app, from the top of the page to the bottom of the window. They read the theme and open a chat through this window (same origin).
-         *  When they keep room for a chat (a ticket), the core's own conversation (`chat`) is drawn over that room: they say where it is, and when something of theirs is on top. */
+         *  When they keep room for a chat, the core's own conversation (`chat`) is drawn over that room: they say where it is, and when something of theirs is on top. There are two rooms:
+         *  the chat of a ticket, and the window of Kaby (`room: 'kaby'`, screens/kaby.js), which comes over it. */
         const ScreenFrame = ({ url, title = 'ALM', chat = null }) => {
           const ref = useRef(null)
           const [tall, setTall] = useState(0)
@@ -5090,14 +5091,15 @@ window.__ModuleLoader__.load({
             window.addEventListener('resize', fit)
             return () => window.removeEventListener('resize', fit)
           }, [])
-          const [room, setRoom] = useState(null)
+          const [rooms, setRooms] = useState({ page: null, kaby: null })
           useEffect(() => {
             if (chat === null) return undefined
             const hear = (e) => {
               if (ref.current === null || e.source !== ref.current.contentWindow || e.origin !== window.location.origin || !plain(e.data) || !('kbScreenChat' in e.data)) return
               const m = e.data.kbScreenChat
+              const at = e.data.room === 'kaby' ? 'kaby' : 'page'
               // the room is gone for a moment (another tab of the ticket): the conversation stays, hidden, with what was being typed
-              setRoom((was) => (!plain(m) || typeof m.session !== 'string' ? null : typeof m.w === 'number' ? m : Object.assign({}, was, m)))
+              setRooms((all) => Object.assign({}, all, { [at]: !plain(m) || typeof m.session !== 'string' ? null : typeof m.w === 'number' ? m : Object.assign({}, all[at], m) }))
             }
             window.addEventListener('message', hear)
             return () => window.removeEventListener('message', hear)
@@ -5105,8 +5107,8 @@ window.__ModuleLoader__.load({
           const frame = h('iframe', { ref, className: 'kbtb-alm', 'data-kb': 'alm-screens', src: url, title, allow: 'clipboard-write', style: tall > 0 ? { height: tall } : { height: 'calc(100vh - 90px)' } })
           if (chat === null) return frame
           return h('div', { className: 'kbtb-scr' }, frame,
-            room === null ? null : h('section', { className: 'kbtb-scrchat', 'data-kb': 'screen-chat', 'data-view': room.view, 'aria-label': kt('Chat avec Kaby', 'Chat with Kaby'), style: { left: room.x, top: room.y, width: room.w, height: room.h, visibility: room.show === true ? 'visible' : 'hidden' } },
-              h(chat.Chat, { key: room.session, sessionId: room.session, view: room.view, runtime: chat.runtime })))
+            ['page', 'kaby'].map((at) => { const room = rooms[at]; return room === null ? null : h('section', { key: at, className: 'kbtb-scrchat' + (at === 'kaby' ? ' float' : ''), 'data-kb': at === 'kaby' ? 'kaby-chat' : 'screen-chat', 'data-view': room.view, 'aria-label': kt('Chat avec Kaby', 'Chat with Kaby'), style: { left: room.x, top: room.y, width: room.w, height: room.h, visibility: room.show === true ? 'visible' : 'hidden' } },
+              h(chat.Chat, { key: room.session, sessionId: room.session, view: room.view, runtime: chat.runtime })) }))
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
         Page.parts = { ScreenFrame, KabyParts, ProductsScreen, ProductCard, ProductLog, StockForm, PriceForm, NewProduct, ComboContent, TypeForm, JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, ViewSwitch, Narrow, AddForm, AppHead, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }

@@ -86,13 +86,13 @@ A.menu = () => document.body.classList.toggle('nav');
 let MINI = false;
 const wide = () => innerWidth > 760;
 A.sidefold = () => { MINI = !MINI; drawSide(); $('#side [data-a=sidefold]').focus({ preventScroll: true }); };
-addEventListener('resize', () => { if (BR || MINI !== document.body.classList.contains('mini') || MINI) drawSide(); });
+addEventListener('resize', () => { if (MINI !== document.body.classList.contains('mini') || MINI) drawSide(); });
 function drawSide() {
-  const mini = (MINI || (!!BR && innerWidth <= 1250)) && wide(), al = l => mini ? ` aria-label="${h(l)}"` : ''; document.body.classList.toggle('mini', mini);
+  const mini = (MINI || (document.body.classList.contains('kwdock') && innerWidth <= 1250)) && wide(), al = l => mini ? ` aria-label="${h(l)}"` : ''; document.body.classList.toggle('mini', mini);
   const a = APPS[S.app]; let sec = null;
   const items = a.side.filter(e => { if (!e.sub) sec = e; return !e.off && !(e.sub && sec?.off); });
   let cur = null;
-  $('#side').innerHTML = `<div class="ah"><button class="appsw" data-a="appmenu" aria-haspopup="menu"${al(S.app + T(': change module or edit the sidebar'))}>${mini ? `<i style="background:${a.color}">${ic(a.icon, 15)}</i>` : `<span>${h(S.app)}</span>${ic('chevron-down')}`}</button>${`<button class="ib${BR ? ' on' : BSEEN ? '' : ' wink'}" data-a="brush" aria-label="Kaby Comment" aria-pressed="${!!BR}">${ic('kaby-comment')}${cOpen().length ? `<b class="cnt">${cOpen().length}</b>` : ''}</button>`}</div><nav>${items.map(e => {
+  $('#side').innerHTML = `<div class="ah"><button class="appsw" data-a="appmenu" aria-haspopup="menu"${al(S.app + T(': change module or edit the sidebar'))}>${mini ? `<i style="background:${a.color}">${ic(a.icon, 15)}</i>` : `<span>${h(S.app)}</span>${ic('chevron-down')}`}</button>${`<button class="ib${document.body.classList.contains('kwon') ? ' on' : BSEEN ? '' : ' wink'}" data-a="brush" aria-label="Kaby" aria-pressed="${document.body.classList.contains('kwon')}">${ic('kaby-comment')}${cOpen().length ? `<b class="cnt">${cOpen().length}</b>` : ''}</button>`}</div><nav>${items.map(e => {
     if (!e.sub) cur = e; const key = S.app + e.id;
     if (e.to === 'section') return `<button class="si" data-a="sec:${key}" aria-expanded="${!mini && !!S.open[key]}"${al(e.l)}>${ic(e.i)}<span>${h(e.l)}</span>${ic(S.open[key] ? 'chevron-down' : 'chevron-right')}</button>`;
     if (e.sub && mini) return '';

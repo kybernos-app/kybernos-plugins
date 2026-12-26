@@ -1,19 +1,21 @@
 /* ---------- Kaby's brush: point at something, say what to change ---------- */
 let BR = null;
-const PICK = '.lt,.kb,.kb article,.hd,.pg,.rf,.rw,.pk .fw,.dn,.ld,.tm,aside,.bk,.bn,.lh>span,.lr>span,.lr>a,.seg,.lq,.pl1,[data-fd],.fs,.cs,.kb>section,.rp th:not(.n),.rp td:not(.n),.hd h1,.gh,.prow';
+const PICK = '.lt,.kb,.kb article,.gl,.gc,.hd,.pg,.rf,.rw,.pk .fw,.dn,.ld,.tm,aside,.bk,.bn,.lh>span,.lr>span,.lr>a,.seg,.lq,.pl1,[data-fd],.fs,.cs,.kb>section,.rp th:not(.n),.rp td:not(.n),.hd h1,.gh,.prow';
 const WHOLE = () => T('Whole page'), bHome = () => S.app + ' ' + T('home');
 const bCtx = () => S.page !== 'doc' ? bHome() : S.name ? S.dt + ' ' + T('form') : `${S.dt} ${VIEWS[S.view][0].replace(' ' + T('View'), '').toLowerCase()}`;
+/* the record a card shows, by its title */
+const cardOf = el => { const a = (el.closest('[data-a^="openRec:"]') || $('[data-a^="openRec:"]', el))?.dataset.a, i = a ? a.indexOf('/') : -1, t = i < 0 ? '' : titleOf(a.slice(8, i), a.slice(i + 1)); return t ? ` “${String(t).slice(0, 80)}”` : ''; };
 function bName(el) {
   const d = D(), kids = el.parentElement ? [...el.parentElement.children] : [];
-  for (const [q, n] of [['.dn', T('Progress ring')], ['.ld', T('Status figures')], ['.tm', T('Side figures')], ['.lt', T('Table')], ['.rw', T('Report')], ['.kb', T('Board')], ['.kb article', T('Card')], ['.pg,.rf', T('Page footer')], ['.hd', T('Header')], ['.fw', T('Record')], ['aside', T('Record details')]]) if (el.matches(q)) return n;
+  for (const [q, n] of [['.dn', T('Progress ring')], ['.ld', T('Status figures')], ['.tm', T('Side figures')], ['.lt', T('Table')], ['.rw', T('Report')], ['.kb', T('Board')], ['.kb article,.gc', T('Card') + cardOf(el)], ['.gl', kt('Cartes', 'Cards')], ['.pg,.rf', T('Page footer')], ['.hd', T('Header')], ['.fw', T('Record')], ['aside', T('Record details')]]) if (el.matches(q)) return n;
   if (el.matches('.bk')) return `${T('Block “')}${bTitle(board()[$$('.bk').indexOf(el)] || {}) || T('Free text')}”`; if (el.matches('.bn')) return T('Summary'); if (el.matches('.seg')) return T('View selector'); if (el.matches('.prow')) return T('Filter bar'); if (el.matches('.gh')) return T('Grouping'); if (el.matches('.lq')) return T('Search'); if (el.matches('.cs')) return T('Comments and audit trail');
   if (el.matches('[data-fd]')) return `${T('Field “')}${fld(d, el.dataset.fd)?.l}”`; if (el.matches('.fs')) return `${T('Section “')}${$('h3,.sh', el)?.innerText || T('Details')}”`; if (el.matches('.kb>section')) return `${T('Column “')}${$('h3', el).childNodes[1]?.textContent || ''}”`;
   if (el.matches('.lr>*')) { const x = $('.lh').children[kids.indexOf(el)]; return `${T('Column “')}${x?.innerText.trim() || 'ID'}”`; } if (el.matches('.rp td,.rp th')) return `${T('Column “')}${$$('.rp th')[kids.indexOf(el)]?.innerText || 'ID'}”`; if (el.matches('.lh>*')) return `${T('Column “')}${el.innerText.trim()}”`;
   if (el.matches('.pl1')) return `${T('Quick filter “')}${el.innerText.trim()}”`; return el.innerText.trim().slice(0, 40) || T('This part');
 }
-/* Kaby Comment: click a part, write in the box beside it. The comments are those of the app (screen-comments.mjs): kept by the host, sent to one chat, answered and taken back there.
+/* Kaby Comment: click a part, write in the window of Kaby (kaby.js). The comments are those of the app (screen-comments.mjs): kept by the host, sent to one chat, answered and taken back there.
    The first words of a comment say where it was made, « [page › part] », so the person, Kaby and the other screens read the same place. */
-const CM = []; let cTab = 'open', cHot = 0, cMore = false, cRe = 0, cDraft = '';
+const CM = []; let cTab = 'open', cHot = 0, cRe = 0, cDraft = '';
 const CSTA = { draft: 'note', sent: 'work', applied: 'applied', question: 'question', declined: 'fail', resolved: 'resolved' };
 const cKey = () => S.page !== 'doc' ? 'home' : S.name ? S.dt + '#' + S.name : S.dt + '/' + S.view;
 const cHere = c => c.key === cKey();
@@ -23,18 +25,18 @@ const ofRow = id => { if (!ROWC) { ROWC = new Map(); CM.forEach(c => { if (c.at.
 const PLACE = /^\[([^\]\n]{1,90}?) › ([^\]\n]{1,120})\]\s*/;
 function cIn(c) {
   const m = PLACE.exec(c.messages[0]?.text || ''), d = BYKEY[c.at.object], v = m && Object.entries(VIEWS).find(([, x]) => m[1].endsWith(x[0].replace(' ' + T('View'), '').toLowerCase()))?.[0], home = !!m && m[1] === bHome(), f = d && c.at.field && vf(d).find(x => x.k === c.at.field), all = !!m && m[2] === WHOLE();
-  return { id: +c.id.slice(1), cid: c.id, at: c.at, ctx: m ? m[1] + (c.at.record ? ' · ' + (c.name.record || '') : '') : c.name.object + (c.at.record ? ' · ' + (c.name.record || '') : ''), t: m ? (all ? '' : m[2]) : f ? (c.at.record ? `${T('Field “')}${f.l}”` : `${T('Column “')}${f.l}”`) : '', whole: all, key: home ? 'home' : c.at.record ? d?.name + '#' + c.at.record : d?.name + '/' + (v || 'list'), nav: { home, dt: d?.name, view: v || 'list', name: c.at.record || null }, st: CSTA[c.status] || 'note', undo: c.undo !== null, undone: c.undone === true, msgs: c.messages.map((x, i) => ({ by: x.who === 'kaby' ? 'Kaby' : T('You'), at: x.at, text: i || !m ? x.text : x.text.slice(m[0].length) })) };
+  return { id: +c.id.slice(1), cid: c.id, at: c.at, ctx: m ? m[1] + (c.at.record ? ' · ' + (c.name.record || '') : '') : c.name.object + (c.at.record ? ' · ' + (c.name.record || '') : ''), t: m ? (all ? '' : m[2]) : f ? (c.at.record ? `${T('Field “')}${f.l}”` : `${T('Column “')}${f.l}”`) : '', whole: all, key: !d ? 'none' : home ? 'home' : c.at.record ? d?.name + '#' + c.at.record : d?.name + '/' + (v || 'list'), nav: { home: home || !d, dt: d?.name, view: v || 'list', name: c.at.record || null }, st: CSTA[c.status] || 'note', undo: c.undo !== null, undone: c.undone === true, msgs: c.messages.map((x, i) => ({ by: x.who === 'kaby' ? 'Kaby' : T('You'), at: x.at, text: i || !m ? x.text : x.text.slice(m[0].length) })) };
 }
 let cSeen = '';
 async function cRead() {
   const r = await api('GET', '/comments' + qs({})); if (!r.ok) return false; const s = JSON.stringify(r.comments), was = new Map(CM.map(c => [c.id, c.st])); if (s === cSeen) return true; cSeen = s;
   CM.splice(0, CM.length, ...r.comments.map(cIn)); ROWC = null;
-  const news = CM.filter(c => was.get(c.id) === 'work' && c.st !== 'work' && c.st !== 'resolved'); if (news.length) { await watch(); await readLayout(); if (!typing()) draw(); if (!BR || small()) toast(news.at(-1).msgs.at(-1).text); }
-  if (BR) drawCm(); PARTS.heard?.(); drawSide(); return true;
+  const news = CM.filter(c => was.get(c.id) === 'work' && c.st !== 'work' && c.st !== 'resolved'); if (news.length) { await watch(); await readLayout(); if (!typing()) draw(); if (!KW.open) toast(news.at(-1).msgs.at(-1).text); }
+  if (KW.open) drawKw(); PARTS.heard?.(); drawSide(); return true;
 }
 setInterval(() => { if (document.visibilityState !== 'hidden' && CM.some(c => c.st === 'work')) cRead(); }, 4000);
 /* one gesture, then the list as the host has it */
-async function cAct(op, more) { const r = await api('POST', '/comment', { db: DB, op, ...more }); if (!r.ok) toast(why(r)); await cRead(); if (S.name && !typing()) draw(); return r; }
+async function cAct(op, more) { const r = await api('POST', '/comment', { db: DB, op, ...(KCHAT && ['send', 'reply'].includes(op) ? { app: APP.id, name: kwName() } : {}), ...more }); if (!r.ok) toast(why(r)); await cRead(); if (S.name && !typing()) draw(); return r; }
 /* the part of a comment on the page as it is drawn now */
 function cEl(c) { if (!c.t || !cHere(c)) return null; return $$(PICK, $('#main')).find(x => bName(x) === c.t) || null; }
 const CST = { note: T('Note'), work: T('Kaby is working'), applied: T('Applied'), question: T('Kaby asks'), fail: T('Not done'), resolved: T('Resolved') };
@@ -42,37 +44,24 @@ function thread(c) {
   const on = cHot === c.id, b = (a, t) => `<button class="lk" data-a="${a}:${c.id}">${t}</button>`;
   return `<article class="ct2${on ? ' on' : ''}" data-c="${c.id}"><button class="cth" data-a="cshow:${c.id}"><i>${c.id}</i><span>${h(c.t || T('Whole page'))}<small>${h(c.ctx)}</small></span><em class="s-${c.st}">${c.undone ? T('Undone') : CST[c.st]}</em></button>${c.msgs.map(m => `<p class="${m.by === 'Kaby' ? 'kb1' : ''}"><b>${h(m.by)}</b> <time>${agoL(m.at)}</time><br>${h(m.text)}</p>`).join('')}${cRe === c.id ? `<div class="crp"><input id="crq" aria-label="${T('Reply')}" placeholder="${T('Reply to Kaby...')}" value="${h(cDraft)}" autocomplete="off"><button class="bt dark" data-a="csend:${c.id}">${T('Send')}</button></div>` : ''}<div class="cta">${c.st === 'note' ? b('cask', T('Ask Kaby')) : ''}${['applied', 'question', 'fail'].includes(c.st) && cRe !== c.id ? b('creply', T('Reply')) : ''}${c.undo && !c.undone ? b('cundo', T('Undo')) : ''}${b('cres', c.st === 'resolved' ? T('Reopen') : T('Resolve'))}${c.st === 'note' ? b('cdel', T('Delete')) : ''}</div></article>`;
 }
-function drawCm() {
-  let x = $('#cm'); document.body.classList.toggle('brushing', !!BR); if (!BR) { x?.remove(); $('#pins')?.remove(); return; }
-  if (!x) { x = document.createElement('div'); x.id = 'cm'; x.setAttribute('role', 'region'); x.setAttribute('aria-label', T('Kaby comments')); document.body.append(x); }
-  const f = document.activeElement?.id === 'crq', top = $('.cml', x)?.scrollTop || 0, l = CM.filter(c => (c.st === 'resolved') === (cTab === 'done')).reverse(), here = l.filter(cHere), other = l.filter(c => !cHere(c)), n = cOpen().length;
-  x.classList.toggle('more', cMore);
-  x.innerHTML = `<header>${ic('kaby-comment')}<b>Kaby Comment</b><button class="ib cmt" data-a="cmore" aria-label="${cMore ? T('Hide the comments') : T('Show the comments')}" aria-expanded="${cMore}">${n ? `<b>${n}</b>` : ''}${ic(cMore ? 'chevron-down' : 'chevron-up')}</button><button class="bt soft" data-a="brush">${T('Done')}</button></header>
-  <div class="cmb"><button class="bt soft" data-a="bwhole">${ic('message-square-plus')}<span>${T('Comment on the whole page')}</span></button>${isBoard() ? `<button class="bt soft" data-a="badd">${ic('plus')}<span>${T('Add Block')}</span></button>${BOARDS[bkey()] ? `<button class="bt soft" data-a="bstd">${ic('undo-2')}<span>${T('Reset')}</span></button>` : ''}` : ''}</div>
-  <div class="tabs" role="tablist"><button role="tab" aria-selected="${cTab === 'open'}" data-a="ctab:open">${kt('Ouverts', T('Open'))} <small>${n}</small></button><button role="tab" aria-selected="${cTab === 'done'}" data-a="ctab:done">${kt(T('Resolved') + 's', T('Resolved'))} <small>${CM.length - n}</small></button></div>
-  <div class="cml">${here.length ? `<h4>${T('On this page')}</h4>${here.map(thread).join('')}` : `<p class="hint">${cTab === 'open' ? T('Click a part of the page to comment on it.') : T('No resolved comment on this page.')}</p>`}${other.length ? `<h4>${T('On other pages')}</h4>${other.map(thread).join('')}` : ''}</div>`;
-  $('.cml', x).scrollTop = top; if (f) $('#crq')?.focus(); pins();
-}
 function pins() {
   let x = $('#pins'); if (!BR) { x?.remove(); return; } if (!x) { x = document.createElement('div'); x.id = 'pins'; document.body.append(x); }
   const m = $('#main').getBoundingClientRect(), pk = $('.pk')?.getBoundingClientRect(), seen = new Map();
   const s = cOpen().map(c => { const e = cEl(c); if (!e) return ''; const r = e.getBoundingClientRect(), k = seen.get(e) || 0; seen.set(e, k + 1); const X = Math.min(r.right, m.right - 6) - 13 - k * 27, Y = Math.max(r.top - 11, m.top + 2); if (r.bottom < 4 || r.top > innerHeight - 20 || r.right < m.left || r.left > m.right || pk && !e.closest('.pk') && X + 24 > pk.left) return ''; return `<button class="${cHot === c.id ? 'on' : ''}" data-a="cpin:${c.id}" aria-label="${T('Comment')} ${c.id} on ${h(c.t)}" style="left:${X}px;top:${Y}px">${c.id}</button>`; }).join('');
   if (x._s !== s) { x._s = s; x.innerHTML = s; }
 }
-function drawBr() {
-  drawCm(); let x = $('#br'); if (!BR) { x?.remove(); frame('frh'); frame('frs'); $$('.pick').forEach(e => e.classList.remove('pick')); return; }
-  if (!BR.t && !BR.all) { x?.remove(); return place(); }
-  if (!x) { x = document.createElement('div'); x.id = 'br'; x.setAttribute('role', 'dialog'); x.setAttribute('aria-label', T('Comment with Kaby')); document.body.append(x); }
-  x.innerHTML = `<div>${ic('kaby-comment')}<b class="chip">${h(BR.t || T('Whole page'))}</b>${BR.t && wider() ? `<button class="ib" data-a="bwide" aria-label="${T('Select the section around')}">${ic('expand', 15)}</button>` : ''}<span class="sp"></span><button class="ib" data-a="bshut" aria-label="${T('Close the comment')}">${ic('x')}</button></div><textarea id="brq" rows="3" aria-label="${T('What should change?')}" placeholder="${T('What should change here?')}">${h(BR.q)}</textarea><div><button class="bt soft" data-a="bnote">${T('Comment only')}</button><span class="sp"></span><button class="bt dark" data-a="brgo">${ic('kaby-comment')}<span>${T('Ask Kaby')}</span></button></div>${BR.t ? bTools() : ''}`; place();
-}
-/* like a comment on a page: a frame follows the pointer with the name of the part, a click keeps it and opens the box beside it */
+function drawBr() { drawKw(); }
+/* the frames around the parts, or none of them */
+function kwFrames() { if (BR) return place(); frame('frh'); frame('frs'); $$('.pick').forEach(e => e.classList.remove('pick')); }
+function bPicking(on) { BR = on ? { t: '', q: '', el: null, all: false, k: bCtx() + (S.name || '') + !!BOARDS[bkey()] } : null; cHot = 0; drawKw(); isBoard() ? draw() : drawSide(); }
+/* like a comment on a page: a frame follows the pointer with the name of the part, a click keeps it and the window of Kaby asks what should change */
 const wider = () => BR?.el?.isConnected && BR.el.parentElement.closest('#main') ? BR.el.parentElement.closest(PICK) : null;
 const pathOf = el => { const p = []; for (; el && el.id !== 'main'; el = el.parentElement) p.unshift([...el.parentElement.children].indexOf(el)); return p; };
 const small = () => innerWidth <= 900;
 function choose(el) {
-  Object.assign(BR, { el, path: pathOf(el), t: bName(el), all: false }); cMore = false; drawBr();
-  if (small()) { const r = el.getBoundingClientRect(), y = $('#br').getBoundingClientRect().top - 14, s = el.closest('.pk') || $('.ds,.ho,.lw,#main') && [...function* () { for (let e = el.parentElement; e; e = e.parentElement) yield e; }()].find(e => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (s && r.top + Math.min(r.height, 90) > y) s.scrollTop += r.top + Math.min(r.height, 90) - y; }
-  $('#brq').focus({ preventScroll: true });
+  Object.assign(BR, { el, path: pathOf(el), t: bName(el), all: false }); KW.ask = null; if (KCHAT) KW.tab = 'chat'; drawBr();
+  if (small()) { const r = el.getBoundingClientRect(), y = $('#kw').getBoundingClientRect().top - 14, s = el.closest('.pk') || $('.ds,.ho,.lw,#main') && [...function* () { for (let e = el.parentElement; e; e = e.parentElement) yield e; }()].find(e => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (s && r.top + Math.min(r.height, 90) > y) s.scrollTop += r.top + Math.min(r.height, 90) - y; }
+  kwAside(el); place(); $('#brq').focus({ preventScroll: true });
 }
 A.bwide = () => { const w = wider(); if (w) choose(w); };
 const frame = (id, el, name) => { let f = $('#' + id); if (!el) { f?.remove(); return; } if (!f) { f = document.createElement('div'); f.id = id; f.className = 'frm'; f.setAttribute('aria-hidden', 'true'); document.body.append(f); }
@@ -81,28 +70,21 @@ function place() {
   if (!BR) { frame('frh'); frame('frs'); return; }
   if (BR.t && !BR.el?.isConnected) { const e = (BR.path || []).reduce((a, i) => a?.children[i], $('#main')); if (e?.matches(PICK) && e.id !== 'main') BR.el = e; else { BR.t = ''; BR.el = null; return drawBr(); } }
   if (!BR.t) BR.el = null; frame('frs', BR.el, BR.t); const hv = $('.pick'); frame('frh', hv && hv !== BR.el ? hv : null, hv ? bName(hv) : ''); pins();
-  const x = $('#br'); if (!x) return; if (small()) { x.style.left = x.style.top = ''; return; }
-  const w = x.offsetWidth, H = x.offsetHeight, E = $('#main').getBoundingClientRect().right; if (!BR.el) { x.style.left = Math.max(8, E - w - 16) + 'px'; x.style.top = '78px'; return; }
-  const r = BR.el.getBoundingClientRect(), top = Math.max(r.top, 0), bot = Math.min(r.bottom, innerHeight); let L = Math.min(Math.max(r.left, 8), E - w - 8), T = bot + 10;
-  if (T + H > innerHeight - 8) { T = top - H - 32; if (T < 8) { T = Math.min(Math.max(top + 12, 8), innerHeight - H - 8); L = r.right + 12 + w < E ? r.right + 12 : r.left - w - 12 > 8 ? r.left - w - 12 : Math.min(r.right, E) - w - 16; } }
-  x.style.left = Math.max(8, L) + 'px'; x.style.top = T + 'px';
 }
 new MutationObserver(() => { if (!BR) return; const k = bCtx() + (S.name || '') + !!BOARDS[bkey()]; if (k !== BR.k) { if (BR.k) Object.assign(BR, { t: '', el: null, all: false }); BR.k = k; drawBr(); } else place(); }).observe($('#main'), { childList: true, subtree: true });
-document.addEventListener('scroll', e => BR && !e.target.closest?.('#cm') && place(), { capture: true, passive: true }); addEventListener('resize', () => BR && place());
+document.addEventListener('scroll', e => BR && !e.target.closest?.('#kw') && place(), { capture: true, passive: true }); addEventListener('resize', () => BR && place());
 let BSEEN = false; // the icon winks until it has been tried once
-A.brush = () => { BSEEN = true; BR = BR ? null : { t: '', q: '', el: null, all: false, k: bCtx() + (S.name || '') + !!BOARDS[bkey()] }; cHot = 0; cMore = false; if (BR) document.body.classList.remove('nav'); drawBr(); isBoard() ? draw() : drawSide(); };
-A.bwhole = () => { Object.assign(BR, { t: '', el: null, all: true }); cMore = false; drawBr(); $('#brq').focus(); };
-A.bshut = () => { Object.assign(BR, { t: '', el: null, all: false, q: '' }); drawBr(); };
-A.cmore = () => { cMore = !cMore; drawCm(); };
-A.ctab = t => { cTab = t; drawCm(); };
+A.bwhole = () => { Object.assign(BR, { t: '', el: null, all: true }); if (KCHAT) KW.tab = 'chat'; drawBr(); $('#brq').focus(); };
+A.bshut = () => { KW.ask = null; if (BR) Object.assign(BR, { t: '', el: null, all: false, q: '' }); drawBr(); };
+A.ctab = t => { cTab = t; drawKw(); };
 const cOf = id => CM.find(c => c.id === +id);
 const cGo = c => { if (!cHere(c)) { const n = c.nav; if (!n.home && !DT[n.dt]) return false; go(n.home ? { page: 'home' } : n.name ? { dt: n.dt, name: n.name } : { dt: n.dt, view: n.view }); } return cHere(c); };
-A.cshow = id => { const c = cOf(id); cHot = c.id; if (small()) cMore = false; if (!cGo(c)) return drawCm(); drawCm(); const e = cEl(c); if (e) { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1600); } };
-A.cpin = id => { cHot = +id; cTab = 'open'; cMore = true; drawCm(); $(`[data-c="${id}"]`)?.scrollIntoView({ block: 'nearest' }); };
+A.cshow = id => { const c = cOf(id); cHot = c.id; if (!cGo(c)) return drawKw(); drawKw(); const e = cEl(c); if (e) { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1600); } };
+A.cpin = id => { cHot = +id; cTab = 'open'; KW.tab = 'com'; drawKw(); $(`[data-c="${id}"]`)?.scrollIntoView({ block: 'nearest' }); };
 A.cres = id => cAct(cOf(id).st === 'resolved' ? 'reopen' : 'resolve', { id: cOf(id).cid });
-A.creply = id => { cRe = cHot = +id; cDraft = ''; drawCm(); $('#crq').focus(); };
-A.csend = async id => { const v = cDraft.trim(); if (!v) return $('#crq').focus(); const r = await cAct('reply', { id: cOf(id).cid, text: v }); if (r.ok) { cRe = 0; cDraft = ''; if (BR) drawCm(); } };
-A.cundo = async id => { const r = await cAct('undo', { id: cOf(id).cid }); if (!r.ok) return; await watch(); await readLayout(); if (BR) drawCm(); draw(); toast(r.kept.length ? T('Partly undone: what changed since is kept') : T('Undone: everything is back as it was')); };
+A.creply = id => { cRe = cHot = +id; cDraft = ''; drawKw(); $('#crq').focus(); };
+A.csend = async id => { const v = cDraft.trim(); if (!v) return $('#crq').focus(); const r = await cAct('reply', { id: cOf(id).cid, text: v }); if (r.ok) { cRe = 0; cDraft = ''; drawKw(); } };
+A.cundo = async id => { const r = await cAct('undo', { id: cOf(id).cid }); if (!r.ok) return; await watch(); await readLayout(); drawKw(); draw(); toast(r.kept.length ? T('Partly undone: what changed since is kept') : T('Undone: everything is back as it was')); };
 A.cdel = id => cAct('delete', { id: cOf(id).cid });
 A.cask = id => { const c = cOf(id); return c.st === 'note' ? cAct('send', { ids: [c.cid] }) : A.creply(id); };
 /* what the host keeps of a place: the table, the record, the field when there is one */
@@ -111,25 +93,25 @@ function cAt() {
   const k = [...(e?.parentElement?.children || [])].indexOf(e), n = e?.dataset.fd || (e?.matches('.lh>span,.lr>span,.lr>a') ? [null, d.title, ...lcols(d).map(f => f.n), d.ref][k] : ''), f = n && fld(d, n); if (f?.k) at.field = f.k; return at;
 }
 async function cTake(send) {
-  const q = BR.q.trim(); if (!q) return void $('#brq').focus(); const r = await cAct('add', { at: cAt(), text: `[${bCtx()} › ${(BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}` }); if (!r.ok) return;
-  cHot = +r.id.slice(1); cTab = 'open'; if (BR) Object.assign(BR, { t: '', el: null, all: false, q: '' }); drawBr(); drawSide(); if (send) await cAct('send', { ids: [r.id] });
+  const own = KW.ask, q = (own || BR).q.trim(), skill = own?.skill; if (!q) return void $('#brq').focus(); const r = await cAct('add', own ? { at: own.at, text: q } : { at: cAt(), text: `[${bCtx()} › ${(BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}` }); if (!r.ok) return;
+  cHot = +r.id.slice(1); cTab = 'open'; KW.ask = null; if (BR) Object.assign(BR, { t: '', el: null, all: false, q: '' }); if (!send || !KCHAT) KW.tab = 'com'; drawBr(); drawSide(); if (send) await cAct('send', { ids: [r.id], ...(skill ? { skill } : {}) });
 }
 A.bnote = () => cTake(false);
 A.brgo = () => cTake(true);
-const cOut = e => BR && !e.target.closest('#br,#cm,#pins,#pop,#dlg,#toast,#side,.burger,[data-a=shut],[data-a^="view:"]') && e.target.closest('#main');
+const cOut = e => BR && !e.target.closest('#kw,#pins,#pop,#dlg,#toast,#side,.burger,[data-a=shut],[data-a^="view:"]') && e.target.closest('#main');
 const pickOf = e => cOut(e) ? e.target.closest('.bk') || e.target.closest(PICK) : null;
 document.addEventListener('pointerover', e => { if (!BR) return; const p = pickOf(e); $$('.pick').forEach(x => x !== p && x.classList.remove('pick')); p?.classList.add('pick'); place(); });
 ['click', 'mousedown', 'pointerdown'].forEach(n => document.addEventListener(n, e => { if (!cOut(e)) return; const p = pickOf(e); if (n === 'click' || !p?.matches('.bk')) e.preventDefault(); e.stopImmediatePropagation(); if (n === 'click') p ? choose(p) : A.bwhole(); }, true));
-document.addEventListener('input', e => { if (e.target.id === 'brq') BR.q = e.target.value; if (e.target.id === 'crq') cDraft = e.target.value; });
+document.addEventListener('input', e => { if (e.target.id === 'brq') (KW.ask || BR).q = e.target.value; if (e.target.id === 'crq') cDraft = e.target.value; });
 document.addEventListener('keydown', e => {
   const t = e.target, typing = t.matches?.('input,textarea,select,[contenteditable=true]'); if ($('#dlg').open || popAt) return;
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && ['brq', 'crq'].includes(t.id)) { e.preventDefault(); e.stopImmediatePropagation(); t.id === 'brq' ? A.brgo() : A.csend(cRe); }
-  else if (e.key === 'Escape' && BR) { e.preventDefault(); e.stopImmediatePropagation(); if ($('#br')) A.bshut(); else A.brush(); }
+  else if (e.key === 'Escape' && (BR || KW.ask || t.closest?.('#kw'))) { e.preventDefault(); e.stopImmediatePropagation(); if ($('#brq')) A.bshut(); else if (BR) bPicking(false); else kwShut(); }
   else if (/^c$/i.test(e.key) && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); A.brush(); }
 }, true);
 
 /* ---------- a tip on every button ---------- */
-const TIPS = { save: T('Save the record (⌘S)'), add: () => `${T('Create:')} ${S.dt}`, addmore: T('Import from a file or a text'), filters: T('Filter the rows'), fclear: T('Remove all the filters'), more: T('Settings, saved views and permissions'), moreF: T('Rename, duplicate, print or delete'), refresh: T('Refresh the page'), appmenu: T('Change module or edit the sidebar'), brush: () => BR ? T('Leave Kaby Comment (Esc)') : T('Kaby Comment: point at a part and say what to change (C)'), bnote: T('Keep the comment without asking Kaby'), bshut: T('Close without commenting'), cshow: T('Show this part of the page'), cpin: T('Open this comment'), cres: (a, t) => t === T('Reopen') ? T('Open this comment again') : T('Close this comment'), creply: T('Answer Kaby'), cundo: T('Take back what Kaby changed'), cask: T('Kaby makes this change'), csend: T('Send to Kaby'), cmore: (a, t, b) => b.ariaExpanded === 'true' ? T('Hide the comments') : T('Show the comments'), ctab: a => a === 'done' ? T('Show the resolved comments') : T('Show the open comments'), bstd: T('Go back to the standard page'), badd: T('Add a number, a chart, a list or a text'), brgo: T('Kaby changes this view for you'), act: () => `${T('Set the status to')} ${S.draft?.[D().status] === D().act.to ? D().act.from : D().act.to}`, create: T('Create a linked record'), exp: T('Export these rows'), hsort: (a, t) => vst().sort === a ? (vst().dir < 0 ? T('Sorted down, click for up') : T('Sorted up, click for down')) : `${T('Sort by')} ${t}`, bwide: T('Select the section around'), bwhole: T('Write a comment for the whole page'), imp: T('Import from a file or a text'), impf: T('Choose files on this device'), impr: T('Sort the content into fields'), impgo: T('Import the complete rows'), nav: (a, t) => T('Open') + ' ' + (t || a), sec: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') + ' ' : T('Unfold') + ' ') + t, fold: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') + ' ' : T('Unfold') + ' ') + t, gfold: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') : T('Unfold')) + ' ' + T('this group'), stf: a => vst().flt.some(f => f[0] === D().status && f[2] === a) ? T('Show every status') : `${T('Show only')} ${a}`, tab: (a, t) => `${T('Show')} ${t}`, ct: a => a === 'audit' ? T('See who changed what, and when') : T('Read and write comments'), conn: a => T('See the linked records'), openRec: (a, t) => `${T('Open')} ${t || a.slice(a.indexOf('/') + 1)}`, bopen: T('See these records'), bdr: a => `${T('Show')} ${a.slice(a.indexOf('|') + 1)}`, bfold: (a, t, b) => b.ariaExpanded === 'true' ? T('Hide the summary') : T('Show the summary'), like: (a, t, b) => b.classList.contains('on') ? T('Unpin') : T('Pin at the top'), likeF: (a, t, b) => b.classList.contains('on') ? T('Unpin') : T('Pin at the top'), liked: T('Show pinned rows only'), kadd: a => `${T('Add a')} ${S.dt} ${T('in')} ${a.split('|')[1]}`, addrow: T('Link another record'), undo: T('Cancel this change'), close: T('Close without saving'), discard: T('Leave without saving'), saveGo: T('Save, then continue'), bsave: T('Save this block'), czSave: T('Save for this table'), dset2: T('Save the settings'), esSave: T('Save the sidebar'), esStd: T('Go back to the standard sidebar'), copyexp: T('Copy the rows'), saveView2: T('Save this view'), rename2: T('Save the new name'), del2: T('Delete this record'), menu: T('Open the menu'), askf: T('Ask Kaby in a chat'), apps: T('Back to the applications'), byv: a => `${T('Show only')} ${a}`, rmore: T('Show more rows'), kmore: T('Show more cards'), cdel: T('Delete this note'), impk: T('Continue in a chat'), attach: T('Add files from this device') };
+const TIPS = { save: T('Save the record (⌘S)'), add: () => `${T('Create:')} ${S.dt}`, addmore: T('Import from a file or a text'), filters: T('Filter the rows'), fclear: T('Remove all the filters'), more: T('Settings, saved views and permissions'), moreF: T('Rename, duplicate, print or delete'), refresh: T('Refresh the page'), appmenu: T('Change module or edit the sidebar'), brush: () => KW.open ? kt('Fermer Kaby (C)', 'Close Kaby (C)') : kt('Kaby : écris, ou montre une partie de l’écran (C)', 'Kaby: write, or point at a part of the screen (C)'), bnote: T('Keep the comment without asking Kaby'), bshut: T('Close without commenting'), cshow: T('Show this part of the page'), cpin: T('Open this comment'), cres: (a, t) => t === T('Reopen') ? T('Open this comment again') : T('Close this comment'), creply: T('Answer Kaby'), cundo: T('Take back what Kaby changed'), cask: T('Kaby makes this change'), csend: T('Send to Kaby'), ctab: a => a === 'done' ? T('Show the resolved comments') : T('Show the open comments'), bstd: T('Go back to the standard page'), badd: T('Add a number, a chart, a list or a text'), brgo: T('Kaby changes this view for you'), act: () => `${T('Set the status to')} ${S.draft?.[D().status] === D().act.to ? D().act.from : D().act.to}`, create: T('Create a linked record'), exp: T('Export these rows'), hsort: (a, t) => vst().sort === a ? (vst().dir < 0 ? T('Sorted down, click for up') : T('Sorted up, click for down')) : `${T('Sort by')} ${t}`, bwide: T('Select the section around'), bwhole: T('Write a comment for the whole page'), imp: T('Import from a file or a text'), impf: T('Choose files on this device'), impr: T('Sort the content into fields'), impgo: T('Import the complete rows'), nav: (a, t) => T('Open') + ' ' + (t || a), sec: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') + ' ' : T('Unfold') + ' ') + t, fold: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') + ' ' : T('Unfold') + ' ') + t, gfold: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') : T('Unfold')) + ' ' + T('this group'), stf: a => vst().flt.some(f => f[0] === D().status && f[2] === a) ? T('Show every status') : `${T('Show only')} ${a}`, tab: (a, t) => `${T('Show')} ${t}`, ct: a => a === 'audit' ? T('See who changed what, and when') : T('Read and write comments'), conn: a => T('See the linked records'), openRec: (a, t) => `${T('Open')} ${t || a.slice(a.indexOf('/') + 1)}`, bopen: T('See these records'), bdr: a => `${T('Show')} ${a.slice(a.indexOf('|') + 1)}`, bfold: (a, t, b) => b.ariaExpanded === 'true' ? T('Hide the summary') : T('Show the summary'), like: (a, t, b) => b.classList.contains('on') ? T('Unpin') : T('Pin at the top'), likeF: (a, t, b) => b.classList.contains('on') ? T('Unpin') : T('Pin at the top'), liked: T('Show pinned rows only'), kadd: a => `${T('Add a')} ${S.dt} ${T('in')} ${a.split('|')[1]}`, addrow: T('Link another record'), undo: T('Cancel this change'), close: T('Close without saving'), discard: T('Leave without saving'), saveGo: T('Save, then continue'), bsave: T('Save this block'), czSave: T('Save for this table'), dset2: T('Save the settings'), esSave: T('Save the sidebar'), esStd: T('Go back to the standard sidebar'), copyexp: T('Copy the rows'), saveView2: T('Save this view'), rename2: T('Save the new name'), del2: T('Delete this record'), menu: T('Open the menu'), askf: T('Ask Kaby in a chat'), apps: T('Back to the applications'), byv: a => `${T('Show only')} ${a}`, rmore: T('Show more rows'), kmore: T('Show more cards'), cdel: T('Delete this note'), impk: T('Continue in a chat'), attach: T('Add files from this device') };
 const tipOf = b => { const s = b.dataset.a || '', i = s.indexOf(':'), k = i < 0 ? s : s.slice(0, i), t = b.innerText.replace(/\s+/g, ' ').trim(), v = Object.hasOwn(TIPS, k) && TIPS[k]; let r = b.closest('.mini #side') ? b.getAttribute('aria-label') : v ? (typeof v === 'function' ? v(i < 0 ? '' : s.slice(i + 1), $('span', b)?.innerText.trim() || t, b) : v) : b.getAttribute('aria-label') || b.getAttribute('title') || b.dataset.tt || ''; if (!r && t) r = b.scrollWidth > b.clientWidth || !b.closest('#pop') ? t : ''; return b.disabled && r ? r + ' ' + T('(not available)') : r; };
 let tipT, tipB = null; const tipEl = document.createElement('div'); tipEl.id = 'tip'; tipEl.setAttribute('role', 'tooltip'); tipEl.hidden = true;
 function tipOff() { clearTimeout(tipT); tipEl.hidden = true; if (tipB?.dataset.tt) { tipB.title = tipB.dataset.tt; delete tipB.dataset.tt; } tipB?.removeAttribute('aria-describedby'); tipB = null; }

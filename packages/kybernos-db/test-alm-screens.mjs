@@ -81,7 +81,7 @@ test('the state classes the scripts put on <body> are inside the scope of the st
   assert.match(html, /<html [^>]*class="kbsc"/)
   assert.match(html, /<body>/)
   const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
-  for (const c of ['mini', 'nav', 'brushing']) assert.ok(css.includes(':where(.kbsc) .' + c), c)
+  for (const c of ['mini', 'nav', 'brushing', 'kwdock']) assert.ok(css.includes(':where(.kbsc) .' + c), c)
 })
 
 test('a layout keeps only what the app has, survives a restart, and an empty one is the standard screen', () => {
@@ -142,7 +142,7 @@ test('the page of the rights is served by the same rule, with every script befor
   assert.equal(page.status, 200)
   assert.doesNotMatch(page.body, /<script>|\son[a-z]+=/)
   const scripts = [...page.body.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
-  assert.deepEqual(scripts.slice(-3), ['rights.js', 'activity.js', 'comment.js'])
+  assert.deepEqual(scripts.slice(-4), ['rights.js', 'activity.js', 'kaby.js', 'comment.js'])
   for (const f of [...scripts, 'rights.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
   assert.equal((await get(SCREENS_ROUTE + 'rights.html', {})).status, 401)
 })
@@ -152,7 +152,7 @@ test('the page of the memory is served by the same rule, and starts last', async
   assert.equal(page.status, 200)
   assert.doesNotMatch(page.body, /<script>|\son[a-z]+=/)
   const scripts = [...page.body.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
-  assert.deepEqual(scripts.slice(-2), ['memory.js', 'comment.js'])
+  assert.deepEqual(scripts.slice(-3), ['memory.js', 'kaby.js', 'comment.js'])
   for (const f of [...scripts, 'rights.css', 'memory.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
   assert.equal((await get(SCREENS_ROUTE + 'memory.html', {})).status, 401)
 })

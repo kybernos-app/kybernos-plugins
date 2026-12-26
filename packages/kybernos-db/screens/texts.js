@@ -266,20 +266,20 @@ const FR = {
   'Ask Kaby': 'Demander à Kaby',
   'Reopen': 'Rouvrir',
   'Resolve': 'Résoudre',
-  'Kaby comments': 'Commentaires Kaby',
+
   'Comment on the whole page': 'Commenter toute la page',
-  'Hide the comments': 'Masquer les commentaires',
-  'Show the comments': 'Afficher les commentaires',
+
+
   'On this page': 'Sur cette page',
-  'Click a part of the page to comment on it.': 'Clique une partie de la page pour la commenter.',
+
   'No resolved comment on this page.': 'Aucun commentaire résolu sur cette page.',
   'On other pages': 'Sur d’autres pages',
   'Comment': 'Commentaire',
-  'Comment with Kaby': 'Commenter avec Kaby',
-  'Close the comment': 'Fermer le commentaire',
+
+
   'What should change?': 'Que faut-il changer ?',
   'What should change here?': 'Que faut-il changer ici ?',
-  'Comment only': 'Commenter seulement',
+
   'Select the section around': 'Sélectionner la section autour',
   'Partly undone: what changed since is kept': 'Annulé en partie : ce qui a changé depuis est gardé',
   'Undone: everything is back as it was': 'Annulé : tout est revenu comme avant',
@@ -292,8 +292,8 @@ const FR = {
   'Rename, duplicate, print or delete': 'Renommer, dupliquer, imprimer ou supprimer',
   'Refresh the page': 'Actualiser la page',
   'Change module or edit the sidebar': 'Modifier le menu',
-  'Leave Kaby Comment (Esc)': 'Quitter Kaby Comment (Échap)',
-  'Kaby Comment: point at a part and say what to change (C)': 'Kaby Comment : montre une partie et dis quoi changer (C)',
+
+
   'Keep the comment without asking Kaby': 'Garder le commentaire sans demander à Kaby',
   'Close without commenting': 'Fermer sans commenter',
   'Show this part of the page': 'Montrer cette partie de la page',

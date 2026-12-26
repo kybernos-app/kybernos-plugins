@@ -4,7 +4,9 @@
 //   where a comment is   `{ object, record?, field? }`, ids of the database and never a place on the page: it stays on its row whatever the sort, the filter or the view.
 //   a pass               the comments sent in one message. It remembers where the journal and the views stood when Kaby began and when she last answered, so what the agents of that chat
 //                        changed in between is known, whatever she says she did. `undo` takes back a pass, never half of it by surprise: what could not go back is listed.
-//   the chat             one per app: the one the person chose, else the last chat whose agent changed this app, else a new one.
+//                        Or `{ screen }` and `{ file }`, for what is on no record: a page being drawn, a skill, a web page. Two short names, nothing the host opens.
+//   the chat             one per app (`app`, the name of its screens): made the first time it is opened, reopened ever after, shown in the window of Kaby (screens/kaby.js). A comment sent
+//                        without the name of an app goes to the chat the person chose, else to the last chat whose agent changed this database, else to a new one.
 //
 // Kept in one small file (`comments.json`), written then renamed. No value of a row is kept or sent, only its title when that field is not protected. Nothing here is for an app published
 // on the web: its rows are written there.
@@ -15,6 +17,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isPlain, sameJson } from './core/index.mjs'
 import { MOVE, VARIANT, adjustStock } from './modules/stock.mjs'
+import { makeKeptChats } from './modules/kept-chat.mjs'
 import { SALE, changeRow, removeRow, restoreRow } from './modules/orders.mjs'
 
 export const REPLY_TOOL = 'app_comment_reply'
@@ -36,6 +39,11 @@ const isId = (v) => typeof v === 'string' && v !== '' && v.length <= 200
 /** What a comment is on, as ids that exist, or null. */
 export function placeOf (db, at) {
   if (!isPlain(at)) return null
+  if (at.object === undefined) {
+    const kind = ['screen', 'file'].find((k) => at[k] !== undefined)
+    const name = kind === undefined || typeof at[kind] !== 'string' ? '' : oneLine(at[kind])
+    return name === '' ? null : { [kind]: name }
+  }
   const obj = db.objects().find((o) => o.key === at.object)
   if (obj === undefined) return null
   const out = { object: obj.key }
@@ -49,6 +57,7 @@ const keptAway = (db, at) => at.record !== undefined && Object.hasOwn(KEPT_ROWS,
 
 /** The words for a place, read from the app each time: `{ object, record, field, gone }`. */
 export function nameOf (db, at) {
+  if (at.object === undefined) return { object: at.screen ?? at.file, record: null, field: null, gone: false }
   const obj = db.objects().find((o) => o.key === at.object)
   if (obj === undefined) return { object: at.object, record: null, field: null, gone: true }
   const rec = at.record === undefined ? null : db.get(obj.key, at.record)
@@ -63,8 +72,9 @@ export function nameOf (db, at) {
 }
 
 /** The message Kaby receives. The first line is for the chat, which draws a card of it (client.js). */
-export function compose ({ db, id, pass, comments }) {
+export function compose ({ db, id, pass, comments, skill }) {
   const where = (at) => {
+    if (at.object === undefined) return (at.file === undefined ? 'the screen « ' : 'the file « ') + oneLine(at.screen ?? at.file) + ' »'
     const n = nameOf(db, at)
     const parts = [at.record === undefined ? (at.field === undefined ? 'the whole screen' : 'column « ' + oneLine(n.field) + ' » (field ' + at.field + ')') : 'row ' + (n.record === '' ? '' : '« ' + n.record + ' » ') + '(id ' + at.record + ')']
     if (at.record !== undefined && at.field !== undefined) parts.push('field « ' + oneLine(n.field) + ' » (' + at.field + ')')
@@ -79,6 +89,7 @@ export function compose ({ db, id, pass, comments }) {
       ...c.messages.slice(0, -1).slice(-4).map((m) => '   ' + (m.who === 'kaby' ? 'You answered' : 'The user wrote') + ': « ' + oneLine(m.text, 600) + ' »'),
       '   ' + c.messages.at(-1).text.replace(/\r?\n/g, '\n   '),
     ]),
+    ...(skill === undefined ? [] : ['Load the skill « ' + skill + ' » first and follow it.']),
     'Make the changes with your usual database tools, one comment after the other, then CALL ' + REPLY_TOOL + ' once per comment, after its changes (comment id, status, one short sentence in the user\'s language). If a comment is unclear, answer with status question and change nothing for it. If a tool says a change waits for the person, say so in your answer.',
   ].join('\n')
 }
@@ -204,11 +215,24 @@ export function undoPass (db, pass, sign, layouts) {
   return { back, kept }
 }
 
+const APP_RE = /^[a-z][a-z0-9-]{0,40}$/
+const SKILL_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const appOf = (v) => (typeof v === 'string' && APP_RE.test(v) ? v : null)
+const slotOf = (db, app) => db + '#' + app
+
 const chatTitle = (row) => { const v = row?.projections?.values; const t = [v?.title, row?.title].find((x) => typeof x === 'string' && x.trim() !== ''); return t === undefined ? '' : oneLine(t, 80) }
 const isChat = (row) => isPlain(row) && isId(row.sessionId) && row.origin !== 'subagent' && !row.parentSessionId && !row.subagent
 
-/** `controller()` is the engine's `sessionController`; `waiting()` the requests that wait for the person (held.mjs). */
-export function makeScreenComments ({ service, file, controller = () => null, waiting = () => [], now = Date.now, layouts = undefined }) {
+/** What Kaby is told in the chat of an app: which app the person is looking at. */
+export const appText = (db, app, name) => [
+  'This conversation is the chat of the app « ' + oneLine(name) + ' » (' + app + '), shown in a window over its screens. The person sees the app while they write here.',
+  'Its data is in the database `' + db.info().id + '`. When the person says « this list » or « these records » without naming a table, they mean this app: read the tables with your database tools before you answer.',
+  'What you change shows at once on the screens. Before you create or change many records, say what you will write and wait for the person.',
+].join('\n')
+
+/** `controller()` is the engine's `sessionController`; `archived()` the ids of the chats put away; `folder` where the chats of the apps start; `waiting()` the requests that wait for the person (held.mjs). */
+export function makeScreenComments ({ service, file, controller = () => null, archived = () => [], folder = null, waiting = () => [], now = Date.now, layouts = undefined }) {
+  const appChats = makeKeptChats({ controller, archived, folder })
   // what the screens of the app show (screen-layouts.mjs) goes back with the rest; only what an agent wrote is part of a pass
   const screensNow = (id) => (layouts === undefined ? {} : layouts.stamped(id))
   const screenDiff = (pass) => Object.entries(screensNow(pass.db)).filter(([k, e]) => e.by === 'agent' && !sameJson(pass.screens?.[k]?.value ?? null, e.value)).map(([k, e]) => ({ object: k, kind: 'layout', was: pass.screens?.[k]?.value ?? null, now: e.value }))
@@ -217,7 +241,7 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
     if (kept !== null) return kept
     let raw = {}
     try { raw = JSON.parse(readFileSync(file, 'utf8')) } catch (e) { raw = {} }
-    kept = { next: Number.isInteger(raw?.next) ? raw.next : 1, chats: isPlain(raw?.chats) ? raw.chats : {}, comments: Array.isArray(raw?.comments) ? raw.comments.filter((c) => isPlain(c) && isPlain(c.at) && Array.isArray(c.messages)) : [], passes: Array.isArray(raw?.passes) ? raw.passes.filter(isPlain) : [] }
+    kept = { next: Number.isInteger(raw?.next) ? raw.next : 1, chats: isPlain(raw?.chats) ? raw.chats : {}, apps: isPlain(raw?.apps) ? raw.apps : {}, comments: Array.isArray(raw?.comments) ? raw.comments.filter((c) => isPlain(c) && isPlain(c.at) && Array.isArray(c.messages)) : [], passes: Array.isArray(raw?.passes) ? raw.passes.filter(isPlain) : [] }
     return kept
   }
   const save = (next) => {
@@ -279,11 +303,32 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
   /** One send at a time: two clicks never make two chats, nor send a comment twice. */
   const inLine = (run) => { const next = line.then(run, run); line = next.catch(() => {}); return next }
 
-  const deliver = async (id, db, picked, wanted) => {
+  /** The chat of an app, made when it has none or when the one it had is gone: `{ ok, session, made }`. Opening it runs no model. */
+  const openChat = async (id, app, name) => {
+    if (typeof controller()?.create !== 'function') return no('no_chat', 'the chats cannot be reached right now')
+    const slot = slotOf(id, app)
+    const had = load().apps[slot]
+    if (isPlain(had)) {
+      const state = await appChats.stateOf(had.chat)
+      if (state === null) return no('no_chat', 'the chats cannot be reached right now')
+      if (state === 'there') return { ok: true, session: had.chat, made: false }
+    }
+    const session = await appChats.create()
+    if (session === null) return no('no_chat', 'a new chat could not be opened')
+    const title = oneLine(name, 60) || app
+    const s = load()
+    save({ ...s, apps: { ...s.apps, [slot]: { chat: session, name: title } } })
+    await appChats.name(session, 'Kaby · ' + title)
+    return { ok: true, session, made: true }
+  }
+
+  const deliver = async (id, db, picked, wanted, skill) => {
     const sc = controller()
-    const rows = await chats()
-    if (rows === null || typeof sc?.prompt !== 'function') return no('no_chat', 'the chats cannot be reached right now')
-    let chat = wanted === 'new' ? null : isId(wanted) ? wanted : chatOf(id, db, rows)
+    if (typeof sc?.prompt !== 'function') return no('no_chat', 'the chats cannot be reached right now')
+    // the chat of an app was looked for a moment ago, and a list of chats may leave out one that is still empty
+    const rows = isPlain(wanted) ? [{ sessionId: wanted.session }] : await chats()
+    if (rows === null) return no('no_chat', 'the chats cannot be reached right now')
+    let chat = isPlain(wanted) ? wanted.session : wanted === 'new' ? null : isId(wanted) ? wanted : chatOf(id, db, rows)
     if (chat !== null && !rows.some((r) => r.sessionId === chat)) return no('chat_gone', 'this chat is not there any more')
     try {
       if (chat === null) {
@@ -297,10 +342,10 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
     const ids = picked.map((c) => c.id)
     const was = new Map(picked.map((c) => [c.id, c]))
     // kept before it leaves: an answer that comes at once finds its comment
-    save({ ...s, next: s.next + 1, chats: { ...s.chats, [id]: chat }, passes: [...s.passes, pass], comments: s.comments.map((c) => (ids.includes(c.id) ? { ...c, ...was.get(c.id), status: 'sent', pass: pass.id, updatedAt: now() } : c)) })
+    save({ ...s, next: s.next + 1, chats: isPlain(wanted) ? s.chats : { ...s.chats, [id]: chat }, passes: [...s.passes, pass], comments: s.comments.map((c) => (ids.includes(c.id) ? { ...c, ...was.get(c.id), status: 'sent', pass: pass.id, updatedAt: now() } : c)) })
     let refused = false
     try {
-      const ack = await sc.prompt({ requestId: 'kb-app-' + randomUUID(), sessionId: chat, mode: 'queue', content: TEXT(compose({ db, id, pass: pass.id, comments: picked })) }, AbortSignal.timeout(15000))
+      const ack = await sc.prompt({ requestId: 'kb-app-' + randomUUID(), sessionId: chat, mode: 'queue', content: TEXT(compose({ db, id, pass: pass.id, comments: picked, skill })) }, AbortSignal.timeout(15000))
       refused = ack?.ok === false
     } catch (e) { refused = true }
     if (!refused) return { ok: true, chat }
@@ -317,7 +362,11 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
     if (t.err) return t.err
     const find = () => load().comments.find((c) => c.id === b.id && c.db === b.db)
     const missing = no('missing', 'this comment is not there any more')
+    const app = appOf(b.app)
+    /** Where a message goes: the chat of the app when the screens name it, else what `b.chat` asks. */
+    const target = async () => { if (app === null) return { to: b.chat }; const r = await openChat(b.db, app, b.name); return r.ok ? { to: { session: r.session } } : { err: r } }
     const ops = {
+      open: () => (app === null ? no('invalid', 'app is the name of the screens') : inLine(() => openChat(b.db, app, b.name))),
       add () {
         const at = placeOf(t.db, b.at)
         const text = textOf(b.text)
@@ -331,7 +380,9 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
       send: () => inLine(async () => {
         const want = Array.isArray(b.ids) ? b.ids : null
         const picked = load().comments.filter((c) => c.db === b.db && c.status === 'draft' && (want === null || want.includes(c.id))).slice(0, SEND_MAX)
-        return picked.length === 0 ? no('nothing', 'no comment waits to be sent') : deliver(b.db, t.db, picked, b.chat)
+        if (picked.length === 0) return no('nothing', 'no comment waits to be sent')
+        const go = await target()
+        return go.err ?? deliver(b.db, t.db, picked, go.to, typeof b.skill === 'string' && SKILL_RE.test(b.skill) ? b.skill : undefined)
       }),
       reply: () => inLine(async () => {
         const c = find()
@@ -342,7 +393,8 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
         // a note nobody was told of: the words are only added to it
         if (c.status === 'draft') { patch(b.id, { messages: [...c.messages, said(text)] }); return { ok: true } }
         const next = { ...c, messages: [...c.messages, said(text)] }
-        return deliver(b.db, t.db, [next], undefined)
+        const go = await target()
+        return go.err ?? deliver(b.db, t.db, [next], app === null ? undefined : go.to)
       }),
       // done with it, answered or not: what was changed for it can still be taken back
       resolve () {
@@ -401,6 +453,14 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
     if (t !== undefined && !t.err) passPatch(pass.id, { from: seqNow(t.db), before: viewsNow(t.db), screens: screensNow(pass.db) })
   }
 
+  /** What the agent of this session is told: '' in every chat that is not the one of an app. */
+  function textFor (session, run = (fn) => fn()) {
+    const at = Object.entries(load().apps).find(([, x]) => x?.chat === session)
+    if (at === undefined) return ''
+    const cut = at[0].lastIndexOf('#')
+    return run(() => { const t = service.byId(at[0].slice(0, cut)); return t.ok ? appText(t.db, at[0].slice(cut + 1), at[1].name) : '' }) || ''
+  }
+
   const tool = (signer) => ({
     name: REPLY_TOOL,
     description: 'Answers a comment the user left on the screen of an app, after its changes are made. Only for the comments sent to this chat (« [c12] » in the message).',
@@ -421,5 +481,5 @@ export function makeScreenComments ({ service, file, controller = () => null, wa
     async execute (args, exec) { return answer(signer(exec)?.chat, isPlain(args) ? args : {}) },
   })
 
-  return { read, act, answer, heard, tool }
+  return { read, act, answer, heard, textFor, tool }
 }

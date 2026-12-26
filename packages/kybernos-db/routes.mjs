@@ -384,7 +384,7 @@ export function mountRightsRoutes (webServer, access) {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'creative.css': ['creative.css', 'text/css; charset=utf-8'],

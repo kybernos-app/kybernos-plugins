@@ -43,7 +43,7 @@ import { makeLinks } from './live/links.mjs'
 import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
 import { contactsDoor } from './modules/contacts.mjs'
-import { makeTicketChat, mountTicketContext } from './modules/ticket-chat.mjs'
+import { makeTicketChat, mountChatContext, mountTicketContext } from './modules/ticket-chat.mjs'
 import { makeSharing } from './share/service.mjs'
 import { mountRightsRoutes, mountRoutes, projectReadHandler, projectChangeHandler, projectViewRoutes, ROUTE } from './routes.mjs'
 import { makeProjectAssign } from './modules/project-assign.mjs'
@@ -71,7 +71,7 @@ export const name = 'kybernos-db'
 const pluginDir = dirname(fileURLToPath(import.meta.url))
 /** The skills this bundle ships (`<bundle>/skills/<name>/SKILL.md`), seeded into the DSH home at host start. */
 export const SKILLS_DIR = join(pluginDir, 'skills')
-export const SEEDED_SKILLS = ['db-builder', 'live-link']
+export const SEEDED_SKILLS = ['app-import', 'db-builder', 'live-link']
 
 const say = (text) => { try { console.log('[kybernos-db] ' + text) } catch (e) { /* console unavailable */ } }
 const why = (e) => String((e && e.message) || e)
@@ -428,10 +428,11 @@ export function apply (ctx, options = {}) {
     try { held = makeHeld({ service, access, file: join(dirname(dbsDir(home)), 'approvals.json'), rules, heard: rules.waiting }); retraits.push(joinThread({ ...held.source, who: access.approver })) } catch (e) { say('changes that wait for a person not available: ' + why(e)) }
     // Comments on the screens of an app, sent to a chat and taken back (screen-comments.mjs).
     const layouts = makeScreenLayouts({ service: seen, file: join(dirname(dbsDir(home)), 'layouts.json') })
-    const comments = makeScreenComments({ service: seen, layouts, file: join(dirname(dbsDir(home)), 'comments.json'), controller: () => ctx.get('sessionController'), waiting: () => (held === null ? [] : held.source.list().items) })
+    const comments = makeScreenComments({ service: seen, layouts, file: join(dirname(dbsDir(home)), 'comments.json'), folder: join(dirname(dbsDir(home)), 'apps'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [], waiting: () => (held === null ? [] : held.source.list().items) })
     // The chat of a ticket is a session of DSH, one per ticket (modules/ticket-chat.mjs).
     const tickets = makeTicketChat({ service, seen, folder: join(dirname(dbsDir(home)), 'helpdesk'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [] })
     mountTicketContext(ctx, tickets, access.asAgent, say)
+    mountChatContext(ctx, { name: 'kybernos:app-chat', chat: comments, asAgent: access.asAgent, log: say })
     const mountWeb = (c) => {
       try {
         const own = c.get('webServer')

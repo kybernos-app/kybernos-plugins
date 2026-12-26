@@ -116,7 +116,7 @@ PARTS.page.support_ticket = (d, r) => {
 };
 function tkFollow() {
   const live = CHATS && tkIs() && TK.st === 'on' && TK.id === S.name, b = live && $('#hck')?.getBoundingClientRect();
-  const over = b && $$('#pop:not([hidden]),dialog[open],#cm,#br,#kb1,.nav #side').some(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; });
+  const over = b && $$('#pop:not([hidden]),dialog[open],#kw:not(.dock),#kb1,.nav #side').some(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; });
   const m = live ? { session: TK.sid, view: TK.tab === 'journal' ? 'journal' : 'chat', show: !!b && b.width > 0 && !over, ...(b ? { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) } : {}) } : null, s = JSON.stringify(m);
   if (s !== TK.said) { TK.said = s; parent.postMessage({ kbScreenChat: m }, location.origin); }
   TK.on = !!live; if (live) requestAnimationFrame(tkFollow);

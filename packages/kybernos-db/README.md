@@ -380,6 +380,26 @@ Applications › Notes: pages of text linked to the records of the other modules
 - Routes: `GET /kybernos-db/comments?db=`, `POST /kybernos-db/comment { db, op: add|edit|send|reply|resolve|reopen|delete|undo }`. Kept in `<dsh home>/kybernos/kybernos-db/comments.json`.
 - Not covered: an app published on the web; new tables and columns stay (they are named); the map's pins cannot be commented; something else the person asks in that chat before the last answer is part of the pass.
 
+## The window of Kaby (`screens/kaby.js`, since 2026-12-26)
+
+One window over every app of `screens/`, floating, kept on the right, or from the bottom of a phone. Every request to Kaby goes through it. An app writes no panel of its own: it calls `kaby()`.
+
+| Call | What the person sees |
+|---|---|
+| `kaby()` | the chat of the app |
+| `kaby({ text, skill })` | the words in the message box, after `/skill`, not sent |
+| `kaby({ at, label, text, skill })` | the words above the chat, with « Note without sending » and « Ask Kaby » |
+| `kaby({ at, label, text, skill, send: true })` | sent at once: only when the person has just read these words |
+
+- `at` is `{ object, record?, field? }` (ids of the database), `{ screen: 'words' }` or `{ file: 'words' }` for what is on no record. What is sent with an `at` is a comment: it is listed, answered with `app_comment_reply`, and taken back as a whole.
+- `kaby()` answers `false` where there is no chat (an older core, a page opened alone, a published app). Then the caller keeps its own way: `if (!kaby({ … })) …`.
+- `side` names a line of help above the chat (`SIDES`): the way to do the same thing without a conversation.
+- **The chat is DSH's.** The page draws no message. It keeps a room (`#kwc`) and says where it is with `{ kbScreenChat: { session, view, show, x, y, w, h }, room: 'kaby' }`; `ScreenFrame` (`client.js`) draws `chat.Chat` there. The room of a ticket is the other one, without `room`: both can be on screen, and the window is then kept on the right. The chat hides under a menu, a dialog or the Comments tab, and keeps what is being typed.
+- **One session per app**, `POST /comment { op: 'open', app, name }`: made at the first opening, kept in `comments.json` (`apps`), started in `kybernos-db/apps` and not in a checkout, made again when it was archived or deleted. Opening it runs no model. The session alone is told which app it is about (`appText`). `modules/kept-chat.mjs` is shared with the chat of a ticket.
+- An app needs `<script src="kaby.js"></script>` just before `comment.js`, and `chat=1` in its address, which `screensUrl` adds.
+- « Import » opens it with the skill `app-import`; « Add a rule » with a sentence to complete (Kaby answers with `rule_draft`, a draft the person switches on); an idea on a record with the words ready to read.
+- Not moved yet: the exchange of the Skills app (`skills-kaby.js`), which has no database.
+
 ## Live orders (`live/`, since 2026-12-12)
 
 An app another piece of software fills **by API, by the second, with no model in the way** (lot 8, design 3). « New app » › « Live orders » installs the `live-orders` module

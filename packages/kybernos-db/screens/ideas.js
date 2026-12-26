@@ -14,7 +14,9 @@ const ideasHome = keys => { const seen = new Set(), got = new Set(), l = keys.ma
 
 /* ---------- the exchange ---------- */
 const dockRows = () => DOCK.ids.map(i => rowOf(DOCK.d, real(i))).filter(Boolean), dockCm = () => DOCK.cid && CM.find(c => c.cid === DOCK.cid);
-function openDock(d, ids, idea) { if (BR) A.brush(); DOCK = { d, ids, idea, k: idea[0], s: {}, ask: idea[5] || '' }; drawDock(); $('#kbt')?.focus({ preventScroll: true }); }
+/* what Kaby must do is read in her window (kaby.js); the panel here keeps what is worked out without her */
+const inWindow = (d, id, text, send) => typeof kaby === 'function' && KCHAT && kaby({ at: { object: d.key, record: real(id) }, label: rowOf(d, real(id))?.[d.title] || d.name, text, send });
+function openDock(d, ids, idea) { if (idea[5] && !CARDS[idea[0]] && ids.length === 1 && inWindow(d, ids[0], idea[5])) return; if (typeof kwShut === 'function') kwShut(); DOCK = { d, ids, idea, k: idea[0], s: {}, ask: idea[5] || '' }; drawDock(); $('#kbt')?.focus({ preventScroll: true }); }
 function drawDock() {
   let e = $('#kb1'); document.body.classList.toggle('kabying', !!DOCK); const l = DOCK && dockRows(); if (!DOCK || !l.length) { DOCK = null; document.body.classList.remove('kabying'); return e?.remove(); }
   if (!e) { e = document.createElement('section'); e.id = 'kb1'; e.setAttribute('aria-label', ikt('Échange avec Kaby', 'Exchange with Kaby')); document.body.append(e); }
@@ -62,7 +64,7 @@ if (!APP.band) {
     morei: () => { ALLI = S.name; draw(); }, kshut: () => { DOCK = null; drawDock(); },
     kprice: () => { const l = dockRows().filter(r => +r.cost > 0), d = DOCK.d, u = snap([d]), m = DOCK.s.m; if (S.dirty) return toast(T('Save the record first')); l.forEach(r => change(d, r, { price: priceFor(r, m) })); DOCK = null; drawDock(); draw(); toast(l.length > 1 ? plu(l.length, ikt('prix changé', 'price changed'), ikt('prix changés', 'prices changed')) : ikt(`Nouveau prix : ${cash(l[0].price)}`, `New price: ${cash(l[0].price)}`), u); },
     kgot: () => { const r = dockRows()[0], n = needOf(r); DOCK = null; drawDock(); A.stk('adjust', null, { n, why: ikt('Réception fournisseur', 'Supplier delivery') }); },
-    kask: async () => { const x = $('#kask'), t = x.value.trim(), r = dockRows()[0]; if (!t) return x.focus(); DOCK.ask = t; const now = DOCK, a = await cAct('add', { at: { object: now.d.key, record: real(r.name) }, text: t }); if (!a.ok || DOCK !== now) return; DOCK.cid = a.id; await cAct('send', { ids: [a.id] }); drawDock(); },
+    kask: async () => { const x = $('#kask'), t = x.value.trim(), r = dockRows()[0]; if (!t) return x.focus(); if (typeof KCHAT !== 'undefined' && KCHAT) { const d = DOCK.d; A.kshut(); return inWindow(d, r.name, t, true); } DOCK.ask = t; const now = DOCK, a = await cAct('add', { at: { object: now.d.key, record: real(r.name) }, text: t }); if (!a.ok || DOCK !== now) return; DOCK.cid = a.id; await cAct('send', { ids: [a.id] }); drawDock(); },
     ksend: async () => { const t = $('#kbt').value.trim(); if (!t) return $('#kbt').focus(); const r = await cAct('reply', { id: DOCK.cid, text: t }); if (r.ok && DOCK) { DOCK.say = ''; drawDock(); } },
     askyes: k => answerAsk(k, 'allowed'), askno: k => answerAsk(k, 'denied'),
   });

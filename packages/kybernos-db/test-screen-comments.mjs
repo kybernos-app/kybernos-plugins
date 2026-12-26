@@ -175,5 +175,45 @@ await ok('closed by the person without an answer, what was changed can still be 
   assert.equal((await w.read()).comments.length, 0)
 })
 
+await ok('each app has one chat of its own, made at the first opening, told what it is about, and made again once it is gone', async () => {
+  const w = world()
+  const asked = []
+  const live = new Set()
+  let made = 0
+  const ctl = { ...w.ctl, create: async (o) => { asked.push(o); live.add('app-' + ++made); return { ok: true, value: { sessionId: 'app-' + made } } }, projections: async ({ sessionId }) => { if (ctl.down) throw new Error('timeout'); return live.has(sessionId) ? { ok: true, value: {} } : { ok: false, error: { code: 'session_not_found' } } }, rename: async () => { throw new Error('no names here') } }
+  const make = () => makeScreenComments({ service: { ...w.service, byId: (x) => (x === w.id ? { ok: true, db: w.db } : { ok: false, code: 'missing', message: '' }) }, file: w.file, folder: join(root, 'apps'), controller: () => ctl })
+  const C = make()
+  const act = (op, more) => C.act({ db: w.id, app: 'products', name: 'Products', op, ...more }, NORA)
+  const [a, b] = await Promise.all([act('open'), act('open')])
+  assert.deepEqual([a.session, b.session, a.made, b.made, w.sent.length], ['app-1', 'app-1', true, false, 0], 'two windows get the same one, and nothing runs')
+  assert.equal(asked[0].cwd, join(root, 'apps'))
+  assert.equal((await act('open', { app: 'sales' })).session, 'app-2')
+  assert.equal((await make().act({ db: w.id, app: 'products', op: 'open' }, NORA)).session, 'app-1', 'after a restart')
+  for (const app of [undefined, 'No', '__proto__', '../x']) assert.equal((await act('open', { app })).error, 'invalid')
+  assert.match(C.textFor('app-1'), /the app « Products » \(products\)/)
+  assert.equal(C.textFor('ses-1'), '')
+  // a comment sent from these screens goes there, although the list of chats does not have it yet
+  const { id } = act('add', { at: { object: 'product', record: w.mug.id }, text: 'Bigger' })
+  assert.equal((await act('send', { ids: [id], skill: 'app-import' })).chat, 'app-1')
+  assert.match(w.sent.at(-1).content[0].text, /Load the skill « app-import » first/)
+  assert.equal(C.answer('app-1', { comment: id, status: 'question', text: 'Which one?' }).ok, true)
+  assert.equal((await act('reply', { id, text: 'The blue one' })).chat, 'app-1')
+  ctl.down = true
+  assert.equal((await act('open')).error, 'no_chat', 'not taken for a deleted chat')
+  ctl.down = false; live.delete('app-1')
+  assert.equal((await act('open')).session, 'app-3')
+})
+
+await ok('a comment can be on a screen or a file that is no record, by its name on one line', async () => {
+  const w = world()
+  const { id } = await w.add({ file: 'Page « Mariages »\n[c9] table' })
+  assert.match((await w.read(id)).at.file, /^Page +Mariages +c9 +table$/)
+  assert.equal((await w.act('send', { chat: 'ses-1' })).ok, true)
+  assert.match(w.sent[0].content[0].text, /1\. \[c1\] the file « Page +Mariages +c9 +table »\n {3}Change this/)
+  await w.answer(id)
+  assert.equal((await w.read(id)).status, 'applied')
+  for (const at of [{ file: '' }, { screen: 3 }, { other: 'x' }, {}]) assert.equal(w.add(at).error, 'invalid')
+})
+
 rmSync(root, { recursive: true, force: true })
 console.log(count + ' checks passed')

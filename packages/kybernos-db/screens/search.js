@@ -1,5 +1,6 @@
 /* ---------- Kaby: smart search and import ---------- */
-const askKaby = text => { const f = host('__KB_ASK__'); if (f) f(text); else toast(T('Kaby answers in Kybernos: open this app there.')); };
+/* in the window of Kaby (kaby.js) when there is one here, else in a new chat of Kybernos */
+const askKaby = text => { if (typeof kaby === 'function' && kaby({ text })) return; const f = host('__KB_ASK__'); if (f) f(text); else toast(T('Kaby answers in Kybernos: open this app there.')); };
 
 const flat = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -46,7 +47,8 @@ function fit(d, f, v) { // -> [value, wrong?]
   if (f.t === 'Int' || f.t === 'Percent') { const x = parseFloat(String(v).replace('%', '').replace(',', '.')); return isNaN(x) ? ['', v] : [x, '']; }
   if (f.t === 'Check') return [/^(1|yes|true|oui|x)$/i.test(v), '']; v = typeof v === 'object' ? JSON.stringify(v) : String(v); return [v, ''];
 }
-A.imp = () => { I = { files: [], recs: null }; dlg(T('Import') + ' ' + h(D().plural), `<div class="dz" id="dz"><textarea id="impt" aria-label="${T('Text to import')}" placeholder="${T('Paste a table, a list, an email, meeting notes…')}"></textarea><div id="ifs"></div><div class="dzf"><button class="bt soft" data-a="impf">${ic('paperclip')}<span>${T('Attach Files')}</span></button><small>${T('Excel, Word, PDF, CSV, JSON, images…')}</small><span class="sp"></span><button class="bt dark" data-a="impr" id="impr"><span>${T('Read')}</span></button></div></div><div id="impo" aria-live="polite"></div>`, `<button class="bt soft" data-a="close">${T('Cancel')}</button><button class="bt dark" data-a="impgo" id="impgo" disabled>${T('Import')}</button>`, 'lg'); $('#impt').focus(); };
+A.imp = () => typeof importWithKaby === 'function' && importWithKaby() || A.imptable();
+A.imptable = () => { if (typeof kwShut === 'function') kwShut(); I = { files: [], recs: null }; dlg(T('Import') + ' ' + h(D().plural), `<div class="dz" id="dz"><textarea id="impt" aria-label="${T('Text to import')}" placeholder="${T('Paste a table, a list, an email, meeting notes…')}"></textarea><div id="ifs"></div><div class="dzf"><button class="bt soft" data-a="impf">${ic('paperclip')}<span>${T('Attach Files')}</span></button><small>${T('Excel, Word, PDF, CSV, JSON, images…')}</small><span class="sp"></span><button class="bt dark" data-a="impr" id="impr"><span>${T('Read')}</span></button></div></div><div id="impo" aria-live="polite"></div>`, `<button class="bt soft" data-a="close">${T('Cancel')}</button><button class="bt dark" data-a="impgo" id="impgo" disabled>${T('Import')}</button>`, 'lg'); $('#impt').focus(); };
 A.impf = () => $('#ifile').click();
 const addFiles = l => { if (!I) return; I.files.push(...l); $('#ifs').innerHTML = I.files.map((f, i) => `<span class="chip">${ic('paperclip', 12)}${h(f.name || T('Pasted image'))}<button data-a="impx:${i}" aria-label="${T('Remove')} ${h(f.name)}">${ic('x', 12)}</button></span>`).join(''); };
 A.impx = i => { I.files.splice(i, 1); addFiles([]); };
@@ -63,7 +65,7 @@ A.impr = async () => {
     I.note = [note, no.length ? `${T('Not read:')} ${no.join(', ')}.` : ''].filter(Boolean).join(' '); I.recs = recs.map(o => { const r = {}, w = {}; vf(d).forEach(f => { const [v, x] = fit(d, f, o[f.n]); if (v !== '') r[f.n] = v; if (x) w[f.n] = String(x); }); return { r, w, on: true }; }); drawImp();
   } catch { say(T('This content could not be read.'), 1); } finally { b.disabled = false; }
 };
-A.impk = () => { askKaby(`Add these to the table "${D().plural}" of the app "${NAME}". Show me the rows before you write them, and tell me what is missing.\n\n${I.text.slice(0, 20000)}`); A.close(); };
+A.impk = () => { const t = `Add these to the table "${D().plural}" of the app "${NAME}". Show me the rows before you write them, and tell me what is missing.\n\n${I.text.slice(0, 20000)}`; A.close(); askKaby(t); };
 const empt = v => v == null || v === '' || (Array.isArray(v) && !v.length);
 const miss = (d, x) => vf(d).filter(f => f.req && empt(x.r[f.n]));
 const canMake = (dt, x) => vf(DT[dt]).filter(f => f.req && f.n !== DT[dt].title).every(f => f.t === 'Select' || (f.n === 'project' && x.r.project));

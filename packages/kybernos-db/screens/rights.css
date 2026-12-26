@@ -1,5 +1,5 @@
 /* The rights, on the engine's own sheet (screens.css): the cells of the matrix, the bar that says whether the rights are on, and the box of a request. */
-[data-a=brush],.brb,#br{display:none!important}
+[data-a=brush],.brb{display:none!important}
 .rt{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:2px 8px;border-radius:calc(8px*var(--rk));font-size:calc(13px*var(--tk));font-weight:500;line-height:1.15;text-align:left;color:var(--ink2);background:transparent}.rt .ic{flex:none}
 .r3{background:var(--greenb);color:var(--green)}.r2{background:var(--blueb);color:var(--blue)}.r1{background:var(--orangeb);color:var(--orange)}.r0{color:var(--ink3)}.rm{color:var(--ink2);background:var(--grayb)}
 button.rt:hover{box-shadow:0 0 0 1.5px var(--line2)}.rt[data-cut]{outline:1.5px solid currentColor;outline-offset:-1px}

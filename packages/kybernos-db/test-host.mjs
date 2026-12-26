@@ -65,7 +65,7 @@ await ok('the bundle is named, keeps its dbs under the DSH home and ships its tw
   process.env.DSH_HOME = ''
   assert.ok(dshHome().endsWith('.dsh'))
   if (saved === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = saved
-  assert.deepEqual(SEEDED_SKILLS, ['db-builder', 'live-link'])
+  assert.deepEqual(SEEDED_SKILLS, ['app-import', 'db-builder', 'live-link'])
   for (const skill of SEEDED_SKILLS) assert.ok(existsSync(join(SKILLS_DIR, skill, 'SKILL.md')))
 })
 
