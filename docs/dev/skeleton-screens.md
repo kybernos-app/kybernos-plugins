@@ -42,7 +42,7 @@ return k === null ? loadingText : k.wrap('Loading…', 'my-table', rows.map((r, 
 | Agent Teams (cards and rows), the Marketplace's kybernos.app block | kybernos-plugin | yes |
 | Workspaces, and the tabs of a project page (Threads, Documents, Goals, Budget…) | kybernos-plugin | yes |
 | Automations (it had its own skeleton and animation; it uses this one now) | kybernos-plugin | yes, shift 0 px |
-| Settings › Tools, Voice engines | kybernos-plugin | yes |
+| Voice engines | kybernos-plugin | yes |
 | Skills: Yours, Discover, Team | kybernos-skills | yes, shift 0 px |
 | Settings › Workers, Kybernos Suite | kybernos-workers, kybernos-hub | yes, within 3 px |
 | Settings › Web Search | kybernos-websearch | yes, shift 0 px |

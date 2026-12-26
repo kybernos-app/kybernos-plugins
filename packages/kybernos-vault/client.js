@@ -1278,7 +1278,7 @@ window.__ModuleLoader__.load({
                 h('h3', null, kt('1. Laisser l’assistant s’en servir', '1. Let the assistant use it')),
                 h('p', null, use !== null && use.on === true ? kt('Les outils navigateur de l’assistant sont branchés sur ce navigateur.', 'The assistant’s browser tools are plugged into this browser.')
                   : kt('Éteint. Il s’allume tout seul quand l’assistant doit se connecter quelque part (et tu es prévenu avant), ou ici.', 'Off. It switches on by itself when the assistant has to sign in somewhere (you are asked first), or here.')),
-                use !== null && use.installed === false ? h('p', { className: 'kbvlt-hint' }, kt('Les outils navigateur ne sont pas installés : Réglages › Outils.', 'The browser tools are not installed: Settings › Tools.')) : null,
+                use !== null && use.installed === false ? h('p', { className: 'kbvlt-hint' }, kt('Les outils navigateur ne sont pas installés : Kybernos Suite › Browser Use.', 'The browser tools are not installed: Kybernos Suite › Browser Use.')) : null,
                 h('div', { className: 'kbvlt-foot', style: { justifyContent: 'flex-start' } },
                   use !== null && use.on === true
                     ? h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'browser-disconnect', disabled: busy, onClick: () => brAct('disconnect', {}, ['Outils navigateur éteints.', 'Browser tools switched off.']) }, kt('Éteindre', 'Switch off'))

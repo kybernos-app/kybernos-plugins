@@ -97,7 +97,7 @@ try {
   }
   const st0 = await status()
   if (st0.ok !== true) { console.error('○ inconclusive: /kybernos-vault/browser/status answered ' + JSON.stringify(st0)); await live.close(); process.exit(3) }
-  if (st0.browserUse.installed !== true) { console.error('○ inconclusive: Browser Use is not installed in the sandbox profile (Settings › Tools).'); await live.close(); process.exit(3) }
+  if (st0.browserUse.installed !== true) { console.error('○ inconclusive: Browser Use is not installed in the sandbox profile (Kybernos Suite › Browser Use).'); await live.close(); process.exit(3) }
 
   console.log('the Browser pane')
   check('the vault page has a Browser button', await present('[data-kb="vault-page"] [data-act="browser"]'))

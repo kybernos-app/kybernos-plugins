@@ -1,4 +1,4 @@
-// Computer Use in Settings > Tools: one driver, the engine's own (rows `cua-provider-registry`, `cua-macos` and `ui-cua`, shipped by the engine, off and guarded by
+// Computer Use in Kybernos Suite: one driver, the engine's own (rows `cua-provider-registry`, `cua-macos` and `ui-cua`, shipped by the engine, off and guarded by
 // kybernos-guard/cordis.patch.yml). Nothing is installed: the profile's cordis.patch.yml only says on or off. Pure text in, text out (no disk), like tools-patch.mjs.
 //
 // The second driver of before (`computer-use-cua-native`, `computer-use-cua-mcp`, and the registry row `computer-use` they needed) shares the same single slot: switching

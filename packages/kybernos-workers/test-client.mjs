@@ -184,7 +184,7 @@ console.log('── what the page may talk to ──')
   ok('the description is written once; the only lines that draw it are the guarded fallback, in the loading skeleton and in the page', (source.match(/Les workers sont les assistants de code/g) || []).length === 1 && (source.match(/leadFallback\(\)/g) || []).length === 2 && !/h\('p', null, kt\('Les workers sont/.test(source), (source.match(/leadFallback\(\)/g) || []).length)
   ok('the fallback draws nothing when the Suite\'s Help is there, and the description when it is not', /window\.__KB_HELP__ && window\.__KB_HELP__\.Help \? null : h\('p', null, pageLead\(\)\)/.test(fallback))
   ok('the guide button of an older Suite (no help action) is untouched', /!helpHasAction \? h\('button', \{ type: 'button', className: 'kbwk-btn ghost big', 'data-kb': 'wk-guide'/.test(source))
-  ok('…and names Settings › Tools as the other door, in both languages', /Settings › Tools/.test(lead) && /Réglages › Outils/.test(lead) && /mounts abilities in a profile/.test(lead) && /monte des capacités dans un profil/.test(lead), lead.slice(0, 300))
+  ok('…and names Kybernos Suite as the other door, in both languages', /Kybernos Suite is the other door/.test(lead) && /Kybernos Suite est l’autre porte/.test(lead), lead.slice(0, 300))
 }
 
 // The French of the page speaks « tu » (WP-07, A2-25), the row words are objects with a French and an English word, and

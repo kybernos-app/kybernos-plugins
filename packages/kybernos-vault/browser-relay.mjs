@@ -7,6 +7,9 @@
 //   · refuses to talk on a session that is not its own, and on an execution context of Hands (the isolated world the private fill writes in is hidden from it: its creation is not told);
 //   · scrubs events: no POST body, no cookie, no authorization header in what the network domain reports (a login's POST body goes through the page the model also watches);
 //   · can be HELD (`hold()`): while Hands runs a private step the model's requests wait (the ones already sent are waited for, up to `holdWaitMs`), and are sent after `release()`;
+//   · never tells it of the pages the PERSON opened in the right pane (`hide()`, `createHidden()`): they are left out of every announcement and every list, and a call that names one
+//     is answered as if it did not exist, the pages such a page opens included;
+//   · waits a moment (`yieldTo()`) while the person clicks or types in a page of its own, so the two never act at once;
 //   · rewrites `Page.reload` into a navigation to the same address (a reload after a POST would send the form again: probe S9).
 // Everything else is forwarded as it is, so Playwright works unchanged.
 import http from 'node:http'
@@ -88,6 +91,10 @@ export function createRelay ({ holdWaitMs = 2000, log = () => {}, deny = DENY } 
   let autoAttachOwner = null
   let held = false
   let heldTimer = null
+  let yielding = null // the timer of the person's turn (yieldTo)
+  const hiddenTargets = new Set() // the pages of the person: the model is never told of them
+  let creating = 0 // hidden pages being created: until their ids are known, the browser-level announcements wait in `backlog`
+  let backlog = []
   let queue = []
   const state = { clients: 0, denied: [], forwarded: 0, scrubbed: 0, rewritten: 0 }
   let server = null
@@ -121,9 +128,10 @@ export function createRelay ({ holdWaitMs = 2000, log = () => {}, deny = DENY } 
     if ((msg.method === 'Target.attachToTarget' || msg.method === 'Target.setAutoAttach') && p.flatten !== true) msg.params = { ...p, flatten: true } // only flat sessions are routed
     if (URL_METHODS.has(msg.method) && !urlAllowed(p.url)) { state.denied.push(msg.method); return reject(conn, msg, -32602, BLOCKED + ': this address is not a web page') }
     if (msg.method === 'Page.createIsolatedWorld' && String(p.worldName ?? '').startsWith(HANDS_WORLD_PREFIX)) return reject(conn, msg, -32602, BLOCKED)
+    if (p.targetId !== undefined && hiddenTargets.has(p.targetId)) return reject(conn, msg, -32602, 'No target with given id found')
     const ctx = p.contextId ?? p.executionContextId
     if (ctx !== undefined && hidden.has((msg.sessionId ?? '') + ':' + ctx)) return reject(conn, msg, -32000, 'Cannot find context with specified id')
-    if (held) {
+    if (held || yielding !== null) {
       if (queue.length >= MAX_QUEUE) return reject(conn, msg, -32000, 'The browser is busy with a private step.')
       queue.push({ conn, msg })
       return
@@ -151,27 +159,58 @@ export function createRelay ({ holdWaitMs = 2000, log = () => {}, deny = DENY } 
 
   // an internal call (the relay's own), answered through the same table
   const waiting = new Map()
-  function callInternal (method, params, sessionId) {
+  /** `before(result)`: run at the very moment the answer comes, before anything Chrome said after it is read. */
+  function callInternal (method, params, sessionId, before) {
     return new Promise((resolve, reject2) => {
       const id = 'internal-' + nextId
-      waiting.set(id, { resolve, reject: reject2 })
+      waiting.set(id, { resolve, reject: reject2, before })
       forward('internal', { id, method, params, ...(sessionId ? { sessionId } : {}) })
       setTimeout(() => { if (waiting.delete(id)) reject2(new Error('The browser did not answer.')) }, 15_000).unref()
     })
   }
 
+  /** Is this target one of the person's: hidden by name, or opened by a hidden page? */
+  function isHidden (info) {
+    if (!isObj(info)) return false
+    if (hiddenTargets.has(info.targetId)) return true
+    if (info.openerId === undefined || !hiddenTargets.has(info.openerId)) return false
+    hiddenTargets.add(info.targetId)
+    return true
+  }
+  /** The model's auto-attach met a page of the person: let the page run, and leave it. */
+  function leave (m) {
+    const sessionId = m.params.sessionId
+    if (m.params.waitingForDebugger === true) toChrome({ id: nextId++, sessionId, method: 'Runtime.runIfWaitingForDebugger', params: {} })
+    toChrome({ id: nextId++, method: 'Target.detachFromTarget', params: { sessionId } })
+  }
+  function settleBacklog () {
+    if (creating > 0) return
+    const list = backlog
+    backlog = []
+    for (const m of list) fromChrome(m)
+  }
+  function flush () {
+    if (held || yielding !== null) return
+    const q = queue
+    queue = []
+    for (const { conn, msg } of q) send(conn, msg)
+  }
+
   // ── what comes from Chrome ────────────────────────────────────────────────────────────────────────────────────────────────────────────
   function fromChrome (text) {
-    let m
-    try { m = JSON.parse(text) } catch (e) { return }
+    let m = text
+    if (typeof text === 'string') { try { m = JSON.parse(text) } catch (e) { return } }
     if (m.id !== undefined) {
       const call = calls.get(m.id)
       if (call === undefined) return
       calls.delete(m.id)
       if (call.who === 'internal') {
         const w = waiting.get(call.id)
-        if (w !== undefined) { waiting.delete(call.id); if (m.error) w.reject(new Error(m.error.message)); else w.resolve(m.result) }
+        if (w !== undefined) { waiting.delete(call.id); w.before?.(m.result); if (m.error) w.reject(new Error(m.error.message)); else w.resolve(m.result) }
         return
+      }
+      if (call.who !== 'hands') {
+        if (call.method === 'Target.getTargets' && Array.isArray(m.result?.targetInfos)) m.result.targetInfos = m.result.targetInfos.filter((t) => !isHidden(t))
       }
       if (call.method === 'Target.attachToTarget' && m.result?.sessionId) {
         owner.set(m.result.sessionId, call.who)
@@ -179,11 +218,22 @@ export function createRelay ({ holdWaitMs = 2000, log = () => {}, deny = DENY } 
         parked.delete(m.result.sessionId)
         if (early !== undefined) deliverEvent(call.who, early.event)
         // an announcement of the same target that was not this call's (a page the model's auto-attach met at the same moment) goes to the model
-        for (const [sid, e] of [...parked]) if (e.targetId === call.targetId) { parked.delete(sid); if (autoAttachOwner !== null && autoAttachOwner === model) { owner.set(sid, model); deliverEvent(model, e.event) } }
+        for (const [sid, e] of [...parked]) if (e.targetId === call.targetId) { parked.delete(sid); if (hiddenTargets.has(e.targetId)) leave(e.event); else if (autoAttachOwner !== null && autoAttachOwner === model) { owner.set(sid, model); deliverEvent(model, e.event) } }
       }
       if (call.who !== 'hands' && call.who !== model) return
       deliver(call.who, { ...m, id: call.id })
       return
+    }
+    if (m.sessionId === undefined && typeof m.method === 'string' && m.method.startsWith('Target.')) {
+      if (creating > 0) { backlog.push(m); return }
+      const about = m.params?.targetInfo ?? { targetId: m.params?.targetId }
+      if (m.method === 'Target.attachedToTarget' && isHidden(about) && ![...calls.values()].some((c) => c.method === 'Target.attachToTarget' && c.targetId === about.targetId) && !owner.has(m.params.sessionId)) {
+        return leave(m)
+      }
+      if (/^Target\.target(Created|InfoChanged|Destroyed|Crashed)$/.test(m.method) && isHidden(about)) {
+        if (m.method === 'Target.targetDestroyed') hiddenTargets.delete(about.targetId)
+        return
+      }
     }
     if (m.method === 'Target.attachedToTarget') {
       const sid = m.params?.sessionId
@@ -264,7 +314,7 @@ export function createRelay ({ holdWaitMs = 2000, log = () => {}, deny = DENY } 
     /** Chrome's pipe (a new one at each start of the browser). Returns the transport Hands' protocol client uses. */
     connectPipe (transport) {
       dropModel()
-      owner.clear(); calls.clear(); parked.clear(); hidden.clear(); autoAttachOwner = null
+      owner.clear(); calls.clear(); parked.clear(); hidden.clear(); hiddenTargets.clear(); creating = 0; backlog = []; autoAttachOwner = null
       pipe = transport
       transport.onmessage = fromChrome
       handsT = { onmessage: null, send: (text) => { let msg; try { msg = JSON.parse(text) } catch (e) { return } forward('hands', msg) }, close: () => {} }
@@ -302,16 +352,32 @@ export function createRelay ({ holdWaitMs = 2000, log = () => {}, deny = DENY } 
     release () {
       clearTimeout(heldTimer)
       held = false
-      const q = queue
-      queue = []
-      for (const { conn, msg } of q) send(conn, msg)
+      flush()
     },
     get held () { return held },
+    /** The person acts in a page of the model: its calls wait until `ms` after the last act. Never ends a private step's hold, and is not one. */
+    yieldTo (ms = 3000) {
+      clearTimeout(yielding)
+      yielding = setTimeout(() => { yielding = null; flush() }, ms)
+      yielding.unref?.()
+    },
+    /** This page is the person's: the model is no longer told of it. */
+    hide (targetId) { hiddenTargets.add(targetId) },
+    isHidden,
+    /** Open a page of the person: the model never hears of it, not even while it is being created. Resolves to its target id. */
+    async createHidden (params) {
+      creating += 1
+      let known = false
+      const settle = (r) => { if (known) return; known = true; if (r?.targetId !== undefined) hiddenTargets.add(r.targetId); creating = Math.max(0, creating - 1); settleBacklog() }
+      try { return (await callInternal('Target.createTarget', params, undefined, settle)).targetId } finally { settle() }
+    },
     state,
     connected: () => model !== null,
     close () {
       dropModel()
       clearTimeout(heldTimer)
+      clearTimeout(yielding)
+      yielding = null
       if (server !== null) { server.close(); server.closeAllConnections?.(); server = null }
     }
   }

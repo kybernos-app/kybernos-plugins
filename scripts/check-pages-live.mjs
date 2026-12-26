@@ -321,7 +321,6 @@ try {
   const others = [
     { name: 'Settings › Workers', pattern: '*kybernos-workers/state*', nav: 'Workers', row: '.kbwk-row' },
     { name: 'Settings › Kybernos Suite', pattern: '*kybernos-hub/suite*', nav: 'Kybernos Suite', row: '.kbsu-card' },
-    { name: 'Settings › Tools', pattern: '*kybernos/tools/state*', nav: 'Tools', row: '.kbt2-card' },
     { name: 'Settings › Voice', pattern: '*kybernos/tts*', nav: 'Voice', row: '.kbt-row' },
     { name: 'Settings › Web Search', pattern: '*kybernos-websearch/state*', nav: 'Web Search', row: '.kwse-row' },
     { name: 'Settings › Memory & Lessons › Manage', pattern: '*kybernos-cloud/memory*', nav: 'Memory & Lessons', then: 'button[data-act=manage]', row: '.kbmem-r', skipCompare: true },

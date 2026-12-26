@@ -265,7 +265,7 @@ try {
   await goTo('Workers')
   await sleep(1500)
   const wt = await cardText('kybernos-workers')
-  check('Workers names Tools as the other door', /Settings › Tools is the other door/.test(wt), wt.slice(0, 200))
+  check('Workers names Kybernos Suite as the other door', /Kybernos Suite is the other door/.test(wt), wt.slice(0, 200))
   await goTo('Commands')
   await sleep(1500)
   check('Commands: an animated help opens at the first visit, with the page’s words', (await poll(() => hasIntro('kybernos-slash'), 8000)) === true && /Save a prompt/.test(await introText('kybernos-slash')) && /Call it with \//.test(await introText('kybernos-slash')) && /run it on a reply/i.test(await introText('kybernos-slash')))

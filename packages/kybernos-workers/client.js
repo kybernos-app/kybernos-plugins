@@ -124,7 +124,7 @@ window.__ModuleLoader__.load({
     /** Pure. The current policy of a row (what is in the profile), to initialise the switches. */
     const currentPolicy = (w) => ({ expose: w.ligne != null ? w.ligne.expose === true : false, background: w.ligne != null ? w.ligne.arrierePlan === true : false })
 
-    /** Pure. What the Tools route knows about a worker whose connection Settings › Tools writes (activation 'outils': Claude Code, Codex, ZCode):
+    /** Pure. What the Tools route knows about a worker whose connection the core's Tools route writes (activation 'outils': Claude Code, Codex, ZCode):
      *  is it in the file, switched off, can this page switch it (not when its "disabled" line is an expression), is there a backup of the mount to
      *  restore. null for any other worker, or when the route did not answer: the connection controls are then simply not drawn. */
     const BACKUP_PREFIX = 'cordis.patch.yml.bak-outils-'
@@ -470,7 +470,7 @@ window.__ModuleLoader__.load({
     const buildPanel = (React, creds) => {
       const h = React.createElement
       // The page's description lives in the « ? » card (the Suite's Help takes it as `lead`); only without the Suite is it drawn under the title.
-      const pageLead = () => kt('Les workers sont les assistants de code installés sur ton ordinateur. Ton agent principal peut leur confier des tâches pendant que tu fais autre chose. Réglages › Outils est l’autre porte : elle monte des capacités dans un profil (Browser Use, Computer Use…) ; ici tu installes chaque worker, tu coupes ou remets sa connexion, tu le vérifies et autorises ton agent à l’appeler.', 'Workers are the coding assistants installed on your computer. Your main agent can hand them tasks while you do something else. Settings › Tools is the other door: it mounts abilities in a profile (Browser Use, Computer Use…); here you install each worker, switch its connection off or on, check it and allow your agent to call it.')
+      const pageLead = () => kt('Les workers sont les assistants de code installés sur ton ordinateur. Ton agent principal peut leur confier des tâches pendant que tu fais autre chose. Kybernos Suite est l’autre porte : elle allume les capacités de Kaby (Browser Use, Computer Use…) ; ici tu installes chaque worker, tu coupes ou remets sa connexion, tu le vérifies et autorises ton agent à l’appeler.', 'Workers are the coding assistants installed on your computer. Your main agent can hand them tasks while you do something else. Kybernos Suite is the other door: it switches on what Kaby can do (Browser Use, Computer Use…); here you install each worker, switch its connection off or on, check it and allow your agent to call it.')
       const leadFallback = () => { try { return typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? null : h('p', null, pageLead()) } catch (e) { return h('p', null, pageLead()) } }
       /** The page's head: its title and its « ? » through the Suite's Title (one style for every page title, the button right after the text); the bare title where the Suite is not there. */
       const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
@@ -726,7 +726,7 @@ window.__ModuleLoader__.load({
           show(w.id)
           await reload()
         }
-        // The connection of Claude Code, Codex and ZCode, written by Settings › Tools' route: switched off or on (`disabled: true`, nothing is
+        // The connection of Claude Code, Codex and ZCode, written by the core's Tools route: switched off or on (`disabled: true`, nothing is
         // uninstalled, no restart), removed (the dated backup of the mount is put back), or previewed (what turning it on would write).
         const link = async (w, action) => {
           occupy(w.id, 'link'); say(w.id, 'ok', '')
@@ -1331,7 +1331,7 @@ window.__ModuleLoader__.load({
           const items = []
           const running = job != null && job.phase === 'running'
           const ask = asks[w.id]
-          // Claude Code, Codex and ZCode are mounted by Settings › Tools' route: their step also carries what that screen offered before the
+          // Claude Code, Codex and ZCode are mounted by the core's Tools route: their step also carries what that screen offered before the
           // mount: the command that adds a missing package, and the dry run that shows what turning on would write.
           const outils = w.activation === 'outils' && w.connexion !== true && w.desactivee !== true
           const pkgHint = outils && w.genre === 'connexion' && w.installe !== true && typeof w.paquet === 'string'

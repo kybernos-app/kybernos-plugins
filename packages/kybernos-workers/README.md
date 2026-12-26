@@ -67,8 +67,8 @@ adapter to maintain and no API  the person signs in once with `agy` and a Google
 sign-in). Its "installed" check is `agy --version`, its "signed in" check is `agy models` (local, spends nothing).
 
 Claude Code, Codex and ZCode are mounted through the main plugin's host route `/kybernos/tools/apply` (same patch, same backup); the four home-made
-connections are turned on here, through `/kybernos-workers/activate`, because that route does not know them. Settings › Tools no longer draws the three
-(it keeps Browser Use, Computer Use and the others and points here), so their row carries everything that was on their cards, in its detail:
+connections are turned on here, through `/kybernos-workers/activate`, because that route does not know them. Browser Use and
+Computer Use are switched in Kybernos Suite. Their row carries everything that was on their cards, in its detail:
 - **Dry run** next to *Turn on* while the connection is not in the file: `tools/apply` with `install` and `dry`, the exact block that would be written, nothing written; its box offers *Turn on* and *Close*.
 - **Connection in the profile** (between the checklist and *Permissions*), once the connection is in the file: a switch (`disable` / `enable`: `disabled: true` in its row or in a patch entry aimed at its id, nothing uninstalled, no restart, greyed with the reason when the line is a `!!js` expression) and *Remove (restore the backup)* (`revert`), which asks first because the whole file goes back and what was written since is lost too, and is greyed when no add-time `bak-outils-<tool>-*` backup exists (the backup of a switch is never offered).
 - ZCode has no *Allowed* switch (`non-supporte`: it is an MCP server, its tools are exposed while the connection is on): the block says so in one line.

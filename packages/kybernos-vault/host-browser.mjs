@@ -8,6 +8,7 @@
 //   disconnect()   switch Browser Use off again (the browser stays: the sessions in it are the owner's). Browser Use costs the model tokens in every turn, so it is on only when a task needs it.
 //   forget()       switch Browser Use off, stop the browser and delete its profile folder (every signed-in session is gone).
 //   status()       what the Settings page shows: the browser's state (Hands) and what the profile says about Browser Use. Starts nothing, never holds an address or a token.
+//   view(name, params)   the live view of the right pane (hands-ops-view.mjs): list, open, frame, act, close.
 //   ownerOpen / ownerSave / ownerDone / hide   the owner's own window (Hands does the work; the typed values never leave it).
 //
 // `hands()` resolves to the Hands client (owner profile); `wiring` is browser-use-wiring.mjs (a test passes a fake: nothing here touches a profile by itself).
@@ -132,7 +133,10 @@ export function createBrowserHost ({ hands, wiring = realWiring, log = () => {} 
     return { ok: true, forgotten: true, browserUse: off.ok === true ? 'off' : 'unknown' }
   }
 
+  const VIEW = { list: ['viewList', 15_000], open: ['viewOpen', 60_000], frame: ['viewFrame', 30_000], act: ['viewAct', 30_000], close: ['viewClose', 15_000] }
+
   return {
+    view: (name, params) => call(VIEW[name][0], params, { timeoutMs: VIEW[name][1] }),
     status, connect, resumeAttached, disconnect, forget,
     ownerOpen: (params) => call('browserOwnerOpen', params, { timeoutMs: 60_000 }),
     ownerSave: (params) => call('browserOwnerSave', params, { timeoutMs: 30_000 }),

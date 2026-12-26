@@ -151,43 +151,6 @@
         "page": true
       }
     },
-    "tools": {
-      "title": {
-        "fr": "Outils",
-        "en": "Tools"
-      },
-      "what": {
-        "fr": "Les outils ajoutent des capacités à un profil Kybernos : des fonctions expérimentales et des liens vers des outils extérieurs, écrits dans le fichier de config du profil.",
-        "en": "Tools add abilities to a Kybernos profile: experimental features and links to outside tools, written to the profile’s config file."
-      },
-      "steps": [
-        {
-          "fr": "Lis l’état du profil : ce qui est monté, et ce qui est connu mais pas encore installé.",
-          "en": "Read the profile’s state: what is mounted, and what is known but not installed yet."
-        },
-        {
-          "fr": "Fais d’abord un essai à blanc : il montre ce qui serait écrit, sans rien écrire.",
-          "en": "Do a dry run first: it shows what would be written, without writing anything."
-        },
-        {
-          "fr": "Installe et configure : une sauvegarde datée est faite avant, et Retirer la restaure.",
-          "en": "Install and configure: a dated backup is made first, and Remove restores it."
-        },
-        {
-          "fr": "Kybernos applique le changement tout seul, quelques secondes après l’écriture : pas de redémarrage.",
-          "en": "Kybernos applies the change by itself a few seconds after it is written: no restart."
-        }
-      ],
-      "where": {
-        "fr": "Réglages › Outils",
-        "en": "Settings › Tools",
-        "page": true
-      },
-      "good": {
-        "fr": "Les assistants de code (Codex, Claude Code, ZCode) se gèrent uniquement dans Workers.",
-        "en": "The coding assistants (Codex, Claude Code, ZCode) are managed only in Workers."
-      }
-    },
     "automation-settings": {
       "title": {
         "fr": "Réglages des automatisations",

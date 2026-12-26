@@ -58,7 +58,6 @@ const PLACES = {
   'kaby mcp': [],
   vault: ['coffre'],
   'kybernos suite': [],
-  tools: ['outils', 'herramientas'],
   workers: [],
   connectors: ['connecteurs'],
   'audio & video calls': ['appels audio et vidéo'],

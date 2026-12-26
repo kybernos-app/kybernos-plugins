@@ -472,7 +472,7 @@ const PAGE_ROOTS = [
   ['kybernos-modeles-locaux/client.js', '.kml-root'],
   ['kybernos-cloud/client.js', ':is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-poptitle,.kbl-page,.kbro-root,.kbro-menu,.kbpay)'],
   ['kybernos-models/client.js', '.kbm-root.kbmp'],
-  ['kybernos-plugin/client.js', ':is(.kbt2-sec,.kba-onboard,.kbv-pop,.kb4-pick)'],
+  ['kybernos-plugin/client.js', ':is(.kba-onboard,.kbv-pop,.kb4-pick)'],
   ['kybernos-skills/client.js', '.kbs-root'],
   ['kybernos-composio/client.js', '.kb7-root'],
 ]

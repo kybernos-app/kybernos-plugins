@@ -1,4 +1,4 @@
-// The Tools tab's reading and editing of a profile's cordis.patch.yml, as pure functions (no disk, no clock): which rows of the file
+// The Tools route's reading and editing of a profile's cordis.patch.yml, as pure functions (no disk, no clock): which rows of the file
 // mount a tool, whether it is switched off, and the text of the file once it is switched off or on again.
 //
 // "Off" is the loader's own entry option, `disabled: true`: the entry is stopped and not started, and nothing is removed (the package

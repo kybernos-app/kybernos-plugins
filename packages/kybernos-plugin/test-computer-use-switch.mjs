@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The switch of Computer Use in Settings > Tools, on the shapes of a real profile: the second driver inserted, rows switched off further down, ui-cua with its config.
+// The switch of Computer Use in Kybernos Suite, on the shapes of a real profile: the second driver inserted, rows switched off further down, ui-cua with its config.
 //   node packages/kybernos-plugin/test-computer-use-switch.mjs
 import assert from 'node:assert/strict'
 import { computerUseState, setComputerUse } from './computer-use-switch.mjs'

@@ -108,7 +108,7 @@ console.log('on disk: a dated backup, an atomic write, the same mode')
   ok('and again changes nothing', unwireBrowserUse({ home, argv: ['node', 'x.js'], env: {} }).changed === false)
   rmSync(pkg, { recursive: true })
   const ni = wireBrowserUse({ endpoint: URL2, home, argv: ['node', 'x.js'], env: {} })
-  ok('a profile without the package: not_installed, in words, nothing written', ni.ok === false && ni.error === 'not_installed' && /Install it from Settings/.test(ni.message) && readWiring(readFileSync(file, 'utf8')).endpoint === URL1)
+  ok('a profile without the package: not_installed, in words, nothing written', ni.ok === false && ni.error === 'not_installed' && /Install it from Kybernos Suite/.test(ni.message) && readWiring(readFileSync(file, 'utf8')).endpoint === URL1)
   const np = wireBrowserUse({ endpoint: URL2, home: join(home, 'nowhere'), argv: ['node'], env: {} })
   ok('no profile at all: no_profile', np.ok === false && np.error === 'no_profile')
   rmSync(home, { recursive: true, force: true })
@@ -164,7 +164,7 @@ console.log('which profile')
   ok('a name that is not a profile folder is not taken (no path tricks)', pick({ argv: ['node', 'dsh', '--profile', '../x'], env: {} }) === 'web' && currentProfile({ home: '/h', list: () => [], argv: ['node'], env: {} }) === null)
 }
 
-console.log('the shared reader is the Tools tab\'s own')
+console.log('the shared reader is the Tools route\'s own')
 {
   const mine = join(import.meta.dirname, 'profile-patch.mjs')
   const theirs = join(import.meta.dirname, '..', 'kybernos-plugin', 'tools-patch.mjs')

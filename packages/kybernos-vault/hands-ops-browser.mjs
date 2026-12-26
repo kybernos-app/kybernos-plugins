@@ -97,7 +97,7 @@ export function makeBrowserOps (ctx) {
     }
   }
 
-  ctx.browserInternals = { cdp: () => sup?.cdp ?? null, relay: () => relay, ensure } // what the payment operations (hands-ops-pay.mjs) need of this browser
+  ctx.browserInternals = { cdp: () => sup?.cdp ?? null, relay: () => relay, ensure, headed: () => sup?.status().headed === true } // what the payment operations (hands-ops-pay.mjs) and the live view (hands-ops-view.mjs) need of this browser
 
   const need = (v, what) => { if (typeof v !== 'string' || v === '') throw fail('bad_params', what + ' is needed.') }
 
@@ -159,7 +159,7 @@ export function makeBrowserOps (ctx) {
         const cdp = sup.cdp
         if (cdp === null) throw notEntered('The browser is not running.', 'browser_unavailable')
         let picked
-        try { picked = await pickPage(cdp, { origins, url: params.url }) } catch (e) { throw notEntered('The browser could not be asked for its pages.', 'browser_unavailable') }
+        try { picked = await pickPage(cdp, { origins, url: params.url, skip: (t) => relay.isHidden(t) }) } catch (e) { throw notEntered('The browser could not be asked for its pages.', 'browser_unavailable') }
         if (picked.reason !== undefined) throw notEntered(MESSAGES.no_page, 'no_page')
         let pg
         let result

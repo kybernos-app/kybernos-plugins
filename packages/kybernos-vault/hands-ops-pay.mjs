@@ -100,7 +100,7 @@ export function makePayOps (ctx) {
   /** The page the request is about: the one `url` names, else the only open page with a card form. */
   async function chooseCheckout (cdp, url) {
     const { targetInfos } = await cdp.send('Target.getTargets')
-    let pages = targetInfos.filter((t) => t.type === 'page' && t.url !== 'about:blank' && t.url !== '')
+    let pages = targetInfos.filter((t) => t.type === 'page' && t.url !== 'about:blank' && t.url !== '' && internals()?.relay?.()?.isHidden?.(t) !== true)
     if (typeof url === 'string' && url !== '') {
       const exact = pages.filter((t) => t.url.split('#')[0] === url.split('#')[0])
       if (exact.length > 0) pages = [exact[exact.length - 1]]
