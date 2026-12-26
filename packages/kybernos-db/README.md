@@ -243,6 +243,19 @@ one day add up. Approved, it is made with the agent's signature and the person's
 together or not at all. The person sets the rules on that page; no tool reaches them. Without a thread (the Kybernos account's bundle is off), such a change is refused, with what to tell the person.
 A person at the page, a feed and a shop's orders are not held. Not covered: an app published on the web.
 
+## Business rules (`core/business-rules.mjs`, `modules/rule*`, `screens/rules.js`, since 2026-12-26)
+
+A person writes a rule as a sentence on the « Rules » page of an app (Products, CRM): the reader (a small grammar, French and English, no model) shows what it understood and which records it concerns today, then the person switches it on. A word it did not read is said, and the rule stays a draft.
+
+- Four effects. `block`: the write is refused, whoever makes it (person, agent, import), inside the write itself (`store/db.mjs`, and `commitCrm` for deals). `ask`: an agent's write waits in « To approve » (`held.mjs`). `act`: after the write, once per record, a call, a message or a task is prepared; nothing leaves Kybernos by itself, and a synchronisation or a call that changes more than 50 records (a file imported) sets off no action. `guide`: words agents read in their context; nothing enforces them.
+- A rule plays when a change MAKES its conditions true, never on what was already there. `> 2000` is strict.
+- Changing a rule that is on keeps the old version working until « Activate the change ».
+- The four settings of « To approve » (price, stock, put on sale, taken off) are now the four starting rules of Products (`FOUR`, `modules/rules.mjs`). They are read from the old settings once.
+- Only an administrator writes rules. An agent can only leave a draft (`rule_draft`).
+- `ask` does not exist for deals: no agent changes a deal today.
+
+For another app: its subject in `SUBJECTS` and `APP_SUBJECTS` (`core/business-rules.mjs`), its flat rows in `viewsOf` and `SUBJECT_TABLES` (`modules/rule-check.mjs`), `rules: ['<its object>']` in `SCREEN_APPS` (`screens/model.js`), three examples in `REX` (`screens/rules.js`). Starting rules are not general yet: `FOUR` only serves Products. Checks: `test-business-rules.mjs`.
+
 ## Who may do what (`core/roles.mjs`, `access/`, since 2026-12-26)
 
 Roles, role profiles and who holds them, for people and for AI agents. **Off until the owner turns them on**: without `<dsh home>/kybernos/kybernos-db/rights.json` everything works as before. The routes

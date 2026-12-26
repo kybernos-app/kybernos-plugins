@@ -8,8 +8,8 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
 const crm = read('./apps/crm/index.html')
 const client = read('./client.js')
 
-test('the menu is Dashboard, Contacts, Companies, Deals, Activities, Inbox', () => {
-  assert.deepEqual([...crm.matchAll(/class="nav-btn[^"]*"[^>]*data-page="([^"]+)"/g)].map((m) => m[1]), ['dashboard', 'contacts', 'companies', 'deals', 'activities', 'inbox'])
+test('the menu is Dashboard, Contacts, Companies, Deals, Activities, Inbox, and the Rules every app has', () => {
+  assert.deepEqual([...crm.matchAll(/class="nav-btn[^"]*"[^>]*data-page="([^"]+)"/g)].map((m) => m[1]), ['dashboard', 'contacts', 'companies', 'deals', 'activities', 'inbox', 'rules'])
   assert.doesNotMatch(crm, /biz-nav|biz:/)
 })
 

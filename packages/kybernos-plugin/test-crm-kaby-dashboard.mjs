@@ -15,7 +15,7 @@ const presets = read('../kybernos-dashboards/presets.mjs')
 const block = (src, from, len) => { const i = src.indexOf(from); assert.ok(i >= 0, 'missing: ' + from); return src.slice(i, i + len) }
 
 test('the CRM asks for the kaby-activity preset over the rectangle it keeps, and hides it when the slot goes', () => {
-  const sync = block(crm, 'function syncKabyDash()', 1200)
+  const sync = block(crm, 'function syncKabyDash()', 2000)
   assert.match(sync, /bridgeCall\('dash:show', \{ preset: 'kaby-activity', rect: \{ x: r\.left, y: r\.top, w: r\.width, h: r\.height \} \}\)/)
   assert.match(sync, /bridgeCall\('dash:hide'/)
   assert.match(sync, /modal\.classList\.contains\('open'\)/, 'a CRM dialog is never under the dashboard')
@@ -26,7 +26,7 @@ test('the CRM asks for the kaby-activity preset over the rectangle it keeps, and
 test('the CRM keeps its own tiles one tab away, and falls back to them when Kybernos cannot draw the dashboard', () => {
   assert.match(crm, /data-dtab="\$\{id\}"/)
   assert.match(crm, /tab\('crm', 'CRM'\)\}\$\{tab\('kaby', 'Kaby activity'\)\}/)
-  assert.match(block(crm, 'function syncKabyDash()', 1200), /\.catch\(\(\) => \{ kabyDashShown = false; kabyDashOk = false;/)
+  assert.match(block(crm, 'function syncKabyDash()', 2000), /\.catch\(\(\) => \{ kabyDashShown = false; kabyDashOk = false;/)
   assert.match(block(crm, 'function renderDashboard()', 400), /ui\.dashTab === 'kaby' && kabyDashOk !== false/)
 })
 

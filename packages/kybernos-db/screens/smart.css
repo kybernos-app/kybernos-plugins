@@ -438,6 +438,7 @@ img.pho{object-fit:cover}
 .rr textarea.ract{flex:1 1 220px;height:auto;min-height:36px;field-sizing:content;resize:none;line-height:1.4;padding-block:8px}
 .cr{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
 .cr+.cr{flex-basis:100%}
+.cr>span:last-of-type:not(.qf){display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .cr .ib{width:28px;height:28px;color:var(--ink3)}
 .try1{display:grid;gap:4px}
 .try1 h4{margin:0;font-weight:500;font-size:15px;color:var(--ink2)}
@@ -456,11 +457,12 @@ img.pho{object-fit:cover}
 .rtd{margin:14px 20px 0;padding:4px 16px;border-radius:16px;background:var(--side)}
 .rtd h3{margin:10px 0 2px;font-size:15px;font-weight:600;color:var(--ink)}
 .rtd .lk2{padding:8px 0 10px}
-.rgo>.rg1{padding:0}
-.rg1>:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;padding:6px 0}
-.rg1>:first-child>span:not(.bd){flex:1;min-width:0;display:grid;color:var(--ink);font-weight:500;line-height:1.3}
-button:is(.rg1>:first-child):hover>span:first-of-type{text-decoration:underline}
+.rgo>.rgln{padding:0;display:flex}
+.rgo>.rgln>:first-child{flex:1 1 auto;width:100%;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;padding:6px 0}
+.rgln>:first-child>span:not(.bd){flex:1;min-width:0;display:grid;color:var(--ink);font-weight:500;line-height:1.3}
+button:is(.rgln>:first-child):hover>span:first-of-type{text-decoration:underline}
 .rdn{flex:none}
 .solo{grid-template-columns:minmax(0,1fr)!important}
 .solo #side{display:none}
 @media(max-width:760px){.rph{font-size:18px}.rr select,.rr .in{font-size:16px}.rr>div{grid-template-columns:68px minmax(0,1fr)}.gl:has(.rt){grid-template-columns:minmax(0,1fr);padding:12px 10px 20px}.rtd{margin:12px 10px 0}.rfs{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto}.rfs button{flex:none}}
+.kcd .rr .in[type=number]{width:78px}
