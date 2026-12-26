@@ -24,6 +24,7 @@ ok('the event that starts a lesson has one name', apps.includes("CustomEvent('kb
 ok('a kept action redraws the Apps page', lesson.includes("CustomEvent('kb-learned-changed')") && apps.includes("addEventListener('kb-learned-changed'"))
 ok('terms that forbid it never block: a sentence, a box, then it goes on', apps.includes("right: risk ? 'risk' : 'own'") && /disabled: !ok, 'data-kb': 'learn-go'/.test(apps))
 ok('without the vault nothing is offered', apps.includes("learned === null ? null : h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-learn'"))
+ok('a file shown to Kaby is not refused in words', lesson.includes('seat.current.learning = recording') && read('sources/kybernos-plugin-client/25d-live-browser.js').includes("r.notice === 'download' && seat.learning !== true"))
 ok('the lesson comes back in front of a tab that opens by itself, never after a gesture of the person', (lesson.match(/pane\.openContent\(KB_LS_KIND/g) ?? []).length === 2 && /if \(!touched && seat !== null && seat\.offsetParent === null\)/.test(lesson))
 console.log(failed === 0 ? 'App lesson: all green.' : failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)

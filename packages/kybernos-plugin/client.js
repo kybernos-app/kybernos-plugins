@@ -40260,7 +40260,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
             setHeld(r.held === true)
             setDialog(r.dialog || null)
             on(r)
-            if (r.notice === 'download') kbChatToast(kbe('To download a file, open this page in your own browser', 'Pour télécharger un fichier, ouvre cette page dans ton navigateur'), 'warn', 5000)
+            if (r.notice === 'download' && seat.learning !== true) kbChatToast(kbe('To download a file, open this page in your own browser', 'Pour télécharger un fichier, ouvre cette page dans ton navigateur'), 'warn', 5000)
             if (typeof r.data === 'string' && img.current !== null) {
               picture.current = { width: r.width, height: r.height }
               img.current.src = 'data:image/jpeg;base64,' + r.data
@@ -40619,6 +40619,7 @@ form[data-kb-live]>*:not(.kbrgt-seat){display:none!important}
       }, [])
       const recording = state !== null && state.recording === true
       const stage = state !== null ? state.stage : ''
+      seat.current.learning = recording // a file asked for while it is shown is what Kaby learns: no notice about another browser
       React.useEffect(() => { // what is noted, while it is
         if (!recording) return undefined
         const t = setInterval(() => { if (!document.hidden) kbLsCall('state').then(take) }, 600)

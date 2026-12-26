@@ -136,6 +136,7 @@
       }, [])
       const recording = state !== null && state.recording === true
       const stage = state !== null ? state.stage : ''
+      seat.current.learning = recording // a file asked for while it is shown is what Kaby learns: no notice about another browser
       React.useEffect(() => { // what is noted, while it is
         if (!recording) return undefined
         const t = setInterval(() => { if (!document.hidden) kbLsCall('state').then(take) }, 600)
