@@ -14844,7 +14844,7 @@ export function apply(ctx) {
     // Context emergency (14/12/2026): a compaction summary that dies on 413 payload_too_large is shrunk
     // durably and retried through the engine's compaction/summary-error seam — no engine patch.
     try {
-        const secours = installerSecoursContexte(ctx)
+        const secours = installerSecoursContexte(ctx, { log: (line) => console.warn(line) })
         if (secours.installed === true) console.warn('[kybers] context overflow recovery: armed (compaction/summary-error)')
         else console.warn('[kybers] context overflow recovery — ' + (secours.reason || 'not installed'))
     } catch (e) {

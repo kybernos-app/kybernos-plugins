@@ -19,7 +19,8 @@ Its id is stable: `core:<n>` (a card of `kbLauncherCards`), `tile:<id>` (a plugi
 keeps its place without drawing it; a new app takes the first free cell.
 
 A plugin adds its tile through `window.__KB_LAUNCHER__.register({ id, label: { en, fr }, art, group, order, ready, open })`. `art` is a name of `kbLauncherArt`; `ready` answers false when
-the module has no data yet (the tile then says « To create »).
+the module has no data yet (the tile then says « To create »). With `over: <n>` the plugin has no tile: the card `core:<n>` opens it once `ready` answers true, and what it always opened until then (Creative Studio: the
+video editor alone, then the app).
 
 ## One module, one page
 

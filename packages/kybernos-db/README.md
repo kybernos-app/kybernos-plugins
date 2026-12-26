@@ -145,6 +145,19 @@ One table, `knowledge_article`: title, topic, status (draft, in review, publishe
 first: an article cannot bring HTML or a script. Kaby finds the published ones with `knowledge_search` (`kybernos-knowledge/articles.mjs`), within the rights of the agent who asks; what is for the team is
 never returned to the front desk. Tests: `test-rights.mjs`, `test-client.mjs`.
 
+## Creative Studio (`modules/creative*`, `screens/creative*`, since 2026-12-26)
+
+`creative.json` holds the creations of a project (video, image, audio, post) with their eight statuses, the assets the project shares between them, the exports and the campaigns. It extends the shared
+`project`, and links a product only where the base has products. `installCreative` puts it in the business base. Test: `test-creative.mjs`.
+
+- **Screens**: the shared engine, with `?app=creative`. `creative.js` adds what is its own through `PARTS`, `MORE_VIEWS` (the gallery), `EDITORS` (one per kind of creation),
+  `BLOCK_BODY` and `KEEP`; its menu and home are in `SCREEN_APPS`; the shared files know nothing of it. `LAY.hide` keeps a field out of the record, `LAY.mute` out of the audit trail.
+- **An editor is one block of the ordinary page of its record.** The page around it is drawn again without touching it, so a film goes on playing. What was done goes to `last_edit`, which the audit trail shows.
+- **Video** (`creative-video.js`): the editor of `kybernos-studio` itself, through `window.__KB_STUDIO__` of the app around. Studio keeps the edit; `creation.studio_project` names it. An asset is copied into
+  that edit the first time it is used, and both sides name a media by what it holds (SHA-256). A file over 25 MB stays in Studio (`studio_media`). The edits made in Studio before are offered on the gallery:
+  « Bring in » writes a project, its assets and a creation, and changes nothing in Studio.
+- **Picture** (`creative-image.js`) and **sound** (`creative-sound.js`): the settings are kept in `creation.edit`, the files of the assets are never changed. Exports: PNG (JPEG over 25 MB) and WAV 48 kHz.
+
 ## Products and their stock (`modules/products*`, `modules/stock.mjs`, since 2026-12-22)
 
 The `products` module: `product`, `product_variant`, `stock_move`, `product_promo`, `product_combo` (`modules/products.json`). **The stock is the sum of its movements**: it is stored nowhere, so nothing can

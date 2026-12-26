@@ -141,6 +141,7 @@ function tidy() {
   const b = banners(); if (b && S.page === 'home') $('.ho', m)?.insertAdjacentHTML('afterbegin', b); else if (b) $('.lw', m)?.insertAdjacentHTML('afterbegin', b); if (!S.name) return;
   const free = freeOf(S.draft), nw = S.draft.name === '*', at = nw ? placeOf(S.draft) : S.draft.from, gone = at === 'note' ? ['kyber', 'tags'] : ['pinned', 'keep']; if (nw) gone.push('state', 'source'); if (at === 'team') gone.push('kind'); if (!nw && !free.includes('tags')) gone.push(...['kyber', 'tags'].filter(n => !S.draft[n]));
   gone.forEach(n => $(`[data-fd="${n}"]`, m)?.remove()); $$('.fd :is(input,select,textarea)[data-e]', m).forEach(x => { if (gone.includes(x.dataset.e)) x.closest('.fd').remove(); else if (!free.includes(x.dataset.e)) { x.disabled = true; if (x.matches('textarea')) { x.disabled = false; x.readOnly = true; } } });
+  if (nw && !MM.teams.length) $$('#f_kind option', m).find(o => o.textContent === opt('kind', 'lesson'))?.remove();
   if (nw) { const s = $('#f_scope', m); if (s && !MM.team.on) s.closest('.fd').remove(); if (at === 'team' && !MM.team.share) $('.fb', m)?.insertAdjacentHTML('afterbegin', ban(h(SAY.partage_desactive))); }
   if (!free.length) off(['.fm [data-a=save]']); if (at === 'team' && !nw && !chief() && !(S.draft.e.mine && S.draft.e.status === 'proposed')) off(['[data-a=moreF]']);
 }
@@ -156,7 +157,7 @@ window.KB_START = async () => {
   A.moreF = (_, el) => pop(el, mi('', T('Delete'), 'del1'), { w: 203, right: 1, cls: 'more' }); A.more = (_, el) => pop(el, mi('', T('Export'), 'exp'), { w: 230, right: 1, cls: 'more' });
   A.appmenu = (_, el) => { el.classList.add('up'); pop(el, mi('grid-2x2', T('All apps'), 'apps'), { w: 230 }); }; if (typeof TIPS === 'object') Object.assign(TIPS, { more: '', moreF: '' });
   /* a new memory is a fact for its person, unless a filter says otherwise */
-  const go0 = A.add; A.add = () => { go0(); const r = S.draft; if (S.name !== '*' || !r) return; r.scope ||= opt('scope', 'me'); r.kind ||= opt('kind', 'fact'); r.kyber ||= MM.teams[0] || ''; S.dirty = false; draw(); $('#f_text')?.focus(); };
+  const go0 = A.add; A.add = () => { const said = n => vst().flt.find(f => f[0] === n && f[1] === '=')?.[2]; go0(); const r = S.draft; if (S.name !== '*' || !r) return; r.scope = said('scope') || opt('scope', 'me'); r.kind = said('kind') || opt('kind', 'fact'); if (!MM.teams.length && placeOf(r) === 'lesson') r.kind = opt('kind', 'fact'); r.kyber = said('kyber') || MM.teams[0] || ''; S.dirty = false; draw(); $('#f_text')?.focus(); };
   document.addEventListener('change', e => { if (['scope', 'kind'].includes(e.target.dataset?.e)) draw(); });
   const app = fe('Mémoire', 'Memory'), d = tableOf({ ...specOf([]), views: [] }); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); d.off = ['dashboard', 'kanban', 'report']; d.sort0 = 'creation'; DT[d.name] = BYKEY[K] = d; fld(d, 'title').hid = true; ['state', 'source'].forEach(n => { fld(d, n).ro = true; });
   V[d.name] = { flt: [], sort: 'creation', dir: -1, approx: {} }; S.app = app; S.dt = d.name; APPS[app] = { icon: 'brain', color: '#7048e8', side: side([[fe('Accueil', 'Home'), 'house', 'home'], [NAMES, 'brain', d.name]]) };

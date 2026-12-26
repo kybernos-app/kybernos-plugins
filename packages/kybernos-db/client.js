@@ -1769,6 +1769,7 @@ window.__ModuleLoader__.load({
       const LOG_TAB = '@journal'
       // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the activity log); `shop`: it needs the Products
       // module; `names`: what a table is called there; `adds`: the shipped module Kaby turns on when no app has it. Inventory shows the goods of the products as « Stock ».
+      // `over`: the card of the page this module opens from once a base has it, instead of a tile of its own (9: Creative Studio, else the video editor alone).
       // `screens`: the app of screens/ that shows it, in a frame, when its module is in the base (or when the database has every table of `whole`).
       const MODULES = Object.freeze([
         { id: 'products', label: { en: 'Products', fr: 'Produits' }, tables: ['product', 'product_variant'], shop: true, order: 10 },
@@ -1777,7 +1778,8 @@ window.__ModuleLoader__.load({
         { id: 'properties', label: { en: 'Real estate agency', fr: 'Agence immobilière' }, tables: ['property', 'lettings', 'sales'], needs: ['property'], order: 13 },
         { id: 'issues', label: { en: 'ALM', fr: 'ALM' }, tables: ['test_run', 'bug', 'test_case', 'test_scenario', 'test_plan', 'test_result', 'milestone', 'alm_version', 'fix_campaign', 'worktree', 'delivery', 'improvement', 'case_proposal', 'handoff', 'issue', 'ticket'], needs: ['test_run', 'bug', 'issue', 'ticket'], adds: 'alm-fixes', screens: 'alm', whole: ['test_run', 'bug'], order: 14 },
         { id: 'knowledge', label: { en: 'Knowledge', fr: 'Connaissances' }, tables: ['knowledge_article'], adds: 'knowledge', screens: 'knowledge', whole: ['knowledge_article'], order: 15 },
-        { id: 'memory', label: { en: 'Memory', fr: 'Mémoire' }, tables: [LOG_TAB], any: true, order: 16 },
+        { id: 'creative', label: { en: 'Creative Studio', fr: 'Creative Studio' }, tables: ['creation', 'creative_asset', 'creation_export', 'campaign'], needs: ['creation'], adds: 'creative', screens: 'creative', whole: ['creation', 'creative_asset'], over: 9, order: 16 },
+        { id: 'memory', label: { en: 'Memory', fr: 'Mémoire' }, tables: [LOG_TAB], any: true, free: true, order: 17 },
         { id: 'journal', label: { en: 'Activity Log', fr: 'Journal d’activité' }, tables: [LOG_TAB], any: true, order: 20 },
         { id: 'access', label: { en: 'Access', fr: 'Accès' }, tables: [LOG_TAB], any: true, order: 21 },
       ])
@@ -4483,7 +4485,8 @@ window.__ModuleLoader__.load({
           const relTab = db !== null && sel.object === REL_TAB && db.objects.length > 1
           const modTab = db !== null && sel.object === MOD_TAB && modulesOf(db).length > 0
           const logTab = db !== null && sel.object === LOG_TAB && db.objects.length > 0
-          const solo = db !== null ? soloOf(sel.solo) : null
+          const alone = soloOf(sel.solo)
+          const solo = db !== null || (alone !== null && alone.free === true) ? alone : null // a free one needs no app to be shown
           const obj = db !== null && !relTab && !modTab && !logTab ? (db.objects.find((o) => o.key === sel.object) || homeOf(db)) : null
           const ready = coreState === 'ok' && db !== null && obj !== null
           // the products have a screen of their own; their plain table stays one click away
@@ -5038,7 +5041,7 @@ window.__ModuleLoader__.load({
           }
 
           // the rights and the activity log are two doors to one page, for the whole Kybernos (the Journal tab of an app stays with its app)
-          if (!loading && !failed && screen === 'app' && solo !== null && (solo.id === 'access' || solo.id === 'journal' || solo.id === 'memory')) {
+          if (!loading && !failed && solo !== null && (solo.free === true ? screen !== 'new' : screen === 'app' && (solo.id === 'access' || solo.id === 'journal'))) {
             return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': solo.id === 'memory' ? 'memory' : 'access', ref: wrapRef },
               h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
               h(ScreenFrame, { key: solo.id, url: solo.id === 'memory' ? memoryUrl(kt('fr', 'en')) : rightsUrl(kt('fr', 'en'), solo.id === 'journal' ? 'activity' : ''), title: solo.label[kt('fr', 'en')] }))
@@ -5160,11 +5163,12 @@ window.__ModuleLoader__.load({
           return { ok: r.ok === true, db, away: db === null && r.ok && Array.isArray(r.archived) && r.archived.some((d) => holds(m, d)) }
         }
         return {
-          id: m.id, label: m.label, art: m.id, group: 3, order: m.order,
-          ready: async () => { const f = await find(); return f.away ? 'archived' : !f.ok || f.db !== null },
+          id: m.id, label: m.label, art: m.id, group: 3, order: m.order, over: m.over,
+          ready: async () => { if (m.free === true) return true; const f = await find(); return f.away ? 'archived' : !f.ok || f.db !== null },
           open: async () => {
             const f = await find()
             if (f.db !== null) return creationSource().open({ id: f.db.id }, firstOf(m, f.db), m.id)
+            if (m.free === true) return creationSource().open({ id: '' }, '', m.id)
             if (f.away) return creationSource().home()
             const wish = m.adds !== undefined ? kt('Active le module « ' + m.adds + ' » dans ma base (module_turn).', 'Turn on the module “' + m.adds + '” in my base (module_turn).') : kt('Crée-moi le module « ' + m.label.fr + ' » dans mes Tables, avec quelques vues utiles. Montre-moi ce que tu vas créer avant de le faire.', 'Create the “' + m.label.en + '” module in my Tables, with a few useful views. Show me what you will create before doing it.')
             try { if (f.ok && m.any !== true && typeof window.__KB_ASK__ === 'function' && window.__KB_ASK__(wish) !== false) return undefined } catch (e) { /* the chat could not open */ }

@@ -1,5 +1,5 @@
 const outTextPair = (fr, en) => kt(fr, en)
-function Output ({ id, scope, snapshot, clip, total, close, onError }) {
+function Output ({ id, scope, snapshot, clip, total, close, onError, embed }) {
   const [height, setHeight] = useState(720)
   const [job, setJob] = useState(null)
   const [waiting, setWaiting] = useState(false)
@@ -30,6 +30,7 @@ function Output ({ id, scope, snapshot, clip, total, close, onError }) {
     op.current = controller
     try {
       const result = await editorCall(id, scope, payload, controller.signal)
+      if (embed && payload.action === 'start') embed.onRender({ ...result.job, height: payload.height })
       if (!controller.signal.aborted) setJob(result.job)
     } catch (e) { if (!controller.signal.aborted) onError(e.message) } finally {
       if (!controller.signal.aborted) { setRetry(n => n + 1); setWaiting(false) }
@@ -52,8 +53,8 @@ function Output ({ id, scope, snapshot, clip, total, close, onError }) {
         job?.state === 'cancelled' && h('p', { role: 'status' }, outTextPair('Rendu arrêté.', 'Render stopped.')),
         job?.state === 'ready' && h('div', { className: 'v-stack' },
           h('strong', null, job.rev === snapshot.rev ? outTextPair('Dernier rendu disponible', 'Last render available') : outTextPair('Rendu d’une version précédente', 'Earlier revision render')),
-          h('a', { className: 'prime', href: editorUrl(id, scope, job.jobId), download: snapshot.project.title + '.mp4' }, outTextPair('Télécharger le MP4', 'Download MP4')),
-          h('small', null, outTextPair('Télécharge-le avant de relancer un rendu ou de quitter Kybernos.', 'Save it before starting another render or quitting Kybernos.'))),
+          h('a', { className: 'prime', href: editorUrl(id, scope, job.jobId), download: (embed?.title || snapshot.project.title) + '.mp4' }, outTextPair('Télécharger le MP4', 'Download MP4')),
+          h('small', null, embed ? outTextPair('Cette version est aussi gardée dans les exports de la création.', 'This version is also kept in the exports of the creation.') : outTextPair('Télécharge-le avant de relancer un rendu ou de quitter Kybernos.', 'Save it before starting another render or quitting Kybernos.'))),
         h('button', { className: 'prime', disabled, onClick: () => start(0, total) }, film(18), outTextPair('Film entier', 'Full movie') + ' · ' + timeText(total)),
         clip && h('button', { disabled, onClick: () => start(clip.start, endOf(clip)) }, outTextPair('Extrait sélectionné', 'Selected range') + ' · ' + timeText(clip.duration))))
 }

@@ -250,10 +250,19 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.deepEqual([part, { ...part, modules: [{ id: 'alm', state: 'off' }] }, { ...part, objects: [{ key: 'contact' }] }].map((d) => T.ownScreens(alm, d)), [true, false, false])
     // a tile whose artwork the core does not have is refused without a word (kbTileOf)
     const art = /const kbLauncherArt = \{\n([\s\S]*?)\n    \}/.exec(readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8'))[1]
-    for (const t of T.launcherTiles()) assert.ok(new RegExp('^ {6}' + t.art + ": '.svg ", 'm').test(art), 'no artwork for the tile ' + t.id)
+    for (const t of T.launcherTiles().filter((x) => x.over === undefined)) assert.ok(new RegExp('^ {6}' + t.art + ": '.svg ", 'm').test(art), 'no artwork for the tile ' + t.id)
+    // the core takes a tile that opens from one of its cards, without artwork, and still refuses any other tile that has none
+    const block = /const KB_TILE_MAX = [\s\S]*?(?=\n    \/\/ <\/kb-launcher-tiles>)/.exec(readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8'))[0]
+    const core = new Function('kbLauncherArt', 'console', block + '; return kbLauncherTiles')({ issues: '' }, { warn () {} })
+    const entry = (more) => ({ id: 'x-tile', label: { en: 'X' }, art: 'none', open () {}, ...more })
+    assert.equal(core.register(entry()), null)
+    assert.equal(typeof core.register(entry({ over: 9 })), 'function')
+    assert.equal(typeof core.register(entry({ id: 'y-tile', art: 'issues' })), 'function')
+    assert.deepEqual(core.list().map((t) => t.over), [9, null])
     assert.equal(T.screensUrl('alm', 'a1', 'bug', 'r&1', 'fr'), '/kybernos-db/screens/?db=a1&lang=fr&app=alm&object=bug&record=r%261')
     assert.equal(T.screensUrl('knowledge', 'a1', 'knowledge_article', '', 'en'), '/kybernos-db/screens/?db=a1&lang=en&app=knowledge')
-    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'knowledge', 'memory', 'journal', 'access'])
+    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'knowledge', 'creative', 'memory', 'journal', 'access'])
+    assert.deepEqual(T.launcherTiles().filter((t) => t.over !== undefined).map((t) => [t.id, t.over]), [['creative', 9]], 'it opens from the Creative Studio card')
     assert.deepEqual([T.rightsUrl('fr'), T.rightsUrl('en', 'activity')], ['/kybernos-db/screens/rights.html?lang=fr', '/kybernos-db/screens/rights.html?lang=en&object=activity'])
     await tile('issues').open()
     assert.deepEqual(sel(), { db: 'qa', object: 'bug', views: {}, solo: 'issues' })
@@ -282,6 +291,11 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.equal(await tile('sales').ready(), 'archived')
     await tile('sales').open()
     assert.ok(asked.length === 1 && pages.length === 4)
+    // no app at all: the memory needs none and opens, the rights still do
+    dbs = []; away = []
+    assert.deepEqual([await tile('memory').ready(), await tile('access').ready()], [true, false])
+    await tile('memory').open()
+    assert.deepEqual([sel().db, sel().solo, asked.length, pages.length], ['', 'memory', 1, 5])
   } finally { globalThis.localStorage = keep; globalThis.fetch = real; delete window.__KB_OPEN__; delete window.__KB_ASK__ }
 })
 ok('the contacts of an app linked to the CRM have one screen: the app opens on its next table', () => {

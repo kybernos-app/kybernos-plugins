@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const model = read('core/model.mjs').replace(/^export /gm, '')
 const logic = `const studioValidate = (() => {\n${model}\nreturn validateProject\n})()\n${read('ui/logic.js')}`
-const components = ['monitor', 'tracks', 'assets', 'inspector', 'notes', 'recipes', 'output', 'editor']
+const components = ['monitor', 'tracks', 'assets', 'inspector', 'notes', 'recipes', 'output', 'editor', 'embed']
 const code = components.map(part => read(`ui/${part}.js`)).join('\n')
 const style = `const studioCss = ${JSON.stringify(read('ui/editor.css'))}`
 const indent = (value, n) => value.trimEnd().split('\n').map(l => l.trimEnd() && ' '.repeat(n) + l.trimEnd()).join('\n')

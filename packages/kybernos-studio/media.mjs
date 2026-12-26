@@ -3,7 +3,7 @@
 // decodes media, calls a network service, or trusts a client-supplied path.
 import { createHash, randomBytes } from 'node:crypto'
 import {
-  createWriteStream, closeSync, fsyncSync, lstatSync, mkdirSync, openSync,
+  constants, copyFileSync, createWriteStream, closeSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync,
   readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync
 } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
@@ -409,6 +409,8 @@ export function createMediaLibrary ({ dir, quota = MEDIA_QUOTA, now = Date.now }
 
   function usage () {
     let total = 0
+    // A media shared by two projects is one file on disk, counted once.
+    const counted = new Set()
     let entries
     try { entries = readdirSync(root, { withFileTypes: true }) } catch (error) {
       if (error?.code === 'ENOENT') return 0
@@ -425,7 +427,13 @@ export function createMediaLibrary ({ dir, quota = MEDIA_QUOTA, now = Date.now }
         if (!SHA.test(blob.name)) continue
         try {
           const stat = lstatSync(join(root, entry.name, 'blobs', blob.name))
-          if (stat.isFile()) total += stat.size
+          if (!stat.isFile()) continue
+          if (stat.nlink > 1) {
+            const file = stat.dev + ':' + stat.ino
+            if (counted.has(file)) continue
+            counted.add(file)
+          }
+          total += stat.size
         } catch (error) { if (error?.code !== 'ENOENT') fail('storage_unavailable') }
       }
     }
@@ -508,14 +516,19 @@ export function createMediaLibrary ({ dir, quota = MEDIA_QUOTA, now = Date.now }
       discardTempFile(temp)
     }
 
+    return addItem(projectId, manifest, { sha256, name: cleanName, kind: detected.kind, mime: detected.mime, size }, placed ? blobPath : null)
+  }
+
+  /** Write one new media in a project's manifest; `placed` is the file to take back when that fails. */
+  function addItem (projectId, manifest, { sha256, name, kind, mime, size }, placed) {
     const maxSeq = manifest.items.reduce((max, item) => Math.max(max, item.seq), 0)
     const createdAt = Math.max(0, Math.trunc(Number(now())))
     const item = {
       id: 'me_' + sha256.slice(0, 32),
       sha256,
-      name: cleanName,
-      kind: detected.kind,
-      mime: detected.mime,
+      name,
+      kind,
+      mime,
       size,
       createdAt: Number.isSafeInteger(createdAt) ? createdAt : 0,
       seq: maxSeq + 1
@@ -524,11 +537,33 @@ export function createMediaLibrary ({ dir, quota = MEDIA_QUOTA, now = Date.now }
     try {
       writeManifest(projectId, manifest)
     } catch (error) {
-      if (placed) { try { unlinkSync(blobPath) } catch { /* rollback best effort */ } }
+      if (placed !== null) { try { unlinkSync(placed) } catch { /* rollback best effort */ } }
       throw error
     }
     return { item: publicItem(item), duplicate: false }
   }
 
-  return { list, usage, open, createTempPath, discardTemp, commit, isTempPath }
+  /** Give a project a media of another one. Both share one file (a hard link), or get a copy where the disk has no links. */
+  function share (fromId, itemId, toId) {
+    const source = open(fromId, itemId)
+    const { sha256, name, kind, mime, size } = readManifest(fromId).items.find(row => row.id === itemId)
+    const manifest = readManifest(toId)
+    const existing = manifest.items.find(row => row.sha256 === sha256)
+    if (existing !== undefined) {
+      open(toId, existing.id)
+      return { item: publicItem(existing), duplicate: true }
+    }
+    const target = join(blobsDir(toId), sha256)
+    try {
+      mkdirSync(blobsDir(toId), { recursive: true, mode: 0o700 })
+      rmSync(target, { force: true })
+    } catch { fail('storage_unavailable') }
+    try { linkSync(source.path, target) } catch {
+      if (usage() + size > limit) fail('media_quota')
+      try { copyFileSync(source.path, target, constants.COPYFILE_EXCL) } catch { fail('storage_unavailable') }
+    }
+    return addItem(toId, manifest, { sha256, name, kind, mime, size }, target)
+  }
+
+  return { list, usage, open, createTempPath, discardTemp, commit, share, isTempPath }
 }

@@ -2,7 +2,7 @@
 // the interior of the selected span, then the engine retries the summary.
 //   node packages/kybernos-plugin/test-secours-contexte.mjs
 import {
-  CODE_RESUME_TROP_GRAND, PLANCHER, couperContenu, estDepassement, installerSecoursContexte, raboterSelection,
+  CODE_RESUME_TROP_GRAND, GAIN_MIN, PASSES_MAX, PLANCHER, couperContenu, estDepassement, installerSecoursContexte, raboterSelection,
 } from './secours-contexte.mjs'
 
 let failed = 0
@@ -116,6 +116,50 @@ console.log('no progress is reported as no progress (the seam must never loop)')
   check('a span under the floor is left alone', raboterSelection(f.session, [...f.nodes]) === 0)
   const g = fakeSession([{ kind: 'user' }, { kind: 'tool' }])
   check('a span too short to keep its boundaries is left alone', raboterSelection(g.session, [...g.nodes]) === 0)
+}
+
+// 2026-12-26: one chat was shortened 1,276 times in eight minutes and grew to 1 GB, which killed the app twice. The note a cut leaves behind put the text back above the floor.
+console.log('a summary that keeps failing never makes the chat grow without end')
+{
+  const listeners = {}
+  const lines = []
+  installerSecoursContexte({ on: (name, fn) => { listeners[name] = fn } }, { log: (line) => lines.push(line) })
+  const refused = () => Object.assign(new Error('summarization input leaves fewer than 16384 output tokens'), { code: 'COMPACTION_SUMMARY_TOO_LARGE' })
+  const seqsOf = (f) => [...f.session.surface.nodes]
+  const sizes = (f) => seqsOf(f).slice(1, -1).map((s) => f.session.deriveEventMessage(f.events.get(s)).content.reduce((n, b) => n + b.text.length, 0))
+  /** The engine's own loop: it asks again as long as the listener answers true. */
+  const drive = (f, error = refused(), limit = 300) => {
+    let passes = 0
+    while (passes < limit && listeners['compaction/summary-error']({ session: f.session, sourceEventSeqs: seqsOf(f), error }, () => false) === true) passes += 1
+    return passes
+  }
+  const f = fakeSession([{ kind: 'user' }, { kind: 'tool', size: 5000 }, { kind: 'user', size: 13000 }, { kind: 'tool', size: 700 }, { kind: 'user' }])
+  const start = f.appends.length
+  const error = refused()
+  const passes = drive(f, error)
+  check('it stops by itself', passes > 0 && passes <= PASSES_MAX, String(passes))
+  check('every message ends near the floor, its note included', sizes(f).every((n) => n * (1 - GAIN_MIN) <= PLANCHER), sizes(f).join(','))
+  const written = f.appends.slice(start).filter((a) => a.opts).reduce((n, a) => n + (a.data.message || a.data).content[0].text.length, 0)
+  check('all the passes together write less than the chat held', written < 18700 * 1.2, String(written))
+  check('one note per message, with the whole count', seqsOf(f).slice(1, -1).every((s) => (f.session.deriveEventMessage(f.events.get(s)).content[0].text.match(/characters removed/g) || []).length === 1)
+    && f.session.deriveEventMessage(f.events.get(seqsOf(f)[1])).content[0].text.includes('[… ' + (5000 - (sizes(f)[0] - f.session.deriveEventMessage(f.events.get(seqsOf(f)[1])).content[0].text.match(/\n\[….*$/)[0].length)) + ' characters'))
+  check('the person is told what happened and what to do', /too long/i.test(error.message) && /new chat/i.test(error.message), error.message)
+  check('the failure is still recognised, its own words kept', estDepassement(error) && /fewer than 16384/.test(error.message) && error.code === 'COMPACTION_SUMMARY_TOO_LARGE')
+  check('the log says it once', lines.filter((l) => /gave up/.test(l)).length === 1, lines.length + ' lines')
+  const before = f.appends.length
+  listeners['session/event'](f.session, { type: 'compaction/end' })
+  check('a later compaction finds nothing more to cut and writes nothing', drive(f) === 0 && f.appends.length === before)
+
+  const huge = fakeSession([{ kind: 'user' }, { kind: 'tool', size: PLANCHER * 2 ** (PASSES_MAX + 3) }, { kind: 'user' }])
+  check('the passes in a row are bounded even while each one helps', drive(huge) === PASSES_MAX)
+  check('and stay bounded until that compaction ends', drive(huge) === 0)
+  listeners['session/event'](huge.session, { type: 'compaction/end' })
+  check('the next compaction may shorten again', drive(huge) > 0)
+
+  const many = fakeSession([{ kind: 'user' }, { kind: 'user' }, { kind: 'user' }])
+  many.events.get(many.nodes[1]).data.content = Array.from({ length: 40 }, () => ({ type: 'text', text: text(100) }))
+  const seen = many.appends.length
+  check('a cut that makes nothing shorter is no progress', drive(many) === 0 && many.appends.length === seen)
 }
 
 console.log('the listener recovers a 413 summary and delegates anything else')

@@ -148,7 +148,7 @@ let LAYSEEN = '';
 function takeLayouts(all) {
   LAYSEEN = JSON.stringify(all); Object.keys(BOARDS).forEach(k => delete BOARDS[k]); const home = all[HOME]; APPS[APP.name].side = home?.side ? sideName(home.side) : JSON.parse(stdSide[APP.name]);
   Object.entries(all).forEach(([k, x]) => { if (Array.isArray(x.blocks)) { const l = x.blocks.map(fromKey).filter(Boolean); if (l.length || !x.blocks.length) BOARDS[k === HOME ? 'home' : k] = l; } });
-  Object.values(DT).forEach(d => { const x = all[d.key] || {}; d.grp = x.group !== undefined ? (fld(d, x.group) ? x.group : '') : d.grp0; d.off = Array.isArray(x.off) ? x.off.filter(v => VIEWS[v] && v !== 'list') : []; d.dview = VIEWS[x.view] && !d.off.includes(x.view) ? x.view : 'list'; d.quick = Array.isArray(x.quick) ? x.quick.filter(n => fld(d, n)) : null; vf(d).forEach(f => { f.std = d.quick ? d.quick.includes(f.n) : d.std0.includes(f.n); }); });
+  Object.values(DT).forEach(d => { const x = all[d.key] || {}; d.grp = x.group !== undefined ? (fld(d, x.group) ? x.group : '') : d.grp0; d.off = Array.isArray(x.off) ? x.off.filter(v => VIEWS[v] && v !== 'list') : []; d.dview = VIEWS[x.view] && !d.off.includes(x.view) ? x.view : LAY[d.key]?.view || 'list'; d.quick = Array.isArray(x.quick) ? x.quick.filter(n => fld(d, n)) : null; vf(d).forEach(f => { f.std = d.quick ? d.quick.includes(f.n) : d.std0.includes(f.n); }); });
 }
 async function readLayout() { const r = await api('GET', '/layouts' + qs({})); if (r.ok && JSON.stringify(r.layouts) !== LAYSEEN) takeLayouts(r.layouts); return r.ok; }
 async function saveLayout(n) {
