@@ -17615,6 +17615,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const apps = useKbPinnedApps()
         const [reloadKey, setReloadKey] = React.useState(0)
         const [localHtml, setLocalHtml] = React.useState(null)
+        // made once per page and language: a theme changed since is told by message, and a text that differs would reload the frame, back to its first page
+        const lang = kbLocaleTag().slice(0, 2)
+        const frameDoc = React.useMemo(() => (localHtml === null ? null : kbThemeDoc(localHtml)), [localHtml, lang])
         const [loadErr, setLoadErr] = React.useState('')
         const [more, setMore] = React.useState(false)
         React.useEffect(() => {
@@ -17645,7 +17648,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           return () => { observer.disconnect(); frame.removeEventListener('load',send) }
         }, [app?.id, safeUrl, localHtml, reloadKey])
         crmFrameRef.current = safeUrl === '/kybernos/apps/crm'
-        React.useEffect(() => { setDashSlot(null) }, [safeUrl, reloadKey])
+        React.useEffect(() => { setDashSlot(null) }, [safeUrl, reloadKey, frameDoc])
         React.useEffect(() => {
           if (!isLocalRaw || !safeUrl) { setLocalHtml(null); setLoadErr(''); return }
           let alive = true
@@ -17855,7 +17858,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                   ref: frameRef,
                   key: app.id + ':' + String(reloadKey),
                   className: 'kb-pin-frame',
-                  srcDoc: kbThemeDoc(localHtml),
+                  srcDoc: frameDoc,
                   title: app.title,
                   sandbox: 'allow-scripts allow-forms allow-popups'
                 }), dashSlot !== null && dashSlot.w > 0 && dashSlot.h > 0

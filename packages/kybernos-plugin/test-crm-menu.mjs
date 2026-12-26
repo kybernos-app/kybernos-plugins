@@ -36,3 +36,9 @@ test('a deal a rule refuses says so in the open form, and leads to the rule', ()
   assert.match(read('./crm-store.mjs'), /rule: \{ id: e\.rule\.id, title: e\.rule\.title, phrase: e\.rule\.phrase \}/)
   assert.match(read('../kybernos-db/screens/rules.js'), /id: QS\.get\('rule'\)/)
 })
+
+test('a change of theme does not reload the page: its text is made once per page and language, and a page made again loses what was shown over it', () => {
+  assert.match(client, /const frameDoc = React\.useMemo\(\(\) => \(localHtml === null \? null : kbThemeDoc\(localHtml\)\), \[localHtml, lang\]\)/)
+  assert.match(client, /srcDoc: frameDoc,/)
+  assert.match(client, /setDashSlot\(null\) \}, \[safeUrl, reloadKey, frameDoc\]/)
+})

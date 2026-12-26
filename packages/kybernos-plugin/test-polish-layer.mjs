@@ -67,7 +67,7 @@ check('the script answers only its parent and a kb-theme message', /e\.source===
 const r15 = read('sources/kybernos-plugin-client/15-deliverables-renderers.js')
 check('the Markdown viewer, its live card and HTML creations go through kbThemeDoc', (r15.match(/kbThemeDoc\(/g) || []).length >= 4)
 check('the document stylesheet has a dark variant', /\[data-kb-theme=dark\] body\{background:transparent;color:#e7e5df\}/.test(r15))
-check('the pinned app frame (the CRM) is themed', /srcDoc: kbThemeDoc\(localHtml\)/.test(read('sources/kybernos-plugin-client/13-team-skills.js')))
+check('the pinned app frame (the CRM) is themed', /kbThemeDoc\(localHtml\)\), \[localHtml, lang\]\)[\s\S]*srcDoc: frameDoc,/.test(read('sources/kybernos-plugin-client/13-team-skills.js')))
 check('every frame is told on load and on change', /document\.addEventListener\('load', onLoad, true\)/.test(rows) && /attributeFilter: \['data-ds-dark-theme'\]/.test(rows) && /type: 'kb-theme'/.test(rows))
 const crm = read('packages/kybernos-plugin/apps/crm/index.html')
 check('the CRM starts from data-kb-theme and follows kb-theme messages', /getAttribute\('data-kb-theme'\)/.test(crm) && /m\.type === 'kb-theme'/.test(crm))
