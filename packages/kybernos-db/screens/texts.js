@@ -357,6 +357,7 @@ const FR = {
   'Add files from this device': 'Ajouter des fichiers de cet appareil',
   '(not available)': '(indisponible)',
   'Not saved:': 'Pas enregistré :',
+  'Search engines': 'Moteurs de recherche', Picture: 'Image', 'Words of the page': 'Textes de la page', Answers: 'Réponses',
   Introduction: 'Présentation', Employees: 'Employés', Payment: 'Paiement',
   'Try again': 'Réessayer',
   'Loading…': 'Chargement…',

@@ -1,4 +1,4 @@
-// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People and Appointments can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
+// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms and Blog can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
 // are made by `workRow` and `workTimes` below, so a subject is described in this one file. Pure.
 //
 //   m, f, n   as in business-rules.mjs. `say` is how a condition reads in a sentence ({a}: the measure, {de}: the same after « de »), `when` how a gesture does
@@ -16,7 +16,8 @@ const one = (v) => (Array.isArray(v) ? v[0] : v)
 const amount = (re, en = 'Amount', fr = 'Montant') => ({ k: 'amount', unit: 'money', re, label: { en, fr }, say: { en: 'the ' + en.toLowerCase() + ' is {a}', fr: 'le ' + fr.toLowerCase() + ' est {de}' } })
 const LATE_M = { k: 'late', unit: 'day', re: /(en )?retard|late|overdue/, label: { en: 'Delay', fr: 'Retard' }, daily: true, say: { en: 'it is late by {a}', fr: 'le retard est {de}' } }
 const LATE_F = { k: 'islate', re: /(est |is )?(en retard|late|overdue)/, label: { en: 'late', fr: 'en retard' }, by: 'late', as: { k: 'late', op: '>=', v: 1 } }
-const PUBLISH = (fr, en) => ({ k: 'publish', re: /(est|soit|is|gets?|be) (publiee?s?|published)|publier\b|publi(e|ent) (un|une|l|le|la|les|cet|cette|ce|des)\b|publish(es|ing)?\b/, label: { en: 'published', fr: 'publié' }, does: true, to: ['status', ['published']], when: { en, fr } })
+const PUBLISH = (fr, en, to = 'published') => ({ k: 'publish', re: /(est|soit|is|gets?|be) (publiee?s?|published)|publier\b|publi(e|ent) (un|une|l|le|la|les|cet|cette|ce|des)\b|publish(es|ing)?\b/, label: { en: 'published', fr: 'publié' }, does: true, to: ['status', [to]], when: { en, fr } })
+const EMPTY_F = { k: 'empty', re: /(est |is )?vide\b|(sans|aucun) (texte|contenu)|(is )?empty|(without|no) (any )?(text|content)/, label: { en: 'without text', fr: 'sans texte' }, say: { en: 'it has no text', fr: 'il n’a pas de texte' } }
 
 export const WORK = Object.freeze({
   orders: {
@@ -93,7 +94,7 @@ export const WORK = Object.freeze({
   knowledge_article: {
     app: 'knowledge', one: { en: 'an article', fr: 'un article' }, re: /articles?|documentations?/,
     m: [{ k: 'stale', unit: 'day', re: /(n est |n a |is |has )?(pas|sans|not|hasn t|isn t|without)( ete| been)? (mis\w* a jour|mise a jour|modifie\w*|change\w*|relue?s?|updated?|edited|reviewed|touched)|unchanged/, label: { en: 'Not changed for', fr: 'Pas modifié depuis' }, daily: true, say: { en: 'it has not changed for {a}', fr: 'il n’a pas été modifié depuis {a}' } }],
-    f: [PUBLISH('Un article est publié', 'An article is published'), { k: 'empty', re: /(est |is )?vide\b|(sans|aucun) (texte|contenu)|(is )?empty|(without|no) (any )?(text|content)/, label: { en: 'without text', fr: 'sans texte' }, say: { en: 'it has no text', fr: 'il n’a pas de texte' } }],
+    f: [PUBLISH('Un article est publié', 'An article is published'), EMPTY_F],
     n: ['status', 'audience', 'topic'],
   },
   creation: {
@@ -112,12 +113,41 @@ export const WORK = Object.freeze({
     f: [{ k: 'nolicence', re: /(sans|aucune) (texte de )?licence|(without|no) (a |any )?licen[cs]e/, label: { en: 'without its licence written', fr: 'sans licence écrite' }, say: { en: 'its licence is not written', fr: 'sa licence n’est pas écrite' } }],
     n: ['rights', 'kind', 'origin'],
   },
+  blog_post: {
+    app: 'blog', one: { en: 'an article', fr: 'un article' }, re: /articles?|posts?|billets?/,
+    m: [],
+    f: [
+      PUBLISH('Un article est publié', 'An article is published', 'live'),
+      { k: 'plan', re: /(est |soit |is |be )(programmee?|scheduled)/, label: { en: 'scheduled', fr: 'programmé' }, does: true, to: ['status', ['sched']], when: { en: 'An article is scheduled', fr: 'Un article est programmé' } },
+      EMPTY_F,
+      { k: 'nosummary', re: /(sans|aucun) resume|(without|no) (a |any )?summary/, label: { en: 'without a summary', fr: 'sans résumé' }, say: { en: 'it has no summary', fr: 'il n’a pas de résumé' } },
+    ],
+    n: ['status', 'topic', 'author'],
+  },
+  site_page: {
+    app: 'website', one: { en: 'a page', fr: 'une page' }, re: /pages?/,
+    m: [],
+    f: [PUBLISH('Une page est publiée', 'A page is published', 'live'), { ...EMPTY_F, k: 'nohtml', say: { en: 'it is empty', fr: 'elle est vide' } }],
+    n: ['status'],
+  },
+  form: {
+    app: 'forms', one: { en: 'a form', fr: 'un formulaire' }, re: /formulaires?|forms?|sondages?|surveys?/,
+    m: [],
+    f: [PUBLISH('Un formulaire est publié', 'A form is published', 'live'), { k: 'close', re: /(est |soit |is |be )?(fermee?|closed)|\bferme (un|le|ce) (?=formulaire)|\bcloses (a|the) (?=form)/, label: { en: 'closed', fr: 'fermé' }, does: true, to: ['status', ['closed']], when: { en: 'A form is closed', fr: 'Un formulaire est fermé' } }],
+    n: ['status', 'kind'],
+  },
+  form_answer: {
+    app: 'forms', one: { en: 'an answer', fr: 'une réponse' }, re: /reponses?|answers?/, contact: true,
+    m: [],
+    f: [{ k: 'spam', re: /(est |is )?(un )?(indesirable|spam)/, label: { en: 'spam', fr: 'indésirable' }, does: true, to: ['status', ['spam']], when: { en: 'An answer is marked as spam', fr: 'Une réponse est marquée indésirable' } }],
+    n: ['status'],
+  },
 })
 export const isWork = (object) => Object.hasOwn(WORK, object)
 
 const FLAGS = {
   noaddress: (v) => blank(v.address), nostaff: (v) => blank(v.staff), notracking: (v) => blank(v.tracking), nophoto: (v) => blank(v.photo), noenergy: (v) => blank(v.energy), nofix: (v) => blank(v.fix), failed: (v) => v.verdict === 'failed', noproof: (v) => blank(v.evidence),
-  nobug: (v) => blank(v.bugs), empty: (v) => blank(v.body), nolicence: (v) => blank(v.licence),
+  nobug: (v) => blank(v.bugs), empty: (v) => blank(v.body), nohtml: (v) => blank(v.html), nosummary: (v) => blank(v.summary), nolicence: (v) => blank(v.licence),
   norights: (v, get) => (Array.isArray(v.assets) ? v.assets : [v.assets]).some((id) => { const a = blank(id) ? null : get('creative_asset', id); return isPlain(a) && a.deleted === null && a.values.rights === 'to_check' }),
 }
 /** The flat row of a record. `get(object, id)` reads another one. */

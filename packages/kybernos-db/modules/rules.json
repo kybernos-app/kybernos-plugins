@@ -227,6 +227,38 @@
               "color": "gray"
             },
             {
+              "key": "site_page",
+              "label": {
+                "en": "Pages",
+                "fr": "Pages"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "blog_post",
+              "label": {
+                "en": "Blog articles",
+                "fr": "Articles du blog"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "form",
+              "label": {
+                "en": "Forms",
+                "fr": "Formulaires"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "form_answer",
+              "label": {
+                "en": "Answers",
+                "fr": "Réponses"
+              },
+              "color": "green"
+            },
+            {
               "key": "appointment",
               "label": {
                 "en": "Appointments",
@@ -527,6 +559,38 @@
                 "fr": "Assets"
               },
               "color": "gray"
+            },
+            {
+              "key": "site_page",
+              "label": {
+                "en": "Pages",
+                "fr": "Pages"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "blog_post",
+              "label": {
+                "en": "Blog articles",
+                "fr": "Articles du blog"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "form",
+              "label": {
+                "en": "Forms",
+                "fr": "Formulaires"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "form_answer",
+              "label": {
+                "en": "Answers",
+                "fr": "Réponses"
+              },
+              "color": "green"
             },
             {
               "key": "appointment",

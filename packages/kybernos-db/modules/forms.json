@@ -1,0 +1,411 @@
+{
+  "id": "forms",
+  "version": "1.0.0",
+  "name": {
+    "en": "Forms",
+    "fr": "Formulaires"
+  },
+  "description": {
+    "en": "Questions people answer: contact, survey, quiz, sign-up. The answers arrive here, ready to be dealt with.",
+    "fr": "Des questions auxquelles on répond : contact, sondage, quiz, inscription. Les réponses arrivent ici, prêtes à être traitées."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "form",
+      "label": {
+        "en": "Forms",
+        "fr": "Formulaires"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "options": [
+            {
+              "key": "form",
+              "label": {
+                "en": "Form",
+                "fr": "Formulaire"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "survey",
+              "label": {
+                "en": "Survey",
+                "fr": "Sondage"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "quiz",
+              "label": {
+                "en": "Quiz",
+                "fr": "Quiz"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "lead",
+              "label": {
+                "en": "Leads",
+                "fr": "Prospects"
+              },
+              "color": "green"
+            },
+            {
+              "key": "signup",
+              "label": {
+                "en": "Sign-up",
+                "fr": "Inscription"
+              },
+              "color": "amber"
+            }
+          ],
+          "label": {
+            "en": "Type",
+            "fr": "Type"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "live",
+              "label": {
+                "en": "Published",
+                "fr": "Publié"
+              },
+              "color": "green"
+            },
+            {
+              "key": "closed",
+              "label": {
+                "en": "Closed",
+                "fr": "Fermé"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "after",
+          "type": "choice",
+          "options": [
+            {
+              "key": "keep",
+              "label": {
+                "en": "Keep it",
+                "fr": "La garder"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "contact",
+              "label": {
+                "en": "Make a contact",
+                "fr": "Créer un contact"
+              },
+              "color": "blue"
+            }
+          ],
+          "label": {
+            "en": "After an answer",
+            "fr": "Après une réponse"
+          }
+        },
+        {
+          "key": "intro",
+          "type": "longtext",
+          "label": {
+            "en": "Introduction",
+            "fr": "Présentation"
+          }
+        },
+        {
+          "key": "thanks",
+          "type": "longtext",
+          "label": {
+            "en": "Thank-you message",
+            "fr": "Message de remerciement"
+          }
+        }
+      ]
+    },
+    {
+      "key": "form_question",
+      "label": {
+        "en": "Questions",
+        "fr": "Questions"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Question",
+            "fr": "Question"
+          }
+        },
+        {
+          "key": "form",
+          "type": "relation",
+          "to": "form",
+          "inverse": {
+            "en": "Questions",
+            "fr": "Questions"
+          },
+          "label": {
+            "en": "Form",
+            "fr": "Formulaire"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "options": [
+            {
+              "key": "short",
+              "label": {
+                "en": "Short text",
+                "fr": "Texte court"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "long",
+              "label": {
+                "en": "Long text",
+                "fr": "Texte long"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "email",
+              "label": {
+                "en": "Email",
+                "fr": "E-mail"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "phone",
+              "label": {
+                "en": "Phone",
+                "fr": "Téléphone"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "number",
+              "label": {
+                "en": "Number",
+                "fr": "Nombre"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "date",
+              "label": {
+                "en": "Date",
+                "fr": "Date"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "one",
+              "label": {
+                "en": "One choice",
+                "fr": "Choix unique"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "many",
+              "label": {
+                "en": "Several choices",
+                "fr": "Plusieurs choix"
+              },
+              "color": "purple"
+            }
+          ],
+          "label": {
+            "en": "Type",
+            "fr": "Type"
+          }
+        },
+        {
+          "key": "choices",
+          "type": "longtext",
+          "label": {
+            "en": "Choices, one per line",
+            "fr": "Choix, un par ligne"
+          }
+        },
+        {
+          "key": "must",
+          "type": "checkbox",
+          "label": {
+            "en": "Required",
+            "fr": "Obligatoire"
+          }
+        },
+        {
+          "key": "answer",
+          "type": "text",
+          "label": {
+            "en": "Right answer (quiz)",
+            "fr": "Bonne réponse (quiz)"
+          }
+        },
+        {
+          "key": "order",
+          "type": "number",
+          "label": {
+            "en": "Place",
+            "fr": "Place"
+          }
+        }
+      ]
+    },
+    {
+      "key": "form_answer",
+      "label": {
+        "en": "Answers",
+        "fr": "Réponses"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Person",
+            "fr": "Personne"
+          }
+        },
+        {
+          "key": "form",
+          "type": "relation",
+          "to": "form",
+          "inverse": {
+            "en": "Answers",
+            "fr": "Réponses"
+          },
+          "label": {
+            "en": "Form",
+            "fr": "Formulaire"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "new",
+              "label": {
+                "en": "New",
+                "fr": "Nouvelle"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "seen",
+              "label": {
+                "en": "Dealt with",
+                "fr": "Traitée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "spam",
+              "label": {
+                "en": "Suspicious",
+                "fr": "Suspecte"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Received on",
+            "fr": "Reçue le"
+          }
+        },
+        {
+          "key": "email",
+          "type": "email",
+          "label": {
+            "en": "Email",
+            "fr": "E-mail"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "to": "contact",
+          "inverse": {
+            "en": "Answers",
+            "fr": "Réponses"
+          },
+          "label": {
+            "en": "Contact",
+            "fr": "Contact"
+          }
+        },
+        {
+          "key": "score",
+          "type": "text",
+          "label": {
+            "en": "Score",
+            "fr": "Score"
+          }
+        },
+        {
+          "key": "answers",
+          "type": "longtext",
+          "label": {
+            "en": "Answers",
+            "fr": "Réponses"
+          }
+        }
+      ]
+    }
+  ]
+}

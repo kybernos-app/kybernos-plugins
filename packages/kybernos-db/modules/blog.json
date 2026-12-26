@@ -1,0 +1,135 @@
+{
+  "id": "blog",
+  "version": "1.0.0",
+  "name": {
+    "en": "Blog",
+    "fr": "Blog"
+  },
+  "description": {
+    "en": "Articles written by you or with Kaby, published now or at the day and hour you choose.",
+    "fr": "Des articles écrits par toi ou avec Kaby, publiés maintenant ou au jour et à l’heure que tu choisis."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "blog_post",
+      "label": {
+        "en": "Articles",
+        "fr": "Articles"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "review",
+              "label": {
+                "en": "To review",
+                "fr": "À relire"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "sched",
+              "label": {
+                "en": "Scheduled",
+                "fr": "Programmé"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "live",
+              "label": {
+                "en": "Published",
+                "fr": "Publié"
+              },
+              "color": "green"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "topic",
+          "type": "text",
+          "label": {
+            "en": "Topic",
+            "fr": "Rubrique"
+          }
+        },
+        {
+          "key": "author",
+          "type": "text",
+          "label": {
+            "en": "Author",
+            "fr": "Auteur"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "summary",
+          "type": "longtext",
+          "label": {
+            "en": "Summary",
+            "fr": "Résumé"
+          }
+        },
+        {
+          "key": "cover",
+          "type": "attachment",
+          "label": {
+            "en": "Picture",
+            "fr": "Photo"
+          }
+        },
+        {
+          "key": "body",
+          "type": "longtext",
+          "label": {
+            "en": "Text",
+            "fr": "Texte"
+          }
+        },
+        {
+          "key": "sources",
+          "type": "longtext",
+          "protection": "personal",
+          "label": {
+            "en": "Sources and notes",
+            "fr": "Sources et notes"
+          }
+        }
+      ]
+    }
+  ]
+}

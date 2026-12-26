@@ -20,6 +20,10 @@
 //   GET  /kybernos-db/layouts?db=                   what the screens of an app show, when it is not the standard screen (screen-layouts.mjs)
 //   POST /kybernos-db/layout                        { db, screen, value }: one of them, whole; an empty value is the standard screen again
 //   POST /kybernos-db/ticket-chat                   { db, id, op: open | new | ask, lang? }: the DSH session of a ticket, made the first time (modules/ticket-chat.mjs); only `ask` runs Kaby
+//   GET  /kybernos-db/site?db=                      what of an app is published, and the state of each record (web/register.mjs)
+//   POST /kybernos-db/site-act                      { db, op, ... }: publish, schedule, take off, the name of the site, the files for Kaby
+//   GET  /kybernos-db/site-view?db=&path= | &object=&id=&edit=   one page of the site, whole, for a frame without origin
+//   POST /kybernos-db/site-visit                    { db, form, answers } | { db, book } | { db, slots, date }: what a visitor of the trial does
 //   GET  /kybernos-db/screens/<file>                the page of the ALM and its scripts (screens/), shown in a frame of the Applications page; the same guards as the data
 //   GET  /kybernos-db/vendor/maplibre-gl.js|.css    the map library the Map view loads, and only when the person opens that view (vendor/NOTICES.md)
 //
@@ -136,7 +140,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher, comments, layouts, tickets, rules) => ({
+export const routeTable = (api, publisher, comments, layouts, tickets, rules, site) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
@@ -159,6 +163,11 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules) =>
     layout: { method: 'POST', run: (b) => layouts.act(b) },
   } : {}),
   ...(rules ? { rules: { method: 'POST', run: (b, req) => rules.tell(b, pagePerson(req)) } } : {}),
+  ...(site ? {
+    site: { method: 'GET', run: (q) => site.read(q) },
+    'site-act': { method: 'POST', run: (b, req) => site.act(b, { via: 'page', person: pagePerson(req) }) },
+    'site-visit': { method: 'POST', run: (b, req) => site.visit(b, { via: 'page', person: pagePerson(req) }) },
+  } : {}),
   ...(tickets ? { 'ticket-chat': { method: 'POST', run: (b, req) => tickets.act(b, pagePerson(req)) } } : {}),
   ...(publisher ? {
     'publish-check': { method: 'GET', run: (q) => through(publisher, q, (id) => publisher.check(id)) },
@@ -382,13 +391,35 @@ export function mountRightsRoutes (webServer, access) {
   ].map(([name, route]) => webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })).filter((off) => typeof off === 'function')
 }
 
+/**
+ * `GET /kybernos-db/site-view`: a page a person or Kaby wrote, scripts included, so it is served without an origin (`sandbox`): it has no cookie and calls nothing here, and its forms go nowhere (`form-action`). It only speaks to the
+ * frame around it, which must be one of ours. Pictures of the web may load; nothing else does.
+ */
+const SITE_CSP = "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+export const siteHandler = (site) => async (req, res) => {
+  try {
+    if (hostOk(req) !== true) return refuse(res, 403, 'origin refused')
+    if (String(req.method || 'GET').toUpperCase() !== 'GET') { res.setHeader && res.setHeader('allow', 'GET'); return refuse(res, 405, 'method not allowed') }
+    const denied = writeGuard(req)
+    if (denied !== null) return refuse(res, denied.status, denied.error)
+    const answer = site.view(queryOf(req))
+    if (answer.ok !== true) return sendJson(res, statusOf(answer), answer)
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': SITE_CSP })
+    return res.end(answer.html)
+  } catch (e) {
+    console.log('[kybernos-db] site page failed: ' + String((e && e.message) || e).slice(0, 200))
+    return refuse(res, 500, 'failed')
+  }
+}
+
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'publish', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'planning.css': ['planning.css', 'text/css; charset=utf-8'],
+  'publish.css': ['publish.css', 'text/css; charset=utf-8'],
   'creative.css': ['creative.css', 'text/css; charset=utf-8'],
   'rights.html': ['rights.html', 'text/html; charset=utf-8'],
   'rights.css': ['rights.css', 'text/css; charset=utf-8'],
@@ -400,7 +431,7 @@ export const SCREEN_FILES = {
   'notes.css': ['notes.css', 'text/css; charset=utf-8'],
 }
 // (a recording is read from this server, then played from memory: `blob:` lets no other address in)
-const SCREEN_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+const SCREEN_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 /** The app that shows a map also reads its tiles from OpenFreeMap, and MapLibre draws them in a worker it makes itself. No other app gets this. */
 const MAP_CSP = SCREEN_CSP.replace("worker-src 'self'", "worker-src 'self' blob:").replace("connect-src 'self'", "connect-src 'self' https://tiles.openfreemap.org").replace("img-src 'self' data:", "img-src 'self' data: blob:")
 const cspOf = (url) => (new URL(url, 'http://127.0.0.1').searchParams.get('app') === 'properties' ? MAP_CSP : SCREEN_CSP)
@@ -425,13 +456,13 @@ export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
 }
 
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules) {
+export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }
-  for (const [name, handler] of [['upload', uploadHandler(api, publisher)], ['file', fileHandler(api)]]) {
+  for (const [name, handler] of [['upload', uploadHandler(api, publisher)], ['file', fileHandler(api)], ...(site ? [['site-view', siteHandler(site)]] : [])]) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler })
     if (typeof retrait === 'function') off.push(retrait)
   }

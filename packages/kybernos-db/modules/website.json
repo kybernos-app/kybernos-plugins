@@ -1,0 +1,118 @@
+{
+  "id": "website",
+  "version": "1.0.0",
+  "name": {
+    "en": "Website",
+    "fr": "Site web"
+  },
+  "description": {
+    "en": "The pages of your site: real HTML, CSS and JavaScript, changed by clicking on the page or by asking Kaby. The blocks of the other modules (booking, team, articles, forms) fill themselves. Nothing is online until you publish it.",
+    "fr": "Les pages de ton site : du vrai HTML, CSS et JavaScript, à changer en cliquant dans la page ou en demandant à Kaby. Les blocs des autres modules (réservation, équipe, articles, formulaires) se remplissent seuls. Rien n’est en ligne avant que tu publies."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "site_page",
+      "label": {
+        "en": "Pages",
+        "fr": "Pages"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Page",
+            "fr": "Page"
+          }
+        },
+        {
+          "key": "path",
+          "type": "text",
+          "label": {
+            "en": "Address",
+            "fr": "Adresse"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "live",
+              "label": {
+                "en": "Published",
+                "fr": "Publiée"
+              },
+              "color": "green"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "menu",
+          "type": "checkbox",
+          "label": {
+            "en": "In the menu",
+            "fr": "Dans le menu"
+          }
+        },
+        {
+          "key": "order",
+          "type": "number",
+          "label": {
+            "en": "Place in the menu",
+            "fr": "Place dans le menu"
+          }
+        },
+        {
+          "key": "description",
+          "type": "longtext",
+          "label": {
+            "en": "Description for search engines",
+            "fr": "Description pour les moteurs de recherche"
+          }
+        },
+        {
+          "key": "html",
+          "type": "longtext",
+          "label": {
+            "en": "HTML",
+            "fr": "HTML"
+          }
+        },
+        {
+          "key": "css",
+          "type": "longtext",
+          "label": {
+            "en": "CSS",
+            "fr": "CSS"
+          }
+        },
+        {
+          "key": "js",
+          "type": "longtext",
+          "label": {
+            "en": "JavaScript",
+            "fr": "JavaScript"
+          }
+        }
+      ]
+    }
+  ]
+}

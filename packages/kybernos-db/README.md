@@ -202,7 +202,19 @@ People holds the employees (`staff`) and their `time_off`, and stands alone. App
 `freeSlots` lists the free times: `GET /slots?db=&service=&staff=&from=&days=` for the pages, the tool `appointment_slots` for Kaby. Somebody whose rights hide a table gets the free times of what they may read.
 
 **The screens.** « Planning » is a view (`MORE_VIEWS`), next to List and Calendar, on the employees, the appointments and the time off: a day, a week or a month, one line per employee. A bar is dragged to another time or another employee, and comes back when the host refuses. Answering a time off lists the appointments it touches, with who can stand in; the messages to the customers go to Kaby's window as a draft (`kaby()`), nothing is sent.
-**Not here yet**: an outside calendar (Google, Outlook), a payment when booking (`pay` on the service and `payment` on the appointment only say it), the public booking page, a place shared by several customers.
+**Not here yet**: an outside calendar (Google, Outlook), a payment when booking (`pay` on the service and `payment` on the appointment only say it), a place shared by several customers.
+
+## Website, Forms, Blog, and what an app publishes (`modules/{website,forms,blog}.json`, `web/`, `screens/publish.*`, since 2026-12-26)
+Three modules that stand alone: `site_page` (real HTML, CSS and JavaScript), `form` with its `form_question` and the `form_answer` received, `blog_post` (Markdown). With `service` and `staff` they are the tables of `WEB` (`web/site.mjs`): the fields a visitor may see, the ones a person may hide, the address. A field that is not in that list, or that is protected, never leaves.
+
+**What visitors see is a copy.** `web/register.mjs` keeps in `site.json` the name and the colour of the site, the copy of each published record and what waits for its hour. A record changed afterwards is « changed »: its copy stays until somebody publishes again. The status of the record says what is wanted and the register follows it, whoever wrote it, so rights, approvals and business rules apply as to any other write. An article set to « Scheduled » waits for its hour, or for its date at 8:00 when no hour was given; `tick()` runs every thirty seconds.
+
+**Two places.** « On this computer » is a trial: the pages are drawn by `GET /site-view` for whoever is signed in. « On the Internet, with Kaby » writes the files into the folder where the chats of the apps work (`op: 'export'`) and opens Kaby with the request; the tool `site_publish` of kybernos-cloud then asks for the approval. That host serves files only: the booking page and the forms need a computer that answers, so they are left out and the window says it. Nothing is sent by this package.
+
+**A page is not trusted.** It is served with a `sandbox` policy, without an origin: no cookie, no request, forms that go nowhere. Its two scripts (`web/bridge.mjs`) speak to the frame around it: `VISIT` sends a link, a form or a booking, which `POST /site-visit` checks again (the questions of the published copy, a time that is still free); `EDIT` says which part was clicked and what was written on it. The previews of the lists run no script at all.
+
+**A page is made of its HTML and of blocks** filled when it is drawn: `<kybernos-menu>`, `<kybernos-pied>`, `<kybernos-bloc type="rendez-vous|equipe|blog|formulaire">`. A block whose module has nothing published is empty for visitors.
+**Not here yet**: receiving answers and bookings from the Internet, pages with an account, a domain of one's own, one's own Cloudflare or Vercel. Test: `test-site.mjs`.
 
 ## Creative Studio (`modules/creative*`, `screens/creative*`, since 2026-12-26)
 

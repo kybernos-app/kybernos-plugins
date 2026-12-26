@@ -92,7 +92,10 @@ function settled (db, object, id, was, changes, by) {
   return refusal ?? { ok: true, changes: out }
 }
 
+/** Where what is written for visitors starts, when nobody says it. */
+const FIRST = Object.freeze({ site_page: 'draft', blog_post: 'draft', form: 'draft', form_answer: 'new' })
 export function createRow (db, object, values, by, sign) {
+  if (plain(values) && Object.hasOwn(FIRST, object) && (values.status ?? null) === null) values = { ...values, status: FIRST[object] }
   if (!plain(values) || !watched(db, object)) return orders.createRow(db, object, values, by, sign)
   return db.together(() => {
     const s = settled(db, object, undefined, null, values, by)

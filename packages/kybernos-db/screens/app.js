@@ -241,7 +241,7 @@ document.addEventListener('drop', e => { const z = e.target.closest?.('[data-dro
 
 /* ---------- form ---------- */
 /* the status of an open record is changed where it is read, unless it is worked out from other tables */
-A.sts = v => { const d = D(), r = live(); if (S.draft[d.status] === v) return; if (S.dirty || !r) { S.draft[d.status] = v; S.dirty = true; return draw(); } const u = snap(); r[d.status] = v; r._m = Date.now(); r._mby = who('person'); S.draft = structuredClone(r); draw(); toast(`${nameOfRow(d, r)}: ${v}`, u); };
+A.sts = v => { const d = D(), r = live(); if (S.draft[d.status] === v) return; if (S.dirty || !r) { S.draft[d.status] = v; S.dirty = true; return draw(); } const go = () => { const u = snap(); r[d.status] = v; r._m = Date.now(); r._mby = who('person'); S.draft = structuredClone(r); draw(); toast(`${nameOfRow(d, r)}: ${v}`, u); }; if (!PARTS.hold[d.key]?.([[r, { [d.status]: v }]], go)) go(); };
 const conns = dn => Object.values(DT).flatMap(d => vf(d).filter(f => ['Link', 'Links'].includes(f.t) && f.o === dn).map(f => [d.name, f.n])).filter((c, i, a) => a.findIndex(x => x[0] === c[0]) === i);
 const linked = (c, n) => DT[c[0]].rows.filter(r => [].concat(r[c[1]] || []).includes(n)).length;
 function field(d, f, r) {

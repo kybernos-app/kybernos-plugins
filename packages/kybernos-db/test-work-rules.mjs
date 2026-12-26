@@ -1,4 +1,4 @@
-// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People and Appointments on real SQLite: what a sentence becomes, and each effect on real records.
+// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms and Blog on real SQLite: what a sentence becomes, and each effect on real records.
 //
 //   node packages/kybernos-db/test-work-rules.mjs
 
@@ -25,7 +25,7 @@ const root = mkdtempSync(join(tmpdir(), 'kb-work-rules-'))
 test.after(() => rmSync(root, { recursive: true, force: true }))
 const NORA = { name: 'Nora' }
 const DAY = 86400000
-const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments']
+const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms']
 let n = 0
 const good = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const later = () => new Promise((r) => setTimeout(r, 12))

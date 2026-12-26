@@ -13,7 +13,10 @@ export const HELPDESK = 'helpdesk'
 export const NOTES = 'notes'
 export const PEOPLE = 'people'
 export const APPOINTMENTS = 'appointments'
-export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, NOTES, HELPDESK, PEOPLE, APPOINTMENTS, CREATIVE, ...COMMERCE])
+export const WEBSITE = 'website'
+export const FORMS = 'forms'
+export const BLOG = 'blog'
+export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, NOTES, HELPDESK, PEOPLE, APPOINTMENTS, WEBSITE, FORMS, BLOG, CREATIVE, ...COMMERCE])
 /** Shipped modules nobody asks for by name: they go in with one that needs them, never back on when the person turned them off. */
 const NEEDED = Object.freeze(['crm', 'crm-activities'])
 /** A manifest as shipped, raw. */

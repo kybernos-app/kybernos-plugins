@@ -45,6 +45,12 @@ const LAY = {
   time_off: { en: 'Time off', fr: 'Absence', icon: 'ban', main: [['title', 'staff', 'status'], ['date', 'until', 'period']], secs: [['Notes', 0, [['notes']]]], cols: ['staff', 'status', 'date', 'until'], std: ['staff', 'status'], done: ['ok'], by: 'staff', sort: 'date' },
   service: { en: 'Service', fr: 'Prestation', icon: 'layers', main: [['title', 'price', 'pay', 'cancel'], ['duration', 'buffer', 'place', 'status']], secs: [['Employees', 1, [['staff']]], ['Description', 1, [['description']]]], cols: ['status', 'price', 'duration', 'pay'], std: ['title', 'status'], done: ['live'], sort: 'title' },
   appointment: { en: 'Appointment', fr: 'Rendez-vous', icon: 'calendar-days', view: 'calendar', alone: 1, main: [['title', 'service', 'staff', 'status'], ['date', 'duration', 'time']], secs: [['Payment', 0, [['price', 'paid'], ['payment', 'source']]], ['Contact', 0, [['contact', 'email', 'phone'], ['address']]], ['Notes', 0, [['notes']]]], cols: ['status', 'date', 'time', 'service', 'staff'], std: ['title', 'status', 'staff'], done: ['done'], by: 'staff', sort: 'date' },
+  /* the code of a page is written by the editor of publish.js, the questions of a form in the record of the form */
+  site_page: { en: 'Page', fr: 'Page', icon: 'layout-dashboard', view: 'gallery', alone: 1, hide: ['html', 'css', 'js'], main: [['title', 'path', 'status'], ['menu', 'order']], secs: [['Search engines', 1, [['description']]]], cols: ['status', 'path', 'menu'], std: ['title', 'status'], done: ['live'], sort: 'title' },
+  blog_post: { en: 'Article', fr: 'Article', icon: 'notepad-text', view: 'gallery', alone: 1, main: [['title', 'topic', 'author'], ['status', 'date']], secs: [['Article', 1, [['summary', 'body']]], ['Picture', 1, [['cover']]], ['Sources', 0, [['sources']]]], cols: ['status', 'topic', 'date', 'author'], std: ['title', 'status', 'topic'], done: ['live'], by: 'topic', sort: 'date' },
+  form: { en: 'Form', fr: 'Formulaire', icon: 'clipboard-list', alone: 1, main: [['title', 'kind'], ['status', 'after']], secs: [['Words of the page', 0, [['intro'], ['thanks']]]], cols: ['status', 'kind', 'after'], std: ['title', 'status'], done: ['closed'], sort: 'title' },
+  form_question: { en: 'Question', fr: 'Question', icon: 'type', main: [['title', 'form'], ['kind', 'must']], secs: [], cols: ['form', 'kind', 'must'], std: ['form'], sort: 'order' },
+  form_answer: { en: 'Answer', fr: 'Réponse', icon: 'message-circle', alone: 1, main: [['title', 'form', 'status'], ['date', 'email', 'contact', 'score']], secs: [['Answers', 0, [['answers']]]], cols: ['form', 'status', 'date', 'email'], std: ['form', 'status'], done: ['seen'], by: 'form', sort: 'date' },
   project: { en: 'Project', fr: 'Projet', icon: 'folder-kanban' },
   project_task: { en: 'Task', fr: 'Tâche', icon: 'square-check-big' },
 };
@@ -107,14 +113,17 @@ const SCREEN_APPS = {
   properties: { name: kt('Agence immobilière', 'Real estate agency'), icon: 'building-2', color: '#9c4221', tables: ['contact'], rules: ['property', 'sales', 'lettings'], side: [['property'], ['sales'], ['lettings'], ['Reports', 'Rapports', 'notepad-text', [['property', 'district', 'Properties by District', 'Biens par quartier'], ['sales', 'source', 'Sales by Source', 'Ventes par origine']]]],
     home: () => [panelOf('for_sale'), panelOf('to_let'), panelOf('open_sales'), panelOf('offers'), panelOf('ideas'), panelOf('next'), panelOf('mandates'), panelOf('viewings')] },
 };
-SCREEN_APPS.people = { name: kt('Équipe', 'People'), icon: 'users', color: '#7b3fa0', rules: ['time_off'], tables: ['service', 'appointment'], side: [['staff'], ['time_off']], home: () => ['here', 'offasked', 'offnext'].map(panelOf) };
-SCREEN_APPS.appointments = { name: kt('Rendez-vous', 'Appointments'), icon: 'calendar-days', color: '#0b7f75', rules: ['appointment'], tables: ['contact'], side: [['appointment'], ['service'], ['staff'], ['time_off'], ['Reports', 'Rapports', 'notepad-text', [['appointment', 'service', 'Appointments by Service', 'Rendez-vous par prestation'], ['appointment', 'staff', 'Appointments by Employee', 'Rendez-vous par employé']]]],
+SCREEN_APPS.people = { site: 1, name: kt('Équipe', 'People'), icon: 'users', color: '#7b3fa0', rules: ['time_off'], tables: ['service', 'appointment'], side: [['staff'], ['time_off']], home: () => ['here', 'offasked', 'offnext'].map(panelOf) };
+SCREEN_APPS.appointments = { site: 1, name: kt('Rendez-vous', 'Appointments'), icon: 'calendar-days', color: '#0b7f75', rules: ['appointment'], tables: ['contact'], side: [['appointment'], ['service'], ['staff'], ['time_off'], ['Reports', 'Rapports', 'notepad-text', [['appointment', 'service', 'Appointments by Service', 'Rendez-vous par prestation'], ['appointment', 'staff', 'Appointments by Employee', 'Rendez-vous par employé']]]],
   home: () => ['ap7', 'apwait', 'apmonth', 'apmoney', 'apnext', 'offasked'].map(panelOf) };
 /* the skills are files, not tables: skills.js reads them, makes the side and the home */
 SCREEN_APPS.skills = { name: 'Skills', icon: 'sparkles', color: '#7048e8', rules: ['skill'], tables: [], side: [], home: () => [] };
 /* the page of notes.html (notes.js), which reads the tables a note can name when the base has them */
 SCREEN_APPS.notes = { name: 'Notes', icon: 'notepad-text', color: '#b07900', side: [['note'], ['note_board']], tables: ['contact', 'orders', 'order_line', 'product', 'support_ticket', 'project', 'property', 'knowledge_article'], home: () => [] };
 /* the rules of the CRM, drawn inside the CRM's own page (kybernos-plugin/apps/crm): `solo`, one page without a menu */
+SCREEN_APPS.website = { site: 1, name: kt('Site web', 'Website'), icon: 'layout-dashboard', color: '#0b7285', rules: ['site_page'], tables: ['form'], side: [['site_page']], home: () => ['pbpages', 'pbchg', 'pblist'].map(panelOf) };
+SCREEN_APPS.blog = { site: 1, name: 'Blog', icon: 'notepad-text', color: '#c05621', rules: ['blog_post'], tables: [], side: [['blog_post'], ['Reports', 'Rapports', 'notepad-text', [['blog_post', 'topic', 'Articles by Topic', 'Articles par rubrique'], ['blog_post', 'author', 'Articles by Author', 'Articles par auteur']]]], home: () => ['pbrev', 'pbplan', 'pbarts', 'pbnext', 'pblast'].map(panelOf) };
+SCREEN_APPS.forms = { site: 1, name: kt('Formulaires', 'Forms'), icon: 'clipboard-list', color: '#2b8a3e', rules: ['form_answer', 'form'], tables: ['form_question', 'contact'], side: [['form'], ['form_answer'], ['Reports', 'Rapports', 'notepad-text', [['form_answer', 'form', 'Answers by Form', 'Réponses par formulaire']]]], home: () => ['pbnew', 'pbopen', 'pbforms', 'pbans'].map(panelOf) };
 SCREEN_APPS.crm = { name: 'CRM', icon: 'user', color: '#0b7285', solo: 'rules', rules: ['deal', 'company', 'contact'], tables: ['contact'], side: [], home: () => [] };
 const APP = (id => ({ id, ...SCREEN_APPS[id] }))(Object.hasOwn(SCREEN_APPS, QS.get('app') || '') ? QS.get('app') : 'alm');
 const appTables = () => new Set([...APP.side.flatMap(x => x.length === 1 ? [x[0]] : x[3].map(k => Array.isArray(k) ? k[0] : k)), ...APP.tables]);
@@ -123,6 +132,7 @@ const HOME = APP.id === 'alm' ? 'home' : 'home:' + APP.id;
 function sideOf() {
   const e = [[kt('Accueil', 'Home'), 'house', 'home']], one = (k, sub) => { if (Array.isArray(k)) { const d = BYKEY[k[0]]; if (d && fld(d, k[1])) e.push([kt(k[3], k[2]), 'chart-line', `report:${d.name}:${k[1]}`, 1]); } else if (BYKEY[k]) e.push([BYKEY[k].plural, BYKEY[k].icon, BYKEY[k].name, sub]); };
   APP.side.forEach(x => { if (x.length === 1) return one(x[0]); if (!x[3].some(k => BYKEY[Array.isArray(k) ? k[0] : k])) return; e.push([kt(x[1], x[0]), x[2], 'section']); x[3].forEach(k => one(k, 1)); });
+  if (APP.site) e.push([kt('Publication', 'Publishing'), 'globe', 'site']);
   if (APP.rules) e.push([kt('Règles', 'Rules'), 'list-checks', 'rules']);
   return side(e);
 }

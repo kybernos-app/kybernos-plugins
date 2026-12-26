@@ -28,6 +28,7 @@ import { makeSigner } from './agent/signer.mjs'
 import { businessOf, moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { joinThread, makeHeld } from './held.mjs'
 import { makeRules } from './modules/rules.mjs'
+import { makeSite } from './web/register.mjs'
 import { makeAskOnce } from './agent/ask-once.mjs'
 import { ruleTool } from './agent/rule-tools.mjs'
 import { makeScreenComments } from './screen-comments.mjs'
@@ -428,6 +429,8 @@ export function apply (ctx, options = {}) {
     // Comments on the screens of an app, sent to a chat and taken back (screen-comments.mjs).
     const layouts = makeScreenLayouts({ service: seen, file: join(dirname(dbsDir(home)), 'layouts.json') })
     const comments = makeScreenComments({ service: seen, layouts, file: join(dirname(dbsDir(home)), 'comments.json'), folder: join(dirname(dbsDir(home)), 'apps'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [], waiting: () => (held === null ? [] : held.source.list().items) })
+    // What of an app is published, and its pages (web/register.mjs); the files for Kaby go where the chats of the apps work.
+    const site = makeSite({ service: seen, owner: service, file: join(dirname(dbsDir(home)), 'site.json'), folder: join(dirname(dbsDir(home)), 'apps') })
     // The chat of a ticket is a session of DSH, one per ticket (modules/ticket-chat.mjs).
     const tickets = makeTicketChat({ service, seen, folder: join(dirname(dbsDir(home)), 'helpdesk'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [] })
     mountTicketContext(ctx, tickets, access.asAgent, say)
@@ -436,7 +439,7 @@ export function apply (ctx, options = {}) {
       try {
         const own = c.get('webServer')
         const webServer = own === undefined ? undefined : access.guardServer(own, isReserved)
-        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules))
+        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
         if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }
@@ -447,8 +450,8 @@ export function apply (ctx, options = {}) {
     }
     // what a rule does once a record is written is done from the journal, a moment later, whoever wrote
     if (options.rulesEveryMs !== 0) {
-      let told = ''
-      const beat = setInterval(() => { try { rules.tick() } catch (e) { const t = why(e); if (t !== told) { told = t; say('the rules could not act: ' + t) } } }, Number.isFinite(options.rulesEveryMs) ? options.rulesEveryMs : 3000)
+      let told = '', beats = 0
+      const beat = setInterval(() => { try { rules.tick(); if (++beats % 10 === 1) site.tick() } catch (e) { const t = why(e); if (t !== told) { told = t; say('the rules could not act: ' + t) } } }, Number.isFinite(options.rulesEveryMs) ? options.rulesEveryMs : 3000)
       if (typeof beat.unref === 'function') beat.unref()
       retraits.push(() => clearInterval(beat))
     }
