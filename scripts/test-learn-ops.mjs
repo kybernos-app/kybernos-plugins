@@ -1,12 +1,12 @@
-// A gesture shown once and done again (hands-ops-learn.mjs), on a real Chrome and a small site of our own (lib-learn-site.mjs).
-//   node packages/kybernos-vault/test-learn-ops.mjs
+// A gesture shown once and done again (packages/kybernos-vault/hands-ops-learn.mjs), on a real Chrome and a small site of our own (scripts/lib-learn-site.mjs).
+//   node scripts/test-learn-ops.mjs
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHandsServer, LONG_OPS, PROFILES } from './hands-server.mjs'
-import { LEARN_OPS, storeFile } from './hands-ops-learn.mjs'
-import { fileKeyStore } from './key-store.mjs'
-import { findChrome } from './browser-chrome.mjs'
+import { createHandsServer, LONG_OPS, PROFILES } from '../packages/kybernos-vault/hands-server.mjs'
+import { LEARN_OPS, storeFile } from '../packages/kybernos-vault/hands-ops-learn.mjs'
+import { fileKeyStore } from '../packages/kybernos-vault/key-store.mjs'
+import { findChrome } from '../packages/kybernos-vault/browser-chrome.mjs'
 import { startLumen } from './lib-learn-site.mjs'
 
 let failed = 0
