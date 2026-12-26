@@ -105,8 +105,8 @@ function fieldOf(f) {
 function tableOf(o) {
   const L = LAY[APP.id + ':' + o.key] || LAY[o.key] || {}, name = kt(L.fr, L.en) || o.label, only = APP.only?.[o.key], kept = f => L.hide?.includes(f.key), all = o.fields.filter(f => !kept(f) && !L.never?.includes(f.key)).map(f => fieldOf(f.key === only?.[0] ? { ...f, options: f.options.filter(x => only[1].includes(x.key)) } : f)), get = n => all.find(f => f.n === n), title = o.title === 'name' ? 'name_' : o.title;
   (CALC[o.key] || []).forEach(([n, en, fr, t, opts]) => { const f = { n: '%' + n, k: '', l: kt(fr, en), t, ro: true, calc: true, o: '' }; if (opts) { f.o = opts.map(v => kt(v[2], v[1])); f.keys = Object.fromEntries(opts.map(v => [kt(v[2], v[1]), v[0]])); f.hues = Object.fromEntries(opts.map(v => [kt(v[2], v[1]), hue(v[3])])); } all.push(f); });
-  /* `fixed`: only a gesture of the app changes it. `auto`: the host fills it in when it is left blank */
-  all.forEach(f => { if (L.fixed?.includes(f.n)) f.fix = true; if (L.fixed && f.calc) f.fix = true; if (L.auto?.includes(f.n)) f.req = false; });
+  /* `fixed`: only a gesture of the app changes it, or the host alone when the app says `host`. `auto`: the host fills it in when it is left blank. `unseen`: a column when somebody wants one, never a field of the form */
+  all.forEach(f => { if (L.fixed?.includes(f.n)) f[L.host ? 'ro' : 'fix'] = true; if (L.fixed && f.calc && !L.host) f.fix = true; if (L.auto?.includes(f.n)) f.req = false; if (L.unseen?.includes(f.n)) f.hid = true; });
   const used = new Set(), out = [], put = cols => cols.forEach((c, i) => { if (i) out.push({ t: 'Column', n: 'col' + out.length }); c.forEach(n => { const f = get(n); if (f && !used.has(n)) { used.add(n); out.push(f); } }); });
   if (L.main) { put(L.main); L.secs.forEach(([en, open, cols]) => { if (!cols.flat().some(n => get(n) && !used.has(n))) return; out.push({ t: 'Section', l: T(en), fold: open ? 2 : 1, n: 'sec-' + en }); put(cols); }); }
   else { const short = all.filter(f => !['Text', 'Links', 'Files'].includes(f.t)), half = Math.ceil(short.length / 2); put([[title, ...short.slice(0, half).map(f => f.n)], short.slice(half).map(f => f.n)]); }
@@ -114,7 +114,7 @@ function tableOf(o) {
   const status = L.status && get(L.status) ? L.status : get('status')?.t === 'Select' ? 'status' : all.find(f => f.t === 'Select')?.n || '', sf = status && get(status);
   const cols = (L.cols || [status, ...all.filter(f => f.n !== title && f.n !== status && !['Text', 'Links', 'Files'].includes(f.t)).slice(0, 3).map(f => f.n)]).filter(n => n && get(n));
   all.forEach(f => { f.list = f.n === title || cols.includes(f.n); f.std = (L.std || [title, status]).includes(f.n); });
-  const lab = k => sf?.o.find(l => sf.keys[l] === k), d = { key: o.key, name, plural: L.plural ? kt(L.plural[1], L.plural[0]) : o.label, icon: L.icon || 'table-2', title, colors: sf?.hues || {}, status, fields: out, kept: o.fields.filter(kept).map(fieldOf), rows: [], cols, dcols: cols, dview: L.view || 'list', grp: get(L.grp) ? L.grp : '', off: [], flt: (L.flt || []).map(([n, op, k]) => [n, op, get(n)?.o.find(l => get(n).keys[l] === k)]).filter(f => f[2]), by: get(L.by) ? L.by : '', ref: get(L.ref || 'ref') ? L.ref || 'ref' : '', noid: !!L.noid, noband: !!L.noband, sort0: get(L.sort) ? L.sort : 'creation' };
+  const lab = k => sf?.o.find(l => sf.keys[l] === k), d = { key: o.key, name, plural: L.plural ? kt(L.plural[1], L.plural[0]) : o.label, icon: L.icon || 'table-2', title, colors: sf?.hues || {}, status, fields: out, kept: o.fields.filter(kept).map(f => Object.assign(fieldOf(f), L.host && L.fixed?.includes(f.key) ? { ro: true } : {})), rows: [], cols, dcols: cols, dview: L.view || 'list', grp: get(L.grp) ? L.grp : '', off: [], flt: (L.flt || []).map(([n, op, k]) => [n, op, get(n)?.o.find(l => get(n).keys[l] === k)]).filter(f => f[2]), by: get(L.by) ? L.by : '', ref: get(L.ref || 'ref') ? L.ref || 'ref' : '', noid: !!L.noid, noband: !!L.noband, sort0: get(L.sort) ? L.sort : 'creation' };
   d.due = get('due_date') ? 'due_date' : '';
   d.done = L.done ? L.done.map(lab).filter(Boolean) : Object.keys(d.colors).filter(k => d.colors[k] === 'green');
   if (L.act && lab(L.act[0]) && lab(L.act[1])) d.act = { from: lab(L.act[0]), to: lab(L.act[1]), l: kt(L.act[3], L.act[2]), back: kt(L.act[5], L.act[4]) };
@@ -155,6 +155,14 @@ SCREEN_APPS.blog = { site: 1, name: 'Blog', icon: 'notepad-text', color: '#c0562
 SCREEN_APPS.forms = { site: 1, name: kt('Formulaires', 'Forms'), icon: 'clipboard-list', color: '#2b8a3e', rules: ['form_answer', 'form'], tables: ['form_question', 'contact'], side: [['form'], ['form_answer'], ['Reports', 'Rapports', 'notepad-text', [['form_answer', 'form', 'Answers by Form', 'Réponses par formulaire']]]], home: () => ['pbnew', 'pbopen', 'pbforms', 'pbans'].map(panelOf) };
 SCREEN_APPS.shop = { site: 1, name: kt('Boutique', 'Online shop'), icon: 'shopping-cart', color: '#b52472', rules: ['orders', 'product'], tables: ['order_line', 'product_variant', 'stock_move', 'product_combo', 'contact'], side: [['orders'], ['product'], ['shop_delivery'], ['product_promo'], ['Reports', 'Rapports', 'notepad-text', [['orders', 'source', 'Orders by Source', 'Commandes par origine'], ['orders', 'delivery', 'Orders by Delivery Choice', 'Commandes par mode de remise']]]],
   home: () => ['shnew', 'shmonth', 'shon', 'low', 'shlast', 'shhow'].map(panelOf) };
+/* the money (money.js and the files beside it): each of the four apps works alone, and reads what the others hold when they are there */
+const MONEY_READ = ['payment', 'payment_part', 'contact', 'own_company', 'tax', 'period', 'invoice', 'invoice_line', 'supplier_invoice', 'supplier_invoice_line', 'expense', 'product', 'purchase_order', 'purchase_line', 'receipt_line', 'till_session', 'till_sale', 'till_line', 'till_payment', 'till_cash'], MONEY_SET = ['Settings', 'Réglages', 'wrench', ['own_company', 'tax']];
+SCREEN_APPS.invoicing = { name: kt('Facturation', 'Invoicing'), icon: 'file', color: '#1f7a4d', rules: ['invoice', 'supplier_invoice'], tables: [...MONEY_READ, 'orders', 'order_line'], side: [['invoice'], ['subscription'], ['supplier_invoice'], ['payment'], ['contact'], ['Reports', 'Rapports', 'notepad-text', [['invoice', 'contact', 'Invoices by Customer', 'Factures par client'], ['supplier_invoice', 'category', 'Invoices to Pay by Category', 'Factures à payer par catégorie']]], MONEY_SET],
+  home: () => ['mn_due', 'mn_late', 'mn_month', 'mn_owe', 'mn_todo', 'mn_age'].map(panelOf) };
+SCREEN_APPS.expenses = { name: kt('Dépenses', 'Expenses'), icon: 'credit-card', color: '#b8501f', rules: ['expense'], tables: MONEY_READ, side: [['expense'], ['payment'], ['Reports', 'Rapports', 'notepad-text', [['expense', 'category', 'Expenses by Category', 'Dépenses par catégorie'], ['expense', 'who', 'Expenses by Person', 'Dépenses par personne']]], MONEY_SET],
+  home: () => ['mn_ok', 'mn_back', 'mn_spent', 'mn_norec', 'mn_xtodo', 'mn_cat'].map(panelOf) };
+SCREEN_APPS.bank = { name: kt('Banque', 'Bank'), icon: 'arrow-right-left', color: '#2458b8', rules: ['bank_line'], tables: MONEY_READ, side: [['bank_line'], ['bank_account'], ['payment'], MONEY_SET], home: () => ['mn_bal', 'mn_match', 'mn_in', 'mn_out', 'mn_first', 'mn_flow'].map(panelOf) };
+SCREEN_APPS.books = { name: kt('TVA et comptable', 'VAT and accountant'), icon: 'book-open', color: '#6741a5', tables: [...MONEY_READ, 'bank_line', 'bank_account'], side: [['period'], MONEY_SET], home: () => ['mn_vat', 'mn_col', 'mn_ded', 'mn_open', 'mn_miss', 'mn_vats'].map(panelOf) };
 SCREEN_APPS.crm = { name: 'CRM', icon: 'user', color: '#0b7285', solo: 'rules', rules: ['deal', 'company', 'contact'], tables: ['contact'], side: [], home: () => [] };
 /* `pages`: the pages of an app that are not a table, under the home page: [page, English, French, icon] */
 Object.assign(SCREEN_APPS, {
@@ -264,7 +272,7 @@ function sync() {
     }
     const ch = held(d).filter(f => !f.ro && !same(now[f.n], s.v[f.n])); if (!ch.length) return;
     hit = true; const was = Object.fromEntries(ch.map(f => [f.n, s.v[f.n]])); s.v = now; const values = Object.fromEntries(ch.map(f => [f.k, f])), id = r.name;
-    queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'update', id: real(id), values: Object.fromEntries(Object.entries(values).map(([k, f]) => [k, outOf(f, real(now[f.n]))])) }); if (!x.ok) await refused(d, x, { name: S.name === id ? id : real(id), now }, () => Object.assign(SNAP.get(real(id))?.v || {}, was)); });
+    queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'update', id: real(id), values: Object.fromEntries(Object.entries(values).map(([k, f]) => [k, outOf(f, real(now[f.n]))])) }); if (!x.ok) return refused(d, x, { name: S.name === id ? id : real(id), now }, () => Object.assign(SNAP.get(real(id))?.v || {}, was)); if (x.record && vf(d).some(f => f.ro && !f.calc)) { filled(d, x.record, true); calc(); draw(); } });
   }));
   SNAP.forEach((s, id) => { if (seen.has(id)) return; hit = true; SNAP.delete(id); GONE.add(id); queue(async () => { const x = await api('POST', '/write', { db: DB, object: s.d.key, op: 'delete', id: real(id) }); if (!x.ok) await refused(s.d, x, undefined, () => { GONE.delete(id); SNAP.set(id, s); }); }); });
   if (hit) calc();
@@ -276,10 +284,11 @@ function renamed(d, a, b) {
   Object.values(DT).forEach(x => x.rows.forEach(fix)); SNAP.forEach(x => fix(x.v)); if (S.name === a) S.name = b; if (S.draft) fix(S.draft); if (S.sel.delete(a)) S.sel.add(b);
 }
 
-/* what the host wrote by itself in a field left blank (the number of a ticket): shown at once, in the open record too, or the next save would blank it */
-function filled(d, rec) {
+/* what the host wrote by itself in a field left blank (the number of a ticket), or in one that only it writes (`ro`, the state of an expense): shown at once, in the open record too, or the next save would blank it */
+function filled(d, rec, only) {
   const row = d.rows.find(r => r.name === rec.id), s = SNAP.get(rec.id), none = v => v === '' || v === null || v === undefined; if (!row || !s || !rec.values) return;
-  vf(d).forEach(f => { const v = rec.values[f.k]; if (f.calc || f.secret || none(v) || Array.isArray(v) || !none(s.v[f.n])) return; s.v[f.n] = inOf(f, v); [row, S.draft?.name === rec.id && S.draft].forEach(o => { if (o && none(o[f.n])) o[f.n] = inOf(f, v); }); });
+  vf(d).forEach(f => { const v = rec.values[f.k]; if (f.ro && !f.calc && !f.secret && !Array.isArray(v) && f.k in rec.values) { const x = none(v) ? '' : inOf(f, v); s.v[f.n] = x; [row, S.draft?.name === rec.id && S.draft].forEach(o => { if (o) o[f.n] = x; }); return; }
+    if (only || f.calc || f.secret || none(v) || Array.isArray(v) || !none(s.v[f.n])) return; s.v[f.n] = inOf(f, v); [row, S.draft?.name === rec.id && S.draft].forEach(o => { if (o && none(o[f.n])) o[f.n] = inOf(f, v); }); });
 }
 
 /* ---------- what somebody else changed: Kaby, another window, a person of the team ---------- */

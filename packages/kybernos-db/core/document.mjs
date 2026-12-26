@@ -97,6 +97,10 @@ export function readDocument (text, { answer = null, today }) {
     if (past.length > 0) { v.date = past[0]; if (past.length > 1) doubts.add('date') }
     const first = lines.map((l) => l.replace(/\s+/g, ' ').trim()).find((l) => (l.match(/\p{L}/gu) ?? []).length > 2)
     if (first !== undefined) { v.title = first.slice(0, 120); doubts.add('title') }
+    const number = /(?:facture|invoice)[ \t]*(?:n[°o]\.?|num[ée]ro|number|no\.?|#)[ \t]*:?[ \t]*([a-z0-9][a-z0-9/_.-]*\d[a-z0-9/_-]*)/i.exec(t)
+    if (number !== null) v.number = number[1].slice(0, 60)
+    const due = lines.filter((l) => /echeance|due date|a regler (le|avant)|a payer (le|avant)|payable (le|by)/.test(flat(l))).flatMap(datesOf)
+    if (due.length > 0) v.due_date = due.at(-1)
   }
   if (v.total === undefined && v.date === undefined && v.number === undefined) return { ok: false, code: 'unread' }
   if (v.date !== undefined && v.date > today) doubts.add('date')
