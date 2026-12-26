@@ -144,6 +144,7 @@ const rule = (sel) => { const m = new RegExp('(?:^|\\n)' + esc(sel) + '\\{([^}]*
   assert.ok(nav.includes("h('optgroup', { key: g[0], label: kbV9Word(g[0]) }") && nav.includes('KB_V9_MENU.map('), 'one optgroup per named menu group, built from KB_V9_MENU (so every id of the menu is an option)')
   assert.ok(src.includes("const kbV9Opt = (p, id) => h('option', { key: id, value: id }, kbV9Word(id)"), 'an option per section id, named like its button')
   const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'agent-team-sheet.css'), 'utf8')
+  assert.match(css, /\.kb9m \.link\[data-kb="agent-overview-convs-all"\]\{[^}]*color: var\(--dsw-alias-label-primary\)[^}]*text-decoration: underline/, 'agent overview See all uses primary text (AA contrast) and stays visibly a link')
   assert.ok(/\n\.kb9m \.kb9v-navsel\{display:none\}\n@media \(max-width:760px\)\{/.test(css), 'hidden on desktop, the phone block follows')
   const phone = css.slice(css.indexOf('@media (max-width:760px){\n.kb9m .body'))
   assert.match(phone, /\.kb9m \.body\{grid-template-columns:minmax\(0,1fr\);min-height:0\}/, 'one column')
