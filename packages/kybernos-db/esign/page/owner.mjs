@@ -424,7 +424,7 @@ export function build ({ React, kt: translate, call, qs, base, svg, stamp }) {
 
   const Screen = ({ p }) => {
     const [data, setData] = useState({ status: 'loading', requests: [], error: '' })
-    const [at, setAt] = useState(null) // null: the list · 'new' · the id of a request
+    const [at, setAt] = useState(p.start || null) // null: the list · 'new' · the id of a request (`p.start`: the one another screen asked for)
     const [links, setLinks] = useState([])
     const alive = useRef(true)
     const last = useRef('')
@@ -443,7 +443,7 @@ export function build ({ React, kt: translate, call, qs, base, svg, stamp }) {
       return () => { alive.current = false; clearInterval(t) }
     }, [])
     useEffect(() => { load() }, [p.db.fingerprint])
-    const go = (to) => { setLinks([]); setAt(to); load() }
+    const go = (to) => { if (to === null && typeof p.leave === 'function') { p.leave(); return } setLinks([]); setAt(to); load() }
     const contacts = (p.related && Array.isArray(p.related.contact) ? p.related.contact : []).slice(0, 2000)
     const request = data.requests.find((r) => r.id === at)
     let body

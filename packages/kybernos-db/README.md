@@ -218,6 +218,19 @@ Four modules, each usable alone: only Payroll reads the others, and it works wit
 **Rules**: subjects `project`, `project_task`, `time_entry`, `pay_item`, and `time_off` with one more measure, how many people are already away.
 **Not here yet**: the hours of an agent, the leave of a collective agreement (the count and the days a month are settings of the employee), a direct sending to payroll software. Tests: `test-team.mjs`, `test-work-rules.mjs`.
 
+## Contracts, Recruiting, Fleet, Resources, Events, Courses, Discussions and Calls (`modules/{office,meet}-rows.mjs`, `modules/team-acts.mjs`, since 2026-12-26)
+Eight modules, each usable alone but Discussions, which builds on projects. Their tables are `modules/<id>.json`, their screens `screens/<id>.js` (`talks.js` for the last two).
+
+**The rules are in the host.** `office-rows.mjs` and `meet-rows.mjs` say what a row may become, `team-acts.mjs` holds the gestures that touch several rows (`POST /kybernos-db/team`): a ticket let in once, a quiz marked, an application erased, a resource booked without two bookings at once. An agent changes no contract in force, chooses or refuses no applicant, passes no course and sets no call with somebody by itself.
+
+**Contracts and the e-signature.** `contract-door.mjs` makes the document and the request; the person signs in the e-signature's own screen, opened over the frame (`kbScreenSign`). The link works on this computer and no e-mail leaves.
+
+**Events** publish like the other tables of `web/`. A ticket is a random code drawn as a QR code (`screens/qr.js`): no name in it. The camera needs a browser with `BarcodeDetector`; the code can always be typed.
+
+**Channels and calls have the chat of Kybernos** (`record-chat.mjs`, `POST /kybernos-db/record-chat`): one session per record, its id on the record, the record told to the agent as data. When Kaby answers in a channel is an instruction given to the agent, not a filter. A call is opened by the page around the screens (`kbScreenCall`, `kybernos-call`): it joins the person and Kaby; in a meeting held elsewhere Kaby only listens.
+
+Not here: a room a guest can enter by a link, a number dialled, a payment online, the devices themselves, the recording of a call. The journal keeps the old values of an application that was erased.
+
 ## Website, Forms, Blog, Shop, and what an app publishes (`modules/{website,forms,blog,shop}.json`, `web/`, `screens/publish.*`, since 2026-12-26)
 Three modules that stand alone: `site_page` (real HTML, CSS and JavaScript), `form` with its `form_question` and the `form_answer` received, `blog_post` (Markdown). With `service` and `staff` they are the tables of `WEB` (`web/site.mjs`): the fields a visitor may see, the ones a person may hide, the address. A field that is not in that list, or that is protected, never leaves.
 
