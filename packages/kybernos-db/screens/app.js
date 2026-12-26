@@ -69,7 +69,7 @@ const go = (o, force) => {
   remember(); const { full, keep: kp, ...q } = o, was = S.dt, same = S.page === 'doc' && q.dt === S.dt && (!S.name || S.peek), pk = same && !!q.name && !full && !LAY[DT[q.dt].key]?.page && !oneOf(DT[q.dt]), open = S.peek && S.name;
   if (!(same && (pk || kp))) { Object.assign(S, { group: '', pg: 0, q: '', find: false, liked: false }); S.sel = new Set(); }
   Object.assign(S, { name: null, page: 'doc', draft: null, dirty: false, peek: pk }, q);
-    if (S.page === 'doc') { const vs = viewsOf(D()); if (o.view && !vs.includes(o.view)) o.view = S.view = vs[0]; if (!o.view && !(same && (pk || kp)) && (!S.name || S.dt !== was)) S.view = D().dview; }
+    if (S.page === 'doc') { const vs = viewsOf(D()); if (o.view && !vs.includes(o.view)) o.view = S.view = vs[0]; if (!o.view && !(same && (pk || kp)) && (!S.name || S.dt !== was)) S.view = firstView(D()); }
   if (S.name) S.draft = S.name === '*' ? { name: '*', ...(o.pre || {}) } : structuredClone(rowOf(D(), S.name) || null); if (S.page === 'doc' && S.name && !S.draft) { S.name = null; S.peek = false; }
   if (S.name === '*') { vf(D()).forEach(f => { if (f.t === 'Select' && (f.req || f.n === D().status) && !f.calc) S.draft[f.n] ||= f.o[0]; }); S.dirty = true; } if (S.name && S.name !== '*') aboutRow();
   document.body.classList.remove('nav'); closePop(); draw(); if (pk) { if (!open) $('.pk').classList.add('new'); $('.pk').scrollTop = 0; } else if (!kp) $('#main').scrollTop = 0;
@@ -140,6 +140,8 @@ const VIEWS = { list: [T('List View'), 'list'], report: [T('Report View'), 'tabl
 /* what one app adds to these screens (creative.js): a view of a list, by name, and what stands at the top of a record of a table */
 const MORE_VIEWS = {}, KEEP = [];
 const viewsOf = d => Object.keys(VIEWS).filter(k => !d.off.includes(k) && (MORE_VIEWS[k] ? MORE_VIEWS[k].fits(d) : k === 'kanban' ? vf(d).some(f => f.t === 'Select' && !f.calc) : k === 'dashboard' ? vf(d).some(f => ['Select', 'Link'].includes(f.t)) : true));
+/* the view a table opens on: the one of its layout when this app draws it (an employee's schedule is not drawn in Payroll), else the list */
+const firstView = d => viewsOf(d).includes(d.dview) ? d.dview : 'list';
 const grpF = d => S.view === 'report' ? S.group : S.view === 'kanban' ? (S.kan[S.dt] || (fld(d, d.status)?.calc ? '' : d.status) || vf(d).find(f => f.t === 'Select' && !f.calc)?.n) : d.grp;
 const burger = `<button class="ib burger" data-a="menu" aria-label="${T('Menu')}">${ic('menu')}</button>`;
 function listHead() {

@@ -2,7 +2,7 @@
 //
 //   node packages/kybernos-db/test-team.mjs
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -188,4 +188,13 @@ test('a team member makes a gesture only with the right on its table', () => {
   assert.equal(door('member').team({ op: 'pay_gather', month: '2027-01' }).error, 'forbidden')
   assert.equal(door('member').team({ op: 'nope' }).error, 'invalid')
   good(door('pay').team({ op: 'pay_gather', month: '2027-01' }, { via: 'page' }))
+})
+
+test('a table opens on a view its app draws: an employee has no schedule in Payroll', () => {
+  const src = readFileSync(new URL('./screens/app.js', import.meta.url), 'utf8')
+  const first = (more) => new Function('MORE_VIEWS', 'VIEWS', 'vf', /^const viewsOf = .*$/m.exec(src)[0] + '\n' + /^const firstView = .*$/m.exec(src)[0] + '\nreturn firstView')(more, { list: 1, report: 1, ...more }, () => [])
+  const staff = { key: 'staff', off: [], dview: 'planning' }
+  assert.equal(first({})(staff), 'list')
+  assert.equal(first({ planning: { fits: (d) => d.key === 'staff' } })(staff), 'planning')
+  assert.match(src, /S\.view = firstView\(D\(\)\)/)
 })
