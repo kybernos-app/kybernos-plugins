@@ -26,7 +26,7 @@ export const KEEPER = Object.freeze({
 })
 /** What only a gesture writes; null: the whole row. */
 const GUARDED = Object.freeze({
-  payment_part: null, period: null, payment: ['status', 'till'], invoice: ['status', 'kind', 'subtotal', 'vat', 'total', 'left', 'origin', 'subscription', 'network', 'network_ref', 'pay_link', 'reminders', 'reminded_on', 'frozen'],
+  payment_part: null, period: null, payment: ['status', 'till'], invoice: ['status', 'kind', 'subtotal', 'vat', 'total', 'left', 'origin', 'subscription', 'network', 'network_ref', 'network_why', 'pay_link', 'pay_ref', 'reminders', 'reminded_on', 'frozen'],
   subscription: ['day'], invoice_line: ['rate', 'source'], supplier_invoice: ['status', 'left', 'network_ref'], expense: ['status', 'billed'], bank_line: ['status', 'payments', 'note', 'fee', 'category', 'key', 'made'],
 })
 const FIRST = Object.freeze({

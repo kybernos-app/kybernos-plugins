@@ -71,6 +71,7 @@ import { envHosting, unavailableHosting } from './remote/hosting.mjs'
 import { makePublisher } from './remote/publisher.mjs'
 import { REGISTRY_FILE, openPublishedRegistry } from './remote/registry.mjs'
 import { DB_TEMPLATE_POINT } from './template.mjs'
+import { makeServices } from './connect/service.mjs'
 import { makeLive } from './live/service.mjs'
 import { mountLiveRoutes } from './live/routes.mjs'
 import { makeSignatures } from './esign/index.mjs'
@@ -423,6 +424,14 @@ export function apply (ctx, options = {}) {
       if (timer !== undefined && timer !== null && typeof timer.unref === 'function') timer.unref()
       retraits.push(() => clearInterval(timer))
     } catch (e) { live = null; say('live orders not available: ' + why(e)) }
+    // The e-invoicing platform and the card payments (connect/): asked on a click, and what they answered looked at again from time to time.
+    let services = null
+    try {
+      services = makeServices({ service, ...options.servicePorts })
+      const timer = setInterval(() => { services.tick().catch((e) => say('the invoicing services could not be looked at: ' + why(e))) }, Number.isFinite(options.servicesEveryMs) ? options.servicesEveryMs : 600000)
+      if (typeof timer.unref === 'function') timer.unref()
+      retraits.push(() => clearInterval(timer))
+    } catch (e) { services = null; say('invoicing services not available: ' + why(e)) }
     // Native e-signature (esign/): the evidence store is the truth, the business `signature_requests` table its mirror, kept in step by an outbox. Opened lazily on the
     // first request or delivery; a failure to build it leaves every other route in place and never stops DSH from starting.
     let signatures = null
@@ -454,7 +463,7 @@ export function apply (ctx, options = {}) {
       try {
         const own = c.get('webServer')
         const webServer = own === undefined ? undefined : access.guardServer(own, isReserved)
-        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site, makeContractDoor({ api, service, signatures }), talks, cards, documents))
+        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site, makeContractDoor({ api, service, signatures }), talks, cards, documents, services ?? undefined))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
         if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }

@@ -313,6 +313,22 @@ The **Products screen** (`client.js`, `ProductsScreen` and `ProductCard`) replac
 standard bar, what runs low said on top. In a product: count, adjust (a reason is asked), price and status, and one history that holds its price changes and its stock movements (`journal` with `linked`). The last movement of a
 variant is taken back by an opposite movement. Prices are brought to the cents of their currency when the module goes in: the shop theme had them in whole euros, which rounded 19.90 to 20.
 
+## Invoicing, Expenses, Bank, VAT and accountant (`modules/{finance,invoicing,expenses,bank,books}.json`, `modules/finance*.mjs`, `core/{money,books,statement,document}.mjs`, `connect/`, `screens/money*`, since 2026-12-26)
+
+- Four apps, each usable alone, over one base module without a tile (`finance`: the company, the VAT rates, the payments and what each of them pays). Customers and suppliers are the contacts.
+- **One sum, two readers.** `core/money.mjs` and `core/books.mjs` say what an invoice is worth, what is left on it, what a transaction pays and what a month owes. The page shows what they say, the host writes what they
+  say. Totals, states and numbers are refused to an ordinary write (`GUARDED`): a gesture gives them (`modules/finance-acts.mjs`, `POST /supply`), all of its rows or none.
+- **A validated invoice never changes.** It takes its number then, keeps what it said of both companies (`frozen`), and is corrected by a credit note. A closed month refuses every write dated in it.
+- **Matching is a view** of the transactions (`match`), not a page. It is worked out; Kaby is only asked for what nothing explains. Statements: CSV, OFX, CAMT.053, QIF (`core/statement.mjs`); the same line never comes in twice.
+- **A document fills the form in** (`agent/documents.mjs`): the words of the PDF, or of the picture when a reader is on, are read by the model of the person, or by rules without one. What somebody typed is never replaced, a
+  doubt is shown, and it always waits for a person. `document_add` is the same reader from a chat. The agent cannot approve an expense nor an invoice to pay.
+- **The accountant** gets the entries as a FEC file or a CSV. It is a proposal: there is no full accounting here, and the VAT is an estimate.
+- **Billit and Stripe** (`connect/`, `POST /kybernos-db/services`, an administrator's route). Keys in `services.json` (0600), never in an answer. Filing an invoice, declaring a payment and making a link happen on a click of a
+  person; no tool of the agent does it. Every ten minutes, in live mode only, the answers are read again: `network`, card payments noted once by their reference, invoices of suppliers in « to check ». In test mode nothing is
+  written on an invoice. A cut call is asked again without doing it twice (idempotency keys, then a look at what is there).
+- Not here: a connection to a bank, a transfer, the declaration of sales to private persons and abroad (e-reporting), credit notes received through the platform, an invoice in another currency paid by card in that currency, more than
+  one company in an app. `connect/` was only tried against pretend services (`test-services.mjs`), never with a real account.
+
 ## What an agent may not do alone (`held.mjs`, since 2026-12-22)
 
 In the products, four simple rules: a price lowered by 20% or more (a promotion or a variant's price counts), a stock moved by 10 units or more, a product put on sale, a product taken off sale or

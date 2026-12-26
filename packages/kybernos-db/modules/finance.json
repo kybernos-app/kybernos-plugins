@@ -578,6 +578,14 @@
           "protection": "personal"
         },
         {
+          "key": "e_address",
+          "type": "text",
+          "label": {
+            "en": "E-invoicing address",
+            "fr": "Adresse de facturation électronique"
+          }
+        },
+        {
           "key": "country",
           "type": "choice",
           "label": {

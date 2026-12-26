@@ -205,8 +205,8 @@ export function makeAccess ({ file, account = accountPerson, seat = (req) => pag
   }
 }
 
-/** The routes that are an administrator's: the app itself, its publication, the feeds and links with other apps, the signatures. */
-export const isReserved = (path) => /^\/kybernos-db\/(?:app|module|impact|publish-check|publish|unpublish|open-web|pages|page|refresh|layout|live|live-secret|contract|esign\/(?!owner\.mjs$).*)$/.test(path)
+/** The routes that are an administrator's: the app itself, its publication, the feeds and links with other apps, the services that send invoices and take payments, the signatures. */
+export const isReserved = (path) => /^\/kybernos-db\/(?:app|module|impact|publish-check|publish|unpublish|open-web|pages|page|refresh|layout|live|live-secret|services|contract|esign\/(?!owner\.mjs$).*)$/.test(path)
 const FORBIDDEN = Object.freeze({ error: 'forbidden', message: 'only an administrator may do this' })
 /** The tools that build. */
 const BUILDS = /^(?:db_(?:create|archive|restore)|object_define|field_add|field_update|relation_add|view_\w+|module_\w+|live_link_\w+|signature_\w+|app_screen_layout)$/

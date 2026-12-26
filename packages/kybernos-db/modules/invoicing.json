@@ -502,11 +502,27 @@
           }
         },
         {
+          "key": "network_why",
+          "type": "text",
+          "label": {
+            "en": "Answer of the platform",
+            "fr": "Réponse de la plateforme"
+          }
+        },
+        {
           "key": "pay_link",
           "type": "url",
           "label": {
             "en": "Payment link",
             "fr": "Lien de paiement"
+          }
+        },
+        {
+          "key": "pay_ref",
+          "type": "text",
+          "label": {
+            "en": "Reference of the payment link",
+            "fr": "Référence du lien de paiement"
           }
         },
         {

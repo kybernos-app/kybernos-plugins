@@ -511,6 +511,24 @@ export const MONEY_ACTS = Object.freeze(Object.fromEntries([
   ...of({ all: ['period', 'update'], month_rows: ['period', 'create'] }, books),
 ]))
 export const isMoneyAct = (op) => typeof op === 'string' && Object.hasOwn(MONEY_ACTS, op)
+
+/** What a service answered (connect/service.mjs). Neither the page nor Kaby can ask for these: « filed » is only written once the platform said it. */
+const MARKS = {
+  invoice_network (c, a) { const i = issued(c, a.id); c.put('invoice', i.id, Object.fromEntries(['network', 'network_ref', 'network_why'].filter((k) => k in a).map((k) => [k, a[k]]))); return { object: 'invoice', id: i.id } },
+  invoice_link (c, a) { const i = issued(c, a.id); c.put('invoice', i.id, { pay_link: a.link, pay_ref: a.ref }); return { object: 'invoice', id: i.id } },
+  /** An invoice a supplier sent through the platform: `{ ref, seller: { name, siren, vat_number }, values, files }`. It is there to be checked, like any other. */
+  bill_received (c, a) {
+    const same = (x, y) => !blank(x) && !blank(y) && String(x).replace(/\s/g, '').toUpperCase() === String(y).replace(/\s/g, '').toUpperCase()
+    const l = c.M.T('contact')
+    const who = l.find((x) => same(x.siren, a.seller.siren)) ?? l.find((x) => same(x.vat_number, a.seller.vat_number)) ?? l.find((x) => same(x.name, a.seller.name))
+    const known = who === undefined ? undefined : c.M.T('supplier_invoice').find((b) => b.contact === who.id && same(b.title, a.values.title))
+    if (known !== undefined) { if (blank(known.network_ref)) c.put('supplier_invoice', known.id, { network_ref: a.ref }); return { object: 'supplier_invoice', id: known.id, known: true } }
+    const contact = who?.id ?? c.row('contact', Object.fromEntries(Object.entries({ name: a.seller.name, kind: 'company', type: 'supplier', siren: a.seller.siren, vat_number: a.seller.vat_number }).filter(([, v]) => !blank(v))))
+    const id = c.row('supplier_invoice', { ...Object.fromEntries(Object.entries(a.values).filter(([, v]) => !blank(v))), contact, source: 'platform', ...(a.files?.length > 0 ? { files: a.files } : {}) })
+    c.put('supplier_invoice', id, { network_ref: a.ref })
+    return { object: 'supplier_invoice', id, known: false }
+  },
+}
 const READ = ['invoice', 'invoice_line', 'supplier_invoice', 'expense', 'payment', 'payment_part', 'bank_line', 'period']
 
 export function moneyAct (db, about, by, sign) {
@@ -520,7 +538,10 @@ export function moneyAct (db, about, by, sign) {
   if (!kept(db, object)) return no('no_module', 'the ' + KEEPER[object] + ' module is not on in this app')
   // a total is worked out on every row: somebody who sees some of them only would write a wrong one
   if (db.limited === true && READ.some((k) => has(db, k) && !db.rights(k).see.every((n) => n > 0))) return no('forbidden', 'your rights do not let you see all the accounts')
-  return db.together(() => {
-    try { return { ok: true, op, ...run(context(db, by, sign), about) } } catch (e) { if (e instanceof Refused) return e.answer; throw e }
-  })
+  return whole(db, op, run, about, by, sign)
 }
+const whole = (db, op, run, about, by, sign) => db.together(() => {
+  try { return { ok: true, op, ...run(context(db, by, sign), about) } } catch (e) { if (e instanceof Refused) return e.answer; throw e }
+})
+/** One of MARKS, for the host itself. */
+export const moneyMark = (db, about, by, sign = {}) => (kept(db, 'invoice') ? whole(db, about.op, MARKS[about.op], about, by, sign) : no('no_module', 'the invoicing module is not on in this app'))

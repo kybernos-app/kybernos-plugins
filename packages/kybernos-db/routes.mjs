@@ -145,7 +145,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents) => ({
+export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
@@ -172,6 +172,8 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules, si
   } : {}),
   ...(rules ? { rules: { method: 'POST', run: (b, req) => rules.tell(b, pagePerson(req)) } } : {}),
   ...(documents ? { scan: { method: 'POST', run: (b) => documents.scan(b) } } : {}),
+  // the e-invoicing platform and the card payments (connect/service.mjs), for an administrator (access/index.mjs)
+  ...(services ? { services: { method: 'POST', run: (b, req) => services.run(b, { via: 'page', person: pagePerson(req) }) } } : {}),
   ...(site ? {
     site: { method: 'GET', run: (q) => site.read(q) },
     'site-act': { method: 'POST', run: (b, req) => site.act(b, { via: 'page', person: pagePerson(req) }) },
@@ -432,7 +434,7 @@ export const siteHandler = (site) => async (req, res) => {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'qr', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'talks', 'publish', 'supply', 'goods', 'making', 'view3d', 'plant', 'care', 'till', 'money', 'money-invoice', 'money-expense', 'money-bank', 'money-books', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'qr', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'talks', 'publish', 'supply', 'goods', 'making', 'view3d', 'plant', 'care', 'till', 'money', 'money-invoice', 'money-services', 'money-expense', 'money-bank', 'money-books', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'planning.css': ['planning.css', 'text/css; charset=utf-8'],
@@ -479,9 +481,9 @@ export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
 }
 
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents) {
+export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }
