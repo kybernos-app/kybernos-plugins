@@ -9,7 +9,7 @@ import { openDb } from './store/index.mjs'
 import { ensureBusiness, installModule, setModuleState } from './modules/engine.mjs'
 import { pathsOf } from './modules/host.mjs'
 import { projectsDoor, projectsManifest } from './modules/projects.mjs'
-import { upgradeProjects } from './modules/projects-upgrade.mjs'
+import { upgradeModule } from './modules/module-upgrade.mjs'
 import { projectTasksDoor } from './modules/project-tasks.mjs'
 import { validateModule } from './modules/spec.mjs'
 
@@ -81,14 +81,14 @@ test('Projects: a failed backup or a failed second field leaves no partial chang
   const { db, snapshots, door } = legacy(t)
   const before = [db.objects(), db.modules()]
   const manifest = projectsManifest()
-  assert.equal(upgradeProjects({ db, manifest }).code, 'snapshot')
+  assert.equal(upgradeModule({ db, manifest }).code, 'snapshot')
   assert.deepEqual([db.objects(), db.modules()], before)
   let writes = 0
   const broken = { ...db, addField (...args) {
     if (++writes === 2) return { ok: false, message: 'simulated failure' }
     return db.addField(...args)
   } }
-  assert.equal(upgradeProjects({ db: broken, manifest, snapshots }).code, 'failed')
+  assert.equal(upgradeModule({ db: broken, manifest, snapshots }).code, 'failed')
   assert.equal(writes, 2)
   assert.deepEqual([db.objects(), db.modules()], before)
   check(door.link())

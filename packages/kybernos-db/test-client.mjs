@@ -261,7 +261,7 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.deepEqual(core.list().map((t) => t.over), [9, null])
     assert.equal(T.screensUrl('alm', 'a1', 'bug', 'r&1', 'fr'), '/kybernos-db/screens/?db=a1&lang=fr&app=alm&object=bug&record=r%261')
     assert.equal(T.screensUrl('knowledge', 'a1', 'knowledge_article', '', 'en'), '/kybernos-db/screens/?db=a1&lang=en&app=knowledge')
-    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'knowledge', 'creative', 'journal', 'access'])
+    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'knowledge', 'helpdesk', 'creative', 'journal', 'access'])
     assert.deepEqual(T.launcherTiles().filter((t) => t.over !== undefined).map((t) => [t.id, t.over]), [['creative', 9]], 'it opens from the Creative Studio card')
     assert.deepEqual([T.rightsUrl('fr'), T.rightsUrl('en', 'activity')], ['/kybernos-db/screens/rights.html?lang=fr', '/kybernos-db/screens/rights.html?lang=en&object=activity'])
     await tile('issues').open()

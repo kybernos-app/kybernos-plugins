@@ -1417,7 +1417,7 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
 
   // Phone-first building blocks (the mockup's rows, tiles and round actions)
   const ic = (name, cls) => '<svg class="ic ' + (cls || '') + '" aria-hidden="true" focusable="false"><use href="#i-' + name + '"/></svg>';
-  const TYPE_ICON = { call: 'phone', sms: 'sms', email: 'mail', task: 'check', note: 'edit' };
+  const TYPE_ICON = { call: 'phone', sms: 'sms', email: 'mail', chat: 'sms', task: 'check', note: 'edit' };
   const lav = (txt, dot, soft) => '<span class="lav ' + (soft ? 'soft' : '') + '">' + esc(txt) + (dot ? '<i class="pd ' + (dot === true ? '' : dot) + '"></i>' : '') + '</span>';
   const lavIc = (name, dot) => '<span class="lav soft">' + ic(name) + (dot ? '<i class="pd ' + (dot === true ? '' : dot) + '"></i>' : '') + '</span>';
   // A row. A row that opens something is a div with role=button (a real button cannot hold the round action beside it).
@@ -2049,6 +2049,7 @@ function docIdentity(kind, value, options, h) {
     if (type === 'call') return { icon: '📞', label: 'Call' };
     if (type === 'email') return { icon: '✉', label: 'Email' };
     if (type === 'sms') return { icon: '💬', label: 'SMS' };
+    if (type === 'chat') return { icon: '💬', label: 'Chat' };
     if (type === 'task') return { icon: '☑', label: 'Task' };
     return { icon: '📝', label: 'Note' };
   }

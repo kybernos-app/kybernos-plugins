@@ -984,6 +984,7 @@ window.__ModuleLoader__.load({
         .kbtb *{box-sizing:border-box}
         .kbtb button{font:inherit}
         .kbtb :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+        .kbtb-scr{position:relative}.kbtb-scrchat{position:absolute;margin:1px;border-radius:0 0 15px 15px;overflow:hidden;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base)}
         .kbtb-alm{display:block;width:100%;min-height:420px;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1)}
         .kbtb-main{container:kbtb-page / inline-size;display:flex;flex-direction:column;gap:14px;min-width:0}
         .kbtb .kb6-headrow .kb8-primary{gap:7px;transition:transform .14s cubic-bezier(.2,.8,.2,1),filter .14s}
@@ -1778,6 +1779,7 @@ window.__ModuleLoader__.load({
         { id: 'properties', label: { en: 'Real estate agency', fr: 'Agence immobilière' }, tables: ['property', 'lettings', 'sales'], needs: ['property'], order: 13 },
         { id: 'issues', label: { en: 'ALM', fr: 'ALM' }, tables: ['test_run', 'bug', 'test_case', 'test_scenario', 'test_plan', 'test_result', 'milestone', 'alm_version', 'fix_campaign', 'worktree', 'delivery', 'improvement', 'case_proposal', 'handoff', 'issue', 'ticket'], needs: ['test_run', 'bug', 'issue', 'ticket'], adds: 'alm-fixes', screens: 'alm', whole: ['test_run', 'bug'], order: 14 },
         { id: 'knowledge', label: { en: 'Knowledge', fr: 'Connaissances' }, tables: ['knowledge_article'], adds: 'knowledge', screens: 'knowledge', whole: ['knowledge_article'], order: 15 },
+        { id: 'helpdesk', label: { en: 'HelpDesk', fr: 'HelpDesk' }, tables: ['support_ticket'], adds: 'helpdesk', screens: 'helpdesk', whole: ['support_ticket'], order: 16 },
         { id: 'creative', label: { en: 'Creative Studio', fr: 'Creative Studio' }, tables: ['creation', 'creative_asset', 'creation_export', 'campaign'], needs: ['creation'], adds: 'creative', screens: 'creative', whole: ['creation', 'creative_asset'], over: 9, order: 16 },
         { id: 'journal', label: { en: 'Activity Log', fr: 'Journal d’activité' }, tables: [LOG_TAB], any: true, order: 20 },
         { id: 'access', label: { en: 'Access', fr: 'Accès' }, tables: [LOG_TAB], any: true, order: 21 },
@@ -1785,7 +1787,7 @@ window.__ModuleLoader__.load({
       /** Whether this module has its own screens for this database (screens/, in a frame). An app published on the web keeps the Tables. Somebody whose rights show only one table of it has the screens too. */
       const ownScreens = (m, d) => m !== null && typeof m.screens === 'string' && plain(d) && ((Array.isArray(d.modules) && d.modules.some((x) => x.id === m.screens && x.state === 'active') && d.objects.some((o) => m.tables.includes(o.key))) || m.whole.every((k) => d.objects.some((o) => o.key === k))) && pubOf(d) === null
       /** The address of those screens, on a record when one was asked for. */
-      const screensUrl = (app, d, object, record, lang) => BASE + '/screens/' + qs(Object.assign({ db: d, lang, app }, record ? { object, record } : {}))
+      const screensUrl = (app, d, object, record, lang, chat) => BASE + '/screens/' + qs(Object.assign({ db: d, lang, app }, chat ? { chat: 1 } : {}, record ? { object, record } : {}))
       /** The members, their profiles and what these may do (screens/rights.html): one page for the whole Kybernos, whatever app is open. */
       const rightsUrl = (lang, object) => BASE + '/screens/rights.html' + qs(Object.assign({ lang }, object ? { object } : {}))
       /** The table a module opens on in this database. */
@@ -4438,6 +4440,7 @@ window.__ModuleLoader__.load({
         }
 
         const Page = (props) => {
+          const chatKit = plain(props.chat) && typeof props.chat.Chat === 'function' ? props.chat : null
           const tb = props.toolbar !== null && props.toolbar !== undefined && typeof props.toolbar.KbToolbar === 'function' ? props.toolbar : null
           const [coreState, setCoreState] = useState(K !== null ? 'ok' : 'loading')
           const [data, setData] = useState({ status: 'loading', dbs: [], archived: [], unreadable: [], today: '', hosting: null, error: null, stale: false })
@@ -5033,7 +5036,7 @@ window.__ModuleLoader__.load({
           if (!loading && !failed && screen === 'app' && ownScreens(solo, db)) {
             return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': solo.screens, ref: wrapRef },
               h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
-              h(ScreenFrame, { key: solo.id + db.id + (drawer !== null ? drawer.id : ''), title: solo.label[kt('fr', 'en')], url: screensUrl(solo.screens, db.id, obj !== null ? obj.key : '', drawer !== null ? drawer.id : '', kt('fr', 'en')) }))
+              h(ScreenFrame, { key: solo.id + db.id + (drawer !== null ? drawer.id : ''), title: solo.label[kt('fr', 'en')], url: screensUrl(solo.screens, db.id, obj !== null ? obj.key : '', drawer !== null ? drawer.id : '', kt('fr', 'en'), chatKit !== null), chat: chatKit }))
           }
 
           // the rights and the activity log are two doors to one page, for the whole Kybernos (the Journal tab of an app stays with its app)
@@ -5065,8 +5068,9 @@ window.__ModuleLoader__.load({
             inTable && editing !== '' && p.all.some((r) => r.id === editing) ? h(AddForm, { key: editing, p, rec: p.all.find((r) => r.id === editing), label: kt('Modifier', 'Edit'), onClose: () => setEditing('') }) : null,
             toast !== null ? h('div', { className: 'kbtb-toast', role: 'status', 'data-kb': 'tables-toast', key: toast.id }, svg('check', 15), h('span', null, toast.text), toast.action ? h('button', { type: 'button', className: 'kbtb-tact', 'data-kb': 'tables-toast-action', onClick: () => { const run = toast.action.run; setToast(null); run() } }, toast.action.label) : null) : null)
         }
-        /** The screens of an app, from the top of the page to the bottom of the window. They read the theme and open a chat through this window (same origin). */
-        const ScreenFrame = ({ url, title = 'ALM' }) => {
+        /** The screens of an app, from the top of the page to the bottom of the window. They read the theme and open a chat through this window (same origin).
+         *  When they keep room for a chat (a ticket), the core's own conversation (`chat`) is drawn over that room: they say where it is, and when something of theirs is on top. */
+        const ScreenFrame = ({ url, title = 'ALM', chat = null }) => {
           const ref = useRef(null)
           const [tall, setTall] = useState(0)
           useEffect(() => {
@@ -5075,7 +5079,23 @@ window.__ModuleLoader__.load({
             window.addEventListener('resize', fit)
             return () => window.removeEventListener('resize', fit)
           }, [])
-          return h('iframe', { ref, className: 'kbtb-alm', 'data-kb': 'alm-screens', src: url, title, allow: 'clipboard-write', style: tall > 0 ? { height: tall } : { height: 'calc(100vh - 90px)' } })
+          const [room, setRoom] = useState(null)
+          useEffect(() => {
+            if (chat === null) return undefined
+            const hear = (e) => {
+              if (ref.current === null || e.source !== ref.current.contentWindow || e.origin !== window.location.origin || !plain(e.data) || !('kbScreenChat' in e.data)) return
+              const m = e.data.kbScreenChat
+              // the room is gone for a moment (another tab of the ticket): the conversation stays, hidden, with what was being typed
+              setRoom((was) => (!plain(m) || typeof m.session !== 'string' ? null : typeof m.w === 'number' ? m : Object.assign({}, was, m)))
+            }
+            window.addEventListener('message', hear)
+            return () => window.removeEventListener('message', hear)
+          }, [])
+          const frame = h('iframe', { ref, className: 'kbtb-alm', 'data-kb': 'alm-screens', src: url, title, allow: 'clipboard-write', style: tall > 0 ? { height: tall } : { height: 'calc(100vh - 90px)' } })
+          if (chat === null) return frame
+          return h('div', { className: 'kbtb-scr' }, frame,
+            room === null ? null : h('section', { className: 'kbtb-scrchat', 'data-kb': 'screen-chat', 'data-view': room.view, 'aria-label': kt('Chat avec Kaby', 'Chat with Kaby'), style: { left: room.x, top: room.y, width: room.w, height: room.h, visibility: room.show === true ? 'visible' : 'hidden' } },
+              h(chat.Chat, { key: room.session, sessionId: room.session, view: room.view, runtime: chat.runtime })))
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
         Page.parts = { ScreenFrame, KabyParts, ProductsScreen, ProductCard, ProductLog, StockForm, PriceForm, NewProduct, ComboContent, TypeForm, JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, ViewSwitch, Narrow, AddForm, AppHead, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }

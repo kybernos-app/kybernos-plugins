@@ -12062,7 +12062,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (s.indexOf('widget') >= 0) return 'widget'
       if (s.indexOf('whatsapp') >= 0) return 'whatsapp'
       if (s.indexOf('telegram') >= 0) return 'telegram'
-      if (s.indexOf('session') >= 0 || s.indexOf('chat') >= 0) return 'session'
+      if (s.indexOf('session') >= 0 || s.indexOf('chat') >= 0 || a.type === 'chat') return 'session'
       if (a.type === 'call') return 'phone'
       if (a.type === 'sms' || a.type === 'email') return a.type
       return 'note'
@@ -17342,6 +17342,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // The tiles a plugin puts on the Applications page (docs/dev/business-menu.md, « A tile on the Applications page »). The core knows no such plugin by name; the artwork stays here.
     //   window.__KB_LAUNCHER__.register({ id, label: { en, fr }, art, group, order, open: () => void, ready: () => Promise<boolean> })
     const kbLauncherArt = {
+      helpdesk: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M10 14q0-7 7-7h38q7 0 7 7v26H10Z" fill="#ffb132"></path><rect x="18" y="16" width="30" height="5" rx="2.5" fill="#fff"></rect><rect x="18" y="26" width="20" height="5" rx="2.5" fill="#fff"></rect><path d="M6 36h17q3 11 13 11t13-11h17v22q0 8-8 8H14q-8 0-8-8Z" fill="#ff7641"></path></svg>',
       knowledge: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#0bc6ab" d="M5 11Q21 7 36 18V63Q20 53 5 56Z"></path><path fill="#3869ef" d="M67 11Q51 7 36 18V63Q52 53 67 56Z"></path><path fill="#263aa6" d="M36 18L45 14V58L36 63Z"></path><path fill="#ffb132" d="M48 13l10-2v25l-5-4-5 5z"></path></svg>',
       access: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path fill="#3869ef" d="M36 5l27 9v20q0 23-27 33Q9 57 9 34V14Z"></path><path fill="#263aa6" d="M36 5l27 9v20q0 23-27 33Z"></path><circle cx="36" cy="28" r="9" fill="#ffb132"></circle><path fill="#fff" d="M20 50q2-11 16-11t16 11q-6 7-16 11-10-4-16-11Z"></path></svg>',
       properties: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M36 6L5 32h9v32h44V32h9Z" fill="#fc6180"></path><path d="M36 6v58h22V32h9Z" fill="#9042ab"></path><rect x="29" y="42" width="14" height="22" rx="2" fill="#ffb132"></rect><rect x="20" y="33" width="10" height="9" rx="2" fill="#fff"></rect><rect x="42" y="33" width="10" height="9" rx="2" fill="#fff"></rect></svg>',
@@ -35639,6 +35640,38 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // <kb-business-ui>
     // The page of a declared row: the page is the plugin's, mounted on the keyed child slot (subscription only,
     // no assumption on load order; an empty slot says so). The rows themselves are drawn by SalesMenu, with the others.
+    // The real conversation of a session, for a page that keeps room for one (a ticket): held while it is shown, let go after. `view`: 'chat' or 'journal'.
+    const KbBusinessChat = (p) => {
+      const pair = React.useState(null)
+      const ref = pair[0]
+      const setRef = pair[1]
+      React.useEffect(() => {
+        let held = null
+        let taking = false
+        let off = null
+        const hold = () => {
+          // taking it changes the list, which calls this again
+          if (held !== null || taking) return
+          try {
+            // a session made a moment ago reaches this list a little later
+            if (sessionsSvc.list.getSnapshot().byId[p.sessionId] === undefined) return
+            taking = true
+            held = sessionsSvc.retain(p.sessionId, { source: 'sidebarChat', facets: { conversation: true } })
+            setRef(held)
+          } catch (e) { setRef(false) }
+        }
+        try { off = sessionsSvc.list.subscribe(hold) } catch (e) { off = null }
+        hold()
+        const late = setTimeout(() => { if (held === null) setRef(false) }, 15000)
+        return () => { clearTimeout(late); try { if (typeof off === 'function') off() } catch (e) { /* already cleaned */ } if (held !== null) held.release() }
+      }, [p.sessionId])
+      if (ref === null || ref === false) return h('p', { role: 'status', className: 'kbg-empty' }, kbe(ref === null ? 'Opening the chat…' : 'This chat could not be opened.', ref === null ? 'Ouverture du chat…' : 'Ce chat n’a pas pu être ouvert.'))
+      return h('div', { 'data-sidebar-chat': '', 'data-kb': 'business-chat', style: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } },
+        h('style', null, '[data-kb="business-chat"] :is([data-kb="ncs"],[data-kb="newchat"]){display:none!important}'
+          // on a phone DSH pins the composer to the screen: `contain` makes it pin to the room the page gives the chat
+          + '@media(max-width:767px){[data-kb="business-chat"]{contain:layout}}'),
+        h(p.runtime.SessionProvider, { session: ref }, p.runtime.renderSlot('main.kybernos-project-chat', { view: p.view })))
+    }
     const KbBusinessMount = (props) => {
       const pair = React.useState(0)
       const setTick = pair[1]
@@ -35651,7 +35684,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       let entries = []
       try { entries = slots.entriesOfSlot('main.kybernos-business') || [] } catch (e) { entries = [] }
       const mine = entries.filter((e) => e !== null && e !== undefined && e.options !== null && e.options !== undefined && e.options.key === props.id)[0]
-      if (mine !== undefined && mine.component !== null && mine.component !== undefined) return h(mine.component, { key: props.id, sessionId: typeof props.sessionId === 'string' ? props.sessionId : null, toolbar: props.toolbar === undefined ? null : props.toolbar })
+      if (mine !== undefined && mine.component !== null && mine.component !== undefined) return h(mine.component, { key: props.id, sessionId: typeof props.sessionId === 'string' ? props.sessionId : null, toolbar: props.toolbar === undefined ? null : props.toolbar, chat: { Chat: KbBusinessChat, runtime: { SessionProvider: props.SessionProvider, renderSlot: props.renderSlot } } })
       return h('p', { className: 'kbg-empty' }, kbt('kbui.business.off'))
     }
     // The product's own search/filter bar and its state hook go to every business page: it draws the bar in the header row (search, favourites, the view switch,
@@ -36844,8 +36877,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     ctx.effect(() => slots.register({ name: 'main', key: 'kybers', children: { 'main.kybernos-skills': { kind: 'single', scope: 'root' }, 'main.kybernos-dashboards': { kind: 'single', scope: 'root' }, 'main.kybernos-kyber': { kind: 'single', scope: 'root' }, 'main.kybernos-business': { kind: 'keyed', scope: 'root' }, 'main.kybernos-project-chat': { kind: 'single', scope: 'session' } } }, KybersMain), 'kybers: gallery main panel');
     // Use the native embedded session view, including its input, attachments and voice slots.
     const ProjectChatViews = (p) => p.renderSlot('conversation.session', { view: 'chat' })
+    const ProjectJournalViews = (p) => p.renderSlot('conversation.session', { view: 'workflows-v2' }) // WV2_TYPE, the Journal tab
     const ProjectChatContent = (p) => {
-      return p.renderFactorySlot('conversation.content', { variant: 'embedded', hero: false, phase: 'active', onWorkspaceSelected: (id, adopt) => uiWorkspaceSvc.openWorkspace(id, adopt) }, { slots: { views: ProjectChatViews } })
+      return p.renderFactorySlot('conversation.content', { variant: 'embedded', hero: false, phase: 'active', onWorkspaceSelected: (id, adopt) => uiWorkspaceSvc.openWorkspace(id, adopt) }, { slots: { views: p.view === 'journal' ? ProjectJournalViews : ProjectChatViews } })
     }
     ctx.effect(() => slots.inject('main.kybernos-project-chat', () => slots.register({ name: 'main.kybernos-project-chat' }, ProjectChatContent)), 'kybers: project conversation')
     // ── Conversation tabs absorbed by Crew v2 (26/09) and then by the Journal tab (29/09)
