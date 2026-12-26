@@ -154,7 +154,13 @@ export function makeViewOps (ctx) {
   }
 
   function onEvent (v, m) {
-    if (m.method === 'Target.detachedFromTarget' && m.params?.sessionId === v.sessionId) { ended(v); return }
+    if (m.method === 'Target.detachedFromTarget' && m.params?.sessionId === v.sessionId) {
+      // The opener has no session yet. A frame poll must not retire the view in that gap.
+      const returning = ended(v)
+      v.returning = returning
+      returning.finally(() => { if (v.returning === returning) v.returning = null })
+      return
+    }
     if (m.sessionId !== v.sessionId || v.sessionId === null) return
     const p = m.params ?? {}
     switch (m.method) {
@@ -331,7 +337,8 @@ export function makeViewOps (ctx) {
 
     async viewFrame ({ id, after, waitMs } = {}) {
       const v = views.get(id)
-      if (!live(v)) { views.delete(id); return { gone: true } }
+      while (v?.returning) await v.returning
+      if (!live(v) || views.get(id) !== v) { views.delete(id); return { gone: true } }
       const from = num(after, 0, Number.MAX_SAFE_INTEGER, 0)
       v.asked = Date.now()
       if (secret(v)) return { seq: from, held: true, own: false, ...v.page }
@@ -344,8 +351,9 @@ export function makeViewOps (ctx) {
           v.waiters.push(done)
         })
       }
+      while (v.returning) await v.returning
       v.asked = Date.now()
-      if (!live(v)) return { gone: true }
+      if (!live(v) || views.get(id) !== v) return { gone: true }
       if (secret(v)) return { seq: from, held: true, own: false, ...v.page }
       const notice = v.notice
       v.notice = null
