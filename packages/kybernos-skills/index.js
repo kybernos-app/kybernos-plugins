@@ -49,7 +49,7 @@ import { createHash } from 'node:crypto'
 import { validateTeamSkill, skillVersion, frontmatterOfText, TEAM_SKILL_LIMITS } from './team-skills.mjs'
 import { LEARNED_SEAM, listLearned, readAudit, proposeFromLessons, proposeFromAutomation, acceptProposal, editProposal, discardProposal, restoreProposal, undoAccept, getSettings, patchSettings, keepChange, stopAll, sessionView, markShared, isSensitive, readSettings } from './learned.mjs'
 import { mountLearned, sessionOf } from './learned-tools.mjs'
-import { installTool, makeSkillApp } from './skill-app.mjs'
+import { changeTool, findTool, installTool, makeSkillApp } from './skill-app.mjs'
 import { readHead } from './skill-desk.mjs'
 import { coverState, requestCovers, setAuto as setCoversAuto } from './cover-maker.mjs'
 import { SCOUT_LIMITS, dismissFound, goalsOf, runScout, scanning, viewScout } from './scout.mjs'
@@ -1958,9 +1958,6 @@ const mountWebRoutes = (ctx, webServerSvc, app = skillAppOf(ctx)) => {
   POST('/kybernos-skills/app/save', 'kybernos-skills: route app save', async (body) => app.save(body), 256 * 1024)
   POST('/kybernos-skills/app/back', 'kybernos-skills: route app back', async (body) => app.back(body))
   POST('/kybernos-skills/app/create', 'kybernos-skills: route app create', async (body) => app.make(body), 256 * 1024)
-  GET('/kybernos-skills/app/repo', 'kybernos-skills: route app repo', async (req) => app.repo(queryParam(req, 'source')))
-  POST('/kybernos-skills/app/find', 'kybernos-skills: route app find', async (body) => app.find(body.need))
-  POST('/kybernos-skills/app/kaby', 'kybernos-skills: route app kaby', async (body) => app.kaby(body), 256 * 1024)
   POST('/kybernos-skills/app/answer', 'kybernos-skills: route app answer', async (body) => app.answer({ id: body.id, yes: body.yes === true }))
   ctx.effect(() => app.join(), 'kybernos-skills: requests in « To approve »')
   // A remote skill, before it is installed: its folder, description and the start of its SKILL.md, read from its repository.
@@ -2235,12 +2232,16 @@ export { ensureCover, dshHome, catalogueOf, toggleSkill, createSkill, installSki
 
 export function apply(ctx) {
   tellSkillPointWhenReady()
-  // The agent's two tools, their prompt chunk and the watchers of the tool calls (learned-tools.mjs). Guarded part by part: a missing seam drops that part only.
+  // The agent's tools, their prompt chunk and the watchers of the tool calls (learned-tools.mjs). Guarded part by part: a missing seam drops that part only.
   try {
     const app = skillAppOf(ctx)
     mountLearned(ctx, {
       dsh: () => configOf().dsh,
-      tools: [installTool((input) => app.request(input), sessionOf)],
+      tools: [
+        installTool((input) => app.request(input), sessionOf),
+        findTool({ repo: app.repo, find: app.find, installed: async (exec) => { try { return (await catalogueOf(ctx, configOf(), sessionOf(exec))).skills } catch (e) { return [] } } }),
+        changeTool((input) => app.change(input), sessionOf),
+      ],
       existing: async (sid) => { try { return (await catalogueOf(ctx, configOf(), sid)).skills.map((x) => ({ name: x.name, description: x.description })) } catch (e) { return [] } },
       invalidate: () => invalidateSkills(ctx, undefined),
       scout: async (by) => {

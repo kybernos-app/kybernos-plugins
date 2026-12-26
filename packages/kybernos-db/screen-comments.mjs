@@ -230,6 +230,18 @@ export const appText = (db, app, name) => [
   'What you change shows at once on the screens. Before you create or change many records, say what you will write and wait for the person.',
 ].join('\n')
 
+/** The apps that hold no database, by the name of their screens: they have a chat, and no comment is kept for them. What Kaby is told in it. */
+export const ALONE = Object.freeze({
+  skills: (name) => [
+    'This conversation is the chat of the app « ' + oneLine(name) + ' », shown in a window over its screens: the skills the person has on this computer. The person sees the app while they write here. It has no database.',
+    'A new skill: ask at most two short questions if something essential is missing, look whether a skill they have already does it (then offer to change that one), and call skill_propose. Offer to show what it gives on an invented example.',
+    'A change to a skill: skill_change, with the skill alone to read it, then with the smallest edits.',
+    'A skill from GitHub: skill_find with the repository, or with a few English words when they only say what they need. Show what you found in a few lines with the security checks, let them choose, then skill_install for each one.',
+    'A rule on what may be installed: rule_draft, app `skills`.',
+    'Never write in a skills folder with your file or shell tools: these calls keep the versions, the checks and the rules of the person. What you ask for waits for their yes in the app, under « To approve »: say so, and never that it is done.',
+  ].join('\n'),
+})
+
 /** `controller()` is the engine's `sessionController`; `archived()` the ids of the chats put away; `folder` where the chats of the apps start; `waiting()` the requests that wait for the person (held.mjs). */
 export function makeScreenComments ({ service, file, controller = () => null, archived = () => [], folder = null, waiting = () => [], now = Date.now, layouts = undefined }) {
   const appChats = makeKeptChats({ controller, archived, folder })
@@ -358,6 +370,7 @@ export function makeScreenComments ({ service, file, controller = () => null, ar
   /** What the person does: `{ db, op, … }`. `person` signs what is taken back. */
   function act (body, person) {
     const b = isPlain(body) ? body : {}
+    if (!isId(b.db) && b.op === 'open') return Object.hasOwn(ALONE, String(b.app)) ? inLine(() => openChat('', b.app, b.name)) : no('invalid', 'this app has no chat')
     const t = open(b.db)
     if (t.err) return t.err
     const find = () => load().comments.find((c) => c.id === b.id && c.db === b.db)
@@ -458,6 +471,7 @@ export function makeScreenComments ({ service, file, controller = () => null, ar
     const at = Object.entries(load().apps).find(([, x]) => x?.chat === session)
     if (at === undefined) return ''
     const cut = at[0].lastIndexOf('#')
+    if (cut === 0) return Object.hasOwn(ALONE, at[0].slice(1)) ? ALONE[at[0].slice(1)](at[1].name) : ''
     return run(() => { const t = service.byId(at[0].slice(0, cut)); return t.ok ? appText(t.db, at[0].slice(cut + 1), at[1].name) : '' }) || ''
   }
 

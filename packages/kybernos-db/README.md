@@ -341,13 +341,13 @@ exists or not. The Skills page of `kybernos-skills` still works, on the same fil
 | --- | --- | --- |
 | Skills | `kybernos-skills`, `/app/list`, `/app/skill` | write, edit (a version at each save), go back to a version, on or off, feature, share, duplicate, delete |
 | Catalogue | `/picks`, `/index`, `/search`, `/scout`; `kybernos-cloud`, `/team/skills` and `/skill-catalogue` | read the text and the checks, install, update. Each shelf fails on its own |
-| To approve | the suggestions of `/learned` and what an agent asked to install | accept, edit, refuse |
+| To approve | the suggestions of `/learned` and the installs and changes an agent asked for | accept, edit, refuse |
 | Log | `/learned/journal`, with whether its chain holds | read |
 | Settings | `/learned/settings`, `/index-source`, `/covers` | one record; only what changed is sent, to the route that keeps it |
 
 - **A table of one record.** `LAY.<table>.single: true` (`app.js`, `oneOf`): the table opens its only record on the whole page, without a list, a crumb, a status, comments or a trail. Any app can declare one.
-- **With Kaby** (`skills-kaby.js`): the panel on the right writes a skill, changes one, or reads a repository, through `/app/kaby`, `/app/repo` and `/app/find`. The model answers with a question or a draft and
-  writes nothing; the checks shown are the host's. « Try on an example » runs the text once on an invented case. A click creates, applies or installs.
+- **With Kaby** (`skills-kaby.js`): writing, changing and importing a skill go through the window of Kaby (below), with a sentence to complete. Kaby works there with `skill_find`, `skill_install`, `skill_propose` and
+  `skill_change` (`kybernos-skills`). What it prepares waits in « To approve », the page says so above the chat, and nothing is written before the person's yes. A change shows its difference, and no longer applies once the skill changed.
 - **Rules.** `rules: ['skill']`: « prevent », on an install (its source, its checks, its installs, whether it runs commands). The host asks them again when it installs, whoever asked. See `test-skill-rules.mjs`.
 - The activity log reads the journal of the skills too, for an administrator.
 
@@ -398,7 +398,7 @@ One window over every app of `screens/`, floating, kept on the right, or from th
 - **One session per app**, `POST /comment { op: 'open', app, name }`: made at the first opening, kept in `comments.json` (`apps`), started in `kybernos-db/apps` and not in a checkout, made again when it was archived or deleted. Opening it runs no model. The session alone is told which app it is about (`appText`). `modules/kept-chat.mjs` is shared with the chat of a ticket.
 - An app needs `<script src="kaby.js"></script>` just before `comment.js`, and `chat=1` in its address, which `screensUrl` adds.
 - « Import » opens it with the skill `app-import`; « Add a rule » with a sentence to complete (Kaby answers with `rule_draft`, a draft the person switches on); an idea on a record with the words ready to read.
-- Not moved yet: the exchange of the Skills app (`skills-kaby.js`), which has no database.
+- **An app without a database** (`ALONE` in `screen-comments.mjs`, `KALONE` in `kaby.js`: Skills) has the chat and no comments. « Pick a part of the screen » then puts the part and the words in the message box.
 
 ## Live orders (`live/`, since 2026-12-12)
 

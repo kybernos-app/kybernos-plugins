@@ -326,8 +326,6 @@ export function apply (ctx, options = {}) {
     const publisher = buildPublisher({ home, service, options, holder })
     tellWhenReady(options)
     retraits.push(publishSeam(service, () => api, access, { ...rules.deals, skills: rules.skills }, (...args) => (held === null ? NOT_HELD : held.call(...args)), {
-      // the person's model, for another part of Kybernos that writes a text with them (the skills): one question, one answer
-      ask: makeAskOnce({ get: (name) => ctx.get(name), purpose: 'kybernos-skill-write', maxTokens: 6000, ms: 120000 }),
       administrator: (person) => access.isAdmin(person),
     }))
     // The apps the templates made before modules existed move into the business base once, a few seconds after start (owner decision 2026-12-07). A timer that never holds DSH open.

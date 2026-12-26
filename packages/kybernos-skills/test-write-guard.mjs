@@ -46,7 +46,7 @@ const GUARDED = {
   'covers/make': {}, 'covers/auto': {},
   'scout/run': {}, 'scout/dismiss': {},
   'learned/from-lessons': {}, 'learned/accept': {}, 'learned/edit': {}, 'learned/discard': {}, 'learned/restore': {}, 'learned/undo': {},
-  'app/skill': {}, 'app/save': {}, 'app/back': {}, 'app/create': {}, 'app/find': {}, 'app/kaby': {}, 'app/answer': {},
+  'app/skill': {}, 'app/save': {}, 'app/back': {}, 'app/create': {}, 'app/answer': {},
   'learned/settings/set': {}, 'learned/keep': {}, 'learned/notice/answer': {}, 'learned/notice/forget': {}, 'learned/week/hide': {}, 'learned/shared': {}, 'learned/stop': {},
 }
 /** The POST routes that stay at the strict Origin, and why. None here. */

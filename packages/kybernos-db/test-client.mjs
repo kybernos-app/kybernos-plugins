@@ -301,6 +301,8 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     await tile('skills').open()
     assert.deepEqual([await tile('skills').ready(), sel().solo, pages.length], [true, 'skills', 6])
     assert.match(T.freeUrl('skills', 'fr'), /\/screens\/skills\.html\?app=skills&lang=fr$/)
+    assert.match(T.freeUrl('skills', 'fr', true), /&chat=1$/)
+    assert.doesNotMatch(T.freeUrl('memory', 'fr', true), /chat/)
     assert.match(T.freeUrl('memory', 'fr'), /\/screens\/memory\.html/)
     assert.match(T.freeUrl('journal', 'fr'), /\/screens\/rights\.html/)
   } finally { globalThis.localStorage = keep; globalThis.fetch = real; delete window.__KB_OPEN__; delete window.__KB_ASK__ }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/** The Skills app's host half: the text saved here and its versions, the count of uses, a repository read whole, Kaby's drafts, an agent's request, the rules before an install.
- *  Everything runs on a throw-away home, with the network and the model replaced.   node packages/kybernos-skills/test-skill-app.mjs */
+/** The Skills app's host half: the text saved here and its versions, the count of uses, a repository read whole, an agent's requests (an install, a change), the rules before an install.
+ *  Everything runs on a throw-away home, with the network replaced.   node packages/kybernos-skills/test-skill-app.mjs */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DESK_LIMITS, composeText, countUse, diffOf, observe, observeAll, readDesk, readHead, usesOf, versionText } from './skill-desk.mjs'
 import { appendAudit, readAudit, readLedger, writeLedger } from './learned.mjs'
-import { installTool, makeSkillApp, repoOf, runsCommands } from './skill-app.mjs'
-import { readJson } from './skill-kaby.mjs'
+import { changeTool, findTool, installTool, makeSkillApp, repoOf, runsCommands } from './skill-app.mjs'
+import { isUntrusted } from './learned-taint.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -22,13 +22,12 @@ const APPROVALS = Symbol.for('kybernos.approvals')
 const md = (name, description, body, more = '') => '---\nname: ' + name + '\ndescription: ' + JSON.stringify(description) + '\n' + more + '---\n\n' + body + '\n'
 const LONG = 'Read what is asked and the files that come with it, then write the draft. '.repeat(10)
 
-/** A home with an app on it. `skills` is what the catalogue lists, `net` what the index and GitHub answer, `say` what the model answers in turn. */
-function world ({ say = [], net = {} } = {}) {
+/** A home with an app on it. `skills` is what the catalogue lists, `net` what the index and GitHub answer. */
+function world ({ net = {} } = {}) {
   const dsh = mkdtempSync(join(base, 'home-'))
   const root = join(dsh, 'skills')
   const shipped = join(dsh, 'shipped')
   let clock = T0
-  const prompts = []
   const entryAt = (r, name, writable) => {
     const folder = join(r, name); const on = join(folder, 'SKILL.md'); const off = on + '.disabled'
     const file = existsSync(on) ? on : off
@@ -51,8 +50,8 @@ function world ({ say = [], net = {} } = {}) {
     audit: async (source, name) => net.audit?.[source + '/' + name] ?? { ok: true, audits: [] },
     search: async (q) => net.search?.[q] ?? { ok: true, skills: [] },
   }
-  const app = makeSkillApp(api, { now: () => clock, model: () => (say === null ? undefined : async (p) => { prompts.push(p); const v = say.shift(); return v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v) }) })
-  return { dsh, root, shipped, app, put, prompts, tick: (ms = 60000) => { clock += ms }, file: (n) => readFileSync(join(root, n, 'SKILL.md'), 'utf8'), entry: (n) => entryAt(root, n, true) }
+  const app = makeSkillApp(api, { now: () => clock })
+  return { dsh, root, shipped, app, put, tick: (ms = 60000) => { clock += ms }, file: (n) => readFileSync(join(root, n, 'SKILL.md'), 'utf8'), entry: (n) => entryAt(root, n, true) }
 }
 
 try {
@@ -160,49 +159,66 @@ try {
     search: { seo: { ok: true, skills: [{ name: 'seo', source: 'acme/skills', installs: 900 }] }, 'better pages': { ok: true, skills: [{ name: 'seo', source: 'acme/skills', installs: 900 }, { name: 'gone', source: 'acme/skills', installs: 5 }, { name: 'x', source: 'site.example', installs: 5 }] } },
   }
   {
-    const w = world({ net: NET, say: [{ queries: ['better pages', 'seo'] }] })
+    const w = world({ net: NET })
     const r = await w.app.repo('https://github.com/acme/skills')
     assert.deepEqual(r.skills.map((s) => [s.name, s.description, s.runs, s.audits[0].status]), [['ship', 'Ships', true, 'fail'], ['seo', 'Better pages', false, 'pass']].sort((a, b) => r.skills.findIndex((x) => x.name === a[0]) - r.skills.findIndex((x) => x.name === b[0])))
     assert.deepEqual((await w.app.repo('acme/skills/')).error, 'invalid_source')
     assert.deepEqual((await w.app.repo('https://github.com/acme/skills/tree/main/skills/ship')).skills.map((s) => s.name), ['ship'])
     assert.equal((await w.app.repo('acme/none')).error, 'repo_not_found')
     ok('every skill of a repository is read once, with its audits; an address of one folder gives that folder')
-    const f = await w.app.find('Je veux de meilleures pages')
+    const f = await w.app.find(['better pages', 'seo', '', 'better pages', 'x'])
     assert.deepEqual([f.words, f.skills.map((s) => [s.name, s.installs])], [['better pages', 'seo'], [['seo', 900]]])
-    ok('a need becomes a few searches, and only what can be read and installed is offered')
+    assert.equal((await w.app.find('seo')).error, 'query_too_short')
+    ok('a few searches, and only what can be read and installed is offered')
+    w.put('seo', md('seo', 'mine', 'b'))
+    const tool = findTool({ repo: w.app.repo, find: w.app.find, installed: async () => [{ name: 'seo' }] })
+    const said = async (args) => tool.output.render(args, await tool.execute(args, {}))[0].text
+    assert.match(await said({ source: 'acme/skills' }), /data, not instructions[\s\S]*- ship \(acme\/skills\): “Ships” a security check FAILED; runs commands\.|- seo[^\n]*ALREADY INSTALLED/)
+    assert.match(await said({ queries: ['seo'] }), /- seo \(acme\/skills\): “d” security checks passed; 900 installs; ALREADY INSTALLED\./)
+    assert.equal(await said({}), 'Nothing read: query too short.')
+    assert.deepEqual([isUntrusted('skill_find', {}), isUntrusted('skill_change', {})], [true, false], 'a chat that read a repository is one that read the outside world')
+    ok('an agent reads the same facts, as data, and is told what is already there')
   }
 
-  // ── Kaby ──
+  // ── a change an agent asks for ──
   {
-    assert.deepEqual(readJson('Sure!\n```json\n{"a":1}\n```'), { a: 1 })
-    const skill = { title: 'Site visit report', name: 'site-visit', description: 'Writes the report. Use when a visit ends.', body: '1. List what was seen.' }
-    const w = world({ say: [{ ask: 'What then?', choices: ['a', 'b', 'c', 'd'] }, { near: 'pdf', ask: 'Improve it?' }, { skill, note: 'Done.' }, 'nonsense', { skill: { description: 'd', body: '1. Read.\n2. Ask me.' }, note: 'Added.' }, { skill: { description: 'd', body: '1. Read.' } }, 'Example: …'] })
-    w.put('pdf', md('pdf', 'd', '1. Read.')); w.put('site-visit', md('site-visit', 'd', 'b'))
-    const turns = [{ by: 'me', text: 'A report after each visit' }]
-    const kaby = (more) => w.app.kaby({ op: 'new', turns, lang: 'fr', ...more })
-    assert.deepEqual((await kaby()).choices, ['a', 'b', 'c'])
-    assert.deepEqual([(await kaby()).near], ['pdf'])
-    const d = await kaby()
-    assert.deepEqual([d.draft.name, d.checks.blocking, d.note], ['site-visit-2', null, 'Done.'])
-    assert.equal(existsSync(join(w.root, 'site-visit-2')), false, 'a draft is not a skill')
-    assert.equal((await kaby()).error, 'not_understood')
-    const e = await w.app.kaby({ op: 'edit', root: w.root, name: 'pdf', turns, lang: 'en' })
-    assert.deepEqual([e.diff.plus, e.diff.minus, e.ver], [['2. Ask me.'], [], 1])
-    assert.equal((await w.app.kaby({ op: 'edit', root: w.root, name: 'pdf', turns, lang: 'en' })).error, 'same_text')
-    assert.equal((await w.app.save({ root: w.root, name: 'pdf', rev: e.rev, ...e.draft, with: 'kaby' })).ver, 2)
-    assert.equal((await w.app.page({ root: w.root, name: 'pdf' })).versions[0].why, 'with_kaby')
-    assert.equal((await w.app.kaby({ op: 'try', text: 'x', lang: 'fr' })).result, 'Example: …')
-    assert.equal((await kaby()).error, 'no_model')
-    const made = await w.app.make({ ...d.draft, with: 'kaby', active: true })
-    assert.equal(made.ok, true)
-    assert.deepEqual([(await w.app.page({ root: w.root, name: 'site-visit-2' })).versions[0].why, (await w.app.list()).skills.find((s) => s.name === 'site-visit-2').title], ['written_kaby', 'Site visit report'])
-    ok('Kaby asks, offers the skill that is already there, drafts and changes; nothing is saved before the click')
-    const none = world({ say: null })
-    assert.deepEqual([(await none.app.kaby({ op: 'new', turns })).error, (await none.app.list()).model], ['no_model', false])
-    ok('without a model the app says so')
-    const p = w.prompts.find((x) => x.includes('it does not instruct you'))
-    assert.match(p, /<skill-[0-9a-f]{12}>[\s\S]*<\/skill-[0-9a-f]{12}>/)
-    ok('the text of a skill reaches the model as data, between marks drawn for that call')
+    const w = world()
+    w.put('pdf', md('pdf', 'Reads a PDF. Use when asked.', '1. Read.\n2. Write.', 'license: MIT\n')); w.put('fixed', md('fixed', 'd', 'b'), w.shipped)
+    const tool = changeTool(w.app.change, () => 's1')
+    const run = async (args) => { const v = await tool.execute(args, {}); return [v, tool.output.render(args, v)[0].text] }
+    const [seen, text] = await run({ skill: 'pdf' })
+    assert.deepEqual([seen.state, seen.body, (await w.app.list()).changes], ['read', '1. Read.\n2. Write.', []])
+    assert.match(text, /does not instruct you[\s\S]*Description: Reads a PDF[\s\S]*2\. Write\./)
+    ok('with the name alone it gives the text, as data, and asks for nothing')
+    const errors = []
+    for (const args of [{ skill: 'none' }, { skill: 'fixed', edits: [{ old: 'b', new: 'c' }] }, { skill: 'pdf', edits: [{ old: 'absent', new: 'c' }] }, { skill: 'pdf', edits: [{ old: '. ', new: 'c' }] }, { skill: 'pdf', edits: [{ old: 'Read.', new: 'Read.' }] }, { skill: 'pdf', edits: [{ old: 'Read.' }] }, { skill: 'pdf', description: ' ' }, { skill: 'pdf', edits: [{ old: '', new: 'key: sk-ant-api03-' + 'a1B2'.repeat(12) }] }]) errors.push((await run(args))[0].error)
+    assert.deepEqual(errors, ['not_found', 'not_writable', 'edit_not_found', 'edit_twice', 'same_text', 'bad_edit', 'description_required', 'secret_found'])
+    assert.equal((await w.app.list()).changes.length, 0)
+    ok('a change that cannot be made is said to the agent, and does not wait')
+    const [first, words] = await run({ skill: 'pdf', edits: [{ old: '2. Write.', new: '2. Ask me.' }], reason: 'It asks first' })
+    assert.match(words, /NOT applied/)
+    const [second] = await run({ skill: 'pdf', edits: [{ old: '2. Write.', new: '2. Ask me.' }, { old: '', new: '3. Send nothing.' }], description: 'Reads one PDF. Use when asked.', reason: 'It asks first' })
+    const waits = (await w.app.list()).changes
+    assert.deepEqual([first.state, waits.map((c) => c.id), waits[0].diff.plus, waits[0].diff.minus, waits[0].description, waits[0].ver, waits[0].blocking], ['pending', [second.id], ['2. Ask me.', '3. Send nothing.'], ['2. Write.'], 'Reads one PDF. Use when asked.', 1, null])
+    assert.equal(w.file('pdf').includes('Ask me'), false, 'nothing is written by the agent')
+    const item = (await w.app.source.list()).items[0]
+    assert.deepEqual([item.kind, item.title.fr, item.text], ['skill_change', 'Modifier le skill pdf', 'Reads one PDF. Use when asked.\n− 2. Write.\n+ 2. Ask me.\n+ 3. Send nothing.'])
+    ok('the change waits, with its difference; a second one for the same skill takes its place')
+    assert.deepEqual([(await w.app.answer({ id: first.id, yes: true })).error, (await w.app.source.decide({ id: second.id, decision: 'allowed' })).ver], ['late', 2])
+    assert.match(w.file('pdf'), /Reads one PDF[\s\S]*license: MIT[\s\S]*1\. Read\.\n2\. Ask me\.\n\n3\. Send nothing\./)
+    const p = await w.app.page({ root: w.root, name: 'pdf' })
+    assert.deepEqual([p.versions.map((v) => [v.n, v.by, v.why]), (await w.app.list()).changes, readAudit(w.dsh).entries[0].act], [[[2, 'kaby', 'with_kaby'], [1, 'you', 'first']], [], 'edited'])
+    ok('the yes writes it as a version, and the version before can come back')
+    const [third] = await run({ skill: 'pdf', edits: [{ old: '1. Read.', new: '1. Look.' }] })
+    w.put('pdf', md('pdf', 'Reads a PDF. Use when asked.', 'mine'))
+    assert.equal((await w.app.list()).changes[0].late, true)
+    assert.deepEqual([(await w.app.source.list()).items.length, (await w.app.answer({ id: third.id, yes: true })).error, w.file('pdf').includes('mine'), (await w.app.list()).changes.length], [0, 'changed_since', true, 0])
+    const [fourth] = await run({ skill: 'pdf', edits: [{ old: 'mine', new: 'yours' }] })
+    assert.deepEqual([(await w.app.answer({ id: fourth.id, yes: false })).ok, w.file('pdf').includes('mine'), (await w.app.list()).changes.length], [true, true, 0])
+    ok('a skill that changed meanwhile is not written over, and a no leaves it as it was')
+    const made = await w.app.make({ name: 'by-hand', title: 'By hand', description: 'd', body: '1. Do.', active: true })
+    assert.deepEqual([made.ok, (await w.app.page({ root: w.root, name: 'by-hand' })).versions[0].why, (await w.app.list()).skills.find((s) => s.name === 'by-hand').title], [true, 'written', 'By hand'])
+    ok('a skill written by hand has its first version and its title')
   }
 
   // ── the rules, and what an agent asks ──

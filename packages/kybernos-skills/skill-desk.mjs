@@ -25,7 +25,7 @@ const clip = (v, n) => String(typeof v === 'string' ? v : '').replace(/[\x00-\x1
 export const deskPath = (dsh) => join(kyDir(dsh), 'skills-desk.json')
 export const deskVersions = (dsh, name) => join(kyDir(dsh), 'skills-versions', name)
 
-/** The file, whatever it holds: `{ skills: { name: { uses, last, chats, from, versions } }, asks: [] }`. */
+/** The file, whatever it holds: `{ skills: { name: { uses, last, chats, from, versions } }, asks: [], changes: [] }` (what agents ask: installs, changes). */
 export function readDesk (dsh) {
   let raw = null
   try { raw = JSON.parse(readFileSync(deskPath(dsh), 'utf8')) } catch (e) { raw = null }
@@ -44,7 +44,7 @@ export function readDesk (dsh) {
   }
   // « not used for 60 days » is only said of days that were counted: they start here
   const started = plain(raw) && Number.isFinite(raw.started) ? raw.started : null
-  return { version: 1, started, skills, asks: plain(raw) && Array.isArray(raw.asks) ? raw.asks.filter(plain) : [] }
+  return { version: 1, started, skills, asks: plain(raw) && Array.isArray(raw.asks) ? raw.asks.filter(plain) : [], changes: plain(raw) && Array.isArray(raw.changes) ? raw.changes.filter((c) => plain(c) && typeof c.id === 'string' && Array.isArray(c.edits)) : [] }
 }
 export function writeDesk (dsh, state) {
   const to = deskPath(dsh)
@@ -150,7 +150,7 @@ export const versionText = (dsh, name, n) => { try { return NAME_RE.test(name) &
 /** A skill removed from the disk: its versions go with it, its uses too. A skill of the same name made later starts afresh. */
 export function forget (dsh, name) {
   if (!NAME_RE.test(name)) return
-  withDesk(dsh, (state) => { delete state.skills[name] })
+  withDesk(dsh, (state) => { delete state.skills[name]; state.changes = state.changes.filter((c) => c.name !== name) })
   try { rmSync(deskVersions(dsh, name), { recursive: true, force: true }) } catch (e) { /* nothing was kept */ }
 }
 

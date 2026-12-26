@@ -29,7 +29,7 @@ test('the page is served with a session only, holds no script of its own, and st
   const r = await get(SCREENS_ROUTE + 'skills.html?app=skills&lang=fr')
   assert.equal(r.status, 200)
   assert.doesNotMatch(r.body, /<script>|\son[a-z]+=/)
-  assert.deepEqual(scripts.slice(-4), ['skills.js', 'skills-kaby.js', 'kaby.js', 'comment.js'])
+  assert.deepEqual(scripts.slice(-4), ['skills.js', 'kaby.js', 'skills-kaby.js', 'comment.js'])
   for (const f of [...scripts, 'skills.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
   assert.equal((await get(SCREENS_ROUTE + 'skills.html', {})).status, 401)
 })
@@ -75,10 +75,12 @@ test('it asks only for routes that kybernos-skills and kybernos-cloud serve', ()
 test('every refusal it can meet has a sentence, in both languages', () => {
   const say = between(src('skills.js'), 'const SAY', 'const sayS')
   const have = new Set([...say.matchAll(/([a-z_]+): fe\(/g)].map((m) => m[1]))
-  const host = ['skill-app.mjs', 'skill-kaby.mjs', 'skill-desk.mjs', 'learned.mjs', 'index.js'].map((f) => read('../kybernos-skills/' + f)).join('\n')
+  const host = ['skill-app.mjs', 'skill-desk.mjs', 'learned.mjs', 'index.js'].map((f) => read('../kybernos-skills/' + f)).join('\n')
   const codes = new Set([...host.matchAll(/\berror: '([a-z_]+)'/g)].map((m) => m[1]))
   // `rule` opens a dialog that names the rule. The others are what a wrong request gets, which this page does not send, or a folder in a state only a person can make by hand: the page then says that it did not work, with the code.
-  const plain = new Set(['rule', 'active_required', 'double_marker', 'path_outside_root', 'real_path_outside_root', 'tar_missing', 'copy_incomplete', 'bad_name', 'bad_root', 'bad_path', 'bad_target', 'get_required', 'post_required', 'request_failed', 'origin_refused', 'root_missing', 'skill_not_in_registry', 'no_cover', 'cover_unreadable', 'bad_op', 'no_lessons', 'already_proposed', 'not_improvable'])
+  const plain = new Set(['rule', 'active_required', 'double_marker', 'path_outside_root', 'real_path_outside_root', 'tar_missing', 'copy_incomplete', 'bad_name', 'bad_root', 'bad_path', 'bad_target', 'get_required', 'post_required', 'request_failed', 'origin_refused', 'root_missing', 'skill_not_in_registry', 'no_cover', 'cover_unreadable', 'bad_op', 'no_lessons', 'already_proposed', 'not_improvable',
+    // said to the agent whose change cannot be made, never to the page
+    'bad_edit', 'edit_not_found', 'edit_twice', 'too_many_edits'])
   assert.deepEqual([...codes].filter((c) => !have.has(c) && !plain.has(c)), [])
 })
 
@@ -100,4 +102,26 @@ test('the activity log has the journal of the skills, for an administrator, and 
   assert.ok(acts.size > 8, String(acts.size))
   assert.deepEqual([...acts].filter((a) => !words.includes(a + ':')), [])
   assert.deepEqual([...acts].filter((a) => !between(src('skills.js'), 'const ACTS', ']];').includes("'" + a + "'")), [])
+})
+
+test('Kaby is asked in the one window of all the apps: no panel of its own, no model called from the page or its host', () => {
+  assert.doesNotMatch(src('skills-kaby.js'), /createElement|innerHTML|'kb1'|\/app\/kaby/)
+  for (const f of ['skill-app.mjs', 'index.js']) assert.doesNotMatch(read('../kybernos-skills/' + f), /skill-kaby|ask-once|app\/kaby/)
+  const calls = []; const asked = []; let chat = true
+  const row = { name: 'c_1', title: 'Site <report>' }
+  const box = { SIDES: {}, A: {}, S: { dirty: false }, SK: { seen: [{ id: 'f1', label: 'a quote' }] }, KW: { open: true, ask: null, side: 'snew' }, BR: null, HERE: '/h/', K: () => ({ name: 'T', rows: [row] }), rec: (k, n) => (n === 'c_1' ? row : null), to1: (k, n) => 'openRec:' + n,
+    fe: (fr, en) => en, h: (x) => String(x).replace(/</g, '&lt;'), toast: (t) => calls.push(['toast', t]), kaby: (o) => { calls.push(o); return chat }, askKaby: (t) => asked.push(t), live: () => ({ name: 'pdf', title: 'PDF' }), lock: () => false, call: (...a) => calls.push(a), drawKw: () => calls.push('draw') }
+  runInNewContext(src('skills-kaby.js') + '\nthis.heard = kHeard', box)
+  box.A.knew(); box.A.kimp(); box.A.kedit(); box.A.kwhat('f1')
+  assert.deepEqual(calls.filter((c) => c.side).map((c) => c.side), ['snew', 'simp', 'sedit', 'snew'])
+  assert.match(calls[2].text, /“PDF” \(pdf\)/)
+  assert.match(calls.at(-1).text, /a quote$/)
+  assert.equal(asked.length, 0)
+  chat = false; box.A.knew()
+  assert.equal(asked.length, 1, 'without the window a new chat gets the words')
+  box.heard(new Set(['c_1'])); assert.equal(box.KW.side, 'snew', 'what was already there is not news')
+  box.heard(new Set()); assert.equal(box.KW.side, 'sready')
+  assert.match(box.SIDES.sready(), /Site &lt;report>[\s\S]*openRec:c_1/)
+  box.S = { dirty: true, name: 'pdf' }; const n = calls.length; box.A.knew()
+  assert.deepEqual([calls.length - n, calls.at(-1)[0]], [1, 'toast'], 'what was typed on the page is saved first')
 })

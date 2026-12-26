@@ -121,6 +121,8 @@ agent says (`learned-taint.mjs`): `tools/pre-execute` notes each chat's calls (n
 
 ### The agent tools and the prompt chunk
 
+`skill_find {queries?, source?}` and `skill_change {skill, edits?, description?, reason?}` serve the Skills app (`skill-app.mjs`): the first reads the index or a repository, the second leaves a change of any skill of the person under « To approve », never applied alone.
+
 `skill_propose {description, steps, name?}` and `skill_improve {skill, addition, reason?}` are registered with `tools.register`;
 `kybernos:learned-skills` (order 138) tells the agent when to call them and what never goes into a skill. The result says whether the
 skill was **applied** or **waits** (and why), so the agent never claims a skill is active when it is not. A tool that cannot register

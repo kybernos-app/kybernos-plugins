@@ -11,12 +11,12 @@ const read = (f) => readFileSync(new URL('./' + f, import.meta.url), 'utf8')
 const settle = () => new Promise((r) => setTimeout(r, 5))
 
 /** The window alone, with what app.js gives it. `chat`: opened by the page around it; `answer`: what the host says to `open`; `takes`: what the message box says to a draft. */
-function page ({ chat = true, answer = { ok: true, session: 'ses-1', made: true }, takes = () => true } = {}) {
+function page ({ db = 'base', chat = true, answer = { ok: true, session: 'ses-1', made: true }, takes = () => true } = {}) {
   const el = new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => '' : el), set: () => true, apply: () => el })
   const out = { asked: [], drafts: [], fresh: [], rooms: [], toasts: [], taken: [] }
   const later = []
   const box = vm.createContext({
-    QS: new URLSearchParams(chat ? 'chat=1' : ''), DB: 'base', APP: { id: 'products', name: 'Products' }, S: { page: 'doc' }, A: {}, PARTS: { after: [] }, CM: [], BR: null, D: () => ({ key: 'product', plural: 'Products' }),
+    QS: new URLSearchParams(chat ? 'chat=1' : ''), DB: db, APP: { id: 'products', name: 'Products' }, S: { page: 'doc' }, A: {}, PARTS: { after: [] }, CM: [], BR: null, D: () => ({ key: 'product', plural: 'Products' }),
     $: () => null, $$: () => [], small: () => false, T: (x) => x, kt: (fr, en) => en, h: (x) => x, ic: () => '', why: (r) => r.error, isBoard: () => false, draw () {}, drawSide () {}, cOpen: () => [],
     document: { body: el, addEventListener () {} }, location: { origin: 'http://here' }, localStorage: { getItem: () => null, setItem () {} }, requestAnimationFrame () {}, setTimeout: (f) => later.push(f),
     api: async (m, u, b) => { out.asked.push([m, u, b]); return typeof answer === 'function' ? answer() : answer }, toast: (t) => out.toasts.push(t), cTake: (s) => out.taken.push(s),
@@ -111,4 +111,16 @@ test('ScreenFrame keeps two rooms, one for a ticket and one for Kaby, and hears 
   assert.deepEqual(draw(), [both[0], ['kaby-chat', 'app', false, 700]], 'hidden where it was, with what was being typed')
   say({ kbScreenChat: null, room: 'kaby' })
   assert.deepEqual(draw(), [both[0]])
+})
+
+test('an app without a database has the chat alone: no comments, and what is said of a part of the page goes in the message', async () => {
+  const p = page({ db: '' })
+  assert.equal(p.run("kaby({ text: 'Make a skill: ' })"), true); await settle()
+  assert.deepEqual(JSON.parse(JSON.stringify(p.asked)), [['POST', '/comment', { db: '', op: 'open', app: 'products', name: 'Products' }]])
+  assert.deepEqual(p.drafts, [['ses-1', 'Make a skill: ']])
+  p.run("KW.ask = { at: {}, label: 'List', q: '', q0: 0 }")
+  assert.doesNotMatch(p.run('kwStrip()'), /bnote/)
+  assert.match(p.run('kwStrip()'), /Put in the message/)
+  assert.match(read('screens/comment.js'), /if \(KALONE\) \{[^\n]*kaby\(\{ text: t, skill \}\)/)
+  assert.equal(page().run('KALONE'), false)
 })

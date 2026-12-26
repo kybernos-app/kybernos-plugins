@@ -93,7 +93,9 @@ function cAt() {
   const k = [...(e?.parentElement?.children || [])].indexOf(e), n = e?.dataset.fd || (e?.matches('.lh>span,.lr>span,.lr>a') ? [null, d.title, ...lcols(d).map(f => f.n), d.ref][k] : ''), f = n && fld(d, n); if (f?.k) at.field = f.k; return at;
 }
 async function cTake(send) {
-  const own = KW.ask, q = (own || BR).q.trim(), skill = own?.skill; if (!q) return void $('#brq').focus(); const r = await cAct('add', own ? { at: own.at, text: q } : { at: cAt(), text: `[${bCtx()} › ${(BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}` }); if (!r.ok) return;
+  const own = KW.ask, q = (own || BR).q.trim(), skill = own?.skill; if (!q) return void $('#brq').focus();
+  if (KALONE) { const t = `[${bCtx()} › ${(own ? own.label : BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}`; BR = KW.ask = null; drawBr(); return void kaby({ text: t, skill }); }
+  const r = await cAct('add', own ? { at: own.at, text: q } : { at: cAt(), text: `[${bCtx()} › ${(BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}` }); if (!r.ok) return;
   cHot = +r.id.slice(1); cTab = 'open'; KW.ask = null; if (BR) Object.assign(BR, { t: '', el: null, all: false, q: '' }); if (!send || !KCHAT) KW.tab = 'com'; drawBr(); drawSide(); if (send) await cAct('send', { ids: [r.id], ...(skill ? { skill } : {}) });
 }
 A.bnote = () => cTake(false);

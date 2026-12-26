@@ -198,10 +198,16 @@ await ok('each app has one chat of its own, made at the first opening, told what
   assert.match(w.sent.at(-1).content[0].text, /Load the skill « app-import » first/)
   assert.equal(C.answer('app-1', { comment: id, status: 'question', text: 'Which one?' }).ok, true)
   assert.equal((await act('reply', { id, text: 'The blue one' })).chat, 'app-1')
+  // the Skills app holds no database: it has a chat, and nothing else of a comment
+  const alone = await act('open', { db: '', app: 'skills', name: 'Skills' })
+  assert.deepEqual([alone.ok, (await act('open', { db: '', app: 'skills' })).session === alone.session], [true, true])
+  assert.match(C.textFor(alone.session), /skill_change[\s\S]*To approve/)
+  for (const more of [{ app: 'products' }, { app: 'constructor' }, { app: undefined }]) assert.equal((await act('open', { db: '', ...more })).error, 'invalid')
+  assert.equal((await act('add', { db: '', app: 'skills', at: { screen: 'x' }, text: 'x' })).ok, false)
   ctl.down = true
   assert.equal((await act('open')).error, 'no_chat', 'not taken for a deleted chat')
   ctl.down = false; live.delete('app-1')
-  assert.equal((await act('open')).session, 'app-3')
+  assert.equal((await act('open')).session, 'app-4')
 })
 
 await ok('a comment can be on a screen or a file that is no record, by its name on one line', async () => {

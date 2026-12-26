@@ -1797,9 +1797,9 @@ window.__ModuleLoader__.load({
       /** What Kaby remembers (screens/memory.html): the memories of the account, the lessons of the agent teams, those of the workspace. No app holds them. */
       const memoryUrl = (lang) => BASE + '/screens/memory.html' + qs({ lang })
       /** The skills of Kaby (screens/skills.html): files of this computer, read through the routes of kybernos-skills. No app holds them. */
-      const skillsUrl = (lang) => BASE + '/screens/skills.html' + qs({ app: 'skills', lang })
+      const skillsUrl = (lang, chat) => BASE + '/screens/skills.html' + qs(Object.assign({ app: 'skills', lang }, chat ? { chat: 1 } : {}))
       /** The page of a module no app holds: each has its own, the rights and the activity log share one. */
-      const freeUrl = (id, lang) => id === 'memory' ? memoryUrl(lang) : id === 'skills' ? skillsUrl(lang) : rightsUrl(lang, id === 'journal' ? 'activity' : '')
+      const freeUrl = (id, lang, chat) => id === 'memory' ? memoryUrl(lang) : id === 'skills' ? skillsUrl(lang, chat) : rightsUrl(lang, id === 'journal' ? 'activity' : '')
       /** The table a module opens on in this database. */
       const firstOf = (m, d) => m.tables.find((k) => k === LOG_TAB || d.objects.some((o) => o.key === k)) || ''
       /** Whether this database holds what the module shows. */
@@ -5054,7 +5054,7 @@ window.__ModuleLoader__.load({
           if (!loading && !failed && solo !== null && (solo.free === true ? screen !== 'new' : screen === 'app' && (solo.id === 'access' || solo.id === 'journal'))) {
             return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': solo.free === true ? solo.id : 'access', ref: wrapRef },
               h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
-              h(ScreenFrame, { key: solo.id, url: freeUrl(solo.id, kt('fr', 'en')), title: solo.label[kt('fr', 'en')] }))
+              h(ScreenFrame, { key: solo.id, url: freeUrl(solo.id, kt('fr', 'en'), chatKit !== null), title: solo.label[kt('fr', 'en')], chat: solo.id === 'skills' ? chatKit : null }))
           }
 
           const inTable = screen === 'app' && ready && !loading && !failed
