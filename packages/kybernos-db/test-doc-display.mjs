@@ -28,3 +28,9 @@ test('sparklines and trends distinguish flat, decreasing, increasing and unknown
   assert.equal(show('Trend',1),'—')
   for(const [x,expected] of [[0,'−1'],[1,'→ 0'],[2,'+1']]) assert.ok(show('Trend',x,{previous:1}).includes(expected))
 })
+test('every page that draws cells loads the displays before app.js',()=>{
+  for(const page of ['index.html','rights.html']) {
+    const scripts=[...source(page).matchAll(/<script src="([^"]+)"/g)].map(m=>m[1])
+    assert.ok(scripts.includes('display.js') && scripts.indexOf('display.js')<scripts.indexOf('app.js'),page)
+  }
+})
