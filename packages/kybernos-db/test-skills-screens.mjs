@@ -119,6 +119,7 @@ test('Kaby is asked in the one window of all the apps: no panel of its own, no m
   assert.equal(asked.length, 0)
   chat = false; box.A.knew()
   assert.equal(asked.length, 1, 'without the window a new chat gets the words')
+  assert.match(src('skills.js'), /const newChat = [^\n]*__KB_ASK__[^\n]*\nA\.use = n => newChat\(/, '« Use » opens an ordinary chat, not the one about the skills')
   box.heard(new Set(['c_1'])); assert.equal(box.KW.side, 'snew', 'what was already there is not news')
   box.heard(new Set()); assert.equal(box.KW.side, 'sready')
   assert.match(box.SIDES.sready(), /Site &lt;report>[\s\S]*openRec:c_1/)

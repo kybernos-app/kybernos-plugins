@@ -256,7 +256,9 @@ async function saveSkill() {
 A.save = () => { if (S.dt === K('settings').name) saveSet(); else if (S.dt === K('skill').name && S.name) saveSkill(); return false; };
 /* leaving a record that changed: it is saved first, then the page goes on */
 A.saveGo = async () => { A.close(); if (await (S.dt === K('settings').name ? saveSet() : saveSkill())) go(A._go, 1); };
-A.use = n => askKaby('/' + n + ' ');
+/* a skill is used in a chat of its own, not in the one about the skills */
+const newChat = text => { const f = host('__KB_ASK__'); if (f) f(text); else toast(T('Kaby answers in Kybernos: open this app there.')); };
+A.use = n => newChat('/' + n + ' ');
 A.star = n => { if (!SK.skills.some(s => s.name === n)) return toast(fe('Installe ce skill pour le mettre en avant', 'Install this skill to feature it')); const on = !SK.stars.has(n); act1(() => call('POST', HERE + 'featured/toggle', { name: n, action: on ? 'add' : 'remove' }), nice(n) + (on ? fe(' est mis en avant', ' is featured') : fe(' n’est plus mis en avant', ' is no longer featured'))); };
 A.like = A.star; A.likeF = () => A.star(S.name);
 A.reveal = async () => { const r = await call('POST', HERE + 'skill/reveal', at1(S.name)); if (!r.ok) refuse1(r); };
@@ -287,7 +289,7 @@ PARTS.page.catalog = (d, r) => {
   ${sect('SKILL.md', sh.wait ? nt(T('Loading…')) : sh.bad ? nt(h(sayS(sh.bad))) + b1('again2', T('Try again')) : `<div class="md">${md(raw)}</div>${sh.cut ? nt(fe('La suite est dans le dépôt.', 'The rest is in the repository.')) : ''}`)}</div></div>` };
 };
 A.again2 = () => { SK.sheets.delete(S.name); openSheet(S.name); draw(); };
-A.try1 = () => askKaby(`/${S.draft.skill} ${S.draft.ask}`);
+A.try1 = () => newChat(`/${S.draft.skill} ${S.draft.ask}`);
 A.inst = n => { const r = rec('catalog', n), up = inst1(r) === 'new', bad = badN(r.audits), root = SK.roots.find(x => x.writable)?.path || ''; dlg(h((up ? fe('Mettre à jour « ', 'Update “') : fe('Installer « ', 'Install “')) + r.title + fe(' » ?', '”?')), `<div class="dg"><p>${fe('Il est copié sur cet ordinateur, et Kaby peut s’en servir dès sa prochaine réponse.', 'It is copied to this computer, and Kaby can use it from its next answer.')}</p>${bad ? `<p class="wn1">${ic('triangle-alert', 16)}<span>${bad > 1 ? fe(`${bad} contrôles de sécurité signalent un risque.`, `${bad} security checks report a risk.`) : fe('Un contrôle de sécurité signale un risque.', 'A security check reports a risk.')} ${fe('Lis le texte avant de t’en servir.', 'Read the text before you use it.')}</span></p>` : ''}<dl class="rr"><div><dt>${fe('Dépôt', 'Repository')}</dt><dd>${h(r.repo || r.src)}</dd></div><div><dt>${fe('Copié vers', 'Copied to')}</dt><dd><code>${h(root)}/${h(r.skill)}</code></dd></div></dl></div>`, b1('close', T('Cancel')) + b1('inst2:' + n, up ? fe('Mettre à jour', 'Update') : fe('Installer', 'Install'), 'dark'), 'sm'); };
 /* the files of a team or a checked skill come from the cloud, and are checked again by the host that writes them */
 async function install1(r) {

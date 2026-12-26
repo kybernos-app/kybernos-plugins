@@ -123,4 +123,6 @@ test('an app without a database has the chat alone: no comments, and what is sai
   assert.match(p.run('kwStrip()'), /Put in the message/)
   assert.match(read('screens/comment.js'), /if \(KALONE\) \{[^\n]*kaby\(\{ text: t, skill \}\)/)
   assert.equal(page().run('KALONE'), false)
+  // the chat takes the focus when it opens: only a click in it ends the pointing
+  assert.doesNotMatch(read('screens/kaby.js'), /addEventListener\('blur'/); assert.match(read('screens/kaby.js'), /out\.addEventListener\('pointerdown', leave, true\)/)
 })

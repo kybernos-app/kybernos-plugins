@@ -143,7 +143,8 @@ export const PROFILE_TOOLS = {
     'read_image', 'kaby_knowledge', 'kaby_journal', 'kaby_account',
     'memory_search', 'memory_write', 'memory_suggest', 'lesson_search', 'lesson_read', 'lesson_write', 'lesson_forget', 'memory_tidy',
     'web_search', 'web_fetch', 'schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete',
-    'instructions_suggest', 'skill_propose',
+    // the Skills section of the prompt names the four together
+    'instructions_suggest', 'skill_propose', 'skill_find', 'skill_install', 'skill_change',
     // The workspace's own mailbox, numbers and CRM (recette 2026-12-07: « résume mes mails » found the tools described in the prompt and hidden from the session).
     ...BUSINESS_TOOLS,
     ...MAKING_TOOLS,
@@ -343,6 +344,9 @@ export const looksLikeCodeWorkspace = (cwd, options = {}) => {
   return false
 }
 
+/** The chat an app keeps (kybernos-db, screen-comments.mjs) starts in this folder. */
+const APP_CHAT = /[\\/]kybernos-db[\\/]apps[\\/]*$/
+
 /**
  * Which profile a session starts on. Deterministic, local, and conservative: `full`
  * unless the workspace or the first task says clearly otherwise.
@@ -353,6 +357,8 @@ export const looksLikeCodeWorkspace = (cwd, options = {}) => {
  */
 export const profileFor = (input = {}) => {
   try {
+    // One chat per app, kept for good: its first message says nothing of the next ones, and the tools of the app must all be there.
+    if (typeof input.cwd === 'string' && APP_CHAT.test(input.cwd)) return 'full'
     const text = words(input.text)
     const code = hits(text, CODE_WORDS)
     const office = hits(text, OFFICE_TERMS)

@@ -126,6 +126,8 @@ assert.equal(profileFor({ cwd: '/tmp', text: 'schedule a cron automation that co
 assert.equal(profileFor({ cwd: '/tmp', text: 'what is the weather' }), 'full', 'an unclear task stays on the full surface')
 assert.equal(profileFor({ cwd: join(here, '..', '..'), text: 'write a report as a spreadsheet' }), 'office', 'two office signals beat the code checkout')
 assert.equal(profileFor({ cwd: '/tmp', text: 'schedule the automation' }), 'automation')
+for (const text of ['écris la facture du contrat', 'fix the failing test and commit the patch']) assert.equal(profileFor({ cwd: '/h/.dsh/kybernos/kybernos-db/apps', text }), 'full', 'the kept chat of an app has every tool, whatever its first message')
+for (const n of ['skill_propose', 'skill_find', 'skill_install', 'skill_change']) assert.ok(PROFILE_TOOLS.office.includes(n), n + ' goes with the Skills section of the prompt')
 // The person's language comes from the data file next to the module (task-keywords.json): a French task is classified too.
 assert.equal(profileFor({ cwd: '/tmp', text: 'écris le compte rendu de la réunion et la facture du contrat' }), 'office')
 assert.equal(profileFor({ cwd: '/tmp', text: 'relance la collecte nocturne de prospection' }), 'automation')
