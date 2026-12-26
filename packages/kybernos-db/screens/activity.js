@@ -59,7 +59,7 @@ const usedSources = () => { const k = wanted(); return (ACT.src || []).filter(s 
 function layActivity() {
   if (!ACT.src) return; const used = usedSources(), far = Math.max(0, ...used.map(farOf)), l = [];
   (ACT.src || []).forEach(s => { const list = [...s.got.values()]; l.push(...(s.db ? list.map(e => recordRow(s.db, e)) : s.rights ? list.filter(e => e.changes?.length).map(rightsRow) : callRows(list.filter(e => e.at >= far), s.titles))); });
-  dk('request').rows.filter(r => !['waiting', 'leaving'].includes(fld(dk('request'), 'status').keys[r.status])).forEach(r => { const t = r.q.at || r._c; l.push(actRow('a' + r.name, 'approval', t, { title: `${r.status}${ft(' : ', ': ')}${r.title}`, who: r.by || r.who, place: r.module || '', why: say(r.q.reason) }, { q: r.q })); });
+  dk('request').rows.filter(r => !['waiting', 'leaving'].includes(fld(dk('request'), 'status').keys[r.status])).forEach(r => { const t = r.q.at || r._c; l.push(actRow('a' + r.name, 'approval', t, { title: `${r.status}${ft(' : ', ': ')}${r.title}`, who: r.by || r.who, place: r.module || '', why: sayA(r.q.reason) }, { q: r.q })); });
   const d = dk('activity'); d.rows = l.filter(r => r._c >= far); d._ix = null; ACT.gap = used.some(s => !s.end); ACT.lost = used.some(s => s.bad);
 }
 const nRows = () => { layActivity(); return rows(NM.activity).length; };

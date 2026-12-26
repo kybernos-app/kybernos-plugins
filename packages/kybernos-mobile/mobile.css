@@ -2746,7 +2746,7 @@
 
   /* The shared toolbar (search, view switch, filters, and the page's own action after them) has ONE layout whatever the search is doing: it is as wide as the page, the controls sit at the left in the same order,
    * and the open search takes a full-width row of its own BELOW them (the magnifier stays, pressed, in its place: kybernos-plugin). Before, the open field pushed the view switch and the filters to the right of a second line. */
-  .kb6-headrow > .kb6-toolbar {
+  .kb6-headrow > .kb6-toolbar:not(.kb-bar) {
     flex: 1 1 100% !important;
     min-width: 0 !important;
   }

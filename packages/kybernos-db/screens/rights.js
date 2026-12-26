@@ -79,12 +79,12 @@ async function readRights() {
 }
 
 /* ---------- what waits for an approval ---------- */
-const say = v => v ? (typeof v === 'string' ? v : v[LANG] ?? v.en ?? '') : '';
+const sayA = v => v ? (typeof v === 'string' ? v : v[LANG] ?? v.en ?? '') : '';
 async function cloud(method, path, body) { try { const r = await fetch('/kybernos-cloud' + path, { method, cache: 'no-store', credentials: 'same-origin', ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }); return await r.json(); } catch { return { ok: false, error: 'network' }; } }
 let QSEEN = '';
 async function readRequests() {
   const r = await cloud('GET', '/approvals'); if (r.ok !== true) return false;
-  const row = (x, key, s) => mk(key, { title: say(x.title) || fe('Demande', 'Request'), who: [x.agent, x.person].map(say).filter(Boolean).join(fe(', pour ', ', for ')), status: st('request', 'status', s), by: say(x.by?.name) || recOf('member', x.by?.id)?.title || (x.by?.id && x.by.id === YOU?.id ? YOU.name : '') || (x.by?.owner ? fe('Le propriétaire', 'The owner') : x.by ? fe('Un membre', 'A member') : ''), module: say(x.module), at: x.at ? agoL(x.at) : '', _c: x.at || T2, _m: x.at || T2, q: x });
+  const row = (x, key, s) => mk(key, { title: sayA(x.title) || fe('Demande', 'Request'), who: [x.agent, x.person].map(sayA).filter(Boolean).join(fe(', pour ', ', for ')), status: st('request', 'status', s), by: sayA(x.by?.name) || recOf('member', x.by?.id)?.title || (x.by?.id && x.by.id === YOU?.id ? YOU.name : '') || (x.by?.owner ? fe('Le propriétaire', 'The owner') : x.by ? fe('Un membre', 'A member') : ''), module: sayA(x.module), at: x.at ? agoL(x.at) : '', _c: x.at || T2, _m: x.at || T2, q: x });
   const l = [...r.items.map(x => row({ ...x, by: null }, x.key, x.leavesAt ? 'leaving' : 'waiting')), ...r.done.map((x, i) => row(x, x.key + '@' + x.at + '.' + i, { approved: 'approved', denied: 'denied', expired: 'expired' }[x.outcome] || 'failed'))];
   const s = JSON.stringify(l.map(x => [x.name, x.status])); dk('request').rows = l; dk('request')._ix = null; const news = s !== QSEEN; QSEEN = s; return news;
 }
@@ -103,7 +103,7 @@ A.yes = k => answer(k, 'allowed'); A.refuse = k => answer(k, 'denied');
 /* the tables as people know them: by app, then by module */
 function groups() {
   const out = []; DBS.forEach(b => { const left = new Map(b.objects.map(o => [o.key, o.label])), own = [];
-    (b.modules || []).filter(m => m.state === 'active').forEach(m => { const l = (m.objects || []).filter(k => left.has(k)).map(k => { const x = [b.id + '/' + k, left.get(k)]; left.delete(k); return x; }); if (l.length) own.push({ k: b.id + ':' + m.id, l: say(m.name) || m.id, t: l }); });
+    (b.modules || []).filter(m => m.state === 'active').forEach(m => { const l = (m.objects || []).filter(k => left.has(k)).map(k => { const x = [b.id + '/' + k, left.get(k)]; left.delete(k); return x; }); if (l.length) own.push({ k: b.id + ':' + m.id, l: sayA(m.name) || m.id, t: l }); });
     const many = DBS.length > 1; own.forEach(g => { if (many) g.l += ' · ' + b.name; }); out.push(...own, { k: b.id, l: own.length ? fe('Le reste de ', 'The rest of ') + b.name : b.name, t: [...[...left].map(([k, l]) => [b.id + '/' + k, l]), [b.id + '/*', fe('Toute table non réglée', 'Any table not set')]] }); });
   return out;
 }
@@ -156,8 +156,8 @@ function rightsBox() {
 }
 document.addEventListener('change', e => { if (e.target.dataset?.for) { FOR = e.target.value; draw(); } });
 function requestBox(r) {
-  const x = r.q, f = (x.facts || []).map(y => `<tr><th scope="row">${h(say(y.label))}</th><td>${h(say(y.was)) || '<i>–</i>'}</td><td>${h(say(y.now)) || '<i>–</i>'}</td></tr>`).join('');
-  return `<section class="fs"><h3>${fe('Ce qui changerait', 'What would change')}</h3>${x.why ? `<p class="nt">${fe('Pourquoi un accord : ', 'Why an approval: ')}${h(say(x.why))}</p>` : ''}${x.reason ? `<p>${h(say(x.reason))}</p>` : ''}${x.text ? `<p>${h(say(x.text))}</p>` : ''}${f ? `<div class="tw"><table class="tb"><thead><tr><th></th><th>${fe('Avant', 'Before')}</th><th>${fe('Après', 'After')}</th></tr></thead><tbody>${f}</tbody></table></div>` : x.text ? '' : `<p class="nt">${fe('Le détail n’est pas gardé une fois la réponse donnée.', 'The details are not kept once it is answered.')}</p>`}</section>`;
+  const x = r.q, f = (x.facts || []).map(y => `<tr><th scope="row">${h(sayA(y.label))}</th><td>${h(sayA(y.was)) || '<i>–</i>'}</td><td>${h(sayA(y.now)) || '<i>–</i>'}</td></tr>`).join('');
+  return `<section class="fs"><h3>${fe('Ce qui changerait', 'What would change')}</h3>${x.why ? `<p class="nt">${fe('Pourquoi un accord : ', 'Why an approval: ')}${h(sayA(x.why))}</p>` : ''}${x.reason ? `<p>${h(sayA(x.reason))}</p>` : ''}${x.text ? `<p>${h(sayA(x.text))}</p>` : ''}${f ? `<div class="tw"><table class="tb"><thead><tr><th></th><th>${fe('Avant', 'Before')}</th><th>${fe('Après', 'After')}</th></tr></thead><tbody>${f}</tbody></table></div>` : x.text ? '' : `<p class="nt">${fe('Le détail n’est pas gardé une fois la réponse donnée.', 'The details are not kept once it is answered.')}</p>`}</section>`;
 }
 
 /* ---------- on, off, and a first set of profiles ---------- */
@@ -215,7 +215,7 @@ function tidy() {
   if (k === 'request') { const s = fld(D(), 'status').keys[r.status]; if (s === 'waiting') f.insertAdjacentHTML('afterbegin', `<div class="ban"><span>${fe('Cette demande attend ta réponse.', 'This request waits for your answer.')}</span><button class="bt soft" data-a="refuse:${h(r.name)}">${fe('Refuser', 'Refuse')}</button><button class="bt dark" data-a="yes:${h(r.name)}">${fe('Approuver', 'Approve')}</button></div>`); }
 }
 window.KB_START = async () => {
-  document.documentElement.lang = LANG; document.title = fe('Accès', 'Access'); theme(); if (parent !== window) { const o = new MutationObserver(theme); try { [parent.document.documentElement, parent.document.body].forEach(e => o.observe(e, { attributes: true })); } catch { /* opened alone */ } } matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
+  document.documentElement.lang = LANG; document.title = fe('Accès', 'Access'); watchDocTheme();
   $('#main').innerHTML = `<div class="em" role="status"><p>${T('Loading…')}</p></div>`;
   sync = () => {}; watch = async () => {}; aboutRow = async () => {}; saveLayout = async () => {}; saveCols = async () => {}; cRead = async () => true; const band0 = band; band = () => D().key === 'request' ? band0() : ''; bulk = v => { S.sel.clear(); draw(); if (v) toast(fe('Ouvre la fiche pour la changer', 'Open the record to change it')); };
   const form0 = formBody; formBody = () => { const s = form0(), b = rightsBox(), i = s.lastIndexOf('<section class="cs">'); return i < 0 ? s.replace(/<\/div>\s*<\/div>\s*$/, () => b + '</div></div>') : s.slice(0, i) + b + s.slice(i); };
@@ -232,7 +232,7 @@ window.KB_START = async () => {
   };
   A.rename2 = () => { const v = $('#rn').value.trim(); if (!v) return; S.draft.title = v; A.close(); A.save(); };
   A.del2 = async () => { const k = D().key, n = S.name; A.close(); dk(k).rows = dk(k).rows.filter(r => r.name !== n); if (k === 'role') dk('profile').rows.forEach(p => { p.roles = p.roles.filter(x => x !== n); }); if (k === 'profile') dk('member').rows.forEach(m => { m.profiles = m.profiles.filter(x => x !== n); }); S.dirty = false; go({ dt: S.dt, keep: 1 }, 1); if (await push()) { draw(); toast(fe('Supprimé', 'Deleted')); } };
-  SPEC.forEach(o => { const d = tableOf({ ...o, views: [] }); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); d.off = ['dashboard', 'kanban', 'report']; d.sort0 = 'title'; DT[d.name] = BYKEY[d.key] = d; V[d.name] = { flt: [], sort: ['request', 'activity'].includes(o.key) ? 'creation' : 'title', dir: ['request', 'activity'].includes(o.key) ? -1 : 1, approx: {} }; });
+  SPEC.forEach(o => { const d = tableOf({ ...o, views: [] }); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); d.off = ['dashboard', 'kanban', 'report']; d.sort0 = 'title'; DT[d.name] = BYKEY[d.key] = d; V[d.name] = { flt: [], sort: ['request', 'activity'].includes(o.key) ? 'creation' : 'title', dir: ['request', 'activity'].includes(o.key) ? -1 : 1 }; });
   Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = BYKEY[f.o.slice(1)].name; })); ['request', 'member', 'activity'].forEach(k => { const f = fld(dk(k), dk(k).status); f.calc = f.ro = true; });
   const app = fe('Accès', 'Access'), m = memo(); S.app = app; (m.pins || []).forEach(x => PINS.add(x)); MINI = m.mini === true;
   try { CORE = await import('/kybernos-db/core/index.mjs'); } catch { return sorry(T('The local server is not answering.')); }

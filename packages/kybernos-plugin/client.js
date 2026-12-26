@@ -7710,7 +7710,7 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 /* Skills page: the component (another bundle) draws the page's only title in its header row, like Connectors. */
 /* (28/09, audit) margin:0 — le h1 gardait la marge UA (17,4px) que le div
    de Livrables n'a pas : 15px d'écart de hauteur de titre entre pages. */
-.kb6-title{margin:0;font-size:26px;font-weight:800;color:var(--dsw-alias-label-primary);letter-spacing:-.01em;line-height:1.25}
+.kb6-title{margin:0;font-size:22px;font-weight:640;color:var(--dsw-alias-label-primary);letter-spacing:-.012em;line-height:1.25}
 /* Onglets principaux SOULIGNÉS (maquettes « Kybers épuré » v2 + « Resources »,
    29/09) : rangée à filet bas, actif souligné 2px — jamais des pilules. */
 .kb6-utabs{display:flex;gap:28px;border-bottom:1px solid var(--dsw-alias-border-l1)}
@@ -10772,7 +10772,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // `hideSort`: a page whose views are not an ordered list (the Automations board) has no sort to offer.
       // `viewLabels`: the switch shows the name of each view beside its icon (a three-way choice is not guessed from icons).
       const hideSort = props.hideSort === true
-      const viewLabels = props.viewLabels === true || !!props.barScope
+      const viewLabels = props.viewLabels === true && !props.barScope
       const sortOptions = Array.isArray(props.sortOptions) === true ? props.sortOptions : []
       const facets = (props.facets !== null && typeof props.facets === 'object') ? props.facets : {}
       const menuPair = React.useState(null)
@@ -10885,27 +10885,31 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const sortLabel = currentSort && currentSort.id === 'name' ? kbt('kbui.name') : currentSort && currentSort.label
         const direction = kbt(dir === 'asc' ? 'tb.dir.desc' : 'tb.dir.asc')
         const count = filterCount + (showFav && fav ? 1 : 0) + (pilot ? (st.rules || []).reduce((n, g) => n + g.rows.filter(r => ['yes', 'no'].includes(r.op) || r.value.trim()).length, 0) : 0)
-        return h('div', { className: 'kb6-toolbar page kb-bar', 'data-kb': 'toolbar', 'data-bar': scope, ref: wrapRef },
-          h('div', { className: 'kb6-tb-row' },
-            props.trailing ? h('div', { className: 'kb6-tb-trailing' }, props.trailing) : null,
-            h('div', { className: 'kb6-tb-tools' },
-              !hideView ? h('div', { className: 'kb-catalog-line' }, viewButtons,
-                control('view-settings', kbt('tb.views.saved'), Icon('settings', 16), null,
-                  presets('views', { viewMode, sort, dir }, v => v && viewIds.includes(v.viewMode), (v, opening) => {
-                    const patch = { viewMode: v.viewMode }
-                    if (opening) Object.assign(patch, { query: '', types: [], fav: false })
-                    if (sortOptions.some(o => o.id === v.sort)) Object.assign(patch, { sort: v.sort, dir: v.dir === 'asc' ? 'asc' : 'desc' })
-                    upd(patch)
-                  }))) : null,
-              showFilters || showFav ? control('filter-control', kbt('tb.filters'), glyph('M3 6h18M6 12h12M10 18h4'),
-                h(React.Fragment, null, h('span', { className: 'kb-bar-label' }, kbt('tb.filters')), count ? h('b', null, String(count)) : null),
-                [showFav ? popItem('fav', kbt('kbui.favorites.only'), fav, () => upd({ fav: !fav })) : null, ...menuKids,
-                  presets('filters', { types, fav }, v => v && Array.isArray(v.types) && v.types.every(t => typeof t === 'string'), v => { upd({ types: v.types, fav: showFav && v.fav === true }); close() })]) : null,
-              !hideSort && currentSort ? h('div', { className: 'kb-catalog-line kb-bar-order' },
-                control('order-control', kbt('tb.sort.by') + ': ' + sortLabel, h('span', null, sortLabel, pilot && st.thenBy && st.thenBy.length ? ' +' + st.thenBy.length : ''), glyph('m7 10 5 5 5-5'),
-                  sortOptions.map(o => popItem(o.id, o.label, o.id === sort, () => { pickSort(o.id); close() }))),
-                h('button', { type: 'button', className: 'kb-bar-trigger', 'data-kb': 'direction', title: direction, 'aria-label': direction, onClick: () => upd({ dir: dir === 'asc' ? 'desc' : 'asc' }) }, glyph(dir === 'asc' ? 'M12 20V4m-7 7 7-7 7 7' : 'M12 4v16m-7-7 7 7 7-7'))) : null,
-              h('label', { className: 'kb-bar-search' }, Icon('search', 16), h('input', { type: 'search', value: query, onChange: e => upd({ query: e.target.value }), placeholder: kbt('tb.search.toggle') + '…', 'aria-label': props.searchPlaceholder || kbt('tb.search.toggle') })))))
+        // The bar of Products (kybernos-db/screens/smart.js): on the row of the title, how many are shown, then the views, the filter and the page's own action at the far right; on the row under it, the search at
+        // the left and the order at the right. The pages only say what they list: a change here is a change on all of them.
+        const total = Number.isFinite(props.total) ? props.total : null
+        const shown = Number.isFinite(props.shown) ? props.shown : total
+        return h(React.Fragment, null,
+          total !== null ? h('span', { className: 'kb-bar-count' }, shown === total ? String(total) : kbe('{n} of {total}', '{n} sur {total}').replace('{n}', String(shown)).replace('{total}', String(total))) : null,
+          h('div', { className: 'kb6-toolbar kb-bar kb-bar-top', 'data-kb': 'toolbar', 'data-bar': scope, ref: wrapRef },
+            !hideView ? viewButtons : null,
+            !hideView ? control('view-settings', kbt('tb.views.saved'), glyph('M6 4h12v16l-6-4-6 4z'), null,
+              presets('views', { viewMode, sort, dir }, v => v && viewIds.includes(v.viewMode), (v, opening) => {
+                const patch = { viewMode: v.viewMode }
+                if (opening) Object.assign(patch, { query: '', types: [], fav: false })
+                if (sortOptions.some(o => o.id === v.sort)) Object.assign(patch, { sort: v.sort, dir: v.dir === 'asc' ? 'asc' : 'desc' })
+                upd(patch)
+              })) : null,
+            showFilters || showFav ? control('filter-control', kbt('tb.filters'), glyph('M3 6h18M6 12h12M10 18h4'), count ? h('b', null, String(count)) : null,
+              [showFav ? popItem('fav', kbt('kbui.favorites.only'), fav, () => upd({ fav: !fav })) : null, ...menuKids,
+                presets('filters', { types, fav }, v => v && Array.isArray(v.types) && v.types.every(t => typeof t === 'string'), v => { upd({ types: v.types, fav: showFav && v.fav === true }); close() })]) : null,
+            props.trailing ? h('div', { className: 'kb6-tb-trailing' }, props.trailing) : null),
+          h('div', { className: 'kb-bar kb-bar-line', 'data-kb': 'toolbar-line', 'data-bar': scope },
+            h('label', { className: 'kb-bar-search' }, Icon('search', 16), h('input', { type: 'search', value: query, onChange: e => upd({ query: e.target.value }), placeholder: props.searchPlaceholder || kbt('tb.search.toggle') + '…', 'aria-label': props.searchPlaceholder || kbt('tb.search.toggle') })),
+            !hideSort && currentSort ? h('div', { className: 'kb-bar-order' },
+              control('order-control', kbt('tb.sort.by') + ': ' + sortLabel, h('span', null, sortLabel, pilot && st.thenBy && st.thenBy.length ? ' +' + st.thenBy.length : ''), glyph('m7 10 5 5 5-5'),
+                sortOptions.map(o => popItem(o.id, o.label, o.id === sort, () => { pickSort(o.id); close() }))),
+              h('button', { type: 'button', className: 'kb-bar-trigger', 'data-kb': 'direction', title: direction, 'aria-label': direction, onClick: () => upd({ dir: dir === 'asc' ? 'desc' : 'asc' }) }, glyph(dir === 'asc' ? 'M12 20V4m-7 7 7-7 7 7' : 'M12 4v16m-7-7 7 7 7-7'))) : null))
       }
       return h('div', { className: 'kb6-toolbar' + (page === true ? ' page' : ''), 'data-kb': 'toolbar', ref: wrapRef },
         h('div', { className: 'kb6-tb-row' },
@@ -17608,7 +17612,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     const KB_PIN_TOKENS = { bg: '--dsw-alias-bg-base', surface: '--dsw-alias-bg-layer-1', 'surface-2': '--dsw-alias-bg-layer-2', 'surface-hover': '--dsw-alias-bg-layer-3', border: '--dsw-alias-border-l1', 'border-strong': '--dsw-alias-border-l2', ink: '--dsw-alias-label-primary', 'ink-2': '--dsw-alias-label-secondary', 'ink-3': '--dsw-alias-label-secondary', accent: '--dsw-alias-brand-primary', 'accent-ink': '--dsw-alias-label-primary-foreground' }
     /** The colours of the theme chosen in Settings, under the names our own pages in a frame use (the CRM, the mock-ups). */
-    const kbPinTokens = () => { const css = getComputedStyle(document.body); return Object.fromEntries(Object.entries(KB_PIN_TOKENS).map(([k, v]) => [k, css.getPropertyValue(v).trim()])) }
+    const kbPinTokens = () => {
+      const css = getComputedStyle(document.body)
+      const v = (n) => css.getPropertyValue(n).trim()
+      const out = Object.fromEntries(Object.entries(KB_PIN_TOKENS).map(([k, n]) => [k, v(n)]))
+      return v('--kybernos-accent') === '' ? out : { ...out, accent: v('--kybernos-accent'), 'accent-ink': v('--kybernos-on-accent') || out['accent-ink'] } // the accent every module wears
+    }
     /** What the screens of kybernos-db read from the page around them (screens/comment.js: theme, applyDocPalette), told to the CRM: its frame has no origin of its own to read it with. */
     const kbPinLook = (frame) => {
       const css = getComputedStyle(document.body)
@@ -17618,7 +17627,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const c = getComputedStyle(el).backgroundColor
         if (!/^(transparent|rgba\(.*, 0\))$/.test(c)) { paint = c; break }
       }
-      return { paint, font: css.fontFamily, accent: v('--kybernos-accent') || v('--dsw-alias-brand-primary'), on: v('--kybernos-on-accent'), ink: v('--dsw-alias-label-primary'), 'ink-2': v('--dsw-alias-label-secondary'), 'ink-3': v('--dsw-alias-label-tertiary') }
+      const share = (n, usual) => { const x = parseFloat(v(n)); return Number.isFinite(x) ? x / usual : 1 }
+      return { paint, corners: share('--dsw-radius-md', 12), text: share('--dsh-content-font-size', 15), font: css.fontFamily, accent: v('--kybernos-accent') || v('--dsw-alias-brand-primary'), on: v('--kybernos-on-accent'), ink: v('--dsw-alias-label-primary'), 'ink-2': v('--dsw-alias-label-secondary'), 'ink-3': v('--dsw-alias-label-tertiary') }
     }
     const KbPinnedAppView = () => {
       try {
@@ -43840,33 +43850,53 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb6-toolbar.page .kb6-tb-search{flex:0 1 auto;width:260px}
 @media (max-width:900px){.kb6-toolbar.page .kb6-tb-pop{inset-inline:0 auto}}
 @media (max-width:600px){.kb6-toolbar.page .kb6-tb-pop{position:fixed;inset:auto 8px 8px;width:auto;max-width:none;max-height:72dvh;overflow:auto}}
-/* Kybernos Bar: actions at the start; one compact, end-aligned tool cluster. */
-.kb-bar .kb6-tb-row{justify-content:flex-end!important;container-type:inline-size}
-.kb-bar.page .kb6-tb-trailing{margin:0 auto 0 0}
-.kb-bar.page .kb6-tb-tools{justify-content:flex-end!important;flex-wrap:wrap;min-width:0;max-width:100%;margin-inline-start:auto;gap:6px}
-.kb-catalog-line,.kb-bar-trigger,.kb-bar-search{display:flex;align-items:center;gap:5px;min-width:0}
-.kb-bar .kb6-tb-viewgrp{border-radius:14px;padding:3px}
-.kb-bar .kb6-tb-vbtn.lab{border-radius:11px}
+/* Kybernos Bar, the bar of Products (kybernos-db/screens/screens.css and smart.css, same sizes): the title and its tools on one row, the search and the order on the next. */
+.kb6-headrow{--kb-bar-r:calc(var(--dsw-radius-md,12px)*11/12)}
+.kb-bar-count{align-self:center;flex:none;padding:2px 9px;border-radius:calc(var(--dsw-radius-md,12px)*2/3);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:14px;font-weight:560;line-height:1.35;font-variant-numeric:tabular-nums}
+.kb-bar-top{flex-direction:row;align-items:center;gap:8px;margin:0;--kb6-tb-h:36px}
+.kb-bar.kb-bar-top .kb6-tb-trailing{display:flex;align-items:center;margin:0;padding:0}
+.kb-bar-line{display:flex;align-items:center;gap:6px 12px;flex:1 0 100%;order:4;min-width:0}
 .kb-bar svg{stroke-width:1.75;flex:none}
-.kb-bar-trigger,.kb-bar-search{box-sizing:border-box;height:38px;padding:0 8px;border:0;border-radius:11px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer}
-.kb-bar-trigger:hover,.kb-bar-trigger[aria-expanded=true],.kb-bar-search{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
-.kb-bar-order{gap:0;border-inline-start:1px solid var(--dsw-alias-border-l1);padding-inline-start:4px}
+.kb-bar .kb6-tb-viewgrp{border:0;border-radius:var(--kb-bar-r);padding:3px;gap:0}
+.kb-bar .kb6-tb-vbtn{width:32px;height:30px;border-radius:calc(var(--dsw-radius-md,12px)*2/3)}
+.kb-bar .kb6-tb-vbtn.on{color:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 55%,var(--dsw-alias-label-primary))}
+.kb-catalog-line{display:flex;align-items:center;gap:5px;min-width:0}
+.kb-bar-trigger,.kb-bar-search{display:flex;align-items:center;gap:5px;min-width:0;box-sizing:border-box;height:36px;padding:0 9px;border:0;border-radius:var(--kb-bar-r,11px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:14.5px;cursor:pointer}
+.kb-bar-top .kb-bar-trigger{position:relative;justify-content:center;width:36px;padding:0}
+.kb-bar-top .kb-bar-trigger,.kb-bar-trigger:hover,.kb-bar-trigger[aria-expanded=true],.kb-bar-search:is(:hover,:focus-within){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.kb-bar-trigger b{position:absolute;inset-inline-end:-4px;top:-5px;display:grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--kybernos-accent,var(--dsw-alias-brand-primary));color:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground));font-size:11.5px;font-weight:640}
+.kb-bar-order{display:flex;align-items:center;flex:none;margin-inline-start:auto}
 .kb-bar-order .kb-bar-trigger span{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kb-bar-search{width:148px;cursor:text;border:1px solid var(--dsw-alias-border-l1);transition:width .18s ease-out}
-.kb-bar-search:focus-within{width:clamp(148px,calc(100cqw - 880px),245px);border-color:var(--dsw-alias-label-secondary)}
+.kb-bar-search{width:148px;gap:8px;cursor:text}
+.kb-bar-line .kb-bar-search{flex:0 1 400px;margin-inline-start:-9px;font-size:15px}
+.kb-bar-search:focus-within{box-shadow:0 0 0 1.5px var(--kybernos-accent,var(--dsw-alias-brand-primary))}
 .kb-bar-search input,.kb-bar-presets input{min-width:0;width:100%;color:inherit;background:transparent;border:none;font:inherit;outline:none}
 .kb-bar .kb-bar-panel[hidden]{display:none!important}
-.kb-bar.page .kb-bar-panel{max-height:min(54dvh,460px);overflow:auto;inset-inline:auto 0}
+.kb-bar .kb-bar-panel{max-height:min(54dvh,460px);overflow:auto;inset-inline:auto 0}
+.kb-bar .kb-bar-panel :is(.kb6-tb-pophead,.kb6-tb-facetlabel){font:500 13px var(--dsw-font-family);color:var(--dsw-alias-label-secondary)}
 .kb-bar-presets input{border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:8px;font-size:13px}
 .kb-bar-presets input:focus{border-color:var(--dsw-alias-label-secondary)}
 .kb-bar-presets .kb6-tb-popitem{overflow-wrap:anywhere;white-space:normal;flex:1;min-width:0}
 .kb-bar-presets [aria-pressed=true] svg{fill:currentColor}
-@container (max-width:1000px){.kb-bar .kb6-tb-vbtn:not(.on) .kb6-tb-vlab,.kb-bar-label{display:none}.kb-bar .kb6-tb-vbtn.lab:not(.on){padding-inline:7px}.kb-bar-search:focus-within{width:clamp(148px,calc(100cqw - 590px),215px)}}
-@container (max-width:700px){.kb-bar.page .kb-bar-panel{position:fixed;inset:auto 10px 12px;width:auto;max-width:none;max-height:67dvh}.kb-bar .kb6-tb-vlab{display:none}.kb-bar-order .kb-bar-trigger span{max-width:105px}.kb-bar-search,.kb-bar-search:focus-within{width:134px}.kb-bar.page .kb6-tb-tools{gap:4px}.kb-bar-trigger{padding-inline:6px}}
-.kb-bar .kb6-tb-tools>.kb-catalog-line{flex:none;flex-wrap:nowrap!important;width:auto;align-items:center;justify-content:flex-end!important}
-.kb-bar .kb6-tb-tools .kb-bar-panel .kb6-tb-pophead,.kb-bar .kb6-tb-tools .kb-bar-panel .kb6-tb-facetlabel{font:500 13px var(--dsw-font-family);color:var(--dsw-alias-label-secondary)}
-@container (max-width:570px){.kb-bar.page .kb6-tb-tools>.kb-catalog-line:first-child:not(.kb-bar-order){flex:1 0 100%;justify-content:flex-end!important}.kb-bar .kb-bar-trigger{height:36px}.kb-bar .kb-bar-search{width:clamp(99px,calc(100cqw - 218px),145px)}.kb-bar .kb-bar-order .kb-bar-trigger span{max-width:94px}.kb-bar .kb6-tb-tools{row-gap:6px}}
-@container (max-width:570px){.kb-bar.page .kb6-tb-tools>.kb-catalog-line:first-child:not(.kb-bar-order)>.kb6-tb-viewgrp{margin-inline:auto 0!important}.kb-bar .kb6-tb-tools>.kb-catalog-line:first-child>.kb6-tb-mwrap{margin:0!important;flex:0 0 36px!important;min-width:0!important;width:36px!important;max-width:36px!important}}
+/* The page's one action wears the accent, « Ask Kaby » stays quiet beside it, as in the modules. */
+.kb6-headrow.kb6-headrow :is(.kb8-primary,.kba-new-btn,.kb-createai){padding:0 15px;gap:8px;border-radius:var(--kb-bar-r);background:var(--kybernos-accent,var(--dsw-alias-brand-primary));color:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground));font-size:15px;font-weight:560}
+@media (min-width:601px){
+.kb6-headrow{--kb6-tb-h:36px}
+.kb6-headrow:has(>.kb-bar-top){align-items:center;gap:12px 8px}
+.kb6-headrow:has(>.kb-bar-top)>.kb6-headcol{flex:0 1 auto;order:-2;max-width:none}
+.kb6-headrow>.kb-bar-count{order:-1;margin-inline-end:auto}
+.kb6-headrow:has(>.kb-bar-top)>.kb-bar-top{flex:0 0 auto;order:3;max-width:100%}
+}
+@media (max-width:600px){
+.kb-bar-count{display:none}
+.kb6-headrow>.kb-bar-top{--kb6-tb-h:44px;flex:1 1 0;order:1}
+.kb6-headrow:has(>.kb-bar-top)>.kbsp-gear{order:2}
+.kb-bar .kb-bar-trigger{height:44px;min-width:44px}
+.kb-bar .kb6-tb-viewgrp{padding:0}
+.kb-bar-line .kb-bar-search{flex:1 1 0;margin:0;height:44px;background:var(--dsw-alias-bg-layer-2)}
+.kb-bar-line .kb-bar-search input{font-size:16px}
+.kb-bar .kb-bar-panel{position:fixed;inset:auto 8px 8px;width:auto;max-width:none;max-height:72dvh}
+}
 .kb-bar[data-bar=automations] .kb-bar-panel:has(.av-edit){width:min(380px,calc(100vw - 24px));max-height:70dvh;padding:14px;box-sizing:border-box}
 .av-edit,.av-group{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;color:var(--dsw-alias-label-primary);font-size:13px}
 .av-edit .av-head{font-size:14px;font-weight:600;margin:3px 0}
@@ -43888,17 +43918,17 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb-home{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;margin-inline-start:-6px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .kb-home:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .kb-home:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
-/* « Comment » and « Ask Kaby » at the right of every page (KbModuleActions): the bar of the page then takes the row below, and its own action is a plain button, as in the modules. */
+/* « Comment » and « Ask Kaby » at the right of every page (KbModuleActions): quiet beside the page's own action, which wears the accent. */
 .kb-modacts{display:flex;align-items:center;gap:8px;flex:none}
 .kb-ask{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border:0;border-radius:12px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
 .kb-ask:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .kb6-headrow:has(>.kb-modacts){gap:14px 12px;align-items:center}
 .kb6-headrow:has(>.kb-modacts)>.kb6-headcol{max-width:none}
-.kb6-headrow:has(>.kb-modacts)>.kb6-toolbar{flex:1 1 100%;order:3}
+.kb6-headrow:has(>.kb-modacts)>.kb6-toolbar:not(.kb-bar){flex:1 1 100%;order:3}
 .kb6-headrow:has(>.kb-modacts)>.kb6-headacts{order:1;padding-top:0;margin:0;align-self:center}
 .kb6-headrow>.kb-modacts{order:2}
 .kb-modacts .kb-ask{color:var(--dsw-alias-label-primary-foreground)}
-@media (min-width:601px){.kb6-headrow>.kb-modacts{align-self:flex-start}.kb6-headrow:has(>.kb-modacts) :is(.kb6-tb-trailing,.kb6-headacts) :is(.kb8-primary,.kb-createai){background:transparent!important;color:var(--dsw-alias-label-primary)!important;border:1px solid var(--dsw-alias-border-l2)!important;box-shadow:none!important}}
+@media (min-width:601px){.kb6-headrow .kb-ask{min-height:36px;border-radius:var(--kb-bar-r);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:14.5px;font-weight:560}}
 @media (max-width:600px){
 .kb-home{width:44px;height:44px;margin-inline-start:0}
 .kb6-headrow>.kb6-headcol>.kb6-titlerow:has(>.kb-home){gap:0;padding-inline-end:100px}

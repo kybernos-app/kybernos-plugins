@@ -974,7 +974,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // `hideSort`: a page whose views are not an ordered list (the Automations board) has no sort to offer.
       // `viewLabels`: the switch shows the name of each view beside its icon (a three-way choice is not guessed from icons).
       const hideSort = props.hideSort === true
-      const viewLabels = props.viewLabels === true || !!props.barScope
+      const viewLabels = props.viewLabels === true && !props.barScope
       const sortOptions = Array.isArray(props.sortOptions) === true ? props.sortOptions : []
       const facets = (props.facets !== null && typeof props.facets === 'object') ? props.facets : {}
       const menuPair = React.useState(null)
@@ -1087,27 +1087,31 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const sortLabel = currentSort && currentSort.id === 'name' ? kbt('kbui.name') : currentSort && currentSort.label
         const direction = kbt(dir === 'asc' ? 'tb.dir.desc' : 'tb.dir.asc')
         const count = filterCount + (showFav && fav ? 1 : 0) + (pilot ? (st.rules || []).reduce((n, g) => n + g.rows.filter(r => ['yes', 'no'].includes(r.op) || r.value.trim()).length, 0) : 0)
-        return h('div', { className: 'kb6-toolbar page kb-bar', 'data-kb': 'toolbar', 'data-bar': scope, ref: wrapRef },
-          h('div', { className: 'kb6-tb-row' },
-            props.trailing ? h('div', { className: 'kb6-tb-trailing' }, props.trailing) : null,
-            h('div', { className: 'kb6-tb-tools' },
-              !hideView ? h('div', { className: 'kb-catalog-line' }, viewButtons,
-                control('view-settings', kbt('tb.views.saved'), Icon('settings', 16), null,
-                  presets('views', { viewMode, sort, dir }, v => v && viewIds.includes(v.viewMode), (v, opening) => {
-                    const patch = { viewMode: v.viewMode }
-                    if (opening) Object.assign(patch, { query: '', types: [], fav: false })
-                    if (sortOptions.some(o => o.id === v.sort)) Object.assign(patch, { sort: v.sort, dir: v.dir === 'asc' ? 'asc' : 'desc' })
-                    upd(patch)
-                  }))) : null,
-              showFilters || showFav ? control('filter-control', kbt('tb.filters'), glyph('M3 6h18M6 12h12M10 18h4'),
-                h(React.Fragment, null, h('span', { className: 'kb-bar-label' }, kbt('tb.filters')), count ? h('b', null, String(count)) : null),
-                [showFav ? popItem('fav', kbt('kbui.favorites.only'), fav, () => upd({ fav: !fav })) : null, ...menuKids,
-                  presets('filters', { types, fav }, v => v && Array.isArray(v.types) && v.types.every(t => typeof t === 'string'), v => { upd({ types: v.types, fav: showFav && v.fav === true }); close() })]) : null,
-              !hideSort && currentSort ? h('div', { className: 'kb-catalog-line kb-bar-order' },
-                control('order-control', kbt('tb.sort.by') + ': ' + sortLabel, h('span', null, sortLabel, pilot && st.thenBy && st.thenBy.length ? ' +' + st.thenBy.length : ''), glyph('m7 10 5 5 5-5'),
-                  sortOptions.map(o => popItem(o.id, o.label, o.id === sort, () => { pickSort(o.id); close() }))),
-                h('button', { type: 'button', className: 'kb-bar-trigger', 'data-kb': 'direction', title: direction, 'aria-label': direction, onClick: () => upd({ dir: dir === 'asc' ? 'desc' : 'asc' }) }, glyph(dir === 'asc' ? 'M12 20V4m-7 7 7-7 7 7' : 'M12 4v16m-7-7 7 7 7-7'))) : null,
-              h('label', { className: 'kb-bar-search' }, Icon('search', 16), h('input', { type: 'search', value: query, onChange: e => upd({ query: e.target.value }), placeholder: kbt('tb.search.toggle') + '…', 'aria-label': props.searchPlaceholder || kbt('tb.search.toggle') })))))
+        // The bar of Products (kybernos-db/screens/smart.js): on the row of the title, how many are shown, then the views, the filter and the page's own action at the far right; on the row under it, the search at
+        // the left and the order at the right. The pages only say what they list: a change here is a change on all of them.
+        const total = Number.isFinite(props.total) ? props.total : null
+        const shown = Number.isFinite(props.shown) ? props.shown : total
+        return h(React.Fragment, null,
+          total !== null ? h('span', { className: 'kb-bar-count' }, shown === total ? String(total) : kbe('{n} of {total}', '{n} sur {total}').replace('{n}', String(shown)).replace('{total}', String(total))) : null,
+          h('div', { className: 'kb6-toolbar kb-bar kb-bar-top', 'data-kb': 'toolbar', 'data-bar': scope, ref: wrapRef },
+            !hideView ? viewButtons : null,
+            !hideView ? control('view-settings', kbt('tb.views.saved'), glyph('M6 4h12v16l-6-4-6 4z'), null,
+              presets('views', { viewMode, sort, dir }, v => v && viewIds.includes(v.viewMode), (v, opening) => {
+                const patch = { viewMode: v.viewMode }
+                if (opening) Object.assign(patch, { query: '', types: [], fav: false })
+                if (sortOptions.some(o => o.id === v.sort)) Object.assign(patch, { sort: v.sort, dir: v.dir === 'asc' ? 'asc' : 'desc' })
+                upd(patch)
+              })) : null,
+            showFilters || showFav ? control('filter-control', kbt('tb.filters'), glyph('M3 6h18M6 12h12M10 18h4'), count ? h('b', null, String(count)) : null,
+              [showFav ? popItem('fav', kbt('kbui.favorites.only'), fav, () => upd({ fav: !fav })) : null, ...menuKids,
+                presets('filters', { types, fav }, v => v && Array.isArray(v.types) && v.types.every(t => typeof t === 'string'), v => { upd({ types: v.types, fav: showFav && v.fav === true }); close() })]) : null,
+            props.trailing ? h('div', { className: 'kb6-tb-trailing' }, props.trailing) : null),
+          h('div', { className: 'kb-bar kb-bar-line', 'data-kb': 'toolbar-line', 'data-bar': scope },
+            h('label', { className: 'kb-bar-search' }, Icon('search', 16), h('input', { type: 'search', value: query, onChange: e => upd({ query: e.target.value }), placeholder: props.searchPlaceholder || kbt('tb.search.toggle') + '…', 'aria-label': props.searchPlaceholder || kbt('tb.search.toggle') })),
+            !hideSort && currentSort ? h('div', { className: 'kb-bar-order' },
+              control('order-control', kbt('tb.sort.by') + ': ' + sortLabel, h('span', null, sortLabel, pilot && st.thenBy && st.thenBy.length ? ' +' + st.thenBy.length : ''), glyph('m7 10 5 5 5-5'),
+                sortOptions.map(o => popItem(o.id, o.label, o.id === sort, () => { pickSort(o.id); close() }))),
+              h('button', { type: 'button', className: 'kb-bar-trigger', 'data-kb': 'direction', title: direction, 'aria-label': direction, onClick: () => upd({ dir: dir === 'asc' ? 'desc' : 'asc' }) }, glyph(dir === 'asc' ? 'M12 20V4m-7 7 7-7 7 7' : 'M12 4v16m-7-7 7 7 7-7'))) : null))
       }
       return h('div', { className: 'kb6-toolbar' + (page === true ? ' page' : ''), 'data-kb': 'toolbar', ref: wrapRef },
         h('div', { className: 'kb6-tb-row' },

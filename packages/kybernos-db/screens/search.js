@@ -1,39 +1,7 @@
 /* ---------- Kaby: smart search and import ---------- */
 const askKaby = text => { const f = host('__KB_ASK__'); if (f) f(text); else toast(T('Kaby answers in Kybernos: open this app there.')); };
 
-/* search */
-const WORDS = { recette: 'test_run', 'cas de test': 'test_case', cas: 'test_case', case: 'test_case', scenario: 'test_scenario', plan: 'test_plan', jalon: 'milestone', projet: 'project', tache: 'project_task', campagne: 'fix_campaign', livraison: 'delivery', release: 'alm_version', version: 'alm_version', resultat: 'test_result', amelioration: 'improvement', relais: 'handoff', run: 'test_run' };
-const VALS = { ouvert: 'open', ouverte: 'open', ferme: 'closed', haute: 'high', moyenne: 'medium', basse: 'low', prevu: 'planned', atteint: 'reached', echoue: 'failed', echec: 'failed', reussi: 'passed', bloque: 'blocked', 'en cours': 'running', verifie: 'verified', corrige: 'fixed', termine: 'done', termines: 'done' };
-const nameList = () => [...Object.values(DT).flatMap(d => [[flat(d.name), d.name], [flat(d.plural), d.name], [flat(LAY[d.key]?.en || d.name), d.name]]), ...Object.entries(WORDS).filter(([, k]) => BYKEY[k]).map(([w, k]) => [w, BYKEY[k].name])];
-/* an example made of this table's own words */
-const sEx = () => { const d = D(), o = d.status && fld(d, d.status).o[0]; return `${o ? o.toLowerCase() + ' ' : ''}${d.plural.toLowerCase()} ${kt('contenant', 'containing')} 'login'`; };
-const STOP = new Set('all the every show me list find of in on is are and with which that to for my a an status containing contains'.split(' ').concat(FR['stop words'].split(' ')));
 const flat = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-function interpret(q) {
-  let s = ' ' + q.replace(/[«»“”]/g, '"').replace(/[‘’]/g, "'") + ' ', dt = S.dt; const f = [], out = { pin: false };
-  s = s.replace(/(^|\s)(["'])\s*(.+?)\s*\2(?=[\s,.;]|$)/g, (_, a, b, x) => { f.push(['*', 'like', x]); return ' '; });
-  s = s.replace(/\s(contenant|contient|containing|contains)\s+(\S+)/i, (_, a, x) => { f.push(['*', 'like', x]); return ' '; });
-  let t = ' ' + flat(s).replace(/[,;.!?]/g, ' ').replace(/\b[dl]'/g, ' ').replace(/\s+/g, ' ') + ' ';
-  const take = w => { const re = new RegExp(' ' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:e?s)?(?= )'); if (!re.test(t)) return false; t = t.replace(re, ' '); return true; };
-  const nm = nameList().sort((a, b) => b[0].length - a[0].length), hit = nm.find(([w]) => take(w)); if (hit) dt = hit[1];
-  const d = DT[dt], done = new Set();
-  const opt = vf(d).filter(x => x.t === 'Select').sort((a, b) => (b.n === d.status) - (a.n === d.status)).flatMap(x => x.o.flatMap(o => [[flat(o), x.n, o], [x.keys[o].replace(/_/g, ' '), x.n, o], ...Object.entries(VALS).filter(e => e[1] === x.keys[o]).map(e => [e[0], x.n, o])]));
-  vf(d).filter(x => x.t === 'Link' && DT[x.o]).forEach(x => DT[x.o].rows.forEach(r => { const w = flat(r[DT[x.o].title] || ''); if (w.length > 2 && t.includes(' ' + w)) opt.push([w, x.n, r.name]); }));
-  opt.sort((a, b) => b[0].length - a[0].length).forEach(([w, n, v]) => { if (!done.has(n) && take(w)) { done.add(n); f.push([n, '=', v]); } });
-  const df = d.due && fld(d, d.due); if (df && (take('overdue') || take('en retard') || take('late'))) { f.push([df.n, '<', day(0)]); d.done.forEach(o => f.push([d.status, '!=', o])); }
-  if (take('pinned') || take('epingle') || take('epinglee')) out.pin = true;
-  return { ...out, dt, f, left: t.trim().split(' ').filter(w => w && !STOP.has(w)) };
-}
-const fName = (d, n) => n === '*' ? T('Any Field') : fld(d, n)?.l || n;
-const fText = (d, [n, op, v]) => n === '*' ? `${T('Contains “')}${v}”` : `${fName(d, n)} ${{ '=': T('is'), '!=': T('is not'), like: T('contains'), '!like': T('does not contain'), set: T('is set'), '!set': T('is not set'), '<': fld(d, n)?.t === 'Date' ? T('before') : T('under'), '>': fld(d, n)?.t === 'Date' ? T('after') : T('over') }[op]} ${op.includes('set') ? '' : fld(d, n)?.t === 'Link' ? titleOf(fld(d, n).o, v) || v : v}`;
-A.search = () => { S.find = true; draw(); $('.sr').classList.add('new'); $('#sq').focus(); };
-A.sclear = () => { S.find = false; S.q = ''; S.liked = false; vst().flt = []; draw(); };
-A.chip = i => { vst().flt.splice(i, 1); if (!vst().flt.length) S.q = ''; draw(); };
-function hint() { const q = $('#sq').value.trim(); closePop(); if (!q) return; const r = interpret(q), d = DT[r.dt], p = [...(r.dt !== S.dt ? [r.dt] : []), ...r.f.map(f => fText(d, f)), ...(r.pin ? [T('Pinned')] : [])]; pop($('#sq'), `<button class="mi" data-a="sgo">${ic('search')}<span>${p.map(x => `<b class="chip">${h(x)}</b>`).join(' ')}${r.left.map(w => ` <b class="chip">${T('Contains “')}${h(w)}”</b>`).join('')}</span></button>`, { focus: false, keep: 1, w: Math.max(280, $('#sq').parentElement.offsetWidth) }); }
-A.sgo = () => {
-  const q = $('#sq').value.trim(); closePop(); if (!q) return A.sclear(); const r = interpret(q); r.left.forEach(w => r.f.push(['*', 'like', w]));
-  if (r.dt !== S.dt) go({ dt: r.dt, view: 'list' }); vst().flt = r.f; S.q = q; S.find = true; S.liked = r.pin; S.pg = 0; draw();
-};
 
 /* import */
 let I = null;
@@ -116,7 +84,7 @@ A.impgo = () => {
   const d = D(), u = snap(Object.values(DT)), at = Date.now(); let n = 0, dup = 0; const left = [], have = new Set(d.rows.map(q => norm(q[d.title]) + '|' + (fld(d, 'project') ? q.project || '' : '')));
   const put = (d, r) => { const nm = nextName(); d.rows.push({ ...r, name: nm, _c: at, _m: at, _by: who('person'), _mby: who('person'), _like: 0 }); return nm; };
   I.recs.forEach(x => { if (!x.on || miss(d, x).length) return left.push(x); vf(d).forEach(f => { if (x.r[f.n] === '+') { const t = DT[f.o], o = t.rows.find(q => norm(q[t.title]) === norm(x.w[f.n])); x.r[f.n] = o ? o.name : put(t, { [t.title]: x.w[f.n], ...(fld(t, 'project') ? { project: x.r.project } : {}), ...(t.status && !fld(t, t.status).calc ? { [t.status]: fld(t, t.status).o[0] } : {}) }); } }); if (d.status && !fld(d, d.status).calc) x.r[d.status] ||= fld(d, d.status).o[0]; const key = norm(x.r[d.title]) + '|' + (fld(d, 'project') ? x.r.project || '' : ''); if (have.has(key)) return dup++; have.add(key); put(d, x.r); n++; });
-  vst().flt = []; S.q = ''; if (left.length) { I.recs = left; drawImp(); draw(); } else { A.close(); draw(); } toast(`${n} ${T('imported')}${dup ? `, ${dup} ${T('already there')}` : ''}${left.length ? `, ${left.length} ${T('left to complete')}` : ''}`, u);
+  vst().flt = []; if (left.length) { I.recs = left; drawImp(); draw(); } else { A.close(); draw(); } toast(`${n} ${T('imported')}${dup ? `, ${dup} ${T('already there')}` : ''}${left.length ? `, ${left.length} ${T('left to complete')}` : ''}`, u);
 };
 document.addEventListener('dragover', e => { if (e.target.closest?.('#dlg') && $('#dz')) { e.preventDefault(); $('#dz').classList.add(T('over')); } });
 document.addEventListener('dragleave', e => { if (e.target.id === 'dz') e.target.classList.remove(T('over')); });

@@ -8,7 +8,7 @@ const D = () => DT[S.dt];
 let NAME = '';
 const vf = d => d.fields.filter(f => f.l && f.t !== 'Section' && f.t !== 'Column');
 const fld = (d, n) => vf(d).find(f => f.n === n);
-const vst = (n = S.dt) => V[n] ||= { flt: DT[n].flt.map(f => [...f]), sort: DT[n].sort0, dir: -1, approx: {} };
+const vst = (n = S.dt) => V[n] ||= { flt: DT[n].flt.map(f => [...f]), sort: DT[n].sort0, dir: -1 };
 const stdSide = {};
 const ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / MIN)); return m < 1 ? T('now') : m < 60 ? m + kt(' min', ' m') : m < DAY ? Math.round(m / 60) + ' h' : m < 30 * DAY ? Math.round(m / DAY) + kt(' j', ' d') : Math.round(m / DAY / 30) + kt(' mois', ' M'); };
 const agoL = t => { const m = Math.max(0, Math.round((Date.now() - t) / MIN)), p = (n, fr, en) => kt(`il y a ${n} ${fr}${n > 1 ? 's' : ''}`, `${n} ${en}${n > 1 ? 's' : ''} ago`); return m < 1 ? T('just now') : m < 60 ? p(m, 'minute', 'minute') : m < DAY ? p(Math.round(m / 60), 'heure', 'hour') : p(Math.round(m / DAY), 'jour', 'day'); };
@@ -140,43 +140,24 @@ const viewsOf = d => Object.keys(VIEWS).filter(k => !d.off.includes(k) && (MORE_
 const grpF = d => S.view === 'report' ? S.group : S.view === 'kanban' ? (S.kan[S.dt] || (fld(d, d.status)?.calc ? '' : d.status) || vf(d).find(f => f.t === 'Select' && !f.calc)?.n) : d.grp;
 const burger = `<button class="ib burger" data-a="menu" aria-label="${T('Menu')}">${ic('menu')}</button>`;
 function listHead() {
-  const d = D(), s = vst(), n = s.flt.length;
-  const q = vf(d).filter(f => f.std).map(f => {
-    const cur = s.flt.find(x => x[0] === f.n && ['=', 'like'].includes(x[1])), v = cur ? cur[2] : '';
-    if (f.t === 'Select') return `<span class="qf sel"><select data-q="${f.n}" data-k="q${f.n}" aria-label="${h(f.l)}" class="${v ? '' : 'ph'}"><option value="">${h(f.l)}</option>${f.o.map(o => `<option${o === v ? ' selected' : ''}>${h(o)}</option>`).join('')}</select>${ic('chevrons-up-down', 14)}</span>`;
-    if (f.t === 'Link') return `<span class="qf"><input data-q="${f.n}" data-k="q${f.n}" data-link="${h(f.o)}" placeholder="${h(f.l)}" aria-label="${h(f.l)}" value="${h(DT[f.o] ? titleOf(f.o, v) || v : v)}" autocomplete="off"></span>`;
-    const ap = s.approx[f.n] !== 0; return `<span class="qf ap"><input data-q="${f.n}" data-k="q${f.n}" placeholder="${h(f.l)}" aria-label="${h(f.l)}" value="${h(v)}"><button data-a="approx:${f.n}" aria-label="${ap ? T('Like') : T('Equals')}" title="${ap ? T('Like') : T('Equals')}">${ic(ap ? 'equal-approximately' : 'equal')}</button></span>`; }).join('');
-  return `<header class="hd">${burger}<h1 class="w"><i class="hi">${ic(d.icon || 'list', 19)}</i><span>${h(S.rep && S.view === 'report' ? APPS[S.app].side.find(e => e.to === `report:${S.dt}:${S.group}`)?.l || S.dt : PARTS.bar ? d.plural : S.dt)}</span>${PARTS.count?.() || ''}</h1><span class="sp"></span>
-  ${viewsOf(d).length > 1 ? `<span class="seg" role="group" aria-label="${T('View')}">${viewsOf(d).map(k => `<button data-a="view:${k}" aria-pressed="${S.view === k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${ic(VIEWS[k][1])}</button>`).join('')}</span>` : ''}${PARTS.tools?.() || ''}<button class="ib soft" data-a="refresh" aria-label="${T('Refresh')}">${ic('refresh-cw')}</button><button class="ib soft" data-a="more" aria-label="${T('More')}" aria-haspopup="menu">${ic('ellipsis')}</button>
+  const d = D();
+  return `<header class="hd">${burger}<h1 class="w"><i class="hi">${ic(d.icon || 'list', 19)}</i><span>${h(S.rep && S.view === 'report' ? APPS[S.app].side.find(e => e.to === `report:${S.dt}:${S.group}`)?.l || S.dt : d.plural)}</span>${PARTS.count()}</h1><span class="sp"></span>
+  ${viewsOf(d).length > 1 ? `<span class="seg" role="group" aria-label="${T('View')}">${viewsOf(d).map(k => `<button data-a="view:${k}" aria-pressed="${S.view === k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${ic(VIEWS[k][1])}</button>`).join('')}</span>` : ''}${PARTS.tools()}<button class="ib soft" data-a="refresh" aria-label="${T('Refresh')}">${ic('refresh-cw')}</button><button class="ib soft" data-a="more" aria-label="${T('More')}" aria-haspopup="menu">${ic('ellipsis')}</button>
   <span class="split"><button class="bt dark" data-a="add">${ic('plus')}<span>${T('Add')} ${h(S.dt)}</span></button><button class="bt dark" data-a="addmore" aria-label="${T('Import')}" aria-haspopup="menu">${ic('chevron-down')}</button></span></header>
-  ${PARTS.bar ? PARTS.bar() : `<div class="fr"><div class="qfs">${q}</div>${S.view === 'dashboard' || !vf(d).some(f => ['Select', 'Link'].includes(f.t)) ? '' : `<button class="bt soft" data-a="groups" aria-haspopup="menu">${ic('group')}<span>${fld(d, grpF(d)) ? T('By') + ' ' + h(fld(d, grpF(d)).l) : T('Group')}</span></button>`}<span class="sr${S.find ? ' on' : ''}${S.busy ? ' busy' : ''}">${S.find ? `${ic('search')}<input id="sq" data-k="sq" value="${h(S.q)}" placeholder="${h(sEx())}" aria-label="${T('Search')}" autocomplete="off"><button class="ib" data-a="sclear" aria-label="${T('Clear the search')}">${ic('x', 14)}</button>` : `<button class="ib soft" data-a="search" aria-label="${T('Search')}" title="${T('Search')}">${ic('search')}</button>`}</span><span class="grp"><button class="bt soft" data-a="filters" aria-haspopup="dialog" id="fbt">${ic('list-filter')}<span>${T('Filter')}</span>${n ? `<b>${n}</b>` : ''}</button>${n ? `<button class="ib soft" data-a="fclear" aria-label="${T('Clear filters')}">${ic('x')}</button>` : ''}</span><span class="grp"><button class="ib soft" data-a="dir" aria-label="${s.dir < 0 ? T('Descending') : T('Ascending')}">${ic(s.dir < 0 ? 'arrow-down-wide-narrow' : 'arrow-down-narrow-wide')}</button><button class="bt soft" data-a="sorts" aria-haspopup="menu"><span>${h(sortOpts(d).find(o => o[0] === s.sort)?.[1])}</span>${ic('chevron-down', 14)}</button></span></div>${S.q && s.flt.length + (S.liked ? 1 : 0) ? `<div class="cps">${s.flt.map((f, i) => `<span class="chip">${h(fText(d, f))}<button data-a="chip:${i}" aria-label="${T('Remove')}">${ic('x', 12)}</button></span>`).join('')}${S.liked ? `<span class="chip">${T('Pinned')}<button data-a="liked" aria-label="${T('Remove')}">${ic('x', 12)}</button></span>` : ''}</div>` : ''}`}`;
+  ${PARTS.bar()}`;
 }
 A.refresh = (_, el) => { draw(); $('[data-a=refresh] svg').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], 500); };
-A.dir = () => { vst().dir *= -1; draw(); };
-A.sorts = (_, el) => pop(el, sortOpts(D()).map(o => mi('', o[1], 'sort:' + o[0], { on: vst().sort === o[0] })).join(''), { right: 1, cls: 'sorts', w: 188 });
 /* the order is set in the column header: first click up, second click down */
 const hs = (n, l) => { const s = vst(), on = s.sort === n; return `<button class="hs${on ? ' on' : ''}" data-k="hs-${h(n)}" data-a="hsort:${h(n)}" aria-label="${h(l)}, ${on ? (s.dir < 0 ? T('sorted down') : T('sorted up')) : T('not sorted')}"><span>${h(l)}</span>${ic(on ? (s.dir < 0 ? 'arrow-down' : 'arrow-up') : 'chevrons-up-down', 13)}</button>`; };
 A.hsort = n => { const s = vst(); if (s.sort === n) s.dir *= -1; else Object.assign(s, { sort: n, dir: 1 }); draw(); $(`[data-k="hs-${CSS.escape(n)}"]`)?.focus({ preventScroll: true }); };
 A.sort = n => { vst().sort = n; closePop(); draw(); };
-A.approx = n => { const s = vst(); s.approx[n] = s.approx[n] === 0 ? 1 : 0; const f = s.flt.find(x => x[0] === n); if (f) f[1] = s.approx[n] === 0 ? '=' : 'like'; draw(); };
-function setQ(n, v) { const s = vst(), i = s.flt.findIndex(x => x[0] === n && ['=', 'like'].includes(x[1])), t = fld(D(), n)?.t, op = t === 'Select' || s.approx[n] === 0 ? '=' : 'like'; if (v === '') { if (i >= 0) s.flt.splice(i, 1); } else if (i >= 0) s.flt[i] = [n, op, v]; else s.flt.push([n, op, v]); }
-A.fclear = () => { vst().flt = []; S.q = ''; S.find = false; S.liked = false; closePop(); draw(); };
-function fHtml() {
-  const d = D(), s = vst(), opts = [['*', T('Any Field')], ...vf(d).map(f => [f.n, f.l])]; const sel = (o, v, a, l) => `<span class="qf sel"><select ${a} aria-label="${l}">${o.map(([k, t]) => `<option value="${h(k)}"${k === v ? ' selected' : ''}>${h(t)}</option>`).join('')}</select>${ic(l === 'Value' ? 'chevrons-up-down' : 'chevron-down', 14)}</span>`;
-  return s.flt.map(([n, op, v], i) => { const f = fld(d, n); return `<div class="fl"><span>${i ? T('And') : T('Where')}</span>${sel(opts, n, `data-f="${i}.0"`, T('Field'))}${sel(Object.entries(OPS), op, `data-f="${i}.1"`, T('Condition'))}${op.includes('set') ? '<span class="qf"></span>' : f?.t === 'Select' ? sel([['', ''], ...f.o.map(o => [o, o])], v, `data-f="${i}.2"`, T('Value')) : `<span class="qf"><input data-f="${i}.2" data-k="f${i}" value="${h(v)}" aria-label="${T('Value')}"${f?.t === 'Link' ? ` data-link="${h(f.o)}"` : ''}></span>`}<button class="ib" data-a="fdel:${i}" aria-label="${T('Remove')}">${ic('x')}</button></div>`; }).join('') + `<div class="ff"><button class="bt soft" data-a="fadd">${ic('plus')}<span>${T('Add filter')}</span></button><span class="sp"></span>${s.flt.length ? `<button class="lk" data-a="fclear">${T('Clear all')}</button>` : ''}</div>`;
-}
-const fpop = () => { closePop(); pop($('#fbt'), fHtml(), { cls: 'fp', right: 0, w: Math.min(530, innerWidth - 16), keep: 1, focus: false }); const p = $('#pop'), g = $('#fbt').parentElement.getBoundingClientRect(); p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, g.right - p.offsetWidth + 24)) + 'px'; };
-A.filters = (_, el) => { if (popAt === el) return closePop(); if (!vst().flt.length) vst().flt.push([D().status || D().title, '=', '']); draw(); fpop(); };
-A.fadd = () => { vst().flt.push([D().title, 'like', '']); draw(); fpop(); };
-A.fdel = i => { vst().flt.splice(i, 1); draw(); fpop(); };
-A.groups = (_, el) => { const d = D(), k = S.view === 'kanban', cur = grpF(d); pop(el, (k ? '' : mi('', T('No Grouping'), 'grp:', { on: !cur })) + vf(d).filter(f => (k ? ['Select'] : ['Select', 'Link']).includes(f.t) && !(k && f.calc)).map(f => mi('', f.l, 'grp:' + f.n, { on: cur === f.n })).join(''), { right: 1 }); };
 A.view = v => { S.view = v; S.rep = 0; if (v !== 'report') S.group = ''; closePop(); draw(); };
 A.grp = g => { S.rep = 0; if (S.view === 'report') S.group = g; else if (S.view === 'kanban') S.kan[S.dt] = g; else { D().grp = g; saveLayout(S.dt); } S.pg = 0; closePop(); draw(); };
 A.saveView = () => dlg(T('Save This View'), `<label class="fd"><span>${T('Name')}</span><input class="in" id="svn"></label>`, `<button class="bt dark" data-a="saveView2">${T('Save')}</button>`, 'sm');
 A.saveView2 = () => { const n = $('#svn').value.trim(); if (!n) return $('#svn').focus(); (SAVED[D().key] ||= []).push({ n, s: structuredClone(vst()), v: S.view, g: S.group, l: D().grp }); A.close(); toast(T('View saved')); };
 A.saved = i => { if (+i < 0) { vst().flt = []; S.view = 'list'; } else { const x = SAVED[D().key][i]; V[S.dt] = structuredClone(x.s); S.view = x.v; S.group = x.g; D().grp = x.l; } closePop(); draw(); };
 A.moreF = (_, el) => pop(el, `${mi('', T('Rename'), 'rename')}${mi('', T('Duplicate'), 'dup')}${mi('', T('Print'), 'print')}<hr>${mi('', T('Delete'), 'del1')}`, { w: 203, right: 1, cls: 'more' });
-A.more = (_, el) => pop(el, `<h6>${VIEWS[S.view][0]}</h6>${mi('', T('Customize Quick Filters'), 'quick')}${mi('', T('List Settings'), 'cols')}<hr><h6>${T('Saved Views')}</h6>${(SAVED[D().key] || []).map((s, i) => mi('', s.n, 'saved:' + i)).join('')}${mi('', T('Save This View'), 'saveView')}<hr><h6>${T('Customize')}</h6>${mi('', T('Settings -') + ' ' + S.dt, 'dset')}${mi('', T('Change the fields'), 'askf')}<hr>${mi('', T('Documentation'), 'docs', { r: ic('book-open') })}`, { w: 203, right: innerWidth < 1100 ? 1 : 0, cls: 'more' });
+A.more = (_, el) => pop(el, `<h6>${VIEWS[S.view][0]}</h6>${APP.band ? mi('', T('Customize Quick Filters'), 'quick') : ''}${mi('', T('List Settings'), 'cols')}<hr><h6>${T('Saved Views')}</h6>${(SAVED[D().key] || []).map((s, i) => mi('', s.n, 'saved:' + i)).join('')}${mi('', T('Save This View'), 'saveView')}<hr><h6>${T('Customize')}</h6>${mi('', T('Settings -') + ' ' + S.dt, 'dset')}${mi('', T('Change the fields'), 'askf')}<hr>${mi('', T('Documentation'), 'docs', { r: ic('book-open') })}`, { w: 203, right: innerWidth < 1100 ? 1 : 0, cls: 'more' });
 A.addmore = (_, el) => pop(el, `<button class="mi two" data-a="imp">${ic('import')}<span>${T('Import')}<small>${T('A table, a file or any text')}</small></span></button>`, { right: 1, w: 238 });
 A.add = () => go({ dt: S.dt, name: '*', pre: Object.fromEntries(vst().flt.filter(f => f[1] === '=' && fld(D(), f[0])?.t === 'Select').map(f => [f[0], f[2]])) });
 
@@ -324,7 +305,7 @@ A.print = () => { const d = D(), r = S.draft; dlg(T('Print Preview'), `<div clas
 let C = null;
 const custom = (title, k) => { C = vf(D()).filter(f => k === 'std' ? !['Text', 'Links', 'Files', 'Percent'].includes(f.t) : f.n !== D().title && !['Text', 'Files'].includes(f.t)).map(f => ({ n: f.n, l: f.l, on: !!f[k] })); A._cols = k; dlg(title, `<div class="tw"><table class="tb cz"><tbody>${C.map((f, i) => `<tr><td><label><input type="checkbox" data-cz="${i}"${f.on ? ' checked' : ''}>${h(f.l)}</label></td></tr>`).join('')}</tbody></table></div><p class="hint">${k === 'std' ? T('Up to 6 quick filters.') : T('Up to 7 columns.')}</p>`, `<button class="bt soft" data-a="close">${T('Cancel')}</button><button class="bt dark" data-a="czSave">${T('Save')}</button>`, 'sm'); };
 A.quick = () => custom(T('Customize Quick Filters'), 'std'); A.cols = () => custom(T('List Settings'), 'list');
-A.czSave = () => { const d = D(), on = C.filter(f => f.on).map(f => f.n); if (A._cols === 'std') { vf(d).forEach(f => { f.std = on.includes(f.n); }); d.quick = on.slice(0, 6); saveLayout(S.dt); } else { setCols(d, [...d.cols.filter(n => on.includes(n)), ...on.filter(n => !d.cols.includes(n))].slice(0, 7)); saveCols(d); } A.close(); draw(); };
+A.czSave = () => { const d = D(), on = C.filter(f => f.on).map(f => f.n); if (A._cols === 'std') { vf(d).forEach(f => { f.std = on.includes(f.n); }); d.quick = on.slice(0, 6); delete KEPT.pins[d.key]; keepLists(); saveLayout(S.dt); } else { setCols(d, [...d.cols.filter(n => on.includes(n)), ...on.filter(n => !d.cols.includes(n))].slice(0, 7)); saveCols(d); } A.close(); draw(); };
 const setCols = (d, l) => { d.cols = l; vf(d).forEach(f => { f.list = f.n === d.title || l.includes(f.n); }); };
 A.askf = () => askKaby(`In the table "${D().plural}" of the app "${NAME}", I want to change the fields: `);
 A.dset = () => dlg(T('Settings -') + ' ' + h(D().plural), `<label class="fd"><span>${T('Default View')}</span><select class="in" id="ds2">${Object.entries(VIEWS).map(([k, v]) => `<option value="${k}"${D().dview === k ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label><fieldset class="vs"><legend>${T('Views')}</legend>${Object.entries(VIEWS).map(([k, v]) => `<label><input type="checkbox" data-vw="${k}"${D().off.includes(k) ? '' : ' checked'}${k === 'list' ? ' disabled' : ''}>${v[0]}</label>`).join('')}</fieldset>`, `<button class="bt dark" data-a="dset2">${T('Save')}</button>`, 'sm');
@@ -339,7 +320,7 @@ const homeBody = () => `<header class="hd">${burger}<h1 class="w"><i class="hi">
 /* ---------- draw + events ---------- */
 function draw() {
   const f = document.activeElement, k = f?.dataset?.k, p = k && f.selectionStart, m = $('#main'), t = m.scrollTop, lt = $('.lw')?.scrollTop || 0; drawSide(); sync(); remember(); const pt = $('.pk')?.scrollTop || 0;
-  if ((S.peek || APP.smart) && S.name && S.name !== '*' && !S.dirty) { const r = live(); if (r) S.draft = structuredClone(r); else { S.name = null; S.peek = false; } }
+  if (S.name && S.name !== '*' && !S.dirty) { const r = live(); if (r) S.draft = structuredClone(r); else { S.name = null; S.peek = false; } }
   const list = () => listHead() + `<div id="body" class="v-${S.view}">${viewBody()}</div>`;
   const page = S.page === 'home' ? homeBody() : S.page !== 'doc' ? PARTS.pages[S.page]() : S.name && !S.peek ? formBody() : list() + (S.name ? `<section class="pk" aria-label="${h(S.dt)}">${formBody()}</section>` : '');
   if (!KEEP.some(f => f(m, page))) m.innerHTML = page;
@@ -364,25 +345,19 @@ document.addEventListener('click', e => {
   if (!b) { if (!e.target.closest('#pop') && !e.target.closest('[data-link]')) closePop(); if (e.target.id === 'main' || e.target.id === 'shade') document.body.classList.remove('nav'); return; }
   if (b.tagName === 'A') e.preventDefault(); if (b.disabled) return;
   const s = b.dataset.a, i = s.indexOf(':'), fn = i < 0 ? s : s.slice(0, i), arg = i < 0 ? '' : s.slice(i + 1), inPop = b.closest('#pop'), at = popAt; if (!inPop && popAt && popAt !== b) closePop();
-  const r = A[fn]?.(arg, b, e); if (inPop && r !== 'keep' && popAt === at && !['fadd', 'fdel'].includes(fn)) closePop();
+  const r = A[fn]?.(arg, b, e); if (inPop && r !== 'keep' && popAt === at) closePop();
 });
 document.addEventListener('input', e => { const t = e.target, q = t.dataset;
-  if (t.id === 'sq') return hint();
   if (q.ar) { $('#arl').innerHTML = addRows(q.ar, t.value); return; }
   if (q.ir && t.tagName === 'INPUT' && t.type !== 'checkbox') { const [i, n] = [+q.ir.slice(0, q.ir.indexOf('.')), q.ir.slice(q.ir.indexOf('.') + 1)], f = fld(D(), n); if (q.il) { const [v, w] = fit(D(), f, t.value); I.recs[i].r[n] = v; I.recs[i].w[n] = w; t.classList.toggle(f.req ? 'need' : 'gap', !v); return impCount(); } I.recs[i].r[n] = t.type === 'number' ? (t.value === '' ? '' : +t.value) : t.value; t.classList.toggle(f.req ? 'need' : 'gap', !t.value); return impCount(); }
-  if (q.q && t.tagName === 'INPUT') { setQ(q.q, t.value); draw(); if (q.link) linkPop($(`[data-k="${q.k}"]`)); }
-  else if (q.f && t.tagName === 'INPUT') { const [i, j] = q.f.split('.'); vst().flt[i][j] = t.value; bodyOnly(); }
-  else if (q.e && q.link) { const d = DT[q.link], v = t.value.trim(), x = d.rows.find(r => norm(r[d.title]) === norm(v)); S.draft[q.e] = x ? x.name : ''; if (v && !x) linkText[q.e] = v; else delete linkText[q.e]; t.closest('.bad')?.classList.remove('bad'); mark(); linkPop(t); }
+  if (q.e && q.link) { const d = DT[q.link], v = t.value.trim(), x = d.rows.find(r => norm(r[d.title]) === norm(v)); S.draft[q.e] = x ? x.name : ''; if (v && !x) linkText[q.e] = v; else delete linkText[q.e]; t.closest('.bad')?.classList.remove('bad'); mark(); linkPop(t); }
   else if (q.e && t.type !== 'checkbox') { S.draft[q.e] = t.type === 'number' ? (t.value === '' ? '' : +t.value) : t.value; t.closest('.bad')?.classList.remove('bad'); mark(); }
   else if (q.es) { E[q.es].l = t.value; $('#ep') && (() => { const v = E[q.es]; let s = null; $('#ep').innerHTML = E.map(e => { if (!e.sub) s = e; return e.off || (e.sub && s?.off) ? '' : `<div class="${e.sub ? 'sub' : ''}">${h(e.l)}</div>`; }).join(''); })(); } });
-const bodyOnly = () => { $('#body').innerHTML = viewBody(); };
 document.addEventListener('change', e => { const t = e.target, q = t.dataset;
   if (q.io) { I.recs[q.io].on = t.checked; return impCount(); }
   if (q.ir) { if (t.tagName === 'SELECT' || t.type === 'checkbox') { const k = q.ir.indexOf('.'); I.recs[+q.ir.slice(0, k)].r[q.ir.slice(k + 1)] = t.type === 'checkbox' ? t.checked : t.value; } return drawImp(); }
   if (t.id === 'ifile') { addFiles(t.files); t.value = ''; return; }
-  if (q.q && t.tagName === 'SELECT') { setQ(q.q, t.value); draw(); }
-  else if (q.f && t.tagName === 'SELECT') { const [i, j] = q.f.split('.'); const f = vst().flt[i]; f[j] = t.value; if (j === '0') f[2] = ''; draw(); fpop(); }
-  else if (q.e && t.type === 'checkbox') { S.draft[q.e] = t.checked; mark(); }
+  if (q.e && t.type === 'checkbox') { S.draft[q.e] = t.checked; mark(); }
   else if (q.sh) { const was = S.draft[q.sh]; S.draft[q.sh] = t.value; if (!A.save() && $('#dlg').open) { S.draft[q.sh] = was; draw(); } }
   else if (q.st) { const u = snap(), r = D().rows.find(r => r.name === q.st); r[D().status] = t.value; r._m = Date.now(); draw(); toast(`${nameOfRow(D(), r)}: ${t.value}`, u); }
   else if (q.c) { if (q.c === 'all') { S.sel = new Set(t.checked ? $$('.lr [data-c]').map(x => x.dataset.c) : []); } else if (q.c === 'per') { S.per = +t.value; S.pg = 0; } else if (q.c === 'bulk') return t.value && bulk(t.value); else t.checked ? S.sel.add(q.c) : S.sel.delete(q.c); draw(); }
@@ -390,8 +365,8 @@ document.addEventListener('change', e => { const t = e.target, q = t.dataset;
     else if (q.x) { const p = t.closest('.ed').querySelector('.ec'); p.focus(); if (q.x === 'table') { if (t.value) document.execCommand('insertHTML', false, `<table>${('<tr>' + '<td><br></td>'.repeat(+t.value) + '</tr>').repeat(+t.value)}</table><p><br></p>`); t.value = ''; } else document.execCommand(q.x, false, t.value); }
   else if (t.id === 'file') { const l = [...t.files]; t.value = ''; addToRow(l); } });
 function linkPop(t) { const d = DT[t.dataset.link], v = norm(t.value); if (!d) return; const l = d.rows.filter(r => !v || norm(idOf(d, r) + r[d.title]).includes(v)).slice(0, 8); closePop(); pop(t, l.map(r => `<button class="mi two" data-a="pick:${h(r.name)}"><span>${h(r[d.title])}${idOf(d, r) ? `<small>${h(idOf(d, r))}</small>` : ''}</span></button>`).join('') + (t.dataset.e ? `${l.length ? '<hr>' : ''}${mi('plus', T('Create a new') + ' ' + d.name, 'mknew:' + d.name)}` : l.length ? '' : `<p class="hint">${T('No match')}</p>`), { w: Math.max(180, t.offsetWidth), focus: false, keep: 1 }); }
-document.addEventListener('focusin', e => { if (e.target.dataset?.link && popAt !== e.target && !e.target.dataset.f) linkPop(e.target); });
-A.pick = v => { const t = popAt; if (t.dataset.e) { delete linkText[t.dataset.e]; S.draft[t.dataset.e] = v; mark(); closePop(); draw(); } else { setQ(t.dataset.q, v); closePop(); draw(); } };
+document.addEventListener('focusin', e => { if (e.target.dataset?.link && popAt !== e.target) linkPop(e.target); });
+A.pick = v => { const t = popAt; delete linkText[t.dataset.e]; S.draft[t.dataset.e] = v; mark(); closePop(); draw(); };
 A.mknew = n => go({ dt: n, name: '*' });
 document.addEventListener('keydown', e => { const t = e.target, m = e.metaKey || e.ctrlKey;
   if (m && e.key === 's') { e.preventDefault(); if (S.name) A.save(); } else if (m && e.key === 'b' && wide() && !$('#dlg').open) { e.preventDefault(); A.sidefold(); }

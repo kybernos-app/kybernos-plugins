@@ -143,10 +143,13 @@ does not name goes in « More ». The tables stay reachable in Apps, and an ALM 
 
 ### Products, Sales and Real estate (since 2026-12-26)
 
-`products`, `sales` and `properties` are three such apps with `smart: true`: `smart.js` gives them another list (a search that turns a sentence into conditions in the page itself, criteria read from the
-records, a pin beside each one that keeps it on top, a total that follows the filter, a calendar), `dash.js` the small summaries Kaby proposes above it, `ideas.js` what Kaby proposes on a record. Without
-`smart`, the hooks of `PARTS` they use stay empty and `smart.css` is not loaded: the ALM, Knowledge and Creative Studio do not change. What each table adds is in `SMART[table]` (`commerce.js`, `estate.js`),
-what a home page adds in `PANELS`, drawn by blocks of type `panel`. Pins, total and summary are kept in the browser of each person.
+Every app has the same bar, Access, Activity and Memory included: `smart.js` draws the list (a search that turns a sentence into conditions in the page itself, criteria read from the records, a pin beside
+each one that keeps it on top, a total that follows the filter, a calendar) and `smart.css` its look, so a change there is a change everywhere. `dash.js` adds the small summaries Kaby proposes above a list
+and `ideas.js` what Kaby proposes on a record, except in an app with `band: 1` (ALM, Knowledge, Creative Studio), which keeps its ring of statuses. What each table adds is in `SMART[table]` (`commerce.js`,
+`estate.js`, `work.js`), what a home page adds in `PANELS`, drawn by blocks of type `panel`. Pins, total and summary are kept in the browser of each person.
+
+**One theme.** The colours, the corners and the text size come from Settings > Themes: `watchDocTheme` (`comment.js`) reads them behind the frame and sets the palette, `--rk` (corners) and `--tk` (text), 1 at
+the usual setting. A page calls it, never `theme()` alone. A size in a style sheet here is `calc(13px*var(--tk))`, a corner of 5 px or more `calc(8px*var(--rk))`.
 
 - **Ideas are requests, not results.** A price for a target margin and a reorder are worked out in the page and applied by a click. The others (market price, photos, variants, video, messages) open the text
   Kaby will receive, which can be changed, and send it as a comment on the record (`screen-comments.mjs`): Kaby answers there. What waits for an approval is read from and answered to the « To approve » thread.
@@ -173,7 +176,7 @@ edit or a sync there never erases these; a row deleted here and sent again by th
 
 - `transcript` is a JSON list: `{ t, who: customer | kaby | person, text }` or `{ t, action }`, `t` in seconds. It is personal: hidden from members until granted. Without it, the plain
   `Caller:` / `Assistant:` text of today's calls is shown, with no times.
-- The app is `smart` (`screens/helpdesk-smart.js`, on the engine of Products and Sales): lists that read a sentence, the tickets by status, a header above the chat of a ticket, the home page. `seg` keeps the
+- The lists (`screens/helpdesk-smart.js`) are on the engine of Products and Sales: they read a sentence, the tickets by status, a header above the chat of a ticket, the home page. `seg` keeps the
   channel one click away. A ticket waits since the first message after our last one, or since it was opened; nobody waits once we wrote last, nor while it waits for the customer. Late is 24 hours (`LATE_H`).
   The first answer is only measured on e-mails and chats: a figure that cannot be measured says so.
 - What Kaby proposes on a ticket is written in the composer of that ticket's own chat (`window.__KB_DRAFT__(session, text)`, core), after what was being typed, and never sent. Without it (an older core), the

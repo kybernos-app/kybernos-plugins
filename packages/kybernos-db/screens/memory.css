@@ -1,7 +1,7 @@
 /* The memory page, on the engine's own sheet (screens.css) and the banners of rights.css. A memory is a sentence, so the first column has the room and two lines. */
 @media(min-width:761px){[data-t=memory] :is(.lh,.lr){grid-template-columns:30px minmax(200px,460fr) 104px minmax(94px,110fr) minmax(140px,190fr) minmax(108px,118fr) 97px!important}}
 /* a narrow window: « Learned » and « Kind » leave the list, they stay on the memory itself; the text is found with the search */
-@media(min-width:761px) and (max-width:1060px){[data-t=memory] :is(.lh,.lr){grid-template-columns:30px minmax(120px,1fr) 100px 94px 97px!important}[data-t=memory] :is(.lh,.lr)>:is(:nth-child(5),:nth-child(6)){display:none!important}[data-t=memory] .qfs>.ap{display:none}[data-t=memory] .qfs>.sel{min-width:90px}[data-t=memory] .qfs>.ap+.sel{min-width:112px}[data-t=memory] .fr{gap:6px}[data-t=memory] .qfs{gap:6px}}
+@media(min-width:761px) and (max-width:1060px){[data-t=memory] :is(.lh,.lr){grid-template-columns:30px minmax(120px,1fr) 100px 94px 97px!important}[data-t=memory] :is(.lh,.lr)>:is(:nth-child(5),:nth-child(6)){display:none!important}}
 /* the page of the app: a long memory never squeezes its status */
 .tl>.bs,.tl>.bd{flex:none}
 [data-t=memory] .fd textarea{min-height:112px}

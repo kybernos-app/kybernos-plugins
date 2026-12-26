@@ -1,4 +1,4 @@
-/* kybernos-db screens: the small summary of a list (`smart` apps). It is never there by itself: « Add a summary » shows what Kaby proposes for this table, to keep, change or close. Everything is
+/* kybernos-db screens: the small summary of a list (but in the apps that keep the ring of statuses: `band` in model.js). It is never there by itself: « Add a summary » shows what Kaby proposes for this table, to keep, change or close. Everything is
    worked out in this page from the records shown, so it follows the filter. SMART[table].dash gives the ones of a table: [key, name, why it is useful now(records), tiles(records)]. */
 const dkt = (fr, en) => kt(fr, en);
 const TRYS = {}, tally = (l, f, v = () => 1) => { const m = new Map(); l.forEach(r => { const k = f(r); if (k) m.set(k, (m.get(k) || 0) + (+v(r) || 0)); }); return [...m].sort((a, b) => b[1] - a[1]); };
@@ -36,8 +36,8 @@ function sumBand() {
   return t ? `<section class="bn2 try" aria-label="${dkt('Proposition de Kaby', 'What Kaby proposes')}"><header>${ic('kaby-comment', 18)}<p><b>${dkt('Kaby propose : ', 'Kaby proposes: ')}${h(x[1])}.</b> ${l.length ? h(x[2](l)) : ''}</p>${shut}</header>${body}<footer>${btnS('sumkeep', dkt('Garder', 'Keep'), 'dark', 'check')}<div class="kop">${all.map(y => `<button data-a="sumpick:${y[0]}" class="${y === x ? 'on1' : ''}" aria-pressed="${y === x}">${h(y[1])}</button>`).join('')}</div></footer></section>` : `<section class="bn2" aria-label="${h(x[1])}"><header><button class="lk2" data-a="sumedit" title="${dkt('Voir les autres affichages', 'See the other displays')}">${h(x[1])}${ic('chevron-down', 14)}</button>${shut}</header>${body}</section>`;
 }
 const sumFocus = q => $(q)?.focus({ preventScroll: true });
-if (APP.smart) {
-  PARTS.band = sumBand;
+if (!APP.band) {
+  PARTS.band = sumBand; PARTS.sums = addSum;
   Object.assign(A, {
     sumadd: () => { TRYS[D().key] = sums(rows())[0][0]; draw(); sumFocus('.try [data-a=sumkeep]'); }, sumedit: () => { TRYS[D().key] = KEPT.sum[D().key]; draw(); sumFocus('.try [data-a=sumkeep]'); },
     sumpick: k => { TRYS[D().key] = k; draw(); sumFocus(`.try [data-a="sumpick:${k}"]`); }, sumkeep: () => { const k = D().key; KEPT.sum[k] = TRYS[k]; delete TRYS[k]; keepLists(); draw(); },

@@ -116,12 +116,12 @@ A.teamout = () => team('retire', { id: S.draft.e.id }, fe('Retiré : l’équipe
 
 /* ---------- what is drawn ---------- */
 const ban = (t, b = '') => `<div class="ban"><span>${t}</span>${b}</div>`;
-const again = () => `<button class="bt soft" data-a="refresh">${T('Try again')}</button>`;
+const againB = () => `<button class="bt soft" data-a="refresh">${T('Try again')}</button>`;
 function banners() {
   const l = [], n = MM.note.bad; if (!MM.me) return ban(fe('Les souvenirs personnels sont ceux du propriétaire de ce Kybernos : ils ne sont pas affichés ici. Tu vois ceux de l’équipe.', 'The personal memories are those of the owner of this Kybernos: they are not shown here. You see those of the team.'));
-  if (n) l.push(ban(`<b>${fe('Les souvenirs de ton compte ne sont pas affichés.', 'The memories of your account are not shown.')}</b> ${h(sayM(n))}`, again()));
-  if (MM.lesson.bad) l.push(ban(`<b>${fe('Les leçons des agents ne sont pas affichées.', 'The lessons of the agents are not shown.')}</b> ${h(sayM(MM.lesson.bad))}`, again()));
-  if (MM.team.bad) l.push(ban(`<b>${fe('Les leçons de l’équipe ne sont pas affichées.', 'The lessons of the team are not shown.')}</b> ${h(sayM(MM.team.bad))}`, again()));
+  if (n) l.push(ban(`<b>${fe('Les souvenirs de ton compte ne sont pas affichés.', 'The memories of your account are not shown.')}</b> ${h(sayM(n))}`, againB()));
+  if (MM.lesson.bad) l.push(ban(`<b>${fe('Les leçons des agents ne sont pas affichées.', 'The lessons of the agents are not shown.')}</b> ${h(sayM(MM.lesson.bad))}`, againB()));
+  if (MM.team.bad) l.push(ban(`<b>${fe('Les leçons de l’équipe ne sont pas affichées.', 'The lessons of the team are not shown.')}</b> ${h(sayM(MM.team.bad))}`, againB()));
   if ([MM.note, MM.lesson, MM.team].some(p => p.more)) l.push(ban(fe(`Seuls les ${MOST} plus récents de chaque liste sont affichés.`, `Only the ${MOST} most recent of each list are shown.`))); return l.join('');
 }
 function memoryBox() {
@@ -147,7 +147,7 @@ function tidy() {
 }
 
 window.KB_START = async () => {
-  document.documentElement.lang = LANG; document.title = fe('Mémoire', 'Memory'); theme(); if (parent !== window) { const o = new MutationObserver(theme); try { [parent.document.documentElement, parent.document.body].forEach(e => o.observe(e, { attributes: true })); } catch { /* opened alone */ } } matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
+  document.documentElement.lang = LANG; document.title = fe('Mémoire', 'Memory'); watchDocTheme();
   $('#main').innerHTML = `<div class="em" role="status"><p>${T('Loading…')}</p></div>`;
   sync = () => {}; remember = () => {}; watch = async () => {}; aboutRow = async () => {}; saveLayout = async () => {}; saveCols = async () => {}; cRead = async () => true; band = () => ''; bulk = () => { S.sel.clear(); draw(); };
   const form0 = formBody; formBody = () => { const s = form0(), b = memoryBox(), i = s.lastIndexOf('<section class="cs">'); return i < 0 ? s : s.slice(0, i) + b + s.slice(i); };
@@ -160,7 +160,7 @@ window.KB_START = async () => {
   const go0 = A.add; A.add = () => { const said = n => vst().flt.find(f => f[0] === n && f[1] === '=')?.[2]; go0(); const r = S.draft; if (S.name !== '*' || !r) return; r.scope = said('scope') || opt('scope', 'me'); r.kind = said('kind') || opt('kind', 'fact'); if (!MM.teams.length && placeOf(r) === 'lesson') r.kind = opt('kind', 'fact'); r.kyber = said('kyber') || MM.teams[0] || ''; S.dirty = false; draw(); $('#f_text')?.focus(); };
   document.addEventListener('change', e => { if (['scope', 'kind'].includes(e.target.dataset?.e)) draw(); });
   const app = fe('Mémoire', 'Memory'), d = tableOf({ ...specOf([]), views: [] }); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); d.off = ['dashboard', 'kanban', 'report']; d.sort0 = 'creation'; DT[d.name] = BYKEY[K] = d; fld(d, 'title').hid = true; ['state', 'source'].forEach(n => { fld(d, n).ro = true; });
-  V[d.name] = { flt: [], sort: 'creation', dir: -1, approx: {} }; S.app = app; S.dt = d.name; APPS[app] = { icon: 'brain', color: '#7048e8', side: side([[fe('Accueil', 'Home'), 'house', 'home'], [NAMES, 'brain', d.name]]) };
+  V[d.name] = { flt: [], sort: 'creation', dir: -1 }; S.app = app; S.dt = d.name; APPS[app] = { icon: 'brain', color: '#7048e8', side: side([[fe('Accueil', 'Home'), 'house', 'home'], [NAMES, 'brain', d.name]]) };
   stdBoard = () => [...['me', ...(MM.team.on ? ['team'] : [])].map(k => ({ t: 'number', dt: d.name, l: k === 'me' ? fe('Pour moi', 'For Me') : fe('Pour l’équipe', 'For the Team'), f: [['scope', '=', opt('scope', k)]] })), ...(MM.team.on ? [{ t: 'number', dt: d.name, l: fe('À valider', 'To Approve'), f: [['state', '=', opt('state', 'pending')]] }] : []), { t: 'number', dt: d.name, l: fe('Leçons', 'Lessons'), f: [['kind', '=', opt('kind', 'lesson')]] }, { t: 'list', dt: d.name, l: fe('Retenus récemment', 'Recently Remembered'), f: [], w: 4, n: 8 }];
   const seat = await api('GET', '/rights'); if (!seat.ok) return sorry(T('The local server is not answering.')); MM.me = seat.me.owner === true;
   await readAll(); go({ dt: d.name, view: 'list' });

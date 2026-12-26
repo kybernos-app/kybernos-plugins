@@ -2400,12 +2400,9 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbc-body{color:var(--dsw-alias-label-secondary, #8a8a93);margin-bottom:12px}
 .kbc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .kbc-btn-primary,.kbc-btn-ghost{border-radius:9px;padding:8px 12px;font-size:13px;cursor:pointer;border:1px solid transparent}
-/* Fond de bouton primaire : PAS la variable --dsw-alias-brand-primary. Dans ce
-   theme cet alias est une couleur de TEXTE (composee ~rgb(249,250,251)) : en
-   fond, le libelle blanc devenait invisible. Mesure dans le DOM : color
-   rgb(255,255,255) sur background rgb(249,250,251) — le CTA Connecter
-   Kybernos Cloud etait donc illisible depuis toujours. Bleu fixe (#1f5ae0, contraste 5.8:1 avec le blanc) + blanc. */
-.kbc-btn-primary{background:#1f5ae0;color:#fff;font-weight:600;border-color:#1f5ae0}
+/* The accent of Settings > Themes with its own ink. Never --dsw-alias-brand-primary as a background here: in the plain themes that alias is a text
+   colour (about rgb(249,250,251)) and the white label could not be read. */
+.kbc-btn-primary{background:var(--kybernos-accent,#1f5ae0);color:var(--kybernos-on-accent,#fff);font-weight:600;border-color:transparent}
 .kbc-btn-primary:disabled{opacity:.55;cursor:default}
 .kbc-btn-ghost{background:transparent;border-color:var(--dsw-alias-label-secondary, #8a8a93);color:var(--dsw-alias-label-primary, #e9e9ee)}
 .kbc-btn-ghost:disabled{opacity:.55;cursor:default}

@@ -450,7 +450,7 @@ ok('Settings list: on a phone no row of the list looks selected (the engine mark
 })
 
 ok('Skills toolbar: one layout whatever the search does (as wide as the page, controls at the left in the same order, the open search on its own full-width row below, the page action keeps its place)', () => {
-  assert.match(css, /\.kb6-headrow > \.kb6-toolbar \{\s*flex: 1 1 100% !important;/)
+  assert.match(css, /\.kb6-headrow > \.kb6-toolbar:not\(\.kb-bar\) \{\s*flex: 1 1 100% !important;/)
   assert.match(css, /\.kb6-toolbar \.kb6-tb-tools \{\s*display: contents !important;/)
   assert.match(css, /\.kb6-toolbar \.kb6-tb-tools > \.kb6-tb-search \{\s*order: 9 !important;\s*flex: 1 1 100% !important;/)
   assert.match(css, /\.kb6-toolbar \.kb6-tb-row > \.kb6-tb-trailing,\s*\.kb6-toolbar \.kb6-tb-row > \.kb6-tb-add \{\s*margin-inline-start: 6px !important;/)

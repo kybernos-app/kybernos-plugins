@@ -1,6 +1,5 @@
-/* kybernos-db screens: the list of the apps that sell (`smart` in SCREEN_APPS, model.js). One quiet row on top: a search that understands a sentence, the criteria each person pinned, the sort.
-   The panel behind the filter button reads its criteria from the records on screen. The total at the bottom follows the filter. Nothing here changes the other apps: without `smart`, the hooks of
-   PARTS stay empty. What each table adds is in SMART (commerce.js, estate.js). */
+/* kybernos-db screens: the list of every app and page here. One quiet row on top: a search that understands a sentence, the criteria each person pinned, the sort. The panel behind the filter button
+   reads its criteria from the records on screen. The total at the bottom follows the filter. A change here is a change everywhere. What a table adds is in SMART (commerce.js, estate.js, helpdesk-smart.js, work.js). */
 const skt = (fr, en) => kt(fr, en);
 const SMART = {}, smart = () => SMART[D()?.key] || {};
 /* `SMART[table]`: ex = an example of search; flags = [key, label, words that say it, test, weight]; num = the numbers with ranges; read(text, conditions) = what else a sentence says, giving back the rest of it; fmt = { field: how its number is written }; seg = [field, names, icons], a choice always one click away; dates = { field: 'next' or 'past' };
@@ -68,7 +67,7 @@ function understand(q) {
 }
 
 /* ---------- the row on top ---------- */
-const pinsOf = () => KEPT.pins[D().key] || ['#sort'], pinnedF = k => pinsOf().includes(k), isTyped = f => f.q && f[0] === '*', saying = () => vst().say || '';
+const pinsOf = () => KEPT.pins[D().key] || [...(APP.band ? vf(D()).filter(f => f.std && ['Select', 'Link'].includes(f.t)).map(f => f.n) : []), '#sort'], pinnedF = k => pinsOf().includes(k), isTyped = f => f.q && f[0] === '*', saying = () => vst().say || '';
 const groupsOf = d => ['list', 'report', 'kanban'].includes(S.view) ? vf(d).filter(f => (S.view === 'kanban' ? f.t === 'Select' && !f.calc : ['Select', 'Link'].includes(f.t))) : [];
 const partName = (d, k) => ({ '#sort': skt('Trier par', 'Sort by'), '#look': skt('À regarder', 'Worth a look'), '#grp': S.view === 'kanban' ? skt('Colonnes', 'Columns') : skt('Grouper par', 'Group by') })[k] || fld(d, k)?.l || k;
 const dirIc = s => ic(s.dir < 0 ? 'arrow-down-wide-narrow' : 'arrow-down-narrow-wide', 16);
@@ -87,7 +86,7 @@ function segBar(d) {
 function smartBar() {
   const d = D(), s = vst(), pins = pinsOf(), n = s.flt.filter(f => !isTyped(f)).length, ex = smart().ex, q = saying(), word = T('Search'); if (S.view === 'dashboard') return '';
   const chips = s.flt.map((f, i) => [f, i]).filter(([f]) => !isTyped(f) && !pins.includes(f[1] === 'flag' ? '#look' : f[0]) && smart().seg?.[0] !== f[0]);
-  return `<div class="prow"><label class="lq${q ? ' on' : ''}">${ic('search')}<input id="lq" data-k="lq" value="${h(q)}" placeholder="${h(ex && innerWidth > 900 ? `${word}${skt(' : ', ': ')}${ex}` : word)}" aria-label="${skt('Rechercher ou filtrer avec une phrase', 'Search, or filter with a sentence')}" autocomplete="off">${q ? `<button data-a="lqx" aria-label="${T('Clear the search')}">${ic('x', 14)}</button>` : ''}</label>${segBar(d)}<div class="pinr">${pins.filter(k => k !== '#sort').map(k => pill(d, k)).join('')}${chips.map(([f, i]) => `<span class="chip">${h(chipT(d, f))}<button data-a="chip:${i}" aria-label="${T('Remove')} ${h(chipT(d, f))}">${ic('x', 12)}</button></span>`).join('')}${n > 1 ? `<button class="lk2" data-a="fclear">${T('Clear all')}</button>` : ''}${addSum()}</div>${pinnedF('#sort') ? pill(d, '#sort') : ''}</div>`;
+  return `<div class="prow"><label class="lq${q ? ' on' : ''}">${ic('search')}<input id="lq" data-k="lq" value="${h(q)}" placeholder="${h(ex && innerWidth > 900 ? `${word}${skt(' : ', ': ')}${ex}` : word)}" aria-label="${skt('Rechercher ou filtrer avec une phrase', 'Search, or filter with a sentence')}" autocomplete="off">${q ? `<button data-a="lqx" aria-label="${T('Clear the search')}">${ic('x', 14)}</button>` : ''}</label>${segBar(d)}<div class="pinr">${pins.filter(k => k !== '#sort').map(k => pill(d, k)).join('')}${chips.map(([f, i]) => `<span class="chip">${h(chipT(d, f))}<button data-a="chip:${i}" aria-label="${T('Remove')} ${h(chipT(d, f))}">${ic('x', 12)}</button></span>`).join('')}${n > 1 ? `<button class="lk2" data-a="fclear">${T('Clear all')}</button>` : ''}${PARTS.sums?.() || ''}</div>${pinnedF('#sort') ? pill(d, '#sort') : ''}</div>`;
 }
 function smartTools() { const n = vst().flt.filter(f => !isTyped(f)).length, t = skt('Filtrer, trier, grouper', 'Filter, sort, group'); return S.view === 'dashboard' ? '' : `<button class="ib soft${n ? ' has' : ''}" id="fbt" data-a="filters" aria-haspopup="dialog" aria-label="${t}" title="${t}">${ic('list-filter')}${n ? `<b>${n}</b>` : ''}</button>`; }
 /* the search acts while typing: known words become conditions, the others look in every field */
@@ -171,9 +170,8 @@ const steps = (d, r) => { const f = fld(d, d.status), l = f.o.filter(o => !['can
 const guard = fn => { if (S.name === '*' || S.dirty) return toast(T('Save the record first')); return fn(live()); };
 const change = (d, r, values) => { Object.assign(r, values); r._m = Date.now(); r._mby = who('person'); };
 
-if (APP.smart) {
-  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'smart.css' }));
-  Object.assign(PARTS, { bar: smartBar, tools: smartTools, total: totalHtml, count: () => { const n = rows().length, a = D().rows.length; return `<small class="ct0">${n === a ? numF(a) : skt(`${numF(n)} sur ${numF(a)}`, `${numF(n)} of ${numF(a)}`)}</small>`; }, band: () => '' });
+{
+  Object.assign(PARTS, { bar: smartBar, tools: smartTools, total: totalHtml, count: () => { const n = rows().length, a = D().rows.length; return `<small class="ct0">${n === a ? numF(a) : skt(`${numF(n)} sur ${numF(a)}`, `${numF(n)} of ${numF(a)}`)}</small>`; } });
   /* dates and money as people read them, in every cell; a table says the rest */
   PARTS.show = (d, r, f) => SMART[d.key]?.show?.[f.n]?.(r[f.n], r) ?? (f.t === 'Date' ? h(dates(r[f.n])) : f.money ? (r[f.n] === '' ? '' : `<b class="pr">${cash(r[f.n], f.dec)}</b>`) : f.t === 'Int' ? (r[f.n] === '' ? '' : numF(r[f.n], 2)) : null);
   PARTS.lead = (d, r) => SMART[d.key]?.lead?.(r) ?? null; PARTS.card = (d, r) => SMART[d.key]?.card?.(r) ?? null; PARTS.sum = (d, l) => l.length && SMART[d.key]?.sum ? `<em>${h(SMART[d.key].sum(l))}</em>` : ''; PARTS.tile = (d, r) => SMART[d.key]?.tile?.(r) ?? card(d, r);

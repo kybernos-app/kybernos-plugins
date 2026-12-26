@@ -4,7 +4,7 @@
 //   node packages/kybernos-db/test-commerce-screens.mjs
 
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -77,7 +77,7 @@ test('each icon exists, each block of a home page is drawn, and the files load i
   const html = src('index.html')
   const at = [...FILES, 'comment.js'].map((f) => html.indexOf(`<script src="${f}"></script>`))
   assert.deepEqual(at, [...at].sort((a, b) => a - b)); assert.ok(at[0] > 0)
-  assert.equal(html.includes('smart.css'), false, 'the other apps do not load this look')
+  assert.ok(html.indexOf('smart.css') > html.indexOf('screens.css'), 'one look for every app, laid over the base')
 })
 
 test('only the page of Real estate may ask the map for its tiles', async () => {
@@ -122,4 +122,18 @@ test('the reason of a request starts with a capital when it is a rule of the per
   assert.equal(whyOf({ rules: ['r1'], why: { fr: 'ta règle : « demander mon accord. »' } }), 'Ta règle : « demander mon accord. »')
   assert.equal(whyOf({ rules: [], why: { fr: 'un prix baisse de 10 % ou plus.' } }), 'un prix baisse de 10 % ou plus.', 'the wordings of Products stay')
   assert.equal(whyOf({ why: undefined }), '')
+})
+
+test('one look for every page: the same bar, and the theme of the person (colours, corners, text) followed in all of them', () => {
+  for (const page of ['index.html', 'rights.html', 'memory.html']) {
+    const html = src(page)
+    assert.ok(html.includes('smart.css') && html.includes('<script src="smart.js"></script>'), page)
+  }
+  for (const f of ['rights.js', 'memory.js']) assert.match(src(f), /watchDocTheme\(\)/, f)
+  for (const f of readdirSync(new URL('./screens/', import.meta.url)).filter((n) => n.endsWith('.css'))) assert.doesNotMatch(src(f), /font-size:(?!16px)[\d.]+px|border-radius:([5-9]|\d\d)px/, f + ': a size that ignores the theme')
+  const put = {}, css = (md, text) => ({ getPropertyValue: (k) => (k === '--dsw-radius-md' ? md : text) })
+  const shape = new Function('document', between(src('comment.js'), 'function applyShape', '\n}') + '\n}; return applyShape')({ documentElement: { style: { setProperty: (k, v) => { put[k] = Number(v) } } } })
+  shape(css('', '')); assert.deepEqual(put, { '--rk': 1, '--tk': 1 })
+  shape(css('3px', '17px')); assert.deepEqual(put, { '--rk': 0.25, '--tk': 1.133 })
+  shape(css('18px', '40px')); assert.deepEqual(put, { '--rk': 1.5, '--tk': 1.2 })
 })

@@ -2090,7 +2090,7 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 /* Skills page: the component (another bundle) draws the page's only title in its header row, like Connectors. */
 /* (28/09, audit) margin:0 — le h1 gardait la marge UA (17,4px) que le div
    de Livrables n'a pas : 15px d'écart de hauteur de titre entre pages. */
-.kb6-title{margin:0;font-size:26px;font-weight:800;color:var(--dsw-alias-label-primary);letter-spacing:-.01em;line-height:1.25}
+.kb6-title{margin:0;font-size:22px;font-weight:640;color:var(--dsw-alias-label-primary);letter-spacing:-.012em;line-height:1.25}
 /* Onglets principaux SOULIGNÉS (maquettes « Kybers épuré » v2 + « Resources »,
    29/09) : rangée à filet bas, actif souligné 2px — jamais des pilules. */
 .kb6-utabs{display:flex;gap:28px;border-bottom:1px solid var(--dsw-alias-border-l1)}

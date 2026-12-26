@@ -1,4 +1,4 @@
-/* kybernos-db screens: what Kaby proposes on a record and on a home page (`smart` apps), and the exchange it opens on the right.
+/* kybernos-db screens: what Kaby proposes on a record and on a home page (in the apps whose tables have ideas), and the exchange it opens on the right.
    An idea always comes from the figures of the record. What can be worked out here (a price, a quantity) is worked out here and written like any other change, with an undo. The rest is a comment
    on the record, sent to Kaby through the same way as Kaby Comment (screen-comments.mjs): the person reads the words first, and Kaby answers in the same place.
    SMART[table].ideas(record) = [[key, icon, title, why, weight, what to ask Kaby]]. What waits for an approval is shown here too, with the buttons of « To approve ». */
@@ -52,7 +52,7 @@ const answerAsk = async (key, decision) => {
   setTimeout(async () => { ASKSEEN = ''; await readAsks(); await watch(); }, Math.max(800, (r.leavesAt - r.now || 0) + 900));
 };
 
-if (APP.smart) {
+if (!APP.band) {
   PARTS.heard = () => { if (DOCK?.cid) drawDock(); };
   PANELS.ideas = [ikt('Kaby propose', 'Kaby proposes'), 2, () => ideasHome(APP.side.filter(x => x.length === 1).map(x => x[0])), []];
   PANELS.asks = [ikt('Kaby attend ton accord', 'Kaby waits for your approval'), 2, () => ASKED.length ? `<div class="asks">${ASKED.map(askCard).join('')}</div>` : `<p class="hint">${ikt('Rien à valider ici.', 'Nothing to approve here.')}</p>`, []];

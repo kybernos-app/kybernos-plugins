@@ -1080,7 +1080,12 @@
     }
     const KB_PIN_TOKENS = { bg: '--dsw-alias-bg-base', surface: '--dsw-alias-bg-layer-1', 'surface-2': '--dsw-alias-bg-layer-2', 'surface-hover': '--dsw-alias-bg-layer-3', border: '--dsw-alias-border-l1', 'border-strong': '--dsw-alias-border-l2', ink: '--dsw-alias-label-primary', 'ink-2': '--dsw-alias-label-secondary', 'ink-3': '--dsw-alias-label-secondary', accent: '--dsw-alias-brand-primary', 'accent-ink': '--dsw-alias-label-primary-foreground' }
     /** The colours of the theme chosen in Settings, under the names our own pages in a frame use (the CRM, the mock-ups). */
-    const kbPinTokens = () => { const css = getComputedStyle(document.body); return Object.fromEntries(Object.entries(KB_PIN_TOKENS).map(([k, v]) => [k, css.getPropertyValue(v).trim()])) }
+    const kbPinTokens = () => {
+      const css = getComputedStyle(document.body)
+      const v = (n) => css.getPropertyValue(n).trim()
+      const out = Object.fromEntries(Object.entries(KB_PIN_TOKENS).map(([k, n]) => [k, v(n)]))
+      return v('--kybernos-accent') === '' ? out : { ...out, accent: v('--kybernos-accent'), 'accent-ink': v('--kybernos-on-accent') || out['accent-ink'] } // the accent every module wears
+    }
     /** What the screens of kybernos-db read from the page around them (screens/comment.js: theme, applyDocPalette), told to the CRM: its frame has no origin of its own to read it with. */
     const kbPinLook = (frame) => {
       const css = getComputedStyle(document.body)
@@ -1090,7 +1095,8 @@
         const c = getComputedStyle(el).backgroundColor
         if (!/^(transparent|rgba\(.*, 0\))$/.test(c)) { paint = c; break }
       }
-      return { paint, font: css.fontFamily, accent: v('--kybernos-accent') || v('--dsw-alias-brand-primary'), on: v('--kybernos-on-accent'), ink: v('--dsw-alias-label-primary'), 'ink-2': v('--dsw-alias-label-secondary'), 'ink-3': v('--dsw-alias-label-tertiary') }
+      const share = (n, usual) => { const x = parseFloat(v(n)); return Number.isFinite(x) ? x / usual : 1 }
+      return { paint, corners: share('--dsw-radius-md', 12), text: share('--dsh-content-font-size', 15), font: css.fontFamily, accent: v('--kybernos-accent') || v('--dsw-alias-brand-primary'), on: v('--kybernos-on-accent'), ink: v('--dsw-alias-label-primary'), 'ink-2': v('--dsw-alias-label-secondary'), 'ink-3': v('--dsw-alias-label-tertiary') }
     }
     const KbPinnedAppView = () => {
       try {

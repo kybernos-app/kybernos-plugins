@@ -3,10 +3,11 @@
    tokens. It changes no behaviour and hides nothing: only geometry, weight and colour. Served at /kybernos-technique/polish.css (kept out of
    client.js and its 4 MB cap) and inserted once at start; without it every surface keeps its own values. */
 
+/* radius scale: the corners chosen in Settings > Themes (--dsw-radius-*, 8, 12 and 16 px when nobody changed them) */
+:root,body{
+  --kb-r-xs:calc(var(--dsw-radius-sm,8px)*.75);--kb-r-sm:var(--dsw-radius-sm,8px);--kb-r-md:calc(var(--dsw-radius-md,12px)*5/6);--kb-r-lg:var(--dsw-radius-md,12px);--kb-r-xl:var(--dsw-radius-lg,16px);--kb-r-pill:999px;
+  --kb-r-row:var(--kb-r-md);--kb-r-control:var(--kb-r-md);--kb-r-pop:var(--kb-r-lg);--kb-r-dialog:var(--kb-r-xl)}
 :root{
-  /* radius scale */
-  --kb-r-xs:6px;--kb-r-sm:8px;--kb-r-md:10px;--kb-r-lg:12px;--kb-r-xl:16px;--kb-r-pill:999px;
-  --kb-r-row:var(--kb-r-md);--kb-r-control:var(--kb-r-md);--kb-r-pop:var(--kb-r-lg);--kb-r-dialog:var(--kb-r-xl);
   /* spacing scale (4 px grid) */
   --kb-s-1:4px;--kb-s-2:8px;--kb-s-3:12px;--kb-s-4:16px;--kb-s-5:20px;--kb-s-6:24px;--kb-s-8:32px;
   /* type scale */
