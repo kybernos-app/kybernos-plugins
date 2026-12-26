@@ -5,7 +5,7 @@ const HELP = APP.id === 'helpdesk', LATE_H = 24; // hours without an answer afte
 const CHAN = [['call', 'Call', 'Appel', 'blue'], ['email', 'E-mail', 'E-mail', 'teal'], ['chat', 'Chat', 'Chat', 'purple']], CHANS = { call: hkt('Appels', 'Calls'), email: hkt('E-mails', 'E-mails'), chat: hkt('Chats', 'Chats') };
 if (HELP) {
   Object.assign(LAY.support_ticket, { alone: 1, noid: 1, cols: ['status', '%wait', 'priority', 'acting'], sort: '%wait', main: [['title', 'contact', 'request_type', '%channel'], ['status', 'priority', 'acting', '%wait']] });
-  Object.assign(LAY['helpdesk:activity'], { cols: ['outcome', 'ticket', 'duration', 'happened_at'], main: [['contact', 'agent_name', '%secs'], ['outcome', 'ticket', '%at']] });
+  Object.assign(LAY['helpdesk:activity'], { cols: ['happened_at', 'outcome', 'ticket', 'duration'], main: [['contact', 'agent_name', '%secs'], ['outcome', 'ticket', '%at']] });
   Object.assign(LAY['helpdesk:contact'], { cols: ['%tickets', '%last', 'phone', 'city'], main: [['name_', 'company', '%tickets'], ['email', 'phone', 'city', '%last']] });
   LAY.contact = LAY.activity = { alone: 1 };
   CALC.support_ticket = [['wait', 'Waiting for', hkt('Attente', 'Waiting'), 'Int'], ['channel', 'Channel', hkt('Canal', 'Channel'), 'Select', CHAN]];
@@ -14,6 +14,9 @@ if (HELP) {
   /* worked out for the lists and shown in the header: not a second time among the fields */
   ['support_ticket.', 'activity.', 'contact.'].forEach(k => { PARTS.field[k] = () => ''; });
   PARTS.moved.activity = ['support_ticket', 'contact'];
+  /* the day and the hour come first and are read whole; on a phone, which has no columns, the day takes the place of the last change */
+  PARTS.wide = { activity: { happened_at: 150, outcome: 128, duration: 104, ticket: 62 } };
+  PARTS.when = (d, r) => d.key === 'activity' ? `<time class="wn1">${h(new Date(HD.at(r)).toDateString() === new Date().toDateString() ? HD.date(HD.at(r)) : dates(isoDay(HD.at(r))))}</time>` : '';
 }
 
 /* ---------- what the exchanges say of a ticket ---------- */

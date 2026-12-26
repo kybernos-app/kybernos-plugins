@@ -171,7 +171,7 @@ button.tl{width:100%;text-align:left}:where(.kbsc) .cz label{display:flex;align-
 :where(.kbsc) .bn:not(.min)>.ib{grid-column:-2;justify-self:end}:where(.kbsc) .ld button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 :where(.kbsc) .lr>.st{min-width:0;padding-inline-end:10px}:where(.kbsc) .lr .bs{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle;padding-inline-end:9px}:where(.kbsc) .lr:hover .bs:has(select){padding-inline-end:20px}:where(.kbsc) .lr .bs .ic{position:absolute;right:5px;top:50%;transform:translateY(-50%)}:where(.kbsc) .lr .bs:not(:has(select)){padding-inline-end:9px}
 @media(max-width:760px){:where(.kbsc) .pg>span{white-space:nowrap}:where(.kbsc) .pg>select+span{display:none}:where(.kbsc) .lr .bs{max-width:42vw}}
-@media(min-width:761px){:where(.kbsc) .cs2 :is(.lh,.lr){grid-template-columns:30px minmax(150px,330fr) minmax(118px,165fr) repeat(var(--d),minmax(0,150fr)) minmax(111px,154fr)}}
+@media(min-width:761px){:where(.kbsc) .cs2 :is(.lh,.lr){grid-template-columns:30px minmax(150px,330fr) var(--tc) minmax(111px,154fr)}}
 @media(max-width:1560px){:where(.kbsc) .brushing .tm{display:none}}:where(.kbsc) .rf{gap:10px}
 /* up to five quick filters stay on one line and get narrower; more of them wrap */
 @media(min-width:761px){:where(.kbsc) .qfs:not(:has(>:nth-child(6))){flex-wrap:nowrap}:where(.kbsc) .qfs:not(:has(>:nth-child(6)))>.qf{flex:0 1 152px;min-width:72px}}

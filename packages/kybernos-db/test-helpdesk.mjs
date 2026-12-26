@@ -293,6 +293,17 @@ test('a customer waits since the first message after our last one; nobody waits 
   assert.equal(p.run("SMART.activity.tots[0][2](BYKEY.activity.rows)"), '1 h 04', 'the time of the calls of the list, an hour included')
 })
 
+test('the day and the hour of an exchange have a column wide enough, and the row above a list never lies over itself', async () => {
+  const { p } = await desk()
+  p.run("S.page = 'doc'; S.dt = BYKEY.activity.name; S.view = 'list'; S.name = null")
+  assert.match(p.run('listBody()'), /wd1" style="[^"]*--tc:minmax\(150px,165fr\) minmax\(128px,150fr\)/)
+  assert.match(p.run('listBody()'), /<time class="wn1">\d/, 'a phone, which has no columns, still says when')
+  p.run('S.dt = BYKEY.contact.name')
+  assert.doesNotMatch(p.run('listBody()'), /minmax\(150px|wn1/, 'only the exchanges ask for it')
+  const css = readFileSync(new URL('./screens/smart.css', import.meta.url), 'utf8')
+  assert.match(css, /\.prow:has\(>\.chs\)\{flex-wrap:wrap\}/); assert.match(css, /\.prow:has\(>\.chs\)>\.pinr\{[^}]*min-width:max-content\}/)
+})
+
 test('a sentence filters the tickets, the exchanges and the customers', async () => {
   const { say } = await desk()
   assert.deepEqual(say('support_ticket', 'urgents sans réponse depuis hier'), ['Late'])

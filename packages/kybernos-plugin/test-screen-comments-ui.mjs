@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FRAME_AGENT, commentAgent } from './launcher/comments.js'
-import { DEMOS } from './launcher/demos.js'
+import { BUILT, DEMOS } from './launcher/demos.js'
 import { readFileSync } from 'node:fs'
 
 test('the agent of a frame is one script that stands alone and obeys its parent only', () => {
@@ -26,6 +26,18 @@ test('a mock-up wears the theme, and changes with it without starting again', ()
   assert.match(src, /data-ds-dark-theme/)
   const run = readFileSync(new URL('./launcher/demo/demo.js', import.meta.url), 'utf8')
   assert.match(run, /e\.source !== parent \|\| !w/)
+})
+
+test('a mock-up only links to a mock-up that is there, or to the module that took its place', () => {
+  const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const pages = new Set(['Main', 'A-valider', ...DEMOS.map((d) => d.page ?? plain(d.fr)), ...Object.keys(BUILT)])
+  for (const d of DEMOS) for (const [, to] of readFileSync(new URL('./launcher/demo/' + d.id + '.html', import.meta.url), 'utf8').matchAll(/href="([\w-]+)\.dc\.html"/g)) assert.ok(pages.has(to), d.id + ' -> ' + to)
+  const tables = readFileSync(new URL('../kybernos-db/client.js', import.meta.url), 'utf8')
+  for (const [page, id] of Object.entries(BUILT)) {
+    assert.ok(!DEMOS.some((d) => d.id === id || d.page === page), id + ' is built: its mock-up goes')
+    assert.ok(tables.includes("{ id: '" + id + "', label:"), id)
+  }
+  assert.match(readFileSync(new URL('./client.js', import.meta.url), 'utf8'), /module: \(to\) => \{ if \(tiles\.some/)
 })
 
 test('one button by header: no « Comment » beside « Ask Kaby »', () => {
