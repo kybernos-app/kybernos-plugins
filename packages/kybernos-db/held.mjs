@@ -22,7 +22,9 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isPlain, sameJson } from './core/index.mjs'
-import { DEFAULT_VARIANT, MOVE, PRODUCT, PROMO, VARIANT, adjustStock, countStock, stockTables } from './modules/stock.mjs'
+import { DEFAULT_VARIANT, MOVE, PRODUCT, PROMO, VARIANT, adjustStock, countStock, readSupply, stockTables } from './modules/supply.mjs'
+import { act } from './modules/supply-acts.mjs'
+import { ACT_WORDS } from './modules/supply-words.mjs'
 import { createRow, removeRow, restoreRow, updateRow } from './modules/appointments.mjs'
 import { LINE, ORDER, SALE } from './modules/orders.mjs'
 import { findObject } from './store/catalog.mjs'
@@ -71,6 +73,9 @@ const onSale = (product) => product !== null && product.deleted === null && (bla
 const productOf = (db, id) => (blank(id) ? null : db.get(PRODUCT, id))
 const onlyVariant = (db, product) => { const ids = db.backlinks(PRODUCT, product, { limit: 2 }).find((g) => g.object === VARIANT && g.field === 'product')?.ids ?? []; return ids.length === 1 ? ids[0] : null }
 
+/** The stock a count is compared with: that of the place and the lot it names, else all of it. */
+const stockAt = (db, about, variant) => (blank(about.warehouse) && blank(about.lot) ? db.get(VARIANT, variant).values.stock : readSupply(db).at(variant, about.warehouse, blank(about.lot) ? undefined : about.lot))
+
 /** The rule a change meets, or null. `change` is `{ op: create|update|delete|restore|count|adjust, object, id?, values?, about?, quantity? }`. */
 export function ruleOf (db, change, rules, now) {
   const { op, object, values = {} } = change
@@ -83,7 +88,7 @@ export function ruleOf (db, change, rules, now) {
   if (op === 'count' || op === 'adjust') {
     const variant = change.about.variant ?? (blank(change.about.product) ? null : onlyVariant(db, change.about.product))
     const rec = variant === null ? null : db.get(VARIANT, variant)
-    return rec !== null && typeof change.quantity === 'number' && gap(variant, op === 'count' ? change.quantity - (rec.values.stock ?? 0) : change.quantity) ? 'stock' : null
+    return rec !== null && typeof change.quantity === 'number' && gap(variant, op === 'count' ? change.quantity - (stockAt(db, change.about, variant) ?? 0) : change.quantity) ? 'stock' : null
   }
   if (object === MOVE) return op === 'create' && typeof values.quantity === 'number' && !blank(values.variant) && gap(values.variant, values.quantity) ? 'stock' : null
   const rec = blank(change.id) ? null : db.get(object, change.id)
@@ -119,6 +124,7 @@ function make (db, c, sign, by) {
     case 'update': return updateRow(db, c.object, c.id, c.values, by, sign, sign.reason)
     case 'delete': return removeRow(db, c.object, c.id, by, sign)
     case 'restore': return restoreRow(db, c.object, c.id, by, sign)
+    case 'supply': return act(db, c.about, by, sign)
     case 'count': return countStock(db, { ...c.about, quantity: c.quantity, reason: sign.reason }, by, sign)
     default: return adjustStock(db, { ...c.about, quantity: c.quantity, reason: sign.reason }, by, sign)
   }
@@ -134,7 +140,7 @@ const COMPOSED = [PRODUCT, VARIANT, MOVE, ORDER, LINE]
 /** What the rights of whoever asks (`db` is theirs, access/guard.mjs) say of a change: null when nothing limits them, a refusal, or `{ asks, objects }`. */
 function rightsOn (db, change, sign, by) {
   if (db.limited !== true) return null
-  if (change.object === undefined || COMPOSED.includes(change.object)) {
+  if (change.op === 'supply' || change.object === undefined || COMPOSED.includes(change.object)) {
     // an app published on the web is written there: nothing to rehearse here
     if (db.published === true) return null
     const t = db.rehearse(() => make(db, change, sign, by))
@@ -176,7 +182,7 @@ function askedBy (db, change, now, sign, by) {
   for (const r of rules) {
     const moves = passing(r.spec)
     // the gestures of a stock are measured with those of the day; any other is read on the row, where the whole amount is written
-    const met = moves.length === 0 || moves.some((c) => gestureOf(c) === undefined)
+    const met = change.op === 'supply' || moves.length === 0 || moves.some((c) => gestureOf(c) === undefined)
       ? after().some((v) => v.on === r.spec.on && meets(r.spec, v))
       : moves.every((c) => { const key = gestureOf(c); return ruleOf(db, change, { ...NONE, [key]: c.k === undefined ? true : c.op === '>' ? c.v + 1e-6 : c.v }, now) === key }) &&
         (moves.length === r.spec.conds.length || after().some((v) => v.on === r.spec.on && holdsNow({ ...r.spec, conds: r.spec.conds.filter((c) => !moves.includes(c)) }, v.row)))
@@ -213,12 +219,30 @@ function titleOf (db, object, id) {
   const parent = object === VARIANT ? productOf(db, rec.values.product) : null
   return parent === null ? own : parent.values.title + (own === DEFAULT_VARIANT ? '' : ', ' + own)
 }
+/** The record a gesture is about, and what it said when it was asked: a gesture somebody made in between is not made twice. */
+const targetOf = (c) => c.about.id ?? c.about.plan ?? c.about.equipment ?? c.about.point ?? null
+const gist = (db, c) => { const id = targetOf(c); const o = id === null ? undefined : db.objects().find((x) => db.get(x.key, id) !== null); if (o === undefined) return ''; const r = db.get(o.key, id); return r.rev + '/' + db.backlinks(o.key, id, { limit: 200 }).flatMap((g) => g.ids.map((x) => x + ':' + db.get(g.object, x).rev)).sort().join(',') }
+/** What a gesture says, line by line: the record, then each product with its quantity. */
+function describeAct (db, c) {
+  const nameOf = (id) => { const o = blank(id) ? undefined : db.objects().find((x) => db.get(x.key, id) !== null); return o === undefined ? null : titleOf(db, o.key, id) }
+  const units = (n) => both((l) => new Intl.NumberFormat(l, { maximumFractionDigits: 3 }).format(n))
+  const lines = [...(Array.isArray(c.about.lines) ? c.about.lines : []), ...(Array.isArray(c.about.items) ? c.about.items : [])].filter(isPlain)
+  const facts = lines.flatMap((x) => { const n = x.accepted ?? x.got ?? x.quantity; return typeof n === 'number' ? [{ label: same(nameOf(x.line ?? x.variant ?? x.product) ?? '?'), was: null, now: units(n) }] : [] })
+  for (const [k, en, fr] of [['quantity', 'Quantity', 'Quantité'], ['good', 'Made', 'Fabriqués'], ['scrap', 'Thrown away', 'Jetés'], ['status', 'State', 'État'], ['decision', 'Decision', 'Décision'], ['why', 'Why', 'Raison']]) {
+    const v = c.about[k]
+    if (typeof v === 'number') facts.push({ label: { en, fr }, was: null, now: units(v) })
+    else if (typeof v === 'string' && v !== '') facts.push({ label: { en, fr }, was: null, now: same(v.slice(0, 200)) })
+  }
+  const id = targetOf(c)
+  return { name: nameOf(id) ?? facts.map((f) => f.label.en).join(', ').slice(0, 120), record: id, facts }
+}
 /** `{ name, facts: [{ label, was, now }] }`: every value the change writes, not only the one a rule caught. Read from the rehearsal, so it is what will be stored. */
 function describe (db, c) {
+  if (c.op === 'supply') return describeAct(db, c)
   const obj = findObject(db.objects(), c.object)
   if (c.op === 'count' || c.op === 'adjust') {
     const variant = c.about.variant ?? onlyVariant(db, c.about.product)
-    const from = db.get(VARIANT, variant).values.stock
+    const from = stockAt(db, c.about, variant)
     const number = (n) => (n === null ? null : both((l) => new Intl.NumberFormat(l).format(n)))
     return { name: titleOf(db, VARIANT, variant), record: db.get(VARIANT, variant).values.product, stock: from, facts: [{ label: WORDS.stock, was: number(from), now: number(c.op === 'count' ? c.quantity : (from ?? 0) + c.quantity) }] }
   }
@@ -249,7 +273,7 @@ const TITLES = {
 }
 const said = (text, n) => both((l) => text[l].replace('{n}', String(n)))
 /** Which words say it: those of the rule, or of the gesture itself when it waits because of somebody's rights. */
-const titleOfChange = (c) => TITLES[c.rule !== 'rights' && c.rule !== 'rule' ? c.rule : TITLES[c.op] === undefined ? 'stock' : c.op]
+const titleOfChange = (c) => (c.op === 'supply' ? [ACT_WORDS[c.about.op], ACT_WORDS[c.about.op]] : TITLES[c.rule !== 'rights' && c.rule !== 'rule' ? c.rule : TITLES[c.op] === undefined ? 'stock' : c.op])
 const WHY = {
   rights: () => ({ en: 'their rights ask for an approval.', fr: 'leurs droits demandent un accord.' }),
   price: (r) => said({ en: 'a price goes down by {n}% or more.', fr: 'un prix baisse de {n} % ou plus.' }, r.price),
@@ -308,7 +332,7 @@ export function makeHeld ({ service, file, access = null, now = () => Date.now()
         if (rule === 'rights') facts.module = findObject(db.objects({ all: true }), change.object ?? MOVE).label
         const prev = change.op === 'update' ? Object.fromEntries(Object.keys(change.values).map((k) => [k, db.get(change.object, change.id).values[k] ?? null])) : undefined
         if (own !== null) { facts.ruleId = own.id; facts.phrase = own.phrase; facts.module = facts.module ?? (stockTables(db) !== null && [PRODUCT, VARIANT, MOVE, PROMO].includes(change.object ?? MOVE) ? undefined : findObject(db.objects({ all: true }), change.object).label) }
-        changes.push({ ...change, rule, ...facts, ...(prev === undefined ? {} : { prev }), ...(change.op === 'count' ? { stock } : {}) })
+        changes.push({ ...change, rule, ...facts, ...(prev === undefined ? {} : { prev }), ...(change.op === 'count' ? { stock } : {}), ...(change.op === 'supply' ? { gist: gist(db, change) } : {}) })
         return { held: true }
       },
       /** `{}` when nothing waits, `{ waiting: { id, changes, until } }`, or `{ waitingError }`. */
@@ -334,7 +358,8 @@ export function makeHeld ({ service, file, access = null, now = () => Date.now()
 
   /** Does the row still say what the person was shown? */
   const moved = (db, c) => {
-    if (c.op === 'count') return (db.get(VARIANT, c.about.variant ?? onlyVariant(db, c.about.product))?.values.stock ?? null) !== c.stock
+    if (c.op === 'count') return (db.get(VARIANT, c.about.variant ?? onlyVariant(db, c.about.product)) === null ? null : stockAt(db, c.about, c.about.variant ?? onlyVariant(db, c.about.product)) ?? null) !== c.stock
+    if (c.op === 'supply') return gist(db, c) !== c.gist
     if (c.op !== 'update') return false
     const rec = db.get(c.object, c.id)
     return rec === null || Object.keys(c.prev).some((k) => !sameJson(rec.values[k] ?? null, c.prev[k]))

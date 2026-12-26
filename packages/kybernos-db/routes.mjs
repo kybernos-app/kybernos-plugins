@@ -152,6 +152,7 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules, si
   slots: { method: 'GET', run: (q) => api.slots(q) },
   stock: { method: 'POST', run: (b, req) => api.stock(b, { via: 'page', person: pagePerson(req) }) },
   team: { method: 'POST', run: (b, req) => api.team(b, { via: 'page', person: pagePerson(req) }) },
+  supply: { method: 'POST', run: (b, req) => api.supply(b, { via: 'page', person: pagePerson(req) }) },
   journal: { method: 'GET', run: (q) => api.journal(q) },
   undo: { method: 'POST', run: (b, req) => api.undo(b, { via: 'page', person: pagePerson(req) }) },
   view: { method: 'POST', run: (b) => api.view(b) },

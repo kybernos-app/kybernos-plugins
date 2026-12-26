@@ -28,7 +28,8 @@ import { planUndo, readHistory } from './history.mjs'
 import { rollbackModule, setModuleState } from './modules/engine.mjs'
 import { installShipped, planShipped } from './modules/shipped.mjs'
 import { businessOf } from './agent/module-tools.mjs'
-import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts } from './modules/stock.mjs'
+import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts } from './modules/supply.mjs'
+import { ACTS, act, isAct } from './modules/supply-acts.mjs'
 import { hasTalk } from './modules/record-chat.mjs'
 import { ACTS as TEAM_ACTS, act as teamAct, isAct as isTeamAct } from './modules/team-acts.mjs'
 import { changeRow, createRow, freeSlots, nowHere, removeRow, restoreRow } from './modules/appointments.mjs'
@@ -131,13 +132,25 @@ export function makeApi ({ service, ports = {} }) {
     const t = base(body)
     if (t.err) return t.err
     if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
-    const { op, product, variant, quantity, reason, document } = t.a
-    const act = { count: countStock, adjust: adjustStock }[op]
-    if (act === undefined) return fail('invalid', 'op is count or adjust')
-    const about = { product, variant, document }
-    const r = within(t.db, { op, about, quantity }, by, sign, reason, () => act(t.db, { ...about, quantity, reason }, by, { ...sign, reason }))
+    const { op, product, variant, quantity, reason, document, warehouse, lot } = t.a
+    const go = { count: countStock, adjust: adjustStock }[op]
+    if (go === undefined) return fail('invalid', 'op is count or adjust')
+    const about = { product, variant, document, ...(warehouse === undefined ? {} : { warehouse }), ...(lot === undefined ? {} : { lot }) }
+    const r = within(t.db, { op, about, quantity }, by, sign, reason, () => go(t.db, { ...about, quantity, reason }, by, { ...sign, reason }))
     if (r.error !== undefined) return r
-    return r.ok ? { ok: true, move: shape(r.move), variant: r.variant, before: r.before, after: r.after } : { ...fromStore(r), ...(r.variants === undefined ? {} : { variants: r.variants }) }
+    return r.ok ? { ok: true, move: shape(r.move), variant: r.variant, before: r.before, after: r.after } : { ...fromStore(r), ...(r.variants === undefined ? {} : { variants: r.variants }), ...(r.cells === undefined ? {} : { cells: r.cells }) }
+  }
+  /** One gesture of Purchases, Inventory, Manufacturing, Quality, Maintenance or the till (modules/supply-acts.mjs). */
+  const supplyBy = (by) => (body, sign) => {
+    const t = base(body)
+    if (t.err) return t.err
+    if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
+    const { db: _, reason, ...about } = t.a
+    if (!isAct(about.op)) return fail('invalid', 'no such gesture')
+    const r = within(t.db, { op: 'supply', object: ACTS[about.op].object, about }, by, sign, reason, () => act(t.db, about, by, { ...sign, reason }))
+    if (r.ok || r.error !== undefined) return r
+    const { ok, code, message, ...more } = r
+    return { ...fromStore(r), ...more }
   }
 
   /** The owner's door, writing as `by`. */
@@ -162,6 +175,8 @@ export function makeApi ({ service, ports = {} }) {
       const { ok, code, message, ...more } = r
       return { ...fromStore(r), ...more }
     },
+    /** A gesture that changes several rows: `{ db, op, … }`. */
+    supply: supplyBy(by),
 
     state () {
       const dbs = []
@@ -366,7 +381,7 @@ export function makeApi ({ service, ports = {} }) {
   /** A door that refuses everything: for an actor that is neither the owner nor a member. */
   const closedDoor = () => {
     const no = () => forbidden('not-allowed')
-    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, slots: no, stock: no, team: no, records: no, links: no, upload: no, file: no, write: no, view: no }
+    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, slots: no, stock: no, supply: no, team: no, records: no, links: no, upload: no, file: no, write: no, view: no }
   }
 
   /** The door of a team member: every call is asked of `can()`, from the profile the app holds for their role. */
@@ -443,6 +458,14 @@ export function makeApi ({ service, ports = {} }) {
         if (t.err) return t.err
         const v = ask(t, 'record.' + TEAM_ACTS[op].right)
         return v.effect === 'allow' ? owner.team(body, sign) : denied(v)
+      },
+      supply (body, sign) {
+        const { op } = plain(body) ? body : {}
+        if (!isAct(op)) return fail('invalid', 'no such gesture')
+        const t = within({ ...body, object: ACTS[op].object })
+        if (t.err) return t.err
+        const v = ask(t, 'record.' + ACTS[op].right)
+        return v.effect === 'allow' ? owner.supply(body, sign) : denied(v)
       },
 
       state () {

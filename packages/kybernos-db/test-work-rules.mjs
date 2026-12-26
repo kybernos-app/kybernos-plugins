@@ -12,6 +12,7 @@ import { tools } from './agent/tools.mjs'
 import { APP_SUBJECTS, SUBJECTS, checkSpec, missingOf, readRule, sayRule } from './core/business-rules.mjs'
 import { rulePrompt } from './core/rule-model.mjs'
 import { WORK } from './core/rule-subjects.mjs'
+import { supplyTools } from './agent/supply-tools.mjs'
 import { makeHeld } from './held.mjs'
 import { almManifest } from './modules/alm.mjs'
 import { ensureBusiness, installModule } from './modules/engine.mjs'
@@ -19,15 +20,15 @@ import { pathsOf } from './modules/host.mjs'
 import { makeRules } from './modules/rules.mjs'
 import { installShipped } from './modules/shipped.mjs'
 import { validateModule } from './modules/spec.mjs'
-import { createRow, updateRow } from './modules/stock.mjs'
+import { createRow, updateRow } from './modules/appointments.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'kb-work-rules-'))
 test.after(() => rmSync(root, { recursive: true, force: true }))
 const NORA = { name: 'Nora' }
 const DAY = 86400000
-const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms', 'shop', 'project-work', 'time', 'leave', 'payroll', 'contracts', 'recruiting', 'discussions', 'calls', 'resources', 'fleet', 'events', 'courses']
+const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms', 'shop', 'inventory', 'purchases', 'manufacturing', 'quality', 'maintenance', 'pos', 'project-work', 'time', 'leave', 'payroll', 'contracts', 'recruiting', 'discussions', 'calls', 'resources', 'fleet', 'events', 'courses']
 /** Every module whose tables these apps have rules on: the projects and their tasks are modules of their own. */
-const MODULES = [...APPS, 'projects', 'project-tasks']
+const MODULES = [...APPS, 'supply', 'projects', 'project-tasks']
 let n = 0
 const good = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const later = () => new Promise((r) => setTimeout(r, 12))
@@ -204,4 +205,42 @@ test('an app without the CRM or the products gets its rules too, and an older ba
     assert.deepEqual(choices(w).sort(), Object.keys(SUBJECTS).sort())
     w.write('knowledge', 'Empêcher de publier un article sans texte')
   }
+})
+
+test('Purchases, stock, workshop and till: Kaby waits for the gesture a rule asks about, the till blocks a discount, a journal line counts', async () => {
+  const w = world()
+  w.write('purchases', 'If Kaby sends an order over €500, ask for my approval')
+  w.write('pos', 'Block a ticket with a discount of more than 20%')
+  w.write('quality', 'Before Kaby releases a lot, ask for my approval')
+  w.write('manufacturing', 'When more than 5% of the pieces are thrown away, tell me')
+  w.write('products', 'If Kaby corrects a stock by 10 units or more, ask for my approval')
+  await later()
+  const who = good(w.add('contact', { name: 'Wax & Co', kind: 'company' })).record.id
+  const product = good(w.add('product', { title: 'Candle', status: 'live', product_type: 'goods', price: 10, vat: 20 })).record.id
+  const variant = w.db.list('product_variant')[0].id
+  const order = (quantity) => { const id = good(w.add('purchase_order', { title: '', contact: who })).record.id; const line = good(w.add('purchase_line', { title: '', order: id, product, quantity, price: 6 })).record.id; return { id, line } }
+  const signer = () => ({ via: 'chat', agent: { id: 'main' }, person: NORA, chat: 'ses-1', batch: 'b' + (n++) })
+  const kaby = supplyTools({ resolve: () => ({ ok: true, db: w.db }) }, { signer, hold: w.held.call })[1].execute
+  const [small, big] = [order(10), order(100)]
+  assert.equal((await kaby({ op: 'order_send', about: { id: small.id } })).ok, true)
+  assert.equal((await kaby({ op: 'order_send', about: { id: big.id } })).error, 'waiting')
+  assert.equal(w.db.get('purchase_order', big.id).values.status, 'draft')
+  const [item] = w.held.source.list().items
+  assert.equal(item.title.fr, 'Envoyer la commande au fournisseur : PO-0002')
+  assert.deepEqual(w.held.source.decide({ id: item.id, decision: 'allowed', by: NORA }), { ok: true })
+  assert.equal(w.db.get('purchase_order', big.id).values.status, 'ordered')
+  // a receipt is the work itself, not a correction of the stock; and a request whose record moved since is not made
+  assert.equal((await kaby({ op: 'order_receive', about: { id: big.id, lines: [{ line: big.line, accepted: 60 }] } })).ok, true)
+  const { act: go } = await import('./modules/supply-acts.mjs')
+  good(go(w.db, { op: 'till_open', fund: 0 }, 'person', {}))
+  assert.equal(go(w.db, { op: 'till_sell', items: [{ variant, quantity: 1, cut: 30 }], payments: [{ method: 'cash', amount: 7 }] }, 'person', {}).code, 'rule')
+  assert.equal(w.db.list('till_sale').length, 0)
+  good(go(w.db, { op: 'till_sell', items: [{ variant, quantity: 1, cut: 20 }], payments: [{ method: 'cash', amount: 8 }] }, 'person', {}))
+  const bom = good(w.add('bom', { title: 'Candle', product, quantity: 1 })).record.id
+  const wax = good(w.add('product', { title: 'Wax', status: 'live', product_type: 'goods' })).record.id
+  good(w.add('bom_line', { title: '', bom, product: wax, quantity: 1 })); good(go(w.db, { op: 'bom_live', id: bom }, 'person', {}))
+  const work = good(go(w.db, { op: 'make', items: [{ variant, quantity: 20 }] }, 'person', {})).id
+  good(go(w.db, { op: 'declare', id: work, good: 10, short: true }, 'person', {})); good(go(w.db, { op: 'declare', id: work, good: 9, scrap: 1, short: true }, 'person', {}))
+  w.rules.tick()
+  assert.deepEqual(w.runs('manufacturing').map((r) => r.on), ['production_run'])
 })

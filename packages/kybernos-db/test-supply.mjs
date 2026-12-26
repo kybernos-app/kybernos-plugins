@@ -6,13 +6,16 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { makeApi } from './api.mjs'
 import { makeService } from './agent/service.mjs'
+import { supplyTools } from './agent/supply-tools.mjs'
 import { equipmentState, scheduleOf } from './core/schedule.mjs'
 import { plusDays } from './core/supply.mjs'
 import { byRate, cashOf, dayTotals, openDay } from './core/till.mjs'
 import { changeRow, createRow, removeRow, restoreRow } from './modules/appointments.mjs'
 import { pathsOf } from './modules/host.mjs'
 import { GOODS, installShipped } from './modules/shipped.mjs'
+import { leftOf } from './web/shop.mjs'
 import { act, checkTill } from './modules/supply-acts.mjs'
 import { adjustStock, countStock, hereToday, readSupply } from './modules/supply.mjs'
 
@@ -270,6 +273,8 @@ test('an order of a customer leaves with the lot that expires first, and a recal
   const order = w.id('orders', { title: 'S1', stage: 'new' })
   w.id('order_line', { order, product: w.candle.id, quantity: 12, price: 24, title: 'Candle' })
   assert.equal(w.S().free(w.candle.v), 8)
+  // the online shop offers the same number, the order taken off once
+  assert.equal(leftOf(w.db, TODAY)(w.candle.id, null), 8)
   good(changeRow(w.db, 'orders', order, { stage: 'shipped' }, 'person'))
   assert.deepEqual([w.stock(w.candle, w.main, b), w.stock(w.candle, w.main, a)], [0, 8])
   const wax = w.S().T('stock_lot').find((l) => l.title === 'W1').id
@@ -337,4 +342,26 @@ test('a parent takes its lines with it and brings them back', () => {
   assert.equal(w.db.list('purchase_line').length, 0)
   good(restoreRow(w.db, 'purchase_order', order, 'person'))
   assert.deepEqual([w.S().purchaseLines(order).length, w.get('purchase_order', order).value], [1, 5])
+})
+
+test('the page and Kaby make the same gestures, through one door each', async () => {
+  const w = candles()
+  const api = makeApi({ service: w.service })
+  const post = (body) => api.supply({ ...body }, { via: 'page', person: { id: 'p1', name: 'Inès' } })
+  assert.equal(post({ op: 'nope' }).error, 'invalid')
+  assert.equal(post({ op: 'order_send', id: 'nope' }).error, 'missing')
+  const { order, a } = w.buy()
+  const r = post({ op: 'order_receive', id: order, lines: [{ line: a, accepted: 1, lot: 'W1' }] })
+  assert.equal(r.ok, true, JSON.stringify(r))
+  assert.equal(w.get('receipt', r.receipt).by_name, 'Inès')
+  const [see, act_] = supplyTools(w.service, {})
+  const out = await see.execute({ what: 'stock', id: w.wax.id })
+  assert.deepEqual([out.rows[0].on_hand, out.rows[0].where[0].lot_title], [21, 'W1'])
+  for (const what of ['stock', 'rebuy', 'needs', 'schedule', 'till']) assert.equal((await see.execute({ what })).ok, true, what)
+  assert.equal((await see.execute({ what: 'cost', id: w.candle.id })).bill_of_materials.unit, 2.8)
+  assert.equal((await see.execute({ what: 'lot', id: out.rows[0].where[0].lot })).state, 'free')
+  assert.equal((await act_.execute({ op: 'make', about: { items: [{ variant: w.candle.v, quantity: 10 }] } })).ok, true)
+  const miss = await act_.execute({ op: 'make', about: { items: [{ variant: w.wax.v, quantity: 10 }] } })
+  assert.equal(miss.error, 'no_bom')
+  assert.equal((await act_.execute({ op: 'till_open', about: {} })).error, 'invalid')
 })

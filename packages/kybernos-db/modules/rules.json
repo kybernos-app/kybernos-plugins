@@ -259,6 +259,86 @@
               "color": "green"
             },
             {
+              "key": "purchase_order",
+              "label": {
+                "en": "Purchase order",
+                "fr": "Commande d’achat"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "stock_lot",
+              "label": {
+                "en": "Lot",
+                "fr": "Lot"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "stock_count",
+              "label": {
+                "en": "Stock count",
+                "fr": "Inventaire"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "production",
+              "label": {
+                "en": "Work order",
+                "fr": "Fabrication"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "production_run",
+              "label": {
+                "en": "Declaration",
+                "fr": "Déclaration"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "quality_check",
+              "label": {
+                "en": "Check",
+                "fr": "Contrôle"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "quality_issue",
+              "label": {
+                "en": "Issue",
+                "fr": "Défaut"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "care_job",
+              "label": {
+                "en": "Repair or care",
+                "fr": "Intervention"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "till_sale",
+              "label": {
+                "en": "Ticket",
+                "fr": "Ticket de caisse"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "till_session",
+              "label": {
+                "en": "Day of the till",
+                "fr": "Journée de caisse"
+              },
+              "color": "gray"
+            },
+            {
               "key": "appointment",
               "label": {
                 "en": "Appointments",
@@ -703,6 +783,86 @@
                 "fr": "Réponses"
               },
               "color": "green"
+            },
+            {
+              "key": "purchase_order",
+              "label": {
+                "en": "Purchase order",
+                "fr": "Commande d’achat"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "stock_lot",
+              "label": {
+                "en": "Lot",
+                "fr": "Lot"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "stock_count",
+              "label": {
+                "en": "Stock count",
+                "fr": "Inventaire"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "production",
+              "label": {
+                "en": "Work order",
+                "fr": "Fabrication"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "production_run",
+              "label": {
+                "en": "Declaration",
+                "fr": "Déclaration"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "quality_check",
+              "label": {
+                "en": "Check",
+                "fr": "Contrôle"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "quality_issue",
+              "label": {
+                "en": "Issue",
+                "fr": "Défaut"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "care_job",
+              "label": {
+                "en": "Repair or care",
+                "fr": "Intervention"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "till_sale",
+              "label": {
+                "en": "Ticket",
+                "fr": "Ticket de caisse"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "till_session",
+              "label": {
+                "en": "Day of the till",
+                "fr": "Journée de caisse"
+              },
+              "color": "gray"
             },
             {
               "key": "appointment",

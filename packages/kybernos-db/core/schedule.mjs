@@ -12,7 +12,8 @@
 //
 // `why` is `{ k, … }`, which a screen puts in words: doing, busy (by), pinned, after (step), work (order, variant), delivery (variant, date), tobuy (variant, days), nowork (variant), soon.
 
-import { EPS, daysFrom, plusDays } from './supply.mjs'
+import { dayNumber } from './dates.mjs'
+import { EPS, byDate, daysFrom, plusDays } from './supply.mjs'
 
 export const DAY = 1440
 const DAYS = Object.freeze(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
@@ -23,7 +24,7 @@ const LEAD = 7
 const blank = (v) => v === undefined || v === null || v === ''
 const minutesOf = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t ?? '')); return m === null ? null : Number(m[1]) * 60 + Number(m[2]) }
 export const dayOf = (t) => Math.floor(t / DAY)
-const weekday = (date) => (new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7
+const weekday = (date) => (((dayNumber(date) + 3) % 7) + 7) % 7
 
 /** The working hours of a center, as conversions between the clock (`t`) and the minutes it has worked since today's midnight (`w`). */
 export function hoursOf (center, today) {
@@ -104,7 +105,7 @@ export function scheduleOf (S, { now, nowMs = 0, by = 'due' }) {
   }
 
   const rank = (o) => o.rank ?? 1e9
-  const first = (a, b) => (b.status === 'doing') - (a.status === 'doing') || (by === 'due' ? String(a.due ?? '9').localeCompare(String(b.due ?? '9')) : 0) || rank(a) - rank(b) || a.at - b.at
+  const first = (a, b) => (b.status === 'doing') - (a.status === 'doing') || (by === 'due' ? byDate(a.due, b.due) : 0) || rank(a) - rank(b) || a.at - b.at
   work.sort(first)
 
   const visit = (o) => {

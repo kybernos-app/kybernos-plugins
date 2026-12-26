@@ -12,7 +12,7 @@ import { byRate, cashOf, dayTotals, openDay, ringUp } from '../core/till.mjs'
 import { EPS, loops, nextNumber, plusDays, round } from '../core/supply.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { languageOfDb } from './engine.mjs'
-import { HOLDER, LOT, PLACE, blank, createRow, following, hereToday, live, moveOne, nameOf, no, numberFor, readProducts, readSupply, totalOf, waitingChecks, watched } from './supply.mjs'
+import { HOLDER, LOT, MOVE, PLACE, blank, createRow, following, hereToday, live, moveOne, nameOf, no, numberFor, readProducts, readSupply, totalOf, waitingChecks, watched } from './supply.mjs'
 
 const positive = (n) => typeof n === 'number' && Number.isFinite(n) && n > EPS
 const zeroUp = (n) => blank(n) || (typeof n === 'number' && Number.isFinite(n) && n >= 0)
@@ -715,9 +715,11 @@ export function act (db, about, by, sign) {
   const op = about?.op
   if (!isAct(op)) return no('invalid', 'no such gesture')
   const { object, run } = ACTS[op]
+  // the lots are chosen on what is in stock: somebody who cannot see all of it would take what is not there
+  if (db.limited === true && HOLDER[object] !== 'maintenance' && [MOVE, LOT, PLACE].some((k) => !db.rights(k).see.every((n) => n > 0))) return no('forbidden', 'your rights do not let you see the stock')
   if (!watched(db, object)) return no('no_module', 'the ' + HOLDER[object] + ' module is not on in this app')
   const done = db.together(() => {
-    try { return { ok: true, op, ...run(context(db, by, sign), about) } } catch (e) { if (e instanceof Refused) return e.answer; throw e }
+    try { return { ok: true, op, ...run(context(db, by, sign), { ...about, by_name: about.by_name ?? sign?.person?.name }) } } catch (e) { if (e instanceof Refused) return e.answer; throw e }
   })
   return done
 }

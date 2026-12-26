@@ -12,6 +12,8 @@
 //
 // `needPlan` goes down the bills of materials from the orders to what must be made and bought.
 
+import { addDays, dayNumber } from './dates.mjs'
+
 const blank = (v) => v === undefined || v === null || v === ''
 export const round = (n, places = 3) => { const k = 10 ** places; const r = Math.round(n * k) / k; return r === 0 ? 0 : r }
 const sum = (list, f) => list.reduce((n, x) => n + (Number(f(x)) || 0), 0)
@@ -24,11 +26,12 @@ export const HOLDING = Object.freeze(['new', 'paid', 'packed'])
 export const OPEN_WORK = Object.freeze(['draft', 'ready', 'doing'])
 const DEPTH = 8
 
-const dayMs = 86400000
 /** `n` days after a date; both are texts like 2027-01-31. */
-export const plusDays = (date, n) => new Date(Date.parse(date + 'T12:00:00Z') + n * dayMs).toISOString().slice(0, 10)
+export const plusDays = (date, n) => addDays(date, Math.round(n)) ?? date
+/** Dates in order, those nobody said last. */
+export const byDate = (a, b) => { const [x, y] = [a ?? '9', b ?? '9']; return x < y ? -1 : x > y ? 1 : 0 }
 /** The days from `b` to `a`. */
-export const daysFrom = (a, b) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / dayMs)
+export const daysFrom = (a, b) => dayNumber(a) - dayNumber(b)
 
 export function supplyOf (T, { today }) {
   const byId = new Map()
@@ -289,7 +292,7 @@ export function supplyOf (T, { today }) {
     }
     const base = goods().filter((v) => read(bought, v) < -EPS).map((v) => { const q = -read(bought, v); bought.set(v, 0); return down(v, q, plusDays(today, 3), 'work', 0, []) })
     const orders = []
-    for (const d of demands().filter((x) => x.variant !== null).sort((a, b) => String(a.due ?? '9').localeCompare(String(b.due ?? '9')))) {
+    for (const d of demands().filter((x) => x.variant !== null).sort((a, b) => byDate(a.due, b.due))) {
       let o = orders.find((x) => x.order === d.order)
       if (o === undefined) orders.push(o = { order: d.order, due: d.due, lines: [] })
       o.lines.push(down(d.variant, d.q, d.due ?? plusDays(today, 7), d.order, 0, []))

@@ -45,6 +45,8 @@ export const ticketRow = (v, talks = []) => ({
   channel: [...talks].sort((a, b) => (timeOf(a) || 0) - (timeOf(b) || 0)).at(-1)?.type ?? '',
 })
 
+/** Movements that are the work itself, not somebody putting the stock right. */
+const EXPECTED_MOVES = Object.freeze(['opening', 'sale', 'receipt', 'use', 'make', 'back'])
 const fall = (from, to) => (typeof from === 'number' && typeof to === 'number' && from > 0 && to < from ? (from - to) / from * 100 : 0)
 const view = (on, id, title, row, was, more = {}) => ({ on, id, title: String(title ?? ''), row, was, moved: {}, did: [], made: false, ...more })
 
@@ -73,13 +75,15 @@ export function viewsOf (read, { object, kind, before, after }, settled = false)
   if (object === 'stock_move') {
     if (kind !== 'create' || now === null) return []
     const { quantity, variant, product, kind: why } = now.values
+    // from one place to another, there is as much as before
+    if (why === 'transfer') return []
     const parent = read.get('product', product ?? (blank(variant) ? undefined : read.get('product_variant', variant)?.values.product))
     if (!alive(parent) || typeof quantity !== 'number') return []
     const had = num(parent.values.stock)
     // the first count of a product says a quantity where there was none: that is not a gap
     const first = settled ? had === quantity : blank(variant) ? had === undefined : blank(read.get('product_variant', variant)?.values.stock)
     const [from, to] = settled ? [(had ?? 0) - quantity, had] : [had, (had ?? 0) + quantity]
-    return [view('product', parent.id, parent.values.title, productRow(parent.values, { stock: to }), productRow(parent.values, { stock: from }), { moved: { gap: first || why === 'sale' || why === 'opening' ? 0 : Math.abs(quantity) } })]
+    return [view('product', parent.id, parent.values.title, productRow(parent.values, { stock: to }), productRow(parent.values, { stock: from }), { moved: { gap: first || EXPECTED_MOVES.includes(why) ? 0 : Math.abs(quantity) } })]
   }
   if (object === 'contact') {
     const rec = now ?? was

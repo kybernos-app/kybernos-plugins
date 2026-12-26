@@ -1,8 +1,9 @@
-// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Projects, Time, Payroll, Contracts, Recruiting, Discussions, Calls, Resources, Fleet, Events and Courses can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
+// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Purchases, Inventory, Manufacturing, Quality, Maintenance, the till, Projects, Time, Payroll, Contracts, Recruiting, Discussions, Calls, Resources, Fleet, Events and Courses can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
 // are made by `workRow` and `workTimes` below, so a subject is described in this one file. Pure.
 //
 //   m, f, n   as in business-rules.mjs. `say` is how a condition reads in a sentence ({a}: the measure, {de}: the same after « de »), `when` how a gesture does
 //   to        a gesture that is a choice: { field, one of these values }
+//   later     that gesture is about a record that was there: made with this choice, it is not one
 //   by, as    a state that is a measure said without a number: « is late » is « late by at least 1 day »
 //   down      a number of days that shrinks (what is left before a date)
 //   ends      the date a number of days « left » runs to: [the date, the choice that says it is over, its values]
@@ -275,6 +276,80 @@ export const WORK = Object.freeze({
     f: [PUBLISH('Un cours est publié', 'A course is published', 'live'), { k: 'retire', re: /(est |soit |is |be )?(retiree?|retired?)/, label: { en: 'retired', fr: 'retiré' }, does: true, to: ['status', ['retired']], when: { en: 'A course is retired', fr: 'Un cours est retiré' } }],
     n: ['status', 'audience'],
   },
+  purchase_order: {
+    app: 'purchases', one: { en: 'a purchase order', fr: 'une commande d’achat' }, re: /commandes?( d achat| fournisseurs?)?|achats?|purchases?( orders?)?|orders?|livraisons?|deliver(y|ies)/, due: 'due', open: ['status', ['ordered']], contact: true,
+    m: [LATE_M, amount(/montants?|totaux|total|valeurs?|amounts?|values?|commandes?|achats?|purchases?|orders?/)],
+    f: [
+      LATE_F,
+      { k: 'send', re: /(est |soit |is |be )?(envoy\w+|envoie|sent|sends?|sending)( (au|a un|to the|to a) (fournisseur|supplier))?/, label: { en: 'sent to the supplier', fr: 'envoyée au fournisseur' }, does: true, to: ['status', ['ordered']], when: { en: 'An order is sent to a supplier', fr: 'Une commande est envoyée à un fournisseur' } },
+      { k: 'cancel', re: /(est |soit |is |be )?(annul\w+|cancel\w*)/, label: { en: 'cancelled', fr: 'annulée' }, does: true, to: ['status', ['cancelled']], when: { en: 'An order is cancelled', fr: 'Une commande est annulée' } },
+    ],
+    n: ['status'],
+  },
+  stock_lot: {
+    app: 'inventory', one: { en: 'a lot', fr: 'un lot' }, re: /lots?|batch(es)?/, ends: ['expires', 'status', ['blocked']],
+    m: [{ k: 'left', unit: 'day', re: /peri(me\w*|ssent)|expir\w*|(il )?reste|se perime\w*|left/, label: { en: 'Days before it expires', fr: 'Jours avant sa date' }, daily: true, down: true, say: { en: 'it expires in {a}', fr: 'il périme dans {a}' } }],
+    f: [
+      { k: 'release', re: /(est |soit |is |be |gets? )?(liber\w+|debloqu\w+|releas\w+|unblock\w*|freed)/, label: { en: 'released', fr: 'libéré' }, does: true, later: true, to: ['status', ['free']], when: { en: 'A lot is released', fr: 'Un lot est libéré' } },
+      { k: 'stop', re: /(est|soit|is|be|gets?) (bloque\w*|blocked)/, label: { en: 'blocked', fr: 'bloqué' }, does: true, to: ['status', ['blocked']], when: { en: 'A lot is blocked', fr: 'Un lot est bloqué' } },
+    ],
+    n: ['status'],
+  },
+  stock_count: {
+    app: 'inventory', one: { en: 'a stock count', fr: 'un inventaire' }, re: /inventaires?|stock counts?|counts?|stocktak\w+/,
+    m: [{ k: 'off', unit: 'money', re: /montre\w*|shows?|ecarts?|gaps?|differences?|\boff\b/, label: { en: 'Gap', fr: 'Écart' }, from: (v) => (typeof v.gap === 'number' ? Math.abs(v.gap) : undefined), say: { en: 'the gap is {a}', fr: 'l’écart est {de}' } }],
+    f: [{ k: 'apply', re: /(est |soit |is |be )?(appliqu\w+|appl(y|ies|ied|ying))/, label: { en: 'applied', fr: 'appliqué' }, does: true, to: ['status', ['done']], when: { en: 'A stock count is applied', fr: 'Un inventaire est appliqué' } }],
+    n: ['status'],
+  },
+  production: {
+    app: 'manufacturing', one: { en: 'a work order', fr: 'une fabrication' }, re: /fabrications?|ordres?( de fabrication)?|work orders?|productions?/, due: 'due', open: ['status', ['draft', 'ready', 'doing']],
+    m: [LATE_M],
+    f: [
+      LATE_F,
+      { k: 'confirm', re: /(est |soit |is |be )?(confirm\w*|lanc(e|ee|er|ees)\b)/, label: { en: 'confirmed', fr: 'confirmée' }, does: true, to: ['status', ['ready', 'doing']], when: { en: 'A work order is confirmed', fr: 'Une fabrication est confirmée' } },
+      { k: 'finish', re: /(est |soit |is |be )?(termin\w+|finish\w*)/, label: { en: 'finished', fr: 'terminée' }, does: true, to: ['status', ['done']], when: { en: 'A work order is finished', fr: 'Une fabrication est terminée' } },
+      { k: 'cancel', re: /(est |soit |is |be )?(annul\w+|cancel\w*)/, label: { en: 'cancelled', fr: 'annulée' }, does: true, to: ['status', ['cancelled']], when: { en: 'A work order is cancelled', fr: 'Une fabrication est annulée' } },
+    ],
+    n: ['status'],
+  },
+  production_run: {
+    app: 'manufacturing', one: { en: 'a declaration', fr: 'une déclaration' }, re: /declarations?|pieces|jetees?|thrown away|scrap(ped)?/,
+    m: [{ k: 'waste', unit: '%', re: /(des |de |of )?(the )?(pieces )?(sont |est |are |is |get )?(jete\w*|thrown away|scrap(ped)?)|pertes?|waste/, label: { en: 'Thrown away', fr: 'Pièces jetées' }, from: (v) => (v.kind !== 'undo' && (v.good ?? 0) + (v.scrap ?? 0) > 0 ? (v.scrap ?? 0) / ((v.good ?? 0) + (v.scrap ?? 0)) * 100 : undefined), say: { en: '{a} of the pieces are thrown away', fr: 'la part jetée est {de}' } }],
+    f: [], n: ['kind'],
+  },
+  quality_check: {
+    app: 'quality', one: { en: 'a check', fr: 'un contrôle' }, re: /controles?|checks?/, open: ['status', ['todo']],
+    m: [{ k: 'age', unit: 'day', re: /attend\w*( depuis)?|(has been |is )?waiting( for)?|depuis/, label: { en: 'Waiting for', fr: 'Attend depuis' }, daily: true, say: { en: 'it is still to do {a} after it was planned', fr: 'il attend encore {a} après avoir été prévu' } }],
+    f: [{ k: 'failed', re: /(est |a |is |has )?(rate\w*|echou\w+|fail(s|ed)?\b)/, label: { en: 'failed', fr: 'raté' }, does: true, to: ['status', ['ko']], when: { en: 'A check fails', fr: 'Un contrôle est raté' } }],
+    n: ['status'],
+  },
+  quality_issue: {
+    app: 'quality', one: { en: 'an issue', fr: 'un défaut' }, re: /defauts?|problemes?|issues?|defects?/, open: ['status', ['open', 'doing']],
+    m: [{ k: 'age', unit: 'day', re: /(est |reste |is |has been |stays )?(ouverte?|open|unresolved)( depuis| for)?|depuis/, label: { en: 'Age of the open issue', fr: 'Âge du défaut ouvert' }, daily: true, say: { en: 'it is still open {a} after it was found', fr: 'il est encore ouvert {a} après avoir été trouvé' } }],
+    f: [], n: ['status', 'decision'],
+  },
+  care_job: {
+    app: 'maintenance', one: { en: 'a repair or a planned care', fr: 'une intervention' }, re: /interventions?|entretiens?|pannes?|reparations?|breakdowns?|repairs?|maintenance|(planned )?care/, due: 'date', open: ['status', ['todo', 'doing']],
+    m: [LATE_M, { ...amount(/couts?|coute\w*|costs?|prix|prices?/, 'Cost', 'Coût'), of: 'cost' }],
+    f: [LATE_F, { k: 'down', re: /(une |a )?(panne|breakdown) (est |is )?(signale\w*|reported)|(tombe|est) en panne|breaks? down/, label: { en: 'breakdown reported', fr: 'panne signalée' }, does: true, to: ['kind', ['down']], when: { en: 'A breakdown is reported', fr: 'Une panne est signalée' } }],
+    n: ['status'],
+  },
+  till_sale: {
+    app: 'pos', one: { en: 'a ticket', fr: 'un ticket' }, re: /tickets?|ventes?|sales?|receipts?|remboursements?|refunds?|remises?|discounts?/, contact: true,
+    m: [
+      { k: 'cut', unit: '%', re: /remises?|reductions?|discounts?/, label: { en: 'Discount', fr: 'Remise' }, from: (v) => num(v.cut), say: { en: 'the discount is {a}', fr: 'la remise est {de}' } },
+      // a refund is under zero: what counts is how much
+      { ...amount(/montants?|totaux|total|amounts?|tickets?|remboursements?|refunds?/), from: (v) => (typeof v.value === 'number' ? Math.abs(v.value) : undefined) },
+    ],
+    f: [{ k: 'refund', re: /(un |une |a )?(rembourse\w*|refund\w*)( (est |is )?(fait|made))?/, label: { en: 'refund', fr: 'remboursement' }, does: true, to: ['kind', ['refund']], when: { en: 'A refund is made', fr: 'Un remboursement est fait' } }],
+    n: ['pay'],
+  },
+  till_session: {
+    app: 'pos', one: { en: 'a day of the till', fr: 'une journée de caisse' }, re: /caisses?|journees? de caisse|tills?|drawers?/,
+    m: [{ k: 'off', unit: 'money', re: /montre\w*|shows?|ecarts?|gaps?|differences?|\boff\b/, label: { en: 'Gap', fr: 'Écart' }, from: (v) => (typeof v.gap === 'number' ? Math.abs(v.gap) : undefined), say: { en: 'the gap is {a}', fr: 'l’écart est {de}' } }],
+    f: [{ k: 'close', re: /(\b(est|se|is) )?(ferm\w+|clos(e|es|ed|ing)\b)/, label: { en: 'closed', fr: 'fermée' }, does: true, to: ['status', ['closed']], when: { en: 'The till is closed', fr: 'La caisse est fermée' } }],
+    n: ['status'],
+  },
 })
 export const isWork = (object) => Object.hasOwn(WORK, object)
 
@@ -309,7 +384,7 @@ export function workRow (object, v, get, all = () => []) {
   }
 }
 /** The gestures of a write: the choices it has just reached. `was` is null for a new record. */
-export const workGestures = (object, v, was) => WORK[object].f.filter(({ to }) => to !== undefined && to[1].includes(v[to[0]]) && (was === null || !to[1].includes(was[to[0]]))).map((y) => y.k)
+export const workGestures = (object, v, was) => WORK[object].f.filter(({ to, later }) => to !== undefined && !(later === true && was === null) && to[1].includes(v[to[0]]) && (was === null || !to[1].includes(was[to[0]]))).map((y) => y.k)
 /** The moments its measures of days count from, or to (`down`), in milliseconds. */
 export function workTimes (object, rec) {
   const S = WORK[object]
