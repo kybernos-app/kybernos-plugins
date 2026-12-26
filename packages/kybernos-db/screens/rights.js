@@ -84,7 +84,7 @@ async function cloud(method, path, body) { try { const r = await fetch('/kyberno
 let QSEEN = '';
 async function readRequests() {
   const r = await cloud('GET', '/approvals'); if (r.ok !== true) return false;
-  const row = (x, key, s) => mk(key, { title: say(x.title) || fe('Demande', 'Request'), who: [x.agent, x.person].map(say).filter(Boolean).join(fe(', pour ', ', for ')), status: st('request', 'status', s), by: say(x.by?.name) || recOf('member', x.by?.id)?.title || (x.by?.id && x.by.id === YOU?.id ? YOU.name : '') || (x.by ? fe('Un membre', 'A member') : ''), module: say(x.module), at: x.at ? agoL(x.at) : '', _c: x.at || T2, _m: x.at || T2, q: x });
+  const row = (x, key, s) => mk(key, { title: say(x.title) || fe('Demande', 'Request'), who: [x.agent, x.person].map(say).filter(Boolean).join(fe(', pour ', ', for ')), status: st('request', 'status', s), by: say(x.by?.name) || recOf('member', x.by?.id)?.title || (x.by?.id && x.by.id === YOU?.id ? YOU.name : '') || (x.by?.owner ? fe('Le propriétaire', 'The owner') : x.by ? fe('Un membre', 'A member') : ''), module: say(x.module), at: x.at ? agoL(x.at) : '', _c: x.at || T2, _m: x.at || T2, q: x });
   const l = [...r.items.map(x => row({ ...x, by: null }, x.key, x.leavesAt ? 'leaving' : 'waiting')), ...r.done.map((x, i) => row(x, x.key + '@' + x.at + '.' + i, { approved: 'approved', denied: 'denied', expired: 'expired' }[x.outcome] || 'failed'))];
   const s = JSON.stringify(l.map(x => [x.name, x.status])); dk('request').rows = l; dk('request')._ix = null; const news = s !== QSEEN; QSEEN = s; return news;
 }
