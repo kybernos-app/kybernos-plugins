@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isPlain, sameJson } from './core/index.mjs'
 import { MOVE, VARIANT, adjustStock } from './modules/stock.mjs'
+import { SALE, changeRow, removeRow, restoreRow } from './modules/orders.mjs'
 
 export const REPLY_TOOL = 'app_comment_reply'
 export const REPLIES = Object.freeze(['applied', 'question', 'declined'])
@@ -124,6 +125,8 @@ export function undoPass (db, pass, sign, layouts) {
   const moves = new Map()
   const rows = new Map()
   for (const op of ops) {
+    // what an order took comes back with the order
+    if (op.object === MOVE && op.set.kind === SALE) continue
     if (op.object === MOVE && op.kind === 'create') { moves.set(op.set.variant, (moves.get(op.set.variant) ?? 0) + op.set.quantity); continue }
     if (!rows.has(op.record)) rows.set(op.record, [])
     rows.get(op.record).push(op)
@@ -148,7 +151,7 @@ export function undoPass (db, pass, sign, layouts) {
       if (made.has(record)) {
         if (rec.deleted !== null) continue
         if (later.length > 0) { keep(object, record, 'changed'); continue }
-        const r = db.remove(object, record, 'person', s)
+        const r = removeRow(db, object, record, 'person', s)
         if (r.ok) back += 1; else keep(object, record, 'refused')
         continue
       }
@@ -160,7 +163,7 @@ export function undoPass (db, pass, sign, layouts) {
       let refused = false
       const goneBefore = turns.length > 0 && turns[0].kind === 'restore'
       const flip = turns.length > 0 && (rec.deleted !== null) !== goneBefore
-      if (flip && !goneBefore) { const r = db.restore(object, record, 'person', s); if (r.ok) done = true; else refused = true }
+      if (flip && !goneBefore) { const r = restoreRow(db, object, record, 'person', s); if (r.ok) done = true; else refused = true }
       const values = {}
       let changed = false
       if (!refused) {
@@ -169,8 +172,8 @@ export function undoPass (db, pass, sign, layouts) {
           if (sameJson(rec.values[k] ?? null, was[k])) continue
           if (sameJson(rec.values[k] ?? null, now[k])) values[k] = was[k]; else changed = true
         }
-        if (Object.keys(values).length > 0) { const r = db.update(object, record, values, 'person', s); if (r.ok) done = true; else refused = true }
-        if (flip && goneBefore) { const r = db.remove(object, record, 'person', s); if (r.ok) done = true; else refused = true }
+        if (Object.keys(values).length > 0) { const r = changeRow(db, object, record, values, 'person', s); if (r.ok) done = true; else refused = true }
+        if (flip && goneBefore) { const r = removeRow(db, object, record, 'person', s); if (r.ok) done = true; else refused = true }
       }
       if (done) back += 1
       if (refused || changed) keep(object, record, refused ? 'refused' : 'changed')

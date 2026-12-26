@@ -26,7 +26,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { COLORS, FIELD_TYPES, PROTECTION, can, checkFilter, checkSorts, prepareFilter, queryRecords } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
-import { createRow, updateRow } from '../modules/stock.mjs'
+import { changeRow, createRow, updateRow } from '../modules/orders.mjs'
 import { permitsPreview } from '../modules/record-checks.mjs'
 import { cardFor, protectedCard, shareCard } from './cards.mjs'
 import { IMPORT_ID, MAX_IMPORT_BYTES, coerceRows, parseImport, planColumns } from './import.mjs'
@@ -453,7 +453,7 @@ export function tools (service, ports = {}) {
         if (!plain(u)) { failed.push({ index, error: 'invalid', detail: 'an update is { id, values }' }); continue }
         const kept = plain(u.values) ? held.take({ op: 'update', object: t.obj.key, id: u.id, values: u.values }) : null
         if (kept !== null) { if (!kept.held) failed.push({ index, id: u.id, ...kept }); continue }
-        const r = await t.db.update(t.obj.key, u.id, u.values, BY, sign)
+        const r = await changeRow(t.db, t.obj.key, u.id, u.values, BY, sign)
         if (r.ok) updated.push(shape(t.obj, r.record, new Set()))
         else failed.push({ index, id: u.id, error: r.code, detail: r.message })
       }

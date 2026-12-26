@@ -19,7 +19,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isPlain, sameJson } from './core/index.mjs'
-import { DEFAULT_VARIANT, MOVE, PRODUCT, PROMO, VARIANT, adjustStock, countStock, createRow, removeRow, restoreRow, stockTables, updateRow } from './modules/stock.mjs'
+import { DEFAULT_VARIANT, MOVE, PRODUCT, PROMO, VARIANT, adjustStock, countStock, stockTables } from './modules/stock.mjs'
+import { LINE, ORDER, SALE, createRow, removeRow, restoreRow, updateRow } from './modules/orders.mjs'
 import { findObject } from './store/catalog.mjs'
 
 export const DEFAULT_RULES = Object.freeze({ price: 20, stock: 10, sale: true, remove: true })
@@ -57,7 +58,7 @@ function movedBy (db, variant, now) {
   const about = { object: MOVE, about: { ids: [], names: variant } }
   const first = db.journal({ ...about, limit: 1 })[0]?.id
   return db.journal({ ...about, newest: true, limit: 200 })
-    .filter((op) => op.id !== first && op.by === BY && op.sign?.approval === undefined && op.set.variant === variant && now - Date.parse(op.at) <= REACH_MS)
+    .filter((op) => op.id !== first && op.by === BY && op.sign?.approval === undefined && op.set.variant === variant && op.set.kind !== SALE && now - Date.parse(op.at) <= REACH_MS)
     .reduce((n, op) => n + op.set.quantity, 0)
 }
 
@@ -124,7 +125,7 @@ function rehearse (db, change, sign, by) {
   return r
 }
 /** The tables where one gesture writes in several: it is rehearsed whole to know what the rights say of it. */
-const COMPOSED = [PRODUCT, VARIANT, MOVE]
+const COMPOSED = [PRODUCT, VARIANT, MOVE, ORDER, LINE]
 /** What the rights of whoever asks (`db` is theirs, access/guard.mjs) say of a change: null when nothing limits them, a refusal, or `{ asks, objects }`. */
 function rightsOn (db, change, sign, by) {
   if (db.limited !== true) return null

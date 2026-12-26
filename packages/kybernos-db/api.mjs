@@ -28,7 +28,8 @@ import { planUndo, readHistory } from './history.mjs'
 import { rollbackModule, setModuleState } from './modules/engine.mjs'
 import { installShipped } from './modules/shipped.mjs'
 import { businessOf } from './agent/module-tools.mjs'
-import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, createRow, removeRow, restoreRow, readProducts } from './modules/stock.mjs'
+import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts } from './modules/stock.mjs'
+import { changeRow, createRow, removeRow, restoreRow } from './modules/orders.mjs'
 
 /** The most records one answer holds, and what it holds when the caller does not say (a dashboard reads a whole sales file: 50,000 is what an import may load). A caller may ask for fewer with `limit`. */
 export const RECORDS_MAX = 50000
@@ -317,7 +318,7 @@ export function makeApi ({ service, ports = {} }) {
       const make = () => {
         switch (a.op) {
           case 'create': return createRow(db, obj.key, values, by, sign)
-          case 'update': return db.update(obj.key, a.id, values, by, sign)
+          case 'update': return changeRow(db, obj.key, a.id, values, by, sign)
           case 'delete': return removeRow(db, obj.key, a.id, by, sign)
           default: return restoreRow(db, obj.key, a.id, by, sign)
         }

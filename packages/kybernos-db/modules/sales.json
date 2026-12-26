@@ -1,0 +1,511 @@
+{
+  "id": "sales",
+  "version": "1.0.0",
+  "name": {
+    "en": "Sales",
+    "fr": "Ventes"
+  },
+  "description": {
+    "en": "Orders with their lines. The total follows the lines, and the stock goes down when an order is shipped.",
+    "fr": "Les commandes et leurs lignes. Le total suit les lignes, et le stock baisse quand une commande part."
+  },
+  "requires": [
+    "core",
+    "products"
+  ],
+  "objects": [
+    {
+      "key": "orders",
+      "label": {
+        "en": "Orders",
+        "fr": "Commandes"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          }
+        },
+        {
+          "key": "stage",
+          "type": "choice",
+          "label": {
+            "en": "Stage",
+            "fr": "Étape"
+          },
+          "options": [
+            {
+              "key": "new",
+              "label": {
+                "en": "New",
+                "fr": "Nouvelle"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "paid",
+              "label": {
+                "en": "Paid",
+                "fr": "Payée"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "packed",
+              "label": {
+                "en": "Packed",
+                "fr": "Préparée"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "shipped",
+              "label": {
+                "en": "Shipped",
+                "fr": "Expédiée"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "delivered",
+              "label": {
+                "en": "Delivered",
+                "fr": "Livrée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "cancelled",
+              "label": {
+                "en": "Cancelled",
+                "fr": "Annulée"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "value",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Total",
+            "fr": "Total"
+          }
+        },
+        {
+          "key": "shipping",
+          "type": "money",
+          "label": {
+            "en": "Delivery",
+            "fr": "Livraison"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "to": "contact",
+          "label": {
+            "en": "Contact",
+            "fr": "Contact"
+          },
+          "inverse": {
+            "en": "Orders",
+            "fr": "Commandes"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "to": "product",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "inverse": {
+            "en": "Orders",
+            "fr": "Commandes"
+          }
+        },
+        {
+          "key": "summary",
+          "type": "text",
+          "label": {
+            "en": "Summary",
+            "fr": "Résumé"
+          }
+        },
+        {
+          "key": "source",
+          "type": "choice",
+          "label": {
+            "en": "Source",
+            "fr": "Origine"
+          },
+          "options": [
+            {
+              "key": "website",
+              "label": {
+                "en": "Website",
+                "fr": "Site web"
+              }
+            },
+            {
+              "key": "marketplace",
+              "label": {
+                "en": "Marketplace",
+                "fr": "Place de marché"
+              }
+            },
+            {
+              "key": "newsletter",
+              "label": {
+                "en": "Newsletter",
+                "fr": "Newsletter"
+              }
+            },
+            {
+              "key": "instagram",
+              "label": {
+                "en": "Instagram",
+                "fr": "Instagram"
+              }
+            },
+            {
+              "key": "wholesale-form",
+              "label": {
+                "en": "Wholesale form",
+                "fr": "Formulaire grossiste"
+              }
+            },
+            {
+              "key": "phone",
+              "label": {
+                "en": "Phone",
+                "fr": "Téléphone"
+              }
+            }
+          ]
+        },
+        {
+          "key": "priority",
+          "type": "choice",
+          "label": {
+            "en": "Priority",
+            "fr": "Priorité"
+          },
+          "options": [
+            {
+              "key": "low",
+              "label": {
+                "en": "Low",
+                "fr": "Basse"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "normal",
+              "label": {
+                "en": "Normal",
+                "fr": "Normale"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "high",
+              "label": {
+                "en": "High",
+                "fr": "Haute"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "due",
+          "type": "date",
+          "label": {
+            "en": "Due",
+            "fr": "Échéance"
+          }
+        },
+        {
+          "key": "tags",
+          "type": "multichoice",
+          "label": {
+            "en": "Tags",
+            "fr": "Étiquettes"
+          },
+          "options": [
+            {
+              "key": "vip",
+              "label": {
+                "en": "vip",
+                "fr": "vip"
+              }
+            },
+            {
+              "key": "first-order",
+              "label": {
+                "en": "first order",
+                "fr": "première commande"
+              }
+            },
+            {
+              "key": "repeat",
+              "label": {
+                "en": "repeat",
+                "fr": "client fidèle"
+              }
+            },
+            {
+              "key": "wholesale",
+              "label": {
+                "en": "wholesale",
+                "fr": "grossiste"
+              }
+            },
+            {
+              "key": "gift",
+              "label": {
+                "en": "gift",
+                "fr": "cadeau"
+              }
+            }
+          ]
+        },
+        {
+          "key": "ordered",
+          "type": "date",
+          "label": {
+            "en": "Ordered on",
+            "fr": "Commandée le"
+          }
+        },
+        {
+          "key": "shipped_on",
+          "type": "date",
+          "label": {
+            "en": "Shipped on",
+            "fr": "Expédiée le"
+          }
+        },
+        {
+          "key": "carrier",
+          "type": "text",
+          "label": {
+            "en": "Carrier",
+            "fr": "Transporteur"
+          }
+        },
+        {
+          "key": "tracking",
+          "type": "text",
+          "label": {
+            "en": "Tracking number",
+            "fr": "Numéro de suivi"
+          }
+        },
+        {
+          "key": "address",
+          "type": "longtext",
+          "label": {
+            "en": "Delivery address",
+            "fr": "Adresse de livraison"
+          }
+        },
+        {
+          "key": "note",
+          "type": "longtext",
+          "label": {
+            "en": "Internal note",
+            "fr": "Note interne"
+          }
+        }
+      ]
+    },
+    {
+      "key": "order_line",
+      "label": {
+        "en": "Order lines",
+        "fr": "Lignes de commande"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Item",
+            "fr": "Article"
+          },
+          "required": true
+        },
+        {
+          "key": "order",
+          "type": "relation",
+          "label": {
+            "en": "Order",
+            "fr": "Commande"
+          },
+          "to": "orders",
+          "inverse": {
+            "en": "Lines",
+            "fr": "Lignes"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Sold in",
+            "fr": "Vendu dans"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Sold in",
+            "fr": "Vendue dans"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "label": {
+            "en": "Unit price",
+            "fr": "Prix unitaire"
+          },
+          "currency": "EUR"
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "stock_move",
+      "fields": [
+        {
+          "key": "order",
+          "type": "relation",
+          "label": {
+            "en": "Order",
+            "fr": "Commande"
+          },
+          "to": "orders",
+          "inverse": {
+            "en": "Stock movements",
+            "fr": "Mouvements de stock"
+          }
+        }
+      ],
+      "options": {
+        "kind": [
+          {
+            "key": "sale",
+            "label": {
+              "en": "Sale",
+              "fr": "Vente"
+            },
+            "color": "green"
+          }
+        ]
+      }
+    }
+  ],
+  "views": [
+    {
+      "object": "orders",
+      "id": "orders-1-pipeline",
+      "name": {
+        "en": "Pipeline",
+        "fr": "Pipeline"
+      },
+      "kind": "board",
+      "by": "stage",
+      "fav": true
+    },
+    {
+      "object": "orders",
+      "id": "orders-2-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "orders",
+      "id": "orders-3-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "due"
+    },
+    {
+      "object": "order_line",
+      "id": "order-lines",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ],
+  "profiles": [
+    {
+      "id": "member",
+      "label": {
+        "en": "Team member",
+        "fr": "Membre de l’équipe"
+      },
+      "grants": [
+        {
+          "object": "orders",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        {
+          "object": "order_line",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        }
+      ]
+    }
+  ]
+}
