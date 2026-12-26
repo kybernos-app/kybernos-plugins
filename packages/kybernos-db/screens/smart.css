@@ -430,7 +430,7 @@ img.pho{object-fit:cover}
 .gc.cur .rt{box-shadow:inset 0 0 0 2px var(--bar)}
 .rt header{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2)}
 .rt header>span:not(.bd){flex:1;min-width:0}
-.rt>a{font-size:16.5px;line-height:1.42;color:var(--ink);font-weight:520;overflow-wrap:anywhere}
+.rt>a{font-size:16px;line-height:1.42;color:var(--ink);font-weight:520;overflow-wrap:anywhere}
 .rt footer{display:flex;gap:10px;justify-content:space-between;align-items:baseline;font-size:13.5px;color:var(--ink3)}
 .rt footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt footer :is(small,em){flex:none;font-style:normal;font-size:13px}

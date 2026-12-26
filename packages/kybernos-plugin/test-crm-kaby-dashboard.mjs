@@ -38,7 +38,7 @@ test('Kybernos draws it for the built-in CRM only, from a plain preset id, with 
   assert.match(h, /Math\.max\(0, Math\.min\(20000, Math\.round\(Number\(v\) \|\| 0\)\)\)/)
   assert.match(h, /reply\(false, null, 'unavailable'\)/, 'no Dashboards plugin: the CRM is told, and shows its tiles')
   assert.match(client, /h\(dashSlot\.View, \{ preset: dashSlot\.preset \}\)/)
-  assert.match(client, /React\.useEffect\(\(\) => \{ setDashSlot\(null\) \}, \[safeUrl, reloadKey\]\)/, 'another app or a reload never keeps it')
+  assert.match(client, /React\.useEffect\(\(\) => \{ setDashSlot\(null\) \}, \[safeUrl, reloadKey, frameDoc\]\)/, 'another app or a reload never keeps it')
   assert.match(css, /\.kb-pin-framewrap\{position:relative;/)
   assert.match(css, /\.kb-pin-dash\{position:absolute;/)
 })

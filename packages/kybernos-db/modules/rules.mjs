@@ -23,6 +23,9 @@ import { upgradeModule } from './module-upgrade.mjs'
 import { HOST_WRITERS, RULE, RUN, TICKET, companyRow, contactRow, dealRow, productRow, ruled, stopped, stopping, ticketRow, waitsOf } from './rule-check.mjs'
 import { validateModule } from './spec.mjs'
 
+/** One text said in the language asked for. */
+const inLang = (fr, en, lang) => (lang === 'fr' ? fr : en)
+
 export const RULES_MODULE = 'rules'
 export const RULES_BY = 'rules'
 /** The four settings of « To approve » that were there before the rules (held.mjs), as sentences. */
@@ -239,7 +242,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       const all = recordsOf(db, spec.on)
       const me = spec.conds.find((c) => c.k !== undefined)
       const hits = spec.conds.length === 0 ? [] : all.filter((r) => holdsNow(spec, r.row))
-      return { past: false, of: all.length, n: hits.length, records: hits.slice(0, 5).map((r) => ({ id: r.id, on: spec.on, title: r.title, text: me === undefined ? '' : SUBJECTS[spec.on].m.find((m) => m.k === me.k).label[lang] + (lang === 'fr' ? ' : ' : ': ') + amountOf(spec.on, { k: me.k, v: Math.round(r.row[me.k] * 100) / 100 }, lang, currency) })) }
+      return { past: false, of: all.length, n: hits.length, records: hits.slice(0, 5).map((r) => ({ id: r.id, on: spec.on, title: r.title, text: me === undefined ? '' : SUBJECTS[spec.on].m.find((m) => m.k === me.k).label[lang] + inLang(' : ', ': ', lang) + amountOf(spec.on, { k: me.k, v: Math.round(r.row[me.k] * 100) / 100 }, lang, currency) })) }
     }
     const since = now() - 30 * DAY
     const hits = []
@@ -258,10 +261,10 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   const saidOf = (v, lang, currency) => {
     const cash = (n) => amountOf('product', { k: 'price', v: n }, lang, currency)
     if (v.moved.refunded > 0) return amountOf(TICKET, { k: 'refunded', v: v.moved.refunded }, lang, currency)
-    if (v.did.includes('nosource')) return lang === 'fr' ? 'Réponse sans source' : 'Answer without a source'
+    if (v.did.includes('nosource')) return inLang('Réponse sans source', 'Answer without a source', lang)
     if (v.moved.drop > 0) return lang === 'fr' ? cash(v.was.price) + ' à ' + cash(v.row.price) : cash(v.was.price) + ' to ' + cash(v.row.price)
     if (v.moved.gap > 0) return amountOf('product', { k: 'gap', v: v.moved.gap }, lang, currency)
-    return v.did.includes('sell') ? (lang === 'fr' ? 'Mis en vente' : 'Put on sale') : lang === 'fr' ? 'Retiré' : 'Taken off'
+    return v.did.includes('sell') ? inLang('Mis en vente', 'Put on sale', lang) : inLang('Retiré', 'Taken off', lang)
   }
   /** One line of the journal as the rules see it: the row of then for the fields it wrote, of today for the others. */
   const viewsAt = (db, op) => {
@@ -317,11 +320,11 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       case 'drop': if (c === undefined) return null; spec.conds.splice(change.i, 1); break
       case 'ev': spec.ev = v === 'create' ? 'create' : 'save'; break
       case 'who': spec.who = v === 'agents' ? 'agents' : 'all'; break
-      case 'act': spec.act = clip(v, 200) || (lang === 'fr' ? 'me prévenir' : 'tell me'); { const said = readRule((lang === 'fr' ? 'Si cela arrive, ' : 'If it happens, ') + spec.act, { app: SUBJECTS[spec.on].app }); spec.kind = said.spec.kind || 'task'; read.search = said.search } break
+      case 'act': spec.act = clip(v, 200) || inLang('me prévenir', 'tell me', lang); { const said = readRule(inLang('Si cela arrive, ', 'If it happens, ', lang) + spec.act, { app: SUBJECTS[spec.on].app }); spec.kind = said.spec.kind || 'task'; read.search = said.search } break
       case 'eff':
         if (!['block', 'ask', 'act', 'guide'].includes(v)) return null
         spec.eff = v; read.search = false
-        if (v === 'act') { spec.act ||= lang === 'fr' ? 'me prévenir' : 'tell me'; spec.kind ||= 'task' } else { spec.act = ''; spec.kind = '' }
+        if (v === 'act') { spec.act ||= inLang('me prévenir', 'tell me', lang); spec.kind ||= 'task' } else { spec.act = ''; spec.kind = '' }
         spec.who = v === 'ask' || v === 'guide' ? 'agents' : 'all'
         break
       // two cases are two rules: leaving one out is never one press away
@@ -364,7 +367,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const readOne = (r) => { const s = parseSpec(r.values.spec); return { phrase: r.values.phrase ?? '', spec: s ?? emptySpec(r.values), unread: [], ...draftOf(r) } }
     /** A draft as it is kept: its spec when it is whole, else what was read of it. */
     const kept = (read) => { const s = checkSpec(read.spec); return s !== null && missingOf(read).length === 0 ? JSON.stringify(s) : JSON.stringify({ spec: read.spec, unread: read.unread, search: read.search === true }) }
-    const draftRow = (read, title) => ({ title: clip(title ?? nameRule(read.spec, read.phrase, lang, currencyOf(db)), 80) || (lang === 'fr' ? 'Règle' : 'Rule'), status: 'draft', effect: read.spec.eff || null, subject: read.spec.on, who: read.spec.who, phrase: read.phrase, spec: kept(read) })
+    const draftRow = (read, title) => ({ title: clip(title ?? nameRule(read.spec, read.phrase, lang, currencyOf(db)), 80) || inLang('Règle', 'Rule', lang), status: 'draft', effect: read.spec.eff || null, subject: read.spec.on, who: read.spec.who, phrase: read.phrase, spec: kept(read) })
     const ready = (read) => missingOf(read).length === 0 && !uselessAsk(read.spec)
     const startNow = () => new Date(now()).toISOString()
     const ops = {

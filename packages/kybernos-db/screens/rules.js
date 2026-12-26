@@ -19,8 +19,8 @@ const REX = {
 const RKNOW = {
   refund: rkt('Kaby attend ton accord avant d’inscrire le remboursement sur le ticket. Kybernos ne verse rien : tu rembourses avec ton outil de paiement.', 'Kaby waits for your approval before writing the refund on the ticket. Kybernos pays nothing: you refund with your own payment tool.'),
   nosource: rkt('Vaut pour la réponse écrite sur le ticket. Kybernos vérifie qu’une source est donnée, pas qu’elle est juste.', 'Holds for the answer written on the ticket. Kybernos checks that a source is given, not that it is right.'),
-  angry: rkt('Kybernos ne devine pas le ton : la règle joue quand toi ou Kaby cochez « Client en colère » sur le ticket.', 'Kybernos does not guess the tone: the rule plays when you or Kaby tick “Angry customer” on the ticket.'),
-  security: rkt('La règle joue quand toi ou Kaby cochez « Signalement de sécurité » sur le ticket.', 'The rule plays when you or Kaby tick “Security report” on the ticket.'),
+  angry: rkt('Kybernos ne devine pas le ton : la règle joue quand « Client en colère » est coché sur le ticket, par toi ou par Kaby.', 'Kybernos does not guess the tone: the rule plays when you or Kaby tick “Angry customer” on the ticket.'),
+  security: rkt('La règle joue quand « Signalement de sécurité » est coché sur le ticket, par toi ou par Kaby.', 'The rule plays when you or Kaby tick “Security report” on the ticket.'),
 }; RKNOW.refunded = RKNOW.refund;
 /* RP: the rules of this app as the host gave them; `id` the open one, `f` the state shown. RK: the exchange that writes a new one */
 /* `rule` in the address: the one the CRM asks to open */
@@ -63,7 +63,7 @@ const rPic = (on, id) => { const r = BYKEY[on] && rowOf(BYKEY[on], id); return r
 const rLine = (on, id, title, sub, end = '') => { const to = id && rOpens(on), t = to ? 'button' : 'div'; return `<${t}${to ? ` data-a="${h(to + id)}"` : ''}>${rPic(on, id)}<span>${h(title)}<small>${h(sub)}</small></span>${end}</${t}>`; };
 function tryHtml(t, small) {
   const l = t.records.slice(0, small ? 3 : 5), n = t.n;
-  return `<section class="try1"><h4>${t.past ? rkt(`Depuis 30 jours : <b>${n} cas</b> sur ${t.of}`, `Over 30 days: <b>${plu(n, 'case')}</b> out of ${t.of}`) : rkt(`Aujourd’hui : <b>${plu(n, 'fiche concernée', 'fiches concernées')}</b> sur ${t.of}`, `Today: <b>${plu(n, 'record')}</b> out of ${t.of}`)}</h4>${n ? `<div class="rl">${l.map(x => rLine(x.on, small ? '' : x.id, x.title, [x.text, x.at && agoL(+new Date(x.at))].filter(Boolean).join(', '))).join('')}</div>${n > l.length ? `<p class="mut1">${rkt('et ', 'and ')}${plu(n - l.length, rkt('autre', 'more'), rkt('autres', 'more'))}</p>` : ''}` : `<p class="mut1">${t.past ? rkt('Elle n’aurait rien changé.', 'It would have changed nothing.') : rkt('Rien ne correspond pour l’instant.', 'Nothing matches for now.')}</p>`}</section>`;
+  return `<section class="try1"><h4>${t.past ? rkt(`Depuis 30 jours : <b>${n} cas</b> sur ${t.of}`, `Over 30 days: <b>${plu(n, 'case')}</b> out of ${t.of}`) : rkt(`Aujourd’hui : <b>${plu(n, rkt('fiche concernée', 'record'), rkt('fiches concernées', 'records'))}</b> sur ${t.of}`, `Today: <b>${plu(n, 'record')}</b> out of ${t.of}`)}</h4>${n ? `<div class="rl">${l.map(x => rLine(x.on, small ? '' : x.id, x.title, [x.text, x.at && agoL(+new Date(x.at))].filter(Boolean).join(', '))).join('')}</div>${n > l.length ? `<p class="mut1">${rkt('et ', 'and ')}${plu(n - l.length, rkt('autre', 'more'), rkt('autres', 'more'))}</p>` : ''}` : `<p class="mut1">${t.past ? rkt('Elle n’aurait rien changé.', 'It would have changed nothing.') : rkt('Rien ne correspond pour l’instant.', 'Nothing matches for now.')}</p>`}</section>`;
 }
 
 /* ---------- the page ---------- */

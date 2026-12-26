@@ -1,5 +1,6 @@
 /* kybernos-db screens: the HelpDesk. An interaction is a row of the CRM's timeline that is a call, an e-mail or a chat: one list with a filter by channel, one record that shows what was said.
    What is said comes from strangers: every word goes through h(), and a recording is only ever read from this server. */
+const hdkt = (fr, en) => kt(fr, en);
 const HD = {
   icon: { call: 'phone', email: 'mail', chat: 'message-circle' },
   kind: r => { const f = fld(BYKEY.activity, 'type'); return f?.keys[r.type] || ''; },
@@ -67,7 +68,7 @@ function saidHtml(r, l, bubbles, seek) {
 }
 PARTS.top.activity = (d, r) => {
   if (r.name === '*') return ''; const k = HD.kind(r), c = recd('contact', r.contact), t = r.ticket && recd('support_ticket', r.ticket), f = fld(d, 'outcome'), txt1 = `<b>${h(HD.who(r))}</b><small>${[r.type, HD.date(HD.at(r), 1)].filter(Boolean).map(h).join(', ')}</small>`, pic1 = `<i class="fc1 lg chn">${ic(HD.icon[k] || 'message-circle', 20)}</i>`;
-  return `<div class="fhero"><div class="ohd">${c ? `<button class="who1" data-a="${h(opens('contact', c))}">${pic1}<span>${txt1}</span></button>` : `<div class="who1">${pic1}<span>${txt1}</span></div>`}<div class="fgs">${k === 'call' && r.duration ? fig(kt('Durée', 'Length'), h(HD.dur(r.duration))) : ''}${r.outcome ? fig(f?.l || '', badge({ colors: f?.hues || {} }, r.outcome)) : ''}${r.agent_name ? fig(kt('Qui a répondu', 'Who answered'), h(r.agent_name)) : ''}${t ? fig('Ticket', `<button class="lk2" data-a="${h(opens('support_ticket', t))}">${h(HD.ticket(r))}</button>`) : ''}</div><span class="sp"></span>${CHATS && t ? btnS('tchat:' + r.ticket, T('Open the ticket’s chat'), 'dark', 'kaby-comment') : ''}</div></div>`;
+  return `<div class="fhero"><div class="ohd">${c ? `<button class="who1" data-a="${h(opens('contact', c))}">${pic1}<span>${txt1}</span></button>` : `<div class="who1">${pic1}<span>${txt1}</span></div>`}<div class="fgs">${k === 'call' && r.duration ? fig(hdkt('Durée', 'Length'), h(HD.dur(r.duration))) : ''}${r.outcome ? fig(f?.l || '', badge({ colors: f?.hues || {} }, r.outcome)) : ''}${r.agent_name ? fig(hdkt('Qui a répondu', 'Who answered'), h(r.agent_name)) : ''}${t ? fig('Ticket', `<button class="lk2" data-a="${h(opens('support_ticket', t))}">${h(HD.ticket(r))}</button>`) : ''}</div><span class="sp"></span>${CHATS && t ? btnS('tchat:' + r.ticket, T('Open the ticket’s chat'), 'dark', 'kaby-comment') : ''}</div></div>`;
 };
 /* what was said comes before the fields */
 PARTS.tail.activity = (d, r) => {

@@ -197,8 +197,9 @@ export function effectOf (action, whole) {
 /** One thing said twice: [what is before « or », what is after]. « created or changed », « takes off or deletes », « greater than or equal to », « Kaby or an agent ». */
 const CHANGES = 'cree|modifi|change|ajout|creat|edit|updat|add|mis a jour'
 const LEAVES = 'retir|supprim|archiv|enlev|remov|delet|tak\\w+ (?:off|away)'
+const SMALL = ['un', 'une', 'le', 'la', 'les', 'des', 'l', 'a', 'an', 'the', 'est', 'is'].join('|')
 const SAME = [[CHANGES, CHANGES], [LEAVES, LEAVES], ['superieur|inferieur|egal|attein|equal|greater|less|reach|than', 'egal|superieur|inferieur|depass|equal|greater|less|exceed'], ['kaby|agents?', 'kaby|agents?']]
-  .map(([a, b]) => [new RegExp('\\b(?:' + a + ')\\w*(?: \\w+){0,3} $'), new RegExp('^ (?:(?:un|une|le|la|les|des|l|a|an|the|est|is) )*(?:' + b + ')')])
+  .map(([a, b]) => [new RegExp('\\b(?:' + a + ')\\w*(?: \\w+){0,3} $'), new RegExp('^ (?:(?:' + SMALL + ') )*(?:' + b + ')')])
 /** « 15 % or more »: part of the number, unless another number follows (« or more than 3 contacts »). */
 const BOUND = /^ (?:plus|moins|davantage|more|less|fewer|higher|lower|above|below|over|under|au[ -]dessus|en[ -]dessous|au[ -]dela)\b(?! (?:(?:de|d|des|que|than|the|a) )*[€$]?\d)/
 /** Does an « or » join two cases? */
@@ -349,7 +350,7 @@ export function missingOf ({ spec, unread = [], search = false }) {
 // written by hand: the core depends on no locale of the machine
 const numeral = (v, lang, cents = false) => {
   const [whole, rest = ''] = (cents && !Number.isInteger(v) ? v.toFixed(2) : String(Math.round(v * 100) / 100)).split('.')
-  return whole.replace(/\B(?=(\d{3})+$)/g, lang === 'fr' ? '\u202f' : ',') + (rest === '' ? '' : (lang === 'fr' ? ',' : '.') + rest)
+  return whole.replace(/\B(?=(\d{3})+$)/g, lang === 'fr' ? '\u202f' : ',') + (rest === '' ? '' : inLang(',', '.', lang) + rest)
 }
 const SIGNS = { EUR: '€', USD: '$', GBP: '£' }
 const UNIT_WORDS = { unit: { en: ['unit', 'units'], fr: ['pièce', 'pièces'] }, day: { en: ['day', 'days'], fr: ['jour', 'jours'] }, contact: { en: ['contact', 'contacts'], fr: ['contact', 'contacts'] } }
@@ -357,28 +358,30 @@ const UNIT_WORDS = { unit: { en: ['unit', 'units'], fr: ['pièce', 'pièces'] },
 export function amountOf (on, c, lang, currency = 'EUR') {
   const { unit } = measureOf(on, c.k)
   if (unit === 'money') return lang === 'fr' ? numeral(c.v, lang, true) + '\u00a0' + (SIGNS[currency] ?? currency) : (SIGNS[currency] ?? currency + '\u00a0') + numeral(c.v, lang, true)
-  if (unit === '%') return numeral(c.v, lang) + (lang === 'fr' ? ' %' : '%')
+  if (unit === '%') return numeral(c.v, lang) + inLang(' %', '%', lang)
   return numeral(c.v, lang) + ' ' + UNIT_WORDS[unit][lang === 'fr' ? 'fr' : 'en'][(lang === 'fr' ? c.v < 2 : c.v === 1) ? 0 : 1]
 }
+/** One text said in the language asked for. */
+const inLang = (fr, en, lang) => (lang === 'fr' ? fr : en)
 const OP_WORDS = { fr: { '>': 'plus de', '>=': 'au moins', '<': 'moins de' }, en: { '>': 'more than', '>=': 'at least', '<': 'less than' } }
 const de = (s) => (/^au /.test(s) ? 'd’' : 'de ') + s
 function sayCond (on, c, lang, currency) {
   const fr = lang === 'fr'
   if (c.k !== undefined) {
     const a = OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(on, c, lang, currency)
-    if (c.k === 'drop') return fr ? 'le prix baisse ' + de(a) : 'the price drops by ' + a
-    if (c.k === 'gap') return fr ? 'le stock change ' + de(a) : 'the stock changes by ' + a
-    if (c.k === 'silent') return fr ? 'rien n’a bougé depuis ' + a : 'nothing has moved for ' + a
-    if (c.k === 'wait') return fr ? 'le client attend une réponse depuis ' + a : 'the customer has been waiting for an answer for ' + a
-    if (c.k === 'quiet') return fr ? 'le client n’a pas répondu depuis ' + a : 'the customer has not answered for ' + a
-    if (c.k === 'people') return fr ? 'elle a ' + a : 'it has ' + (c.op === '<' ? a.replace('less', 'fewer') : a)
+    if (c.k === 'drop') return inLang('le prix baisse ' + de(a), 'the price drops by ' + a, lang)
+    if (c.k === 'gap') return inLang('le stock change ' + de(a), 'the stock changes by ' + a, lang)
+    if (c.k === 'silent') return inLang('rien n’a bougé depuis ' + a, 'nothing has moved for ' + a, lang)
+    if (c.k === 'wait') return inLang('le client attend une réponse depuis ' + a, 'the customer has been waiting for an answer for ' + a, lang)
+    if (c.k === 'quiet') return inLang('le client n’a pas répondu depuis ' + a, 'the customer has not answered for ' + a, lang)
+    if (c.k === 'people') return inLang('elle a ' + a, 'it has ' + (c.op === '<' ? a.replace('less', 'fewer') : a), lang)
     const { label } = measureOf(on, c.k)
-    if (c.k === 'odds') return fr ? 'les chances sont ' + de(a) : 'the odds are ' + a
+    if (c.k === 'odds') return inLang('les chances sont ' + de(a), 'the odds are ' + a, lang)
     const the = { margin: 'la ', stock: 'le ', cost: 'le ', price: 'le ', amount: 'le ', revenue: 'le ', budget: 'la ', refunded: 'le ' }[c.k]
     return fr ? the + label.fr.toLowerCase() + ' est ' + de(a) : 'the ' + label.en.toLowerCase() + ' is ' + a
   }
-  if (c.f !== undefined) return { nophoto: fr ? 'il n’a pas de photo' : 'it has no photo', pro: fr ? 'il a un e-mail professionnel' : 'they have a work e-mail', nomail: fr ? 'il n’a pas d’e-mail' : 'they have no e-mail', nophone: fr ? 'il n’a pas de téléphone' : 'they have no phone number', sell: fr ? 'il est mis en vente' : 'it is put on sale', gone: fr ? 'il est retiré ou supprimé' : 'it is taken off or deleted',
-    refund: fr ? 'un remboursement est inscrit' : 'a refund is entered', nosource: fr ? 'la réponse est écrite sans source' : 'the answer is written without a source', security: fr ? 'c’est un signalement de sécurité' : 'it is a security report', angry: fr ? 'le client est en colère' : 'the customer is angry' }[c.f]
+  if (c.f !== undefined) return { nophoto: inLang('il n’a pas de photo', 'it has no photo', lang), pro: inLang('il a un e-mail professionnel', 'they have a work e-mail', lang), nomail: inLang('il n’a pas d’e-mail', 'they have no e-mail', lang), nophone: inLang('il n’a pas de téléphone', 'they have no phone number', lang), sell: inLang('il est mis en vente', 'it is put on sale', lang), gone: inLang('il est retiré ou supprimé', 'it is taken off or deleted', lang),
+    refund: inLang('un remboursement est inscrit', 'a refund is entered', lang), nosource: inLang('la réponse est écrite sans source', 'the answer is written without a source', lang), security: inLang('c’est un signalement de sécurité', 'it is a security report', lang), angry: inLang('le client est en colère', 'the customer is angry', lang) }[c.f]
   const name = FIELD_NAMES[c.n][fr ? 'fr' : 'en']
   return fr ? (/^[aeiouyéèê]/.test(name) || ['sector', 'status', 'request_type', 'channel', 'acting'].includes(c.n) ? 'son ' : 'sa ') + name + ' est « ' + (c.l ?? c.v) + ' »' : 'its ' + name + ' is “' + (c.l ?? c.v) + '”'
 }
@@ -386,33 +389,33 @@ function sayCond (on, c, lang, currency) {
 export function whenOf (spec, lang) {
   const fr = lang === 'fr'
   const does = passing(spec)[0]
-  if (does?.f === 'sell') return fr ? 'Un produit est mis en vente' : 'A product is put on sale'
-  if (does?.f === 'gone') return fr ? 'Un produit est retiré ou supprimé' : 'A product is taken off or deleted'
-  if (does?.k === 'drop') return fr ? 'Le prix d’un produit change' : 'The price of a product changes'
-  if (does?.k === 'gap') return fr ? 'Le stock d’un produit est corrigé' : 'The stock of a product is corrected'
-  if (does?.f === 'refund') return fr ? 'Un remboursement est inscrit' : 'A refund is entered'
-  if (does?.k === 'refunded') return fr ? 'Le remboursement d’un ticket change' : 'The refund of a ticket changes'
-  if (does?.f === 'nosource') return fr ? 'Une réponse au client est écrite sans source' : 'An answer to the customer is written without a source'
-  if (isDaily(spec)) return fr ? 'Chaque jour' : 'Every day'
+  if (does?.f === 'sell') return inLang('Un produit est mis en vente', 'A product is put on sale', lang)
+  if (does?.f === 'gone') return inLang('Un produit est retiré ou supprimé', 'A product is taken off or deleted', lang)
+  if (does?.k === 'drop') return inLang('Le prix d’un produit change', 'The price of a product changes', lang)
+  if (does?.k === 'gap') return inLang('Le stock d’un produit est corrigé', 'The stock of a product is corrected', lang)
+  if (does?.f === 'refund') return inLang('Un remboursement est inscrit', 'A refund is entered', lang)
+  if (does?.k === 'refunded') return inLang('Le remboursement d’un ticket change', 'The refund of a ticket changes', lang)
+  if (does?.f === 'nosource') return inLang('Une réponse au client est écrite sans source', 'An answer to the customer is written without a source', lang)
+  if (isDaily(spec)) return inLang('Chaque jour', 'Every day', lang)
   const one = upper(SUBJECTS[spec.on].one[fr ? 'fr' : 'en'])
   const e = SUBJECTS[spec.on].one.fr.startsWith('une') ? 'e' : ''
-  return spec.ev === 'create' ? (fr ? one + ' est créé' + e : one + ' is created') : fr ? one + ' est créé' + e + ' ou modifié' + e : one + ' is created or changed'
+  return spec.ev === 'create' ? inLang(one + ' est créé' + e, one + ' is created', lang) : inLang(one + ' est créé' + e + ' ou modifié' + e, one + ' is created or changed', lang)
 }
 /** The rule in words, from what will really be done: shown whenever a line of it was changed by hand. */
 export function sayRule (spec, lang = 'en', currency = 'EUR') {
   const fr = lang === 'fr'
   const does = spec.conds.filter((c) => PASSING(spec.on, c))
   const rest = spec.conds.filter((c) => !does.includes(c))
-  const then = spec.eff === 'block' ? (fr ? 'empêcher l’enregistrement' : 'block the change') : spec.eff === 'ask' ? (fr ? 'demander mon accord' : 'ask for my approval') : spec.act || (fr ? 'me prévenir' : 'tell me')
-  const say = (l) => l.map((c) => sayCond(spec.on, c, lang, currency)).join(fr ? ' et ' : ' and ')
+  const then = spec.eff === 'block' ? inLang('empêcher l’enregistrement', 'block the change', lang) : spec.eff === 'ask' ? inLang('demander mon accord', 'ask for my approval', lang) : spec.act || inLang('me prévenir', 'tell me', lang)
+  const say = (l) => l.map((c) => sayCond(spec.on, c, lang, currency)).join(inLang(' et ', ' and ', lang))
   const one = SUBJECTS[spec.on].one[fr ? 'fr' : 'en']
-  const agents = spec.who === 'agents' && (spec.eff === 'block' || spec.eff === 'act') ? (fr ? ' (Kaby et les agents)' : ' (Kaby and the agents)') : ''
+  const agents = spec.who === 'agents' && (spec.eff === 'block' || spec.eff === 'act') ? inLang(' (Kaby et les agents)', ' (Kaby and the agents)', lang) : ''
   let head
   if (does.length > 0 || spec.ev === 'create') {
     const first = does.length > 0 && does[0].k !== undefined ? '' : whenOf(spec, lang).replace(/^./, (c) => c.toLowerCase())
     const more = does.length > 0 && does[0].k !== undefined ? [...does, ...rest] : rest
-    head = (fr ? 'Quand ' : 'When ') + (first === '' ? say(more) : first + (more.length > 0 ? (fr ? ' et que ' : ' and ') + say(more) : ''))
-  } else head = (fr ? 'Pour ' : 'For ') + one + (rest.length > 0 ? (fr ? ', si ' : ', if ') + say(rest) : '')
+    head = inLang('Quand ', 'When ', lang) + (first === '' ? say(more) : first + (more.length > 0 ? inLang(' et que ', ' and ', lang) + say(more) : ''))
+  } else head = inLang('Pour ', 'For ', lang) + one + (rest.length > 0 ? inLang(', si ', ', if ', lang) + say(rest) : '')
   return (head + ', ' + then + agents + '.').replace(/que (il|elle)\b/g, 'qu’$1').replace(/si il\b/g, 's’il')
 }
 /** A short name for a rule. */
@@ -421,9 +424,9 @@ export function nameRule (spec, phrase, lang = 'en', currency = 'EUR') {
   const c = spec.conds.find((y) => y.f !== undefined && !PASSING(spec.on, y)) ?? spec.conds[0]
   if (c === undefined || spec.eff === 'guide') return String(phrase).replace(/[.]$/, '').split(' ').slice(0, 6).join(' ')
   if (c.k === 'people') return upper(sayCond(spec.on, c, lang, currency).replace(/^(elle a|it has) /, ''))
-  if (c.k !== undefined) return measureOf(spec.on, c.k).label[fr ? 'fr' : 'en'] + (fr ? ' : ' : ': ') + OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(spec.on, c, lang, currency)
+  if (c.k !== undefined) return measureOf(spec.on, c.k).label[fr ? 'fr' : 'en'] + inLang(' : ', ': ', lang) + OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(spec.on, c, lang, currency)
   if (c.f !== undefined) return stateOf(spec.on, c.f).does ? whenOf(spec, lang) : upper(stateOf(spec.on, c.f).label[fr ? 'fr' : 'en'])
-  return upper(SUBJECTS[spec.on].one[fr ? 'fr' : 'en'].replace(/^(une?|a) /, '')) + (fr ? ' : ' : ': ') + (c.l ?? c.v)
+  return upper(SUBJECTS[spec.on].one[fr ? 'fr' : 'en'].replace(/^(une?|a) /, '')) + inLang(' : ', ': ', lang) + (c.l ?? c.v)
 }
 /** Two rules that look at the same things with the same effect. */
 export const nearly = (a, b) => a.eff !== 'guide' && a.eff === b.eff && a.on === b.on && a.conds.length > 0 && a.conds.map((c) => c.k ?? c.f ?? c.n + c.v).sort().join() === b.conds.map((c) => c.k ?? c.f ?? c.n + c.v).sort().join()
