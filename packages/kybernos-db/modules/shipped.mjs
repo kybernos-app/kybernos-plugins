@@ -8,7 +8,10 @@ import { pathsOf } from './host.mjs'
 import { validateModule } from './spec.mjs'
 
 export const KNOWLEDGE = 'knowledge'
-export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, CREATIVE])
+export const HELPDESK = 'helpdesk'
+export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, HELPDESK, CREATIVE])
+/** Shipped modules nobody asks for by name: they go in with one that needs them, never back on when the person turned them off. */
+const NEEDED = Object.freeze(['crm', 'crm-activities'])
 /** A manifest as shipped, raw. */
 export const shippedManifest = almManifest
 const no = (code, message, extra) => ({ ok: false, code, message, ...(extra || {}) })
@@ -22,14 +25,21 @@ export function installShipped (service, { id, lang = 'en', by = 'person', snaps
   const base = ensureBusiness({ service, file: paths.business, lang, by, snapshotsRoot: paths.snapshots('') })
   if (!base.ok) return no(base.code, base.message)
   const installed = []
+  let copy = null // one copy of the base for the whole request, the state before it
   const put = (want) => {
     if (activeIn(base.db, want)) return null
     const known = base.db.modules().some((m) => m.id === want)
+    // what it needs first: it is checked against the tables they add
+    for (const need of known ? [] : shippedManifest(want).requires) {
+      if (!OFFERED.includes(need) && (!NEEDED.includes(need) || base.db.modules().some((m) => m.id === need))) continue
+      const r = put(need)
+      if (r !== null) return r
+    }
     const v = validateModule(shippedManifest(want), known ? [] : base.db.objects({ all: true }), { lang: languageOfDb(base.db) })
     if (!known && !v.ok) return no('invalid', String(v.errors[0] || 'the module does not fit this base'), { errors: v.errors })
-    for (const need of known ? [] : v.resolved.requires.filter((r) => OFFERED.includes(r))) { const r = put(need); if (r !== null) return r }
-    const r = installModule({ db: base.db, module: known ? { id: want } : v.resolved, source: 'shipped', by, snapshots: snapshots(base.id) })
+    const r = installModule({ db: base.db, module: known ? { id: want } : v.resolved, source: 'shipped', by, snapshots: snapshots(base.id), taken: copy })
     if (!r.ok) return r
+    if (!known) copy = r.entry.snapshot
     installed.push(want)
     return null
   }

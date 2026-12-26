@@ -19,6 +19,7 @@
 //   GET  /kybernos-db/core/<file>.mjs               the pure rules of core/, so the browser runs the very code the agent runs
 //   GET  /kybernos-db/layouts?db=                   what the screens of an app show, when it is not the standard screen (screen-layouts.mjs)
 //   POST /kybernos-db/layout                        { db, screen, value }: one of them, whole; an empty value is the standard screen again
+//   POST /kybernos-db/ticket-chat                   { db, id, op: open | new | ask, lang? }: the DSH session of a ticket, made the first time (modules/ticket-chat.mjs); only `ask` runs Kaby
 //   GET  /kybernos-db/screens/<file>                the page of the ALM and its scripts (screens/), shown in a frame of the Applications page; the same guards as the data
 //   GET  /kybernos-db/vendor/maplibre-gl.js|.css    the map library the Map view loads, and only when the person opens that view (vendor/NOTICES.md)
 //
@@ -71,6 +72,7 @@ const STATUS = {
   sqlite_unavailable: 503, db_newer: 503, not_a_db: 503, failed: 500,
   // the web app and the hosting behind Publish
   unreachable: 503, unavailable: 503, refused: 502, space: 502, mismatch: 502, 'hosting-failed': 502, 'rate-limited': 429, budget: 402, sensitive: 409, busy: 409, changed: 409, 'not-published': 409, 'db-exists': 409, registry: 500, 'old-web-app': 409, 'page-fields': 409, 'too-many-pages': 409,
+  no_chat: 503,
   'unknown-host': 409, 'host-gone': 409, 'host-unavailable': 503, 'hosts-unreachable': 503,
 }
 const statusOf = (answer) => (answer.ok === true ? 200 : (STATUS[answer.error] || 400))
@@ -134,7 +136,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher, comments, layouts) => ({
+export const routeTable = (api, publisher, comments, layouts, tickets) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
@@ -155,6 +157,7 @@ export const routeTable = (api, publisher, comments, layouts) => ({
     layouts: { method: 'GET', run: (q) => layouts.read(q) },
     layout: { method: 'POST', run: (b) => layouts.act(b) },
   } : {}),
+  ...(tickets ? { 'ticket-chat': { method: 'POST', run: (b, req) => tickets.act(b, pagePerson(req)) } } : {}),
   ...(publisher ? {
     'publish-check': { method: 'GET', run: (q) => through(publisher, q, (id) => publisher.check(id)) },
     publish: { method: 'POST', run: (b) => through(publisher, b, (id) => publisher.publish(id, { confirm: b.confirm === true, host: typeof b.host === 'string' ? b.host : undefined })) },
@@ -380,7 +383,7 @@ export function mountRightsRoutes (webServer, access) {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights', 'activity', 'knowledge', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights', 'activity', 'knowledge', 'helpdesk', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'creative.css': ['creative.css', 'text/css; charset=utf-8'],
   'rights.html': ['rights.html', 'text/html; charset=utf-8'],
@@ -388,6 +391,7 @@ export const SCREEN_FILES = {
   'memory.html': ['memory.html', 'text/html; charset=utf-8'],
   'memory.css': ['memory.css', 'text/css; charset=utf-8'],
 }
+// (a recording is read from this server, then played from memory: `blob:` lets no other address in)
 const SCREEN_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 /** Serves the page of the ALM: a GET with the person's session, shown only in a frame of this same origin. It may read this server and nothing else. */
 export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
@@ -410,9 +414,9 @@ export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
 }
 
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher, comments, layouts) {
+export function mountRoutes (webServer, api, publisher, comments, layouts, tickets) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }

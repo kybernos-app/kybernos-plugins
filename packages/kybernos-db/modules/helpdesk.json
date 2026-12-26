@@ -1,0 +1,67 @@
+{
+  "id": "helpdesk",
+  "version": "1.1.0",
+  "name": {"en": "HelpDesk", "fr": "HelpDesk"},
+  "description": {"en": "The customers' requests: a ticket for each, and the calls, e-mails and chats about it. Those are the CRM's activities, with a transcript, an outcome and a ticket.", "fr": "Les demandes des clients : un ticket pour chacune, et les appels, e-mails et chats qui en parlent. Ce sont les activités du CRM, avec une transcription, un résultat et un ticket."},
+  "requires": ["core", "crm", "crm-activities"],
+  "objects": [
+    {
+      "key": "support_ticket",
+      "label": {"en": "Tickets", "fr": "Tickets"},
+      "title": "title",
+      "fields": [
+        {"key": "title", "type": "text", "required": true, "label": {"en": "Request", "fr": "Demande"}},
+        {"key": "number", "type": "number", "label": {"en": "Number", "fr": "Numéro"}},
+        {"key": "status", "type": "choice", "label": {"en": "Status", "fr": "État"}, "options": [
+          {"key": "new", "label": {"en": "New", "fr": "Nouveau"}, "color": "blue"},
+          {"key": "in_progress", "label": {"en": "In progress", "fr": "En cours"}, "color": "purple"},
+          {"key": "to_approve", "label": {"en": "To approve", "fr": "À valider"}, "color": "amber"},
+          {"key": "waiting_customer", "label": {"en": "Waiting for the customer", "fr": "En attente du client"}, "color": "gray"},
+          {"key": "solved", "label": {"en": "Solved", "fr": "Résolu"}, "color": "green"},
+          {"key": "closed", "label": {"en": "Closed", "fr": "Fermé"}, "color": "gray"}
+        ]},
+        {"key": "priority", "type": "choice", "label": {"en": "Priority", "fr": "Priorité"}, "options": [
+          {"key": "low", "label": {"en": "Low", "fr": "Basse"}, "color": "gray"},
+          {"key": "normal", "label": {"en": "Normal", "fr": "Normale"}, "color": "blue"},
+          {"key": "high", "label": {"en": "High", "fr": "Haute"}, "color": "amber"},
+          {"key": "urgent", "label": {"en": "Urgent", "fr": "Urgente"}, "color": "red"}
+        ]},
+        {"key": "contact", "type": "relation", "to": "contact", "inverse": {"en": "Tickets", "fr": "Tickets"}, "label": {"en": "Customer", "fr": "Client"}},
+        {"key": "acting", "type": "choice", "label": {"en": "Who acts", "fr": "Qui agit"}, "options": [
+          {"key": "kaby", "label": {"en": "Kaby", "fr": "Kaby"}, "color": "purple"},
+          {"key": "person", "label": {"en": "A person", "fr": "Une personne"}, "color": "amber"}
+        ]},
+        {"key": "request_type", "type": "choice", "label": {"en": "Request type", "fr": "Type de demande"}, "options": [
+          {"key": "question", "label": {"en": "Question", "fr": "Question"}, "color": "blue"},
+          {"key": "problem", "label": {"en": "Problem", "fr": "Problème"}, "color": "red"},
+          {"key": "appointment", "label": {"en": "Appointment", "fr": "Rendez-vous"}, "color": "teal"},
+          {"key": "refund", "label": {"en": "Refund", "fr": "Remboursement"}, "color": "amber"},
+          {"key": "complaint", "label": {"en": "Complaint", "fr": "Réclamation"}, "color": "pink"},
+          {"key": "other", "label": {"en": "Other", "fr": "Autre"}, "color": "gray"}
+        ]},
+        {"key": "resolution", "type": "longtext", "label": {"en": "Resolution", "fr": "Résolution"}},
+        {"key": "chat_session", "type": "text", "protection": "personal", "label": {"en": "Kaby chat", "fr": "Chat avec Kaby"}}
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "activity",
+      "options": {"type": [{"key": "chat", "label": {"en": "Chat", "fr": "Chat"}, "color": "teal"}]},
+      "fields": [
+        {"key": "transcript", "type": "longtext", "protection": "personal", "label": {"en": "Transcript", "fr": "Transcription"}},
+        {"key": "outcome", "type": "choice", "label": {"en": "Outcome", "fr": "Résultat"}, "options": [
+          {"key": "settled", "label": {"en": "Settled without a ticket", "fr": "Réglé sans ticket"}, "color": "green"},
+          {"key": "ticket_opened", "label": {"en": "Ticket opened", "fr": "Ticket ouvert"}, "color": "blue"},
+          {"key": "call_back", "label": {"en": "To call back", "fr": "À rappeler"}, "color": "amber"},
+          {"key": "unwanted", "label": {"en": "Unwanted", "fr": "Indésirable"}, "color": "gray"}
+        ]},
+        {"key": "ticket", "type": "relation", "to": "support_ticket", "inverse": {"en": "Interactions", "fr": "Interactions"}, "label": {"en": "Ticket", "fr": "Ticket"}}
+      ]
+    }
+  ],
+  "views": [
+    {"object": "support_ticket", "id": "helpdesk-all", "name": {"en": "All tickets", "fr": "Tous les tickets"}, "kind": "table", "fav": true},
+    {"object": "support_ticket", "id": "helpdesk-by-status", "name": {"en": "By status", "fr": "Par état"}, "kind": "board", "by": "status"}
+  ]
+}

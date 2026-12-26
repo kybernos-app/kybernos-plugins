@@ -151,7 +151,8 @@ function normalizeActivity (raw, fallbackId) {
   if (!body) return null
   const id = typeof raw.id === 'string' && ID_RE.test(raw.id.trim()) ? raw.id.trim() : (fallbackId || makeId('act'))
   const rawType = cleanStr(raw.type, 20).toLowerCase()
-  const type = CRM_ACTIVITY_TYPES.includes(rawType) ? rawType : 'note'
+  // a chat is written by the HelpDesk, in the base: the CRM shows it and keeps its kind, its own tools do not make one
+  const type = rawType === 'chat' || CRM_ACTIVITY_TYPES.includes(rawType) ? rawType : 'note'
   const createdAt = typeof raw.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt))
     ? raw.createdAt
     : new Date().toISOString()
@@ -749,6 +750,7 @@ function validPlan (data, a) {
 
 export function addActivity (filePath, input, opts) {
   const activity = normalizeActivity(input)
+  if (activity && activity.type === 'chat') activity.type = 'note' // the base may not have the HelpDesk's kind
   if (!activity) return { ok: false, error: 'invalid_activity' }
   const data = readCrmData(filePath)
   const snap = snapshotCrm(data)
