@@ -272,8 +272,8 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
     if (q.object === undefined) { const p = String(q.path ?? '/'); return { ok: true, html: (s.page(p, VISIT) ?? s.lost().replace('</body>', () => VISIT + '</body>')) } }
     const rec = ['site_page', 'blog_post', 'form'].includes(q.object) ? live(t, q.object, q.id) : null
     if (rec === null) return no('missing', 'no such page')
-    const said = EMPTY[m.site.lang === 'en' ? 'en' : 'fr']
-    const hint = (type) => `<div class="sec"><p class="said">${said[type] ? said[type] + (m.site.lang === 'en' ? ': nothing published in this module, visitors see nothing here.' : ' : rien de publié dans ce module, le visiteur ne voit rien ici.') : (m.site.lang === 'en' ? 'Unknown block' : 'Bloc inconnu')}</p></div>`
+    const tongue = m.site.lang === 'en' ? 'en' : 'fr', said = EMPTY[tongue]
+    const hint = (type) => `<div class="sec"><p class="said">${said[type] ? said[type] + { en: ': nothing published in this module, visitors see nothing here.', fr: ' : rien de publié dans ce module, le visiteur ne voit rien ici.' }[tongue] : { en: 'Unknown block', fr: 'Bloc inconnu' }[tongue]}</p></div>`
     return { ok: true, html: s.draft(q.object, copyOf(t, q.object, rec), { more: q.edit ? EDIT : '', hint, questions: questionsOf(t, rec.id) }) }
   }
 

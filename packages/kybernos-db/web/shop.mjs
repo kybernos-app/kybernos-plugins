@@ -61,7 +61,7 @@ export function leftOf (db, day) {
 export const choicesOf = (db, lang) => {
   const l = rows(db, DELIVERY).filter((d) => d.values.status !== 'off').sort((a, b) => (a.values.order ?? 1e9) - (b.values.order ?? 1e9) || String(a.created.at).localeCompare(String(b.created.at)))
     .map(({ id, values: v }) => ({ id, title: v.title, delivery: v.kind === 'delivery', price: v.price ?? 0, free: v.free_from ?? null, info: v.info ?? '' }))
-  return l.length > 0 ? l : [{ id: '', title: lang === 'en' ? 'To agree on with us' : 'À convenir avec nous', delivery: false, price: 0, free: null, info: '' }]
+  return l.length > 0 ? l : [{ id: '', title: { en: 'To agree on with us', fr: 'À convenir avec nous' }[lang === 'en' ? 'en' : 'fr'], delivery: false, price: 0, free: null, info: '' }]
 }
 
 /**
