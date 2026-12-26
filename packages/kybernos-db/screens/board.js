@@ -12,9 +12,10 @@ const BOARDS = {}; let BE = null;
 const BT = { number: [T('Number'), 'hash', 1], bars: [T('Bar chart'), 'chart-bar', 2], donut: [T('Status ring'), 'chart-pie', 2], list: [T('List'), 'list', 2], links: [T('Shortcuts'), 'layout-grid', 4], text: [T('Free text'), 'type', 4] };
 const bkey = () => S.page === 'home' ? 'home' : D().key;
 const apDts = () => APPS[S.app].side.filter(e => DT[e.to] && !e.off);
-const stdNum = (k, st, l) => { const d = BYKEY[k], f = d?.status && fld(d, d.status), o = f?.o.find(x => st.includes(f.keys[x])); return o && { t: 'number', dt: d.name, l, f: [[d.status, '=', o]] }; };
+/* how many records are in a status: the first of `st` that the table has */
+const stdNum = (k, st, l) => { const d = BYKEY[k], f = d?.status && fld(d, d.status), o = f && st.map(k2 => f.o.find(x => f.keys[x] === k2)).find(Boolean); return o && { t: 'number', dt: d.name, l, f: [[d.status, '=', o]] }; };
 function stdBoard() {
-  if (S.page === 'home' && BYKEY.test_run && BYKEY.bug) return [stdNum('test_run', ['running'], T('Test Runs in progress')), stdNum('bug', ['open'], T('Open Bugs')), stdNum('bug', ['fixed', 'to_verify'], T('Bugs to verify')), stdNum('test_case', ['failed'], T('Failed Cases')), { t: 'links', l: T('Shortcuts') }].filter(Boolean);
+  if (S.page === 'home' && BYKEY.test_run && BYKEY.bug) return [stdNum('test_run', ['running'], T('Test Runs in progress')), stdNum('bug', ['open'], T('Open Bugs')), stdNum('bug', ['to_verify', 'fixed'], T('Bugs to verify')), stdNum('test_case', ['failed'], T('Failed Cases')), { t: 'links', l: T('Shortcuts') }].filter(Boolean);
   if (S.page === 'home') return [...apDts().slice(0, 4).map(e => { const d = DT[e.to], o = d.status && fld(d, d.status).o[0]; return { t: 'number', dt: e.to, l: (o ? o + ' ' : '') + e.l, f: o ? [[d.status, '=', o]] : [] }; }), { t: 'links', l: T('Shortcuts') }];
   const d = D(), o = d.status && fld(d, d.status).o[0];
   return [{ t: 'number', dt: d.name, l: T('Total'), f: [] }, { t: 'number', dt: d.name, l: T('Created in the last 7 days'), f: [], days: 7 }, ...(o ? [{ t: 'number', dt: d.name, l: o, f: [[d.status, '=', o]] }, { t: 'number', dt: d.name, l: T('Done'), f: [], m: 'done' }] : []), ...vf(d).filter(f => ['Select', 'Link'].includes(f.t)).slice(0, 4).map(f => ({ t: 'bars', dt: d.name, by: f.n, f: [] }))];
