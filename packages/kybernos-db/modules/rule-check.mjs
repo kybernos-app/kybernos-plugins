@@ -4,6 +4,7 @@
 // `read` is how the base is looked at: { get(object, id), rules(), count(company), talks(ticket) }. A write is { object, kind, before, after }, two records (`null` for one that was not there).
 
 import { isWorkMail, marginOf, meets, parseSpec } from '../core/business-rules.mjs'
+import { WORK, isWork, workContact, workGestures, workRow } from '../core/rule-subjects.mjs'
 
 export const RULE = 'business_rule'
 export const RUN = 'rule_run'
@@ -106,6 +107,11 @@ export function viewsOf (read, { object, kind, before, after }, settled = false)
     const bare = !blank(v.answer) && blank(v.answer_source) && (was === null || v.answer !== w.answer || !blank(w.answer_source))
     return [view(TICKET, id, v.title, ticketRow(v, talks), was === null ? null : ticketRow(w, talks), { made: kind === 'create', did: [...(more ? ['refund'] : []), ...(bare ? ['nosource'] : [])], moved: { refunded: more ? paid : 0 }, contact: one(v.contact) })]
   }
+  if (isWork(object)) {
+    if (now === null) return []
+    const [v, w] = [now.values, was?.values ?? null]
+    return [view(object, id, v.title, workRow(object, v, read.get), w === null ? null : workRow(object, w, read.get), { made: kind === 'create', did: workGestures(object, v, w), moved: object === 'property' && w !== null ? { lowered: fall(w.price, v.price) } : {}, contact: workContact(object, v) })]
+  }
   if (object === 'activity') {
     // an exchange linked to a ticket, or taken off it, can change the channel of the ticket
     return [...new Set([one(was?.values.ticket), one(now?.values.ticket)])].filter((t) => !blank(t)).flatMap((t) => {
@@ -119,7 +125,7 @@ export function viewsOf (read, { object, kind, before, after }, settled = false)
   return []
 }
 
-const SUBJECT_TABLES = new Set(['product', 'product_variant', 'product_promo', 'stock_move', 'contact', TICKET, 'activity'])
+const SUBJECT_TABLES = new Set(['product', 'product_variant', 'product_promo', 'stock_move', 'contact', TICKET, 'activity', ...Object.keys(WORK)])
 /** Whether a write in this table can meet a rule at all. */
 export const ruled = (object) => SUBJECT_TABLES.has(object)
 

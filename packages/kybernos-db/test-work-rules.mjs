@@ -1,0 +1,180 @@
+// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge and Creative Studio on real SQLite: what a sentence becomes, and each effect on real records.
+//
+//   node packages/kybernos-db/test-work-rules.mjs
+
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { makeService } from './agent/service.mjs'
+import { tools } from './agent/tools.mjs'
+import { APP_SUBJECTS, SUBJECTS, checkSpec, missingOf, readRule, sayRule } from './core/business-rules.mjs'
+import { rulePrompt } from './core/rule-model.mjs'
+import { WORK } from './core/rule-subjects.mjs'
+import { makeHeld } from './held.mjs'
+import { almManifest } from './modules/alm.mjs'
+import { ensureBusiness, installModule } from './modules/engine.mjs'
+import { pathsOf } from './modules/host.mjs'
+import { makeRules } from './modules/rules.mjs'
+import { installShipped } from './modules/shipped.mjs'
+import { validateModule } from './modules/spec.mjs'
+import { createRow, updateRow } from './modules/stock.mjs'
+
+const root = mkdtempSync(join(tmpdir(), 'kb-work-rules-'))
+test.after(() => rmSync(root, { recursive: true, force: true }))
+const NORA = { name: 'Nora' }
+const DAY = 86400000
+const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative']
+let n = 0
+const good = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
+const later = () => new Promise((r) => setTimeout(r, 12))
+
+function world ({ lang = 'en', apps = APPS, before = () => {} } = {}) {
+  const home = join(root, 'h' + (n++))
+  const service = makeService({ dir: join(home, 'kybernos-db', 'dbs') })
+  const paths = pathsOf(service.dir)
+  const b = ensureBusiness({ service, file: paths.business, lang })
+  for (const id of apps) good(installShipped(service, { id, lang, snapshots: paths.snapshots }))
+  before(b.db, paths.snapshots(b.id))
+  const clock = { shift: 0 }
+  const now = () => Date.now() + clock.shift
+  const planned = []
+  const rules = makeRules({ service, paths, file: join(home, 'rules.json'), crm: () => ({ deals: () => [], plan: (x) => { planned.push(x); return { ok: true } } }), now })
+  const held = makeHeld({ service, file: join(home, 'approvals.json'), now, seam: () => ({ open: true }), rules, heard: rules.waiting })
+  const act = (app, op, more = {}) => rules.act({ op, app, lang, ...more }, NORA)
+  good(rules.ensure()); rules.tick()
+  const signer = () => ({ via: 'chat', agent: { id: 'main' }, person: NORA, chat: 'ses-1', batch: 'b' + (n++) })
+  const K = Object.fromEntries(tools(service, { signer, hold: held.call, importsDir: home }).map((t) => [t.name, t]))
+  return { K, db: b.db, id: b.id, rules, held, act, clock, planned,
+    add: (object, values) => createRow(b.db, object, values, 'person'),
+    set: (object, id, values) => updateRow(b.db, object, id, values, 'person'),
+    write (app, text) { const { card } = good(act(app, 'read', { text })); assert.deepEqual(card.missing, [], text); return good(act(app, 'create', { card, active: true })).rule },
+    runs: (app) => act(app, 'list').runs }
+}
+
+test('every subject is a table of its app, with its fields, and the module that keeps the rules knows it', () => {
+  const tables = Object.fromEntries(APPS.flatMap((id) => JSON.parse(readFileSync(new URL('./modules/' + id + '.json', import.meta.url), 'utf8')).objects).map((o) => [o.key, o.fields.map((f) => f.key)]))
+  for (const [on, S] of Object.entries(WORK)) {
+    assert.ok(APP_SUBJECTS[S.app].includes(on) && tables[on], on)
+    for (const f of [...S.n, ...S.f.filter((y) => y.to).map((y) => y.to[0]), ...(S.due ? [S.due] : []), ...(S.open ? [S.open[0]] : [])]) assert.ok(tables[on].includes(f), on + '.' + f)
+  }
+  for (const o of almManifest('rules').objects) assert.deepEqual(o.fields.find((f) => f.key === 'subject').options.map((x) => x.key).sort(), Object.keys(SUBJECTS).sort(), o.key)
+})
+
+test('the examples the pages propose are read whole, in both languages, and mean the same thing', () => {
+  const src = readFileSync(new URL('./screens/rules.js', import.meta.url), 'utf8')
+  const at = src.indexOf('const REX = {')
+  const REX = new Function('const rkt = (fr, en) => [fr, en]; ' + src.slice(at, src.indexOf('\n};', at) + 3) + ' return REX')()
+  const words = { fr: {}, en: {} }
+  for (const id of APPS) for (const o of JSON.parse(readFileSync(new URL('./modules/' + id + '.json', import.meta.url), 'utf8')).objects) if (SUBJECTS[o.key]) for (const l of ['fr', 'en']) words[l][o.key] = Object.fromEntries(SUBJECTS[o.key].n.map((k) => [k, (o.fields.find((f) => f.key === k)?.options ?? []).map((x) => ({ key: x.key, label: x.label[l] }))]))
+  for (const app of APPS) {
+    assert.equal(REX[app].length, 3, app)
+    for (const [pair] of REX[app]) {
+      const [fr, en] = ['fr', 'en'].map((l, i) => { const r = readRule(pair[i], { app, words: words[l] }); assert.deepEqual([r.unread, missingOf(r), r.guessed], [[], [], false], pair[i]); const s = checkSpec(r.spec); assert.ok(sayRule(s, l).length > 20); return { ...s, act: '', conds: s.conds.map(({ l: _, ...c }) => c).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1) } })
+      assert.deepEqual(fr, en, pair[0])
+    }
+    assert.ok(!rulePrompt('x', { app }).includes('islate'))
+  }
+  // what is refused is part of the case, and what is not known is said
+  const read = (app, text) => readRule(text, { app, words: words.en })
+  assert.deepEqual(read('sales', 'Block shipping an order if it has no address').spec.conds.map((c) => c.f).sort(), ['noaddress', 'ship'])
+  assert.deepEqual(read('alm', 'Block deleting a bug if its severity is P1').unread, ['deleting'])
+  assert.deepEqual(read('alm', 'If a P9 bug is created, tell me').unread, ['p9'])
+  // a gesture is a moment: it never waits for days
+  assert.equal(checkSpec({ on: 'knowledge_article', eff: 'act', act: 'x', conds: [{ f: 'publish' }, { k: 'stale', op: '>', v: 3 }] }), null)
+  assert.equal(checkSpec({ on: 'orders', eff: 'act', act: 'x', conds: [{ f: 'islate' }] }), null)
+})
+
+test('a rule that blocks stops the write, and lets the rest pass', () => {
+  const w = world()
+  w.write('sales', 'Block shipping an order without an address')
+  const order = good(w.add('orders', { title: 'O-1', stage: 'paid' })).record.id
+  const no = w.set('orders', order, { stage: 'shipped' })
+  assert.deepEqual([no.ok, no.code], [false, 'rule'])
+  assert.equal(w.db.get('orders', order).values.stage, 'paid')
+  good(w.set('orders', order, { address: '1 High St' })); good(w.set('orders', order, { stage: 'shipped' }))
+  assert.equal(w.runs('sales')[0].outcome, 'blocked')
+
+  w.write('properties', 'Block a property put on sale without a photo')
+  assert.equal(w.add('property', { title: 'Loft', status: 'for-sale' }).code, 'rule')
+  good(w.add('property', { title: 'Loft', status: 'mandate-draft' }))
+
+  w.write('alm', 'Block a failed test without evidence')
+  assert.equal(w.add('test_result', { title: 'Pay', verdict: 'failed' }).code, 'rule')
+  good(w.add('test_result', { title: 'Pay', verdict: 'failed', evidence: 'screen' })); good(w.add('test_result', { title: 'Pay', verdict: 'passed' }))
+
+  w.write('knowledge', 'Block an article that is published without text')
+  const page = good(w.add('knowledge_article', { title: 'Start', status: 'draft' })).record.id
+  assert.equal(w.set('knowledge_article', page, { status: 'published' }).code, 'rule')
+  good(w.set('knowledge_article', page, { status: 'published', body: 'Hello' }))
+
+  w.write('creative', 'Block a creation that is published with rights to check')
+  const asset = good(w.add('creative_asset', { title: 'Song', rights: 'to_check' })).record.id
+  const film = good(w.add('creation', { title: 'Film', status: 'approved', assets: [asset] })).record.id
+  assert.equal(w.set('creation', film, { status: 'published' }).code, 'rule')
+  good(w.set('creative_asset', asset, { rights: 'owned' })); good(w.set('creation', film, { status: 'published' }))
+})
+
+test('a rule that acts plays once per record, for what comes after it, and a customer is followed up in the CRM', async () => {
+  const w = world()
+  good(w.add('bug', { title: 'Old', severity: 'p1' }))
+  w.write('alm', 'When a P1 bug is created, tell me')
+  await later()
+  const bug = good(w.add('bug', { title: 'Cart', severity: 'p1' })).record.id
+  good(w.add('bug', { title: 'Colour', severity: 'p3' }))
+  assert.equal(w.rules.tick(), 1)
+  good(w.set('bug', bug, { summary: 'more' }))
+  assert.equal(w.rules.tick(), 0)
+  assert.deepEqual(w.runs('alm').map((r) => [r.title, r.outcome, r.on]), [['Cart', 'todo', 'bug']])
+
+  const ines = good(w.add('contact', { name: 'Ines', kind: 'person' })).record.id
+  w.write('sales', 'When an order is late, call the customer')
+  await later()
+  good(w.add('orders', { title: 'O-2', stage: 'paid', contact: ines, due: new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10) }))
+  good(w.add('orders', { title: 'O-3', stage: 'delivered', contact: ines, due: new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10) }))
+  assert.equal(w.rules.tick(), 0)
+  w.clock.shift = 4 * DAY
+  assert.equal(w.rules.tick(), 1)
+  assert.deepEqual(w.planned.map((p) => [p.kind, p.about, p.contact]), [['call', 'O-2', ines]])
+})
+
+test('what is left on a mandate, and an article nobody touched, are seen as the days go by', async () => {
+  const w = world()
+  w.write('properties', 'When the mandate ends in less than 30 days, tell me')
+  w.write('knowledge', 'If a published article has not been updated for more than 180 days, tell me')
+  await later()
+  const day = (d) => new Date(Date.now() + d * DAY).toISOString().slice(0, 10)
+  good(w.add('property', { title: 'House', status: 'for-sale', mandate_until: day(40) })); good(w.add('property', { title: 'Sold', status: 'sold', mandate_until: day(40) }))
+  good(w.add('knowledge_article', { title: 'Start', status: 'published' })); good(w.add('knowledge_article', { title: 'Later', status: 'draft' }))
+  w.clock.shift = 5 * DAY; assert.equal(w.rules.tick(), 0)
+  w.clock.shift = 13 * DAY; assert.equal(w.rules.tick(), 1)
+  w.clock.shift = 182 * DAY; assert.equal(w.rules.tick(), 1)
+  assert.deepEqual([w.runs('properties')[0].title, w.runs('knowledge')[0].title], ['House', 'Start'])
+})
+
+test('Kaby waits for the approval the rule asks for; a person does not', () => {
+  const w = world()
+  w.write('knowledge', 'Before Kaby publishes an article, ask for my approval')
+  w.write('properties', 'If Kaby lowers the price of a property by more than 5%, ask for my approval')
+  const page = good(w.add('knowledge_article', { title: 'Start', status: 'draft' })).record.id
+  const home = good(w.add('property', { title: 'House', status: 'for-sale', price: 100000 })).record.id
+  const kaby = (object, id, values) => w.K.records_update.execute({ object, updates: [{ id, values }] })
+  kaby('knowledge_article', page, { status: 'published' }); kaby('property', home, { price: 90000 })
+  assert.deepEqual([w.db.get('knowledge_article', page).values.status, w.db.get('property', home).values.price, w.held.source.list().items.length], ['draft', 100000, 2])
+  kaby('property', home, { price: 98000 })
+  assert.equal(w.db.get('property', home).values.price, 98000)
+  good(w.set('knowledge_article', page, { status: 'published' })); good(w.set('property', home, { price: 90000 }))
+})
+
+test('an app without the CRM or the products gets its rules too, and an older base learns the new subjects', () => {
+  const old = structuredClone(almManifest('rules'))
+  for (const o of old.objects) { const f = o.fields.find((x) => x.key === 'subject'); f.options = f.options.filter((x) => ['product', 'deal'].includes(x.key)) }
+  const choices = (w) => w.db.objects().find((o) => o.key === 'business_rule').fields.find((x) => x.key === 'subject').options.map((x) => x.key)
+  for (const before of [undefined, (db, snapshots) => good(installModule({ db, module: good(validateModule(old, db.objects({ all: true }), { lang: 'fr' })).resolved, snapshots }))]) {
+    const w = world({ apps: ['knowledge'], lang: 'fr', ...(before ? { before } : {}) })
+    assert.equal(good(w.act('knowledge', 'list')).rules.length, 0)
+    assert.deepEqual(choices(w).sort(), Object.keys(SUBJECTS).sort())
+    w.write('knowledge', 'Empêcher de publier un article sans texte')
+  }
+})

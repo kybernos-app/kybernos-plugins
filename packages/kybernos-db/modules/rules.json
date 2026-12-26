@@ -153,6 +153,78 @@
                 "fr": "Ticket"
               },
               "color": "amber"
+            },
+            {
+              "key": "orders",
+              "label": {
+                "en": "Orders",
+                "fr": "Commandes"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "property",
+              "label": {
+                "en": "Properties",
+                "fr": "Biens"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "sales",
+              "label": {
+                "en": "Property sales",
+                "fr": "Ventes immobilières"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "lettings",
+              "label": {
+                "en": "Lettings",
+                "fr": "Locations"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "bug",
+              "label": {
+                "en": "Bugs",
+                "fr": "Bugs"
+              },
+              "color": "red"
+            },
+            {
+              "key": "test_result",
+              "label": {
+                "en": "Test results",
+                "fr": "Résultats de test"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "knowledge_article",
+              "label": {
+                "en": "Articles",
+                "fr": "Articles"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "creation",
+              "label": {
+                "en": "Creations",
+                "fr": "Créations"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "creative_asset",
+              "label": {
+                "en": "Assets",
+                "fr": "Assets"
+              },
+              "color": "gray"
             }
           ]
         },
@@ -359,6 +431,78 @@
                 "fr": "Ticket"
               },
               "color": "amber"
+            },
+            {
+              "key": "orders",
+              "label": {
+                "en": "Orders",
+                "fr": "Commandes"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "property",
+              "label": {
+                "en": "Properties",
+                "fr": "Biens"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "sales",
+              "label": {
+                "en": "Property sales",
+                "fr": "Ventes immobilières"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "lettings",
+              "label": {
+                "en": "Lettings",
+                "fr": "Locations"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "bug",
+              "label": {
+                "en": "Bugs",
+                "fr": "Bugs"
+              },
+              "color": "red"
+            },
+            {
+              "key": "test_result",
+              "label": {
+                "en": "Test results",
+                "fr": "Résultats de test"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "knowledge_article",
+              "label": {
+                "en": "Articles",
+                "fr": "Articles"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "creation",
+              "label": {
+                "en": "Creations",
+                "fr": "Créations"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "creative_asset",
+              "label": {
+                "en": "Assets",
+                "fr": "Assets"
+              },
+              "color": "gray"
             }
           ]
         },

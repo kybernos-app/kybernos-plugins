@@ -20,7 +20,7 @@ export function rulePrompt (text, { app, words = {} }) {
       const choices = words[on]?.[n] ?? []
       return choices.length > 0 ? [`    n "${n}": one of ${JSON.stringify(Object.fromEntries(choices.map((o) => [o.key, o.label])))}`] : FREE.includes(n) ? [`    n "${n}": the word of the sentence, copied (${FIELD_NAMES[n].en})`] : []
     })
-    return [`  on "${on}" (${S.one.en})`, ...S.m.map((m) => `    k "${m.k}": ${m.label.en}, ${UNITS[m.unit]}${m.moves ? ', only at the moment it changes' : ''}`), ...S.f.map((f) => `    f "${f.k}": ${f.label.en}`), ...named].join('\n')
+    return [`  on "${on}" (${S.one.en})`, ...S.m.map((m) => `    k "${m.k}": ${m.label.en}, ${UNITS[m.unit]}${m.moves ? ', only at the moment it changes' : ''}`), ...S.f.filter((f) => f.as === undefined).map((f) => `    f "${f.k}": ${f.label.en}`), ...named].join('\n')
   }).join('\n')
   const hands = APP_SUBJECTS[app].includes('support_ticket')
   return [

@@ -15,6 +15,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { APP_SUBJECTS, FIELD_NAMES, KINDS, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, knotOf, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
 import { isPlain, sameJson } from '../core/index.mjs'
+import { WORK, isWork, workContact, workDays, workRow, workTimes } from '../core/rule-subjects.mjs'
 import { readAnswer, rulePrompt } from '../core/rule-model.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { activeIn, almManifest } from './alm.mjs'
@@ -58,6 +59,8 @@ const startSaid = ({ origin, title, phrase }, n, lang) => {
   const act = own || say(lang) === phrase ? '' : readRule(say(lang), { app: Object.hasOwn(FOUR, key) ? 'products' : 'helpdesk' }).spec.act
   return { title: Object.values(t.name).includes(title) ? t.name[lang] : title, phrase: own ? phrase : say(lang), ...(act ? { act } : {}) }
 }
+/** The modules whose app has a page « Rules ». */
+const RULED = Object.freeze(['products', 'crm', 'helpdesk', 'sales', 'properties', 'alm', 'knowledge', 'creative'])
 const BULK = 50
 const PAGE = 1000
 const DAY = 86400000
@@ -127,13 +130,13 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     return { ok: true }
   }
   /**
-   * Puts the module in the business base when it has the products, the CRM or the HelpDesk: `{ ok, db, installed }`, or null when there is nothing to put it in. One turned off by a person stays off.
+   * Puts the module in the business base when it has an app with rules (`RULED`): `{ ok, db, installed }`, or null when there is nothing to put it in. One turned off by a person stays off.
    */
   function ensure (by = 'kybernos') {
     const b = base()
     if (b === null || b.db.published === true) return null
     const { db } = b
-    if (!activeIn(db, 'products') && !activeIn(db, 'crm') && !activeIn(db, 'helpdesk')) return null
+    if (!RULED.some((id) => activeIn(db, id))) return null
     const known = db.modules().find((m) => m.id === RULES_MODULE)
     if (known !== undefined && known.state !== 'active') return no('off', 'the rules are turned off')
     let installed = false
@@ -144,12 +147,14 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       if (!r.ok) return no(r.code || 'failed', r.message)
       installed = true
     }
+    const fit = db.together(() => fitSubjects(db, by))
+    if (!fit.ok) return no(fit.code, fit.message)
     if (activeIn(db, 'products')) { const s = db.together(() => seed(db, by)); if (!s.ok) return no(s.code, s.message) }
     if (activeIn(db, 'helpdesk')) {
       // the fields these rules look at first (a copy of the base is made before): without them a rule would seem to protect and would not
       const u = upgradeModule({ db, manifest: almManifest('helpdesk'), snapshots: paths.snapshots(b.id), by })
       if (!u.ok) log('the HelpDesk has no starting rules: ' + u.message)
-      else { const s = db.together(() => { const f = fitSubjects(db, by); return f.ok ? seedHelpdesk(db, by) : f }); if (!s.ok) return no(s.code, s.message) }
+      else { const s = db.together(() => seedHelpdesk(db, by)); if (!s.ok) return no(s.code, s.message) }
     }
     if (installed) log('the business rules are in the business base')
     listen(db)
@@ -197,6 +202,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         return { id: r.id, title: r.values.title, since, contact: one(r.values.contact), row: { ...ticketRow(r.values, talks.get(r.id)), ...Object.fromEntries(Object.entries(since).map(([k, t]) => [k, Math.floor((now() - t) / DAY)])) } }
       })
     }
+    if (isWork(subject)) return findObject(db.objects(), subject) === undefined ? [] : db.list(subject).map((r) => { const since = workTimes(subject, r); return { id: r.id, title: r.values.title, since, contact: workContact(subject, r.values), row: { ...workRow(subject, r.values, db.get), ...workDays(subject, since, now()) } } })
     if (findObject(db.objects(), 'contact') === undefined) return []
     const all = db.list('contact')
     const at = (r) => (Array.isArray(r.values.company) ? r.values.company[0] : r.values.company)
@@ -210,7 +216,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   function wordsOf (db, lang) {
     const options = (object, field) => findObject(db.objects(), object)?.fields.find((f) => f.key === field)?.options?.map((o) => ({ key: o.key, label: o.label })) ?? []
     const stage = Object.entries(STAGES[lang]).flatMap(([key, label]) => [{ key, label }, ...(label === key ? [] : [{ key, label: key }])])
-    return { product: { category: options('product', 'category').filter((o) => o.key !== 'other') }, deal: { stage }, contact: { stage: options('contact', 'crm_stage') },
+    const work = Object.fromEntries(Object.entries(WORK).map(([on, S]) => [on, Object.fromEntries(S.n.map((n) => [n, options(on, n)]))]))
+    return { ...work, product: { category: options('product', 'category').filter((o) => o.key !== 'other') }, deal: { stage }, contact: { stage: options('contact', 'crm_stage') },
       support_ticket: { ...Object.fromEntries(['priority', 'status', 'request_type', 'acting'].map((k) => [k, options(TICKET, k).flatMap((o) => (o.key === 'urgent' && lang === 'fr' ? [{ key: o.key, label: 'Urgent' }, o] : [o]))])), channel: options('activity', 'type').filter((o) => ['call', 'email', 'chat'].includes(o.key)) } }
   }
 
@@ -261,6 +268,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   const saidOf = (v, lang, currency) => {
     const cash = (n) => amountOf('product', { k: 'price', v: n }, lang, currency)
     if (v.moved.refunded > 0) return amountOf(TICKET, { k: 'refunded', v: v.moved.refunded }, lang, currency)
+    if (v.moved.lowered > 0) return amountOf(v.on, { k: 'lowered', v: Math.round(v.moved.lowered * 10) / 10 }, lang, currency)
+    if (isWork(v.on)) return WORK[v.on].f.filter((f) => v.did.includes(f.k)).map((f) => f.label[lang].replace(/^./, (c) => c.toUpperCase())).join(', ')
     if (v.did.includes('nosource')) return inLang('Réponse sans source', 'Answer without a source', lang)
     if (v.moved.drop > 0) return lang === 'fr' ? cash(v.was.price) + ' à ' + cash(v.row.price) : cash(v.was.price) + ' to ' + cash(v.row.price)
     if (v.moved.gap > 0) return amountOf('product', { k: 'gap', v: v.moved.gap }, lang, currency)
@@ -272,7 +281,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const rec = obj === undefined ? null : db.get(op.object, op.record)
     if (rec === null) return []
     // what was written on a ticket later was not there when it was opened: a refund counts once
-    const after = { ...rec, deleted: op.kind === 'delete' ? {} : null, values: op.kind === 'create' && op.object === TICKET ? op.set : { ...rec.values, ...op.set } }
+    const after = { ...rec, deleted: op.kind === 'delete' ? {} : null, values: op.kind === 'create' && (op.object === TICKET || isWork(op.object)) ? op.set : { ...rec.values, ...op.set } }
     const before = op.kind === 'create' ? null : { ...rec, deleted: op.kind === 'restore' ? {} : null, values: { ...rec.values, ...op.set, ...op.prev } }
     return db.ruleViews(op.object, op.kind, before, op.kind === 'delete' ? { ...rec, deleted: {} } : after, true)
   }
@@ -454,7 +463,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   function draft ({ app, phrase, lang }, sign) {
     if (!Object.hasOwn(APP_SUBJECTS, app)) return no('invalid', 'app is ' + Object.keys(APP_SUBJECTS).join(' or '))
     const t = on()
-    if (t === null) return no('no_rules', 'the rules are there once the Products, CRM or HelpDesk app is open')
+    if (t === null) return no('no_rules', 'the rules are there once an app that has them is open')
     const l = langOf(lang)
     const read = readRule(phrase, { app, words: wordsOf(t.db, l) })
     const c = card(t.db, read, l)
@@ -466,15 +475,15 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
 
   // ── carried out ─────────────────────────────────────────────────────────────────────────────────────────
   let place = null
-  /** The HelpDesk turned on while Kybernos runs gets its rules at once, not when somebody opens the page « Rules ». */
-  let desk = ''
+  /** An app turned on while Kybernos runs gets its rules at once, not when somebody opens the page « Rules ». */
+  let apps = ''
   const wake = () => {
     const b = base()
-    const m = b?.db.modules().find((x) => x.id === 'helpdesk')
-    const key = m === undefined ? '' : b.id + m.state + m.version
-    if (key === desk) return
-    desk = key
-    if (m?.state === 'active') ensure()
+    const mine = b === null ? [] : b.db.modules().filter((x) => RULED.includes(x.id) && x.state === 'active')
+    const key = mine.length === 0 ? '' : [b.id, ...mine.map((x) => x.id + x.version)].join()
+    if (key === apps) return
+    apps = key
+    if (key !== '') ensure()
   }
   const load = () => {
     if (place !== null) return place
@@ -490,12 +499,13 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     if (played(db, rule.id, id)) return false
     // a ticket handed over really changes hands, and the line « to do » tells the person
     if (rule.spec.kind === 'person' && !db.update(TICKET, id, { acting: 'person' }, RULES_BY).ok) return false
-    // of a ticket, only what is said to its customer goes to the CRM
-    const door = subject === 'product' || (subject === TICKET && (!contact || !['call', 'message'].includes(rule.spec.kind))) ? null : crm()
+    // of a ticket, an order or a sale, only what is said to its customer goes to the CRM
+    const linked = subject === TICKET || isWork(subject)
+    const door = subject === 'product' || (linked && (!contact || !['call', 'message'].includes(rule.spec.kind))) ? null : crm()
     let outcome = 'todo'
     if (door !== null && typeof door.plan === 'function') {
       let r = null
-      try { r = door.plan({ kind: rule.spec.kind, title: clip(rule.spec.act.replace(/^./, (c) => c.toUpperCase()), 200), about: title, contactId, companyId, ...(subject === TICKET ? { contact } : subject === 'contact' ? { contact: id } : subject === 'company' ? { company: id } : {}) }) } catch (e) { r = null }
+      try { r = door.plan({ kind: rule.spec.kind, title: clip(rule.spec.act.replace(/^./, (c) => c.toUpperCase()), 200), about: title, contactId, companyId, ...(linked ? { contact } : subject === 'contact' ? { contact: id } : subject === 'company' ? { company: id } : {}) }) } catch (e) { r = null }
       if (r?.ok === true) outcome = 'done'
     }
     const n = note(db, { rule: rule.id, on: subject, record: id, name: title, outcome, text: rule.spec.act, kind: rule.spec.kind })
@@ -539,8 +549,10 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     let n = 0
     for (const r of acting(db).filter((x) => isDaily(x.spec))) {
       const c = r.spec.conds.find((x) => isDaily({ on: r.spec.on, conds: [x] }))
+      const down = SUBJECTS[r.spec.on].m.find((x) => x.k === c.k).down === true
       for (const d of recordsOf(db, r.spec.on)) {
-        const reached = d.since[c.k] + (c.op === '>' ? c.v + 1 : c.v) * DAY
+        // what grows reaches the limit a number of days after its start; what is left before a date goes under it as many days before the end
+        const reached = down ? d.since[c.k] - c.v * DAY : d.since[c.k] + (c.op === '>' ? c.v + 1 : c.v) * DAY
         if (holdsNow(r.spec, d.row) && reached >= Date.parse(r.since) && perform(db, r, { ...d, on: r.spec.on })) n += 1
       }
     }

@@ -1,7 +1,7 @@
 // The rules a person writes in a sentence (« If a deal is over 2,000 €, schedule a call »): how one is kept, read, said and judged. Pure: no storage, no clock, no model.
 //
 //   spec = { on, ev, conds, eff, who, act, kind }
-//     on      what it is about: product | deal | company | contact | support_ticket (`SUBJECTS`)
+//     on      what it is about: product | deal | company | contact | support_ticket, or a table of rule-subjects.mjs (`SUBJECTS`)
 //     ev      'save' (created or changed) or 'create'
 //     conds   all of them must hold:  { k, op, v } a measure · { f } a state or a gesture · { n, v, l } a field that says this value (`l`: how it is shown)
 //     eff     block  the write is refused, whoever makes it
@@ -16,6 +16,7 @@
 //
 // The reader is a small grammar, French and English. What it does not understand it says (`unread`) and never guesses; a rule with something unread is not switched on.
 
+import { WORK, isWork } from './rule-subjects.mjs'
 import { isPlain } from './text.mjs'
 
 export const EFFECTS = Object.freeze(['block', 'ask', 'act', 'guide'])
@@ -90,11 +91,14 @@ export const SUBJECTS = Object.freeze({
     ],
     n: ['priority', 'status', 'request_type', 'channel', 'acting'],
   },
+  ...WORK,
 })
 /** The names of the fields compared with a word. */
-export const FIELD_NAMES = Object.freeze({ category: { en: 'category', fr: 'catégorie' }, status: { en: 'status', fr: 'état' }, stage: { en: 'stage', fr: 'étape' }, sector: { en: 'sector', fr: 'secteur' }, city: { en: 'city', fr: 'ville' }, priority: { en: 'priority', fr: 'priorité' }, request_type: { en: 'request type', fr: 'type de demande' }, channel: { en: 'channel', fr: 'canal' }, acting: { en: 'owner', fr: 'responsable' } })
+export const FIELD_NAMES = Object.freeze({ category: { en: 'category', fr: 'catégorie' }, status: { en: 'status', fr: 'état' }, stage: { en: 'stage', fr: 'étape' }, sector: { en: 'sector', fr: 'secteur' }, city: { en: 'city', fr: 'ville' }, priority: { en: 'priority', fr: 'priorité' }, request_type: { en: 'request type', fr: 'type de demande' }, channel: { en: 'channel', fr: 'canal' }, acting: { en: 'owner', fr: 'responsable' },
+  source: { en: 'source', fr: 'origine' }, kind: { en: 'kind', fr: 'genre' }, district: { en: 'district', fr: 'quartier' }, severity: { en: 'severity', fr: 'sévérité' }, nature: { en: 'nature', fr: 'nature' }, decision: { en: 'decision', fr: 'décision' }, verdict: { en: 'verdict', fr: 'verdict' },
+  audience: { en: 'audience', fr: 'audience' }, topic: { en: 'topic', fr: 'sujet' }, rights: { en: 'rights status', fr: 'statut des droits' }, origin: { en: 'origin', fr: 'origine' } })
 /** What each app has rules on, the most usual first. */
-export const APP_SUBJECTS = Object.freeze({ products: ['product'], crm: ['deal', 'company', 'contact'], helpdesk: ['support_ticket'] })
+export const APP_SUBJECTS = Object.freeze({ products: ['product'], crm: ['deal', 'company', 'contact'], helpdesk: ['support_ticket'], sales: ['orders'], properties: ['property', 'sales', 'lettings'], alm: ['bug', 'test_result'], knowledge: ['knowledge_article'], creative: ['creation', 'creative_asset'] })
 
 /** Lower case, no accent, no apostrophe: what every comparison of words is made on. The length never changes, so a place found in it is a place in the sentence. */
 export const flat = (s) => Array.from(String(s ?? '').normalize('NFC')).map((c) => { const x = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /[’'\u00a0\u202f]/.test(c) ? ' ' : x.length === c.length ? x : c }).join('')
@@ -117,7 +121,8 @@ export function checkSpec (given) {
       if (me === undefined || !OPS.includes(c.op) || !Number.isFinite(c.v) || c.v < 0 || c.v > 1e12 || (me.moves && (c.op === '<' || c.v === 0))) return null
       conds.push({ k: c.k, op: c.op, v: c.v })
     } else if (c.f !== undefined) {
-      if (stateOf(given.on, c.f) === undefined) return null
+      const st = stateOf(given.on, c.f)
+      if (st === undefined || st.as !== undefined) return null
       conds.push({ f: c.f })
     } else {
       if (!S.n.includes(c.n) || typeof c.v !== 'string' || c.v.trim() === '' || c.v.length > 80) return null
@@ -128,6 +133,8 @@ export function checkSpec (given) {
   if (given.eff !== 'guide' && conds.length === 0 && ev !== 'create') return null
   // what cannot be true when a write happens cannot stop it
   if ((given.eff === 'block' || given.eff === 'ask') && conds.some((c) => measureOf(given.on, c.k)?.daily)) return null
+  // a gesture is a moment, a number of days grows on its own: the two never meet
+  if (conds.some((c) => measureOf(given.on, c.k)?.daily) && conds.some((c) => PASSING(given.on, c))) return null
   const act = given.eff === 'act' ? String(given.act ?? '').replace(/\s+/g, ' ').trim().slice(0, ACT_MAX) : ''
   if (given.eff === 'act' && act === '') return null
   return { on: given.on, ev, conds, eff: given.eff, who: given.eff === 'ask' || given.eff === 'guide' ? 'agents' : given.who === 'agents' ? 'agents' : 'all', act, kind: given.eff === 'act' ? kindOf(given.on, given.kind) : '' }
@@ -184,9 +191,13 @@ const OPERATORS = [['>=', /superieur\w* ou egal\w*( a)?|egal\w* ou superieur\w*(
 const UNITS = [['money', /^(k?€|k|euros?|\$|dollars?)/], ['%', /^(%|pour|percent|per cent)/], ['unit', /^(piece|unit)/], ['day', /^(jour|day)/], ['contact', /^(contact|people)/]]
 const FILLER = /^(si|quand|lorsqu?e?|des|que|qui|apres|avant|tout|toute|tous|toutes|chaque|fois|pour|les?|la|une?|son|sa|ses|mes|mon|ma|est|sont|sera|etre|avoir|ont|dans|avec|sur|par|aux|passe|passent|devient|arrive|recu|recoit|renseigne\w*|type|genre|kaby|agents?|user|utilisateur|quelqu|ajoute\w*|modifie\w*|change\w*|cas|depuis|mettre|mise?|met|vente|plus|moins|demande\w*|adresse|donne\w*|veut|veux|nouveau|nouvelle|compte\w*|ecart|ils?|elles?|d|the|an?|is|are|has|have|its?|his|her|their|with|without|when|if|once|whenever|before|after|every|each|time|somebody|someone|becomes?|goes|gets?|falls?|than|for|from|by|of|to|in|on|new|added?|changed?|created?|puts?|sale|euros?|le|du|de|au|et|and|or|ou|any|secteur|sector|ville|city|categorie|category|etape|stage|etat|status)$/
 
+/** The words of an effect: what is left of « block shipping an order » once they are gone is part of the case. */
+const EFFECT_WORDS = /empech\w+|interdi\w+|refus\w+|bloqu\w+|ne (peut|doit|peuvent|doivent)? ?pas|impossible|(block|prevent|forbid|refuse|stop)\w*|(can|must|do|may) ?not|don t|can t|(me )?demand\w* (moi )?(mon |son |l |une? )?(accord|approbation|autorisation|validation)( d abord)?|(mon |l )?(accord|approbation|autorisation)|ask (me )?(first |before )?(for )?(my |an )?(approval|permission)?|get my approval|d abord|first|enregistr\w*|modifi\w*|sav(e|ing)\b|chang(e|ing)\b|pass(er|e|ing)\b|mark\w*|let\b|laisser|wait\b/g
+/** The names of the fields say nothing on their own (« its severity is P1 »). */
+const FIELD_WORDS = new Set(Object.values(FIELD_NAMES).flatMap((x) => [x.en, x.fr]).flatMap((x) => flat(x).split(' ')))
 export function effectOf (action, whole) {
   if (/\b(ne |n )?(jamais|toujours)\b|\b(never|always)\b|vouvoi\w+|tutoi\w+|\bton\b (pro|poli|simple|amical)/.test(whole) && !/\d/.test(whole) && !/en vente|on sale/.test(whole)) return 'guide'
-  if (/empech\w+|interdi\w+|refus\w+|bloqu\w+|ne (peut|doit|peuvent|doivent) pas|impossible|\b(block|prevent|forbid|refuse|stop)\w*|(can|must) ?not|cannot|can t/.test(action)) return 'block'
+  if (/^(kaby )?(ne pas|do not|don t)\b|empech\w+|interdi\w+|refus\w+|bloqu\w+|ne (peut|doit|peuvent|doivent) pas|impossible|\b(block|prevent|forbid|refuse|stop)\w*|(can|must) ?not|cannot|can t/.test(action)) return 'block'
   if (/\baccord\b|valid\w+|approuv\w+|approbation|autorisation|\bapprov\w+|ask me\b(?! (to|for) (a|two|\d))|permission/.test(action)) return 'ask'
   return SEARCHING.test(action) || KIND_WORDS.some((x) => x[1].test(action)) ? 'act' : ''
 }
@@ -269,6 +280,9 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
   let places = placesIn(t)
   // « Block a deal if its amount … »: what is refused or asked for is what it is about, said in the other half
   if (places.length === 0 && (eff === 'block' || eff === 'ask')) places = placesIn(' ' + doing + ' ')
+  // « Block shipping an order if … »: the gesture that is refused or asked for is half of the case
+  const gesture = (s) => (isWork(s) && (eff === 'block' || eff === 'ask') && doing !== n ? SUBJECTS[s].f.filter((y) => y.does && y.re.test(doing)) : [])
+  if (cond !== full) { const said = placesIn(' ' + doing + ' ').filter((p) => gesture(p.s).length > 0); if (said.length > 0) places = said }
   const guessed = places.length === 0
   spec.on = places[0]?.s ?? (mine.includes(was) ? was : mine[0])
   if (eff !== 'guide' && (joinsCases(q.slice(...cond)) || /\b(?:ou|or) (?:si|s il|quand|lorsqu\w*|if|when)\b/.test(doing))) {
@@ -283,11 +297,15 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
     if (!/\bcree\w* ou modifie|created or changed/.test(t)) spec.ev = 'create'
     eat(/\b(est |a ete |is )?(cree\w*|created)( ou modifie\w*| or changed)?/); eat(/\b(nouve(au|lle)|new)\b/)
   }
+  // the rest of that half is read with the case, so nothing of it is left out in silence
+  if (cond !== full && isWork(spec.on) && (eff === 'block' || eff === 'ask')) t += doing.replace(EFFECT_WORDS, ' ') + ' '
   for (const y of S.f) if (y.re.test(t)) { spec.conds.push({ f: y.k }); eat(y.re) }
   t = t.replace(new RegExp('\\b(' + Object.keys(NUMBER_WORDS).join('|') + ')\\b(?= (contacts?|people|jours?|days?|pieces?|units?|euros?))', 'g'), (w) => NUMBER_WORDS[w])
   // 2,000 as English writes it
   t = t.replace(/(\d),(?=\d{3}(\D|$))/g, '$1')
-  const N = /[€$]? ?(\d[\d ]*(?:[.,]\d+)?) ?(k€|k\b|€|\$|euros?|dollars?|%|pour cent|per ?cent|pieces?|unites?|units?|jours?|days?|contacts?|people)?(?=[ ,;.]|$)/
+  // a choice that is a code (« P1 ») is read before the numbers: its figure is not one
+  for (const name of S.n) for (const o of words[spec.on]?.[name] ?? []) { const w = flat(o.label).trim(); if (/^[a-z]+\d+$/.test(w) && new RegExp('\\b' + w + '\\b').test(t)) { eat(new RegExp('\\b' + w + '\\b')); spec.conds.push({ n: name, v: o.key, l: o.label }) } }
+  const N = /(?<![a-z\d])[€$]? ?(\d[\d ]*(?:[.,]\d+)?) ?(k€|k\b|€|\$|euros?|dollars?|%|pour cent|per ?cent|pieces?|unites?|units?|jours?|days?|contacts?|people)?(?=[ ,;.]|$)/
   for (const seg of t.split(/ (?:et|and) (?!plus|moins|more|less)/)) {
     const g = seg.match(N)
     if (!g) continue
@@ -304,7 +322,7 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
     t = t.replace(seg, left)
   }
   // « refunds more than 50 € » is one condition, not a gesture and an amount
-  spec.conds = spec.conds.filter((c) => { const by = c.f === undefined ? undefined : stateOf(spec.on, c.f).by; return by === undefined || !spec.conds.some((o) => o.k === by) })
+  spec.conds = spec.conds.filter((c) => { const by = c.f === undefined ? undefined : stateOf(spec.on, c.f).by; return by === undefined || !spec.conds.some((o) => o.k === by) }).map((c) => ({ ...(stateOf(spec.on, c.f)?.as ?? c) }))
   // the choices of a list, by their own names
   for (const name of S.n) {
     for (const o of words[spec.on]?.[name] ?? []) {
@@ -328,7 +346,7 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
   free('sector', /\b(banques?|banks?|assurances?|insurances?)\b/)
   free('city', /\b(?:ville de|ville est|city of|city is|basee? a|based in|located in) ?[«“"]? ?([a-z-]{3,})\b/)
   t = t.replace(new RegExp('\\b(' + S.re.source + ')\\b', 'g'), ' ')
-  const unread = cond === full && action === full && eff !== '' ? [] : t.split(/[^a-z0-9-]+/).filter((w) => w.length > 2 && !FILLER.test(w))
+  const unread = cond === full && action === full && eff !== '' ? [] : t.split(/[^a-z0-9-]+/).filter((w) => (w.length > 2 || /[a-z]\d/.test(w)) && !FILLER.test(w) && !FIELD_WORDS.has(w))
   // nothing was said of when: the sentence was one piece, and all of it may be the action
   if (except !== '') unread.push(clipped(except))
   return { phrase: upper(whole) + (whole === '' ? '' : '.'), spec, unread, guessed, search: eff === 'act' && SEARCHING.test(doing) }
@@ -367,6 +385,8 @@ const OP_WORDS = { fr: { '>': 'plus de', '>=': 'au moins', '<': 'moins de' }, en
 const de = (s) => (/^au /.test(s) ? 'd’' : 'de ') + s
 function sayCond (on, c, lang, currency) {
   const fr = lang === 'fr'
+  const own = isWork(on) ? (c.k !== undefined ? measureOf(on, c.k) : c.f !== undefined ? stateOf(on, c.f) : undefined)?.say?.[fr ? 'fr' : 'en'] : undefined
+  if (own !== undefined) return c.k === undefined ? own : own(OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(on, c, lang, currency))
   if (c.k !== undefined) {
     const a = OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(on, c, lang, currency)
     if (c.k === 'drop') return inLang('le prix baisse ' + de(a), 'the price drops by ' + a, lang)
@@ -383,12 +403,15 @@ function sayCond (on, c, lang, currency) {
   if (c.f !== undefined) return { nophoto: inLang('il n’a pas de photo', 'it has no photo', lang), pro: inLang('il a un e-mail professionnel', 'they have a work e-mail', lang), nomail: inLang('il n’a pas d’e-mail', 'they have no e-mail', lang), nophone: inLang('il n’a pas de téléphone', 'they have no phone number', lang), sell: inLang('il est mis en vente', 'it is put on sale', lang), gone: inLang('il est retiré ou supprimé', 'it is taken off or deleted', lang),
     refund: inLang('un remboursement est inscrit', 'a refund is entered', lang), nosource: inLang('la réponse est écrite sans source', 'the answer is written without a source', lang), security: inLang('c’est un signalement de sécurité', 'it is a security report', lang), angry: inLang('le client est en colère', 'the customer is angry', lang) }[c.f]
   const name = FIELD_NAMES[c.n][fr ? 'fr' : 'en']
-  return fr ? (/^[aeiouyéèê]/.test(name) || ['sector', 'status', 'request_type', 'channel', 'acting'].includes(c.n) ? 'son ' : 'sa ') + name + ' est « ' + (c.l ?? c.v) + ' »' : 'its ' + name + ' is “' + (c.l ?? c.v) + '”'
+  return fr ? (/^[aeiouyéèê]/.test(name) || ['sector', 'status', 'request_type', 'channel', 'acting', 'kind', 'district', 'verdict', 'topic', 'rights'].includes(c.n) ? 'son ' : 'sa ') + name + ' est « ' + (c.l ?? c.v) + ' »' : 'its ' + name + ' is “' + (c.l ?? c.v) + '”'
 }
 /** When it plays, in words. */
 export function whenOf (spec, lang) {
   const fr = lang === 'fr'
   const does = passing(spec)[0]
+  const own = does?.f === undefined ? undefined : stateOf(spec.on, does.f).when
+  if (own !== undefined) return own[fr ? 'fr' : 'en']
+  if (does?.k === 'lowered') return inLang('Le prix d’un bien change', 'The price of a property changes', lang)
   if (does?.f === 'sell') return inLang('Un produit est mis en vente', 'A product is put on sale', lang)
   if (does?.f === 'gone') return inLang('Un produit est retiré ou supprimé', 'A product is taken off or deleted', lang)
   if (does?.k === 'drop') return inLang('Le prix d’un produit change', 'The price of a product changes', lang)
@@ -422,11 +445,11 @@ export function sayRule (spec, lang = 'en', currency = 'EUR') {
 export function nameRule (spec, phrase, lang = 'en', currency = 'EUR') {
   const fr = lang === 'fr'
   const c = spec.conds.find((y) => y.f !== undefined && !PASSING(spec.on, y)) ?? spec.conds[0]
-  if (c === undefined || spec.eff === 'guide') return String(phrase).replace(/[.]$/, '').split(' ').slice(0, 6).join(' ')
+  if (c === undefined || spec.eff === 'guide') return String(phrase).replace(/[.]$/, '').split(' ').slice(0, 6).join(' ').replace(/[,;:]$/, '')
   if (c.k === 'people') return upper(sayCond(spec.on, c, lang, currency).replace(/^(elle a|it has) /, ''))
   if (c.k !== undefined) return measureOf(spec.on, c.k).label[fr ? 'fr' : 'en'] + inLang(' : ', ': ', lang) + OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(spec.on, c, lang, currency)
   if (c.f !== undefined) return stateOf(spec.on, c.f).does ? whenOf(spec, lang) : upper(stateOf(spec.on, c.f).label[fr ? 'fr' : 'en'])
-  return upper(SUBJECTS[spec.on].one[fr ? 'fr' : 'en'].replace(/^(une?|a) /, '')) + inLang(' : ', ': ', lang) + (c.l ?? c.v)
+  return upper(SUBJECTS[spec.on].one[fr ? 'fr' : 'en'].replace(/^(une?|an?) /, '')) + inLang(' : ', ': ', lang) + (c.l ?? c.v)
 }
 /** Two rules that look at the same things with the same effect. */
 export const nearly = (a, b) => a.eff !== 'guide' && a.eff === b.eff && a.on === b.on && a.conds.length > 0 && a.conds.map((c) => c.k ?? c.f ?? c.n + c.v).sort().join() === b.conds.map((c) => c.k ?? c.f ?? c.n + c.v).sort().join()
