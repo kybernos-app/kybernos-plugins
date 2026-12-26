@@ -354,7 +354,7 @@ export function makeHome ({ React, kbe: say }) {
     now.current.locked = can.unread === true
 
     // ── what is drawn ──
-    const App = ({ id, small }) => { const a = byId.get(id); return h(React.Fragment, null, h(Pic, { app: a }), a?.label && !small ? h('i', { className: 'khh-label' }, a.label) : null) }
+    const App = ({ id, small }) => { const a = byId.get(id); return h(React.Fragment, null, h(Pic, { app: a }), a?.label && !small ? h('i', { className: 'khh-label' + (a?.install ? ' go' : '') }, a.label) : null) }
     const appButton = (id, more) => h('button', { type: 'button', className: 'khh-app', 'data-kh-app': id, title: byId.get(id)?.name, onClick: () => { setFolder(null); byId.get(id)?.open() }, ...more }, App({ id }), h('b', null, nameOf({ k: 'app', id })))
     const offButton = (label, onClick) => (ed ? h('button', { type: 'button', className: 'khh-off', 'aria-label': kbe('Take off: ', 'Enlever : ') + label, onClick }) : null)
     const tile = (it) => {

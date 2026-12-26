@@ -228,8 +228,8 @@ ok('an item opens the page on that app (the selection the page reads at mount), 
   } finally { globalThis.localStorage = keep; delete window.__KB_OPEN__ }
 })
 
-await okAsync('a module of the Applications page opens alone on the app that holds it, the way in of Apps forgets it, and a missing module is asked of Kaby', async () => {
-  const store = {}, pages = [], asked = []
+await okAsync('a module of the Applications page opens alone on the app that holds it, the way in of Apps forgets it, and a missing module is installed from the page or asked of Kaby', async () => {
+  const store = {}, pages = [], asked = [], reqs = []
   const keep = globalThis.localStorage, real = globalThis.fetch
   globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v) } }
   window.__KB_OPEN__ = (p) => { pages.push(p.view); return true }
@@ -237,7 +237,14 @@ await okAsync('a module of the Applications page opens alone on the app that hol
   const app = (id, ...keys) => ({ id, name: id, objects: keys.map((key) => ({ key, fields: [] })) })
   let away = []
   let dbs = [app('shop', 'contact', 'property'), app('qa', 'scenario', 'improvement', 'bug')]
-  globalThis.fetch = async () => ({ status: 200, json: async () => ({ ok: true, dbs, archived: away }) })
+  let moduleAnswer = null // the host's answer to POST /module
+  globalThis.fetch = async (url, init) => {
+    let body = null
+    try { body = init && typeof init.body === 'string' ? JSON.parse(init.body) : null } catch (e) { body = null }
+    reqs.push({ url: String(url), body })
+    if (String(url).endsWith('/module')) return { status: 200, json: async () => moduleAnswer ?? { ok: true } }
+    return { status: 200, json: async () => ({ ok: true, dbs, archived: away }) }
+  }
   try {
     const tile = (id) => T.launcherTiles().find((t) => t.id === id)
     const sel = () => JSON.parse(store['kybernos.db.selection'])
@@ -259,6 +266,9 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.equal(typeof core.register(entry({ over: 9 })), 'function')
     assert.equal(typeof core.register(entry({ id: 'y-tile', art: 'issues' })), 'function')
     assert.deepEqual(core.list().map((t) => t.over), [9, null])
+    // the page keeps the two ways of a shipped module: the plan of what it adds and the install itself
+    assert.equal(typeof core.register(entry({ id: 'z-tile', art: 'issues', plan: () => 1, install: () => 2 })), 'function')
+    assert.deepEqual([core.list().find((t) => t.id === 'z-tile').plan(), core.list().find((t) => t.id === 'z-tile').install()], [1, 2])
     assert.equal(T.screensUrl('alm', 'a1', 'bug', 'r&1', 'fr'), '/kybernos-db/screens/?db=a1&lang=fr&app=alm&object=bug&record=r%261')
     assert.equal(T.screensUrl('knowledge', 'a1', 'knowledge_article', '', 'en'), '/kybernos-db/screens/?db=a1&lang=en&app=knowledge')
     assert.equal(T.screensUrl('notes', 'a1', 'note', 'r1', 'en'), '/kybernos-db/screens/notes.html?db=a1&lang=en&app=notes&object=note&record=r1')
@@ -284,22 +294,44 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.equal(await tile('inventory').ready(), false, 'no products of the module, no stock')
     pages.length = 3
     dbs = [app('qa', 'scenario', 'improvement')]
-    assert.equal(await tile('issues').ready(), false, 'ideas for later are not a bug tracker')
+    assert.equal(await tile('issues').ready(), 'install', 'ideas for later are not a bug tracker: the shipped ALM can be installed')
     assert.deepEqual([await T.moduleSeam.offered('creative'), await T.moduleSeam.offered('nope')], [true, false], 'the old Studio page offers the app no base has')
+    // a shipped module is installed from the page, without asking Kaby: what it will add is read first
+    moduleAnswer = { ok: true, id: 'alm-fixes', adds: [{ id: 'projects', name: { en: 'Projects', fr: 'Projets' } }, { id: 'alm-fixes', name: { en: 'Fixes and deliveries (ALM)', fr: 'Correctifs et livraisons (ALM)' } }] }
+    const plan = await tile('issues').plan()
+    assert.deepEqual([plan.ok, plan.adds.map((a) => a.id)], [true, ['projects', 'alm-fixes']])
+    const askedPlan = reqs[reqs.length - 1]
+    assert.ok(askedPlan.url.endsWith('/module') && askedPlan.body.op === 'plan' && askedPlan.body.id === 'alm-fixes', JSON.stringify(askedPlan))
+    moduleAnswer = { ok: true, db: 'b1', installed: ['projects', 'alm', 'alm-fixes'] }
+    assert.equal((await tile('issues').install()).ok, true)
+    const askedAdd = reqs[reqs.length - 1]
+    assert.ok(askedAdd.url.endsWith('/module') && askedAdd.body.op === 'add' && askedAdd.body.id === 'alm-fixes' && ['fr', 'en'].includes(askedAdd.body.lang), JSON.stringify(askedAdd))
+    assert.equal(asked.length, 0, 'Kaby is not asked for a module the page can install')
+    // a refusal from the host comes back as a message to show, with Try again
+    moduleAnswer = { ok: false, error: 'invalid', message: 'the module does not fit this base' }
+    assert.deepEqual(await tile('issues').install(), { ok: false, message: 'the module does not fit this base' })
+    // opened directly (an older page, or after the install), a shipped module that is not in yet goes in and the way home is taken
+    moduleAnswer = { ok: true, db: 'b1', installed: ['alm-fixes'] }
     await tile('issues').open()
-    assert.ok(asked.length === 1 && asked[0].includes('alm-fixes') && pages.length === 3)
+    assert.ok(asked.length === 0 && pages.length === 4)
+    // a module nobody ships is still asked of Kaby
+    await tile('inventory').open()
+    assert.ok(asked.length === 1 && (asked[0].includes('Inventaire') || asked[0].includes('Inventory')), String(asked[0]))
+    assert.equal(pages.length, 4)
     // put away with its app: the tile says so and leads to the archived apps, it never asks for a second one
     away = [app('shop', 'contact', 'orders')]
     assert.equal(await tile('sales').ready(), 'archived')
     await tile('sales').open()
-    assert.ok(asked.length === 1 && pages.length === 4)
+    assert.ok(asked.length === 1 && pages.length === 5)
     // no app at all: the memory needs none and opens, the rights still do
     dbs = []; away = []
     assert.deepEqual([await tile('memory').ready(), await tile('access').ready()], [true, false])
+    await tile('access').open()
+    assert.equal(pages.length, 6)
     await tile('memory').open()
-    assert.deepEqual([sel().db, sel().solo, asked.length, pages.length], ['', 'memory', 1, 5])
+    assert.deepEqual([sel().db, sel().solo, asked.length, pages.length], ['', 'memory', 1, 7])
     await tile('skills').open()
-    assert.deepEqual([await tile('skills').ready(), sel().solo, pages.length], [true, 'skills', 6])
+    assert.deepEqual([await tile('skills').ready(), sel().solo, pages.length], [true, 'skills', 8])
     assert.match(T.freeUrl('skills', 'fr'), /\/screens\/skills\.html\?app=skills&lang=fr$/)
     assert.match(T.freeUrl('skills', 'fr', true), /&chat=1$/)
     assert.doesNotMatch(T.freeUrl('memory', 'fr', true), /chat/)

@@ -1,10 +1,12 @@
 // The modules this bundle ships that a person can ask for by name: on the Applications page, or from Kaby with `module_turn` (agent/module-tools.mjs).
 // The ALM (alm.mjs) and the Creative Studio (creative.mjs) have their own way in, because they link the projects first; the products, the sales and the properties (commerce.mjs) as well, because a base may already have their tables. Any other one is its file, `<id>.json`, put in the business base with the shipped modules it requires.
 
-import { ensureBusiness, installModule, languageOfDb } from './engine.mjs'
+import { isUlid } from '../core/index.mjs'
+import { ensureBusiness, installModule, languageOfDb, readBusiness } from './engine.mjs'
 import { ALM, ALM_FIXES, activeIn, almManifest, installAlm } from './alm.mjs'
 import { CREATIVE, installCreative } from './creative.mjs'
-import { COMMERCE, installCommerce, priced } from './commerce.mjs'
+import { COMMERCE, PROPERTIES, installCommerce, priced } from './commerce.mjs'
+import { PRODUCTS_MODULE } from './products.mjs'
 import { pathsOf } from './host.mjs'
 import { validateModule } from './spec.mjs'
 
@@ -54,4 +56,52 @@ export function installShipped (service, { id, lang = 'en', by = 'person', snaps
     return null
   }
   return put(id) ?? { ok: true, db: base.id, installed }
+}
+
+/** The name of a shipped module, in both languages, for what the page shows before an install. */
+const nameOf = (id) => {
+  let name = {}
+  try { name = shippedManifest(id).name || {} } catch (e) { /* a module without its file keeps its id */ }
+  return { en: String(name.en || id), fr: String(name.fr || name.en || id) }
+}
+const entryOfShipped = (id) => ({ id, name: nameOf(id) })
+
+/**
+ * What turning `id` on would add, in the order it would, without writing anything: `{ ok: true, id, adds: [{ id, name: { en, fr } }] }`.
+ * It follows the installers above: the generic path walks `requires` (an already active module is left out; a needed module the base already knows is not brought back),
+ * ALM and the Creative Studio bring the Projects module they link first (and Project tasks for the fix campaigns), the shop's modules bring Products.
+ */
+export function planShipped (service, { id }) {
+  if (!OFFERED.includes(id)) return no('unknown_module', 'no shipped module "' + String(id) + '"')
+  const known = readBusiness(pathsOf(service.dir).business)
+  const found = isUlid(known.db) ? service.byId(known.db) : null
+  const db = found !== null && found.ok ? found.db : null
+  const active = (want) => db !== null && activeIn(db, want)
+  const inBase = (want) => db !== null && db.modules().some((m) => m.id === want)
+  const out = []
+  const push = (want) => { if (!active(want)) out.push(entryOfShipped(want)) }
+  if (id === ALM || id === ALM_FIXES) {
+    push('projects')
+    if (id === ALM_FIXES) push('project-tasks')
+    for (const want of id === ALM ? [ALM] : [ALM, ALM_FIXES]) push(want)
+  } else if (id === CREATIVE) {
+    push('projects')
+    push(CREATIVE)
+  } else if (COMMERCE.includes(id)) {
+    if (id !== PROPERTIES && id !== PRODUCTS_MODULE) push(PRODUCTS_MODULE)
+    push(id)
+  } else {
+    const seen = new Set()
+    const put = (want, asked) => {
+      if (want === 'core' || seen.has(want) || active(want)) return
+      seen.add(want)
+      if (asked && !OFFERED.includes(want) && (!NEEDED.includes(want) || inBase(want))) return
+      let requires = []
+      try { requires = Array.isArray(shippedManifest(want).requires) ? shippedManifest(want).requires : [] } catch (e) { /* no manifest, no needs */ }
+      for (const need of requires) put(need, true)
+      out.push(entryOfShipped(want))
+    }
+    put(id, false)
+  }
+  return { ok: true, id, adds: out }
 }

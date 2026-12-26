@@ -111,6 +111,8 @@ The registry of the modules is the meta key `modules` of the base (`db.modules()
 - Kaby: `module_list`, `module_draft` (checked and tried in a throw-away copy, nothing written), `module_apply`, `module_turn`, `module_rollback` (`agent/module-tools.mjs`);
   the last three ask the person on a card.
 - The page: a Modules tab on the base; `POST /kybernos-db/module { db, id, op: on|off|rollback }`, owner only. The dashboards find a trade's db through `templates`.
+  On the Applications page a shipped module the base does not have yet says « Install »: `POST /kybernos-db/module { id, op: plan }` lists what adding it would add
+  (`{ ok, adds: [{ id, name: { en, fr } }] }`, nothing written), the page confirms, then `{ op: add, id, lang }` puts it in and opens it.
 
 Tests: `test-modules.mjs`.
 
