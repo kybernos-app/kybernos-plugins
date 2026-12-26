@@ -8,7 +8,7 @@
 import { isPlain, normalizeField } from '../core/index.mjs'
 
 export const OBJECT_KEY = /^[a-z][a-z0-9_]{0,39}$/
-export const MAX_OBJECTS = 100
+export const MAX_OBJECTS = 300
 export const MAX_FIELDS = 60
 
 const OBJECT_KEYS = ['key', 'label', 'title', 'fields', 'archived', 'log']

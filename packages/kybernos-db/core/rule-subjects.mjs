@@ -430,8 +430,8 @@ export function workRow (object, v, get, all = () => []) {
   return {
     ...Object.fromEntries(S.n.map((n) => [n, v[n] ?? ''])),
     ...Object.fromEntries(S.f.filter((y) => FLAGS[y.k] !== undefined).map((y) => [y.k, FLAGS[y.k](v, get)])),
-    ...Object.fromEntries(S.m.filter((y) => y.from !== undefined).map((y) => [y.k, y.from(v)])),
     ...(object === 'property' ? { price: num(v.price) } : S.m.some((y) => y.k === 'amount') ? { amount: num(v[S.m.find((y) => y.k === 'amount').of ?? 'value']) } : {}),
+    ...Object.fromEntries(S.m.filter((y) => y.from !== undefined).map((y) => [y.k, y.from(v)])),
     ...(object === 'time_off' && !blank(v.date) ? { length: Math.round((Date.parse(v.until || v.date) - Date.parse(v.date)) / DAY) + 1, away: v.status === 'no' ? 0 : awayWith(v, all(object)) } : {}),
     ...(object === 'attendee' && !blank(v.event) ? { filled: filledWith(v, get('event', v.event), all(object)) } : {}),
   }

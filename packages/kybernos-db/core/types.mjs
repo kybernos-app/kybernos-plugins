@@ -23,7 +23,7 @@ export const COLORS = ['gray', 'red', 'amber', 'green', 'teal', 'blue', 'purple'
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 export const MAX_ATTACHMENTS = 20
 export const MAX_LINKS = 1000
-export const MAX_OPTIONS = 50
+export const MAX_OPTIONS = 100
 
 const LIMITS = { text: 1000, longtext: 100000, url: 2048, email: 320, phone: 64 }
 const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/
