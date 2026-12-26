@@ -116,3 +116,10 @@ test('a block drawn by the app keeps its name in a layout, and only a plain name
   assert.match(keep('ideas'), /"panel"/)
   assert.doesNotMatch(keep('<b>'), /panel/)
 })
+
+test('the reason of a request starts with a capital when it is a rule of the person, and only then', () => {
+  const whyOf = runInNewContext(between(src('ideas.js'), 'const whyOf', '\n') + '; whyOf', { inLang: (l) => l?.fr })
+  assert.equal(whyOf({ rules: ['r1'], why: { fr: 'ta règle : « demander mon accord. »' } }), 'Ta règle : « demander mon accord. »')
+  assert.equal(whyOf({ rules: [], why: { fr: 'un prix baisse de 10 % ou plus.' } }), 'un prix baisse de 10 % ou plus.', 'the wordings of Products stay')
+  assert.equal(whyOf({ why: undefined }), '')
+})
