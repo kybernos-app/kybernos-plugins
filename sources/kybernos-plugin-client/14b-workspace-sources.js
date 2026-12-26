@@ -39,7 +39,7 @@ textarea.kbwsh-edit{font-family:inherit;font-size:calc(var(--kb-fs)*14/15);line-
 @container kbpanel (max-width:480px){.kbwsh{flex-wrap:wrap}.kbwsh .kb-bar-search{width:120px}}
 `
     const KbWorkspaceTabs = ({ tabs, tab, chooseTab, icon }) => {
-      const label = t => t === 'Deliverables' ? kbt('menu.deliverables') : t === kbt('kbui.details') ? kbe('Context', 'Contexte') : t
+      const label = t => t === 'Threads' ? kbe('Threads', 'Fils') : t === 'Deliverables' ? kbt('menu.deliverables') : t === kbt('kbui.details') ? kbe('Context', 'Contexte') : t
       const title = kbe('Workspace sections', 'Rubriques de l’espace')
       return h('nav', { className: 'kbprojectv2-nav', 'aria-label': title },
         h('select', { className: 'kbprojectv2-field kbprojectv2-select', 'aria-label': title, 'data-kb': 'project-section', value: tab, onChange: e => chooseTab(e.target.value) }, tabs.map(t => h('option', { key: t, value: t }, label(t)))),

@@ -2823,10 +2823,10 @@ window.__ModuleLoader__.load({
             const l = w !== null && w !== undefined && typeof w.label === 'function' ? w.label('dashboards') : null
             if (typeof l === 'string' && l.trim() !== '') return l
           } catch (e) { /* no such seam: the default name */ }
-          return kt('Dashboards', 'Dashboards')
+          return kt('Tableaux de bord', 'Dashboards')
         }
         /** What the gallery is for. It is the first line of the « ? » card (`lead`), not a line under the title. */
-        const galleryLead = () => kt('Tes dashboards sont des fichiers. Pars d’un preset, ou demande à l’IA d’en construire un.', 'Your dashboards are files. Start from a preset, or ask the AI to build one.')
+        const galleryLead = () => kt('Tes tableaux de bord sont des fichiers. Pars d’un modèle, ou demande à l’IA d’en construire un.', 'Your dashboards are files. Start from a preset, or ask the AI to build one.')
         /** Where the Suite's Help is not there, the description stays under the title, as it always was. */
         const subFallback = (cls, text) => {
           try { if (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help) return null } catch (e) { /* draw it */ }
@@ -3218,7 +3218,7 @@ window.__ModuleLoader__.load({
             g += '<g transform="translate(' + n.x + ',' + n.y + ')"><g class="kbdb-fnode" data-nid="' + esc(n.id) + '" style="--i:' + i + '">'
               + '<rect class="nb" width="' + NW + '" height="' + NH + '" rx="12"/>'
               + '<circle class="kbdb-fport" cx="0" cy="' + NH / 2 + '" r="4.5"/><circle class="kbdb-fport" cx="' + NW + '" cy="' + NH / 2 + '" r="4.5"/>'
-              + '<text class="nk" x="14" y="17">' + esc(n.k) + '</text>'
+              + '<text class="nk" x="14" y="17">' + esc(filterWord(n.k)) + '</text>'
               + '<circle class="' + (n.s === 'run' ? 'st-run' : '') + '" cx="' + (NW - 16) + '" cy="13" r="4" style="fill:' + (n.s === 'idle' ? 'transparent' : col) + ';stroke:' + col + ';stroke-width:1.5"/>'
               + '<text class="nt" x="14" y="35">' + esc(cutText(n.t, 22)) + '</text><text class="ns" x="14" y="50">' + esc(cutText(n.sub, 28)) + '</text></g></g>'
           })
@@ -3832,7 +3832,7 @@ window.__ModuleLoader__.load({
           }
           return h('div', { className: 'kbdb-kan' + (stale ? ' kbdb-stale' : ''), style: { '--cols': cols.length } }, cols.map((c, ci) =>
             h('div', { key: ci, className: 'kbdb-kcol' + (over === ci ? ' over' : ''), onDragOver: wd.manual ? (e) => { e.preventDefault(); if (over !== ci) setOver(ci) } : undefined, onDrop: wd.manual ? (e) => { e.preventDefault(); move(ci) } : undefined, onDragLeave: wd.manual ? () => setOver(-1) : undefined },
-              h('h4', null, c.title, h('span', { className: 'n' }, c.total)),
+              h('h4', null, filterWord(c.title), h('span', { className: 'n' }, c.total)),
               h('div', { className: 'kbdb-kcards' },
                 c.cards.map((k, ki) => h('div', { key: ki, className: 'kbdb-kcard', style: { '--i': Math.min(ki, 8) }, draggable: wd.manual === true, onDragStart: wd.manual ? () => { drag.current = { ci, ki } } : undefined, onDragEnd: () => { drag.current = null; setOver(-1) } },
                   k.title, k.sub !== '' ? h('i', null, fmtWhen(k.sub, k.subType, Date.now())) : null,
@@ -3998,7 +3998,10 @@ window.__ModuleLoader__.load({
           // drawn with the live numbers; dragging and saving keep to the nodes as written
           const html = useMemo(() => {
             const tables = flowTables || {}
-            const shown = nodes.map((n) => (n.bind ? model.liveNode(n, tables[n.bind.source.provider + '|' + JSON.stringify(n.bind.source.params)]) : n))
+            const shown = nodes.map((n) => {
+              const said = Object.assign({}, n, { t: filterWord(n.t) }, n.bind ? { bind: Object.assign({}, n.bind, { template: filterWord(n.bind.template) }) } : {})
+              return n.bind ? model.liveNode(said, tables[n.bind.source.provider + '|' + JSON.stringify(n.bind.source.params)]) : said
+            })
             return paintFlow(Object.assign({}, wd, { nodes: shown }), { label: wd.title, failLabel: kt('en cas d’échec', 'on failure') })
           }, [wd, nodes, flowTables])
           const onDown = (e) => {
@@ -4572,9 +4575,9 @@ window.__ModuleLoader__.load({
           const liveFlow = wd.type === 'flow' && flow.state !== 'none'
           const status = liveFlow ? { state: flow.state, at: flow.at, partial: flow.partial, table: null } : src
           const footLabel = liveFlow
-            ? (() => { const ls = Array.from(new Set(model.flowSources(wd).map((x) => (model.PROVIDERS[x.source.provider] ? model.PROVIDERS[x.source.provider].label : x.source.provider)))); return ls.length > 2 ? ls.length + ' ' + kt('sources', 'sources') : ls.join(' + ') })()
+            ? (() => { const ls = Array.from(new Set(model.flowSources(wd).map((x) => (model.PROVIDERS[x.source.provider] ? filterWord(model.PROVIDERS[x.source.provider].label) : x.source.provider)))); return ls.length > 2 ? ls.length + ' ' + kt('sources', 'sources') : ls.join(' + ') })()
             : label
-          const noteFoot = ((isNote || !bound) && !liveFlow) ? h('div', { className: 'kbdb-wf' }, h('span', { className: 'sp' }, Ic(wd.rules ? 'check' : 'pencil', 12), ' ', wd.rules ? kt('Ce que Kybernos fait toujours', 'What Kybernos always does') : isNote ? kt('Écrit ici, enregistré dans ce dashboard', 'Written here, saved in this dashboard') : (wd.type === 'flow' ? kt('Dessiné ici, enregistré dans ce dashboard', 'Drawn here, saved in this dashboard') : kt('Tes cartes, enregistrées dans ce dashboard', 'Cards are yours, saved in this dashboard')))) : null
+          const noteFoot = ((isNote || !bound) && !liveFlow) ? h('div', { className: 'kbdb-wf' }, h('span', { className: 'sp' }, Ic(wd.rules ? 'check' : 'pencil', 12), ' ', wd.rules ? kt('Ce que Kybernos fait toujours', 'What Kybernos always does') : isNote ? kt('Écrit ici, enregistré dans ce tableau de bord', 'Written here, saved in this dashboard') : (wd.type === 'flow' ? kt('Dessiné ici, enregistré dans ce tableau de bord', 'Drawn here, saved in this dashboard') : kt('Tes cartes, enregistrées dans ce tableau de bord', 'Cards are yours, saved in this dashboard')))) : null
           const foot = noteFoot !== null ? noteFoot : h('div', { className: 'kbdb-wf' },
             h('span', { className: 'kbdb-dot' + (status.state === 'error' ? ' err' : (status.partial || status.state === 'refreshing' ? ' warn' : '')) }),
             wd.source?.provider === 'agents.progress' && status.state === 'ok' && !status.sample && status.at ? h('span', { className: 'sp' }, footLabel + ' · ' + new Date(status.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) :
@@ -4656,8 +4659,48 @@ window.__ModuleLoader__.load({
           'A tool that asks for approval stops the chat until you answer': 'Un outil qui demande l’accord arrête le chat jusqu’à ta réponse',
           'This page never decides: each button opens where you decide': 'Cette page ne décide jamais : chaque bouton ouvre l’endroit où tu décides',
           'The cloud journal keeps 30 days, the first words asked only': 'Le journal du cloud garde 30 jours, seulement les premiers mots demandés',
+          // the other shipped presets: their names, their descriptions, the titles and the lines of their widgets (a name the person changed is not here, and stays)
+          // the names of the sources, and the kinds of the steps of a flow
+          'Tokens per day and model': 'Tokens par jour et modèle', 'Tokens per session': 'Tokens par session', 'Usage totals': 'Totaux d’usage', 'Automations this week': 'Automatisations de la semaine', 'Table rows': 'Lignes de tables', Agents: 'Agents',
+          agent: 'agent', agents: 'agents', input: 'entrée', memory: 'mémoire', output: 'sortie', result: 'résultat', trigger: 'déclencheur', waiting: 'en attente', work: 'travail',
+          Schedule: 'Horaire', Run: 'Exécution', Succeeded: 'Réussies', Failed: 'En échec', Skills: 'Skills', Lessons: 'Leçons',
+          'Usage and tokens': 'Usage et tokens', 'What your own keys and local models use, by day, model and session.': 'Ce que consomment tes clés et tes modèles locaux, par jour, modèle et session.', 'Tokens, 14 days': 'Tokens, 14 jours',
+          '{v} output tokens': '{v} tokens en sortie', 'Models used': 'Modèles utilisés', 'in the last 14 days': 'sur les 14 derniers jours', 'Cache read': 'Lu dans le cache', 'tokens served from cache': 'tokens servis par le cache',
+          'Sessions': 'Sessions', 'used tokens in 14 days': 'ont utilisé des tokens en 14 jours', 'Tokens per day': 'Tokens par jour', 'By provider': 'Par fournisseur', 'Tokens by model': 'Tokens par modèle',
+          'Busiest sessions': 'Sessions les plus actives', 'Automations health': 'Santé des automatisations', 'Runs, failures and what is planned this week.': 'Les exécutions, les échecs et ce qui est prévu cette semaine.',
+          'Runs, 14 days': 'Exécutions, 14 jours', '{v} failed': '{v} en échec', '{v} paused': '{v} en pause', 'Failing now': 'En échec maintenant', 'last run failed': 'dernière exécution en échec', 'Never run': 'Jamais lancées',
+          'active, no run yet': 'actives, pas encore lancées', 'Runs per day': 'Exécutions par jour', 'Runs by automation': 'Exécutions par automatisation', 'This week': 'Cette semaine', 'Latest runs': 'Dernières exécutions',
+          'By last result': 'Par dernier résultat', 'Last run failed': 'En échec', 'Last run done': 'Réussies', 'Paused': 'En pause', 'Automations board': 'Tableau des automatisations', 'AI Agent Teams': 'Équipes d’agents IA',
+          'Your AI Agent Teams, what they know and what they learned.': 'Tes équipes d’agents IA, ce qu’elles savent et ce qu’elles ont appris.', 'Teams defined': 'Équipes créées', '{v} declared skills': '{v} skills déclarés',
+          'Lessons recorded': 'Leçons enregistrées', '{v} runs in total': '{v} exécutions en tout', 'Skills installed': 'Skills installés', '{v} switched off': '{v} désactivés', 'Roles': 'Rôles', 'across all teams': 'dans toutes les équipes',
+          'Lessons per team': 'Leçons par équipe', 'Declared skills per team': 'Skills déclarés par équipe', 'Workspace pulse': 'Pouls de l’espace de travail',
+          'Sessions, creations and where the tokens go, at a glance.': 'Les sessions, les créations et où vont les tokens, en un coup d’œil.', 'Sessions with runs': 'Sessions avec exécutions', '{v} runs': '{v} exécutions', 'Creations': 'Créations',
+          'files made by your teams': 'fichiers faits par tes équipes', 'Where tokens go, 14 days': 'Où vont les tokens, 14 jours', 'Latest creations': 'Dernières créations', 'Notes': 'Notes', 'Automation pipeline': 'Parcours des automatisations',
+          'How a scheduled run travels, from the schedule to the files it makes, with a live number at every step.': 'Le trajet d’une exécution planifiée, de l’horaire aux fichiers qu’elle produit, avec un chiffre en direct à chaque étape.',
+          'Active automations': 'Automatisations actives', 'Planned this week': 'Prévues cette semaine', 'runs still to come': 'exécutions à venir', 'From schedule to deliverable': 'De l’horaire au livrable', '{v} active': '{v} actives',
+          '{v} runs, 14 days': '{v} exécutions, 14 jours', '{v} succeeded': '{v} réussies', '{v} files made': '{v} fichiers produits', '{v} waiting for a first run': '{v} en attente d’une première exécution',
+          'Which automations fail': 'Quelles automatisations échouent', 'When they run': 'Quand elles tournent', 'Latest failures': 'Derniers échecs', 'From skill to deliverable': 'Du skill au livrable',
+          'How work travels through Kybernos: skills, AI Agent Teams, sessions and the files they leave, with a live count at each step.': 'Le trajet du travail dans Kybernos : skills, équipes d’agents IA, sessions et fichiers produits, avec un compte en direct à chaque étape.',
+          '{v} roles in all': '{v} rôles en tout', 'The path of a piece of work': 'Le trajet d’un travail', '{v} teams': '{v} équipes', '{v} files': '{v} fichiers', '{v} learned': '{v} appris', '{v} scheduled': '{v} planifiées',
+          'Where the runs happen': 'Où ont lieu les exécutions', 'What each project produced': 'Ce que chaque projet a produit', 'Token routes': 'Trajet des tokens',
+          'Follow your tokens from provider to model to day, and see what the cache and the busiest sessions take.': 'Suis tes tokens du fournisseur au modèle puis au jour, et vois ce que prennent le cache et les sessions les plus actives.',
+          'Tokens, 30 days': 'Tokens, 30 jours', 'Providers': 'Fournisseurs', 'used in 30 days': 'utilisés en 30 jours', 'Served from cache': 'Servis par le cache', 'tokens you did not pay twice': 'tokens que tu n’as pas payés deux fois',
+          'Provider, model, day': 'Fournisseur, modèle, jour', 'Share by model': 'Part par modèle', 'Sessions that used the most': 'Sessions qui ont le plus consommé', 'Usage overview': 'Vue d’ensemble de l’usage',
+          'Sessions, tokens, active days and your favourite model at a glance, with a heatmap of the days you worked.': 'Les sessions, les tokens, les jours actifs et ton modèle préféré en un coup d’œil, avec la carte des jours où tu as travaillé.',
+          'that used tokens, 120 days': 'qui ont utilisé des tokens, 120 jours', 'Total tokens': 'Total des tokens', 'Active days': 'Jours actifs', 'days with at least one token': 'jours avec au moins un token',
+          'different models, 120 days': 'modèles différents, 120 jours', 'Favorite model': 'Modèle préféré', '{v}% of all tokens': '{v} % de tous les tokens', 'Tokens per day, 120 days': 'Tokens par jour, 120 jours',
+          'Compared with a short novel': 'Comparé à un court roman', 'more tokens than The Little Prince (about 22,000)': 'fois les tokens du Petit Prince (environ 22 000)', 'Usage by model': 'Usage par modèle',
+          'Which models carry your tokens, day by day, with input, output and share for each.': 'Quels modèles portent tes tokens, jour par jour, avec l’entrée, la sortie et la part de chacun.', 'across {v} models': 'sur {v} modèles',
+          'Input tokens': 'Tokens en entrée', 'new input, not cached': 'entrée nouvelle, hors cache', 'Output tokens': 'Tokens en sortie', 'written by the models': 'écrits par les modèles', 'Tokens per day, by model': 'Tokens par jour, par modèle',
+          'Models, 30 days': 'Modèles, 30 jours', 'Model': 'Modèle', 'In': 'Entrée', 'Out': 'Sortie', 'Share': 'Part', 'Agent progress': 'Avancement des agents',
+          'Latest observed turns on this host. Finished turns stay for one hour. A quiet agent may still be working.': 'Les derniers tours vus sur cet ordinateur. Un tour fini reste une heure. Un agent silencieux travaille peut-être encore.',
+          'Running agents': 'Agents en cours', 'Quiet ≥ 10 min': 'Silencieux ≥ 10 min', 'Alerts': 'Alertes', 'Tool results': 'Résultats des outils', 'Latest activity': 'Dernière activité', 'Waiting for approval': 'En attente d’accord',
+          'Kaby activity': 'Activité de Kaby',
+          'What was done on this computer and its cloud computers, by Kaby or in every chat: what waits for your yes, the tasks done by channel, the apps used, the automations, the teams and what the AI cost.': 'Ce qui a été fait sur cet ordinateur et ses ordinateurs cloud, par Kaby ou dans chaque chat : ce qui attend ton oui, les tâches faites par canal, les apps utilisées, les automatisations, les équipes et le coût de l’IA.',
         }
         const filterWord = (s) => (FILTER_FR[s] !== undefined ? kt(FILTER_FR[s], s) : s)
+        /** The name of a dashboard: a second copy of a preset carries a number (« Usage and tokens 2 »), kept after the word. */
+        const shippedName = (s) => { const m = /^(.+?)( \d+)$/.exec(String(s)); return m !== null && FILTER_FR[m[1]] !== undefined ? filterWord(m[1]) + m[2] : filterWord(s) }
         /** The choices made on a dashboard's filters, remembered per dashboard and per browser. */
         const filterChoices = {
           get (id) { try { const v = JSON.parse(window.localStorage.getItem('kybernos.dashboards.filters.' + id) || '{}'); return v !== null && typeof v === 'object' ? v : {} } catch (e) { return {} } },
@@ -4835,9 +4878,9 @@ window.__ModuleLoader__.load({
         /** The dashboard files the host could not read, named with the reason: a damaged file used to vanish from the gallery without a word. */
         function UnreadableNotice ({ items }) {
           if (!Array.isArray(items) || items.length === 0) return null
-          const why = (code) => (code === 'invalid-json' ? kt('JSON invalide', 'invalid JSON') : (code === 'not-dashboard' ? kt('ce n’est pas un dashboard', 'not a dashboard') : (code === 'too-large' ? kt('fichier trop gros', 'file too large') : kt('fichier illisible', 'file cannot be read'))))
+          const why = (code) => (code === 'invalid-json' ? kt('JSON invalide', 'invalid JSON') : (code === 'not-dashboard' ? kt('ce n’est pas un tableau de bord', 'not a dashboard') : (code === 'too-large' ? kt('fichier trop gros', 'file too large') : kt('fichier illisible', 'file cannot be read'))))
           const shown = items.slice(0, 5).map((d) => String(d.id) + '.miniapp.json (' + why(d.code) + ')').join(', ') + (items.length > 5 ? ' …' : '')
-          const lead = items.length === 1 ? kt('Dashboard illisible : ', 'Dashboard that cannot be read: ') : kt('Dashboards illisibles : ', 'Dashboards that cannot be read: ')
+          const lead = items.length === 1 ? kt('Tableau de bord illisible : ', 'Dashboard that cannot be read: ') : kt('Tableaux de bord illisibles : ', 'Dashboards that cannot be read: ')
           return h('div', { className: 'kbdb-banner', role: 'status', 'data-kb': 'dashboards-unreadable' }, h('span', { className: 'kbdb-dot warn' }), h('span', { className: 'sp' }, lead + shown))
         }
 
@@ -4883,7 +4926,7 @@ window.__ModuleLoader__.load({
 
           const load = useCallback(async (id, opts) => {
             const r = await api('GET', 'dashboard?id=' + encodeURIComponent(id))
-            if (!r.ok) { say(kt('Ce dashboard est introuvable.', 'This dashboard cannot be found.')); return false }
+            if (!r.ok) { say(kt('Ce tableau de bord est introuvable.', 'This dashboard cannot be found.')); return false }
             const prev = dashRef.current
             const next = { id, dashboard: r.json.dashboard, rev: r.json.rev, history: r.json.history || [], isDefault: r.json.isDefault === true }
             if (opts && opts.flash && prev !== null && prev.id === id) setFlash(changedIds(prev.dashboard.widgets, next.dashboard.widgets))
@@ -4973,7 +5016,7 @@ window.__ModuleLoader__.load({
           }
           const usePreset = async (p) => {
             const r = await act('preset', { preset: p.id }, null)
-            if (r !== null) { say(kt('Créé depuis le preset « ', 'Created from the preset “') + p.name + kt(' ».', '”.')); await open(r.id) }
+            if (r !== null) { say(kt('Créé depuis le modèle « ', 'Created from the preset “') + filterWord(p.name) + kt(' ».', '”.')); await open(r.id) }
           }
 
           const items = list === null ? [] : list.dashboards
@@ -4994,22 +5037,22 @@ window.__ModuleLoader__.load({
             ? h('header', { className: 'kbdb-ph kb6-headrow' },
               h('div', { className: 'kb6-headcol' },
                 h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('h1', { className: 'kb6-title kbdb-title' }, h('span', { className: 'kbdb-rel' },
-                  h('button', { type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': pop === 'switch', onClick: () => setPop(pop === 'switch' ? '' : 'switch') }, D.name, Ic('chev', 16)),
+                  h('button', { type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': pop === 'switch', onClick: () => setPop(pop === 'switch' ? '' : 'switch') }, shippedName(D.name), Ic('chev', 16)),
                   pop === 'switch' ? h('div', { className: 'kbdb-pop', role: 'listbox' },
-                    h('span', { className: 'hd' }, kt('Tes dashboards', 'Your dashboards')),
-                    items.filter((d) => !d.archived && !d.hidden).map((d) => h('button', { key: d.id, type: 'button', className: 'o', role: 'option', 'aria-current': d.id === dash.id, onClick: async () => { await flush(); open(d.id) } }, d.name, h('span', { className: 'sub' }, d.widgets + ' ' + kt('widgets', 'widgets')))),
-                    h('button', { type: 'button', className: 'o', onClick: toGallery }, kt('Tout voir et presets', 'See all and presets'))) : null))),
-                D.desc !== '' ? h('p', { className: 'kbdb-sub' }, D.desc) : null),
-              typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'dashboard:' + dash.id, title: kt('Dashboard : ', 'Dashboard: ') + D.name, target: bodyRef, ask: askImprove }) : null,
+                    h('span', { className: 'hd' }, kt('Tes tableaux de bord', 'Your dashboards')),
+                    items.filter((d) => !d.archived && !d.hidden).map((d) => h('button', { key: d.id, type: 'button', className: 'o', role: 'option', 'aria-current': d.id === dash.id, onClick: async () => { await flush(); open(d.id) } }, shippedName(d.name), h('span', { className: 'sub' }, d.widgets + ' ' + kt('widgets', 'widgets')))),
+                    h('button', { type: 'button', className: 'o', onClick: toGallery }, kt('Tout voir et modèles', 'See all and presets'))) : null))),
+                D.desc !== '' ? h('p', { className: 'kbdb-sub' }, filterWord(D.desc)) : null),
+              typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'dashboard:' + dash.id, title: kt('Tableau de bord : ', 'Dashboard: ') + D.name, target: bodyRef, ask: askImprove }) : null,
               h('div', { className: 'kbdb-ph-r' },
-                h('div', { className: 'kbdb-crumb' }, h('button', { type: 'button', 'data-kb': 'crumb-gallery', onClick: toGallery }, pageName(), sug.length > 0 ? h('i', { className: 'kb-ping', role: 'img', 'aria-label': kt('Suggestions de Kaby à voir', 'Kaby suggestions to review') }) : null), h('span', null, '/'), h('span', null, D.name), dash.isDefault ? h('span', { className: 'kbdb-pill def' }, kt('Par défaut', 'Default')) : null),
+                h('div', { className: 'kbdb-crumb' }, h('button', { type: 'button', 'data-kb': 'crumb-gallery', onClick: toGallery }, pageName(), sug.length > 0 ? h('i', { className: 'kb-ping', role: 'img', 'aria-label': kt('Suggestions de Kaby à voir', 'Kaby suggestions to review') }) : null), h('span', null, '/'), h('span', null, shippedName(D.name)), dash.isDefault ? h('span', { className: 'kbdb-pill def' }, kt('Par défaut', 'Default')) : null),
                 h('span', { className: 'kbdb-built' }, h('span', { className: 'kbdb-dot live' }), kt('Rév. ', 'Rev. ') + dash.rev),
                 h('span', { className: 'kbdb-rel' },
                   h('button', { type: 'button', className: 'kbdb-btn', 'aria-haspopup': 'dialog', 'aria-expanded': pop === 'sources', onClick: () => setPop(pop === 'sources' ? '' : 'sources') }, Ic('db', 14), kt('Sources', 'Sources'), h('span', { style: { color: 'var(--kbdb-t3)' } }, sources.length)),
                   pop === 'sources' ? h('div', { className: 'kbdb-pop r' },
-                    h('span', { className: 'hd' }, kt('Sources lues par ce dashboard', 'Sources this dashboard reads')),
-                    sources.length === 0 ? h('span', { className: 'foot' }, kt('Aucune : ce dashboard ne contient que tes notes.', 'None: this dashboard only holds your notes.')) : sources.map((s) => h('div', { key: s.provider, className: 'src' }, h('span', { className: 'kbdb-dot', style: { marginTop: 6 } }), h('span', { className: 'tx' }, h('b', { style: { fontWeight: 500 } }, s.label), h('i', null, s.provider + ' · ' + s.widgets.length + ' widget' + (s.widgets.length > 1 ? 's' : ''))))),
-                    h('span', { className: 'foot' }, kt('Les sources sont lues sur cet ordinateur. Un fichier dashboard ne peut lire que ces sources.', 'Sources are read on this computer. A dashboard file can only read these sources.'))) : null),
+                    h('span', { className: 'hd' }, kt('Sources lues par ce tableau de bord', 'Sources this dashboard reads')),
+                    sources.length === 0 ? h('span', { className: 'foot' }, kt('Aucune : ce tableau de bord ne contient que tes notes.', 'None: this dashboard only holds your notes.')) : sources.map((s) => h('div', { key: s.provider, className: 'src' }, h('span', { className: 'kbdb-dot', style: { marginTop: 6 } }), h('span', { className: 'tx' }, h('b', { style: { fontWeight: 500 } }, filterWord(s.label)), h('i', null, s.provider + ' · ' + s.widgets.length + ' widget' + (s.widgets.length > 1 ? 's' : ''))))),
+                    h('span', { className: 'foot' }, kt('Les sources sont lues sur cet ordinateur. Un fichier de tableau de bord ne peut lire que ces sources.', 'Sources are read on this computer. A dashboard file can only read these sources.'))) : null),
                 h('button', { type: 'button', className: 'kbdb-btn' + (busy ? ' busy' : ''), 'data-act': 'refresh', onClick: refresh }, h('span', { className: 'kbdb-spin' }, Ic('refresh', 14)), kt('Actualiser', 'Refresh')),
                 h('span', { className: 'kbdb-rel' },
                   h('button', { type: 'button', className: 'kbdb-btn', 'aria-haspopup': 'dialog', 'aria-expanded': pop === 'history', onClick: async () => { if (pop === 'history') { setPop(''); return } await flush(); const r = await api('GET', 'revisions?id=' + encodeURIComponent(dash.id)); setRevs(r.ok ? r.json.revisions : []); setPop('history') } }, Ic('clock', 14), kt('Historique', 'History')),
@@ -5029,20 +5072,20 @@ window.__ModuleLoader__.load({
               typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'dashboards', title: pageName() }) : null,
               h('div', { className: 'kb6-headacts' },
                 hiddenCount > 0 ? h('button', { type: 'button', className: 'kbdb-btn', 'aria-pressed': showHidden, onClick: () => setShowHidden((v) => !v) }, Ic('eyeoff', 14), kt('Masqués', 'Hidden'), h('span', { style: { color: 'var(--kbdb-t3)' } }, hiddenCount)) : null,
-                h('button', { type: 'button', className: 'kb8-primary', 'data-act': 'create', onClick: askCreate }, Ic('spark', 14), kt('Créer un dashboard avec l’IA', 'Create a dashboard with AI'))))
+                h('button', { type: 'button', className: 'kb8-primary', 'data-act': 'create', onClick: askCreate }, Ic('spark', 14), kt('Créer un tableau de bord avec l’IA', 'Create a dashboard with AI'))))
 
           // ── gallery ──
           const card = (d, i) => h('article', { key: d.id, className: 'kbdb-gcard link' + (d.hidden ? ' dim' : ''), style: { '--i': Math.min(i, 8) }, tabIndex: 0, 'data-kb': 'dashboards-card', 'data-id': d.id,
             onClick: (e) => { if (e.target.closest('[data-more]')) return; open(d.id) }, onKeyDown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); open(d.id) } } },
             h(Mini, { shape: d.shape }),
-            h('div', { className: 'gh' }, h('h3', null, d.name), d.isDefault ? h('span', { className: 'kbdb-pill def' }, kt('Par défaut', 'Default')) : null,
+            h('div', { className: 'gh' }, h('h3', null, shippedName(d.name)), d.isDefault ? h('span', { className: 'kbdb-pill def' }, kt('Par défaut', 'Default')) : null,
               h('button', { type: 'button', className: 'kbdb-ib', 'data-more': '1', 'aria-label': kt('Actions', 'Actions'), 'aria-haspopup': 'menu', onClick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu(menu !== null && menu.id === d.id ? null : { id: d.id, x: Math.max(8, Math.min(window.innerWidth - 228, r.right - 220)), y: r.bottom + 6 }) } }, Ic('more', 16))),
-            d.desc !== '' ? h('p', null, d.desc) : null,
-            h('span', { className: 'kbdb-gmeta' }, h('span', { className: 'kbdb-pill' }, d.widgets + ' widgets'), h('span', { className: 'kbdb-pill' }, d.sources.length + ' ' + kt('sources', 'sources')), h('span', { className: 'kbdb-pill' }, d.by === 'agent' ? kt('par l’IA', 'by AI') : (d.by === 'preset' ? kt('depuis un preset', 'from a preset') : kt('par toi', 'by you'))), d.hidden ? h('span', { className: 'kbdb-pill' }, kt('masqué', 'hidden')) : null))
+            d.desc !== '' ? h('p', null, filterWord(d.desc)) : null,
+            h('span', { className: 'kbdb-gmeta' }, h('span', { className: 'kbdb-pill' }, d.widgets + ' widgets'), h('span', { className: 'kbdb-pill' }, d.sources.length + ' ' + kt('sources', 'sources')), h('span', { className: 'kbdb-pill' }, d.by === 'agent' ? kt('par l’IA', 'by AI') : (d.by === 'preset' ? kt('depuis un modèle', 'from a preset') : kt('par toi', 'by you'))), d.hidden ? h('span', { className: 'kbdb-pill' }, kt('masqué', 'hidden')) : null))
           const presetCard = (p, i) => h('article', { key: p.id, className: 'kbdb-gcard', style: { '--i': Math.min(i, 8) }, 'data-kb': 'dashboards-preset', 'data-id': p.id, 'data-template': p.template ? p.template.id : undefined },
-            h(Mini, { shape: p.shape }), h('div', { className: 'gh' }, h('h3', null, p.name)), h('p', null, p.desc),
+            h(Mini, { shape: p.shape }), h('div', { className: 'gh' }, h('h3', null, filterWord(p.name))), h('p', null, filterWord(p.desc)),
             h('span', { className: 'kbdb-gmeta' }, p.template ? h('span', { className: 'kbdb-pill tpl', 'data-kb': 'preset-template' }, p.template.name) : null, h('span', { className: 'kbdb-pill' }, p.widgets + ' widgets'), h('span', { className: 'kbdb-pill' }, p.sources.length + ' ' + kt('sources', 'sources'))),
-            h('div', { className: 'acts' }, h('button', { type: 'button', className: 'kbdb-btn sm', 'data-act': 'use-preset', onClick: () => usePreset(p) }, kt('Utiliser ce preset', 'Use this preset'))))
+            h('div', { className: 'acts' }, h('button', { type: 'button', className: 'kbdb-btn sm', 'data-act': 'use-preset', onClick: () => usePreset(p) }, kt('Utiliser ce modèle', 'Use this preset'))))
 
           let body
           // A-04: the three grey cards had no label at all — the reader could not tell "empty" from "loading". The waiting label comes
@@ -5050,11 +5093,11 @@ window.__ModuleLoader__.load({
           // dashboard? » is asked (the gallery header's pill only exists once a dashboard does).
           if (screen === 'boot' || (failed === false && list === null)) body = h('div', null,
             h('div', { className: 'kbdb-sec-h' },
-              h('h2', { role: 'status', 'data-kb': 'dashboards-loading' }, kt('Chargement des dashboards…', 'Loading dashboards…')),
+              h('h2', { role: 'status', 'data-kb': 'dashboards-loading' }, kt('Chargement des tableaux de bord…', 'Loading dashboards…')),
               h('span', { className: 'sp' }),
               typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-dashboards' }) : null),
             h('div', { className: 'kbdb-gal', 'aria-busy': 'true' }, [0, 1, 2].map((i) => h('div', { key: i, className: 'kbdb-gcard' }, bone('100%', 96), bone('50%', 16), bone('80%', 12)))))
-          else if (failed) body = h('div', { className: 'kbdb-banner' }, h('span', { className: 'kbdb-dot warn' }), h('span', { className: 'sp' }, kt('Le serveur local ne répond pas aux dashboards. Réessaie dans un instant.', 'The local server is not answering for dashboards. Try again in a moment.')), h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => { setScreen('boot'); refreshList().then(() => setScreen('gallery')) } }, kt('Réessayer', 'Try again')))
+          else if (failed) body = h('div', { className: 'kbdb-banner' }, h('span', { className: 'kbdb-dot warn' }), h('span', { className: 'sp' }, kt('Le serveur local ne répond pas aux tableaux de bord. Réessaie dans un instant.', 'The local server is not answering for dashboards. Try again in a moment.')), h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => { setScreen('boot'); refreshList().then(() => setScreen('gallery')) } }, kt('Réessayer', 'Try again')))
           else if (screen === 'gallery') {
             body = h(React.Fragment, null,
               h(UnreadableNotice, { items: list === null ? [] : list.unreadable }),
@@ -5062,28 +5105,28 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'kbdb-sug-h' }, h('i', { className: 'kb-ping', 'aria-hidden': 'true' }), h('b', null, kt('Kaby suggère', 'Kaby suggests')), h('span', { className: 'kbdb-sug-sub' }, kt('Rien n’est ajouté avant ton clic.', 'Nothing is added before you click.'))),
                 sug.map((d) => h('div', { key: d.id, className: 'kbdb-sug-row', 'data-kb': 'suggested-row', 'data-id': d.id },
                   h('div', { className: 'kbdb-sug-main' },
-                    h('div', { className: 'kbdb-sug-name' }, d.name, h('span', { className: 'kbdb-pill' }, d.widgets + ' widgets'), h('span', { className: 'kbdb-pill' }, d.sources.length + ' ' + kt('sources', 'sources'))),
-                    d.desc !== '' ? h('div', { className: 'kbdb-sug-desc' }, d.desc) : null,
+                    h('div', { className: 'kbdb-sug-name' }, shippedName(d.name), h('span', { className: 'kbdb-pill' }, d.widgets + ' widgets'), h('span', { className: 'kbdb-pill' }, d.sources.length + ' ' + kt('sources', 'sources'))),
+                    d.desc !== '' ? h('div', { className: 'kbdb-sug-desc' }, filterWord(d.desc)) : null,
                     h('div', { className: 'kbdb-sug-proof' }, kt('Suggéré par Kaby', 'Suggested by Kaby') + (d.proof ? ' · ' + d.proof : ''))),
                   h('div', { className: 'kbdb-sug-act' },
-                    h('button', { type: 'button', className: 'kbdb-btn sm primary', 'data-kb': 'suggested-add', onClick: () => act('flags', { id: d.id, suggested: false }, kt('Ajouté à tes dashboards.', 'Added to your dashboards.')) }, kt('Ajouter', 'Add')),
+                    h('button', { type: 'button', className: 'kbdb-btn sm primary', 'data-kb': 'suggested-add', onClick: () => act('flags', { id: d.id, suggested: false }, kt('Ajouté à tes tableaux de bord.', 'Added to your dashboards.')) }, kt('Ajouter', 'Add')),
                     h('button', { type: 'button', className: 'kbdb-btn sm', 'data-kb': 'suggested-view', onClick: () => open(d.id) }, kt('Voir', 'Preview')),
                     h('button', { type: 'button', className: 'kbdb-btn sm', 'data-kb': 'suggested-discard', onClick: () => act('discard', { id: d.id }, kt('Écarté.', 'Discarded.')) }, kt('Écarter', 'Discard')))))) : null,
-              h('div', { className: 'kbdb-sec-h' }, h('h2', null, kt('Mes dashboards', 'My dashboards')), h('span', null, mine.length)),
+              h('div', { className: 'kbdb-sec-h' }, h('h2', null, kt('Mes tableaux de bord', 'My dashboards')), h('span', null, mine.length)),
               mine.length === 0
-                ? h('div', { className: 'kbdb-gempty' }, h('b', null, kt('Aucun dashboard pour l’instant', 'No dashboard yet')), h('span', null, kt('Demande à l’IA ce que tu veux suivre, ou pars d’un preset ci-dessous.', 'Ask the AI what you want to follow, or start from a preset below.')), h('button', { type: 'button', className: 'kbdb-btn primary', onClick: askCreate }, Ic('spark', 14), kt('Créer un dashboard avec l’IA', 'Create a dashboard with AI')),
+                ? h('div', { className: 'kbdb-gempty' }, h('b', null, kt('Aucun tableau de bord pour l’instant', 'No dashboard yet')), h('span', null, kt('Demande à l’IA ce que tu veux suivre, ou pars d’un modèle ci-dessous.', 'Ask the AI what you want to follow, or start from a preset below.')), h('button', { type: 'button', className: 'kbdb-btn primary', onClick: askCreate }, Ic('spark', 14), kt('Créer un tableau de bord avec l’IA', 'Create a dashboard with AI')),
                   // A-02: the help of the page, in the empty state too — the state where a new reader actually needs it.
                   typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-dashboards' }) : null)
                 : h('div', { className: 'kbdb-gal' }, mine.map(card)),
-              h('div', { className: 'kbdb-sec-h' }, h('h2', null, 'Presets'), h('span', null, kt('Des modèles : en utiliser un te donne ta propre copie.', 'Templates: using one gives you your own copy.'))),
+              h('div', { className: 'kbdb-sec-h' }, h('h2', null, kt('Modèles', 'Presets')), h('span', null, kt('Des modèles : en utiliser un te donne ta propre copie.', 'Templates: using one gives you your own copy.'))),
               h('div', { className: 'kbdb-gal' }, presets.map(presetCard)),
               archived.length > 0 ? h(React.Fragment, null,
                 h('div', { className: 'kbdb-sec-h' }, h('h2', null, kt('Archivés', 'Archived')), h('span', null, archived.length), h('span', { className: 'sp' }), h('button', { type: 'button', className: 'kbdb-chip', 'aria-pressed': showArchived, onClick: () => setShowArchived((v) => !v) }, showArchived ? kt('Masquer', 'Hide') : kt('Afficher', 'Show'))),
                 showArchived ? h('div', { className: 'kbdb-gal' }, archived.map((d, i) => h('article', { key: d.id, className: 'kbdb-gcard dim', style: { '--i': Math.min(i, 8) } }, h(Mini, { shape: d.shape }), h('div', { className: 'gh' }, h('h3', null, d.name)), d.desc !== '' ? h('p', null, d.desc) : null, h('div', { className: 'acts' }, h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => act('flags', { id: d.id, archived: false }, kt('Restauré.', 'Restored.')) }, kt('Restaurer', 'Restore')))))) : null) : null)
           } else if (D !== null) {
             body = h(React.Fragment, null,
-              conflict ? h('div', { className: 'kbdb-banner' }, h('span', { className: 'kbdb-dot warn' }), h('span', { className: 'sp' }, kt('Ce dashboard a changé ailleurs (l’IA, un autre onglet). Tes dernières retouches ne sont pas enregistrées.', 'This dashboard changed elsewhere (the AI, another tab). Your last edits were not saved.')), h('button', { type: 'button', className: 'kbdb-btn sm', onClick: async () => { await load(dash.id); setTick((x) => x + 1) } }, kt('Recharger', 'Reload'))) : null,
-              D.widgets.length === 0 ? h('div', { className: 'kbdb-gempty' }, h('b', null, kt('Ce dashboard est vide', 'This dashboard is empty')), h('span', null, kt('Dis à l’IA ce que tu veux y voir.', 'Tell the AI what you want to see here.')), h('button', { type: 'button', className: 'kbdb-btn primary', onClick: askImprove }, Ic('spark', 14), kt('Améliorer avec l’IA', 'Improve with AI')))
+              conflict ? h('div', { className: 'kbdb-banner' }, h('span', { className: 'kbdb-dot warn' }), h('span', { className: 'sp' }, kt('Ce tableau de bord a changé ailleurs (l’IA, un autre onglet). Tes dernières retouches ne sont pas enregistrées.', 'This dashboard changed elsewhere (the AI, another tab). Your last edits were not saved.')), h('button', { type: 'button', className: 'kbdb-btn sm', onClick: async () => { await load(dash.id); setTick((x) => x + 1) } }, kt('Recharger', 'Reload'))) : null,
+              D.widgets.length === 0 ? h('div', { className: 'kbdb-gempty' }, h('b', null, kt('Ce tableau de bord est vide', 'This dashboard is empty')), h('span', null, kt('Dis à l’IA ce que tu veux y voir.', 'Tell the AI what you want to see here.')), h('button', { type: 'button', className: 'kbdb-btn primary', onClick: askImprove }, Ic('spark', 14), kt('Améliorer avec l’IA', 'Improve with AI')))
                 // keyed by the dashboard: widgets of two dashboards share ids (chart-5, card-1…), and a widget that keeps its place between them keeps what it measured (a size from another chart, an unfinished entrance)
                 : h(DashboardView, { key: dash.id, fid: dash.id, dash: D, tick, edit, flashIds: flash, onChange: change, onAsk: (kind) => { if (kind === 'add') askAdd() }, onRetry: refresh }))
           } else body = null
@@ -5091,7 +5134,7 @@ window.__ModuleLoader__.load({
           const menuItem = (key, icon, label, fn) => h('button', { key, type: 'button', className: 'o', onClick: async () => { setMenu(null); await fn() } }, Ic(icon, 14), label)
           const menuFor = menu === null ? null : items.find((d) => d.id === menu.id)
           const fpop = menuFor === null || menuFor === undefined ? null : h('div', { className: 'kbdb-fpop', style: { left: menu.x, top: menu.y }, role: 'menu' },
-            menuItem('def', 'star', menuFor.isDefault ? kt('Dashboard par défaut', 'Default dashboard') : kt('Définir par défaut', 'Set as default'), () => act('flags', { id: menuFor.id, default: !menuFor.isDefault }, menuFor.isDefault ? kt('Plus de dashboard par défaut.', 'No default dashboard any more.') : kt('Ouvert en premier depuis le menu.', 'Opens first from the menu.'))),
+            menuItem('def', 'star', menuFor.isDefault ? kt('Tableau de bord par défaut', 'Default dashboard') : kt('Définir par défaut', 'Set as default'), () => act('flags', { id: menuFor.id, default: !menuFor.isDefault }, menuFor.isDefault ? kt('Plus de tableau de bord par défaut.', 'No default dashboard any more.') : kt('Ouvert en premier depuis le menu.', 'Opens first from the menu.'))),
             menuItem('clone', 'copy', kt('Cloner', 'Clone'), async () => { const r = await act('clone', { id: menuFor.id }, null); if (r !== null) say(kt('Cloné : ', 'Cloned: ') + r.id) }),
             menuItem('arch', 'archive', kt('Archiver', 'Archive'), () => act('flags', { id: menuFor.id, archived: true }, kt('Archivé.', 'Archived.'))),
             menuItem('hide', 'eyeoff', menuFor.hidden ? kt('Afficher à nouveau', 'Show again') : kt('Masquer', 'Hide'), () => act('flags', { id: menuFor.id, hidden: !menuFor.hidden }, menuFor.hidden ? kt('Visible à nouveau.', 'Visible again.') : kt('Masqué. Utilise « Masqués » pour le retrouver.', 'Hidden. Use “Hidden” to bring it back.'))))
@@ -5142,7 +5185,7 @@ window.__ModuleLoader__.load({
             pending.current = null
             const r = await api('POST', 'save', { id: job.id, dashboard: job.dashboard, what: job.what, expectRev: job.rev })
             if (r.ok) { setDash((d) => (d !== null && d.id === job.id ? Object.assign({}, d, { rev: r.json.rev }) : d)); say(kt('Enregistré', 'Saved')) }
-            else if (r.status === 409) { say(kt('Ce dashboard a changé ailleurs : la dernière version est affichée.', 'This dashboard changed elsewhere: the latest version is shown.'), 5000); await loadDash(job.id, false) }
+            else if (r.status === 409) { say(kt('Ce tableau de bord a changé ailleurs : la dernière version est affichée.', 'This dashboard changed elsewhere: the latest version is shown.'), 5000); await loadDash(job.id, false) }
             else say(kt('L’enregistrement a échoué.', 'Saving failed.'), 3200)
           }, [loadDash])
           const change = (next, what) => {
@@ -5181,9 +5224,9 @@ window.__ModuleLoader__.load({
           }, [])
           const full = () => { try { window.__KB_DASHBOARDS__.open(curId) } catch (e) { /* the page is not available */ } }
           useInView(rootRef)
-          if (dash === null) return h('div', { ref: rootRef, className: 'kbdb kbdb-pane', 'data-kb': 'dashboards-pane' }, h('div', { className: 'kbdb-empty', style: { padding: 24 } }, h('b', null, kt('Pas encore de dashboard', 'No dashboard yet')), kt('Demandes-en un au chat : il apparaîtra ici.', 'Ask the chat for one: it will show up here.')))
+          if (dash === null) return h('div', { ref: rootRef, className: 'kbdb kbdb-pane', 'data-kb': 'dashboards-pane' }, h('div', { className: 'kbdb-empty', style: { padding: 24 } }, h('b', null, kt('Pas encore de tableau de bord', 'No dashboard yet')), kt('Demandes-en un au chat : il apparaîtra ici.', 'Ask the chat for one: it will show up here.')))
           return h('div', { ref: rootRef, className: 'kbdb kbdb-pane', 'data-kb': 'dashboards-pane' },
-            h('div', { className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, dash.dashboard.name), h('span', { className: 'sp' }),
+            h('div', { className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, shippedName(dash.dashboard.name)), h('span', { className: 'sp' }),
               h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), onClick: () => { clearRoutes(); setTick((x) => x + 1) } }, Ic('refresh', 14)),
               h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir en pleine page', 'Open full page'), title: kt('Ouvrir en pleine page', 'Open full page'), onClick: full }, Ic('ext', 14))),
             h('div', { className: 'kbdb-pane-b' },
@@ -5203,7 +5246,7 @@ window.__ModuleLoader__.load({
               return model.validateDashboard(first.payload && typeof first.payload === 'object' ? first.payload : first).dashboard
             } catch (e) { return null }
           }, [props.text])
-          if (parsed === null) return h('div', { className: 'kbdb' }, h('div', { className: 'kbdb-empty' }, kt('Dashboard illisible.', 'Unreadable dashboard.')))
+          if (parsed === null) return h('div', { className: 'kbdb' }, h('div', { className: 'kbdb-empty' }, kt('Tableau de bord illisible.', 'Unreadable dashboard.')))
           return h('div', { ref: rootRef, className: 'kbdb kbdb-page', 'data-kb': 'dashboards-player', 'data-kb-path': props.path || '' },
             h('h2', { style: { margin: '0 0 8px', fontSize: 16 } }, parsed.name),
             h(DashboardView, { dash: parsed, tick: 0, edit: false, flashIds: null, onChange: () => {} }))
@@ -5242,7 +5285,7 @@ window.__ModuleLoader__.load({
               : [
                   h('div', { key: 'h', className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, st.dash.name), h('span', { className: 'sp' }),
                     h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), title: kt('Actualiser', 'Refresh'), onClick: refresh }, Ic('refresh', 14)),
-                    h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir dans Dashboards', 'Open in Dashboards'), title: kt('Ouvrir dans Dashboards', 'Open in Dashboards'), onClick: full }, Ic('ext', 14))),
+                    h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir dans Tableaux de bord', 'Open in Dashboards'), title: kt('Ouvrir dans Tableaux de bord', 'Open in Dashboards'), onClick: full }, Ic('ext', 14))),
                   h('div', { key: 'b', className: 'kbdb-pane-b' }, h(DashboardView, { key: st.id, fid: st.id, dash: st.dash, tick, edit: false, flashIds: null, onChange: () => {}, onRetry: refresh })),
                 ])
         }
@@ -5494,7 +5537,7 @@ window.__ModuleLoader__.load({
               id: TYPE_ID,
               kind: KIND,
               title: () => 'Dashboard',
-              guide: [{ title: () => 'Dashboard', description: () => kt('Le dashboard sur lequel le chat travaille, mis à jour en direct.', 'The dashboard the chat is working on, updated live.'), icon: KB_TAB_ICON }],
+              guide: [{ title: () => 'Dashboard', description: () => kt('Le tableau de bord sur lequel le chat travaille, mis à jour en direct.', 'The dashboard the chat is working on, updated live.'), icon: KB_TAB_ICON }],
             }), 'kybernos-dashboards: sidebar tab type')
           }
           ctx.effect(() => ctx.slots.inject(SLOT_PANE, () => ctx.slots.register({ name: SLOT_PANE, key: TYPE_ID }, DashboardsPane)), 'kybernos-dashboards: pane body')

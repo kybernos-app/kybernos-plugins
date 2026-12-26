@@ -1490,10 +1490,11 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
 .kb7-ctlrow .kb6-tb-trailing:empty{display:none}
 /* Sub-tabs as a pill group ("Resources" mockup 29/09): quiet container,
    active button as a raised white card, mono counter. */
-.kb7-subtabs{display:inline-flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}
-.kb7-subtab{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 16px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;border:0;background:transparent;color:var(--dsw-alias-label-secondary)}
+.kb7-subtabs::-webkit-scrollbar{display:none}
+.kb7-subtabs{max-width:100%;overflow-x:auto;scrollbar-width:none;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:calc(var(--dsw-radius-md,12px)*11/12);background:var(--kb-soft,var(--dsw-alias-bg-layer-2));border:0}
+.kb7-subtab{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;height:30px;border:0;border-radius:calc(var(--dsw-radius-md,12px)*2/3);padding:0 13px;font:inherit;font-size:calc(var(--kb-fs)*14.5/15);font-weight:560;cursor:pointer;background:transparent;color:var(--dsw-alias-label-secondary)}
 .kb7-subtab:hover{color:var(--dsw-alias-label-primary)}
-.kb7-subtab.on{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 1px 3px rgba(20,20,19,.14)}
+.kb7-subtab.on{background:var(--dsw-alias-bg-layer-1);color:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 55%,var(--dsw-alias-label-primary));box-shadow:0 1px 3px rgba(20,20,19,.14)}
 .kb7-panel{display:flex;flex-direction:column;gap:12px}
 .kb7-form{display:flex;flex-direction:column;gap:10px}
 .kb7-flabel{font-size:11.5px;font-weight:600;opacity:.75;display:block;margin-bottom:4px}

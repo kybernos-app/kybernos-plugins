@@ -1276,11 +1276,11 @@ window.__ModuleLoader__.load({
 .kbs-root .kbs-ctlrow .kb-toolbar{margin:0;flex:1 1 0;min-width:0;justify-content:flex-end}
 .kbs-root .kbs-ctlrow .kb8-search{flex:0 1 260px}
 .kbs-root .kbsub{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:0;box-sizing:content-box;background:transparent;border:none}
-/* Sub-tab capsule identical to .kb7-subtabs (Connections): discreet container, active one as a raised card. */
-.kbs-root .kbsub-group{display:inline-flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1)}
-.kbs-root .kbsub button.kb-seg{display:inline-flex;align-items:center;gap:8px;height:34px;border:0;border-radius:999px;padding:0 16px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+/* The tabs of every page (.kba-sub, KbTabsBar of the core): the same box, the open one raised and in the accent. */
+.kbs-root .kbsub-group{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:calc(var(--dsw-radius-md,12px)*11/12);background:var(--kb-soft,var(--dsw-alias-bg-layer-2));border:0}
+.kbs-root .kbsub button.kb-seg{display:inline-flex;align-items:center;gap:8px;height:30px;border:0;border-radius:calc(var(--dsw-radius-md,12px)*2/3);padding:0 13px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:calc(var(--kb-fs)*14.5/15);font-weight:560;cursor:pointer}
 .kbs-root .kbsub button.kb-seg:hover{color:var(--dsw-alias-label-primary)}
-.kbs-root .kbsub button.kb-seg.on{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 1px 3px rgba(20,20,19,.14)}
+.kbs-root .kbsub button.kb-seg.on{background:var(--dsw-alias-bg-layer-1);color:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 55%,var(--dsw-alias-label-primary));box-shadow:0 1px 3px rgba(20,20,19,.14)}
 .kbs-root .kbsub .count{font-family:ui-monospace,monospace;font-size:11px;color:inherit;opacity:.95}
 /* A phone (A5-05): four tabs with their counts need 395 px in a 332 px strip, and the strip slid sideways with « Team » out of
    sight and no hint that it was there. Tighter tabs and no counts (they are on the pages) need about 295 px: all four fit. */
@@ -1910,11 +1910,11 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-pill.ok{color:var(--kybernos-ok-i
 .kbss-page .kbl-pt b{font-weight:500;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:520px){.kbss-page .kbl-pt{grid-template-columns:minmax(0,1fr) auto}}
 /* Settings › Learned skills tabs (shares the .kba-sub capsule with Automations, with a standalone fallback) and inline Learned/Journal views */
-.kbss-page .kbss-tabs{align-self:flex-start;display:inline-flex;align-items:center;gap:2px;padding:4px;margin:0;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.kbss-page .kbss-tabs{align-self:flex-start;display:inline-flex;align-items:center;gap:2px;padding:3px;margin:0;border-radius:calc(var(--dsw-radius-md,12px)*11/12);background:var(--kb-soft,var(--dsw-alias-bg-layer-2));border:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .kbss-page .kbss-tabs::-webkit-scrollbar{display:none}
-.kbss-page .kbss-tabs button{display:inline-flex;align-items:center;gap:8px;height:34px;border:0;border-radius:999px;padding:0 16px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:600;cursor:pointer;flex:none;white-space:nowrap}
+.kbss-page .kbss-tabs button{display:inline-flex;align-items:center;gap:8px;height:30px;border:0;border-radius:calc(var(--dsw-radius-md,12px)*2/3);padding:0 13px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:calc(var(--kb-fs)*14.5/15);font-weight:560;cursor:pointer;flex:none;white-space:nowrap}
 .kbss-page .kbss-tabs button:hover{color:var(--dsw-alias-label-primary)}
-.kbss-page .kbss-tabs button.on{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 1px 3px rgba(20,20,19,.14)}
+.kbss-page .kbss-tabs button.on{background:var(--dsw-alias-bg-layer-1);color:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 55%,var(--dsw-alias-label-primary));box-shadow:0 1px 3px rgba(20,20,19,.14)}
 .kbss-page .kbl-tlab{display:inline-flex;align-items:center;gap:6px}
 .kbss-page .kbl-tlab.hot{color:var(--dsw-alias-brand-primary)}
 .kbss-page .kbl-tdot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-brand-primary);display:inline-block;flex:none}

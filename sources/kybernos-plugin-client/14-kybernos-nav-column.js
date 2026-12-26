@@ -441,7 +441,7 @@
       try {
         const md = globalThis[Symbol.for('kybernos.multiDevice')]
         if (md === undefined || md === null || typeof md.detailsExtras !== 'function' || wsItem === null || wsItem === undefined) return null
-        return md.detailsExtras({ part: part, workspaceId: wsItem.workspaceId, title: wsItem.title, path: typeof wsItem.path === 'string' ? wsItem.path : null, openSettings: (page) => kbOpenSettingsPage([page]) })
+        return md.detailsExtras({ part: part, workspaceId: wsItem.workspaceId, title: wsItem.title, path: typeof wsItem.path === 'string' ? wsItem.path : null, openSettings: (page) => kbOpenSettingsPage([page]), head: kbWsHead })
       } catch (e) { return null }
     }
     // ── Instructions of a workspace: a text sent with the prompt of its sessions (host: workspace-instructions.mjs) ──
@@ -978,7 +978,7 @@
       const viewCtl = (vp) => h(KbViewCtl, { mode: vp.mode, setMode: vp.setMode })
       // The top line of each list: its name, how many, what it is about behind the (i), the search, one action.
       const heads = {
-        Threads: { count: threadsRows.length },
+        Threads: { title: kbe('Threads', 'Fils'), count: threadsRows.length },
         [kbt('kbui.documents')]: { count: docsRows.length, help: kbe('The files you sent in the chats of this workspace.', 'Les fichiers que tu as envoyés dans les chats de cet espace.'), action: docsRows.length > 0 ? viewCtl(docsVp) : null },
         [goalsTab]: { title: kbe('Chat goals', 'Objectifs des chats'), count: goalRows.length, help: kbe('Every goal of the chats of this workspace, the ones in progress first. Type /goal in a chat to set one.', 'Tous les objectifs des chats de cet espace, ceux en cours d’abord. Tape /goal dans un chat pour en fixer un.') },
         Deliverables: { title: kbt('menu.deliverables'), count: mine.length, help: kbe('The pages, files and decks made in the chats of this workspace.', 'Les pages, fichiers et présentations créés dans les chats de cet espace.'), action: mine.length > 0 ? viewCtl(delivVp) : null },
@@ -986,7 +986,7 @@
         [kbt('kbui.connecteurs')]: { count: connSelCount, help: kbe('Tick the connectors this project works with — the selection saves automatically. Connecting or disconnecting an app applies to your whole account.', 'Coche les connecteurs avec lesquels ce projet travaille — la sélection est enregistrée automatiquement. Connecter ou déconnecter une app vaut pour tout ton compte.') + (connsOk ? ' ' + connsNote : ''), action: KB_CP === true && connRows.length > 0 ? go('project-conns-browse', kbe('Connect an app', 'Connecter une app'), 'connectors') : null },
       }
       const listed = { Threads: threadsRows, [kbt('kbui.documents')]: docsRows, [goalsTab]: goalRows, Deliverables: mine, [kbt('kbui.skills')]: skillRows, [kbt('kbui.connecteurs')]: connRows }[tab]
-      const head = heads[tab] === undefined ? null : kbWsHead(Object.assign({ title: tab, search: q !== '' || listed.length > 0 ? { value: q, onChange: setQ, label: kbt('kbui.search') + (tab === 'Deliverables' ? kbt('menu.deliverables') : tab).toLowerCase() + kbt('kbui.frag.inproject'), dataKb: 'project-search' } : null }, heads[tab]))
+      const head = heads[tab] === undefined ? null : kbWsHead(Object.assign({ title: tab, search: q !== '' || listed.length > 0 ? { value: q, onChange: setQ, label: kbt('kbui.search') + (tab === 'Deliverables' ? kbt('menu.deliverables') : tab === 'Threads' ? kbe('Threads', 'Fils') : tab).toLowerCase() + kbt('kbui.frag.inproject'), dataKb: 'project-search' } : null }, heads[tab]))
       const pane = (() => {
         if (tab === memoryTab) return h(KbWorkspaceMemory, { key: ws.workspaceId, ws })
         if (tab === 'Sources') return h(KbWorkspaceSources, { key: ws.workspaceId, ws, connsReal, openApps, startChatHere })
@@ -1046,7 +1046,7 @@
                     (cat.known === true ? h('span', { style: { fontSize: '11px', lineHeight: '16px', fontWeight: 500, letterSpacing: '.01em', color: cat.color, background: catBg, border: '1px solid color-mix(in srgb, ' + cat.color + ' 30%, transparent)', borderRadius: '999px', padding: '0 8px', whiteSpace: 'nowrap' } }, cat.label) : null),
                     (sn.running === true ? h('span', { style: { fontSize: '11px', lineHeight: '16px', fontWeight: 500, color: 'var(--dsw-alias-state-success-primary)', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' } }, h('span', { style: { width: '6px', height: '6px', borderRadius: '50%', background: 'currentColor', flex: 'none' } }), kbt('kbui.frag.running').trim()) : null),
                     h('span', { className: 'kb8-parent', style: { whiteSpace: 'nowrap' } }, fmtAge(sn.updatedAt, Date.now())))),
-                (currentSid === sn.id ? h('span', { style: pillStyle }, 'Current') : null))
+                (currentSid === sn.id ? h('span', { style: pillStyle }, kbe('Current', 'En cours')) : null))
             })),
             pagerOf(threadsVp))
         }

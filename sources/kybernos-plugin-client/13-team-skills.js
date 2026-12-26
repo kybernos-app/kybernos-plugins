@@ -378,6 +378,8 @@
         if (s.view === 'kyber') return h(KbKyberView, props)
         if (s.view === 'connectors') return h(KbConnectorsView, props)
         if (s.view === 'themes') return h(KbThemesGate, props)
+        // The page of kybernos-documents when it is on (its menu row): the one of the core holds examples and stays behind KB_SHOW_DOCS.
+        if (s.view === 'documents' && kbBizMenu.has('kaby-docs')) return h(KbBusinessView, Object.assign({}, props, { id: 'kaby-docs' }))
         if (s.view === 'documents') return h(KbDocumentsView, props)
         if (s.view === 'tasks') return h(ScheduledTasksPage, props)
         if (s.view === 'projects') return h(ProjectsHub, props)

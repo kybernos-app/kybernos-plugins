@@ -381,11 +381,12 @@ window.__ModuleLoader__.load({
             : h('button', { type: 'button', className: 'kbmd-btn', 'data-act': 'relink', disabled: busy, onClick: () => relink(r.path) }, L('ctxRelink')),
           r.implicit ? null : h('button', { type: 'button', className: 'kbmd-ib', 'aria-label': L('ctxRemove'), title: L('ctxRemove'), disabled: busy, onClick: () => save(paths.filter((x) => x !== r.path)) }, icon(CROSS, 16)))
         return h('div', { className: 'kbmd-ctxsec', 'data-kb': 'kybernos-multi-device-folder' },
-          h('div', { className: 'kbmd-ctxh' },
+          // The page around draws the head of every section of a workspace; an older one does not lend it, and the card keeps its own.
+          typeof props.head === 'function' ? props.head({ title: L('ctxLabel'), help: L('ctxHint'), action: h('button', { type: 'button', className: 'kb8-primary', 'data-act': 'add-folder', disabled: busy || typeof id !== 'string', onClick: addFolder }, icon(PLUS, 15), L('ctxAdd')) }) : h('div', { className: 'kbmd-ctxh' },
             h('span', { className: 'kbmd-cap' }, L('ctxLabel'),
               (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-multi-device' }) : null)),
             h('button', { type: 'button', className: 'kbmd-btn', 'data-act': 'add-folder', disabled: busy || typeof id !== 'string', onClick: addFolder }, icon(PLUS, 14), ' ', L('ctxAdd'))),
-          h('span', { className: 'kbmd-sub' }, L('ctxHint')),
+          typeof props.head === 'function' ? null : h('span', { className: 'kbmd-sub' }, L('ctxHint')),
           h('div', { className: 'kbmd-list' },
             rows.length === 0 && !ownPrivate ? h('span', { className: 'kbmd-sub kbmd-none' }, L('ctxEmpty')) : null,
             rows.map(line),
@@ -398,7 +399,7 @@ window.__ModuleLoader__.load({
       const Extras = (props) => {
         const part = props && typeof props.part === 'string' ? props.part : null
         const path = props && typeof props.path === 'string' ? props.path : null
-        const folderCard = path === null ? null : h(Context, { workspaceId: props.workspaceId, path })
+        const folderCard = path === null ? null : h(Context, { workspaceId: props.workspaceId, path, head: props.head })
 
         // Who opens this workspace today: this computer, and what is linked to it. What it means is behind the (i) of the page around it.
         const dev = (title, sub, right) => h('div', { className: 'kbmd-dev' },
@@ -493,6 +494,7 @@ body:not([data-ds-dark-theme]) .kbmd-input::placeholder{color:var(--dsw-alias-la
           path: opts && typeof opts.path === 'string' ? opts.path : null,
           workspaceId: opts && typeof opts.workspaceId === 'string' ? opts.workspaceId : null,
           openSettings: opts && typeof opts.openSettings === 'function' ? opts.openSettings : null,
+          head: opts && typeof opts.head === 'function' ? opts.head : null,
         }),
       }
 

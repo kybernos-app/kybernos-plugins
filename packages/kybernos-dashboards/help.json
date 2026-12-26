@@ -1,11 +1,11 @@
 {
   "what": {
-    "fr": "Une page Dashboards avant les équipes d’agents IA : le chat construit tes tableaux de bord (équipes, automatisations, usage, créations) avec graphiques animés, calendrier, kanban et notes.",
+    "fr": "Une page Tableaux de bord avant les équipes d’agents IA : le chat construit tes tableaux de bord (équipes, automatisations, usage, créations) avec graphiques animés, calendrier, kanban et notes.",
     "en": "A Dashboards page before AI Agent Teams: the chat builds your dashboards (AI Agent Teams, automations, usage, creations) with animated charts, a calendar, a kanban and notes."
   },
   "steps": [
     {
-      "fr": "Ouvre « Dashboards » dans le menu, puis « Créer un dashboard avec l’IA », ou pars d’un preset.",
+      "fr": "Ouvre « Tableaux de bord » dans le menu, puis « Créer un tableau de bord avec l’IA », ou pars d’un modèle.",
       "en": "Open “Dashboards” in the menu, then “Create a dashboard with AI”, or start from a preset."
     },
     {
@@ -13,7 +13,7 @@
       "en": "Answer the chat’s few questions: it picks the right widgets and shows you the plan before building."
     },
     {
-      "fr": "Le dashboard s’affiche en direct dans l’onglet « Dashboard » à droite. Demande n’importe quel changement.",
+      "fr": "Le tableau de bord s’affiche en direct dans l’onglet « Tableau de bord » à droite. Demande n’importe quel changement.",
       "en": "The dashboard shows live in the “Dashboard” tab on the right. Ask for any change."
     },
     {
@@ -22,12 +22,12 @@
     }
   ],
   "where": {
-    "fr": "Barre latérale › Dashboards (avant les équipes d’agents IA), barre latérale droite › Dashboard",
+    "fr": "Barre latérale › Tableaux de bord (avant les équipes d’agents IA), barre latérale droite › Tableau de bord",
     "en": "Sidebar › Dashboards (before AI Agent Teams), right sidebar › Dashboard",
     "page": true
   },
   "good": {
-    "fr": "Un dashboard est un simple fichier, sans code, qui ne lit que des sources de cet ordinateur. Les tokens sont comptés, pas l’argent.",
+    "fr": "Un tableau de bord est un simple fichier, sans code, qui ne lit que des sources de cet ordinateur. Les tokens sont comptés, pas l’argent.",
     "en": "A dashboard is a plain file with no code, reading only sources on this computer. Tokens are counted, not money."
   },
   "url": "https://help.kybernos.app/{lang}/create-with-kybernos/build-a-dashboard/"
