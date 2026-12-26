@@ -160,7 +160,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const near = said === null ? undefined : db.list(RULE).find((r) => r.id !== self && r.values.status !== 'paused' && parseSpec(r.values.spec) !== null && nearly(said, parseSpec(r.values.spec)))
     return {
       phrase: read.phrase, spec, unread: read.unread ?? [], guessed: read.guessed === true, search: read.search === true, missing,
-      name: nameRule(spec, read.phrase, lang, currency), when: whenOf(spec, lang),
+      name: nameRule(spec, read.phrase, lang, currency), when: whenOf(spec, lang), whens: passing(spec).length > 0 || isDaily(spec) ? null : { save: whenOf({ ...spec, ev: 'save' }, lang), create: whenOf({ ...spec, ev: 'create' }, lang) },
       lines: spec.conds.map((c, i) => {
         if (c.k !== undefined) { const m = S.m.find((x) => x.k === c.k); return { i, label: m.label[lang], op: c.op, v: c.v, unit: m.unit, moves: m.moves === true, text: amountOf(spec.on, c, lang, currency) } }
         if (c.f !== undefined) { const f = S.f.find((x) => x.k === c.f); return { i, label: f.label[lang].replace(/^./, (x) => x.toUpperCase()), does: f.does === true } }
@@ -229,13 +229,23 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     if (spec.conds.some((c) => checkSpec({ on: spec.on, eff: 'act', act: 'x', conds: [c] }) === null)) return null
     return { phrase: clip(b.phrase, PHRASE_MAX), spec, unread: Array.isArray(b.unread) ? b.unread.filter((w) => typeof w === 'string').slice(0, 20) : [], guessed: b.guessed === true, search: b.search === true }
   }
+  /** « 2 000 », « 2,000 » and « 1,5 » as numbers. */
+  const amountIn = (w, lang) => parseFloat((lang === 'en' ? w.replace(/,(?=\d{3})/g, '') : w).replace(/[ \u00a0\u202f]/g, '').replace(/,(?=\d{3}(\D|$))/g, '').replace(',', '.'))
   /** One line of a card changed by hand; the sentence then says what will really be done. */
   function tweak (db, read, change, lang) {
     const { spec } = read
     const v = change.value
     const c = spec.conds[change.i]
+    let own = null
     switch (change.part) {
-      case 'v': if (c?.k === undefined || !Number.isFinite(v) || v < 0) return null; c.v = v; break
+      case 'v': {
+        if (c?.k === undefined || !Number.isFinite(v) || v < 0) return null
+        // the words of the person stay when the number is found in them, once
+        const old = [...read.phrase.matchAll(/\d+(?:[ \u00a0\u202f,]\d{3})*(?:[.,]\d{1,2})?(?!\d)/g)].filter((m) => amountIn(m[0], lang) === c.v)
+        if (old.length === 1) { own = read.phrase.slice(0, old[0].index) + (amountOf(spec.on, { k: c.k, v }, lang).match(/\d[\d\s.,]*\d|\d/)?.[0] ?? v) + read.phrase.slice(old[0].index + old[0][0].length) }
+        c.v = v
+        break
+      }
       case 'op': if (c?.k === undefined || !['>', '>=', '<'].includes(v)) return null; c.op = v; break
       case 'drop': if (c === undefined) return null; spec.conds.splice(change.i, 1); break
       case 'ev': spec.ev = v === 'create' ? 'create' : 'save'; break
@@ -251,7 +261,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       default: return null
     }
     read.guessed = false
-    if (spec.eff !== '' && spec.eff !== 'guide' && (spec.conds.length > 0 || spec.ev === 'create')) read.phrase = sayRule(spec, lang, currencyOf(db))
+    if (own !== null) read.phrase = own
+    else if (spec.eff !== '' && spec.eff !== 'guide' && (spec.conds.length > 0 || spec.ev === 'create')) read.phrase = sayRule(spec, lang, currencyOf(db))
     return read
   }
 
