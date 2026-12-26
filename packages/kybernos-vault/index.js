@@ -5,7 +5,7 @@
 // The sign-in tools, the Vault page and the payment panel come in later lots of docs/dev/vault-and-payments-target.md.
 //
 // It publishes one read-only seam for peer bundles: `globalThis[Symbol.for('kybernos.vault')]` =
-//   { version: 2, dir, keySource(), hands(), browser }   (`browser`: host-browser.mjs, the dedicated browser; for this bundle's own tools and routes)
+//   { version: 2, dir, keySource(), hands(), browser, learnedToolNames() }   (`browser`: host-browser.mjs, the dedicated browser; for this bundle's own tools and routes)
 // `hands()` starts Hands on first use (a child on stdio, or the socket named by KYBERNOS_HANDS_SOCKET) and gives its client:
 // `client.call(op, params)`. A client whose Hands died is replaced by a new one on the next `hands()`; a request in flight is never replayed.
 import { existsSync } from 'node:fs'
@@ -16,6 +16,7 @@ import { connectHands, spawnHands } from './hands-client.mjs'
 import { HELPER } from './key-store-keychain.mjs'
 import { mountRoutes } from './host-routes.mjs'
 import { mountTools, onCloudComputer, teamNameOf } from './host-tools.mjs'
+import { learnedToolNames } from './learned-tools.mjs'
 import { createRelayHost, RELAY_POLL_MS } from './relay-host.mjs'
 import { createFeeds } from './vault-feeds.mjs'
 import { createMcpReader } from './vault-feed-mcp.mjs'
@@ -159,7 +160,7 @@ export function apply (ctx) {
         try { console.log('[kybernos-vault] browser reattach failed (' + code + ')') } catch (x) { /* already gone */ }
         return null
       }))
-    const seam = Object.freeze({ version: 2, dir, keySource: () => pickKeySource(), hands, browser })
+    const seam = Object.freeze({ version: 2, dir, keySource: () => pickKeySource(), hands, browser, learnedToolNames })
     // Live feeds (Adaptive UI 1.2): the grants the owner approved, read by the card through a route. Kept in memory only: a restart ends them all.
     let feeds = null
     try {

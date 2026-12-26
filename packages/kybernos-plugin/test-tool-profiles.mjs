@@ -892,4 +892,50 @@ console.log('measure')
   ok('agentHasTool gates hidden tools on native roots and fails open on PTC or missing context')
 }
 
+{
+  // The apps the person taught (kybernos-vault): the exact names the vault registered reach every profile, never the `app_` prefix.
+  const VAULT = Symbol.for('kybernos.vault')
+  const base = LIVE_TOOL_UNIVERSE.filter((name) => name !== 'subagent').concat('app_comment_reply')
+  const learned = ['app_lumen_list', 'app_lumen_order', 'app_lesson']
+  const cases = { code: 'fix the failing test and commit the patch', office: 'write a report on the supplier contract as a spreadsheet', automation: 'schedule a cron automation that collects prospects every day' }
+  const had = globalThis[VAULT]
+  const allowOf = (names, profile, taught) => {
+    globalThis[VAULT] = { learnedToolNames: () => taught }
+    const host = makeHost(); const registry = makeRegistry(names, { own: ['subagent'], alpha3: true })
+    mountToolProfiles(host.ctx, { env: {}, exists: (p) => existsSync(p) })
+    const { agent } = makeAgent({ id: 'taught-' + profile, cwd: '/tmp', requestHeader: () => undefined, registry })
+    host.emit('agent/created', { agent, source: 'startup' })
+    host.emit('agent/inbox/claimed', { agent, message: userMsg(cases[profile]) })
+    return [...registry.scoped.get(agent)]
+  }
+  try {
+    for (const profile of ['code', 'office', 'automation']) {
+      const without = allowOf(base, profile, [])
+      const kept = allowOf(base.concat(learned), profile, learned)
+      assert.deepEqual(kept.filter((n) => n.startsWith('app_')).sort(), [...learned].sort(), profile + ' keeps the taught tools, and no other app_ tool')
+      assert.deepEqual(kept.filter((n) => !learned.includes(n)), without, profile + ': nothing else moves')
+      assert.deepEqual(allowOf(base.concat(learned), profile, []), without, profile + ': a look-alike name the vault did not register stays hidden')
+      assert.deepEqual(allowOf(base, profile, learned), without, profile + ': a name that is not a tool is left out')
+    }
+    for (const bad of [null, 'app_lumen_list', ['bash_all', 'memory_write', 7]]) assert.equal(allowOf(base, 'code', bad).includes('memory_write'), false, 'a wrong list opens nothing')
+    ok('the taught apps reach code, office and automation by exact name; nothing changes without one')
+
+    // The lesson chat in a code folder: restricted when it is created, before the lesson registers its tool.
+    const host = makeHost(); const registry = makeRegistry(base, { own: ['subagent'], alpha3: true }); let taught = []
+    globalThis[VAULT] = { learnedToolNames: () => taught }
+    mountToolProfiles(host.ctx, { env: {}, exists: (p) => existsSync(p) })
+    let requested
+    const { agent } = makeAgent({ id: 'lesson-chat', cwd: join(here, '..', '..'), requestHeader: () => requested, registry })
+    host.emit('agent/created', { agent, source: 'startup' })
+    assert.equal(registry.scoped.get(agent).has('app_lesson'), false)
+    registry.global.set('app_lesson', { name: 'app_lesson' }); taught = ['app_lesson']
+    host.emit('agent/inbox/claimed', { agent, message: userMsg('look at the lesson') })
+    assert.ok(registry.scoped.get(agent).has('app_lesson'), 'the first message picks up what was taught since the chat was opened')
+    registry.global.set('app_lumen_list', { name: 'app_lumen_list' }); taught = ['app_lesson', 'app_lumen_list']; requested = {}
+    host.emit('agent/inbox/claimed', { agent, message: userMsg('and now') })
+    assert.equal(registry.scoped.get(agent).has('app_lumen_list'), false, 'a chat that already sent a request keeps its tools')
+    ok('a chat opened before the lesson has app_lesson at its first message; a running chat does not change')
+  } finally { if (had === undefined) delete globalThis[VAULT]; else globalThis[VAULT] = had }
+}
+
 console.log('\n' + pass + ' checks passed')

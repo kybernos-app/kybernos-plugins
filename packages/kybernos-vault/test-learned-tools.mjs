@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cardOf, createLearnedTools, learnedChanged } from './learned-tools.mjs'
+import { cardOf, createLearnedTools, learnedChanged, learnedToolNames } from './learned-tools.mjs'
 import { createVaultRoutes } from './vault-routes.mjs'
 let failed = 0
 const ok = (name, cond, detail) => { console.log((cond ? '  ✓ ' : '  ✗ ') + name + (cond || detail === undefined ? '' : '  — ' + JSON.stringify(detail)?.slice(0, 600))); if (!cond) failed += 1 }
@@ -24,7 +24,8 @@ const run = (n, args) => reg.get(n).execute(args, exec())
 console.log('the tools follow the list')
 ok('one for each action', [...reg.keys()].join() === 'app_lumen_list,app_lumen_order', [...reg.keys()])
 ok('a change says it is approved each time', /^Changes data: the person approves/.test(reg.get('app_lumen_order').description) && reg.get('app_lumen_order').parameters.quantite.required === true)
-app.actions.order.on = false; save(); ok('off: gone', !reg.has('app_lumen_order')); app.actions.order.on = true; save()
+ok('the tool profiles read the same names', learnedToolNames().join() === [...reg.keys()].join())
+app.actions.order.on = false; save(); ok('off: gone', !reg.has('app_lumen_order') && !learnedToolNames().includes('app_lumen_order')); app.actions.order.on = true; save()
 learnedChanged({ lesson: true }); ok('app_lesson only while something is shown', reg.has('app_lesson')); learnedChanged({ lesson: false }); ok('then gone', !reg.has('app_lesson'))
 
 console.log('reading')
@@ -44,7 +45,9 @@ app.unattended = true; save()
 console.log('changing')
 let n = calls.length
 ok('an automation never does', (await run('app_lumen_order', { article: 'A', quantite: 1 })).status === 'held' && calls.length === n && cards.length === 0)
-alone = false
+alone = false; caller = { via: 'automation', teams: [] }
+ok('nor when only its caller says it is one', (await run('app_lumen_order', { article: 'A', quantite: 1 })).status === 'held' && calls.length === n && cards.length === 0)
+caller = { via: 'direct', teams: [] }
 answer = { text: 'ok' }
 ok('approved: sent once, with an id of its own', (await run('app_lumen_order', { article: 'A', quantite: 6 })).ok === true && calls.length === n + 1 && /^kb-app-/.test(calls.at(-1).params.useId))
 ok('the card says what, where, and each value', /Commander sur Comptoir Lumen \(p\.test\) \?/.test(cards[0].displayReason.fr) && /Quantité : 6/.test(cards[0].displayReason.fr) && cards[0].reason === cards[0].displayReason.en)
@@ -78,7 +81,7 @@ err('not_tried'); const nt = await post('/kybernos-vault/learn/keep', {}); ok('a
 const cloud = createVaultRoutes({ seam: {}, guard: () => null, home: dir, cloudComputer: true })
 ok('closed on a cloud computer', await (async () => { let s; await cloud['/kybernos-vault/learn/state'].handle({ method: 'GET', url: '/', headers: {} }, { writeHead: (x) => { s = x }, end () {} }); return s })() === 409)
 tools.stop()
-ok('stopped: no tool left', reg.size === 0)
+ok('stopped: no tool left', reg.size === 0 && learnedToolNames().length === 0)
 rmSync(dir, { recursive: true, force: true })
 console.log(failed === 0 ? '\nall green' : '\n' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)

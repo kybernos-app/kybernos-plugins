@@ -180,6 +180,17 @@ export const namedTools = (text) => {
   return NAMED_TOOLS.filter((name) => new RegExp('(^|[^A-Za-z0-9_])' + name + '($|[^A-Za-z0-9_])').test(t))
 }
 
+/**
+ * The tools of the apps the person taught (kybernos-vault: `app_<app>_<action>`, and `app_lesson` during a lesson), by the exact names the vault registered.
+ * Not a rule on the prefix: other tools start with `app_` (`app_comment_reply`). Empty without the vault or without a taught app: the filter is then the same.
+ */
+const learnedTools = () => {
+  try {
+    const names = globalThis[Symbol.for('kybernos.vault')]?.learnedToolNames?.()
+    return Array.isArray(names) ? names.filter((n) => typeof n === 'string' && /^app_[a-z0-9_]+$/.test(n)) : []
+  } catch (e) { return [] }
+}
+
 /** Every profile name the switch accepts. */
 export const PROFILE_NAMES = ['code', 'office', 'automation', 'full']
 
@@ -393,9 +404,10 @@ const MIN_ALLOWED = 5
  * @param {string[]} visibleNames the tool names currently visible to that agent
  * @param {string[]} [named] tools the session's first message names ({@link namedTools}): kept too when visible
  * @param {{allow?: string[], deny?: string[]}|null} [workerPolicy] optional per-scope worker policy composed in the same pass
+ * @param {string[]} [learned] the tools of the taught apps ({@link learnedTools}): kept too when visible
  * @returns {{allow: string[]}|null} the filter, or null when nothing should be restricted
  */
-export const filterFor = (profile, visibleNames, named = [], workerPolicy = null) => {
+export const filterFor = (profile, visibleNames, named = [], workerPolicy = null, learned = []) => {
   if (PROFILE_NAMES.indexOf(profile) < 0) return null
   if (!Array.isArray(visibleNames)) return null
   const visibleList = visibleNames.filter((n) => typeof n === 'string' && n !== '')
@@ -411,7 +423,7 @@ export const filterFor = (profile, visibleNames, named = [], workerPolicy = null
     return { allow }
   }
   const extra = Array.isArray(named) ? named.filter((n) => NAMED_TOOLS.indexOf(n) >= 0 || SCREEN_TOOLS.indexOf(n) >= 0) : []
-  const wanted = CORE_TOOLS.concat(PROFILE_TOOLS[profile] === undefined ? [] : PROFILE_TOOLS[profile], extra, [...workerAllow])
+  const wanted = CORE_TOOLS.concat(PROFILE_TOOLS[profile] === undefined ? [] : PROFILE_TOOLS[profile], extra, [...workerAllow], learned)
   const allow = []
   for (const name of wanted) {
     if (workerDeny.has(name)) continue
@@ -715,7 +727,7 @@ export function mountToolProfiles(ctx, options = {}) {
     if (!previous && alreadyRequested(agent) === true) return false
     const visible = listedNames(tools, agent) ?? []
     const screen = screenTools(options.env === undefined ? process.env : options.env)
-    let filter = filterFor(profile, visible, namedTools(text).concat(screen), workerPolicy)
+    let filter = filterFor(profile, visible, namedTools(text).concat(screen), workerPolicy, learnedTools())
     if (filter === null) return false
     if (previous) {
       // Do not widen a previously recorded coding profile on resume.
@@ -913,7 +925,11 @@ export function mountToolProfiles(ctx, options = {}) {
         const text = claimedText(payload.message)
         if (text === '') return
         was.widened = true
-        const missing = namedTools(text).filter((name) => was.visible.indexOf(name) >= 0 && was.filter.allow.indexOf(name) < 0)
+        // A lesson begins after its chat was made: what was taught since then comes in here too.
+        const there = listedNames(serviceOf(agent, 'tools')) ?? []
+        const missing = namedTools(text).filter((name) => was.visible.indexOf(name) >= 0)
+          .concat(learnedTools().filter((name) => there.indexOf(name) >= 0))
+          .filter((name) => was.filter.allow.indexOf(name) < 0)
         if (missing.length === 0 || alreadyRequested(agent) === true) return
         try { if (typeof was.undo === 'function') was.undo() } catch (e) { return }
         if (install(agent, was.profile, text, false) === true) installed.get(agent).widened = true

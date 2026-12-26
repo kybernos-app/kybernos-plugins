@@ -9,6 +9,9 @@ import { readApps } from './hands-ops-learn.mjs'
 
 const listeners = new Set()
 let lessonOn = false
+let registered = () => []
+/** The names registered right now, for the tool profiles of kybernos-plugin (through the seam of index.js): exact names, never the `app_` prefix, which other tools use. */
+export const learnedToolNames = () => registered()
 /** The list of the kept apps changed, or a lesson began or ended: the tools follow. */
 export function learnedChanged ({ lesson } = {}) { if (lesson !== undefined) lessonOn = lesson === true; for (const f of [...listeners]) { try { f() } catch (e) { /* the next one */ } } }
 
@@ -122,7 +125,9 @@ export function createLearnedTools ({ dir, hands, register, callerOf = () => nul
     for (const [n, t] of [...live]) if (next.get(n)?.key !== t.key) { try { t.off?.() } catch (e) { /* gone */ } live.delete(n) }
     for (const [n, w] of next) { if (live.has(n)) continue; try { live.set(n, { key: w.key, off: register(w.def) }) } catch (e) { log('tool ' + n + ' not registered: ' + clip(e?.message, 120)) } }
   }
+  const names = () => [...live.keys()]
   listeners.add(sync)
+  registered = names
   sync()
-  return { sync, names: () => [...live.keys()], stop: () => { listeners.delete(sync); for (const t of live.values()) { try { t.off?.() } catch (e) { /* gone */ } } live.clear() } }
+  return { sync, names, stop: () => { listeners.delete(sync); if (registered === names) registered = () => []; for (const t of live.values()) { try { t.off?.() } catch (e) { /* gone */ } } live.clear() } }
 }
