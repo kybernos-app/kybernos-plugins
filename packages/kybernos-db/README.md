@@ -361,7 +361,8 @@ Applications › Notes: pages of text linked to the records of the other modules
   no table of links: the page works them out (`LINKS()` in `notes.js`), with the relations the other tables already have. An empty line between two paragraphs is not kept once a note is edited here.
 - **Kept for oneself.** A new note or board has `scope: me`. `KEPT_ROWS` (`access/guard.mjs`): while it does, nobody else of the team sees the record, by the page, the agents' tools, the journal, the records it is about, its files or its
   comments, whatever their profile says. This needs the rights to be on, and the owner and the administrators of the Kybernos still see everything. An older note, without a scope, is a note of the team.
-- **Saving.** A text goes to the host 0.7 s after the last key. While somebody types, an answer of the host or a change made elsewhere does not redraw the page; when Kaby changed the open note, the new text comes in and the caret stays in its block.
+- **Saving.** A text goes to the host 0.7 s after the last key. While somebody types, an answer of the host or a change made elsewhere does not redraw the page; when Kaby changed the open note, the new text comes in and the caret stays in its block. A reading never takes away what is typed
+  and not written yet (`PARTS.unsaved`), and without an answer of the host the page says « Not saved yet » and sends again every 3 s (`PARTS.unsent`).
 - **Files of the page.** `notes.js` (list, page, links, home, import and export), `notes-editor.js` (one block a line), `notes-graph.js` (200 dots at most, the most linked first), `notes-board.js`, `notes-scene.js` (3D and playback from a card, 15 steps at most).
 - « Publish to Knowledge » makes a draft article from the text; nothing is published by itself. No rule can be put on notes yet, and Kaby does not organise them from this page yet.
 
