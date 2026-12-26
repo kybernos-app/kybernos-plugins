@@ -1,6 +1,5 @@
 /* kybernos-db screens: the editor of a note. One block for each line of Markdown: « / » inserts, « @ » or « [[ » links, « # », « - », « [] », « 1. », « > » transform. Everything is saved while writing. */
 let EB = [], EBN = '', HIS = [], HAT = 0, MENU = null, LATE = 0;
-let EDITS = 0;
 const CAR = '\u0001', TXT = ['p', 'h2', 'h3', 'li', 'ol', 'todo', 'quote', 'call'], PHD = { p: kt('Écris, ou tape / pour insérer et @ pour relier', 'Write, or type / to insert and @ to link'), h2: kt('Titre', 'Heading'), h3: kt('Sous-titre', 'Subheading'), li: kt('Élément', 'Item'), ol: kt('Étape', 'Step'), todo: kt('À faire', 'To do'), quote: kt('Citation', 'Quote'), call: kt('À retenir', 'To remember'), img: kt('Légende', 'Caption') };
 /* the text as it is on screen, with the names the base gave */
 const mdNow = () => refsIn(EB.map(ofB).join('\n').replaceAll(CAR, ''));
@@ -23,7 +22,7 @@ function caret(i) {
 }
 let LONG = 0;
 function saveN(big) {
-  const r = live(); if (!r || D().key !== 'note') return; const md = mdNow(); EDITS++; if (md === r.md) return;
+  const r = live(); if (!r || D().key !== 'note') return; const md = mdNow(); if (md === r.md) return;
   if (md.length > MDMAX) { if (Date.now() - LONG > 8000) { LONG = Date.now(); toast(kt('Cette note est trop longue pour être enregistrée. Coupe-la en deux.', 'This note is too long to be saved. Split it in two.')); } return; }
   if (big || Date.now() - HAT > 900) { HIS.push(r.md); HIS.length > 60 && HIS.shift(); } HAT = Date.now(); r.md = md; touchN(r); clearTimeout(LATE); LATE = setTimeout(() => { if (NTAB === 'l') drawL(); }, 600);
 }
@@ -63,7 +62,7 @@ document.addEventListener('input', e => {
     if (b[0] === 'p') { if (/^---$/.test(txt)) { putK(i, ['hr', ''], ['p', CAR]); drawB(i + 1); return saveN(1); } for (const [re, k] of AUTO) if (re.test(txt)) { putK(i, [k, txt.replace(re, '') + CAR + z, false]); drawB(i); return saveN(1); } }
     const m = /(?:^|[\s(])(\/|@|\[\[)([^\s/@[][^/@[\n]{0,24}|)$/.exec(txt); if (m) openM(m[1] === '/' ? '/' : '@', i, m[2]); else shutM(); saveN(); }
   else if (t.dataset?.tc) { const tb = t.closest('table'), rs = [...tb.rows].map(r => '| ' + [...r.cells].map(c => c.textContent.replace(/[|\n]/g, ' ').trim()).join(' | ') + ' |'); rs.splice(1, 0, '|' + '---|'.repeat(tb.rows[0].cells.length)); EB[+t.dataset.tc][1] = rs.join('\n'); saveN(); }
-  else if (t.hasAttribute?.('data-ttl')) { const r = live(); EDITS++; r.title = t.textContent.replace(/\n/g, ' ').trim().slice(0, 1000) || UNT; touchN(r); const x = $('.hd.fm h1>span:last-child'); if (x) x.textContent = tN(r); drawSide(); }
+  else if (t.hasAttribute?.('data-ttl')) { const r = live(); r.title = t.textContent.replace(/\n/g, ' ').trim().slice(0, 1000) || UNT; touchN(r); const x = $('.hd.fm h1>span:last-child'); if (x) x.textContent = tN(r); drawSide(); }
   else if (t.id === 'pkq') $('#pkl').innerHTML = pkL(t.value) || `<p class="hint">${kt('Aucun nom ne correspond.', 'No name matches.')}</p>`;
 });
 const edge = (bx, up) => { const s = getSelection(); if (!s.isCollapsed) return false; const g = s.getRangeAt(0), c = g.getClientRects()[0], b = bx.getBoundingClientRect(); return !c || (up ? c.top - b.top < 14 : b.bottom - c.bottom < 14); };

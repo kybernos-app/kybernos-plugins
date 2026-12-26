@@ -132,9 +132,10 @@ const outOf = (f, v) => f.keys ? (Array.isArray(v) ? v.map(l => f.keys[l]) : f.k
 const PINS = new Set(), SNAP = new Map(), IDS = new Map(), GONE = new Set();
 let FP = '', SEQ = 0, LOST = false;
 const copyOf = (d, r) => Object.fromEntries(held(d).map(f => [f.n, Array.isArray(r[f.n]) ? [...r[f.n]] : r[f.n]]));
+/* `PARTS.unsaved(d)`: for an app that saves a moment after the last key, what is typed and not written yet. Asked once the host has answered, it gives a function that puts this back on the rows just read */
 async function loadTable(d) {
-  const r = await api('GET', '/records' + qs({ object: d.key })); if (!r.ok) return r;
-  const only = APP.only?.[d.key]; d.rows = r.records.filter(x => !only || only[1].includes(x.values[only[0]])).map(x => toRow(d, x)); [...SNAP.keys()].forEach(k => { if (SNAP.get(k).d === d) SNAP.delete(k); }); d.rows.forEach(x => SNAP.set(x.name, { d, v: copyOf(d, x) })); return r;
+  const r = await api('GET', '/records' + qs({ object: d.key })); if (!r.ok) return r; const back = PARTS.unsaved?.(d);
+  const only = APP.only?.[d.key]; d.rows = r.records.filter(x => !only || only[1].includes(x.values[only[0]])).map(x => toRow(d, x)); [...SNAP.keys()].forEach(k => { if (SNAP.get(k).d === d) SNAP.delete(k); }); d.rows.forEach(x => SNAP.set(x.name, { d, v: copyOf(d, x) })); back?.(); return r;
 }
 /* numbers that come from other tables: the progress of a run, the last verdict of a case */
 function calc() {
@@ -155,7 +156,9 @@ const same = (a, b) => Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a |
 const queue = fn => { WAIT++; LINE = LINE.then(fn).catch(() => {}).finally(() => { WAIT--; if (!WAIT) setTimeout(watch, 40); }); };
 const why = r => r.error === 'waiting' ? kt('envoyé dans « À valider », rien ne change avant un accord', 'sent to “To Approve”, nothing changes before somebody approves') : r.error === 'forbidden' ? kt('tes droits ne le permettent pas', 'your rights do not allow it') : r.errors?.[0]?.message || r.message || kt('le serveur local ne répond pas', 'the local server does not answer');
 /* `at`: what was typed when a rule prevented it. It goes back on screen, not saved, so that nobody types it twice */
-async function refused(d, r, at) {
+/* `again` makes the change one that is still to be sent. `PARTS.unsent(again)`: for an app that sends it once more by itself when the host gave no answer */
+async function refused(d, r, at, again) {
+  if (r.error === 'network' && again && PARTS.unsent) return PARTS.unsent(again);
   await loadTable(d); calc();
   if (r.error === 'rule' && r.rule && PARTS.ruled) { if (at && S.dt === d.name && S.name === at.name) Object.assign(S, at.made ? { name: '*', peek: false, draft: { name: '*', ...at.now }, dirty: true } : live() ? { draft: { ...structuredClone(live()), ...at.now }, dirty: true } : { name: null, dirty: false }); else if (S.name && S.name !== '*' && !live()) S.name = null; draw(); return PARTS.ruled(r); }
   if (S.name && S.dt === d.name && !live()) Object.assign(S, { name: null, dirty: false }); draw(); toast(kt('Pas enregistré : ', 'Not saved: ') + why(r));
@@ -167,18 +170,18 @@ function sync() {
     seen.add(r.name); const s = SNAP.get(r.name), now = copyOf(d, r);
     if (!s) {
       hit = true; SNAP.set(r.name, { d, v: now }); const back = GONE.delete(r.name);
-      if (back) return queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'restore', id: real(r.name) }); if (!x.ok) await refused(d, x); });
+      if (back) return queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'restore', id: real(r.name) }); if (!x.ok) await refused(d, x, undefined, () => { SNAP.delete(r.name); GONE.add(r.name); }); });
       return queue(async () => {
         const values = {}; held(d).forEach(f => { if (!f.ro) { const v = outOf(f, real(now[f.n])); if (v !== null && !(Array.isArray(v) && !v.length)) values[f.k] = v; } });
-        const x = await api('POST', '/write', { db: DB, object: d.key, op: 'create', values }); if (!x.ok) return refused(d, x, { name: r.name, now, made: true });
+        const x = await api('POST', '/write', { db: DB, object: d.key, op: 'create', values }); if (!x.ok) return refused(d, x, { name: r.name, now, made: true }, () => SNAP.delete(r.name));
         renamed(d, r.name, x.record.id); filled(d, x.record); draw();
       });
     }
     const ch = held(d).filter(f => !f.ro && !same(now[f.n], s.v[f.n])); if (!ch.length) return;
-    hit = true; s.v = now; const values = Object.fromEntries(ch.map(f => [f.k, f])), id = r.name;
-    queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'update', id: real(id), values: Object.fromEntries(Object.entries(values).map(([k, f]) => [k, outOf(f, real(now[f.n]))])) }); if (!x.ok) await refused(d, x, { name: S.name === id ? id : real(id), now }); });
+    hit = true; const was = Object.fromEntries(ch.map(f => [f.n, s.v[f.n]])); s.v = now; const values = Object.fromEntries(ch.map(f => [f.k, f])), id = r.name;
+    queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'update', id: real(id), values: Object.fromEntries(Object.entries(values).map(([k, f]) => [k, outOf(f, real(now[f.n]))])) }); if (!x.ok) await refused(d, x, { name: S.name === id ? id : real(id), now }, () => Object.assign(SNAP.get(real(id))?.v || {}, was)); });
   }));
-  SNAP.forEach((s, id) => { if (seen.has(id)) return; hit = true; SNAP.delete(id); GONE.add(id); queue(async () => { const x = await api('POST', '/write', { db: DB, object: s.d.key, op: 'delete', id: real(id) }); if (!x.ok) await refused(s.d, x); }); });
+  SNAP.forEach((s, id) => { if (seen.has(id)) return; hit = true; SNAP.delete(id); GONE.add(id); queue(async () => { const x = await api('POST', '/write', { db: DB, object: s.d.key, op: 'delete', id: real(id) }); if (!x.ok) await refused(s.d, x, undefined, () => { GONE.delete(id); SNAP.set(id, s); }); }); });
   if (hit) calc();
 }
 /* the host gives a new row its id: every place that knew it under its first name follows */

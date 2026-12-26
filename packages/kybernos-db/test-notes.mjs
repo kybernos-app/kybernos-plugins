@@ -134,3 +134,40 @@ test('the text of a note goes through the editor without a change, empty lines a
   const md = ['Plain **bold** *it* ==mark== [[contact/01HZZZZZZZZZZZZZZZZZZZZZZZ]]', '# One', '## Two', '- a', '1. first', '- [ ] to do', '- [x] done', '> [!] remember', '> quoted', '---', '![[photo:' + 'a'.repeat(64) + ']] a caption', '{{orders:01HZZZZZZZZZZZZZZZZZZZZZZZ}}', '{{board:01HZZZZZZZZZZZZZZZZZZZZZZZ}}', '| a | b |\n|---|---|\n| 1 | 2 |', 'end'].join('\n')
   assert.equal(toB(md).map(ofB).join('\n'), md)
 })
+
+test('a table read while somebody types never takes away what is not written yet', async () => {
+  const load = between(src('model.js'), 'async function loadTable(d)', '\n}\n') + '\n}\n', keep = between(src('notes.js'), 'const unsavedN', '\n};\n') + '\n};\n'
+  let answer; const box = { api: () => new Promise((ok) => { answer = ok }), qs: () => '', APP: {}, NB: 'note_board', S: { name: 'n1' }, SNAP: new Map(), PARTS: {} }
+  const d = { key: 'note', rows: [] }, field = (n) => ({ n, ro: false }), row = (name, md, title = 'T') => ({ name, md, title })
+  Object.assign(box, { held: () => [field('md'), field('title')], same: (a, b) => a === b, toRow: (_, x) => ({ ...x.values, name: x.id }), copyOf: (_, r) => ({ md: r.md, title: r.title }) })
+  const page = runInNewContext('let HEARD = true, WAIT = 0;' + load + keep + 'PARTS.unsaved = unsavedN; ({ loadTable, wait: v => { WAIT = v }, heard: v => { HEARD = v } })', box)
+  const host = (md, more = []) => answer({ ok: true, records: [{ id: 'n1', values: { md, title: 'T' } }, ...more] })
+  const set = (r) => { d.rows = [r]; box.SNAP.clear(); box.SNAP.set(r.name, { d, v: { md: 'one', title: 'T' } }) }, one = (name = 'n1') => d.rows.find((r) => r.name === name)
+  // typed before the reading and after it began: both stay, and are still to be sent
+  for (const late of [false, true]) {
+    set(row('n1', late ? 'one' : 'one two')); const q = page.loadTable(d); if (late) one().md = 'one two'; one().title = 'New title'; host('one'); await q
+    assert.deepEqual([one().md, one().title, box.SNAP.get('n1').v.md], ['one two', 'New title', 'one'])
+  }
+  // changed by somebody else, nothing typed here: the new text comes in
+  set(row('n1', 'one')); let q = page.loadTable(d); host('from Kaby'); await q; assert.equal(one().md, 'from Kaby')
+  // a write on its way: the answer is older than the page, a page being created included
+  set(row('n1', 'one two')); box.SNAP.get('n1').v.md = 'one two'; d.rows.push(row('new-1', 'mine')); box.SNAP.set('new-1', { d, v: { md: 'mine', title: 'T' } }); page.wait(1)
+  q = page.loadTable(d); host('one'); await q; assert.equal(one().md, 'one two'); assert.equal(one('new-1').md, 'mine')
+  // refused by the host: what it holds is shown, nothing is sent again
+  page.heard(false); set(row('n1', 'refused')); box.SNAP.get('n1').v.md = 'refused'; q = page.loadTable(d); host('one'); await q; assert.equal(one().md, 'one')
+})
+
+test('a change the host gave no answer to is still to be sent, a refused one is not', async () => {
+  const s = src('model.js'), code = between(s, 'let LINE = ', 'const why = ') + between(s, 'async function refused(', '/* the host gives a new row its id')
+  const field = (n) => ({ n, k: n, ro: false }), d = { key: 'note', name: 'Note', rows: [{ name: 'n1', md: 'one', title: 'T' }] }, sent = [], again = []
+  let up = false, refusal = null
+  const box = { SNAP: new Map([['n1', { d, v: { md: 'one', title: 'T' } }]]), IDS: new Map(), GONE: new Set(), DT: { Note: d }, DB: 'b', S: { name: 'n1' }, PARTS: { unsent: (fn) => again.push(fn) }, held: () => [field('md'), field('title')], copyOf: (_, r) => ({ md: r.md, title: r.title }), outOf: (_, v) => v, calc () {}, draw () {}, toast () {}, why: () => '', live: () => d.rows[0], loadTable: async () => {}, filled () {}, watch () {}, setTimeout () {},
+    renamed: (_, a, b) => { box.SNAP.set(b, box.SNAP.get(a)); box.SNAP.delete(a); d.rows.find((r) => r.name === a).name = b },
+    api: async (_, path, body) => { if (!up) return { ok: false, error: 'network' }; if (refusal) return { ok: false, error: refusal }; sent.push(structuredClone(body)); return { ok: true, record: { id: body.id || 'n2', values: {} } } } }
+  const { sync, line } = runInNewContext(code + '; ({ sync, line: () => LINE })', box), go = async () => { sync(); await line(); again.splice(0).forEach((fn) => fn()) }
+  d.rows[0].md = 'two'; await go(); d.rows[0].title = 'New'; d.rows.push({ name: 'new-1', md: 'made', title: 'N' }); await go(); assert.deepEqual(sent, [])
+  up = true; await go()
+  assert.deepEqual(sent.map((x) => [x.op, { ...x.values }]), [['update', { md: 'two', title: 'New' }], ['create', { md: 'made', title: 'N' }]])
+  await go(); assert.equal(sent.length, 2, 'sent once')
+  refusal = 'forbidden'; d.rows[0].md = 'three'; await go(); assert.equal(again.length, 0); refusal = null; await go(); assert.equal(sent.length, 2, 'a refusal is not sent again')
+})

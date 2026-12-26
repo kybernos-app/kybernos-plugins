@@ -115,10 +115,18 @@ function unlinked(r) {
 const todosOf = r => toB(r.md).filter(b => b[0] === 'todo'), lonely = r => !nearOf('note/' + r.name).length;
 
 /* ---------- saving: a text is written a moment after the last key, everything else with the next drawing ---------- */
-let LATER = 0, DUE = false;
-const saysave = () => { const e = $('#svd'); if (e) e.innerHTML = DUE || WAIT ? `<span>${kt('Enregistrement…', 'Saving…')}</span>` : ic('check', 14) + `<span>${kt('Enregistré', 'Saved')}</span>`; };
-const flush = () => { clearTimeout(LATER); if (!DUE) return; DUE = false; sync(); LINE.then(() => setTimeout(saysave, 60)); }, later = () => { DUE = true; clearTimeout(LATER); LATER = setTimeout(flush, 700); saysave(); };
+let LATER = 0, DUE = false, OFF = false;
+const saysave = () => { const e = $('#svd'); if (e) e.innerHTML = OFF ? `<span>${kt('Pas encore enregistré', 'Not saved yet')}</span>` : DUE || WAIT ? `<span>${kt('Enregistrement…', 'Saving…')}</span>` : ic('check', 14) + `<span>${kt('Enregistré', 'Saved')}</span>`; };
+/* the host does not answer: what was typed stays to be sent, and goes again every 3 s until it does */
+const send1 = () => { OFF = false; sync(); LINE.then(() => setTimeout(saysave, 60)); }, unsentN = again => { again(); OFF = true; clearTimeout(LATER); LATER = setTimeout(() => { DUE = true; flush(); }, 3000); saysave(); };
+const flush = () => { clearTimeout(LATER); if (!DUE) return; DUE = false; send1(); }, later = () => { DUE = true; clearTimeout(LATER); LATER = setTimeout(flush, 700); saysave(); };
 const touchN = r => { r._m = Date.now(); r._mby = who('person'); reind(); if (S.draft?.name === r.name) S.draft = structuredClone(r); later(); };
+
+/* The host may answer with rows older than what is typed here. A field changed here and not sent keeps its value, and stays to be sent; while a write is on its way during such a reading, the open page keeps all of its own (the table is read again after it) and a page being created stays. What the host refused is not kept */
+const unsavedN = d => {
+  if (!['note', NB].includes(d.key)) return; const busy = HEARD && WAIT, l = d.rows.map(r => { const s = SNAP.get(r.name), f = held(d).filter(x => !x.ro); return { r, s, f: !s ? null : busy && r.name === S.name ? f : f.filter(x => !same(r[x.n], s.v[x.n])) }; }).filter(x => !x.f || x.f.length || busy && /^new-/.test(x.r.name));
+  return () => l.forEach(({ r, s, f }) => { const now = d.rows.find(x => x.name === r.name); if (now) f?.forEach(x => { now[x.n] = r[x.n]; }); else if (/^new-/.test(r.name)) { d.rows.push(r); if (s) SNAP.set(r.name, s); } });
+};
 
 /* ---------- list, cards, calendar ---------- */
 const kindT = (r, s = 17) => { const t = tk(r); return `<i class="ti" style="--c:${HUE[t[2]] || '#868e96'}">${ic(t[3], s)}</i>`; };
@@ -283,18 +291,18 @@ window.KB_START = async () => {
   const need = tables => tables.every(k => K(k));
   /* a new record gets its id: the texts, the boards and the open editor that named it follow */
   const renamed0 = renamed; renamed = (d, a, b) => { renamed0(d, a, b); QUIET = true; K('note').rows.forEach(r => { r.md = refsIn(r.md || ''); r.about = refsIn(r.about || ''); }); K(NB).rows.forEach(r => { r.about = refsIn(r.about || ''); if (r.items) { r.items = real(r.items); if ((r.data || '').includes('/new-')) packB(r); } }); EB.forEach(x => { x[1] = refsIn(x[1]); }); if (EBN === a) EBN = b; if (BD.of === a) BD.of = b; [G, PL].forEach(o => ['c', 'sel', 'from'].forEach(k => { if (o[k]) o[k] = refsIn(o[k]); })); DUE = true; };
-  /* a table read again never goes over what is typed here and not written yet, nor over a card somebody is moving */
-  const watch0 = watch; watch = async () => { if (PB.size || PT.size || PL.on) return; if (DUE) return flush(); HEARD = true; try { await watch0(); } finally { HEARD = false; } };
-  const load0 = loadTable; loadTable = async d => { const n = EDITS, q = await load0(d); if (q.ok && n !== EDITS && S.name) { const r = live(); if (d.key === 'note' && r && EBN === S.name && $('#bks')) r.md = mdNow(); } return q; };
+  /* a table read again never goes over what is typed here and not written yet, nor over a card somebody is moving. One reading at a time: the end of a first one would let the next take the page away from whoever is typing */
+  const watch0 = watch; let again = false; watch = async () => { if (PB.size || PT.size || PL.on) return; if (DUE) return flush(); if (HEARD) { again = true; return; } HEARD = true; try { await watch0(); } finally { HEARD = false; if (again) { again = false; setTimeout(watch, 40); } } };
+  PARTS.unsaved = unsavedN; PARTS.unsent = unsentN;
   const drawSide0 = drawSide; drawSide = () => { if (!need(['note', NB])) return; APPS[S.app].side = sidesN(); ['folder', 'pin'].forEach(i => { S.open[S.app + i] ??= true; }); drawSide0(); const b = S.dt === 'Note' && vst('Note').flt.find(f => f[0] === 'book' && f[1] === '=')?.[2], cur = S.page !== 'doc' ? S.page : S.name && !S.peek && S.dt === 'Note' && live()?._like ? 'pin:' + S.name : S.dt === 'Note' ? (S.view === 'graph' && !S.name ? 'graph' : b && !S.name ? 'book:' + b : 'Note') : S.dt; $$('#side .si').forEach(x => { const on = x.dataset.a === 'nav:' + cur; x.classList.toggle('on', on); on ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'); }); };
   const draw0 = draw; draw = () => { if (QUIET || HEARD) {
-    const made = QUIET; QUIET = HEARD = false;
+    const made = QUIET; QUIET = false;
     if (writing()) { /* when somebody else changed the text under the caret, it is shown and the caret stays in its block */
       const r = live(), at = !made && r && EBN === S.name && $('#bks') && r.md !== mdNow() ? Math.max(0, $$('#bks>.bk').findIndex(x => x.contains(document.activeElement))) : -1;
       if (at < 0) { drawSide(); if (made) flush(); saysave(); return; }
       DUE = false; draw0(); tidyN(); mountN(); const e = $$('#bks>.bk')[at]?.querySelector('.bx'); if (e) { e.focus(); getSelection().selectAllChildren(e); getSelection().collapseToEnd(); } return;
     }
-  } DUE = false; clearTimeout(LATER); if (S.name && S.name !== '*' && !live()) S.name = null; draw0(); LINE.then(() => setTimeout(saysave, 60)); if (!need(['note', NB])) return; tidyN(); mountN(); };
+  } DUE = OFF = false; clearTimeout(LATER); if (S.name && S.name !== '*' && !live()) S.name = null; draw0(); LINE.then(() => setTimeout(saysave, 60)); if (!need(['note', NB])) return; tidyN(); mountN(); };
   PARTS.heard = drawL; A.refresh = async () => { flush(); await LINE; await Promise.all(Object.values(DT).map(loadTable)); calc(); draw(); toast(kt('À jour', 'Up to date')); };
   A.appmenu = (_, el) => { el.classList.add('up'); pop(el, mi('grid-2x2', T('All apps'), 'apps'), { w: 200 }); };
   addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
