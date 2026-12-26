@@ -398,6 +398,8 @@ window.__ModuleLoader__.load(((m) => {
       'kb.cp.ln.rule.auto': { fr: 'Les automatisations peuvent lire', en: 'Automations may read' },
       'kb.cp.ln.rule.autod': { fr: 'Sans toi devant l’écran. Lire seulement.', en: 'Without you at the screen. Reading only.' },
       'kb.cp.ln.uses.none': { fr: 'Pas encore utilisée.', en: 'Not used yet.' },
+      'kb.cp.ln.uses.chat': { fr: 'Un chat', en: 'A chat' },
+      'kb.cp.ln.uses.auto': { fr: 'Une automatisation', en: 'An automation' },
       'kb.cp.ln.uses.try': { fr: 'Essai depuis cette fiche', en: 'Try from this sheet' },
       'kb.cp.ln.uses.ok': { fr: 'Réussi', en: 'Done' },
       'kb.cp.ln.uses.ko': { fr: 'Pas abouti', en: 'Did not work' },
@@ -2309,7 +2311,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
           row('w', kbt('kb.cp.ln.rule.write'), kbt(writes.length > 0 ? 'kb.cp.ln.rule.writed' : 'kb.cp.ln.rule.writenone'), h('span', { className: 'kbla-kind' }, kbt('kb.cp.ln.rule.always'))),
           numbers.map((n) => row(n.x.id + n.g.name, kbt('kb.cp.ln.rule.max').replace('{arg}', n.g.label), n.x.name, h('input', { className: 'kb7-finput kbla-num', type: 'number', placeholder: kbt('kb.cp.ln.rule.nolimit'), 'aria-label': kbt('kb.cp.ln.rule.max').replace('{arg}', n.g.label), defaultValue: n.g.max === undefined || n.g.max === null ? '' : n.g.max, onBlur: (e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (n.g.max === undefined ? null : n.g.max)) set({ action: n.x.id, limits: { [n.g.name]: v } }) } }))),
           row('u', kbt('kb.cp.ln.rule.auto'), kbt('kb.cp.ln.rule.autod'), sw(a.unattended, kbt('kb.cp.ln.rule.auto'), () => set({ unattended: !a.unattended })))]
-          : tab === 'uses' ? (uses === null ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.loading')) : uses.length === 0 ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.ln.uses.none')) : uses.map((u, i) => row(i, u.name, u.by === 'try' ? kbt('kb.cp.ln.uses.try') : u.by, h('span', { className: 'kbla-when' }, u.result === 'ok' ? kbt('kb.cp.ln.uses.ok') : u.code ? kbLnErr(u.code) : kbt('kb.cp.ln.uses.ko'), h('small', null, kbLnDate(u.at))))))
+          : tab === 'uses' ? (uses === null ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.loading')) : uses.length === 0 ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.ln.uses.none')) : uses.map((u, i) => row(i, u.name, u.by === 'try' ? kbt('kb.cp.ln.uses.try') : u.by === 'automation' ? kbt('kb.cp.ln.uses.auto') : u.chat || kbt('kb.cp.ln.uses.chat'), h('span', { className: 'kbla-when' }, u.result === 'ok' ? kbt('kb.cp.ln.uses.ok') : u.code ? kbLnErr(u.code) : kbt('kb.cp.ln.uses.ko'), h('small', null, kbLnDate(u.at))))))
             : [
               row('c', kbt('kb.cp.ln.acc.chats'), null, sw(access.indexOf('chats') >= 0, kbt('kb.cp.ln.acc.chats'), () => grant('chats'))),
               allTeams.map((t) => row(t.id, kbt('kb.cp.ln.acc.team') + t.name, null, sw(access.indexOf('team:' + t.id) >= 0, t.name, () => grant('team:' + t.id)))),

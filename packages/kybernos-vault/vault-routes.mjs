@@ -16,7 +16,7 @@ import { normalizeOrigin } from './vault-origin.mjs'
 import { paymentCard } from './vault-pay-text.mjs'
 import { AccessError, normalizeAccess, switchGrant } from './vault-access.mjs'
 import { learnedChanged } from './learned-tools.mjs'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -203,6 +203,23 @@ export function readScopes (home) {
 }
 
 const SEAM_GONE = () => { const e = new Error('The vault is not running.'); e.code = 'hands_unavailable'; return e }
+
+const CHAT = /^session-[0-9a-zA-Z-]{8,60}$/
+/** The title a person reads for a chat, from the index the engine keeps of it; '' when it is gone or has none. */
+export function chatTitleOf (home, id) {
+  try {
+    const f = join(home, 'storages', 'session_projcache', 'sessions', id + '.json')
+    if (!CHAT.test(id) || statSync(f).size > 8 * 1024 * 1024) return ''
+    const t = JSON.parse(readFileSync(f, 'utf8'))?.record?.rows?.title?.val
+    return typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, 80) : ''
+  } catch (e) { return '' }
+}
+/** The uses of a taught app with the title of each chat instead of its id: `by` is « chat » when there is no title to show. Read when the sheet asks, so a renamed chat has its new name. */
+const named = (home, uses) => {
+  const seen = new Map()
+  const of = (id) => { if (!seen.has(id)) seen.set(id, chatTitleOf(home, id)); return seen.get(id) }
+  return (Array.isArray(uses) ? uses : []).map((u) => (typeof u.by === 'string' && u.by.startsWith('session-') ? { ...u, by: 'chat', chat: of(u.by) } : u))
+}
 
 /**
  * `seam`: the object index.js publishes (`keySource()`, `hands()`). Returns `{ path: { methods, handle(req, res) } }`; nothing here starts Hands.
@@ -549,17 +566,17 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
 
   // ── the learned apps (hands-ops-learn.mjs): a gesture shown in the live view, read again, tried, kept. Everything here is the person's: the assistant has its own tools (learned-tools.mjs).
   // `run` is a try from the app's sheet: a reading is done, a change of data only goes as far as the moment before it is sent.
-  const learn = (name, op, keys, { timeoutMs = 30_000, after = null, methods = ['POST'], more = {} } = {}) => {
+  const learn = (name, op, keys, { timeoutMs = 30_000, after = null, methods = ['POST'], more = {}, shape = (r) => r } = {}) => {
     routes['/kybernos-vault/learn/' + name] = route(methods, { body: methods[0] === 'POST', limit: 64 * 1024 }, async ({ body, query }) => {
       const params = { ...pick(body ?? Object.fromEntries(query), keys), ...more }
       const r = await asked(async () => (await hands()).call(op, params, { timeoutMs }))
       if (after !== null) learnedChanged(after)
-      return r
+      return shape(r)
     })
   }
   learn('state', 'learnState', [], { methods: ['GET'] })
   learn('apps', 'learnedList', [], { methods: ['GET'] })
-  learn('uses', 'learnedUses', ['app'], { methods: ['GET'] })
+  learn('uses', 'learnedUses', ['app'], { methods: ['GET'], shape: (r) => ({ ...r, uses: named(home, r.uses) }) })
   learn('look', 'learnLook', ['url'], { timeoutMs: 90_000 })
   learn('start', 'learnStart', ['url', 'right', 'name', 'goal', 'width', 'height', 'scale', 'appId', 'actionId'], { timeoutMs: 60_000, after: { lesson: true } })
   learn('record', 'learnRecord', ['on', 'goal'])

@@ -72,11 +72,16 @@ err('uncertain'); ok('perhaps sent: never again', /Do not send it again/.test((a
 answer = { screen: true, page: 'https://p.test/', steps: ['a'] }; ok('an app with no shortcut gives the steps', (await run('app_lumen_list', { mois: 'x' })).status === 'by_hand')
 
 console.log('the routes')
+const SID = 'session-11111111-2222-3333-4444-555555555555'
+mkdirSync(join(dir, 'storages', 'session_projcache', 'sessions'), { recursive: true }); writeFileSync(join(dir, 'storages', 'session_projcache', 'sessions', SID + '.json'), JSON.stringify({ record: { rows: { title: { val: 'Commandes de décembre' } } } }))
 const routes = createVaultRoutes({ seam: { hands: async () => client, browser: {} }, guard: () => null, home: dir })
 const post = async (path, body, method = 'POST') => { let status; let text = ''; const req = { method, url: path, headers: { 'content-type': 'application/json' }, on (e, f) { if (e === 'data' && method === 'POST') f(Buffer.from(JSON.stringify(body))); if (e === 'end') f(); return req }, destroy () {}, removeListener () {}, off () {} }; await routes[path.split('?')[0]].handle(req, { writeHead: (s) => { status = s }, end: (t) => { text = t } }); return { status, json: JSON.parse(text) } }
 answer = { dry: true }
 await post('/kybernos-vault/learn/run', { app: 'a1', action: 'order', args: {}, useId: 'x'.repeat(20), trial: false, dry: false })
 ok('a try of the sheet can only be a try', calls.at(-1).params.trial === true && calls.at(-1).params.useId === undefined && calls.at(-1).params.dry === undefined, calls.at(-1))
+answer = { uses: [{ name: 'a', by: SID }, { name: 'b', by: 'session-99999999-gone' }, { name: 'c', by: 'automation' }, { name: 'd', by: 'try' }, { name: 'e', by: 'session-../../../x' }] }
+const us = (await post('/kybernos-vault/learn/uses?app=a1', undefined, 'GET')).json.uses
+ok('the uses name the chat, never its id', us[0].chat === 'Commandes de décembre' && !JSON.stringify(us).includes('session-') && us.map((u) => u.by).join() === 'chat,chat,automation,try,chat' && us[4].chat === '', us)
 err('not_tried'); const nt = await post('/kybernos-vault/learn/keep', {}); ok('a refusal keeps its word', nt.status === 409 && nt.json.error === 'not_tried', nt)
 const cloud = createVaultRoutes({ seam: {}, guard: () => null, home: dir, cloudComputer: true })
 ok('closed on a cloud computer', await (async () => { let s; await cloud['/kybernos-vault/learn/state'].handle({ method: 'GET', url: '/', headers: {} }, { writeHead: (x) => { s = x }, end () {} }); return s })() === 409)
