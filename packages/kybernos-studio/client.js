@@ -6523,6 +6523,27 @@ window.__ModuleLoader__.load({
             return () => window.removeEventListener('kybernos-cloud:profile-changed', reset)
           }, [])
           useEffect(() => { if (!editing) heading.current?.focus() }, [editing, selected])
+          // The app of the shared screens takes the place of this list once its module is in the base: a click puts it there.
+          const [offer, setOffer] = useState(null)
+          useEffect(() => {
+            let active = true
+            Promise.resolve(window.__KB_TABLES__?.modules?.offered('creative')).then(yes => { if (active && yes === true) setOffer({}) }, () => {})
+            return () => { active = false }
+          }, [])
+          const turnOn = async () => {
+            setOffer({ busy: true })
+            try {
+              const r = await window.__KB_TABLES__.modules.add('creative')
+              if (!r.ok) return setOffer({ error: r.message })
+              setOffer(null)
+              await window.__KB_TABLES__.modules.open('creative')
+            } catch { setOffer({ error: kt('L’activation n’a pas abouti. Réessaie dans un instant.', 'It could not be turned on. Try again in a moment.') }) }
+          }
+          const offered = offer && !editing && !selected && h('div', { className: 'panel', 'data-kb': 'studio-offer' },
+            h('strong', null, kt('Le nouveau Creative Studio est prêt', 'The new Creative Studio is ready')),
+            h('p', { className: 'sub' }, kt('Projets, vidéos, images et sons au même endroit. Tes montages actuels sont gardés.', 'Projects, videos, images and sounds in one place. Your current edits are kept.')),
+            offer.error && h('p', { role: 'alert' }, offer.error),
+            h('div', null, h('button', { type: 'button', className: 'action primary', disabled: offer.busy === true, onClick: turnOn }, offer.busy ? kt('Activation…', 'Turning on…') : kt('Activer', 'Turn on'))))
           const done = (saved, accepted) => {
             setFiles(accepted)
             setProjects(prev => prev && [saved, ...prev.filter(p => p.id !== saved.id)])
@@ -6566,7 +6587,7 @@ window.__ModuleLoader__.load({
             h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-headcol' }, h('div', { className: 'kb6-titlerow' }, typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Home ? h(window.__KB_MODULE__.Home) : null, h('h1', { className: 'kb6-title', tabIndex: -1, ref: heading }, title),
               typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-studio' }) : null)),
               typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'studio', title: kt('Studio', 'Studio') }) : null,
-              !editing && projects?.length ? start : null), restoreStatus && !restoring.current && h('p', { role: 'alert' }, restoreStatus), body)
+              !editing && projects?.length ? start : null), restoreStatus && !restoring.current && h('p', { role: 'alert' }, restoreStatus), offered, body)
         }
         return { Studio, Embedded }
       }

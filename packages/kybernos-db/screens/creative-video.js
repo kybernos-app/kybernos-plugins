@@ -110,11 +110,19 @@ async function keepMedia(project, item, to) {
 /* ---------- the edits made in Studio before this app ---------- */
 const waiting = () => { const c = BYKEY.creation; if (!HOUSE || !c) return []; const known = new Set(c.rows.map(r => r.studio_project)); return HOUSE.projects.filter(p => !known.has(p.id)); };
 let ADOPT = false;
+/* the line that offers them, over the projects of the home page and over both galleries; nothing once they are all here */
+const adoptBar = () => {
+  const n = waiting().length; if (!n && !ADOPT) return '';
+  return `<div class="adp">${ic('film', 20)}<span>${ADOPT ? vdt('Reprise des montages…', 'Bringing the edits in…') : vdt(`${n} montage${n > 1 ? 's' : ''} de Studio ${n > 1 ? 'ne sont' : 'n’est'} pas encore ici. Rien n’est déplacé ni modifié dans Studio.`, `${n} edit${n > 1 ? 's' : ''} made in Studio ${n > 1 ? 'are' : 'is'} not here yet. Nothing is moved or changed in Studio.`)}</span>${ADOPT ? '' : act('adopt', 'plus', vdt('Reprendre ici', 'Bring in'), 'dark')}</div>`;
+};
 const gallery0 = MORE_VIEWS.gallery.body;
 MORE_VIEWS.gallery.body = () => {
-  const n = ['creation', 'project'].includes(D().key) ? waiting().length : 0; if (!n && !ADOPT) return gallery0();
-  return `<div class="gl adw"><div class="adp">${ic('film', 20)}<span>${ADOPT ? vdt('Reprise des montages…', 'Bringing the edits in…') : vdt(`${n} montage${n > 1 ? 's' : ''} de Studio ${n > 1 ? 'ne sont' : 'n’est'} pas encore ici. Rien n’est déplacé ni modifié dans Studio.`, `${n} edit${n > 1 ? 's' : ''} made in Studio ${n > 1 ? 'are' : 'is'} not here yet. Nothing is moved or changed in Studio.`)}</span>${ADOPT ? '' : act('adopt', 'plus', vdt('Reprendre ici', 'Bring in'), 'dark')}</div></div>${gallery0()}`;
+  const bar = ['creation', 'project'].includes(D().key) ? adoptBar() : ''; return bar ? `<div class="gl adw">${bar}</div>${gallery0()}` : gallery0();
 };
+if (CREATIVE) {
+  const block0 = BLOCK_BODY.gallery;
+  BLOCK_BODY.gallery = (b, ...more) => (b.dt === BYKEY.project?.name ? adoptBar() : '') + block0(b, ...more);
+}
 /* each edit becomes a project, with its media as assets and one creation tied to it */
 A.adopt = async () => {
   if (ADOPT) return; ADOPT = true; draw(); const s = studio(), C = BYKEY.creation, P = BYKEY.project, bad = []; let n = 0;
@@ -126,4 +134,4 @@ A.adopt = async () => {
   } catch (x) { bad.push(e.title); }
   ADOPT = false; draw(); toast(bad.length ? vdt('Pas repris : ', 'Not brought in: ') + bad.join(', ') : vdt(`${n} montage${n > 1 ? 's' : ''} repris`, `${n} edit${n > 1 ? 's' : ''} brought in`));
 };
-if (CREATIVE && studio()) house().then(() => { if (S.dt) draw(); }).catch(() => {});
+if (CREATIVE && studio()) house().then(() => draw()).catch(() => {});

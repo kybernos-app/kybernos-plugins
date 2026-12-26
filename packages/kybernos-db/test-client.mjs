@@ -284,6 +284,7 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     pages.length = 3
     dbs = [app('qa', 'scenario', 'improvement')]
     assert.equal(await tile('issues').ready(), false, 'ideas for later are not a bug tracker')
+    assert.deepEqual([await T.moduleSeam.offered('creative'), await T.moduleSeam.offered('nope')], [true, false], 'the old Studio page offers the app no base has')
     await tile('issues').open()
     assert.ok(asked.length === 1 && asked[0].includes('alm-fixes') && pages.length === 3)
     // put away with its app: the tile says so and leads to the archived apps, it never asks for a second one

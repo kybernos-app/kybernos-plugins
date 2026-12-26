@@ -7,6 +7,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { makeService } from './agent/service.mjs'
 import { installAlm } from './modules/alm.mjs'
+import { makeApi } from './api.mjs'
 import { installShipped } from './modules/shipped.mjs'
 import { CREATIVE, creativeManifest, installCreative } from './modules/creative.mjs'
 import { setModuleState } from './modules/engine.mjs'
@@ -52,6 +53,21 @@ test('two creations of a project share an asset, and an export names its creatio
   assert.equal(add('creation_export', { title: 'film-v1.mp4', creation: film.id, version: 1 }).values.creation, film.id)
   assert.equal(db.update('creation', film.id, { status: 'changes_requested' }, 'me').ok, true)
   assert.equal(db.create('creation', { title: 'x', status: 'nowhere' }, 'me').ok, false)
+})
+
+test('the person puts the module in from the page, once, and somebody with limited rights cannot', (t) => {
+  const { service, paths } = setup(t)
+  const added = []
+  const api = makeApi({ service, ports: { paths, added: (id) => added.push(id) } })
+  const r = ok(api.module({ op: 'add', id: CREATIVE, lang: 'en' }))
+  assert.deepEqual([r.installed, added], [[CREATIVE], [CREATIVE]])
+  assert.deepEqual(ok(api.module({ op: 'add', id: CREATIVE, lang: 'en' })).installed, [])
+  assert.equal(service.byId(r.db).db.modules().find((m) => m.id === CREATIVE).state, 'active')
+  assert.equal(api.module({ op: 'add', id: 'nope' }).error, 'unknown_module')
+  assert.equal(makeApi({ service }).module({ op: 'add', id: CREATIVE }).error, 'unavailable')
+  const limited = { ...service, byId: (id) => { const x = service.byId(id); return x.ok ? { ...x, db: { ...x.db, limited: true } } : x } }
+  assert.equal(makeApi({ service: limited, ports: { paths } }).module({ op: 'add', id: 'knowledge' }).error, 'forbidden')
+  assert.equal(service.byId(r.db).db.modules().some((m) => m.id === 'knowledge'), false)
 })
 
 test('turned off then on again, the creations are still there', (t) => {
