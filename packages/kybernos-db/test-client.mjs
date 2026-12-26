@@ -269,6 +269,10 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     // the page keeps the two ways of a shipped module: the plan of what it adds and the install itself
     assert.equal(typeof core.register(entry({ id: 'z-tile', art: 'issues', plan: () => 1, install: () => 2 })), 'function')
     assert.deepEqual([core.list().find((t) => t.id === 'z-tile').plan(), core.list().find((t) => t.id === 'z-tile').install()], [1, 2])
+    // every module of this plugin has its place on the page, with room for those of the other plugins
+    const full = new Function('kbLauncherArt', 'console', block + '; return kbLauncherTiles')(Object.fromEntries(T.launcherTiles().map((t) => [t.art, ''])), { warn () {} })
+    for (const t of T.launcherTiles()) assert.equal(typeof full.register(t), 'function', 'no room on the page for the tile ' + t.id)
+    for (let i = 0; i < 10; i++) assert.equal(typeof full.register(entry({ id: 'other-' + i, over: 9 })), 'function')
     assert.equal(T.screensUrl('alm', 'a1', 'bug', 'r&1', 'fr'), '/kybernos-db/screens/?db=a1&lang=fr&app=alm&object=bug&record=r%261')
     assert.equal(T.screensUrl('knowledge', 'a1', 'knowledge_article', '', 'en'), '/kybernos-db/screens/?db=a1&lang=en&app=knowledge')
     assert.equal(T.screensUrl('notes', 'a1', 'note', 'r1', 'en'), '/kybernos-db/screens/notes.html?db=a1&lang=en&app=notes&object=note&record=r1')

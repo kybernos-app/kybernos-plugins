@@ -855,7 +855,7 @@
       journal: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="8" y="6" width="46" height="60" rx="8" fill="#0bc6ab"></rect><path fill="#007f82" d="M8 14q0-8 8-8h4v60h-4q-8 0-8-8Z"></path><rect x="27" y="17" width="20" height="5" rx="2" fill="#fff"></rect><rect x="27" y="28" width="13" height="5" rx="2" fill="#fff"></rect><circle cx="50" cy="49" r="17" fill="#3869ef"></circle><path d="M50 39v11l7 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
       dashboards: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="6" y="9" width="60" height="54" rx="9" fill="#3869ef"></rect><path fill="#263aa6" d="M6 18q0-9 9-9h42q9 0 9 9v4H6Z"></path><rect x="15" y="42" width="8" height="13" rx="2" fill="#0bc6ab"></rect><rect x="26" y="34" width="8" height="21" rx="2" fill="#ffb132"></rect><rect x="37" y="29" width="8" height="26" rx="2" fill="#fc6180"></rect><circle cx="55" cy="35" r="6" fill="#fff"></circle><rect x="49" y="48" width="12" height="6" rx="3" fill="#fff"></rect></svg>',
     }
-    const KB_TILE_MAX = 20
+    const KB_TILE_MAX = 60
     /** The tile as the page keeps it, or `null` when the entry is not one. Never throws. */
     const kbTileOf = (e, taken) => {
       if (e === null || typeof e !== 'object' || typeof e.id !== 'string' || !/^[a-z][a-z0-9-]{1,23}$/.test(e.id) || taken.includes(e.id) || taken.length >= KB_TILE_MAX) return null
