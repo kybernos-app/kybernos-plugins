@@ -138,7 +138,7 @@ does not name goes in « More ». The tables stay reachable in Apps, and an ALM 
 `screens/?app=<id>` draws any app declared in `SCREEN_APPS` (`model.js`): its name, icon, tables, menu and home blocks; `LAY` arranges its tables. The tile is an entry of `MODULES` in `client.js`
 (`screens`, `whole`, `adds`), the module is a JSON file named in `OFFERED` (`modules/shipped.mjs`), a script of its own goes in `index.html` and in `SCREEN_FILES`. Such a script hooks in through `PARTS`:
 `list[table]` draws the list itself, `top[table]` a block above the fields of a record, `field['table.field']` one field, `after` runs once the page is drawn,
-`quick[table]` replaces the quick filters, `below[table]` draws a block under the first section of a record. `only` in `SCREEN_APPS` keeps some rows of a table (`{ activity: ['type', ['call', …]] }`), and a
+`below[table]` draws a block under the first section of a record. `only` in `SCREEN_APPS` keeps some rows of a table (`{ activity: ['type', ['call', …]] }`), and a
 `LAY` entry named `<app>:<table>` arranges a shared table for that app alone (`plain`: a list without grouping or other views; `noband`: no summary ring). The home of an app is kept under `home:<app>`.
 
 ### Products, Sales and Real estate (since 2026-12-26)
@@ -173,6 +173,11 @@ edit or a sync there never erases these; a row deleted here and sent again by th
 
 - `transcript` is a JSON list: `{ t, who: customer | kaby | person, text }` or `{ t, action }`, `t` in seconds. It is personal: hidden from members until granted. Without it, the plain
   `Caller:` / `Assistant:` text of today's calls is shown, with no times.
+- The app is `smart` (`screens/helpdesk-smart.js`, on the engine of Products and Sales): lists that read a sentence, the tickets by status, a header above the chat of a ticket, the home page. `seg` keeps the
+  channel one click away. A ticket waits since the first message after our last one, or since it was opened; nobody waits once we wrote last, nor while it waits for the customer. Late is 24 hours (`LATE_H`).
+  The first answer is only measured on e-mails and chats: a figure that cannot be measured says so.
+- What Kaby proposes on a ticket is written in the composer of that ticket's own chat (`window.__KB_DRAFT__(session, text)`, core), after what was being typed, and never sent. Without it (an older core), the
+  request opens beside the record, as in the other apps.
 - The player only loads `/kybernos/crm/recording/<id>`; an `https` address is a link, anything else is refused. No recording is said in words.
 - A ticket with no number gets the next one (`createRow`); deleted ones count, so a number is never used twice.
 - A ticket opens on its chat: one real DSH session per ticket (`modules/ticket-chat.mjs`), kept in the field `chat_session`. It is made the first time a person opens the chat, never by a list, and reopened

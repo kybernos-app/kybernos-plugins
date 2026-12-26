@@ -144,18 +144,18 @@ test('a chat keeps its kind through the CRM, which makes none itself, and the He
 const DIR = fileURLToPath(new URL('./screens/', import.meta.url))
 const HTML = '<img src=x onerror=alert(1)>'
 function page (db, lang = 'en', more = '') {
-  const el = new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : k === Symbol.iterator ? [][Symbol.iterator] : el), set: () => true, apply: () => el })
-  const document = { addEventListener () {}, querySelector: () => el, querySelectorAll: () => [], body: el, documentElement: el, activeElement: null }
-  const box = vm.createContext({ document, location: { search: '?db=x&app=helpdesk&lang=' + lang + more }, URL, URLSearchParams, addEventListener () {}, matchMedia: () => el, localStorage: { getItem: () => null }, parent: null, innerWidth: 1200, setTimeout: () => 0, structuredClone, console, queueMicrotask })
+  const el = new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : k === Symbol.iterator ? [][Symbol.iterator] : el), set: () => true, apply: () => el, construct: () => el })
+  const document = { addEventListener () {}, querySelector: () => el, querySelectorAll: () => [], body: el, head: el, createElement: () => el, documentElement: el, activeElement: null }
+  const box = vm.createContext({ document, location: { search: '?db=x&app=helpdesk&lang=' + lang + more }, URL, URLSearchParams, addEventListener () {}, matchMedia: () => el, localStorage: { getItem: () => null }, parent: null, innerWidth: 1200, setTimeout: () => 0, setInterval: () => 0, clearTimeout () {}, Audio: el, structuredClone, console, queueMicrotask })
   box.window = box
   const run = (code) => vm.runInContext(code, box)
-  for (const f of ['icons', 'model', 'texts', 'display', 'app', 'search', 'board', 'knowledge', 'helpdesk']) run(readFileSync(join(DIR, f + '.js'), 'utf8'))
+  for (const f of ['icons', 'model', 'texts', 'display', 'app', 'search', 'board', 'knowledge', 'helpdesk', 'creative', 'smart', 'dash', 'commerce', 'ideas', 'helpdesk-smart']) run(readFileSync(join(DIR, f + '.js'), 'utf8'))
   box.objects = structuredClone(db.objects().filter((o) => ['support_ticket', 'activity', 'contact'].includes(o.key)))
-  box.recs = Object.fromEntries(box.objects.map((o) => [o.key, structuredClone(db.list(o.key))]))
+  box.stored = Object.fromEntries(box.objects.map((o) => [o.key, structuredClone(db.list(o.key))]))
   run('var CM = [], BR = null, ofRow = () => []') // comment.js, which starts the page, is not read
   run(`objects.forEach(o => { const d = tableOf(o); DT[d.name] = BYKEY[d.key] = d; });
     Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = BYKEY[f.o.slice(1)]?.name || f.o; }));
-    api = async (m, p) => ({ ok: true, records: recs[new URLSearchParams(p.split('?')[1]).get('object')] })`)
+    api = async (m, p) => ({ ok: true, records: stored[new URLSearchParams(p.split('?')[1]).get('object')] })`)
   return { run, load: () => run('Promise.all(Object.values(DT).map(loadTable))') }
 }
 const filled = () => {
@@ -174,29 +174,28 @@ const filled = () => {
 }
 
 test('one list holds the calls, e-mails and chats and nothing else, with a filter that counts them, in both languages', async () => {
-  const { db } = filled()
+  const { db, ids } = filled()
   for (const [lang, words] of [['en', ['All', 'Calls', 'E-mails', 'Chats', 'Interaction', 'Customer']], ['fr', ['Tous', 'Appels', 'E-mails', 'Chats', 'Interaction', 'Client']]]) {
     const p = page(db, lang); await p.load()
     p.run("S.dt = BYKEY.activity.name")
     assert.deepEqual([...p.run('Object.keys(DT)')].sort(), [words[4], words[5], 'Ticket'].sort())
-    const chips = () => [...p.run('PARTS.quick.activity(D())').matchAll(/aria-pressed="(\w+)">([^<]+)<small>(\d+)/g)].map((m) => [m[2], +m[3], m[1] === 'true'])
+    const chips = () => [...p.run('segBar(D())').matchAll(/aria-pressed="(\w+)">.*?<span>([^<]+)<\/span><small>(\d+)/g)].map((m) => [m[2], +m[3], m[1] === 'true'])
     assert.deepEqual(chips(), [[words[0], 3, true], [words[1], 1, false], [words[2], 1, false], [words[3], 1, false]])
     const list = () => p.run('listBody()')
     assert.doesNotMatch(list(), /Not here/)
-    assert.equal(list().match(/class="hl"/g).length, 3)
-    assert.ok(list().indexOf('Chat') < list().indexOf('20 s'), 'the last one first')
-    p.run("setQ('type', fld(D(), 'type').o.find(l => fld(D(), 'type').keys[l] === 'email'))")
-    assert.equal(list().match(/class="hl"/g).length, 1)
+    assert.equal(list().match(/class="lr"/g).length, 3)
+    assert.ok(list().indexOf(ids.chat) < list().indexOf(ids.call), 'the last one first')
+    p.run("draw = () => {}; A.chan(fld(D(), 'type').o.find(l => fld(D(), 'type').keys[l] === 'email'))")
+    assert.equal(list().match(/class="lr"/g).length, 1)
     assert.deepEqual(chips().map((c) => c[2]), [false, false, true, false])
-    assert.match(p.run('listHead()'), /class="hch"/)
-    assert.doesNotMatch(p.run('listHead()'), /data-a="(groups|sorts|view:)/, 'nothing but the filter and the search')
+    assert.match(p.run('listHead()'), /class="chs"/, 'the channel is always one click away')
   }
 })
 
 test('nothing a stranger says or writes becomes a tag, and only a real action is shown as one', async () => {
   const { db, ids, ticket } = filled()
   const p = page(db); await p.load()
-  const record = (t, id) => p.run(`S.dt = BYKEY.${t}.name; S.name = '${id}'; S.draft = structuredClone(rowOf(D(), S.name)); ${t === 'activity' ? 'PARTS.top.activity(D(), S.draft) + PARTS.below.activity(D(), S.draft)' : "TK.tab = 'talks'; PARTS.page.support_ticket(D(), S.draft).body"}`)
+  const record = (t, id) => p.run(`S.dt = BYKEY.${t}.name; S.name = '${id}'; S.draft = structuredClone(rowOf(D(), S.name)); ${t === 'activity' ? 'PARTS.top.activity(D(), S.draft) + PARTS.tail.activity(D(), S.draft)' : "TK.tab = 'talks'; PARTS.page.support_ticket(D(), S.draft).body"}`)
   for (const html of [record('activity', ids.call), record('activity', ids.email), record('activity', ids.chat), record('support_ticket', ticket), p.run('S.dt = BYKEY.activity.name; S.name = null; listBody()')]) assert.doesNotMatch(html, /<img|onerror=[^&]*>/)
   const call = record('activity', ids.call)
   assert.match(call, /data-a="hseek:1"/)
@@ -224,7 +223,7 @@ test('a recording is only read from this server; elsewhere it is a link, or noth
   assert.match(html(''), /No recording was kept/)
   assert.doesNotMatch(html('javascript:alert(1)'), /javascript|hseek/)
   assert.match(html('https://files.example.org/a"b.mp3'), /rel="noopener noreferrer"/)
-  assert.doesNotMatch(p.run(`PARTS.below.activity(BYKEY.activity, { ...rowOf(BYKEY.activity, '${ids.call}'), recording_url: '' })`), /data-a="hseek/, 'without a recording a time is not a button')
+  assert.doesNotMatch(p.run(`PARTS.tail.activity(BYKEY.activity, { ...rowOf(BYKEY.activity, '${ids.call}'), recording_url: '' })`), /data-a="hseek/, 'without a recording a time is not a button')
 })
 
 test('the number the host gives a new ticket shows at once, and saving again does not blank it', async () => {
@@ -263,4 +262,77 @@ test('a ticket opens on its chat, asked of the host once and only then; an inter
   p.run("TK.st = ''; answer = { ok: false, error: 'forbidden' }; draw()"); await new Promise((r) => setTimeout(r, 5))
   assert.match(show().body, /your rights do not allow it/)
   assert.doesNotMatch(page(db).run('String(CHATS)'), /true/, 'outside Kybernos there is no chat to show')
+})
+
+// ── what the lists, the board and the home page work out ──
+const desk = async (more = '') => {
+  const w = world(); good(w.put('fr')); const db = w.service.byId(w.service.list()[0].id).db
+  const add = (o, v) => good(createRow(db, o, v, 'agent')).record.id
+  const ago = (h) => ({ happened_at: new Date(Date.now() - h * 36e5).toISOString() })
+  const lea = add('contact', { name: 'Lea' }); const marc = add('contact', { name: 'Marc' })
+  const t = (title, status, v = {}) => add('support_ticket', { title, status, contact: lea, ...v })
+  const say = (ticket, h, direction, v = {}) => add('activity', { title: 'm', type: 'email', ticket, contact: lea, direction, ...ago(h), ...v })
+  const ids = { late: t('Late', 'in_progress', { priority: 'urgent', acting: 'person' }), fresh: t('Fresh', 'new', { priority: 'urgent', contact: marc }), refund: t('Refund', 'to_approve', { request_type: 'refund' }), answered: t('Answered', 'in_progress'), waiting: t('Waiting', 'waiting_customer'), solved: t('Solved', 'solved'), bare: t('Bare', 'new') }
+  say(ids.late, 60, 'Inbound'); say(ids.late, 58, 'Outbound'); say(ids.late, 50, 'Inbound'); say(ids.late, 30, 'Inbound')
+  say(ids.fresh, 2, 'Inbound', { contact: marc }); say(ids.refund, 5, 'Inbound')
+  say(ids.answered, 60, 'Inbound'); say(ids.answered, 59, 'Outbound'); say(ids.waiting, 90, 'Inbound'); say(ids.solved, 90, 'Inbound')
+  add('activity', { title: 'long', type: 'call', duration: '02:05', direction: 'Inbound', ...ago(3), agent_name: 'Kaby', outcome: 'settled' })
+  add('activity', { title: 'short', type: 'call', duration: '01:59', direction: 'Inbound', ...ago(4), agent_name: 'Sonia', outcome: 'settled' })
+  ids.back = add('activity', { title: 'back', type: 'call', duration: '1:00:00', direction: 'Inbound', ...ago(200), outcome: 'call_back' })
+  const p = page(db, 'fr', more); await p.load(); p.run('calc()')
+  const say1 = (table, q) => { p.run(`S.page = 'doc'; S.dt = BYKEY.${table}.name; S.view = 'list'; S.name = null; vst().flt = understand(${JSON.stringify(q)}).f`); return [...p.run('rows().map(r => r.title || r.name_ || r.name)')].sort() }
+  return { p, ids, db, say: say1 }
+}
+
+test('a customer waits since the first message after our last one; nobody waits once we wrote last', async () => {
+  const { p, ids } = await desk()
+  const hours = (k) => { const h = p.run(`hoursOf(rowOf(BYKEY.support_ticket, '${ids[k]}'))`); return h === null ? null : Math.round(h) }
+  assert.deepEqual(['late', 'fresh', 'refund', 'answered', 'waiting', 'solved', 'bare'].map(hours), [50, 2, 5, null, null, null, 0])
+  const total = (k, l = 'BYKEY.support_ticket.rows') => p.run(`SMART.support_ticket.tots.find(t => t[0] === '${k}')[2](${l})`)
+  assert.deepEqual([total('wait'), total('late'), total('longest')], ['4 tickets', '1 ticket', '2 j 2 h'])
+  assert.equal(p.run("SMART.activity.tots[0][2](BYKEY.activity.rows)"), '1 h 04', 'the time of the calls of the list, an hour included')
+})
+
+test('a sentence filters the tickets, the exchanges and the customers', async () => {
+  const { say } = await desk()
+  assert.deepEqual(say('support_ticket', 'urgents sans réponse depuis hier'), ['Late'])
+  assert.deepEqual(say('support_ticket', 'remboursements à valider'), ['Refund'])
+  assert.deepEqual(say('support_ticket', 'plus de 24 h'), ['Late'])
+  assert.deepEqual(say('support_ticket', 'moins de 3 heures'), ['Bare', 'Fresh'], 'a ticket that waits for nobody is not a short wait')
+  assert.deepEqual(say('activity', 'appels de plus de 2 minutes'), ['back', 'long'])
+  assert.deepEqual(say('activity', 'appels de moins de 2 minutes'), ['short'], 'an e-mail has no length, and is not a short call')
+  assert.deepEqual(say('activity', 'à rappeler'), ['back'])
+  assert.deepEqual(say('contact', 'qui attendent une réponse'), ['Lea', 'Marc'])
+})
+
+test('the first answer is measured, never supposed, and what Kaby settled alone is counted without a person', async () => {
+  const { p, ids } = await desk()
+  const min = (code) => p.run(`answerMin(${code})`)
+  assert.equal(Math.round(min(`talksOf(rowOf(BYKEY.support_ticket, '${ids.late}'))[0]`)), 120)
+  assert.equal(min(`talksOf(rowOf(BYKEY.support_ticket, '${ids.late}')).at(-1)`), null, 'not answered yet')
+  assert.equal(min(`rowOf(BYKEY.activity, '${ids.back}')`), null, 'a call is answered at once and is not counted')
+  assert.equal(p.run('BYKEY.activity.rows.filter(byKaby).length'), 1)
+  p.run('BYKEY.activity.rows = BYKEY.support_ticket.rows = []; calc()')
+  assert.match(p.run('PANELS.first[2]()'), /aucune réponse mesurée/)
+  assert.match(p.run('PANELS.needs[2]()'), /Rien n’attend/)
+  assert.match(p.run('PANELS.channels[2]()'), /Aucun appel/)
+})
+
+test('what Kaby proposes on a ticket is written in the chat of that ticket, and never sent', async () => {
+  const { p, ids } = await desk('&chat=1')
+  p.run(`var put = [], docks = []; S.dt = BYKEY.support_ticket.name; S.name = '${ids.refund}'; draw = () => {}; openDock = (d, l, x) => docks.push(x[0]); setTimeout = () => 0; api = async () => ({ ok: true, session: 'ses-7' })`)
+  const key = p.run(`ideasOf(BYKEY.support_ticket, rowOf(BYKEY.support_ticket, '${ids.refund}')).map(x => x[0]).join()`)
+  assert.match(key, /check/); assert.match(key, /refund/)
+  p.run(`parent = { __KB_DRAFT__: (s, t) => { put.push([s, t]); return true } }; TK.id = '${ids.refund}'; TK.sid = 'ses-7'; TK.st = 'on'; A.idea(BYKEY.support_ticket.name + '/${ids.refund}|refund')`)
+  assert.equal(p.run('put.length'), 1); assert.equal(p.run('put[0][0]'), 'ses-7'); assert.match(p.run('put[0][1]'), /Ne rembourse rien sans mon accord/)
+  p.run(`parent = {}; A.idea(BYKEY.support_ticket.name + '/${ids.refund}|refund')`)
+  assert.deepEqual([...p.run('docks')], ['refund'], 'a Kybernos that cannot do it shows the request beside the ticket')
+})
+
+test('the main action of a ticket follows its real states', async () => {
+  const { p, ids } = await desk()
+  const head = (k) => p.run(`S.dt = BYKEY.support_ticket.name; S.name = '${ids[k]}'; ticketHead(D(), live())`)
+  assert.match(head('fresh'), /tkst:in_progress/); assert.match(head('late'), /tkst:solved/); assert.match(head('solved'), /tkst:closed/)
+  assert.doesNotMatch(head('refund'), /tkst:solved/, 'what waits for an approval is not closed by one click')
+  assert.equal(head('late').match(/<li/g).length, 6)
 })

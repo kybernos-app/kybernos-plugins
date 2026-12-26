@@ -1,4 +1,4 @@
-// The screens of Products, Sales and Real estate (screens/smart.js, dash.js, commerce.js, ideas.js, estate.js): what they name exists, a sentence becomes the right filter,
+// The screens of Products, Sales and Real estate and the HelpDesk (screens/smart.js, dash.js, commerce.js, ideas.js, estate.js, helpdesk-smart.js): what they name exists, a sentence becomes the right filter,
 // the page of one app alone may ask for a map, and the other apps get none of it.
 //
 //   node packages/kybernos-db/test-commerce-screens.mjs
@@ -24,7 +24,7 @@ test.after(() => rmSync(home, { recursive: true, force: true }))
 
 const src = (f) => readFileSync(new URL('./screens/' + f, import.meta.url), 'utf8')
 const between = (s, a, b) => { const i = s.indexOf(a); const j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j) }
-const FILES = ['smart.js', 'dash.js', 'commerce.js', 'ideas.js', 'estate.js']
+const FILES = ['smart.js', 'dash.js', 'commerce.js', 'ideas.js', 'estate.js', 'helpdesk-smart.js']
 const objectsOf = (id) => {
   const service = makeService({ dir: join(home, id) })
   const r = installShipped(service, { id, snapshots: pathsOf(service.dir).snapshots })
@@ -65,7 +65,7 @@ test('the screens name tables, fields and steps that the modules have', () => {
 test('each icon exists, each block of a home page is drawn, and the files load in order', () => {
   const icons = runInNewContext(src('icons.js') + '; ICONS')
   const code = FILES.map(src).join('\n')
-  const used = [...code.matchAll(/\bic\('([a-z0-9-]+)'|\bbtnS\((?:`[^`]*`|[^,]+), [a-z]?kt\([^)]*\), '[a-z]*', '([a-z0-9-]+)'|\['[a-z]+', '([a-z0-9-]+)', (?:[a-z]*kt\(|l \? [a-z]*kt|rent \? [a-z]*kt|m < 50)/g)].map((m) => m[1] ?? m[2] ?? m[3])
+  const used = [...code.matchAll(/\bic\('([a-z0-9-]+)'|\bbtnS\((?:`[^`]*`|[^,]+), [a-z]?kt\([^)]*\), '[a-z]*', '([a-z0-9-]+)'|\['[a-z]+', '([a-z0-9-]+)', (?:[a-z]*kt\(|plu\(|l \? [a-z]*kt|rent \? [a-z]*kt|m < 50)/g)].map((m) => m[1] ?? m[2] ?? m[3])
   assert.ok(used.length > 40, String(used.length))
   assert.deepEqual([...new Set(used)].filter((n) => !Object.hasOwn(icons, n)), [])
 
@@ -81,7 +81,7 @@ test('each icon exists, each block of a home page is drawn, and the files load i
 })
 
 test('only the page of Real estate may ask the map for its tiles', async () => {
-  for (const app of ['', '&app=products', '&app=sales', '&app=creative']) assert.doesNotMatch(await csp('?db=x' + app), /https?:/, app)
+  for (const app of ['', '&app=products', '&app=sales', '&app=creative', '&app=helpdesk']) assert.doesNotMatch(await csp('?db=x' + app), /https?:/, app)
   const map = await csp('?db=x&app=properties')
   assert.match(map, /connect-src 'self' https:\/\/tiles\.openfreemap\.org;/)
   assert.deepEqual(map.match(/https?:[^ ;]*/g), ['https://tiles.openfreemap.org'])

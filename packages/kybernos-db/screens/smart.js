@@ -3,7 +3,7 @@
    PARTS stay empty. What each table adds is in SMART (commerce.js, estate.js). */
 const skt = (fr, en) => kt(fr, en);
 const SMART = {}, smart = () => SMART[D()?.key] || {};
-/* `SMART[table]`: ex = an example of search; flags = [key, label, words that say it, test, weight]; num = the numbers with ranges; unit = { word: field }; dates = { field: 'next' or 'past' };
+/* `SMART[table]`: ex = an example of search; flags = [key, label, words that say it, test, weight]; num = the numbers with ranges; read(text, conditions) = what else a sentence says, giving back the rest of it; fmt = { field: how its number is written }; seg = [field, names, icons], a choice always one click away; dates = { field: 'next' or 'past' };
    tots = [key, label, sum(records), when it is the best one]; dash = summaries (dash.js); ideas(record) (ideas.js); cal = the date of the calendar view */
 const numF = (v, dec = 0) => new Intl.NumberFormat(LANG, { maximumFractionDigits: dec }).format(v || 0);
 const MONEY_OF = () => Object.values(DT).flatMap(d => vf(d)).find(f => f.money)?.money || 'EUR';
@@ -28,10 +28,10 @@ Object.assign(MORE_OPS, {
   in: (d, r, n, v) => v.some(x => hasV(r[n], x)),
   /* from the first to the second, which is left out unless a third value says otherwise */
   range: (d, r, n, v) => { const x = r[n]; return x !== '' && x != null && (v[0] === null || x >= v[0]) && (v[1] === null || x < v[1] || !!v[2] && x === v[1]); },
-  word: (d, r, n, v) => { const t = flat(vf(d).map(f => txt(d, r, f.n)).join(' ')); return v.some(w => t.includes(flat(w).replace(/s$/, ''))); },
+  word: (d, r, n, v) => { const t = flat(vf(d).filter(f => !(f.calc && f.t === 'Int')).map(f => txt(d, r, f.n)).join(' ')); return v.some(w => t.includes(flat(w).replace(/s$/, ''))); },
 });
 const fitting = (d, flt) => d.rows.filter(r => flt.every(f => match(d, r, f)));
-const unitT = (d, n, v) => { const f = fld(d, n); return f?.t === 'Date' ? dates(v) : f?.money ? cash(v, Number.isInteger(v) ? 0 : 2) : numF(v, 1) + (n === 'surface' ? ' m²' : ''); };
+const unitT = (d, n, v) => { const f = fld(d, n), own = SMART[d.key]?.fmt?.[n]; return own ? own(v) : f?.t === 'Date' ? dates(v) : f?.money ? cash(v, Number.isInteger(v) ? 0 : 2) : numF(v, 1) + (n === 'surface' ? ' m²' : ''); };
 const dayBefore = v => { const [y, m, x] = v.split('-').map(Number), d = new Date(y, m - 1, x - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const spanT = (d, n, [a, b, all]) => { const u = v => unitT(d, n, v), dt = fld(d, n)?.t === 'Date'; if (dt && a !== null && b !== null && !all) b = dayBefore(b); return a === b ? u(a) : a === null ? (dt ? skt('avant le ', 'before ') : skt('moins de ', 'under ')) + u(b) : b === null ? (dt ? skt('à partir du ', 'from ') + u(a) : skt(`${u(a)} et plus`, `${u(a)} and over`)) : skt(`${u(a)} à ${u(b)}`, `${u(a)} to ${u(b)}`); };
 function chipT(d, [n, op, v]) {
@@ -44,6 +44,7 @@ const EMPTY_W = new Set((skt('les le la des de du un une et ou au aux avec sans 
 function understand(q) {
   const d = D(), s = smart(), f = [], out = { f }; let t = ' ' + flat(q).replace(/[’']/g, ' ').replace(/[\u00a0\u202f]/g, ' ') + ' '; if (LANG === 'en') t = t.replace(/(\d),(?=\d{3})/g, '$1');
   for (const x of s.flags || []) { const m = t.match(x[2]); if (m) { f.push(['!' + x[0], 'flag', '']); t = t.replace(m[0], ' '); } }
+  if (s.read) t = s.read(t, f);
   const money = vf(d).find(x => x.money)?.n;
   for (const [re, n, dir] of [[/(les )?moins chers?\b|prix croissant|cheapest/, money, 1], [/(les )?plus chers?\b|prix decroissant|most expensive/, money, -1], [/(les )?plus recente?s?\b|newest|latest/, 'creation', -1]]) if (n && re.test(t)) { t = t.replace(re, ' '); out.sort = [n, dir]; }
   /* a month by its name: the last one that has begun, or the year that is said */
@@ -78,10 +79,15 @@ function pill(d, k) {
   const l = k === '#look' ? s.flt.filter(f => f[1] === 'flag').map(f => chipT(d, f)) : k === '#grp' ? [fld(d, grpF(d))?.l].filter(Boolean) : s.flt.filter(f => f[0] === k).map(f => chipT(d, f));
   return `<button class="pl1${l.length && k !== '#grp' ? ' on' : ''}" data-a="pf:${h(k)}" aria-haspopup="dialog">${h(l.length ? (k === '#grp' ? skt('Groupé : ', 'By ') : '') + l.join(', ') : partName(d, k))}${ic('chevron-down', 14)}</button>`;
 }
+/* one choice of a table kept in sight, with how many records each one would leave (`seg`) */
+function segBar(d) {
+  const [n, names, icons] = smart().seg || [], f = n && fld(d, n); if (!f) return ''; const s = vst(), cur = s.flt.find(x => x[0] === n), l = fitting(d, s.flt.filter(x => x !== cur)), on = cur ? [].concat(cur[2]) : [], one = (v, t, i, c) => `<button data-a="chan:${h(v)}" data-k="chan${h(v)}" aria-pressed="${v ? on.includes(v) : !on.length}">${i ? ic(i, 15) : ''}<span>${h(t)}</span><small>${c}</small></button>`;
+  return `<div class="chs" role="group" aria-label="${h(f.l)}">${one('', T('All'), '', l.length)}${f.o.map(o => one(o, names[f.keys[o]] || o, icons[f.keys[o]], l.filter(r => r[n] === o).length)).join('')}</div>`;
+}
 function smartBar() {
   const d = D(), s = vst(), pins = pinsOf(), n = s.flt.filter(f => !isTyped(f)).length, ex = smart().ex, q = saying(), word = T('Search'); if (S.view === 'dashboard') return '';
-  const chips = s.flt.map((f, i) => [f, i]).filter(([f]) => !isTyped(f) && !pins.includes(f[1] === 'flag' ? '#look' : f[0]));
-  return `<div class="prow"><label class="lq${q ? ' on' : ''}">${ic('search')}<input id="lq" data-k="lq" value="${h(q)}" placeholder="${h(ex && innerWidth > 900 ? `${word}${skt(' : ', ': ')}${ex}` : word)}" aria-label="${skt('Rechercher ou filtrer avec une phrase', 'Search, or filter with a sentence')}" autocomplete="off">${q ? `<button data-a="lqx" aria-label="${T('Clear the search')}">${ic('x', 14)}</button>` : ''}</label><div class="pinr">${pins.filter(k => k !== '#sort').map(k => pill(d, k)).join('')}${chips.map(([f, i]) => `<span class="chip">${h(chipT(d, f))}<button data-a="chip:${i}" aria-label="${T('Remove')} ${h(chipT(d, f))}">${ic('x', 12)}</button></span>`).join('')}${n > 1 ? `<button class="lk2" data-a="fclear">${T('Clear all')}</button>` : ''}${addSum()}</div>${pinnedF('#sort') ? pill(d, '#sort') : ''}</div>`;
+  const chips = s.flt.map((f, i) => [f, i]).filter(([f]) => !isTyped(f) && !pins.includes(f[1] === 'flag' ? '#look' : f[0]) && smart().seg?.[0] !== f[0]);
+  return `<div class="prow"><label class="lq${q ? ' on' : ''}">${ic('search')}<input id="lq" data-k="lq" value="${h(q)}" placeholder="${h(ex && innerWidth > 900 ? `${word}${skt(' : ', ': ')}${ex}` : word)}" aria-label="${skt('Rechercher ou filtrer avec une phrase', 'Search, or filter with a sentence')}" autocomplete="off">${q ? `<button data-a="lqx" aria-label="${T('Clear the search')}">${ic('x', 14)}</button>` : ''}</label>${segBar(d)}<div class="pinr">${pins.filter(k => k !== '#sort').map(k => pill(d, k)).join('')}${chips.map(([f, i]) => `<span class="chip">${h(chipT(d, f))}<button data-a="chip:${i}" aria-label="${T('Remove')} ${h(chipT(d, f))}">${ic('x', 12)}</button></span>`).join('')}${n > 1 ? `<button class="lk2" data-a="fclear">${T('Clear all')}</button>` : ''}${addSum()}</div>${pinnedF('#sort') ? pill(d, '#sort') : ''}</div>`;
 }
 function smartTools() { const n = vst().flt.filter(f => !isTyped(f)).length, t = skt('Filtrer, trier, grouper', 'Filter, sort, group'); return S.view === 'dashboard' ? '' : `<button class="ib soft${n ? ' has' : ''}" id="fbt" data-a="filters" aria-haspopup="dialog" aria-label="${t}" title="${t}">${ic('list-filter')}${n ? `<b>${n}</b>` : ''}</button>`; }
 /* the search acts while typing: known words become conditions, the others look in every field */

@@ -26,21 +26,6 @@ function saidIn(r) {
   return lines.length ? lines.map(m => ({ t: null, who: m[1] === 'Caller' ? 'customer' : 'kaby', text: m[2], action: '' })) : [];
 }
 
-/* ---------- the list ---------- */
-PARTS.quick.activity = d => {
-  const f = fld(d, 'type'), cur = vst(d.name).flt.find(x => x[0] === 'type' && x[1] === '='), others = vst(d.name).flt.filter(x => x !== cur), all = d.rows.filter(r => others.every(x => match(d, r, x)) && (!S.liked || r._like));
-  const chip = (v, l, n) => `<button data-a="chan:${h(v)}" data-k="chan${h(v)}" aria-pressed="${(cur?.[2] || '') === v}">${h(l)}<small>${n}</small></button>`;
-  const many = { call: T('Calls'), email: T('E-mails'), chat: T('Chats') };
-  return `<div class="hch" role="group" aria-label="${T('Channel')}">${chip('', T('All'), all.length)}${f ? f.o.map(o => chip(o, many[f.keys[o]] || o, all.filter(r => r.type === o).length)).join('') : ''}</div>`;
-};
-A.chan = v => { setQ('type', v); S.pg = 0; draw(); };
-PARTS.list.activity = (d, rs) => {
-  rs.sort((a, b) => HD.at(b) - HD.at(a));
-  const per = S.per || 20, pages = Math.max(1, Math.ceil(rs.length / per)), out = fld(d, 'outcome'); S.pg = Math.min(S.pg || 0, pages - 1);
-  return `<div class="lw"><div class="hls">${rs.slice(S.pg * per, S.pg * per + per).map(r => { const k = HD.kind(r), t = HD.ticket(r), to = `openRec:${h(d.name)}/${h(r.name)}`;
-    return `<div class="hl${S.name === r.name ? ' cur' : ''}" data-a="${to}"><i title="${h(r.type)}">${ic(HD.icon[k] || 'message-circle', 17)}</i><div><a href="#" data-a="${to}"><b>${h(HD.who(r))}</b></a><p>${h(r.summary || r.subject || r.title)}</p></div><span>${t ? `<span class="bd gray">${h(t)}</span>` : r.outcome ? `<span class="bd ${out?.hues[r.outcome] || 'gray'}">${h(r.outcome)}</span>` : ''}</span><small>${HD.date(HD.at(r))}${k === 'call' && r.duration ? `<br>${h(HD.dur(r.duration))}` : ''}</small></div>`; }).join('') || empty()}</div></div>${pager(rs.length, per, pages)}`;
-};
-
 /* ---------- the recording: read once from this server when it is asked for, then played from memory, so a click on a time always works ---------- */
 const PL = { id: '', st: '', el: null, url: '', at: 0, want: null };
 function plStop() { PL.el?.pause(); if (PL.url) URL.revokeObjectURL(PL.url); Object.assign(PL, { id: '', st: '', el: null, url: '', at: 0, want: null }); }
@@ -81,13 +66,14 @@ function saidHtml(r, l, bubbles, seek) {
     return x.action ? `<li class="did">${at}<p>${ic('check', 14)}<span><b>Kaby</b> ${h(x.action)}</span></p></li>` : `<li class="${x.who}"${mark}>${at}<div><b>${h(SAYS[x.who](r))}</b><p>${h(x.text)}</p></div></li>`; }).join('')}</ol>`;
 }
 PARTS.top.activity = (d, r) => {
-  if (r.name === '*') return ''; const k = HD.kind(r);
-  return `<div class="hmt"><i>${ic(HD.icon[k] || 'message-circle', 18)}</i><div><b>${h(HD.who(r))}</b><small>${[r.type, HD.date(HD.at(r), 1), k === 'call' && HD.dur(r.duration)].filter(Boolean).map(h).join(' · ')}</small></div>${CHATS && r.ticket && rowOf(BYKEY.support_ticket, r.ticket) ? `<button class="bt soft" data-a="tchat:${h(r.ticket)}">${ic('kaby-comment')}<span>${T('Open the ticket’s chat')}</span></button>` : ''}</div>`;
+  if (r.name === '*') return ''; const k = HD.kind(r), c = recd('contact', r.contact), t = r.ticket && recd('support_ticket', r.ticket), f = fld(d, 'outcome'), txt1 = `<b>${h(HD.who(r))}</b><small>${[r.type, HD.date(HD.at(r), 1)].filter(Boolean).map(h).join(', ')}</small>`, pic1 = `<i class="fc1 lg chn">${ic(HD.icon[k] || 'message-circle', 20)}</i>`;
+  return `<div class="fhero"><div class="ohd">${c ? `<button class="who1" data-a="${h(opens('contact', c))}">${pic1}<span>${txt1}</span></button>` : `<div class="who1">${pic1}<span>${txt1}</span></div>`}<div class="fgs">${k === 'call' && r.duration ? fig(kt('Durée', 'Length'), h(HD.dur(r.duration))) : ''}${r.outcome ? fig(f?.l || '', badge({ colors: f?.hues || {} }, r.outcome)) : ''}${r.agent_name ? fig(kt('Qui a répondu', 'Who answered'), h(r.agent_name)) : ''}${t ? fig('Ticket', `<button class="lk2" data-a="${h(opens('support_ticket', t))}">${h(HD.ticket(r))}</button>`) : ''}</div><span class="sp"></span>${CHATS && t ? btnS('tchat:' + r.ticket, T('Open the ticket’s chat'), 'dark', 'kaby-comment') : ''}</div></div>`;
 };
-PARTS.below.activity = (d, r) => {
+/* what was said comes before the fields */
+PARTS.tail.activity = (d, r) => {
   const k = HD.kind(r), l = saidIn(r), text = r.transcript && !l.length ? r.transcript : r.body, sum = r.summary && r.summary !== r.body ? `<p class="hsum">${h(r.summary)}</p>` : '';
   const said = l.length ? saidHtml(r, l, k === 'chat', k === 'call' && !!recOf(r.recording_url).play) : text ? `<div class="htx">${h(text)}</div>` : `<p class="hno">${k === 'email' ? T('This e-mail has no text.') : k === 'call' ? T('No transcript for this call.') : T('No message in this chat.')}</p>`;
-  return `<section class="fs hsd"><h3>${h(k === 'email' ? r.subject || r.type : k === 'call' ? T('Recording and transcript') : T('Conversation'))}</h3>${sum}${k === 'call' ? recHtml(r) : ''}${k === 'email' && r.remote_address ? `<p class="hno">${h(r.remote_address)}</p>` : ''}${said}</section>`;
+  return `<section class="fs hsd"><h3>${h(k === 'email' ? r.subject || r.type : k === 'call' ? T('Recording and transcript') : T('Conversation'))}</h3>${sum}${k === 'call' ? recHtml(r) : ''}${k === 'email' && r.remote_address ? `<p class="hno">${h(r.remote_address)}</p>` : ''}${said}</section>${ideasSect(d, r)}`;
 };
 
 /* ---------- the ticket: the chat of Kaby about it, its journal, everything exchanged, and the record ----------
@@ -112,7 +98,7 @@ A.tchat = id => { TK.tab = 'chat'; go({ dt: BYKEY.support_ticket.name, name: id 
 const tkTalks = r => (BYKEY.activity?.rows || []).filter(x => x.ticket === r.name).sort((x, y) => HD.at(x) - HD.at(y));
 function talksHtml(l) {
   const a = BYKEY.activity;
-  return l.length ? `<div class="hls hin">${l.map(x => { const k = HD.kind(x); return `<button class="hl" data-a="openRec:${h(a.name)}/${h(x.name)}"><i>${ic(HD.icon[k] || 'message-circle', 17)}</i><div><b>${h(x.type)}</b><p>${h(x.summary || x.subject || x.title)}</p></div><small>${HD.date(HD.at(x))}${k === 'call' && x.duration ? `<br>${h(HD.dur(x.duration))}` : ''}</small></button>`; }).join('')}</div>` : `<p class="hno">${T('No call, e-mail or chat about this ticket yet.')}</p>`;
+  return l.length ? `<div class="hls">${l.map(x => { const k = HD.kind(x); return `<button class="hl" data-a="openRec:${h(a.name)}/${h(x.name)}"><i>${ic(HD.icon[k] || 'message-circle', 17)}</i><div><b>${h(x.type)}</b><p>${h(x.summary || x.subject || x.title)}</p></div><small>${HD.date(HD.at(x))}${k === 'call' && x.duration ? `<br>${h(HD.dur(x.duration))}` : ''}</small></button>`; }).join('')}</div>` : `<p class="hno">${T('No call, e-mail or chat about this ticket yet.')}</p>`;
 }
 function chatHtml() {
   if (TK.st === 'on') return '<div class="hck" id="hck"></div>';
@@ -120,16 +106,16 @@ function chatHtml() {
   if (TK.st === 'gone') return say(TK.gone === 'archived' ? T('The chat of this ticket was archived.') : T('The chat of this ticket was deleted.'), 'tknew', T('Start a new chat'));
   return TK.st === 'bad' ? say(h(TK.why), 'tkopen', T('Try again')) : say(T('Opening the chat…'));
 }
-PARTS.below.support_ticket = () => ''; // what points at a ticket has its own tab
+PARTS.tail.support_ticket = (d, r) => ideasSect(d, r);
 PARTS.page.support_ticket = (d, r) => {
   if (tkReal(r.name) && TK.id !== r.name) Object.assign(TK, { id: r.name, st: '', sid: '' });
   const l = tkTalks(r), tabs = [...(CHATS ? [['chat', T('Chat')], ['journal', T('Journal')]] : []), ['talks', T('Interactions'), l.length], ['record', T('Record')]], cur = (tabs.find(t => t[0] === TK.tab) || tabs[0])[0];
   const bar = `<div class="htb"><div class="tabs" role="tablist">${tabs.map(([k, t, n]) => `<button role="tab" data-a="tktab:${k}" data-k="tk${k}" aria-selected="${k === cur}">${t}${n ? ` <small>${n}</small>` : ''}</button>`).join('')}</div>${CHATS ? `<button class="bt soft" data-a="tkask" data-k="tkask" aria-label="${T('Ask Kaby to handle it')}"${TK.busy ? ' disabled' : ''}>${ic('kaby-comment')}<span>${T('Ask Kaby to handle it')}</span></button>` : ''}</div>`;
-  return { bar, body: cur === 'record' ? '' : cur === 'talks' ? `<div class="hkb">${talksHtml(l)}</div>` : chatHtml() };
+  return { bar: ticketHead(d, r) + bar, body: cur === 'record' ? '' : cur === 'talks' ? `<div class="hkb">${talksHtml(l)}</div>` : (cur === 'chat' ? ideasLine(d, r) : '') + chatHtml() };
 };
 function tkFollow() {
   const live = CHATS && tkIs() && TK.st === 'on' && TK.id === S.name, b = live && $('#hck')?.getBoundingClientRect();
-  const over = b && $$('#pop:not([hidden]),dialog[open],#cm,#br,.nav #side').some(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; });
+  const over = b && $$('#pop:not([hidden]),dialog[open],#cm,#br,#kb1,.nav #side').some(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; });
   const m = live ? { session: TK.sid, view: TK.tab === 'journal' ? 'journal' : 'chat', show: !!b && b.width > 0 && !over, ...(b ? { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) } : {}) } : null, s = JSON.stringify(m);
   if (s !== TK.said) { TK.said = s; parent.postMessage({ kbScreenChat: m }, location.origin); }
   TK.on = !!live; if (live) requestAnimationFrame(tkFollow);

@@ -6,7 +6,7 @@ const DT = {}, APPS = {}, PEOPLE = [], BYKEY = {};
 const QS = new URLSearchParams(location.search), DB = QS.get('db') || '', LANG = QS.get('lang') === 'fr' ? 'fr' : 'en';
 /* what an app draws its own way (see listBody in app.js) */
 /* `hold[table](changes, go)`: asked before records change, [[record, values]]; true when a question is on screen, whose answer runs `go` */
-const PARTS = { moved: {}, hold: {}, list: {}, quick: {}, top: {}, below: {}, page: {}, tail: {}, field: {}, after: [], calc: [] };
+const PARTS = { moved: {}, hold: {}, list: {}, top: {}, below: {}, page: {}, tail: {}, field: {}, after: [], calc: [] };
 const kt = (fr, en) => LANG === 'fr' ? fr : en;
 const host = name => { try { const f = parent !== window && parent[name]; return typeof f === 'function' ? f : null; } catch { return null; } };
 async function api(method, path, body) {
@@ -38,7 +38,7 @@ const LAY = {
   /* `never`: a field only the host writes. The page does not hold it, so a copy of a ticket never takes its chat along */
   support_ticket: { en: 'Ticket', fr: 'Ticket', icon: 'inbox', ref: 'number', never: ['chat_session'], main: [['title', 'contact', 'request_type'], ['status', 'priority', 'acting']], secs: [['Resolution', 0, [['resolution']]]], cols: ['status', 'priority', 'acting', 'contact'], std: ['title', 'status', 'acting'], done: ['solved', 'closed'], by: 'request_type' },
   /* the same tables as the CRM's, the way the HelpDesk calls them and lays them out: `<app>:<table>` */
-  'helpdesk:activity': { en: 'Interaction', fr: 'Interaction', plural: ['Interactions', 'Interactions'], icon: 'message-circle', status: 'type', plain: 1, main: [['contact', 'agent_name'], ['outcome', 'ticket']], secs: [['Details', 0, [['title', 'type', 'subject', 'summary'], ['day', 'direction', 'duration', 'body']]]], cols: ['type', 'outcome', 'ticket', 'contact'], std: [], sort: 'happened_at' },
+  'helpdesk:activity': { en: 'Interaction', fr: 'Interaction', plural: ['Interactions', 'Interactions'], icon: 'message-circle', status: 'type', main: [['contact', 'agent_name'], ['outcome', 'ticket']], secs: [['Details', 0, [['title', 'type', 'subject', 'summary'], ['day', 'direction', 'duration', 'body']]]], cols: ['type', 'outcome', 'ticket', 'contact'], std: [], sort: 'happened_at' },
   'helpdesk:contact': { noband: 1, en: 'Customer', fr: 'Client', plural: ['Customers', 'Clients'], icon: 'user', main: [['name_', 'company'], ['email', 'phone', 'city']], secs: [], cols: ['company', 'email', 'phone', 'city'], std: ['name_', 'email', 'phone'] },
   project: { en: 'Project', fr: 'Projet', icon: 'folder-kanban' },
   project_task: { en: 'Task', fr: 'Tâche', icon: 'square-check-big' },
@@ -74,7 +74,7 @@ function tableOf(o) {
   const status = L.status && get(L.status) ? L.status : get('status')?.t === 'Select' ? 'status' : all.find(f => f.t === 'Select')?.n || '', sf = status && get(status);
   const cols = (L.cols || [status, ...all.filter(f => f.n !== title && f.n !== status && !['Text', 'Links', 'Files'].includes(f.t)).slice(0, 3).map(f => f.n)]).filter(n => n && get(n));
   all.forEach(f => { f.list = f.n === title || cols.includes(f.n); f.std = (L.std || [title, status]).includes(f.n); });
-  const lab = k => sf?.o.find(l => sf.keys[l] === k), d = { key: o.key, name, plural: L.plural ? kt(L.plural[1], L.plural[0]) : o.label, icon: L.icon || 'table-2', title, colors: sf?.hues || {}, status, fields: out, kept: o.fields.filter(kept).map(fieldOf), rows: [], cols, dcols: cols, dview: L.view || 'list', grp: get(L.grp) ? L.grp : '', off: [], flt: [], by: get(L.by) ? L.by : '', ref: get(L.ref || 'ref') ? L.ref || 'ref' : '', plain: !!L.plain, noband: !!L.noband, sort0: get(L.sort) ? L.sort : 'creation' };
+  const lab = k => sf?.o.find(l => sf.keys[l] === k), d = { key: o.key, name, plural: L.plural ? kt(L.plural[1], L.plural[0]) : o.label, icon: L.icon || 'table-2', title, colors: sf?.hues || {}, status, fields: out, kept: o.fields.filter(kept).map(fieldOf), rows: [], cols, dcols: cols, dview: L.view || 'list', grp: get(L.grp) ? L.grp : '', off: [], flt: [], by: get(L.by) ? L.by : '', ref: get(L.ref || 'ref') ? L.ref || 'ref' : '', noid: !!L.noid, noband: !!L.noband, sort0: get(L.sort) ? L.sort : 'creation' };
   d.due = get('due_date') ? 'due_date' : '';
   d.done = L.done ? L.done.map(lab).filter(Boolean) : Object.keys(d.colors).filter(k => d.colors[k] === 'green');
   if (L.act && lab(L.act[0]) && lab(L.act[1])) d.act = { from: lab(L.act[0]), to: lab(L.act[1]), l: kt(L.act[3], L.act[2]), back: kt(L.act[5], L.act[4]) };
@@ -89,8 +89,8 @@ const SCREEN_APPS = {
   knowledge: { name: kt('Connaissances', 'Knowledge'), icon: 'book-open', color: '#0b7285', side: [['knowledge_article']], tables: [],
     home: () => { const k = 'knowledge_article'; return [stdNum(k, ['published'], kt('Articles publiés', 'Published Articles')), stdNum(k, ['in_review'], kt('En relecture', 'In Review')), stdNum(k, ['draft'], kt('Brouillons', 'Drafts')), { t: 'list', dt: BYKEY[k].name, l: kt('Modifiés récemment', 'Recently Updated'), f: [], w: 4, n: 8 }]; } },
   /* `only`: the rows of a shared table this app is about. The CRM's timeline also holds tasks, notes and SMS; here an interaction is a call, an e-mail or a chat */
-  helpdesk: { name: 'HelpDesk', icon: 'headset', color: '#d9480f', side: [['support_ticket'], ['activity'], ['contact']], tables: [], only: { activity: ['type', ['call', 'email', 'chat']] },
-    home: () => { const k = 'support_ticket', a = BYKEY.activity, o = a && fld(a, 'outcome'), back = o?.o.find(l => o.keys[l] === 'call_back'); return [stdNum(k, ['new'], kt('Nouveaux tickets', 'New Tickets')), stdNum(k, ['to_approve'], kt('À valider', 'To Approve')), back && { t: 'number', dt: a.name, l: kt('À rappeler', 'To Call Back'), f: [['outcome', '=', back]] }, BYKEY[k] && { t: 'list', dt: BYKEY[k].name, l: kt('Tickets modifiés récemment', 'Recently Updated Tickets'), f: [], w: 4, n: 8 }]; } },
+  helpdesk: { name: 'HelpDesk', icon: 'headset', color: '#d9480f', smart: 1, side: [['support_ticket'], ['activity'], ['contact']], tables: [], only: { activity: ['type', ['call', 'email', 'chat']] },
+    home: () => [panelOf('approve'), panelOf('unanswered'), panelOf('alone'), panelOf('first'), panelOf('needs'), panelOf('channels'), panelOf('ideas'), panelOf('asks')] },
   creative: { name: 'Creative Studio', icon: 'clapperboard', color: '#c2255c', tables: ['product'],
     side: [['project'], ['creation'], ['creative_asset'], ['creation_export'], ['campaign'], ['Reports', 'Rapports', 'notepad-text', [['creation', 'status', 'Creations by Status', 'Créations par état'], ['creation', 'project', 'Creations by Project', 'Créations par projet'], ['creative_asset', 'rights', 'Assets by Rights', 'Assets par droits']]]],
     home: () => { const pics = k => BYKEY[k] && { t: 'gallery', dt: BYKEY[k].name, l: BYKEY[k].plural, f: [], n: 4 }; return [stdNum('creation', ['to_approve'], kt('À approuver', 'To approve')), stdNum('creation', ['changes_requested'], kt('À modifier', 'Changes requested')), stdNum('creation', ['in_progress'], kt('En cours', 'In progress')), stdNum('creative_asset', ['to_check'], kt('Droits à vérifier', 'Rights to check')), pics('project'), pics('creation')].filter(Boolean); } },

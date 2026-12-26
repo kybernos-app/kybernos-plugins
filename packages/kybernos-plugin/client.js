@@ -9610,21 +9610,29 @@ return {
     // A page that wants Kaby to do something for the person (the Tables page: « Modify view ») opens a chat with the first message written, never sent: the
     // person reads it and sends it. One door, the same one the feedback button uses; a page checks that it is a function before calling it.
     try { if (typeof window !== 'undefined') window.__KB_ASK__ = kbStartChatText } catch (e) { /* outside a browser */ }
+    // The composer of one chat, whichever service holds it; null while it is not on screen.
+    const shellOf = (sid) => {
+      const of = (conv) => ((conv !== null && conv !== undefined && conv.input !== null && conv.input !== undefined && typeof conv.input.shell === 'function') ? conv.input.shell(sid) : null)
+      try {
+        let shell = of(ctx.get('conversation'))
+        if ((shell === null || shell === undefined) && sessionsSvc !== undefined && sessionsSvc !== null && typeof sessionsSvc.scope === 'function') {
+          const scope = sessionsSvc.scope(sid)
+          shell = of((scope !== null && scope !== undefined && typeof scope.get === 'function') ? scope.get('conversation') : null)
+        }
+        return shell !== null && shell !== undefined && shell.actions !== null && shell.actions !== undefined && typeof shell.actions.setDraft === 'function' && typeof shell.actions.submit === 'function' ? shell : null
+      } catch (e) { return null }
+    }
+    // A text put in the composer of a chat that is already on screen (the chat of a ticket, HelpDesk): never sent, and after what the person was writing. True once it is there.
+    const kbDraftIn = (sid, text) => {
+      const shell = typeof sid === 'string' && sid !== '' && typeof text === 'string' ? shellOf(sid) : null
+      if (shell === null) return false
+      try { kbDraftPut(shell, text, true); return true } catch (e) { return false }
+    }
+    try { if (typeof window !== 'undefined') window.__KB_DRAFT__ = kbDraftIn } catch (e) { /* outside a browser */ }
     // The first task of the first run: the person's tap on it is the consent, so it is typed in a NEW chat and sent. `done(sid)` once it has gone,
     // `done(null)` when it could only be left as a draft (no composer to send from, or the person already had a draft there).
     const kbSendInNewChat = (text, done) => {
       const end = (sid) => { try { if (typeof done === 'function') done(sid) } catch (e) { /* the caller is gone */ } }
-      const shellOf = (sid) => {
-        const of = (conv) => ((conv !== null && conv !== undefined && conv.input !== null && conv.input !== undefined && typeof conv.input.shell === 'function') ? conv.input.shell(sid) : null)
-        try {
-          let shell = of(ctx.get('conversation'))
-          if ((shell === null || shell === undefined) && sessionsSvc !== undefined && sessionsSvc !== null && typeof sessionsSvc.scope === 'function') {
-            const scope = sessionsSvc.scope(sid)
-            shell = of((scope !== null && scope !== undefined && typeof scope.get === 'function') ? scope.get('conversation') : null)
-          }
-          return shell !== null && shell !== undefined && shell.actions !== null && shell.actions !== undefined && typeof shell.actions.setDraft === 'function' && typeof shell.actions.submit === 'function' ? shell : null
-        } catch (e) { return null }
-      }
       const open = (sid) => {
         try { set({ view: null }) } catch (e) { /* store unavailable */ }
         try { if (uiWorkspaceSvc !== null && uiWorkspaceSvc !== undefined && typeof uiWorkspaceSvc.openSession === 'function') uiWorkspaceSvc.openSession(sid) } catch (e) { /* already shown */ }
