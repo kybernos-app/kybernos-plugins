@@ -351,7 +351,8 @@ export function makeLearnOps (ctx, ops) {
   }
 
   const valuesFrom = (t, args) => { const names = L.argNames(t.fields); const out = {}; for (const [id, n] of Object.entries(names)) if (isObj(args) && args[n] !== undefined) out[id] = args[n]; return out }
-  const publicArgs = (t) => { const names = L.argNames(t.fields); return t.fields.filter((f) => f.free).map((f) => ({ name: names[f.id], label: f.label, type: f.type === 'number' ? 'number' : f.type === 'boolean' ? 'boolean' : 'string', ...(f.max !== undefined && f.max !== null ? { max: f.max } : {}) })) }
+  const likeOf = (f) => f.like ?? (f.private || f.type === 'number' || f.type === 'boolean' ? '' : L.formOf(f.value))
+  const publicArgs = (t) => { const names = L.argNames(t.fields); return t.fields.filter((f) => f.free).map((f) => ({ name: names[f.id], label: f.label, type: f.type === 'number' ? 'number' : f.type === 'boolean' ? 'boolean' : 'string', ...(likeOf(f) !== '' ? { like: likeOf(f) } : {}), ...(f.max !== undefined && f.max !== null ? { max: f.max } : {}) })) }
   const givesOf = (out) => (out.kind === 'file' ? 'file' : out.kind === 'json' || out.kind === 'table' ? out.columns.filter((c) => c.on).map((c) => c.label) : 'text')
 
   const api = {
@@ -658,7 +659,7 @@ export function makeLearnOps (ctx, ops) {
       t.write = false
       // What Kaby chose before, it goes on choosing, when the new request still has it.
       const freeBefore = kept.t.fields.filter((f) => f.free)
-      const lost = freeBefore.filter((f) => { const n = t.fields.find((g) => plain(g.name) === plain(f.name)); if (n === undefined) return true; Object.assign(n, { free: true, quiet: false, label: f.label, ...(f.max !== undefined ? { max: f.max } : {}) }); return false })
+      const lost = freeBefore.filter((f) => { const n = t.fields.find((g) => plain(g.name) === plain(f.name)); if (n === undefined) return true; Object.assign(n, { free: true, quiet: false, label: f.label, ...(likeOf(f) !== '' ? { like: likeOf(f) } : {}), ...(f.max !== undefined ? { max: f.max } : {}) }); return false })
       if (lost.length > 0) throw fail('not_found', 'The new page no longer asks for « ' + lost[0].label + ' » the same way. Show the gesture again.')
       const before = kept.out.columns
       for (const c of best.out.columns) { const b = before.find((y) => plain(y.key) === plain(c.key)); c.isNew = b === undefined; if (b !== undefined) { c.on = b.on; c.label = b.label } else c.on = false }

@@ -324,6 +324,107 @@ window.__ModuleLoader__.load(((m) => {
       'kb.cp.tab.mcp': { fr: 'MCP, API et flux', en: 'MCP, APIs & feeds' },
       'kb.cp.add': { fr: 'Ajouter une connexion', en: 'Add a connection' },
       'kb.cp.add.form': { fr: 'Serveur MCP par formulaire', en: 'MCP server from a form' },
+      'kb.cp.add.learn': { fr: 'Apprendre une app à Kaby', en: 'Teach Kaby an app' },
+      'kb.cp.add.learnhint': { fr: 'Pour une app sans API : tu montres, Kaby retient', en: 'For an app without an API: you show, Kaby remembers' },
+      'kb.cp.ln.locale': { fr: 'fr-FR', en: 'en-GB' },
+      'kb.cp.ln.title': { fr: 'Apprendre une app à Kaby', en: 'Teach Kaby an app' },
+      'kb.cp.ln.sub': { fr: 'Tu fais le geste une fois. Kaby sait ensuite le refaire dans tes chats.', en: 'You do it once. Kaby can then do it again in your chats.' },
+      'kb.cp.ln.search': { fr: 'Apprendre cette app à Kaby', en: 'Teach Kaby this app' },
+      'kb.cp.ln.url': { fr: 'Adresse de l’app', en: 'Address of the app' },
+      'kb.cp.ln.look': { fr: 'Regarder', en: 'Look' },
+      'kb.cp.ln.looking': { fr: 'Je regarde…', en: 'Looking…' },
+      'kb.cp.ln.lookingd': { fr: 'Kaby ouvre le site et cherche ses conditions d’utilisation.', en: 'Kaby opens the site and looks for its terms of use.' },
+      'kb.cp.ln.first': { fr: 'Kaby cherche d’abord un chemin plus simple : le catalogue, puis une API.', en: 'Kaby first looks for a simpler way: the catalogue, then an API.' },
+      'kb.cp.ln.native': { fr: 'C’est une app installée sur cet ordinateur', en: 'It is an app installed on this computer' },
+      'kb.cp.ln.native.t': { fr: 'Kaby peut l’utiliser à l’écran', en: 'Kaby can use it on the screen' },
+      'kb.cp.ln.native.d': { fr: 'Il clique et lit comme toi, avec Computer Use. C’est plus lent, et il n’y a pas d’action directe à garder.', en: 'It clicks and reads as you do, with Computer Use. It is slower, and there is no direct action to keep.' },
+      'kb.cp.ln.native.go': { fr: 'Demander dans un chat', en: 'Ask in a chat' },
+      'kb.cp.ln.native.text': { fr: 'Avec Computer Use, ouvre cette app sur mon ordinateur et ', en: 'With Computer Use, open this app on my computer and ' },
+      'kb.cp.ln.known.t': { fr: '{app} est déjà dans le catalogue', en: '{app} is already in the catalogue' },
+      'kb.cp.ln.known.d': { fr: 'Connecte-la : c’est plus rapide et plus sûr que de la montrer.', en: 'Connect it: faster and safer than showing it.' },
+      'kb.cp.ln.api.t': { fr: 'API officielle', en: 'Official API' },
+      'kb.cp.ln.api.yes': { fr: 'Le site parle d’une API. Une clé suffit, et c’est plus solide.', en: 'The site mentions an API. A key is enough, and it lasts longer.' },
+      'kb.cp.ln.api.no': { fr: 'Aucune trouvée sur le site.', en: 'None found on the site.' },
+      'kb.cp.ln.api.go': { fr: 'Utiliser l’API', en: 'Use the API' },
+      'kb.cp.ln.file.t': { fr: 'Fichier exporté', en: 'Exported file' },
+      'kb.cp.ln.file.d': { fr: 'Si l’app sait exporter un fichier, dépose-le dans un chat : Kaby le lit. À refaire chaque fois.', en: 'If the app can export a file, drop it in a chat: Kaby reads it. To do again each time.' },
+      'kb.cp.ln.show.t': { fr: 'Montrer à Kaby', en: 'Show it to Kaby' },
+      'kb.cp.ln.show.fine': { fr: 'Rien trouvé dans ses conditions qui l’interdise. Tu fais le geste une fois, il le refait ensuite.', en: 'Nothing found against it in its terms. You do it once, it does it again afterwards.' },
+      'kb.cp.ln.show.unknown': { fr: 'Conditions d’utilisation non trouvées. Tu fais le geste une fois, il le refait ensuite.', en: 'Terms of use not found. You do it once, it does it again afterwards.' },
+      'kb.cp.ln.show.risk': { fr: 'Possible, mais les conditions du site semblent interdire l’accès automatique. Il pourrait suspendre ton compte.', en: 'Possible, but the terms of the site seem to forbid automatic access. It could suspend your account.' },
+      'kb.cp.ln.terms': { fr: 'Lire les conditions', en: 'Read the terms' },
+      'kb.cp.ln.right.own': { fr: 'Ce compte est à moi ou à mon entreprise, et j’ai le droit de l’utiliser ainsi', en: 'This account is mine or my company’s, and I may use it this way' },
+      'kb.cp.ln.right.risk': { fr: 'J’accepte de prendre le risque', en: 'I accept the risk' },
+      'kb.cp.ln.go': { fr: 'Ouvrir l’app et montrer', en: 'Open the app and show' },
+      'kb.cp.ln.tag': { fr: 'Apprise en la montrant', en: 'Learned by showing' },
+      'kb.cp.ln.review': { fr: 'À revoir', en: 'To review' },
+      'kb.cp.ln.card.changed': { fr: 'Cette app a changé. Une action est à revoir.', en: 'This app has changed. An action needs a review.' },
+      'kb.cp.ln.card.none': { fr: 'Aucune action allumée', en: 'No action switched on' },
+      'kb.cp.ln.tab.actions': { fr: 'Actions', en: 'Actions' },
+      'kb.cp.ln.tab.rules': { fr: 'Règles', en: 'Rules' },
+      'kb.cp.ln.tab.uses': { fr: 'Utilisations', en: 'Uses' },
+      'kb.cp.ln.tab.access': { fr: 'Accès', en: 'Access' },
+      'kb.cp.ln.read': { fr: 'Lecture', en: 'Reads' },
+      'kb.cp.ln.write': { fr: 'Écriture', en: 'Changes data' },
+      'kb.cp.ln.try': { fr: 'Essayer', en: 'Try' },
+      'kb.cp.ln.trying': { fr: 'Essai en cours…', en: 'Trying…' },
+      'kb.cp.ln.trydry': { fr: 'Essayer sans envoyer', en: 'Try without sending' },
+      'kb.cp.ln.reshow': { fr: 'Remontrer', en: 'Show again' },
+      'kb.cp.ln.more': { fr: 'Montrer un autre geste', en: 'Show something else' },
+      'kb.cp.ln.screen': { fr: 'Kaby refait les étapes à l’écran : plus lent.', en: 'Kaby does the steps on the screen: slower.' },
+      'kb.cp.ln.changed': { fr: 'Le {date}, l’app a répondu autre chose. Kaby s’est arrêté.', en: 'On {date} the app answered something else. Kaby stopped.' },
+      'kb.cp.ln.relearn': { fr: 'Laisser Kaby la réapprendre', en: 'Let Kaby learn it again' },
+      'kb.cp.ln.relearning': { fr: 'Kaby rouvre la page et cherche la même liste…', en: 'Kaby opens the page again and looks for the same list…' },
+      'kb.cp.ln.showself': { fr: 'Montrer moi-même', en: 'Show it myself' },
+      'kb.cp.ln.notfound': { fr: 'Kaby n’a pas retrouvé la même liste. Montre-lui à nouveau.', en: 'Kaby did not find the same list. Show it again.' },
+      'kb.cp.ln.found': { fr: 'Kaby a retrouvé la liste. Compare avant de l’utiliser.', en: 'Kaby found the list. Compare before using it.' },
+      'kb.cp.ln.cmp.same': { fr: 'Pareil : ', en: 'Same: ' },
+      'kb.cp.ln.cmp.added': { fr: 'Nouveau : ', en: 'New: ' },
+      'kb.cp.ln.cmp.lost': { fr: 'Disparu : ', en: 'Gone: ' },
+      'kb.cp.ln.usenew': { fr: 'Utiliser la nouvelle version', en: 'Use the new version' },
+      'kb.cp.ln.restore': { fr: 'Revenir à la version d’avant', en: 'Go back to the version before' },
+      'kb.cp.ln.dry': { fr: 'Tout est prêt. Rien n’est parti.', en: 'Everything is ready. Nothing was sent.' },
+      'kb.cp.ln.like': { fr: 'Sous la forme ', en: 'Written like ' },
+      'kb.cp.ln.like.y': { fr: 'AAAA', en: 'YYYY' },
+      'kb.cp.ln.like.d': { fr: 'JJ', en: 'DD' },
+      'kb.cp.ln.filegot': { fr: 'Fichier reçu : ', en: 'File received: ' },
+      'kb.cp.ln.empty': { fr: 'La réponse est vide.', en: 'The answer is empty.' },
+      'kb.cp.ln.rule.write': { fr: 'Tout ce qui modifie attend ton accord', en: 'Whatever changes data waits for your approval' },
+      'kb.cp.ln.rule.writed': { fr: 'À chaque fois, et jamais depuis une automatisation.', en: 'Every time, and never from an automation.' },
+      'kb.cp.ln.rule.writenone': { fr: 'Aucune action de cette app ne modifie de données pour l’instant.', en: 'No action of this app changes data for now.' },
+      'kb.cp.ln.rule.always': { fr: 'Toujours active', en: 'Always on' },
+      'kb.cp.ln.rule.max': { fr: '{arg} : pas plus de', en: '{arg}: no more than' },
+      'kb.cp.ln.rule.nolimit': { fr: 'Sans limite', en: 'No limit' },
+      'kb.cp.ln.rule.auto': { fr: 'Les automatisations peuvent lire', en: 'Automations may read' },
+      'kb.cp.ln.rule.autod': { fr: 'Sans toi devant l’écran. Lire seulement.', en: 'Without you at the screen. Reading only.' },
+      'kb.cp.ln.uses.none': { fr: 'Pas encore utilisée.', en: 'Not used yet.' },
+      'kb.cp.ln.uses.try': { fr: 'Essai depuis cette fiche', en: 'Try from this sheet' },
+      'kb.cp.ln.uses.ok': { fr: 'Réussi', en: 'Done' },
+      'kb.cp.ln.uses.ko': { fr: 'Pas abouti', en: 'Did not work' },
+      'kb.cp.ln.acc.one': { fr: 'Garde au moins un accès, ou retire l’app.', en: 'Keep at least one access, or remove the app.' },
+      'kb.cp.ln.acc.chats': { fr: 'Mes chats et mes automatisations', en: 'My chats and my automations' },
+      'kb.cp.ln.acc.team': { fr: 'Équipe ', en: 'Team ' },
+      'kb.cp.ln.acc.conn': { fr: 'Connexion', en: 'Sign-in' },
+      'kb.cp.ln.acc.connd': { fr: 'Ta session reste dans le navigateur du Coffre, sur cet ordinateur. Kaby ne voit jamais ton mot de passe. Pas encore disponible sur un ordinateur cloud.', en: 'Your session stays in the Vault’s browser, on this computer. Kaby never sees your password. Not available on a cloud computer yet.' },
+      'kb.cp.ln.acc.right': { fr: 'Ton droit d’accès', en: 'Your right to use it' },
+      'kb.cp.ln.acc.own': { fr: 'Confirmé le {date}.', en: 'Confirmed on {date}.' },
+      'kb.cp.ln.acc.risk': { fr: 'Risque accepté le {date}.', en: 'Risk accepted on {date}.' },
+      'kb.cp.ln.del': { fr: 'Retirer cette app', en: 'Remove this app' },
+      'kb.cp.ln.delsure': { fr: 'Kaby oubliera toutes ses actions.', en: 'Kaby will forget all its actions.' },
+      'kb.cp.ln.delyes': { fr: 'Oui, retirer', en: 'Yes, remove' },
+      'kb.cp.ln.err.bad_url': { fr: 'Écris l’adresse d’un site, en https.', en: 'Type the address of a site, in https.' },
+      'kb.cp.ln.err.absent': { fr: 'Active le Coffre dans Kybernos Suite : c’est son navigateur qui sert ici.', en: 'Turn on the Vault in Kybernos Suite: it is its browser that is used here.' },
+      'kb.cp.ln.err.no_chrome': { fr: 'Installe d’abord Google Chrome sur cet ordinateur.', en: 'Install Google Chrome on this computer first.' },
+      'kb.cp.ln.err.locked': { fr: 'Le Coffre est verrouillé. Déverrouille-le dans Réglages.', en: 'The Vault is locked. Unlock it in Settings.' },
+      'kb.cp.ln.err.needs_signin': { fr: 'Ta session est finie sur ce site. Remontre un geste pour te reconnecter.', en: 'The session has ended on this site. Show something again to sign in.' },
+      'kb.cp.ln.err.changed': { fr: 'L’app a répondu autre chose.', en: 'The app answered something else.' },
+      'kb.cp.ln.err.missing_value': { fr: 'Il manque une valeur.', en: 'A value is missing.' },
+      'kb.cp.ln.err.bad_value': { fr: 'Cette valeur ne convient pas.', en: 'This value does not fit.' },
+      'kb.cp.ln.err.over_limit': { fr: 'Cette valeur dépasse ta limite.', en: 'This value is over your limit.' },
+      'kb.cp.ln.err.not_found': { fr: 'Introuvable.', en: 'Not found.' },
+      'kb.cp.ln.err.site_unreachable': { fr: 'Le site n’a pas répondu.', en: 'The site did not answer.' },
+      'kb.cp.ln.err.site_error': { fr: 'Le site a répondu par une erreur.', en: 'The site answered with an error.' },
+      'kb.cp.ln.err.other': { fr: 'Ça n’a pas marché. Réessaie.', en: 'It did not work. Try again.' },
       'kb.cp.add.formhint': { fr: 'HTTP distant ou commande locale', en: 'Remote HTTP or local command' },
       'kb.cp.add.json': { fr: 'Serveur MCP par JSON', en: 'MCP server from JSON' },
       'kb.cp.add.jsonhint': { fr: 'Le bloc « mcpServers » d’une documentation', en: 'The "mcpServers" block of a documentation page' },
@@ -924,6 +1025,8 @@ window.__ModuleLoader__.load(((m) => {
       pencil: ['M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z'],
       info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 16v-5', 'M12 8h.01'],
       chev: ['m6 9 6 6 6-6'],
+      check: ['M20 6 9 17l-5-5'],
+      eye: ['M2.1 12.3a1 1 0 0 1 0-.7 10.8 10.8 0 0 1 19.8 0 1 1 0 0 1 0 .7 10.8 10.8 0 0 1-19.8 0', 'M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0'],
       // the add menu's rows (Lucide: text-cursor-input, braces, globe, sparkles)
       form: ['M5 4h1a3 3 0 0 1 3 3 3 3 0 0 1 3-3h1', 'M13 20h-1a3 3 0 0 1-3-3 3 3 0 0 1-3 3H5', 'M5 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h1', 'M13 8h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-7', 'M9 7v10'],
       braces: ['M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1', 'M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1'],
@@ -1457,6 +1560,46 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
 .kbcp-fitem .kbcp-good{color:var(--dsw-alias-state-success-primary,#22c55e)}
 .kbcp-fitem .kbcp-badl{color:var(--dsw-alias-state-error-primary,#f25a5a)}
 .kbcp-fitem .kbcp-warnl{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
+.kbln-tile{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font-weight:700}
+.kbln-tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.kbln-ways{display:flex;flex-direction:column;gap:8px}
+.kbln-way{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:11px 13px;border:1px solid rgba(128,128,128,.25);border-radius:12px;font-size:13px}
+.kbln-way svg{margin-top:1px}
+.kbln-way b{font-weight:600}
+.kbln-way p{grid-column:2;margin:0;color:var(--dsw-alias-label-secondary);line-height:1.5}
+.kbln-way.go{border-color:var(--dsw-alias-state-success-primary,#22c55e)}
+.kbln-way.warn{border-color:var(--dsw-alias-state-warn-primary,#f59e0b)}
+.kbln-way.no{color:var(--dsw-alias-label-secondary)}
+.kbln-quote{margin:0;padding:9px 13px;border-radius:10px;background:rgba(128,128,128,.1);color:var(--dsw-alias-label-secondary);font-size:12.5px;line-height:1.5}
+.kbln-quote a{display:block;margin-top:4px;color:var(--dsw-alias-label-primary)}
+.kbln-check{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.5;cursor:pointer}
+.kbln-check input{margin:3px 0 0;width:15px;height:15px;flex:none}
+.kbln-end{justify-content:flex-end;align-items:center}
+.kbln-link{align-self:flex-start;padding:0;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.kbln-tabs{display:flex;gap:18px;margin:0 0 12px;border-bottom:1px solid rgba(128,128,128,.25);overflow-x:auto}
+.kbln-tabs button{padding:0 0 9px;border:0;border-bottom:2px solid transparent;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+.kbln-tabs button[aria-selected="true"]{border-color:currentColor;color:var(--dsw-alias-label-primary);font-weight:600}
+.kbln-act{display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(128,128,128,.18)}
+.kbln-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0;font-size:13px}
+.kbln-row>div:first-child{flex:1 1 220px;min-width:0}
+.kbln-row b{font-weight:600}
+.kbln-row p{margin:3px 0 0;color:var(--dsw-alias-label-secondary);line-height:1.5;overflow-wrap:anywhere}
+.kbln-kind{margin-left:8px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.kbln-num.kb7-finput{width:130px}
+.kbln-when{text-align:right}
+.kbln-when small{display:block;color:var(--dsw-alias-label-secondary)}
+.kbln-try{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px;border-radius:12px;background:rgba(128,128,128,.08)}
+.kbln-try label,.kbln-try .kbln-scroll{width:100%}
+.kbln-act .kbcp-note{opacity:1}
+.kbln-act .kbcp-note p{margin:0}
+@media (max-width:560px){.kbln-act>.kbln-row>div:first-child{flex-basis:100%}.kbln-act>.kbln-row>.kbcp-switch{margin-left:auto}}
+.kbln-cmp{margin:6px 0;padding:0;list-style:none}
+.kbln-cmp .lost{color:var(--dsw-alias-state-error-primary)}
+.kbln-scroll{overflow:auto}
+.kbln-scroll table{width:100%;border-collapse:collapse;font-size:12.5px}
+.kbln-scroll th,.kbln-scroll td{padding:6px 10px 6px 0;border-bottom:1px solid rgba(128,128,128,.2);text-align:left;white-space:nowrap}
+.kbln-scroll th{font-weight:500;color:var(--dsw-alias-label-secondary)}
+.kbln-text{margin:0;max-height:200px;overflow:auto;white-space:pre-wrap;font:inherit;font-size:12.5px}
 .kbcp-help2{font-size:11.5px;opacity:.65;line-height:1.45}
 .kbcp-toast{font-size:12.5px;color:var(--dsw-alias-state-success-primary,#22c55e)}
 /* ── resource cards in the chat (fenced kybernos-carte block) ──────────── */
@@ -1987,9 +2130,206 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const k = 'kb.cp.api.err.' + String(word)
       return STR[k] !== undefined ? kbt(k) : kbt('kb.cp.api.err.other').replace('{code}', word === undefined || word === null ? '?' : String(word))
     }
+    // ── Apps without an API, shown once (owner, 2026-12-26) ──────────────────────────────────────
+    // The window that starts a lesson, the cards of the kept apps and their sheet. The work is the vault's (kybernos-vault/hands-ops-learn.mjs, routes /kybernos-vault/learn/);
+    // the lesson itself is a tab beside a chat (kybernos-plugin, 25e-app-lesson.js), opened by the event `kb-learn-app`. Without the vault nothing of this is offered.
+    const kbLnCall = async (name, body) => {
+      let r
+      try { r = body === undefined ? await fetch('/kybernos-vault/learn/' + name, { credentials: 'same-origin' }) : await fetch('/kybernos-vault/learn/' + name, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) } catch (e) { return { ok: false, error: 'offline' } }
+      try { const j = await r.json(); if (j !== null && typeof j === 'object' && typeof j.ok === 'boolean') return j } catch (e) { /* not the vault's answer */ }
+      return { ok: false, error: r.status === 404 ? 'absent' : 'error' }
+    }
+    const kbLnErr = (code) => (STR['kb.cp.ln.err.' + code] !== undefined ? kbt('kb.cp.ln.err.' + code) : kbt('kb.cp.ln.err.other'))
+    /** What the person typed, as an address: « indy.fr » is https://indy.fr. */
+    const kbLnUrl = (v) => { const t = String(v || '').trim(); if (t === '' || /\s/.test(t)) return null; try { const u = new URL(/^https?:\/\//i.test(t) ? t : 'https://' + t); return u.hostname.includes('.') || u.hostname === 'localhost' ? u.href : null } catch (e) { return null } }
+    /** The app of the catalogue this address belongs to: the name of the site is its slug (www.notion.so is « notion »). */
+    const kbLnKnown = (url, apps) => { const p = new URL(url).hostname.split('.'); const site = p.length > 1 ? p[p.length - 2] : ''; return site.length < 3 ? undefined : apps.find((a) => a.s === site) }
+    const kbLnTeach = (detail) => window.dispatchEvent(new CustomEvent('kb-learn-app', { detail: detail }))
+    const kbLnTile = (name, size) => h('span', { className: 'kbln-tile', 'aria-hidden': 'true', style: { width: size, height: size, fontSize: Math.round(size * 0.42) } }, String(name || '?').charAt(0).toUpperCase())
+    const kbLnChanged = (a) => a.actions.some((x) => x.state === 'changed')
+    const kbLnDate = (at) => { try { return new Date(at).toLocaleString(kbt('kb.cp.ln.locale'), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) } catch (e) { return '' } }
+
+    /** The window « Teach Kaby an app »: an address, what the site offers of itself, then the gesture. */
+    const LearnModal = (props) => {
+      const [url, setUrl] = React.useState(props.url || '')
+      const [seen, setSeen] = React.useState(null)
+      const [busy, setBusy] = React.useState(false)
+      const [err, setErr] = React.useState(null)
+      const [ok, setOk] = React.useState(false)
+      const [native, setNative] = React.useState(false)
+      const alive = React.useRef(true)
+      React.useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+      const known = seen !== null ? seen.known : undefined
+      const look = async () => {
+        const u = kbLnUrl(url)
+        if (u === null) { setErr(kbLnErr('bad_url')); return }
+        setErr(null); setOk(false); setNative(false)
+        const k = kbLnKnown(u, props.apps)
+        if (k !== undefined) { setSeen({ known: k }); return }
+        setBusy(true); setSeen(null)
+        const r = await kbLnCall('look', { url: u })
+        if (!alive.current) return
+        setBusy(false)
+        if (r.ok !== true) { setErr(kbLnErr(r.error)); return }
+        setSeen(r)
+      }
+      const risk = seen !== null && known === undefined && seen.terms.forbids === true
+      const go = () => { props.onClose(); kbLnTeach({ url: seen.url, right: risk ? 'risk' : 'own', name: seen.title || undefined }) }
+      const way = (cls, icon, title, text) => h('div', { className: 'kbln-way ' + cls }, Icon(icon, 16), h('b', null, title), h('p', null, text))
+      const btn = (label, onClick, primary, more) => h('button', Object.assign({ type: 'button', className: 'kbcp-btn' + (primary ? ' primary' : ''), onClick: onClick }, more), label)
+      let body = null
+      if (native) body = [h('div', { key: 'n', className: 'kbln-ways' }, way('go', 'check', kbt('kb.cp.ln.native.t'), kbt('kb.cp.ln.native.d'))),
+        h('div', { key: 'a', className: 'kb7-actions kbln-end' }, btn(kbt('kb.cp.ln.native.go'), () => { props.onClose(); window.dispatchEvent(new CustomEvent('kb-open-chat-text', { detail: { text: kbt('kb.cp.ln.native.text') } })) }, true))]
+      else if (known !== undefined) body = [h('div', { key: 'n', className: 'kbln-ways' }, way('go', 'check', kbt('kb.cp.ln.known.t').replace('{app}', known.n), kbt('kb.cp.ln.known.d'))),
+        h('div', { key: 'a', className: 'kb7-actions kbln-end' }, btn(kbt('kb.cp.needConnect').replace('{app}', known.n), () => { props.onClose(); props.openApp(known) }, true, { 'data-kb': 'learn-known' }))]
+      else if (seen !== null) body = [
+        h('div', { key: 'w', className: 'kbln-ways', 'data-kb': 'learn-ways' },
+          seen.api ? way('go', 'check', kbt('kb.cp.ln.api.t'), kbt('kb.cp.ln.api.yes')) : way('no', 'x', kbt('kb.cp.ln.api.t'), kbt('kb.cp.ln.api.no')),
+          way('', 'info', kbt('kb.cp.ln.file.t'), kbt('kb.cp.ln.file.d')),
+          risk ? way('warn', 'info', kbt('kb.cp.ln.show.t'), kbt('kb.cp.ln.show.risk')) : way(seen.api ? '' : 'go', 'eye', kbt('kb.cp.ln.show.t'), kbt(seen.terms.found ? 'kb.cp.ln.show.fine' : 'kb.cp.ln.show.unknown'))),
+        risk ? h('blockquote', { key: 'q', className: 'kbln-quote' }, seen.terms.quote, h('a', { href: seen.terms.url, target: '_blank', rel: 'noreferrer' }, kbt('kb.cp.ln.terms'))) : null,
+        h('label', { key: 'c', className: 'kbln-check' }, h('input', { type: 'checkbox', checked: ok, 'data-kb': 'learn-right', onChange: (e) => setOk(e.target.checked) }), h('span', null, kbt(risk ? 'kb.cp.ln.right.risk' : 'kb.cp.ln.right.own'))),
+        h('div', { key: 'a', className: 'kb7-actions kbln-end' },
+          seen.api ? btn(kbt('kb.cp.ln.api.go'), () => { props.onClose(); props.openApi(seen.api) }, false) : null,
+          btn(kbt('kb.cp.ln.go'), go, true, { disabled: !ok, 'data-kb': 'learn-go' }))]
+      else body = [h('div', { key: 'h', className: 'kbcp-help2' }, kbt('kb.cp.ln.first')), h('button', { key: 'b', type: 'button', className: 'kbln-link', onClick: () => { setNative(true); setErr(null) } }, kbt('kb.cp.ln.native'))]
+      return h('div', { className: 'kb7-overlay', onClick: props.onClose },
+        h('div', { className: 'kb7-modal', style: { maxWidth: 560 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': kbt('kb.cp.ln.title'), 'data-kb': 'learn-modal', onClick: (e) => e.stopPropagation(), onKeyDown: (e) => { if (e.key === 'Escape') props.onClose() } },
+          h('div', { className: 'kb7-mhead' },
+            h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'kb7-mname' }, kbt('kb.cp.ln.title')), h('div', { className: 'kb7-mcat' }, kbt('kb.cp.ln.sub'))),
+            h('button', { type: 'button', className: 'kbcp-btn', onClick: props.onClose, 'aria-label': kbt('kb.cp.close') }, Icon('x', 14))),
+          h('div', { className: 'kb7-form' },
+            h('form', { onSubmit: (e) => { e.preventDefault(); if (!busy) look() } },
+              h('label', { className: 'kb7-flabel', htmlFor: 'kbcp-ln-url' }, kbt('kb.cp.ln.url')),
+              h('div', { className: 'kb7-frow' },
+                h('input', { className: 'kb7-finput', id: 'kbcp-ln-url', value: url, placeholder: 'app.example.com', spellCheck: false, autoComplete: 'off', autoFocus: true, onChange: (e) => { setUrl(e.target.value); setSeen(null); setErr(null) } }),
+                h('button', { type: 'submit', className: 'kbcp-btn' + (seen === null ? ' primary' : ''), disabled: busy || url.trim() === '', 'data-kb': 'learn-look' }, kbt(busy ? 'kb.cp.ln.looking' : 'kb.cp.ln.look')))),
+            err !== null ? h('div', { className: 'kbcp-note bad', role: 'alert' }, err) : null,
+            busy ? h('div', { className: 'kbcp-help2', role: 'status' }, kbt('kb.cp.ln.lookingd')) : body)))
+    }
+
+    /** A kept app, among the connected ones. */
+    const LearnCard = (props) => {
+      const a = props.app
+      const changed = kbLnChanged(a)
+      return h('button', { type: 'button', className: 'kb7-card', 'data-kb': 'learned-card', onClick: props.open },
+        h('div', { className: 'kb7-lr' }, kbLnTile(a.name, 42), h('div', { style: { minWidth: 0 } }, h('div', { className: 'kb7-name' }, a.name), h('div', { className: 'kb7-cat' }, a.host))),
+        h('div', { className: 'kb7-desc' }, changed ? kbt('kb.cp.ln.card.changed') : a.actions.filter((x) => x.on).map((x) => x.name).join(', ') || kbt('kb.cp.ln.card.none')),
+        h('div', { className: 'kb7-foot' }, h('span', { className: 'kb7-pill' + (changed ? ' pend' : '') }, kbt(changed ? 'kb.cp.ln.review' : 'kb.cp.connected')), h('span', { className: 'kbln-tag' }, Icon('eye', 13), kbt('kb.cp.ln.tag'))))
+    }
+
+    /** The answer of a try. */
+    const LearnResult = (props) => {
+      const r = props.result
+      if (r.dry === true) return h('div', { className: 'kbcp-note ok', role: 'status' }, kbt('kb.cp.ln.dry'))
+      if (r.file) return h('div', { className: 'kbcp-note ok', role: 'status' }, kbt('kb.cp.ln.filegot') + r.file.name)
+      if (Array.isArray(r.rows) !== true) return h('pre', { className: 'kbln-text' }, r.text || kbt('kb.cp.ln.empty'))
+      if (r.rows.length === 0) return h('div', { className: 'kbcp-note', role: 'status' }, kbt('kb.cp.ln.empty'))
+      const cols = Object.keys(r.rows[0]).slice(0, 8)
+      return h('div', { className: 'kbln-scroll' }, h('table', null, h('thead', null, h('tr', null, cols.map((c) => h('th', { key: c }, c)))),
+        h('tbody', null, r.rows.slice(0, 8).map((x, i) => h('tr', { key: i }, cols.map((c) => h('td', { key: c }, x[c] === null || x[c] === undefined ? '' : String(x[c]))))))))
+    }
+
+    /** The sheet of a kept app: its actions, its rules, its uses, who may use it. */
+    const LearnSheet = (props) => {
+      const a = props.app
+      const [tab, setTab] = React.useState('actions')
+      const [err, setErr] = React.useState(null)
+      const [tryOf, setTryOf] = React.useState(null) // { action, args, busy, result }
+      const [rep, setRep] = React.useState(null) // { action, busy, draft, result }
+      const [uses, setUses] = React.useState(null)
+      const [teams, setTeams] = React.useState([])
+      const [del, setDel] = React.useState(false)
+      const alive = React.useRef(true)
+      const repairing = React.useRef(false)
+      React.useEffect(() => { alive.current = true; return () => { alive.current = false; if (repairing.current) kbLnCall('stop', {}) } }, [])
+      React.useEffect(() => {
+        if (tab === 'uses') kbLnCall('uses?app=' + encodeURIComponent(a.id)).then((r) => { if (alive.current) { if (r.ok === true) setUses(r.uses); else setErr(kbLnErr(r.error)) } })
+        if (tab === 'access') fetch('/kybernos-vault/scopes', { credentials: 'same-origin' }).then((r) => r.json()).then((r) => { if (alive.current && Array.isArray(r.teams)) setTeams(r.teams) }).catch(() => {})
+      }, [tab])
+      const call = async (name, body) => { setErr(null); const r = await kbLnCall(name, body); if (alive.current && r.ok !== true && !(name === 'run' && r.error === 'changed')) setErr(kbLnErr(r.error)); return r } // a changed app is told on its action
+      const set = async (patch) => { const r = await call('set', Object.assign({ app: a.id }, patch)); if (r.ok === true) props.changed(r.app) }
+      const show = (x) => { props.onClose(); kbLnTeach(Object.assign({ url: a.url, right: a.right.kind, name: a.name, appId: a.id }, x !== undefined ? { actionId: x.id, goal: x.name } : {})) }
+      const attempt = async () => {
+        const t = tryOf
+        setTryOf(Object.assign({}, t, { busy: true, result: null }))
+        const args = {}
+        for (const k of Object.keys(t.args)) if (t.args[k] !== '') args[k] = t.args[k]
+        const r = await call('run', { app: a.id, action: t.action, args: args })
+        if (alive.current) setTryOf((c) => (c === null || c.action !== t.action ? c : Object.assign({}, c, { busy: false, result: r.ok === true ? r.result || r : null })))
+        props.reload()
+      }
+      const repair = async (x) => {
+        setTryOf(null); setRep({ action: x.id, busy: true })
+        const r = await call('repair', { app: a.id, action: x.id })
+        if (r.ok !== true) { if (alive.current) setRep({ action: x.id, failed: true }); return }
+        repairing.current = true
+        if (alive.current) setRep({ action: x.id, draft: r.draft, values: {}, result: null }); else kbLnCall('stop', {})
+      }
+      const tryRepair = async () => {
+        const values = Object.fromEntries(Object.entries(rep.values).filter((v) => v[1] !== ''))
+        setRep(Object.assign({}, rep, { trying: true, result: null }))
+        const t = await call('try', { values: values })
+        if (alive.current) setRep((c) => (c === null ? c : Object.assign({}, c, { trying: false, result: t.ok === true ? t.result : null })))
+      }
+      const keepRepair = async () => { const r = await call('keep', {}); if (r.ok === true) { repairing.current = false; props.changed(r.app); setRep(null) } }
+      const btn = (label, onClick, primary, more) => h('button', Object.assign({ type: 'button', className: 'kbcp-btn' + (primary ? ' primary' : ''), onClick: onClick }, more), label)
+      const sw = (on, label, onClick) => h('button', { type: 'button', className: 'kbcp-switch', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': label, onClick: onClick })
+      const row = (key, title, text, right, extra) => h('div', { className: 'kbln-row', key: key }, h('div', null, h('b', null, title), extra || null, text ? h('p', null, text) : null), right)
+      const field = (id, f, values, on) => h('label', { key: id }, h('span', { className: 'kb7-flabel' }, f.label), h('input', { className: 'kb7-finput', type: f.type === 'number' ? 'number' : 'text', step: 'any', value: values[id] || '', placeholder: f.like ? kbt('kb.cp.ln.like') + f.like.replace('YYYY', kbt('kb.cp.ln.like.y')).replace('DD', kbt('kb.cp.ln.like.d')) : undefined, onChange: (e) => on(e.target.value) }))
+      const actionRow = (x) => h('div', { key: x.id, className: 'kbln-act', 'data-kb': 'learned-action' },
+        row('r', x.name, x.description, [
+          x.state === 'screen' ? null : h('button', { key: 't', type: 'button', className: 'kbcp-btn', 'data-kb': 'learned-try', onClick: () => setTryOf(tryOf !== null && tryOf.action === x.id ? null : { action: x.id, args: {}, busy: false, result: null }) }, kbt('kb.cp.ln.try')),
+          h('button', { key: 's', type: 'button', className: 'kbcp-btn', onClick: () => show(x) }, kbt('kb.cp.ln.reshow')),
+          h(React.Fragment, { key: 'w' }, sw(x.on, x.name, () => set({ action: x.id, on: !x.on })))],
+        h('span', { className: 'kbln-kind' }, kbt(x.write ? 'kb.cp.ln.write' : 'kb.cp.ln.read'))),
+        x.state === 'screen' ? h('p', { className: 'kbcp-help2' }, kbt('kb.cp.ln.screen')) : null,
+        x.state === 'changed' && rep === null ? h('div', { className: 'kbcp-note warn', 'data-kb': 'learned-changed' }, kbt('kb.cp.ln.changed').replace('{date}', kbLnDate(x.stateAt)),
+          h('div', { className: 'kb7-actions' }, x.write ? null : btn(kbt('kb.cp.ln.relearn'), () => repair(x), true, { 'data-kb': 'learned-repair' }), btn(kbt('kb.cp.ln.showself'), () => show(x), x.write))) : null,
+        rep !== null && rep.action === x.id ? h('div', { className: 'kbcp-note', role: 'status', 'data-kb': 'learned-repairing' },
+          rep.busy ? kbt('kb.cp.ln.relearning') : rep.failed ? h(React.Fragment, null, kbt('kb.cp.ln.notfound'), h('div', { className: 'kb7-actions' }, btn(kbt('kb.cp.ln.showself'), () => show(x), true), btn(kbt('kb.cp.close'), () => setRep(null)))) : h(React.Fragment, null,
+            h('p', null, kbt('kb.cp.ln.found')),
+            rep.draft.compare ? h('ul', { className: 'kbln-cmp' }, [['same', rep.draft.compare.same], ['added', rep.draft.compare.added], ['lost', rep.draft.compare.lost]].filter((c) => c[1].length > 0).map((c) => h('li', { key: c[0], className: c[0] }, kbt('kb.cp.ln.cmp.' + c[0]), c[1].join(', ')))) : null,
+            rep.result === null ? h('form', { className: 'kbln-try', onSubmit: (e) => { e.preventDefault(); tryRepair() } },
+              rep.draft.fields.filter((f) => f.free).map((f) => field(f.id, f, rep.values, (v) => setRep((c) => Object.assign({}, c, { values: Object.assign({}, c.values, { [f.id]: v }) })))),
+              h('button', { type: 'submit', className: 'kbcp-btn primary', disabled: rep.trying === true, 'data-kb': 'learned-retry' }, kbt(rep.trying ? 'kb.cp.ln.trying' : 'kb.cp.ln.try'))) : h(LearnResult, { result: rep.result }),
+            h('div', { className: 'kb7-actions' }, rep.result !== null ? btn(kbt('kb.cp.ln.usenew'), keepRepair, true, { 'data-kb': 'learned-usenew' }) : null, btn(kbt('kb.cp.ln.showself'), () => show(x)), btn(kbt('kb.cp.form.cancel'), () => { repairing.current = false; kbLnCall('stop', {}); setRep(null) })))) : null,
+        x.hasPrevious === true && x.state === 'ok' ? h('button', { type: 'button', className: 'kbln-link', onClick: () => set({ action: x.id, restore: true }) }, kbt('kb.cp.ln.restore')) : null,
+        tryOf !== null && tryOf.action === x.id ? h('form', { className: 'kbln-try', onSubmit: (e) => { e.preventDefault(); attempt() } },
+          x.args.map((g) => field(g.name, g, tryOf.args, (v) => setTryOf((c) => Object.assign({}, c, { args: Object.assign({}, c.args, { [g.name]: v }) })))),
+          h('button', { type: 'submit', className: 'kbcp-btn primary', disabled: tryOf.busy, 'data-kb': 'learned-run' }, kbt(tryOf.busy ? 'kb.cp.ln.trying' : x.write ? 'kb.cp.ln.trydry' : 'kb.cp.ln.try')),
+          tryOf.result ? h(LearnResult, { result: tryOf.result }) : null) : null)
+      const writes = a.actions.filter((x) => x.write)
+      const numbers = a.actions.flatMap((x) => x.args.filter((g) => g.type === 'number').map((g) => ({ x: x, g: g })))
+      const access = Array.isArray(a.access) ? a.access : []
+      const grant = (g) => { const n = access.indexOf(g) >= 0 ? access.filter((y) => y !== g) : access.concat([g]); if (n.length > 0) set({ access: n }); else setErr(kbt('kb.cp.ln.acc.one')) }
+      const allTeams = teams.concat(access.filter((g) => g.indexOf('team:') === 0 && teams.every((t) => 'team:' + t.id !== g)).map((g) => ({ id: g.slice(5), name: g.slice(5) })))
+      const body = tab === 'actions' ? [a.actions.map(actionRow), h('div', { key: 'm', className: 'kb7-actions kbln-end' }, btn(kbt('kb.cp.ln.more'), () => show(), true, { 'data-kb': 'learned-more' }))]
+        : tab === 'rules' ? [
+          row('w', kbt('kb.cp.ln.rule.write'), kbt(writes.length > 0 ? 'kb.cp.ln.rule.writed' : 'kb.cp.ln.rule.writenone'), h('span', { className: 'kbln-kind' }, kbt('kb.cp.ln.rule.always'))),
+          numbers.map((n) => row(n.x.id + n.g.name, kbt('kb.cp.ln.rule.max').replace('{arg}', n.g.label), n.x.name, h('input', { className: 'kb7-finput kbln-num', type: 'number', placeholder: kbt('kb.cp.ln.rule.nolimit'), 'aria-label': kbt('kb.cp.ln.rule.max').replace('{arg}', n.g.label), defaultValue: n.g.max === undefined || n.g.max === null ? '' : n.g.max, onBlur: (e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (n.g.max === undefined ? null : n.g.max)) set({ action: n.x.id, limits: { [n.g.name]: v } }) } }))),
+          row('u', kbt('kb.cp.ln.rule.auto'), kbt('kb.cp.ln.rule.autod'), sw(a.unattended, kbt('kb.cp.ln.rule.auto'), () => set({ unattended: !a.unattended })))]
+          : tab === 'uses' ? (uses === null ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.loading')) : uses.length === 0 ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.ln.uses.none')) : uses.map((u, i) => row(i, u.name, u.by === 'try' ? kbt('kb.cp.ln.uses.try') : u.by, h('span', { className: 'kbln-when' }, u.result === 'ok' ? kbt('kb.cp.ln.uses.ok') : u.code ? kbLnErr(u.code) : kbt('kb.cp.ln.uses.ko'), h('small', null, kbLnDate(u.at))))))
+            : [
+              row('c', kbt('kb.cp.ln.acc.chats'), null, sw(access.indexOf('chats') >= 0, kbt('kb.cp.ln.acc.chats'), () => grant('chats'))),
+              allTeams.map((t) => row(t.id, kbt('kb.cp.ln.acc.team') + t.name, null, sw(access.indexOf('team:' + t.id) >= 0, t.name, () => grant('team:' + t.id)))),
+              row('s', kbt('kb.cp.ln.acc.conn'), kbt('kb.cp.ln.acc.connd')),
+              row('r', kbt('kb.cp.ln.acc.right'), kbt(a.right.kind === 'risk' ? 'kb.cp.ln.acc.risk' : 'kb.cp.ln.acc.own').replace('{date}', kbLnDate(a.right.at))),
+              h('div', { key: 'd', className: 'kb7-actions kbln-end' }, del ? h('span', { className: 'kbcp-help2', style: { flex: 1 } }, kbt('kb.cp.ln.delsure')) : null,
+                del ? btn(kbt('kb.cp.form.cancel'), () => setDel(false)) : null,
+                btn(kbt(del ? 'kb.cp.ln.delyes' : 'kb.cp.ln.del'), async () => { if (!del) { setDel(true); return } const r = await call('remove', { app: a.id }); if (r.ok === true) { props.onClose(); props.reload() } }, del, { 'data-kb': 'learned-remove' }))]
+      return h('div', { className: 'kb7-overlay', onClick: props.onClose },
+        h('div', { className: 'kb7-modal', style: { maxWidth: 680 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': a.name, 'data-kb': 'learned-sheet', onClick: (e) => e.stopPropagation(), onKeyDown: (e) => { if (e.key === 'Escape') props.onClose() } },
+          h('div', { className: 'kb7-mhead' }, kbLnTile(a.name, 44),
+            h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'kb7-mname' }, a.name), h('div', { className: 'kb7-mcat' }, a.host)),
+            h('button', { type: 'button', className: 'kbcp-btn', autoFocus: true, onClick: props.onClose, 'aria-label': kbt('kb.cp.close') }, Icon('x', 14))),
+          h('div', { className: 'kbln-tabs', role: 'tablist' }, ['actions', 'rules', 'uses', 'access'].map((t) => h('button', { key: t, type: 'button', role: 'tab', 'aria-selected': tab === t ? 'true' : 'false', 'data-kb': 'learned-tab-' + t, onClick: () => { setTab(t); setErr(null) } }, kbt('kb.cp.ln.tab.' + t)))),
+          h('div', { className: 'kb7-form' }, err !== null ? h('div', { className: 'kbcp-note bad', role: 'alert' }, err) : null, body)))
+    }
+
     const ApiModal = (props) => {
       const [step, setStep] = React.useState(1)
-      const [url, setUrl] = React.useState('')
+      const [url, setUrl] = React.useState(props.url || '')
       const [authType, setAuthType] = React.useState('bearer')
       const [authName, setAuthName] = React.useState('')
       const [key, setKey] = React.useState('')
@@ -2807,6 +3147,11 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       }
       const [importOpen, setImportOpen] = React.useState(false)
       const [apiOpen, setApiOpen] = React.useState(false)
+      const [learned, setLearned] = React.useState(null) // the apps shown to Kaby; null while unknown, and where there is no vault: then nothing of it is offered
+      const [learnUrl, setLearnUrl] = React.useState(null) // the window « Teach Kaby an app », with the address it starts from
+      const [learnedOpen, setLearnedOpen] = React.useState(null)
+      const loadLearned = React.useCallback(async () => { const r = await kbLnCall('apps'); if (r.ok === true && Array.isArray(r.apps)) setLearned(r.apps) }, [])
+      React.useEffect(() => { loadLearned(); window.addEventListener('kb-learned-changed', loadLearned); return () => window.removeEventListener('kb-learned-changed', loadLearned) }, [loadLearned])
       const [aiOpen, setAiOpen] = React.useState(false)
       const [apis, setApis] = React.useState([])
       const [sources, setSources] = React.useState([])
@@ -3085,6 +3430,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       // Cards or list, the same switch as the other pages (the choice is kept per page by the toolbar state).
       const viewMode = tbState !== null && tbState.viewMode === 'list' ? 'list' : 'cards'
       const qn = q.trim().toLowerCase()
+      const learnedShown = learned === null ? [] : learned.filter((a) => qn.length === 0 || (a.name + ' ' + a.host).toLowerCase().includes(qn))
       const matchQuery = (a) => kbCpMatch(a, qn)
       let list = apps.filter((a) => {
         if (chip === 'connected') return accOf(a.s).length > 0
@@ -3142,6 +3488,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const pages = Math.max(1, Math.ceil(mainList.length / PAGE))
       const cur = Math.min(page, pages)
       const shown = mainList.slice((cur - 1) * PAGE, cur * PAGE)
+      const learnedN = learned === null ? 0 : learned.length
       const totalConn = Object.values(conns).reduce((n, v) => n + ((v && v.accounts) ? v.accounts.length : 0), 0)
       const yoursHas = kbCpYoursHas(conns, kc)
 
@@ -3297,10 +3644,14 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         ? h('span', { className: 'kbcp-sess' + (kcReady === true ? ' ok' : ''), title: kbt('kb.cp.sess.tip'), 'data-kb': 'session' }, kbt(kcReady === true ? 'kb.cp.sess.kc' : 'kb.cp.sess.anon'))
         : (hostCfg === null || (hostCfg !== true && signedNoApps) ? null : h('span', { className: 'kbcp-sess' + (hostCfg === true ? ' ok' : ''), title: kbt('kb.cp.sess.tip'), 'data-kb': 'session' }, kbt(hostCfg === true ? 'kb.cp.sess.key' : 'kb.cp.sess.anon')))
       // The add menu is the page's primary action: a value, so the header can put it where the template wants it.
-      // It adds an MCP server (or an API of your own): not offered in the Assistant display.
-      const addWrap = assistant ? null : h('div', { className: 'kbcp-addwrap' },
+      // It adds an MCP server (or an API of your own): not offered in the Assistant display, which keeps only « Teach Kaby an app ».
+      const addWrap = assistant && learned === null ? null : h('div', { className: 'kbcp-addwrap' },
               h('button', { type: 'button', className: 'kb8-primary', 'data-kb': 'connector-create', 'aria-haspopup': 'menu', 'aria-expanded': menuOpen ? 'true' : 'false', style: { flex: 'none', height: 38, padding: '0 14px', fontSize: 13, borderRadius: 10 }, disabled: hostOld, onClick: openMenu }, Icon('plus', 16), kbt('kb.cp.add'), Icon('chev', 14)),
               menuOpen ? h('div', { className: 'kbcp-menu', role: 'menu', style: menuAt !== null ? menuAt : undefined },
+                learned === null ? null : h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-learn', onClick: () => { setMenuOpen(false); setLearnUrl('') } }, Icon('eye', 16),
+                  h('span', { className: 'kbcp-mtxt' }, h('span', { style: { display: 'flex', width: '100%', alignItems: 'center', gap: 8 } }, kbt('kb.cp.add.learn'), h('span', { className: 'kbcp-new' }, kbt('kb.cp.add.new'))), h('small', null, kbt('kb.cp.add.learnhint')))),
+                assistant ? null : h(React.Fragment, null,
+                learned === null ? null : h('hr', null),
                 h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-form', onClick: () => { setMenuOpen(false); setCxForm({ initial: null }) } }, Icon('form', 16), h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.form'), h('small', null, kbt('kb.cp.add.formhint')))),
                 h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-json', onClick: () => { setMenuOpen(false); setImportOpen(true) } }, Icon('braces', 16), h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.json'), h('small', null, kbt('kb.cp.add.jsonhint')))),
                 h('hr', null),
@@ -3315,9 +3666,9 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
                 h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-webhook', onClick: () => { setMenuOpen(false); setSourceForm({ kind: 'webhook', initial: null }) } }, Icon('webhook', 16),
                   h('span', { className: 'kbcp-mtxt' }, kbt('kb.cp.add.webhook'), h('small', null, kbt('kb.cp.add.webhookhint')))),
                 h('button', { type: 'button', role: 'menuitem', 'data-kb': 'add-ai', onClick: () => { setMenuOpen(false); setAiOpen(true) } }, Icon('sparkles', 16),
-                  h('span', { className: 'kbcp-mtxt' }, h('span', { style: { display: 'flex', width: '100%', alignItems: 'center', gap: 8 } }, kbt('kb.cp.add.ai'), h('span', { className: 'kbcp-new' }, kbt('kb.cp.add.new'))), h('small', null, kbt('kb.cp.add.aihint'))))) : null)
+                  h('span', { className: 'kbcp-mtxt' }, h('span', { style: { display: 'flex', width: '100%', alignItems: 'center', gap: 8 } }, kbt('kb.cp.add.ai'), h('span', { className: 'kbcp-new' }, kbt('kb.cp.add.new'))), h('small', null, kbt('kb.cp.add.aihint')))))) : null)
       // No items on the tab: no bar (the template), and the action alone keeps its place.
-      const barShown = vtab === 'mcp' ? cx.length + apis.length + sources.length > 0 : (vtab === 'discover' ? apps.length > 0 : (kcMode ? kc.connections.length > 0 : yoursPool.length > 0))
+      const barShown = vtab === 'mcp' ? cx.length + apis.length + sources.length > 0 : (vtab === 'discover' ? apps.length > 0 : learnedN > 0 || (kcMode ? kc.connections.length > 0 : yoursPool.length > 0))
       // The animated help of the page (the Suite publishes window.__KB_HELP__.Intro): it opens the first time the page is visited, and the card
       // of the « ? How it works » button can bring it back. The words are the page's own.
       const introNode = (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Intro
@@ -3359,8 +3710,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
             searchPlaceholder: kbt('kb.cp.search'),
             sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }],
             facets: { type: { options: vtab === 'mcp' ? mcpFacet : (vtab === 'discover' ? facetOptions : (kcMode ? [] : yoursFacet)) } },
-            total: vtab === 'mcp' ? cx.length + apis.length + sources.length : (vtab === 'discover' ? apps.length : (kcMode ? kc.connections.length : yoursPool.length)),
-            shown: vtab === 'mcp' ? cxShown.length + apisShown.length + sourcesShown.length : (vtab === 'discover' ? list.length : (kcMode ? kc.connections.length : yoursList.length)),
+            total: vtab === 'mcp' ? cx.length + apis.length + sources.length : (vtab === 'discover' ? apps.length : learnedN + (kcMode ? kc.connections.length : yoursPool.length)),
+            shown: vtab === 'mcp' ? cxShown.length + apisShown.length + sourcesShown.length : (vtab === 'discover' ? list.length : learnedShown.length + (kcMode ? kc.connections.length : yoursList.length)),
             hideView: vtab === 'yours' && kcMode === true,
             views: ['cards', 'list'],
             showFav: false,
@@ -3375,7 +3726,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
             h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'discover' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'discover' ? ' on' : ''), 'data-kb': 'subtab-discover', onClick: () => setVtab('discover') },
               kbt('kb.cp.tab.discover'), apps.length > 0 ? h('span', { className: 'kb7-cxcount' }, String(apps.length)) : null),
             h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'yours' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'yours' ? ' on' : ''), 'data-kb': 'subtab-yours', onClick: () => setVtab('yours') },
-              kbt('kb.cp.tab.yours'), (kcMode ? kc.count : totalConn) > 0 ? h('span', { className: 'kb7-cxcount' }, String(kcMode ? kc.count : totalConn)) : null),
+              kbt('kb.cp.tab.yours'), (kcMode ? kc.count : totalConn) + learnedN > 0 ? h('span', { className: 'kb7-cxcount' }, String((kcMode ? kc.count : totalConn) + learnedN)) : null),
             assistant ? null : h('button', { type: 'button', role: 'tab', 'aria-selected': vtab === 'mcp' ? 'true' : 'false', className: 'kb7-subtab' + (vtab === 'mcp' ? ' on' : ''), 'data-kb': 'subtab-mcp', onClick: () => setVtab('mcp') },
               kbt('kb.cp.tab.mcp'), cx.length + apis.length + sources.length > 0 ? h('span', { className: 'kb7-cxcount' }, String(cx.length + apis.length + sources.length)) : null)),
           // Refresh and « load the full catalog » belong to Discover: on the tabs' row, so the bar stays the same on every tab.
@@ -3405,7 +3756,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
                   h('button', { type: 'button', className: 'kbcp-btn primary kbcp-needgo', 'data-kb': 'need-connect', onClick: () => openApp(a) }, kbt('kb.cp.needConnect').replace('{app}', a.n)),
                   h('button', { type: 'button', className: 'kbcp-btn kbcp-needlater', 'data-kb': 'need-later', onClick: () => kbCpNeedDismiss(a.s, 'later') }, kbt('kb.cp.needLater')),
                   h('button', { type: 'button', className: 'kbcp-btn kbcp-needlater', 'data-kb': 'need-never', onClick: () => kbCpNeedDismiss(a.s, 'never') }, kbt('kb.cp.needNever'))))))) : null,
-          kcMode ? h(KybernosPanel, { kc: kc, reload: reloadKc, patch: patchKc, flash: flash, note: cxNote, query: qn }) : yoursList.length === 0
+          learnedShown.length > 0 ? h('div', { className: 'kb7-grid', 'data-kb': 'learned-grid' }, learnedShown.map((a) => h(LearnCard, { key: a.id, app: a, open: () => setLearnedOpen(a.id) }))) : null,
+          kcMode ? h(KybernosPanel, { kc: kc, reload: reloadKc, patch: patchKc, flash: flash, note: cxNote, query: qn }) : yoursList.length === 0 && learnedShown.length > 0 ? null : yoursList.length === 0
             ? (ready === true && yoursReady === true ? h('div', { className: 'kb7-emptybox' },
                 // Mini illustration (plain inline SVG, no image) when NOTHING is
                 // connected yet: a plug, plus the existing sentence and the
@@ -3439,7 +3791,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
             fieldList.map((x) => appItem(x.a, true, h('span', { className: 'kbcp-needtag', style: { '--kb7-fld': fieldInfo !== null ? fieldInfo.accent : undefined } }, h('i', { className: 'kb7-fdot', 'aria-hidden': 'true', title: fieldInfo !== null ? fieldInfo.name : undefined }), x.goal))),
             popList.map((a) => appItem(a, true)),
             shown.map((a) => appItem(a))),
-          ready === true && list.length === 0 && busy === false ? h('div', { className: 'kb7-emptybox' }, h('div', { className: 'kb7-empty' }, kbt('kb.cp.empty'))) : null,
+          ready === true && list.length === 0 && busy === false ? h('div', { className: 'kb7-emptybox' }, h('div', { className: 'kb7-empty' }, kbt('kb.cp.empty')),
+            learned !== null && qn.length > 0 ? h('button', { type: 'button', className: 'kbcp-btn primary', 'data-kb': 'learn-search', onClick: () => setLearnUrl(kbLnUrl(qn) !== null ? qn : '') }, Icon('eye', 14), kbt('kb.cp.ln.search')) : null) : null,
           pages > 1 ? h('div', { className: 'kb7-chips', style: { justifyContent: 'center' } },
             h('button', { type: 'button', className: 'kbcp-btn', disabled: cur <= 1, onClick: () => setPage(cur - 1) }, '‹'),
             h('span', { className: 'kb7-cat' }, cur + ' / ' + pages),
@@ -3467,7 +3820,9 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
           onDone: (n, noms) => savedServers(noms, kbt('kb.cp.imp.done').replace('{n}', String(n))),
           onClose: () => setImportOpen(false),
         }) : null,
-        apiOpen === true ? h(ApiModal, { onClose: () => setApiOpen(false), onDone: (n) => { setApiOpen(false); setVtab('mcp'); loadApis(); flash(kbtN('kb.cp.api.added', n)) } }) : null,
+        learnUrl !== null ? h(LearnModal, { url: learnUrl, apps: apps, openApp: openApp, openApi: (u) => setApiOpen(u), onClose: () => setLearnUrl(null) }) : null,
+        learnedOpen !== null && learned !== null && learned.some((a) => a.id === learnedOpen) ? h(LearnSheet, { key: learnedOpen, app: learned.find((a) => a.id === learnedOpen), changed: (a) => setLearned((l) => l.map((x) => (x.id === a.id ? a : x))), reload: loadLearned, onClose: () => setLearnedOpen(null) }) : null,
+        apiOpen !== false ? h(ApiModal, { url: typeof apiOpen === 'string' ? apiOpen : '', onClose: () => setApiOpen(false), onDone: (n) => { setApiOpen(false); setVtab('mcp'); loadApis(); flash(kbtN('kb.cp.api.added', n)) } }) : null,
         aiOpen === true ? h(AiModal, { onClose: () => setAiOpen(false) }) : null,
         sourceForm !== null ? h(SourceModal, {
           kind: sourceForm.kind,

@@ -47,6 +47,14 @@ const PRIVATE_NAME = /(pass(word|wd)?|mot_?de_?passe|secret|token|csrf|xsrf|nonc
 const TICKET_NAME = /(csrf|xsrf|nonce|authenticity|request_?verification|__viewstate|__eventvalidation|token)/i
 const words = (name) => String(name).replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^A-Za-z0-9]+/g, '_')
 const looksSecret = (v) => /^eyJ[\w-]+\.[\w-]+\./.test(v) || (v.length >= 24 && /^[A-Za-z0-9+/=_.-]+$/.test(v) && /\d/.test(v) && /[A-Za-z]/.test(v) && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(v))
+/** The form of a shown value, never the value: a month is « YYYY-MM », an order is « AA-0000 ». Words alone have none: what they say is the site's. */
+export function formOf (value) {
+  const v = typeof value === 'string' ? value : ''
+  if (v.length > 30 || !/\d/.test(v) || /^\d+([.,]\d+)?$/.test(v)) return ''
+  if (/^(19|20)\d\d-\d\d(-\d\d)?$/.test(v)) return v.length === 7 ? 'YYYY-MM' : 'YYYY-MM-DD'
+  if (/^\d\d\/\d\d\/(19|20)\d\d$/.test(v)) return '00/00/0000'
+  return v.replace(/\d/g, '0').replace(/\p{Lu}/gu, 'A').replace(/\p{Ll}/gu, 'a')
+}
 export function isPrivate (name, value, known = () => false) {
   if (PRIVATE_NAME.test(words(name))) return true
   const v = typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
@@ -122,7 +130,7 @@ export function templateOf ({ method, url, body, contentType, headers = {} }, st
     if (text === '') return
     const step = from(text, '')
     const click = clicked.some((c) => norm(c.label) === norm(text))
-    if (step !== null || click || isId(text)) add('path', i, segments[i - 1] ? segments[i - 1].replace(/s$/, '') : 'numéro', text)
+    if (step !== null || click || isId(text)) add('path', i, segments[i - 1] ? segments[i - 1].replace(/s$/, '') : 'n°', text)
   })
   for (const [k, v] of u.searchParams) add('query', k, k, v)
   if (b.kind === 'form') b.value.forEach(([k, v], i) => add('form', i, k, v))
@@ -270,7 +278,7 @@ export const slug = (s, n = 24) => String(s ?? '').normalize('NFKD').replace(/[\
 export function viewOf (t, out) {
   return {
     write: t.write, method: t.method, host: new URL(t.origin).host,
-    fields: t.fields.filter((f) => !f.quiet).map((f) => ({ id: f.id, label: f.label, type: f.type, free: f.free, private: f.private, value: f.private ? '' : clip(f.shown ?? f.value, 80), raw: f.private ? '' : clip(f.value, 200), ...(f.max !== undefined ? { max: f.max } : {}) })),
+    fields: t.fields.filter((f) => !f.quiet).map((f) => ({ id: f.id, label: f.label, type: f.type, ...(f.like ? { like: f.like } : {}), free: f.free, private: f.private, value: f.private ? '' : clip(f.shown ?? f.value, 80), raw: f.private ? '' : clip(f.value, 200), ...(f.max !== undefined ? { max: f.max } : {}) })),
     fixed: t.fields.filter((f) => f.quiet && !f.private).length,
     masked: [...new Set([...(t.live.length > 0 ? ['session'] : []), ...t.fields.filter((f) => f.private).map((f) => f.label), ...out.columns.filter((c) => c.private).map((c) => c.label)])].slice(0, 20),
     out: { kind: out.kind, ...(out.file ? { file: out.file } : {}), columns: out.columns.map((c) => ({ key: c.key, label: c.label, on: c.on, private: c.private, sample: c.private ? '' : c.sample })) }

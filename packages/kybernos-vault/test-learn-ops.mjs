@@ -1,4 +1,4 @@
-// A gesture shown once and done again (hands-ops-learn.mjs), on a real Chrome and a small site of our own (lib-learn-fixture.mjs).
+// A gesture shown once and done again (hands-ops-learn.mjs), on a real Chrome and a small site of our own (scripts/lib-learn-site.mjs).
 //   node packages/kybernos-vault/test-learn-ops.mjs
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,7 +7,7 @@ import { createHandsServer, LONG_OPS, PROFILES } from './hands-server.mjs'
 import { LEARN_OPS, storeFile } from './hands-ops-learn.mjs'
 import { fileKeyStore } from './key-store.mjs'
 import { findChrome } from './browser-chrome.mjs'
-import { startLumen } from './lib-learn-fixture.mjs'
+import { startLumen } from '../../scripts/lib-learn-site.mjs'
 
 let failed = 0
 const ok = (name, cond, detail) => { console.log((cond ? '  ✓ ' : '  ✗ ') + name + (cond || detail === undefined ? '' : '  — ' + JSON.stringify(detail)?.slice(0, 900))); if (!cond) failed += 1 }

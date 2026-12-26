@@ -105,6 +105,10 @@ switch off, delete.
   remembered between visits. The settings search presses a folded toggle when the label it is looking for is not on screen.
 - Tests: `node test-openapi.mjs`, `node test-connectors-ui.mjs`, `node test-provider-cards.mjs` (renders the real page and clicks it); live: `node scripts/check-connectors-fold-live.mjs` on a sandbox.
 
+## “Teach Kaby an app” (2026-12-26)
+
+For an app without an API: first row of the Add menu (also in the Assistant display), and the way out of an empty search. The window looks at the site (catalogue, API, terms), then starts a lesson beside a chat with the event `kb-learn-app` `{ url, right, name?, appId?, actionId?, goal? }`. The kept apps are cards of « Yours », with a sheet: actions, rules, uses, access, repair. All of it is the vault's (`/kybernos-vault/learn/…`, see its README): without the vault, nothing of it is shown.
+
 ## What a server's row says
 
 DSH watches `cordis.patch.yml` and reloads it by itself about 2 to 3 seconds after a write (measured on DSH

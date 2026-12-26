@@ -63,5 +63,5 @@ export const SIGNIN_SHOWN = `(() => Array.from(document.querySelectorAll('input[
 /** The links of a home page that lead to its terms, and to an API it offers. */
 export const LINKS = `(() => { const l = Array.from(document.querySelectorAll('a[href]')).map((a) => ({ t: (a.innerText || a.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80), u: a.href })).filter((a) => /^https?:/.test(a.u));
   const terms = l.filter((a) => /conditions|\\bCGU\\b|\\bCGV\\b|terms|mentions l/i.test(a.t) || /\\/(cgu|cgv|terms|tos|conditions)/i.test(a.u)).sort((a, b) => (/utilisation|CGU|terms|use/i.test(b.t) ? 1 : 0) - (/utilisation|CGU|terms|use/i.test(a.t) ? 1 : 0));
-  const api = l.find((a) => /^(api|developers?|d[ée]veloppeurs?|api (docs|documentation|reference)|documentation api)$/i.test(a.t) || /\\/\\/(developers?|api-docs)\\./i.test(a.u));
+  const api = l.find((a) => /^(api|developers?|d.veloppeurs?|api (docs|documentation|reference)|documentation api)$/i.test(a.t) || /\\/\\/(developers?|api-docs)\\./i.test(a.u));
   return { title: document.title.slice(0, 80), site: (document.querySelector('meta[property="og:site_name"]') || {}).content || '', terms: terms.slice(0, 2).map((a) => a.u), api: api ? api.u : null } })()`

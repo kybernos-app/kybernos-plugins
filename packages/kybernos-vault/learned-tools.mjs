@@ -25,10 +25,11 @@ export function descriptionOf (app, x) {
 export function cardOf (app, x, args, caller, teamName) {
   const by = askedBy(caller, teamName)
   const rows = x.args.map((a) => '  ' + a.label + ' : ' + clip(args[a.name], 200))
-  const make = (lang, title, last) => [title, ...(by === null ? [] : [by[lang]]), ...rows, last].join('\n')
+  const last = { en: '  Lasts: this time only. It is sent for real.', fr: '  Durée : cette fois seulement. L’envoi est réel.' }
+  const make = (lang, title) => [title, ...(by === null ? [] : [by[lang]]), ...rows, last[lang]].join('\n')
   return {
-    en: make('en', x.name + ' on ' + app.name + ' (' + app.host + ')?', '  Lasts: this time only. It is sent for real.'),
-    fr: make('fr', x.name + ' sur ' + app.name + ' (' + app.host + ') ?', '  Durée : cette fois seulement. L’envoi est réel.')
+    en: make('en', x.name + ' on ' + app.name + ' (' + app.host + ')?'),
+    fr: make('fr', x.name + ' sur ' + app.name + ' (' + app.host + ') ?')
   }
 }
 
@@ -110,7 +111,7 @@ export function createLearnedTools ({ dir, hands, register, callerOf = () => nul
     try { s = readApps(dir) } catch (e) { log('the list of learned apps cannot be read: their tools are not there'); return out }
     for (const app of Object.values(s.apps)) for (const x of Object.values(app.actions ?? {})) {
       if (x.on !== true) continue
-      const parameters = Object.fromEntries((x.args ?? []).map((a) => [a.name, { type: a.type, description: a.label + (a.max !== undefined ? ' (at most ' + a.max + ')' : ''), required: true }]))
+      const parameters = Object.fromEntries((x.args ?? []).map((a) => [a.name, { type: a.type, description: a.label + (a.like ? ' (written like ' + a.like + ')' : '') + (a.max !== undefined ? ' (at most ' + a.max + ')' : ''), required: true }]))
       const def = { name: toolName(app, x), description: descriptionOf(app, x), parameters, render, execute: (args, exec) => use(app.id, x.id, args, exec) }
       if (!out.has(def.name)) out.set(def.name, { key: JSON.stringify([app.id, x.id, def.description, parameters]), def })
     }

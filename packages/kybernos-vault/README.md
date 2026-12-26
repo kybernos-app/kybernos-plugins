@@ -37,6 +37,18 @@ Rules that the tests pin: no method returns a secret by default; the activity lo
 **optional** (sealed in the card only when the owner types it, refused on every other kind and under any other name, never in a summary, a tool result or the log;
 a card's `payMode` `ask` | `auto`, `autoLimit` and `currency` are stored sealed and applied by the payment step, which pays without the owner's yes only when the card says so); a wrong key leaves every byte of the vault as it was.
 
+## Learned apps: an app without an API
+
+The person shows something once in the vault's browser, and the assistant can do it again (Apps, « Teach Kaby an app »).
+
+- **Files.** `learn-shape.mjs` (pure: which exchange is the gesture, what is private, what changes), `learn-page.mjs` (what runs in the page), `hands-ops-learn.mjs` (the lesson, the store, one use), `learned-tools.mjs` (one tool per kept action, and `app_lesson` while a lesson is on). The screens are `25e-app-lesson.js` (kybernos-plugin) and the Apps page (kybernos-composio).
+- **What is kept.** `<vault dir>/learned-apps.json` (0600): names in clear, each action sealed with the vault's key. No cookie, no session header, no form ticket: they are read again from a page of the site at each use. The form of a value is told (« YYYY-MM »), never the value shown.
+- **Changes of data.** During a lesson the request is stopped in the browser before it leaves. Afterwards the person is asked every time, and a use is claimed once: a lost answer is never sent again. A scheduled run never writes.
+- **When the site changes.** The action stops and says so. A reading can be looked for again in the page (`learnedRepair`), compared and tried before it replaces the old one, which is kept.
+- **Terms that forbid it.** The sentence is shown and the person accepts the risk; nothing is blocked (owner, 2026-12-26).
+- **Limits.** What a site sends through a WebSocket cannot be held (the review says so). A file upload is kept as steps on the screen. Not from the phone, not on a cloud computer. A chat that is already open may not have a new action.
+- **The whole path** in a real Chrome, on a site of our own: `scripts/check-learned-apps.mjs`.
+
 ## Where it stores
 
 `$DSH_HOME/kybernos/vault/`: `vault.json` (sealed), `key` (the floor key store, mode 0600), `activity.jsonl`, `uses.jsonl`. Nothing leaves the computer: there is **no copy on any

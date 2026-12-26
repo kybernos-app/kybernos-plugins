@@ -13,7 +13,7 @@ export async function startLumen () {
   const site = { orders: [], hits: [], version: 1, signedIn: true, down: false }
   const server = http.createServer(async (req, res) => {
     let body = ''
-    for await (const c of req) body += c
+    for await (const c of req) { body += c; if (body.length > 65536) { res.writeHead(413, { connection: 'close' }); return res.end() } }
     const u = new URL(req.url, 'http://x')
     site.hits.push(req.method + ' ' + u.pathname)
     const html = (t, b, h = {}) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY', ...h }); res.end(page(t, b)) }
