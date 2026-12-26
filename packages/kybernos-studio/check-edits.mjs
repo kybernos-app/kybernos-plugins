@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MAX_TIME, META_MAX_BYTES, META_MAX_NOTES, TICKS, validateProject } from './core/model.mjs'
@@ -419,6 +419,18 @@ try {
   const after = update('undo', last.rev, 'undo-after-restart')
   assert.equal(after.rev, last.rev + 1)
   assert.equal(after.canRedo, true)
+
+  // A media goes to another project without a second file, and is counted once.
+  const other = host.create(make('create-other'), stamp)
+  const shared = host.shareMedia(other.id, stamp, id, video.id)
+  assert.deepEqual([shared.duplicate, shared.item.id, shared.item.name], [false, video.id, video.name])
+  const files = [host.openMedia(id, video.id, stamp), host.openMedia(other.id, video.id, stamp)].map(m => statSync(m.path))
+  assert.equal(files[0].ino, files[1].ino)
+  assert.equal(files[0].nlink, 2)
+  assert.equal(host.shareMedia(other.id, stamp, id, video.id).duplicate, true)
+  assert.equal(host.listMedia(other.id, stamp).length, 1)
+  assert.throws(() => host.shareMedia(other.id, stamp, id, 'me_' + '0'.repeat(32)), { code: 'media_not_found' })
+  assert.throws(() => host.shareMedia(other.id, badStamp, id, video.id), { code: 'workspace_changed' })
 
   // Nothing to undo on a fresh project is a clean conflict error, not corruption.
   const fresh = host.create(make('create-empty'), stamp)

@@ -837,10 +837,12 @@
     const kbTileOf = (e, taken) => {
       if (e === null || typeof e !== 'object' || typeof e.id !== 'string' || !/^[a-z][a-z0-9-]{1,23}$/.test(e.id) || taken.includes(e.id) || taken.length >= KB_TILE_MAX) return null
       const word = (v) => typeof v === 'string' && v.trim() !== '' && v.length <= 40
-      if (e.label === null || typeof e.label !== 'object' || !word(e.label.en) || typeof e.open !== 'function' || !Object.hasOwn(kbLauncherArt, e.art)) return null
+      if (e.label === null || typeof e.label !== 'object' || !word(e.label.en) || typeof e.open !== 'function') return null
+      const over = Number.isInteger(e.over) ? e.over : null // the card of the page it opens from, once it has something to open
+      if (over === null && !Object.hasOwn(kbLauncherArt, e.art)) return null
       return Object.freeze({
         id: e.id, label: Object.freeze({ en: e.label.en, fr: word(e.label.fr) ? e.label.fr : e.label.en }), art: e.art, open: e.open,
-        group: [2, 3, 4, 5, 6].includes(e.group) ? e.group : 3, order: Number.isFinite(e.order) ? e.order : 100, ready: typeof e.ready === 'function' ? e.ready : null,
+        group: [2, 3, 4, 5, 6].includes(e.group) ? e.group : 3, order: Number.isFinite(e.order) ? e.order : 100, ready: typeof e.ready === 'function' ? e.ready : null, over,
       })
     }
     const kbLauncherTiles = (() => {
@@ -940,6 +942,8 @@
       const open = async ([i,name]) => {
         const tile = tiles.find((t) => t.id === i)
         if (tile) { try { await tile.open() } catch (e) { /* the page of the tile says it */ } return }
+        const over = tiles.find((t) => t.over === i)
+        if (over) { try { if (over.ready !== null && await over.ready() === true) { await over.open(); return } } catch (e) { /* the card opens what it always did */ } }
         if (routes[i]) { set(i === 12 ? {view:'gallery',nav:'kybers',detailPath:null,detailRoot:null} : {view:routes[i]}); return }
         if (i === 16 && window.__KB_OPEN__?.chat?.(studio)) return
         let app = pin(name)
@@ -962,7 +966,7 @@
       // The plugins' tiles come right after the CRM.
       const at = kbLauncherCards.findIndex(([i]) => i === 4) + 1
       const core = kbLauncherCards.map(([i, name, ...rest]) => [i, Array.isArray(name) ? kbe(name[0], name[1]) : name, ...rest])
-      const all = core.slice(0, at).concat(tiles.map((t) => [t.id, kbe(t.label.en, t.label.fr), t.group, kbLauncherArt[t.art]]), core.slice(at))
+      const all = core.slice(0, at).concat(tiles.filter((t) => t.over === null).map((t) => [t.id, kbe(t.label.en, t.label.fr), t.group, kbLauncherArt[t.art]]), core.slice(at))
       const cards = all.filter(([i,,group]) => tag === 0 || (tag === 1 ? fav.includes(i) : group === tag))
       const item = core.find(([i]) => i === detail)
       const chat = typeof window.__KB_OPEN__?.chat === 'function' ? (text) => window.__KB_OPEN__.chat(text) : null

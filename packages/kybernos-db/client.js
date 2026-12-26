@@ -1769,6 +1769,7 @@ window.__ModuleLoader__.load({
       const LOG_TAB = '@journal'
       // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the activity log); `shop`: it needs the Products
       // module; `names`: what a table is called there; `adds`: the shipped module Kaby turns on when no app has it. Inventory shows the goods of the products as « Stock ».
+      // `over`: the card of the page this module opens from once a base has it, instead of a tile of its own (9: Creative Studio, else the video editor alone).
       // `screens`: the app of screens/ that shows it, in a frame, when its module is in the base (or when the database has every table of `whole`).
       const MODULES = Object.freeze([
         { id: 'products', label: { en: 'Products', fr: 'Produits' }, tables: ['product', 'product_variant'], shop: true, order: 10 },
@@ -1777,6 +1778,7 @@ window.__ModuleLoader__.load({
         { id: 'properties', label: { en: 'Real estate agency', fr: 'Agence immobilière' }, tables: ['property', 'lettings', 'sales'], needs: ['property'], order: 13 },
         { id: 'issues', label: { en: 'ALM', fr: 'ALM' }, tables: ['test_run', 'bug', 'test_case', 'test_scenario', 'test_plan', 'test_result', 'milestone', 'alm_version', 'fix_campaign', 'worktree', 'delivery', 'improvement', 'case_proposal', 'handoff', 'issue', 'ticket'], needs: ['test_run', 'bug', 'issue', 'ticket'], adds: 'alm-fixes', screens: 'alm', whole: ['test_run', 'bug'], order: 14 },
         { id: 'knowledge', label: { en: 'Knowledge', fr: 'Connaissances' }, tables: ['knowledge_article'], adds: 'knowledge', screens: 'knowledge', whole: ['knowledge_article'], order: 15 },
+        { id: 'creative', label: { en: 'Creative Studio', fr: 'Creative Studio' }, tables: ['creation', 'creative_asset', 'creation_export', 'campaign'], needs: ['creation'], adds: 'creative', screens: 'creative', whole: ['creation', 'creative_asset'], over: 9, order: 16 },
         { id: 'journal', label: { en: 'Activity Log', fr: 'Journal d’activité' }, tables: [LOG_TAB], any: true, order: 20 },
         { id: 'access', label: { en: 'Access', fr: 'Accès' }, tables: [LOG_TAB], any: true, order: 21 },
       ])
@@ -5157,7 +5159,7 @@ window.__ModuleLoader__.load({
           return { ok: r.ok === true, db, away: db === null && r.ok && Array.isArray(r.archived) && r.archived.some((d) => holds(m, d)) }
         }
         return {
-          id: m.id, label: m.label, art: m.id, group: 3, order: m.order,
+          id: m.id, label: m.label, art: m.id, group: 3, order: m.order, over: m.over,
           ready: async () => { const f = await find(); return f.away ? 'archived' : !f.ok || f.db !== null },
           open: async () => {
             const f = await find()

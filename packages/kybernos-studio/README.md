@@ -47,6 +47,10 @@ A portable **Studio 0.3 JSON** project file can be exported and imported, up to 
 - Import does not transcode; browser preview depends on codec support. Studio keeps its own copy per project, so moving the original does not break the project.
 - The editor has no model or publication endpoint. Only the chat director coordinates generation through the account’s existing native video tool.
 
+## The editor inside another app
+
+`window.__KB_STUDIO__` (version 1) lets a page of the same origin show this editor and use this store: `projects`, `create`, `items`, `state`, `send`, `attach` (a media of another project of the workspace, one file on disk for both), `url`, `download`, `message` and `mount(element, { id, scope, embed })`. `ui/embed.js` lists what `embed` answers. Creative Studio in `kybernos-db` uses it; the page keeps its own title, assets, comments and Kaby, so the embedded editor leaves these out.
+
 ## Integration boundary
 
 The client registers the `studio` row and the keyed `main.kybernos-business` page, and removes both on unload. It needs the Kybernos core menu. The host accepts project list, create and rename routes under `/kybernos-studio/projects`, media upload, list and stream routes under `/kybernos-studio/media`, and editor state, edits, preview, undo/redo, media probe and local export job routes under `/kybernos-studio/editor`. The host checks the signed session and restricts writes to the same origin. The browser never chooses a storage path. Each workspace has its own local database and its own project media copies, not a shared cloud drive: projects, media, editor state and export downloads are scoped to the active workspace and refused across workspaces. A changed workspace or project revision requires a refresh. Retrying an identical submission with its original request ID does not duplicate a project or an edit.

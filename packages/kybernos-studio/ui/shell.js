@@ -242,7 +242,7 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'action', disabled: busy, onClick: onCancel }, kt('Annuler', 'Cancel'))))
         }
 
-        return function Studio ({ toolbar }) {
+        function Studio ({ toolbar }) {
           const [projects, setProjects] = useState(null)
           const [scope, setScope] = useState(null)
           const [error, setError] = useState(null)
@@ -334,6 +334,33 @@ window.__ModuleLoader__.load({
               typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'studio', title: kt('Studio', 'Studio') }) : null,
               !editing && projects?.length ? start : null), restoreStatus && !restoring.current && h('p', { role: 'alert' }, restoreStatus), body)
         }
+        return { Studio, Embedded }
+      }
+
+      /* What the Creative Studio app (kybernos-db) uses from its frame of the same origin: the store of the edits and the editor itself. */
+      function bridge (React, Embedded) {
+        const roots = () => {
+          for (const name of ['react-dom/client', 'react-dom']) {
+            try { const dom = require(name); if (typeof dom?.createRoot === 'function') return dom } catch { /* not offered */ }
+          }
+          return null
+        }
+        return {
+          version: 1, message: errorText, url: mediaUrl, download: editorUrl,
+          projects: () => request(null),
+          create: (scope, title, requestId) => request({ action: 'create', title, fps: { num: 30, den: 1 }, requestId }, undefined, scope),
+          state: (id, scope) => editorCall(id, scope),
+          items: async (id, scope) => (await mediaRequest(id, scope)).items,
+          send: async (id, scope, file) => (await mediaRequest(id, scope, undefined, file)).item,
+          attach: async (id, scope, from, mediaId) => (await editorCall(id, scope, { action: 'attach', from, mediaId })).item,
+          mount (el, props) {
+            const root = roots()?.createRoot(el)
+            if (!root) return null
+            const draw = props => root.render(React.createElement(Embedded, props))
+            draw(props)
+            return { draw, stop: () => setTimeout(() => root.unmount(), 0) }
+          }
+        }
       }
 
       function menu () {
@@ -351,9 +378,13 @@ window.__ModuleLoader__.load({
         name: 'kybernos-studio', inject: ['slots'],
         apply (ctx) {
           try {
-            const Page = build(require('react'))
+            const React = require('react'), { Studio: Page, Embedded } = build(React)
             ctx.effect(() => ctx.slots.inject(SLOT, () => ctx.slots.register({ name: SLOT, key: ROW.id }, Page)), 'studio: projects')
             ctx.effect(menu, 'studio: menu')
+            ctx.effect(() => {
+              const studio = window.__KB_STUDIO__ = bridge(React, Embedded)
+              return () => { if (window.__KB_STUDIO__ === studio) delete window.__KB_STUDIO__ }
+            }, 'studio: editor for the apps')
           } catch { console.warn('[kybernos-studio] Project page unavailable') }
         },
         __test: { visible, duration, rateText, request, message, mediaRequest, mediaUrl, mergeItem, fileTitle, fileError, bytes, editorCall, placement, studioValidate, editorUrl, studioBackup, studioRestore }

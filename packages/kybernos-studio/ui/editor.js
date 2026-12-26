@@ -23,15 +23,16 @@ function vButton (symbol, label, onClick, options = {}) {
   return h('button', { type: 'button', title: label, 'aria-label': label, className: 'v-button ' + cls, onClick, disabled, 'aria-pressed': pressed },
     symbol && icon(vPaths[symbol]), text && h('span', null, typeof text === 'string' ? text : label), child)
 }
-function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
+function Editor ({ id, scope, initial, consumed, onBack, onRename, reload, embed }) {
   const [snapshot, setSnapshot] = useState(null), [items, setItems] = useState([]), [info, setInfo] = useState({})
-  const [panel, setPanel] = useState(''), [library, setLibrary] = useState(false), [busy, setBusy] = useState(false)
+  const [panel, setPanel] = useState(''), [assetsOpen, setLibrary] = useState(false), [busy, setBusy] = useState(false)
   const [error, setError] = useState(''), [progress, setProgress] = useState(null), [toast, setToast] = useState('')
   const [time, setTime] = useState(0), [playing, setPlaying] = useState(false), [selected, setSelected] = useState(null)
   const [zoom, setZoom] = useState(1), [solo, setSolo] = useState(null), [muted, setMuted] = useState(false), [hidden, setHidden] = useState(false)
   const [loop, setLoop] = useState(false), [grid, setGrid] = useState(false), [expanded, setExpanded] = useState(false)
   const [box, setBox] = useState(null), [marking, setMarking] = useState(false), [grade, setGrade] = useState(null)
   const [proposal, compare] = useState(null), [split, setSplit] = useState(38)
+  const library = assetsOpen && !embed
   const root = useRef(null), body = useRef(null), upload = useRef(null), current = useRef(null), guard = useRef(false)
   const lifetime = useRef(null), probes = useRef(new Map()), startFiles = useRef(initial)
   const urlFor = React.useCallback(assetId => mediaUrl(id, scope, realId(assetId)), [id, scope])
@@ -75,6 +76,7 @@ function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
     const base = current.current.rev
     const result = await call({ action, requestId: crypto.randomUUID(), base, ...(commands && { commands }) })
     current.current = result; setSnapshot(result); compare(null)
+    embed?.onChange(result, action === 'edit' ? commands : action)
     const clips = result.project.clips
     setSelected(old => clips.some(c => c.id === (choice ?? old)) ? choice ?? old : null)
     setTime(t => Math.min(t, lengthOf(clips)))
@@ -106,6 +108,16 @@ function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
       await place(item, lane, at); navigate(false); return true
     })
   }
+  // An asset chosen in the page around the editor: `load` brings it into this project first.
+  function addAsset (load, lane) {
+    return run(async () => {
+      const item = await load()
+      setItems(rows => mergeItem(rows, item))
+      await place(item, lane)
+      root.current?.focus({ preventScroll: true })
+      return true
+    })
+  }
   function importFiles (files, assemble = false) {
     return run(async () => {
       const controller = new AbortController(), failures = []
@@ -120,6 +132,7 @@ function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
             const { item } = await mediaRequest(id, scope, controller.signal, file)
             if (controller.signal.aborted) break
             setItems(rows => mergeItem(rows, item)); added++; stored = true
+            embed?.onFile(item, file)
             if (assemble) await place(item, item.kind === 'audio' ? 'a2' : 'v1', undefined, controller.signal)
             else if (item.kind !== 'image') await probe(item)
           } catch (e) {
@@ -161,7 +174,7 @@ function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [expanded])
-  if (!project) return h('div', { className: 'panel' }, error || vTextPair('Ouverture du montage…', 'Opening editor…'), error && action(vTextPair('Actualiser', 'Refresh'), reload), action(vTextPair('Mes projets', 'My projects'), onBack))
+  if (!project) return h('div', { className: 'panel' }, error || vTextPair('Ouverture du montage…', 'Opening editor…'), error && action(vTextPair('Actualiser', 'Refresh'), reload), !embed && action(vTextPair('Mes projets', 'My projects'), onBack))
   const visuals = view.clips.filter(c => c.trackId === 'v1').sort((a, b) => a.start - b.start)
   const shot = visuals.find(c => c.start <= time && time < endOf(c))
   const shotIndex = visuals.indexOf(shot)
@@ -207,10 +220,13 @@ function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
   const montage = vTextPair('Montage', 'Edit'), projects = vTextPair('Mes projets', 'My projects'), expandText = expanded ? vTextPair('Réduire', 'Collapse') : vTextPair('Agrandir', 'Expand')
   const b = vButton, notes = project.meta?.notes?.filter(n => !n.resolved).length || 0
   const tabs = h('nav', { className: 'v-tabs' }, b('frames', montage, () => navigate(false), { text: true, pressed: !library }), b('library', 'Assets', () => navigate(true), { text: true, pressed: library }))
-  const header = h('header', { className: 'v-head' },
+  const pick = e => embed.pick(e.currentTarget, { add: addAsset, files: files => importFiles(files, true) })
+  const exportButton = h('button', { className: 'prime', onClick: () => pane('export'), disabled: busy }, uploadIcon(), vTextPair('Exporter', 'Export'))
+  const header = embed ? h('header', { className: 'v-head v-embedded' }, h('strong', { className: 'v-title', dir: 'auto' }, embed.title || project.title),
+    h('div', { className: 'v-row' }, b('plus', vTextPair('Ajouter un asset', 'Add an asset'), pick, { text: true, disabled: fixed }), b('settings', titles.settings, () => pane('settings')), exportButton)) : h('header', { className: 'v-head' },
     h('button', { className: 'v-title', title: projects, onClick: () => pane('project') }, h('svg', { viewBox: '0 0 24 24', width: 24, height: 24, fill: 'currentColor', 'aria-hidden': true }, h('path', { d: 'M2 5 7 2v8l-5 5zM2 18 17 2h6L5 22H2zM11 18l3.45-3.85L22 22h-7z' })), h('span', null, project.title), icon('M6 9l6 6 6-6', 15)), tabs,
     h('div', { className: 'v-row' }, b('notes', titles.notes, () => pane('notes'), { child: notes > 0 && h('sup', null, notes) }), b('settings', titles.settings, () => pane('settings')),
-      b('spark', 'Kaby', () => pane('recipes'), { text: true, cls: 'v-kaby' }), h('button', { className: 'prime', onClick: () => pane('export'), disabled: busy }, uploadIcon(), vTextPair('Exporter', 'Export'))))
+      b('spark', 'Kaby', () => pane('recipes'), { text: true, cls: 'v-kaby' }), exportButton))
   const transport = h('div', { className: 'v-row v-transport' },
     b('back', vTextPair('Plan précédent', 'Previous shot'), () => jump(-1), { disabled: !time }),
     b('prev', vTextPair('Image précédente', 'Previous frame'), () => seek(time - frame), { cls: 'v-step', disabled: !time }),
@@ -227,11 +243,12 @@ function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
       h(Monitor, { project: grade ? { ...view, meta: { ...view.meta, grade } } : view, time, playing, onTime: setTime, onStop: stop, onError: playerError, muted, solo, hidden, loop, range, urlFor, showCaptions: true }),
       grid && h('div', { className: 'v-grid' }),
       h(NoteLayer, { marking, box, onBox: value => { setBox(value); setMarking(false); setPanel('notes') } }))
-      : h('div', { className: 'v-empty' }, film(32), h('strong', null, vTextPair('Ton premier plan', 'Your first shot')), h('p', null, vTextPair('Glisse des fichiers ici ou choisis un média dans Assets.', 'Drop files here or choose media in Assets.')), b('library', vTextPair('Ouvrir les assets', 'Open assets'), () => navigate(true), { text: true, cls: 'prime' }))),
+      : h('div', { className: 'v-empty' }, film(32), h('strong', null, vTextPair('Ton premier plan', 'Your first shot')), h('p', null, embed ? vTextPair('Glisse des fichiers ici ou choisis un asset du projet.', 'Drop files here or choose an asset of the project.') : vTextPair('Glisse des fichiers ici ou choisis un média dans Assets.', 'Drop files here or choose media in Assets.')),
+        embed ? b('plus', vTextPair('Ajouter un asset', 'Add an asset'), pick, { text: true, cls: 'prime' }) : b('library', vTextPair('Ouvrir les assets', 'Open assets'), () => navigate(true), { text: true, cls: 'prime' }))),
     total > 0 && h('div', { className: 'v-row v-top' }, b('mark', vTextPair('Annoter', 'Annotate'), annotate, { text: true, pressed: marking }), b('grid', vTextPair('Grille de cadrage', 'Framing grid'), () => setGrid(!grid), { pressed: grid }), gradeButton),
     marking && h('span', { className: 'v-hint' }, vTextPair('Clique ou trace une zone sur l’image.', 'Click or draw a region on the image.')),
     h('div', { className: 'v-status' }, h('button', { onClick: () => { if (shot) setSelected(shot.id); pane('clip') }, disabled: !shot && !clip, className: 'v-label' }, h('strong', null, shots), h('span', null, shotName)), transport,
-      h('div', { className: 'v-row' }, h('span', { className: 'v-time' }, timeText(time), h('span', null, ' / ' + timeText(total))), b('loop', clip ? vTextPair('Boucler la sélection', 'Loop selection') : vTextPair('Boucler le film', 'Loop movie'), () => setLoop(!loop), { pressed: loop, cls: 'v-large' }), h('div', { className: 'v-large' }, captionButton), b(muted ? 'mute' : 'sound', vTextPair('Couper l’écoute', 'Mute monitor'), () => setMuted(!muted), { pressed: muted }), b('expand', expandText, () => setExpanded(!expanded), { pressed: expanded }))),
+      h('div', { className: 'v-row' }, h('span', { className: 'v-time' }, timeText(time), h('span', null, ' / ' + timeText(total))), b('loop', clip ? vTextPair('Boucler la sélection', 'Loop selection') : vTextPair('Boucler le film', 'Loop movie'), () => setLoop(!loop), { pressed: loop, cls: 'v-large' }), h('div', { className: 'v-large' }, captionButton), b(muted ? 'mute' : 'sound', vTextPair('Couper l’écoute', 'Mute monitor'), () => setMuted(!muted), { pressed: muted }), !embed && b('expand', expandText, () => setExpanded(!expanded), { pressed: expanded }))),
     h('input', { className: 'v-scrub', type: 'range', min: 0, max: total || 1, step: 1, value: time, style: { '--at': 100 * time / (total || 1) + '%' }, disabled: !total, 'aria-label': vTextPair('Position de lecture', 'Playback position'), onChange: e => seek(+e.target.value) }))
   const tools = h('div', { className: 'v-tools' }, h('div', { className: 'v-row' },
     b('undo', vTextPair('Annuler', 'Undo'), () => history(false), { disabled: fixed || !snapshot.canUndo }), b('redo', vTextPair('Rétablir', 'Redo'), () => history(true), { disabled: fixed || !snapshot.canRedo }),
@@ -243,7 +260,7 @@ function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
     h(Tracks, { project: view, items, info, time, selected, select: setSelected, inspect: () => { if (!fixed) pane('clip') }, seek, commit, zoom, urlFor, hidden, toggleVideo: () => setHidden(!hidden), addMedia, busy: fixed, playing }))
   let content
   if (panel === 'clip' || panel === 'mix') content = h(Inspector, { panel, project, items, selected, commit, seek, solo, setSolo, busy, close })
-  else if (panel === 'export') content = h(Output, { id, scope, snapshot, clip, total, close, onError: fail })
+  else if (panel === 'export') content = h(Output, { id, scope, snapshot, clip, total, close, onError: fail, embed })
   else if (panel === 'recipes') content = h(Recipes, { project, selected, time, preview, commit, close, busy, compare })
   else if (['notes', 'grade', 'captions'].includes(panel)) content = h(ReviewPane, { key: panel, panel, project, time, selected, box, onBox: setBox, seek, saveMeta: setMeta, busy, close, previewGrade: setGrade })
   else if (panel === 'project') content = h('div', { className: 'v-stack' },
@@ -257,7 +274,7 @@ function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
     b('grid', vTextPair('Grille de cadrage', 'Framing grid'), () => setGrid(!grid), { pressed: grid, text: true }),
     b('loop', vTextPair('Lecture en boucle', 'Loop playback'), () => setLoop(!loop), { pressed: loop, text: true }),
     b('prev', vTextPair('Image précédente', 'Previous frame'), () => seek(time - frame), { text: true }), b('forward', vTextPair('Image suivante', 'Next frame'), () => seek(time + frame), { text: true }),
-    b('expand', expandText, () => { close(); setExpanded(!expanded) }, { text: true }),
+    !embed && b('expand', expandText, () => { close(); setExpanded(!expanded) }, { text: true }),
     h('p', null, vTextPair('Espace : lecture · S : scinder · ← → : image par image · ⌘/Ctrl Z : annuler.', 'Space: play · S: split · ← →: step · ⌘/Ctrl Z: undo.')))
   const splitter = h('div', { className: 'v-divider', onPointerDown: e => e.currentTarget.setPointerCapture(e.pointerId), onPointerMove: e => {
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
@@ -272,7 +289,7 @@ function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
       : h('div', { className: 'v-work' }, h('div', { className: 'v-body', ref: body }, viewer, splitter, sequence,
         h('div', { className: 'v-mobiletools' }, gradeButton, mixButton, captionButton)),
       panel && h('aside', { className: 'v-drawer' }, h('div', { className: 'v-row' }, h('strong', null, titles[panel]), b('close', vTextPair('Fermer', 'Close'), close)), content)),
-    h('nav', { className: 'v-mobile' }, b('projects', vTextPair('Projets', 'Projects'), onBack, { text: true, disabled: busy }), b('library', 'Assets', () => navigate(true), { text: true, pressed: library }), b('frames', montage, () => navigate(false), { text: true, pressed: !library }), b('spark', 'Kaby', () => pane('recipes'), { text: true })),
+    !embed && h('nav', { className: 'v-mobile' }, b('projects', vTextPair('Projets', 'Projects'), onBack, { text: true, disabled: busy }), b('library', 'Assets', () => navigate(true), { text: true, pressed: library }), b('frames', montage, () => navigate(false), { text: true, pressed: !library }), b('spark', 'Kaby', () => pane('recipes'), { text: true })),
     progress && h('div', { className: 'v-banner' }, h(Transfer, { progress, stop: () => upload.current?.abort() })),
     !progress && (error || toast) && h('div', { className: 'v-banner v-row', role: error ? 'alert' : 'status' }, h('span', null, error || toast), error && b('redo', vTextPair('Actualiser', 'Refresh'), reload, { disabled: busy }), b('close', vTextPair('Fermer', 'Close'), () => { setError(''); setToast('') })))
 }

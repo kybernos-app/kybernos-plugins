@@ -78,3 +78,5 @@
 }
 @container (max-width:380px){.sv7 .v-tools .v-row:first-child button:nth-child(n+5),.sv7 .v-mobiletools svg{display:none}.sv7 .v-head .prime{padding-inline:8px}.sv7 .v-head button{padding-inline:5px}.sv7 .v-status{gap:3px}.sv7 .v-transport button:not(.v-play){width:23px}.sv7 .v-status .v-row button{padding-inline:4px}}
 @media (max-height:560px){.sv7.v-expanded .v-head,.sv7.v-expanded .v-mobiletools{display:none}.sv7.v-expanded .v-viewer{padding-block:3px}.sv7.v-expanded .v-top{top:4px}.sv7.v-expanded .v-sequence{min-height:130px}}
+.kbst[data-kb=studio-embedded]>.v-editor{height:100%;border-radius:0}
+.sv7 .v-head.v-embedded{grid-template-columns:minmax(0,1fr) auto}.sv7 .v-embedded strong.v-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

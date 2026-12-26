@@ -348,7 +348,7 @@ window.__ModuleLoader__.load({
         if (res.status === 401) throw new Error('unauthorized')
         const data = await res.json().catch(() => null)
         if (!res.ok || !data?.ok) throw new Error(data?.error || 'unavailable')
-        if (!data.info && !data.job && (data.project?.id !== id || !Number.isInteger(data.rev))) throw new Error('invalid_response')
+        if (!data.info && !data.job && !data.item && (data.project?.id !== id || !Number.isInteger(data.rev))) throw new Error('invalid_response')
         return data
       }
       function errorText (code) {
@@ -981,7 +981,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'sub' }, bytes(progress.size) + ' · ' + elapsed + ' s'),
             action(kt('Arrêter', 'Stop'), stop)), h('progress', { className: 'load', 'aria-label': kt('Import en cours', 'Import in progress') }))
         }
-        const studioCss = ".kbst:has(>.v-editor){display:flex;flex:1;width:100%;height:100%;max-width:none;min-height:0;padding:0;container-type:normal}\n.sv7 [hidden]{display:none!important}\n.sv7 .v-destinations{position:absolute;inset:auto 10px 12px;z-index:20;padding:12px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;background:var(--s-panel);box-shadow:0 6px 24px #0005;border:1px solid var(--s-line);border-radius:14px}\n.sv7 .v-destinations button{flex:1;min-height:58px;border:1px dashed var(--s-accent);color:var(--s-accent)}\n.sv7.v-editor{\n  --s-bg:light-dark(#ecedef,#121214);--s-panel:light-dark(#f8f8f7,#19191c);--s-bar:light-dark(#fff,#171719);\n  --s-text:light-dark(#1f2022,#f6f5f2);--s-dim:light-dark(#575961,#b6b5bd);--s-line:light-dark(#d8d9dc,#333338);\n  --s-hover:light-dark(#e5e6e6,#2a2a2f);--s-accent:light-dark(#4c6012,#e4fa8b);--s-ink:light-dark(#fff,#1a1d0d);\n  --s-voice:light-dark(#7147a7,#c7afff);--s-music:light-dark(#11685b,#87d8c6);--s-fx:light-dark(#924925,#f2b28f);\n  --s-key:#e4fa8b;--s-key-ink:#1a1d0d;--s-stage:light-dark(#e5e6e9,#0e0e10);\n  width:100%;height:clamp(544px,calc(100dvh - 128px),1400px);min-width:0;display:flex;flex-direction:column;isolation:isolate;\n  color:var(--s-text);background:var(--s-panel);font-size:13px;font-weight:500;line-height:1.35;\n  position:relative;overflow:hidden;border-radius:14px;container-type:inline-size;outline:none;font-variant-numeric:tabular-nums\n}\n.sv7.v-editor.v-expanded{position:fixed;inset:0;z-index:1000;width:100%;height:100dvh;border-radius:0}\n.sv7 :is(button,input,select,textarea,a){color:inherit;font:inherit;min-width:0}\n.sv7 button,.sv7 .prime{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;min-height:32px;padding:5px 9px;background:transparent;border:0;text-decoration:none;white-space:nowrap;cursor:pointer}\n.sv7 svg{flex:none}.sv7 button:hover:not(:disabled){background:var(--s-hover);color:var(--s-text)}\n.sv7 :is(button,a,input,textarea,select):focus-visible{outline:2px solid var(--s-accent);outline-offset:-2px}\n.sv7 button:disabled{opacity:.34;cursor:default}.sv7 button[aria-pressed=true]{color:var(--s-accent);background:color-mix(in srgb,var(--s-accent) 9%,transparent)}\n.sv7 .prime,.sv7 .v-head .prime,.sv7 .v-drawer .prime{background:var(--s-key);color:var(--s-key-ink);font-weight:680;min-height:35px;padding-inline:14px}\n.sv7 .prime:hover:not(:disabled),.sv7 .v-drawer .prime:hover:not(:disabled){background:var(--s-key);color:var(--s-key-ink);filter:brightness(.95)}\n.sv7 .v-head,.sv7 .v-tools,.sv7 .v-status{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;flex-shrink:0}\n.sv7 .v-head{height:61px;padding:0 20px;background:var(--s-bar);border-bottom:1px solid var(--s-line);position:relative;z-index:4}\n.sv7 .v-head .v-title{justify-self:start;max-width:100%;font-size:14px;font-weight:670;letter-spacing:-.24px;gap:9px;padding-left:2px}\n.sv7 .v-title span,.sv7 .v-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.sv7 .v-title svg:first-child,.sv7 .v-kaby svg,.sv7 .v-tabs [aria-pressed=true] svg{color:var(--s-accent)}\n.sv7 .v-tabs,.sv7 .v-row,.sv7 .v-mobiletools,.sv7 .v-mobile{display:flex;align-items:center;gap:4px;min-width:0}\n.sv7 .v-row>button{flex-shrink:0}.sv7 .v-row:last-child{justify-self:end}\n.sv7 .v-tabs{border-radius:13px;background:var(--s-bg);padding:3px;border:1px solid var(--s-line);gap:3px}\n.sv7 .v-tabs button{padding-inline:15px;color:var(--s-dim);font-weight:560}\n.sv7 .v-tabs button[aria-pressed=true]{color:var(--s-text);background:var(--s-hover)}\n.sv7 .v-head .v-button{position:relative}.sv7 .v-head .v-kaby{border:1px solid var(--s-line);min-height:35px;padding-inline:13px}\n.sv7 .v-head sup{position:absolute;top:-3px;right:-2px;min-width:14px;font-size:10px;font-weight:700;color:var(--s-key-ink);background:var(--s-key);border-radius:12px;padding:0 3px}\n.sv7 .v-work,.sv7 .v-body,.sv7 .v-viewer,.sv7 .v-sequence,.sv7 .v-stage{display:flex;min-height:0;min-width:0;flex:1;position:relative}\n.sv7 .v-body,.sv7 .v-viewer,.sv7 .v-sequence{flex-direction:column}\n.sv7 .v-body{container-type:inline-size}.sv7 .v-viewer{padding:13px 15px 0;background:radial-gradient(ellipse at 50% 28%,var(--s-hover),var(--s-stage) 82%);overflow:hidden}\n.sv7 .v-stage{container-type:size;align-items:center;justify-content:center}\n.sv7 .v-screen{position:relative;width:min(100cqw,calc(100cqh * var(--film-ratio)));aspect-ratio:var(--film-ratio);background:black;overflow:hidden;border-radius:10px;box-shadow:0 12px 34px #0003,0 0 0 1px #8881}\n.sv7 .v-grid{position:absolute;inset:8%;pointer-events:none;z-index:2;border:1px solid #ecffa588;box-shadow:0 0 0 1000px #08080b22;background:linear-gradient(90deg,transparent 33.25%,#edffa294 33.25% 33.45%,transparent 33.45% 66.55%,#edffa294 66.55% 66.75%,transparent 66.75%),linear-gradient(transparent,transparent 33.18%,#edffa294 33.18% 33.48%,transparent 33.48% 66.52%,#edffa294 66.52% 66.82%,transparent 66.82%)}\n.sv7 .v-empty{display:grid;gap:10px;text-align:center;justify-items:center;max-width:330px;color:var(--s-dim)}.sv7 .v-empty strong{color:var(--s-text);font-size:18px}\n.sv7 .v-top,.sv7 .v-hint{position:absolute;top:15px;right:16px;background:color-mix(in srgb,var(--s-panel) 92%,transparent);backdrop-filter:blur(14px);border:1px solid var(--s-line);padding:3px;border-radius:13px;font-size:12px;box-shadow:0 4px 16px #0001;z-index:3}\n.sv7 .v-hint{right:auto;left:12px;padding:8px;pointer-events:none}.sv7 .v-top button:last-child span,.sv7 .v-status .v-large button span{display:none}\n.sv7 .v-status{grid-template-columns:minmax(0,1fr) auto;min-height:38px;margin-block:2px}.sv7 .v-label{justify-content:start;gap:12px}.sv7 .v-label span,.sv7 .v-time span,.sv7 .v-row .v-button{color:var(--s-dim)}\n.sv7 .v-time{margin-right:8px;white-space:nowrap}.sv7 .v-status .v-transport{display:none}\n.sv7 input[type=range],.sv7 progress{accent-color:var(--s-accent)}.sv7 .v-scrub{appearance:none;display:block;margin:0;width:100%;cursor:pointer;height:10px;background:linear-gradient(to right,var(--s-accent) var(--at),color-mix(in srgb,var(--s-text) 32%,transparent) var(--at)) center/100% 2px no-repeat}\n.sv7 .v-scrub::-webkit-slider-thumb{appearance:none;width:10px;height:10px;border:2px solid var(--s-accent);background:var(--s-bg);border-radius:50%}\n.sv7 .v-divider{height:7px;flex:none;cursor:row-resize;touch-action:none;display:grid;place-items:center;background:var(--s-stage)}.sv7 .v-divider:before{content:'';width:26px;height:2px;background:var(--s-dim);opacity:.5}\n.sv7 .v-sequence{flex:0 0 auto;min-height:min(230px,48%);padding:0 16px 12px;overflow:hidden;background:var(--s-panel)}\n.sv7 .v-tools{min-height:60px}.sv7 .v-tools .v-button[title]{font-weight:550}.sv7 .v-tools .v-button:nth-child(3),.sv7 .v-tools .v-button:nth-child(5){margin-left:7px}\n.sv7 .v-transport{justify-content:center;gap:7px}.sv7 .v-transport button{width:37px;height:37px;padding:0;border-radius:50%;border:1px solid var(--s-line)}\n.sv7 .v-transport .v-play,.sv7 .v-transport .v-play:hover:not(:disabled){background:var(--s-text);color:var(--s-panel);width:43px;height:43px;border:none;margin:0 4px;fill:currentColor}\n.sv7 .v-play svg{fill:currentColor}.sv7 .v-zoom{width:84px;accent-color:var(--s-text)}\n.sv7 .v-drawer{width:min(330px,44%);flex:none;padding:14px;border-left:1px solid var(--s-line);overflow:auto;background:var(--s-panel);z-index:5;overflow-wrap:anywhere;overscroll-behavior:contain}\n.sv7 .v-drawer>.v-row{justify-content:space-between;margin-bottom:12px;font-size:15px}.sv7 .v-stack{display:grid;gap:13px;grid-template-columns:minmax(0,1fr)}.sv7 .v-stack>button:not(.prime){border:1px solid var(--s-line);justify-content:flex-start}\n.sv7 .v-stack p,.sv7 .v-stack small{color:var(--s-dim);font-size:13px;line-height:1.5}.sv7 .v-stack select{padding:9px;background:var(--s-bg);border:1px solid var(--s-line);border-radius:8px}.sv7 .v-stack progress{width:100%}\n.sv7 .v-banner{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:10px 15px;z-index:10;background:var(--s-panel);color:var(--s-text);border:1px solid var(--s-line);border-radius:12px;width:min(500px,95%);box-shadow:0 9px 40px #0004;overflow:auto;max-height:30%;overflow-wrap:anywhere}.sv7 .v-banner>span{flex:1}\n.sv7 .v-mobile,.sv7 .v-mobiletools{display:none}\n.sv7.v-expanded :is(.v-divider,.v-sequence,.v-head,.v-mobile,.v-mobiletools){display:none}\n.sv7.v-expanded .v-status{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}\n.sv7.v-expanded .v-status .v-transport{display:flex}\n.sv7 .v-status .v-row .v-play{color:var(--s-panel)}\n@media (prefers-reduced-motion:reduce){.sv7 *,.sv7 *::before,.sv7 *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}\n@container (max-width:940px){\n .sv7 .v-tools,.sv7 .v-head{padding-inline:9px;grid-template-columns:minmax(0,1fr) auto}.sv7 .v-head{grid-template-columns:minmax(0,1fr) auto auto}.sv7 .v-head .v-kaby span,.sv7 .v-tools>.v-transport{display:none}\n .sv7 .v-status{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.sv7 .v-status .v-transport{display:flex}.sv7 .v-time span,.sv7 .v-status .v-large{display:none}\n .sv7 .v-sequence{padding-inline:8px}.sv7 .v-tools{min-height:48px}.sv7 .v-tools .v-row{gap:0}.sv7 .v-tools button span{display:none}\n}\n@container (max-width:720px){\n .sv7 .v-banner{bottom:calc(68px + env(safe-area-inset-bottom,0px))}\n .sv7 .v-head{grid-template-columns:minmax(0,1fr) auto;height:54px}.sv7 .v-tabs,.sv7 .v-head .v-kaby,.sv7 .v-title>svg,.sv7 .v-label span,.sv7 .v-top button span,.sv7 .v-tools .v-zoom,.sv7 .v-tools>.v-row:last-child button:first-child{display:none}\n .sv7 .v-viewer{padding:9px 8px 0}.sv7 .v-mobile,.sv7 .v-mobiletools{display:flex;justify-content:space-around;flex:none;padding:6px;gap:6px}\n .sv7 .v-mobile{background:var(--s-bar);border-top:1px solid var(--s-line)}.sv7 .v-mobile button{flex-direction:column;gap:3px;font-size:11px;min-height:42px;font-weight:600}\n .sv7 .v-mobiletools button{background:var(--s-hover);flex:1;padding-inline:4px;font-size:12px;min-height:37px}\n .sv7 .v-tools{padding:0;min-height:40px}.sv7 .v-tools button,.sv7 .v-status .v-row button{padding-inline:6px;margin:0!important}.sv7 .v-step{display:none!important}.sv7 .v-transport button{width:30px;height:31px;border:none}.sv7 .v-transport .v-play{width:35px;height:35px}.sv7 .v-transport,.sv7 .v-status .v-row{gap:1px}\n .sv7 .v-top{top:12px;right:12px;gap:0;padding:1px}.sv7 .v-top button{padding-inline:6px}.sv7 .v-label{padding:2px;font-size:12px}.sv7 .v-time{margin:0;font-size:12px}.sv7 .v-drawer{position:absolute;inset:auto 0 0;width:100%;max-height:70%;border-top:1px solid var(--s-line);box-shadow:0 -12px 64px #0003;border-radius:16px 16px 0 0}\n .sv7 .v-empty{gap:5px;font-size:12px}.sv7 .v-empty>svg{display:none}.sv7 .v-hint{top:auto;bottom:55px;max-width:80%}\n}\n@container (max-width:380px){.sv7 .v-tools .v-row:first-child button:nth-child(n+5),.sv7 .v-mobiletools svg{display:none}.sv7 .v-head .prime{padding-inline:8px}.sv7 .v-head button{padding-inline:5px}.sv7 .v-status{gap:3px}.sv7 .v-transport button:not(.v-play){width:23px}.sv7 .v-status .v-row button{padding-inline:4px}}\n@media (max-height:560px){.sv7.v-expanded .v-head,.sv7.v-expanded .v-mobiletools{display:none}.sv7.v-expanded .v-viewer{padding-block:3px}.sv7.v-expanded .v-top{top:4px}.sv7.v-expanded .v-sequence{min-height:130px}}\n"
+        const studioCss = ".kbst:has(>.v-editor){display:flex;flex:1;width:100%;height:100%;max-width:none;min-height:0;padding:0;container-type:normal}\n.sv7 [hidden]{display:none!important}\n.sv7 .v-destinations{position:absolute;inset:auto 10px 12px;z-index:20;padding:12px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;background:var(--s-panel);box-shadow:0 6px 24px #0005;border:1px solid var(--s-line);border-radius:14px}\n.sv7 .v-destinations button{flex:1;min-height:58px;border:1px dashed var(--s-accent);color:var(--s-accent)}\n.sv7.v-editor{\n  --s-bg:light-dark(#ecedef,#121214);--s-panel:light-dark(#f8f8f7,#19191c);--s-bar:light-dark(#fff,#171719);\n  --s-text:light-dark(#1f2022,#f6f5f2);--s-dim:light-dark(#575961,#b6b5bd);--s-line:light-dark(#d8d9dc,#333338);\n  --s-hover:light-dark(#e5e6e6,#2a2a2f);--s-accent:light-dark(#4c6012,#e4fa8b);--s-ink:light-dark(#fff,#1a1d0d);\n  --s-voice:light-dark(#7147a7,#c7afff);--s-music:light-dark(#11685b,#87d8c6);--s-fx:light-dark(#924925,#f2b28f);\n  --s-key:#e4fa8b;--s-key-ink:#1a1d0d;--s-stage:light-dark(#e5e6e9,#0e0e10);\n  width:100%;height:clamp(544px,calc(100dvh - 128px),1400px);min-width:0;display:flex;flex-direction:column;isolation:isolate;\n  color:var(--s-text);background:var(--s-panel);font-size:13px;font-weight:500;line-height:1.35;\n  position:relative;overflow:hidden;border-radius:14px;container-type:inline-size;outline:none;font-variant-numeric:tabular-nums\n}\n.sv7.v-editor.v-expanded{position:fixed;inset:0;z-index:1000;width:100%;height:100dvh;border-radius:0}\n.sv7 :is(button,input,select,textarea,a){color:inherit;font:inherit;min-width:0}\n.sv7 button,.sv7 .prime{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;min-height:32px;padding:5px 9px;background:transparent;border:0;text-decoration:none;white-space:nowrap;cursor:pointer}\n.sv7 svg{flex:none}.sv7 button:hover:not(:disabled){background:var(--s-hover);color:var(--s-text)}\n.sv7 :is(button,a,input,textarea,select):focus-visible{outline:2px solid var(--s-accent);outline-offset:-2px}\n.sv7 button:disabled{opacity:.34;cursor:default}.sv7 button[aria-pressed=true]{color:var(--s-accent);background:color-mix(in srgb,var(--s-accent) 9%,transparent)}\n.sv7 .prime,.sv7 .v-head .prime,.sv7 .v-drawer .prime{background:var(--s-key);color:var(--s-key-ink);font-weight:680;min-height:35px;padding-inline:14px}\n.sv7 .prime:hover:not(:disabled),.sv7 .v-drawer .prime:hover:not(:disabled){background:var(--s-key);color:var(--s-key-ink);filter:brightness(.95)}\n.sv7 .v-head,.sv7 .v-tools,.sv7 .v-status{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;flex-shrink:0}\n.sv7 .v-head{height:61px;padding:0 20px;background:var(--s-bar);border-bottom:1px solid var(--s-line);position:relative;z-index:4}\n.sv7 .v-head .v-title{justify-self:start;max-width:100%;font-size:14px;font-weight:670;letter-spacing:-.24px;gap:9px;padding-left:2px}\n.sv7 .v-title span,.sv7 .v-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.sv7 .v-title svg:first-child,.sv7 .v-kaby svg,.sv7 .v-tabs [aria-pressed=true] svg{color:var(--s-accent)}\n.sv7 .v-tabs,.sv7 .v-row,.sv7 .v-mobiletools,.sv7 .v-mobile{display:flex;align-items:center;gap:4px;min-width:0}\n.sv7 .v-row>button{flex-shrink:0}.sv7 .v-row:last-child{justify-self:end}\n.sv7 .v-tabs{border-radius:13px;background:var(--s-bg);padding:3px;border:1px solid var(--s-line);gap:3px}\n.sv7 .v-tabs button{padding-inline:15px;color:var(--s-dim);font-weight:560}\n.sv7 .v-tabs button[aria-pressed=true]{color:var(--s-text);background:var(--s-hover)}\n.sv7 .v-head .v-button{position:relative}.sv7 .v-head .v-kaby{border:1px solid var(--s-line);min-height:35px;padding-inline:13px}\n.sv7 .v-head sup{position:absolute;top:-3px;right:-2px;min-width:14px;font-size:10px;font-weight:700;color:var(--s-key-ink);background:var(--s-key);border-radius:12px;padding:0 3px}\n.sv7 .v-work,.sv7 .v-body,.sv7 .v-viewer,.sv7 .v-sequence,.sv7 .v-stage{display:flex;min-height:0;min-width:0;flex:1;position:relative}\n.sv7 .v-body,.sv7 .v-viewer,.sv7 .v-sequence{flex-direction:column}\n.sv7 .v-body{container-type:inline-size}.sv7 .v-viewer{padding:13px 15px 0;background:radial-gradient(ellipse at 50% 28%,var(--s-hover),var(--s-stage) 82%);overflow:hidden}\n.sv7 .v-stage{container-type:size;align-items:center;justify-content:center}\n.sv7 .v-screen{position:relative;width:min(100cqw,calc(100cqh * var(--film-ratio)));aspect-ratio:var(--film-ratio);background:black;overflow:hidden;border-radius:10px;box-shadow:0 12px 34px #0003,0 0 0 1px #8881}\n.sv7 .v-grid{position:absolute;inset:8%;pointer-events:none;z-index:2;border:1px solid #ecffa588;box-shadow:0 0 0 1000px #08080b22;background:linear-gradient(90deg,transparent 33.25%,#edffa294 33.25% 33.45%,transparent 33.45% 66.55%,#edffa294 66.55% 66.75%,transparent 66.75%),linear-gradient(transparent,transparent 33.18%,#edffa294 33.18% 33.48%,transparent 33.48% 66.52%,#edffa294 66.52% 66.82%,transparent 66.82%)}\n.sv7 .v-empty{display:grid;gap:10px;text-align:center;justify-items:center;max-width:330px;color:var(--s-dim)}.sv7 .v-empty strong{color:var(--s-text);font-size:18px}\n.sv7 .v-top,.sv7 .v-hint{position:absolute;top:15px;right:16px;background:color-mix(in srgb,var(--s-panel) 92%,transparent);backdrop-filter:blur(14px);border:1px solid var(--s-line);padding:3px;border-radius:13px;font-size:12px;box-shadow:0 4px 16px #0001;z-index:3}\n.sv7 .v-hint{right:auto;left:12px;padding:8px;pointer-events:none}.sv7 .v-top button:last-child span,.sv7 .v-status .v-large button span{display:none}\n.sv7 .v-status{grid-template-columns:minmax(0,1fr) auto;min-height:38px;margin-block:2px}.sv7 .v-label{justify-content:start;gap:12px}.sv7 .v-label span,.sv7 .v-time span,.sv7 .v-row .v-button{color:var(--s-dim)}\n.sv7 .v-time{margin-right:8px;white-space:nowrap}.sv7 .v-status .v-transport{display:none}\n.sv7 input[type=range],.sv7 progress{accent-color:var(--s-accent)}.sv7 .v-scrub{appearance:none;display:block;margin:0;width:100%;cursor:pointer;height:10px;background:linear-gradient(to right,var(--s-accent) var(--at),color-mix(in srgb,var(--s-text) 32%,transparent) var(--at)) center/100% 2px no-repeat}\n.sv7 .v-scrub::-webkit-slider-thumb{appearance:none;width:10px;height:10px;border:2px solid var(--s-accent);background:var(--s-bg);border-radius:50%}\n.sv7 .v-divider{height:7px;flex:none;cursor:row-resize;touch-action:none;display:grid;place-items:center;background:var(--s-stage)}.sv7 .v-divider:before{content:'';width:26px;height:2px;background:var(--s-dim);opacity:.5}\n.sv7 .v-sequence{flex:0 0 auto;min-height:min(230px,48%);padding:0 16px 12px;overflow:hidden;background:var(--s-panel)}\n.sv7 .v-tools{min-height:60px}.sv7 .v-tools .v-button[title]{font-weight:550}.sv7 .v-tools .v-button:nth-child(3),.sv7 .v-tools .v-button:nth-child(5){margin-left:7px}\n.sv7 .v-transport{justify-content:center;gap:7px}.sv7 .v-transport button{width:37px;height:37px;padding:0;border-radius:50%;border:1px solid var(--s-line)}\n.sv7 .v-transport .v-play,.sv7 .v-transport .v-play:hover:not(:disabled){background:var(--s-text);color:var(--s-panel);width:43px;height:43px;border:none;margin:0 4px;fill:currentColor}\n.sv7 .v-play svg{fill:currentColor}.sv7 .v-zoom{width:84px;accent-color:var(--s-text)}\n.sv7 .v-drawer{width:min(330px,44%);flex:none;padding:14px;border-left:1px solid var(--s-line);overflow:auto;background:var(--s-panel);z-index:5;overflow-wrap:anywhere;overscroll-behavior:contain}\n.sv7 .v-drawer>.v-row{justify-content:space-between;margin-bottom:12px;font-size:15px}.sv7 .v-stack{display:grid;gap:13px;grid-template-columns:minmax(0,1fr)}.sv7 .v-stack>button:not(.prime){border:1px solid var(--s-line);justify-content:flex-start}\n.sv7 .v-stack p,.sv7 .v-stack small{color:var(--s-dim);font-size:13px;line-height:1.5}.sv7 .v-stack select{padding:9px;background:var(--s-bg);border:1px solid var(--s-line);border-radius:8px}.sv7 .v-stack progress{width:100%}\n.sv7 .v-banner{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:10px 15px;z-index:10;background:var(--s-panel);color:var(--s-text);border:1px solid var(--s-line);border-radius:12px;width:min(500px,95%);box-shadow:0 9px 40px #0004;overflow:auto;max-height:30%;overflow-wrap:anywhere}.sv7 .v-banner>span{flex:1}\n.sv7 .v-mobile,.sv7 .v-mobiletools{display:none}\n.sv7.v-expanded :is(.v-divider,.v-sequence,.v-head,.v-mobile,.v-mobiletools){display:none}\n.sv7.v-expanded .v-status{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}\n.sv7.v-expanded .v-status .v-transport{display:flex}\n.sv7 .v-status .v-row .v-play{color:var(--s-panel)}\n@media (prefers-reduced-motion:reduce){.sv7 *,.sv7 *::before,.sv7 *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}\n@container (max-width:940px){\n .sv7 .v-tools,.sv7 .v-head{padding-inline:9px;grid-template-columns:minmax(0,1fr) auto}.sv7 .v-head{grid-template-columns:minmax(0,1fr) auto auto}.sv7 .v-head .v-kaby span,.sv7 .v-tools>.v-transport{display:none}\n .sv7 .v-status{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.sv7 .v-status .v-transport{display:flex}.sv7 .v-time span,.sv7 .v-status .v-large{display:none}\n .sv7 .v-sequence{padding-inline:8px}.sv7 .v-tools{min-height:48px}.sv7 .v-tools .v-row{gap:0}.sv7 .v-tools button span{display:none}\n}\n@container (max-width:720px){\n .sv7 .v-banner{bottom:calc(68px + env(safe-area-inset-bottom,0px))}\n .sv7 .v-head{grid-template-columns:minmax(0,1fr) auto;height:54px}.sv7 .v-tabs,.sv7 .v-head .v-kaby,.sv7 .v-title>svg,.sv7 .v-label span,.sv7 .v-top button span,.sv7 .v-tools .v-zoom,.sv7 .v-tools>.v-row:last-child button:first-child{display:none}\n .sv7 .v-viewer{padding:9px 8px 0}.sv7 .v-mobile,.sv7 .v-mobiletools{display:flex;justify-content:space-around;flex:none;padding:6px;gap:6px}\n .sv7 .v-mobile{background:var(--s-bar);border-top:1px solid var(--s-line)}.sv7 .v-mobile button{flex-direction:column;gap:3px;font-size:11px;min-height:42px;font-weight:600}\n .sv7 .v-mobiletools button{background:var(--s-hover);flex:1;padding-inline:4px;font-size:12px;min-height:37px}\n .sv7 .v-tools{padding:0;min-height:40px}.sv7 .v-tools button,.sv7 .v-status .v-row button{padding-inline:6px;margin:0!important}.sv7 .v-step{display:none!important}.sv7 .v-transport button{width:30px;height:31px;border:none}.sv7 .v-transport .v-play{width:35px;height:35px}.sv7 .v-transport,.sv7 .v-status .v-row{gap:1px}\n .sv7 .v-top{top:12px;right:12px;gap:0;padding:1px}.sv7 .v-top button{padding-inline:6px}.sv7 .v-label{padding:2px;font-size:12px}.sv7 .v-time{margin:0;font-size:12px}.sv7 .v-drawer{position:absolute;inset:auto 0 0;width:100%;max-height:70%;border-top:1px solid var(--s-line);box-shadow:0 -12px 64px #0003;border-radius:16px 16px 0 0}\n .sv7 .v-empty{gap:5px;font-size:12px}.sv7 .v-empty>svg{display:none}.sv7 .v-hint{top:auto;bottom:55px;max-width:80%}\n}\n@container (max-width:380px){.sv7 .v-tools .v-row:first-child button:nth-child(n+5),.sv7 .v-mobiletools svg{display:none}.sv7 .v-head .prime{padding-inline:8px}.sv7 .v-head button{padding-inline:5px}.sv7 .v-status{gap:3px}.sv7 .v-transport button:not(.v-play){width:23px}.sv7 .v-status .v-row button{padding-inline:4px}}\n@media (max-height:560px){.sv7.v-expanded .v-head,.sv7.v-expanded .v-mobiletools{display:none}.sv7.v-expanded .v-viewer{padding-block:3px}.sv7.v-expanded .v-top{top:4px}.sv7.v-expanded .v-sequence{min-height:130px}}\n.kbst[data-kb=studio-embedded]>.v-editor{height:100%;border-radius:0}\n.sv7 .v-head.v-embedded{grid-template-columns:minmax(0,1fr) auto}.sv7 .v-embedded strong.v-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n"
         const monTextPair = (fr, en) => kt(fr, en)
         /* mon:pure:start */
         const MON_TICKS_PER_SECOND = 240000
@@ -6050,7 +6050,7 @@ window.__ModuleLoader__.load({
                 }
 
         const outTextPair = (fr, en) => kt(fr, en)
-        function Output ({ id, scope, snapshot, clip, total, close, onError }) {
+        function Output ({ id, scope, snapshot, clip, total, close, onError, embed }) {
           const [height, setHeight] = useState(720)
           const [job, setJob] = useState(null)
           const [waiting, setWaiting] = useState(false)
@@ -6081,6 +6081,7 @@ window.__ModuleLoader__.load({
             op.current = controller
             try {
               const result = await editorCall(id, scope, payload, controller.signal)
+              if (embed && payload.action === 'start') followRender(id, scope, result.job.jobId, job => embed.onRender({ ...job, height: payload.height }))
               if (!controller.signal.aborted) setJob(result.job)
             } catch (e) { if (!controller.signal.aborted) onError(e.message) } finally {
               if (!controller.signal.aborted) { setRetry(n => n + 1); setWaiting(false) }
@@ -6103,8 +6104,8 @@ window.__ModuleLoader__.load({
                 job?.state === 'cancelled' && h('p', { role: 'status' }, outTextPair('Rendu arrêté.', 'Render stopped.')),
                 job?.state === 'ready' && h('div', { className: 'v-stack' },
                   h('strong', null, job.rev === snapshot.rev ? outTextPair('Dernier rendu disponible', 'Last render available') : outTextPair('Rendu d’une version précédente', 'Earlier revision render')),
-                  h('a', { className: 'prime', href: editorUrl(id, scope, job.jobId), download: snapshot.project.title + '.mp4' }, outTextPair('Télécharger le MP4', 'Download MP4')),
-                  h('small', null, outTextPair('Télécharge-le avant de relancer un rendu ou de quitter Kybernos.', 'Save it before starting another render or quitting Kybernos.'))),
+                  h('a', { className: 'prime', href: editorUrl(id, scope, job.jobId), download: (embed?.title || snapshot.project.title) + '.mp4' }, outTextPair('Télécharger le MP4', 'Download MP4')),
+                  h('small', null, embed ? outTextPair('Cette version est aussi gardée dans les exports de la création.', 'This version is also kept in the exports of the creation.') : outTextPair('Télécharge-le avant de relancer un rendu ou de quitter Kybernos.', 'Save it before starting another render or quitting Kybernos.'))),
                 h('button', { className: 'prime', disabled, onClick: () => start(0, total) }, film(18), outTextPair('Film entier', 'Full movie') + ' · ' + timeText(total)),
                 clip && h('button', { disabled, onClick: () => start(clip.start, endOf(clip)) }, outTextPair('Extrait sélectionné', 'Selected range') + ' · ' + timeText(clip.duration))))
         }
@@ -6134,15 +6135,16 @@ window.__ModuleLoader__.load({
           return h('button', { type: 'button', title: label, 'aria-label': label, className: 'v-button ' + cls, onClick, disabled, 'aria-pressed': pressed },
             symbol && icon(vPaths[symbol]), text && h('span', null, typeof text === 'string' ? text : label), child)
         }
-        function Editor ({ id, scope, initial, consumed, onBack, onRename, reload }) {
+        function Editor ({ id, scope, initial, consumed, onBack, onRename, reload, embed }) {
           const [snapshot, setSnapshot] = useState(null), [items, setItems] = useState([]), [info, setInfo] = useState({})
-          const [panel, setPanel] = useState(''), [library, setLibrary] = useState(false), [busy, setBusy] = useState(false)
+          const [panel, setPanel] = useState(''), [assetsOpen, setLibrary] = useState(false), [busy, setBusy] = useState(false)
           const [error, setError] = useState(''), [progress, setProgress] = useState(null), [toast, setToast] = useState('')
           const [time, setTime] = useState(0), [playing, setPlaying] = useState(false), [selected, setSelected] = useState(null)
           const [zoom, setZoom] = useState(1), [solo, setSolo] = useState(null), [muted, setMuted] = useState(false), [hidden, setHidden] = useState(false)
           const [loop, setLoop] = useState(false), [grid, setGrid] = useState(false), [expanded, setExpanded] = useState(false)
           const [box, setBox] = useState(null), [marking, setMarking] = useState(false), [grade, setGrade] = useState(null)
           const [proposal, compare] = useState(null), [split, setSplit] = useState(38)
+          const library = assetsOpen && !embed
           const root = useRef(null), body = useRef(null), upload = useRef(null), current = useRef(null), guard = useRef(false)
           const lifetime = useRef(null), probes = useRef(new Map()), startFiles = useRef(initial)
           const urlFor = React.useCallback(assetId => mediaUrl(id, scope, realId(assetId)), [id, scope])
@@ -6186,6 +6188,7 @@ window.__ModuleLoader__.load({
             const base = current.current.rev
             const result = await call({ action, requestId: crypto.randomUUID(), base, ...(commands && { commands }) })
             current.current = result; setSnapshot(result); compare(null)
+            embed?.onChange(result, action === 'edit' ? commands : action)
             const clips = result.project.clips
             setSelected(old => clips.some(c => c.id === (choice ?? old)) ? choice ?? old : null)
             setTime(t => Math.min(t, lengthOf(clips)))
@@ -6217,6 +6220,16 @@ window.__ModuleLoader__.load({
               await place(item, lane, at); navigate(false); return true
             })
           }
+          // An asset chosen in the page around the editor: `load` brings it into this project first.
+          function addAsset (load, lane) {
+            return run(async () => {
+              const item = await load()
+              setItems(rows => mergeItem(rows, item))
+              await place(item, lane)
+              root.current?.focus({ preventScroll: true })
+              return true
+            })
+          }
           function importFiles (files, assemble = false) {
             return run(async () => {
               const controller = new AbortController(), failures = []
@@ -6231,6 +6244,7 @@ window.__ModuleLoader__.load({
                     const { item } = await mediaRequest(id, scope, controller.signal, file)
                     if (controller.signal.aborted) break
                     setItems(rows => mergeItem(rows, item)); added++; stored = true
+                    embed?.onFile(item, file)
                     if (assemble) await place(item, item.kind === 'audio' ? 'a2' : 'v1', undefined, controller.signal)
                     else if (item.kind !== 'image') await probe(item)
                   } catch (e) {
@@ -6272,7 +6286,7 @@ window.__ModuleLoader__.load({
             window.addEventListener('keydown', esc)
             return () => window.removeEventListener('keydown', esc)
           }, [expanded])
-          if (!project) return h('div', { className: 'panel' }, error || vTextPair('Ouverture du montage…', 'Opening editor…'), error && action(vTextPair('Actualiser', 'Refresh'), reload), action(vTextPair('Mes projets', 'My projects'), onBack))
+          if (!project) return h('div', { className: 'panel' }, error || vTextPair('Ouverture du montage…', 'Opening editor…'), error && action(vTextPair('Actualiser', 'Refresh'), reload), !embed && action(vTextPair('Mes projets', 'My projects'), onBack))
           const visuals = view.clips.filter(c => c.trackId === 'v1').sort((a, b) => a.start - b.start)
           const shot = visuals.find(c => c.start <= time && time < endOf(c))
           const shotIndex = visuals.indexOf(shot)
@@ -6318,10 +6332,13 @@ window.__ModuleLoader__.load({
           const montage = vTextPair('Montage', 'Edit'), projects = vTextPair('Mes projets', 'My projects'), expandText = expanded ? vTextPair('Réduire', 'Collapse') : vTextPair('Agrandir', 'Expand')
           const b = vButton, notes = project.meta?.notes?.filter(n => !n.resolved).length || 0
           const tabs = h('nav', { className: 'v-tabs' }, b('frames', montage, () => navigate(false), { text: true, pressed: !library }), b('library', 'Assets', () => navigate(true), { text: true, pressed: library }))
-          const header = h('header', { className: 'v-head' },
+          const pick = e => embed.pick(e.currentTarget, { add: addAsset, files: files => importFiles(files, true) })
+          const exportButton = h('button', { className: 'prime', onClick: () => pane('export'), disabled: busy }, uploadIcon(), vTextPair('Exporter', 'Export'))
+          const header = embed ? h('header', { className: 'v-head v-embedded' }, h('strong', { className: 'v-title', dir: 'auto' }, embed.title || project.title),
+            h('div', { className: 'v-row' }, b('plus', vTextPair('Ajouter un asset', 'Add an asset'), pick, { text: true, disabled: fixed }), b('settings', titles.settings, () => pane('settings')), exportButton)) : h('header', { className: 'v-head' },
             h('button', { className: 'v-title', title: projects, onClick: () => pane('project') }, h('svg', { viewBox: '0 0 24 24', width: 24, height: 24, fill: 'currentColor', 'aria-hidden': true }, h('path', { d: 'M2 5 7 2v8l-5 5zM2 18 17 2h6L5 22H2zM11 18l3.45-3.85L22 22h-7z' })), h('span', null, project.title), icon('M6 9l6 6 6-6', 15)), tabs,
             h('div', { className: 'v-row' }, b('notes', titles.notes, () => pane('notes'), { child: notes > 0 && h('sup', null, notes) }), b('settings', titles.settings, () => pane('settings')),
-              b('spark', 'Kaby', () => pane('recipes'), { text: true, cls: 'v-kaby' }), h('button', { className: 'prime', onClick: () => pane('export'), disabled: busy }, uploadIcon(), vTextPair('Exporter', 'Export'))))
+              b('spark', 'Kaby', () => pane('recipes'), { text: true, cls: 'v-kaby' }), exportButton))
           const transport = h('div', { className: 'v-row v-transport' },
             b('back', vTextPair('Plan précédent', 'Previous shot'), () => jump(-1), { disabled: !time }),
             b('prev', vTextPair('Image précédente', 'Previous frame'), () => seek(time - frame), { cls: 'v-step', disabled: !time }),
@@ -6338,11 +6355,12 @@ window.__ModuleLoader__.load({
               h(Monitor, { project: grade ? { ...view, meta: { ...view.meta, grade } } : view, time, playing, onTime: setTime, onStop: stop, onError: playerError, muted, solo, hidden, loop, range, urlFor, showCaptions: true }),
               grid && h('div', { className: 'v-grid' }),
               h(NoteLayer, { marking, box, onBox: value => { setBox(value); setMarking(false); setPanel('notes') } }))
-              : h('div', { className: 'v-empty' }, film(32), h('strong', null, vTextPair('Ton premier plan', 'Your first shot')), h('p', null, vTextPair('Glisse des fichiers ici ou choisis un média dans Assets.', 'Drop files here or choose media in Assets.')), b('library', vTextPair('Ouvrir les assets', 'Open assets'), () => navigate(true), { text: true, cls: 'prime' }))),
+              : h('div', { className: 'v-empty' }, film(32), h('strong', null, vTextPair('Ton premier plan', 'Your first shot')), h('p', null, embed ? vTextPair('Glisse des fichiers ici ou choisis un asset du projet.', 'Drop files here or choose an asset of the project.') : vTextPair('Glisse des fichiers ici ou choisis un média dans Assets.', 'Drop files here or choose media in Assets.')),
+                embed ? b('plus', vTextPair('Ajouter un asset', 'Add an asset'), pick, { text: true, cls: 'prime' }) : b('library', vTextPair('Ouvrir les assets', 'Open assets'), () => navigate(true), { text: true, cls: 'prime' }))),
             total > 0 && h('div', { className: 'v-row v-top' }, b('mark', vTextPair('Annoter', 'Annotate'), annotate, { text: true, pressed: marking }), b('grid', vTextPair('Grille de cadrage', 'Framing grid'), () => setGrid(!grid), { pressed: grid }), gradeButton),
             marking && h('span', { className: 'v-hint' }, vTextPair('Clique ou trace une zone sur l’image.', 'Click or draw a region on the image.')),
             h('div', { className: 'v-status' }, h('button', { onClick: () => { if (shot) setSelected(shot.id); pane('clip') }, disabled: !shot && !clip, className: 'v-label' }, h('strong', null, shots), h('span', null, shotName)), transport,
-              h('div', { className: 'v-row' }, h('span', { className: 'v-time' }, timeText(time), h('span', null, ' / ' + timeText(total))), b('loop', clip ? vTextPair('Boucler la sélection', 'Loop selection') : vTextPair('Boucler le film', 'Loop movie'), () => setLoop(!loop), { pressed: loop, cls: 'v-large' }), h('div', { className: 'v-large' }, captionButton), b(muted ? 'mute' : 'sound', vTextPair('Couper l’écoute', 'Mute monitor'), () => setMuted(!muted), { pressed: muted }), b('expand', expandText, () => setExpanded(!expanded), { pressed: expanded }))),
+              h('div', { className: 'v-row' }, h('span', { className: 'v-time' }, timeText(time), h('span', null, ' / ' + timeText(total))), b('loop', clip ? vTextPair('Boucler la sélection', 'Loop selection') : vTextPair('Boucler le film', 'Loop movie'), () => setLoop(!loop), { pressed: loop, cls: 'v-large' }), h('div', { className: 'v-large' }, captionButton), b(muted ? 'mute' : 'sound', vTextPair('Couper l’écoute', 'Mute monitor'), () => setMuted(!muted), { pressed: muted }), !embed && b('expand', expandText, () => setExpanded(!expanded), { pressed: expanded }))),
             h('input', { className: 'v-scrub', type: 'range', min: 0, max: total || 1, step: 1, value: time, style: { '--at': 100 * time / (total || 1) + '%' }, disabled: !total, 'aria-label': vTextPair('Position de lecture', 'Playback position'), onChange: e => seek(+e.target.value) }))
           const tools = h('div', { className: 'v-tools' }, h('div', { className: 'v-row' },
             b('undo', vTextPair('Annuler', 'Undo'), () => history(false), { disabled: fixed || !snapshot.canUndo }), b('redo', vTextPair('Rétablir', 'Redo'), () => history(true), { disabled: fixed || !snapshot.canRedo }),
@@ -6354,7 +6372,7 @@ window.__ModuleLoader__.load({
             h(Tracks, { project: view, items, info, time, selected, select: setSelected, inspect: () => { if (!fixed) pane('clip') }, seek, commit, zoom, urlFor, hidden, toggleVideo: () => setHidden(!hidden), addMedia, busy: fixed, playing }))
           let content
           if (panel === 'clip' || panel === 'mix') content = h(Inspector, { panel, project, items, selected, commit, seek, solo, setSolo, busy, close })
-          else if (panel === 'export') content = h(Output, { id, scope, snapshot, clip, total, close, onError: fail })
+          else if (panel === 'export') content = h(Output, { id, scope, snapshot, clip, total, close, onError: fail, embed })
           else if (panel === 'recipes') content = h(Recipes, { project, selected, time, preview, commit, close, busy, compare })
           else if (['notes', 'grade', 'captions'].includes(panel)) content = h(ReviewPane, { key: panel, panel, project, time, selected, box, onBox: setBox, seek, saveMeta: setMeta, busy, close, previewGrade: setGrade })
           else if (panel === 'project') content = h('div', { className: 'v-stack' },
@@ -6368,7 +6386,7 @@ window.__ModuleLoader__.load({
             b('grid', vTextPair('Grille de cadrage', 'Framing grid'), () => setGrid(!grid), { pressed: grid, text: true }),
             b('loop', vTextPair('Lecture en boucle', 'Loop playback'), () => setLoop(!loop), { pressed: loop, text: true }),
             b('prev', vTextPair('Image précédente', 'Previous frame'), () => seek(time - frame), { text: true }), b('forward', vTextPair('Image suivante', 'Next frame'), () => seek(time + frame), { text: true }),
-            b('expand', expandText, () => { close(); setExpanded(!expanded) }, { text: true }),
+            !embed && b('expand', expandText, () => { close(); setExpanded(!expanded) }, { text: true }),
             h('p', null, vTextPair('Espace : lecture · S : scinder · ← → : image par image · ⌘/Ctrl Z : annuler.', 'Space: play · S: split · ← →: step · ⌘/Ctrl Z: undo.')))
           const splitter = h('div', { className: 'v-divider', onPointerDown: e => e.currentTarget.setPointerCapture(e.pointerId), onPointerMove: e => {
             if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
@@ -6383,9 +6401,30 @@ window.__ModuleLoader__.load({
               : h('div', { className: 'v-work' }, h('div', { className: 'v-body', ref: body }, viewer, splitter, sequence,
                 h('div', { className: 'v-mobiletools' }, gradeButton, mixButton, captionButton)),
               panel && h('aside', { className: 'v-drawer' }, h('div', { className: 'v-row' }, h('strong', null, titles[panel]), b('close', vTextPair('Fermer', 'Close'), close)), content)),
-            h('nav', { className: 'v-mobile' }, b('projects', vTextPair('Projets', 'Projects'), onBack, { text: true, disabled: busy }), b('library', 'Assets', () => navigate(true), { text: true, pressed: library }), b('frames', montage, () => navigate(false), { text: true, pressed: !library }), b('spark', 'Kaby', () => pane('recipes'), { text: true })),
+            !embed && h('nav', { className: 'v-mobile' }, b('projects', vTextPair('Projets', 'Projects'), onBack, { text: true, disabled: busy }), b('library', 'Assets', () => navigate(true), { text: true, pressed: library }), b('frames', montage, () => navigate(false), { text: true, pressed: !library }), b('spark', 'Kaby', () => pane('recipes'), { text: true })),
             progress && h('div', { className: 'v-banner' }, h(Transfer, { progress, stop: () => upload.current?.abort() })),
             !progress && (error || toast) && h('div', { className: 'v-banner v-row', role: error ? 'alert' : 'status' }, h('span', null, error || toast), error && b('redo', vTextPair('Actualiser', 'Refresh'), reload, { disabled: busy }), b('close', vTextPair('Fermer', 'Close'), () => { setError(''); setToast('') })))
+        }
+
+        /* The same editor, inside a record of the Creative Studio app (kybernos-db/screens/creative-video.js).
+           The record already has the title, the assets, the comments and Kaby: `embed` tells the editor what the page around it does.
+           embed: { title, pick (button, { add, files }), onFile (item, file), onChange (state, commands), onRender (job) } */
+        function Embedded ({ id, scope, embed }) {
+          const [version, setVersion] = useState(0)
+          return h('section', { className: 'kbst', 'data-kb': 'studio-embedded' }, h('style', null, css),
+            h(Editor, { key: version, id, scope, embed, initial: [], consumed: () => {}, reload: () => setVersion(v => v + 1) }))
+        }
+        /** Follow a render to its end, even when its panel is closed. */
+        function followRender (id, scope, jobId, done) {
+          const wait = failures => setTimeout(async () => {
+            try {
+              const { job } = await editorCall(id, scope, { action: 'status' })
+              if (job.jobId !== jobId) return
+              if (job.state === 'running') return wait(0)
+              if (job.state === 'ready') done(job)
+            } catch { if (failures < 5) wait(failures + 1) }
+          }, 1000)
+          wait(0)
         }
 
         function Form ({ project, onDone, onCancel, reload, scope, refreshProjects, files }) {
@@ -6449,7 +6488,7 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'action', disabled: busy, onClick: onCancel }, kt('Annuler', 'Cancel'))))
         }
 
-        return function Studio ({ toolbar }) {
+        function Studio ({ toolbar }) {
           const [projects, setProjects] = useState(null)
           const [scope, setScope] = useState(null)
           const [error, setError] = useState(null)
@@ -6541,6 +6580,33 @@ window.__ModuleLoader__.load({
               typeof window !== 'undefined' && window.__KB_MODULE__ && window.__KB_MODULE__.Actions ? h(window.__KB_MODULE__.Actions, { id: 'studio', title: kt('Studio', 'Studio') }) : null,
               !editing && projects?.length ? start : null), restoreStatus && !restoring.current && h('p', { role: 'alert' }, restoreStatus), body)
         }
+        return { Studio, Embedded }
+      }
+
+      /* What the Creative Studio app (kybernos-db) uses from its frame of the same origin: the store of the edits and the editor itself. */
+      function bridge (React, Embedded) {
+        const roots = () => {
+          for (const name of ['react-dom/client', 'react-dom']) {
+            try { const dom = require(name); if (typeof dom?.createRoot === 'function') return dom } catch { /* not offered */ }
+          }
+          return null
+        }
+        return {
+          version: 1, message: errorText, url: mediaUrl, download: editorUrl,
+          projects: () => request(null),
+          create: (scope, title, requestId) => request({ action: 'create', title, fps: { num: 30, den: 1 }, requestId }, undefined, scope),
+          state: (id, scope) => editorCall(id, scope),
+          items: async (id, scope) => (await mediaRequest(id, scope)).items,
+          send: async (id, scope, file) => (await mediaRequest(id, scope, undefined, file)).item,
+          attach: async (id, scope, from, mediaId) => (await editorCall(id, scope, { action: 'attach', from, mediaId })).item,
+          mount (el, props) {
+            const root = roots()?.createRoot(el)
+            if (!root) return null
+            const draw = props => root.render(React.createElement(Embedded, props))
+            draw(props)
+            return { draw, stop: () => setTimeout(() => root.unmount(), 0) }
+          }
+        }
       }
 
       function menu () {
@@ -6558,9 +6624,13 @@ window.__ModuleLoader__.load({
         name: 'kybernos-studio', inject: ['slots'],
         apply (ctx) {
           try {
-            const Page = build(require('react'))
+            const React = require('react'), { Studio: Page, Embedded } = build(React)
             ctx.effect(() => ctx.slots.inject(SLOT, () => ctx.slots.register({ name: SLOT, key: ROW.id }, Page)), 'studio: projects')
             ctx.effect(menu, 'studio: menu')
+            ctx.effect(() => {
+              const studio = window.__KB_STUDIO__ = bridge(React, Embedded)
+              return () => { if (window.__KB_STUDIO__ === studio) delete window.__KB_STUDIO__ }
+            }, 'studio: editor for the apps')
           } catch { console.warn('[kybernos-studio] Project page unavailable') }
         },
         __test: { visible, duration, rateText, request, message, mediaRequest, mediaUrl, mergeItem, fileTitle, fileError, bytes, editorCall, placement, studioValidate, editorUrl, studioBackup, studioRestore }

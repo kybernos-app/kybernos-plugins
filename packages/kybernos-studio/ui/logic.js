@@ -17,7 +17,7 @@ async function editorCall (id, scope, body, signal) {
   if (res.status === 401) throw new Error('unauthorized')
   const data = await res.json().catch(() => null)
   if (!res.ok || !data?.ok) throw new Error(data?.error || 'unavailable')
-  if (!data.info && !data.job && (data.project?.id !== id || !Number.isInteger(data.rev))) throw new Error('invalid_response')
+  if (!data.info && !data.job && !data.item && (data.project?.id !== id || !Number.isInteger(data.rev))) throw new Error('invalid_response')
   return data
 }
 function errorText (code) {
