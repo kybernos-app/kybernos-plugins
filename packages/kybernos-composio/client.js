@@ -2153,6 +2153,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
 
     /** The window « Teach Kaby an app »: an address, what the site offers of itself, then the gesture. */
     const LearnModal = (props) => {
+      useLnEscape(props.onClose)
       const [url, setUrl] = React.useState(props.url || '')
       const [seen, setSeen] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
@@ -2196,7 +2197,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
           btn(kbt('kb.cp.ln.go'), go, true, { disabled: !ok, 'data-kb': 'learn-go' }))]
       else body = [h('div', { key: 'h', className: 'kbcp-help2' }, kbt('kb.cp.ln.first')), h('button', { key: 'b', type: 'button', className: 'kbla-link', onClick: () => { setNative(true); setErr(null) } }, kbt('kb.cp.ln.native'))]
       return h('div', { className: 'kb7-overlay', onClick: props.onClose },
-        h('div', { className: 'kb7-modal', style: { maxWidth: 560 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': kbt('kb.cp.ln.title'), 'data-kb': 'learn-modal', onClick: (e) => e.stopPropagation(), onKeyDown: (e) => { if (e.key === 'Escape') props.onClose() } },
+        h('div', { className: 'kb7-modal', style: { maxWidth: 560 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': kbt('kb.cp.ln.title'), 'data-kb': 'learn-modal', onClick: (e) => e.stopPropagation() },
           h('div', { className: 'kb7-mhead' },
             h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'kb7-mname' }, kbt('kb.cp.ln.title')), h('div', { className: 'kb7-mcat' }, kbt('kb.cp.ln.sub'))),
             h('button', { type: 'button', className: 'kbcp-btn', onClick: props.onClose, 'aria-label': kbt('kb.cp.close') }, Icon('x', 14))),
@@ -2220,6 +2221,17 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
         h('div', { className: 'kb7-foot' }, h('span', { className: 'kb7-pill' + (changed ? ' pend' : '') }, kbt(changed ? 'kb.cp.ln.review' : 'kb.cp.connected')), h('span', { className: 'kbla-tag' }, Icon('eye', 13), kbt('kb.cp.ln.tag'))))
     }
 
+    /** Escape closes a window of the taught apps, wherever the focus is: a button that greys out during a try drops it on the page. */
+    const useLnEscape = (close) => {
+      const last = React.useRef(close)
+      last.current = close
+      React.useEffect(() => {
+        const key = (e) => { if (e.key === 'Escape' && e.defaultPrevented !== true) last.current() }
+        window.addEventListener('keydown', key)
+        return () => window.removeEventListener('keydown', key)
+      }, [])
+    }
+
     /** The answer of a try. */
     const LearnResult = (props) => {
       const r = props.result
@@ -2234,6 +2246,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
 
     /** The sheet of a kept app: its actions, its rules, its uses, who may use it. */
     const LearnSheet = (props) => {
+      useLnEscape(props.onClose)
       const a = props.app
       const [tab, setTab] = React.useState('actions')
       const [err, setErr] = React.useState(null)
@@ -2321,7 +2334,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
                 del ? btn(kbt('kb.cp.form.cancel'), () => setDel(false)) : null,
                 btn(kbt(del ? 'kb.cp.ln.delyes' : 'kb.cp.ln.del'), async () => { if (!del) { setDel(true); return } const r = await call('remove', { app: a.id }); if (r.ok === true) { props.onClose(); props.reload() } }, del, { 'data-kb': 'learned-remove' }))]
       return h('div', { className: 'kb7-overlay', onClick: props.onClose },
-        h('div', { className: 'kb7-modal', style: { maxWidth: 680 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': a.name, 'data-kb': 'learned-sheet', onClick: (e) => e.stopPropagation(), onKeyDown: (e) => { if (e.key === 'Escape') props.onClose() } },
+        h('div', { className: 'kb7-modal', style: { maxWidth: 680 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': a.name, 'data-kb': 'learned-sheet', onClick: (e) => e.stopPropagation() },
           h('div', { className: 'kb7-mhead' }, kbLnTile(a.name, 44),
             h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'kb7-mname' }, a.name), h('div', { className: 'kb7-mcat' }, a.host)),
             h('button', { type: 'button', className: 'kbcp-btn', autoFocus: true, onClick: props.onClose, 'aria-label': kbt('kb.cp.close') }, Icon('x', 14))),
