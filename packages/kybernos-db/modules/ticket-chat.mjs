@@ -27,8 +27,8 @@ const no = (error, message) => ({ ok: false, error, message })
 const valueOf = (r) => (r !== null && typeof r === 'object' && 'ok' in r ? (r.ok === true ? r.value ?? r : null) : r ?? null)
 
 const ASK = {
-  en: (n) => `Handle ticket ${n}: read the request and what was exchanged, tell me what you understand, then propose the answer or the next step. Send nothing to the customer, call nobody and refund nothing without my agreement.`,
-  fr: (n) => `Prends en charge le ticket ${n} : lis la demande et les échanges, dis-moi ce que tu en comprends, puis propose la réponse ou la prochaine étape. N’envoie rien au client, n’appelle personne et ne rembourse rien sans mon accord.`,
+  en: 'Handle ticket {n}: read the request and what was exchanged, tell me what you understand, then propose the answer or the next step. Send nothing to the customer, call nobody and refund nothing without my agreement.',
+  fr: 'Prends en charge le ticket {n} : lis la demande et les échanges, dis-moi ce que tu en comprends, puis propose la réponse ou la prochaine étape. N’envoie rien au client, n’appelle personne et ne rembourse rien sans mon accord.',
 }
 
 /** What Kaby is told in the chat of a ticket. The data is one JSON line where `<` is escaped, so no text of a customer can close the block and speak as somebody else. */
@@ -141,7 +141,7 @@ export function makeTicketChat ({ service, seen, controller, archived = () => []
       const r = await open(b, id, t.number, op === 'new', { via: 'page', person })
       if (op !== 'ask' || !r.ok || r.session === null) return r
       try {
-        const text = (ASK[lang] ?? ASK.en)(Number.isInteger(t.number) ? '#' + t.number : '')
+        const text = (ASK[lang] ?? ASK.en).replace('{n}', Number.isInteger(t.number) ? '#' + t.number : '')
         const ack = await controller().prompt({ requestId: 'kb-ticket-' + randomUUID(), sessionId: r.session, mode: 'queue', content: [{ type: 'text', text }] }, AbortSignal.timeout(WAIT_MS))
         return ack?.ok === false ? no('no_chat', 'the chat refused the message') : { ...r, asked: true }
       } catch (e) { return no('no_chat', 'the chat refused the message') }
