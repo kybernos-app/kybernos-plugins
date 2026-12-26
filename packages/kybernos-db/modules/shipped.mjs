@@ -15,6 +15,7 @@ import { CALLS, COURSES, DISCUSSIONS, EVENTS } from './meet-rows.mjs'
 import { CONTRACTS, FLEET, RECRUITING, RESOURCES } from './office-rows.mjs'
 import { SIGNATURES_MODULE } from './signatures.mjs'
 import { LEAVE, PAYROLL, PROJECT_WORK, TIME } from './team-rows.mjs'
+import { LOGS, PLACE } from './supply.mjs'
 
 export const KNOWLEDGE = 'knowledge'
 export const HELPDESK = 'helpdesk'
@@ -25,18 +26,44 @@ export const WEBSITE = 'website'
 export const FORMS = 'forms'
 export const BLOG = 'blog'
 export const SHOP = 'shop'
+export const INVENTORY = 'inventory'
+export const PURCHASES = 'purchases'
+export const MANUFACTURING = 'manufacturing'
+export const QUALITY = 'quality'
+export const MAINTENANCE = 'maintenance'
+export const POS = 'pos'
+/** The modules that move goods, over the places and the lots of `supply`. */
+export const GOODS = Object.freeze([INVENTORY, PURCHASES, MANUFACTURING, QUALITY, MAINTENANCE, POS])
 /** The work of a team (team-rows.mjs). */
 export const TEAM = Object.freeze([PROJECT_WORK, TIME, LEAVE, PAYROLL, CONTRACTS, RECRUITING, DISCUSSIONS, CALLS, RESOURCES, FLEET, EVENTS, COURSES])
-export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, NOTES, HELPDESK, PEOPLE, APPOINTMENTS, WEBSITE, FORMS, BLOG, SHOP, ...TEAM, CREATIVE, ...COMMERCE])
+export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, NOTES, HELPDESK, PEOPLE, APPOINTMENTS, WEBSITE, FORMS, BLOG, SHOP, ...GOODS, ...TEAM, CREATIVE, ...COMMERCE])
 /** Modules with amounts: they take the currency the base already uses. */
 const PRICED = Object.freeze([SHOP, PAYROLL, CONTRACTS, FLEET, RESOURCES, EVENTS])
 /** Shipped modules nobody asks for by name: they go in with one that needs them, never back on when the person turned them off. */
 const NEEDED = Object.freeze(['crm', 'crm-activities', SIGNATURES_MODULE])
 /** Two that go in, are brought up to date and come back on through their own door. */
 const DOORS = Object.freeze({ projects: projectsDoor, 'project-tasks': projectTasksDoor })
+/** Two that have no switch of their own: they come back on with the first module that needs them. */
+const UNDER = Object.freeze(['supply', 'workshop'])
+const PLACES = Object.freeze({ en: [['Main stock', 'store'], ['On the way', 'transit'], ['Refused', 'refused']], fr: [['Stock principal', 'store'], ['En route', 'transit'], ['Refusés', 'refused']] })
 /** A manifest as shipped, raw. */
 export const shippedManifest = almManifest
 const no = (code, message, extra) => ({ ok: false, code, message, ...(extra || {}) })
+
+/** The money of a module in the currency of the base; a price for one gram keeps its decimals. */
+function sameMoney (db, mod) {
+  const fields = [...mod.objects, ...mod.extends].flatMap((o) => o.fields).filter((f) => f.type === 'money')
+  const precision = new Map(fields.map((f) => [f, f.precision ?? 0]))
+  priced(db, mod)
+  for (const f of fields) f.precision = Math.max(f.precision ?? 0, precision.get(f))
+  return mod
+}
+/** What a manifest cannot say: the journals that are only added to, and the first places. */
+function finish (db, id, by) {
+  for (const key of shippedManifest(id).objects.map((o) => o.key).filter((k) => LOGS.includes(k))) { const r = db.updateObject(key, { log: true }, by); if (!r.ok) return r }
+  if (id === 'supply' && db.count(PLACE) === 0) for (const [i, [title, kind]] of PLACES[languageOfDb(db) === 'fr' ? 'fr' : 'en'].entries()) { const r = db.create(PLACE, { title, kind, main: i === 0 }, by); if (!r.ok) return r }
+  return { ok: true }
+}
 
 /** `{ ok: true, db, installed: [ids] }`, or `{ ok: false, code, message }`. Asked again, it changes nothing; a module that was turned off comes back with its rows. */
 export function installShipped (service, { id, lang = 'en', by = 'person', snapshots }) {
@@ -56,16 +83,20 @@ export function installShipped (service, { id, lang = 'en', by = 'person', snaps
     // what it needs first: it is checked against the tables they add
     for (const need of shippedManifest(want).requires) {
       if (Object.hasOwn(DOORS, need)) { const r = DOORS[need](service).link({ lang, by }); if (!r.ok) return no(r.error, r.message); continue }
-      if (known) continue
+      if (known && !GOODS.includes(want) && !UNDER.includes(want)) continue
+      if (UNDER.includes(need)) { const r = put(need); if (r !== null) return r; continue }
       if (!OFFERED.includes(need) && (!NEEDED.includes(need) || base.db.modules().some((m) => m.id === need))) continue
       const r = put(need)
       if (r !== null) return r
     }
     const v = validateModule(shippedManifest(want), known ? [] : base.db.objects({ all: true }), { lang: languageOfDb(base.db) })
     if (!known && !v.ok) return no('invalid', String(v.errors[0] || 'the module does not fit this base'), { errors: v.errors })
-    const r = installModule({ db: base.db, module: known ? { id: want } : PRICED.includes(want) ? priced(base.db, v.resolved) : v.resolved, source: 'shipped', by, snapshots: snapshots(base.id), taken: copy })
+    const r = installModule({ db: base.db, module: known ? { id: want } : PRICED.includes(want) ? priced(base.db, v.resolved) : GOODS.includes(want) || UNDER.includes(want) ? sameMoney(base.db, v.resolved) : v.resolved, source: 'shipped', by, snapshots: snapshots(base.id), taken: copy })
     if (!r.ok) return r
-    if (!known) copy = r.entry.snapshot
+    if (!known) {
+      copy = r.entry.snapshot
+      if (GOODS.includes(want) || UNDER.includes(want)) { const f = finish(base.db, want, by); if (!f.ok) return f }
+    }
     installed.push(want)
     return null
   }

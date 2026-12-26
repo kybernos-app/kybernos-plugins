@@ -71,6 +71,7 @@ const quantityOf = (v) => (typeof v === 'number' && Number.isFinite(v) && Math.a
 /** What a movement is about. The product is written beside the variant so a line reads on its own; the totals only follow the variant. */
 const aboutVariant = (db, id) => ({ variant: id, product: db.get(VARIANT, id).values.product })
 
+/** `about.at` (supply.mjs) is the place and the lot it is about, with the quantity there: a count is compared with that, not with the whole stock. */
 function move (db, about, by, sign, line) {
   const t = stockTables(db)
   if (t === null) return no('no_stock', 'the Products module is not on in this app')
@@ -80,9 +81,10 @@ function move (db, about, by, sign, line) {
     const none = stockless(db, db.get(VARIANT, v.id).values.product)
     if (none !== null) return none
     const before = db.get(VARIANT, v.id).values.stock
-    const said = line(t, before ?? 0)
+    const { quantity: here, ...at } = about.at ?? {}
+    const said = line(t, here ?? before ?? 0)
     if (said.ok === false) return said
-    const r = db.create(MOVE, { ...said, ...aboutVariant(db, v.id), ...(blank(about.document) ? {} : { document: about.document }) }, by, sign)
+    const r = db.create(MOVE, { ...said, ...at, ...aboutVariant(db, v.id), ...(blank(about.document) ? {} : { document: about.document }) }, by, sign)
     return r.ok ? { ok: true, move: r.record, variant: v.id, before, after: db.get(VARIANT, v.id).values.stock } : r
   })
 }

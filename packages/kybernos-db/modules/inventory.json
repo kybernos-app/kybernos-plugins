@@ -1,0 +1,471 @@
+{
+  "id": "inventory",
+  "version": "1.0.0",
+  "name": {
+    "en": "Inventory",
+    "fr": "Stock"
+  },
+  "description": {
+    "en": "What you have, where, and in which lots. Transfers between your places, and counts done while you stay open.",
+    "fr": "Ce que tu as, où, et dans quels lots. Les transferts entre tes lieux, et les inventaires sans fermer."
+  },
+  "requires": [
+    "core",
+    "products",
+    "supply"
+  ],
+  "objects": [
+    {
+      "key": "stock_transfer",
+      "label": {
+        "en": "Transfers",
+        "fr": "Transferts"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Number",
+            "fr": "Numéro"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "To prepare",
+                "fr": "À préparer"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "sent",
+              "label": {
+                "en": "On the way",
+                "fr": "En route"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Received",
+                "fr": "Reçu"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "from",
+          "type": "relation",
+          "label": {
+            "en": "From",
+            "fr": "De"
+          },
+          "to": "warehouse",
+          "inverse": {
+            "en": "Transfers out",
+            "fr": "Transferts partis"
+          }
+        },
+        {
+          "key": "dest",
+          "type": "relation",
+          "label": {
+            "en": "To",
+            "fr": "Vers"
+          },
+          "to": "warehouse",
+          "inverse": {
+            "en": "Transfers in",
+            "fr": "Transferts arrivés"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Sent on",
+            "fr": "Parti le"
+          }
+        },
+        {
+          "key": "got_on",
+          "type": "date",
+          "label": {
+            "en": "Received on",
+            "fr": "Reçu le"
+          }
+        },
+        {
+          "key": "note",
+          "type": "longtext",
+          "label": {
+            "en": "Note",
+            "fr": "Note"
+          }
+        }
+      ]
+    },
+    {
+      "key": "transfer_line",
+      "label": {
+        "en": "Transfer lines",
+        "fr": "Lignes de transfert"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Item",
+            "fr": "Article"
+          }
+        },
+        {
+          "key": "transfer",
+          "type": "relation",
+          "label": {
+            "en": "Transfer",
+            "fr": "Transfert"
+          },
+          "to": "stock_transfer",
+          "inverse": {
+            "en": "Lines",
+            "fr": "Lignes"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Transfers",
+            "fr": "Transferts"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Transfers",
+            "fr": "Transferts"
+          }
+        },
+        {
+          "key": "lot",
+          "type": "relation",
+          "label": {
+            "en": "Lot",
+            "fr": "Lot"
+          },
+          "to": "stock_lot",
+          "inverse": {
+            "en": "Transfers",
+            "fr": "Transferts"
+          }
+        },
+        {
+          "key": "sent",
+          "type": "number",
+          "label": {
+            "en": "Sent",
+            "fr": "Envoyé"
+          }
+        },
+        {
+          "key": "got",
+          "type": "number",
+          "label": {
+            "en": "Received",
+            "fr": "Reçu"
+          }
+        }
+      ]
+    },
+    {
+      "key": "stock_count",
+      "label": {
+        "en": "Counts",
+        "fr": "Inventaires"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "warehouse",
+          "type": "relation",
+          "label": {
+            "en": "Location",
+            "fr": "Lieu"
+          },
+          "to": "warehouse",
+          "inverse": {
+            "en": "Counts",
+            "fr": "Inventaires"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Prepared",
+                "fr": "Préparé"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "doing",
+              "label": {
+                "en": "In progress",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Applied",
+                "fr": "Appliqué"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "blind",
+          "type": "checkbox",
+          "label": {
+            "en": "Hide the expected quantity",
+            "fr": "Cacher la quantité attendue"
+          }
+        },
+        {
+          "key": "gap",
+          "type": "money",
+          "label": {
+            "en": "Value of the gaps",
+            "fr": "Valeur des écarts"
+          },
+          "currency": "EUR"
+        }
+      ]
+    },
+    {
+      "key": "count_line",
+      "label": {
+        "en": "Count lines",
+        "fr": "Lignes d’inventaire"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Item",
+            "fr": "Article"
+          }
+        },
+        {
+          "key": "count",
+          "type": "relation",
+          "label": {
+            "en": "Count",
+            "fr": "Inventaire"
+          },
+          "to": "stock_count",
+          "inverse": {
+            "en": "Lines",
+            "fr": "Lignes"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Counts",
+            "fr": "Inventaires"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Counts",
+            "fr": "Inventaires"
+          }
+        },
+        {
+          "key": "lot",
+          "type": "relation",
+          "label": {
+            "en": "Lot",
+            "fr": "Lot"
+          },
+          "to": "stock_lot",
+          "inverse": {
+            "en": "Counts",
+            "fr": "Inventaires"
+          }
+        },
+        {
+          "key": "counted",
+          "type": "number",
+          "label": {
+            "en": "Counted",
+            "fr": "Compté"
+          }
+        },
+        {
+          "key": "seen",
+          "type": "number",
+          "label": {
+            "en": "In stock when counted",
+            "fr": "En stock au comptage"
+          }
+        },
+        {
+          "key": "counted_at",
+          "type": "text",
+          "label": {
+            "en": "Counted at",
+            "fr": "Compté à"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "stock_transfer",
+      "id": "stock-transfer-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "stock_transfer",
+      "id": "stock-transfer-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "stock_count",
+      "id": "stock-count-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ],
+  "profiles": [
+    {
+      "id": "member",
+      "label": {
+        "en": "Team member",
+        "fr": "Membre de l’équipe"
+      },
+      "grants": [
+        {
+          "object": "stock_transfer",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        {
+          "object": "transfer_line",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        {
+          "object": "stock_count",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        {
+          "object": "count_line",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        }
+      ]
+    }
+  ]
+}

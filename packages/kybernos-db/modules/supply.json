@@ -1,0 +1,536 @@
+{
+  "id": "supply",
+  "version": "1.0.0",
+  "name": {
+    "en": "Locations and lots",
+    "fr": "Lieux et lots"
+  },
+  "description": {
+    "en": "Where the stock is, and which lot it comes from. Purchases, Inventory, Manufacturing, Quality and the till share it.",
+    "fr": "Où est le stock, et de quel lot il vient. Achats, Stock, Fabrication, Qualité et la caisse le partagent."
+  },
+  "requires": [
+    "core",
+    "products"
+  ],
+  "objects": [
+    {
+      "key": "warehouse",
+      "label": {
+        "en": "Locations",
+        "fr": "Lieux"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {
+            "en": "Type",
+            "fr": "Type"
+          },
+          "options": [
+            {
+              "key": "store",
+              "label": {
+                "en": "Stock",
+                "fr": "Stock"
+              },
+              "color": "green"
+            },
+            {
+              "key": "transit",
+              "label": {
+                "en": "On the way",
+                "fr": "En route"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "refused",
+              "label": {
+                "en": "Refused",
+                "fr": "Refusés"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "main",
+          "type": "checkbox",
+          "label": {
+            "en": "Main place",
+            "fr": "Lieu principal"
+          }
+        },
+        {
+          "key": "parent",
+          "type": "relation",
+          "label": {
+            "en": "Inside",
+            "fr": "Dans"
+          },
+          "to": "warehouse",
+          "inverse": {
+            "en": "Places inside",
+            "fr": "Lieux à l’intérieur"
+          }
+        },
+        {
+          "key": "address",
+          "type": "longtext",
+          "label": {
+            "en": "Address",
+            "fr": "Adresse"
+          }
+        }
+      ]
+    },
+    {
+      "key": "stock_lot",
+      "label": {
+        "en": "Lots",
+        "fr": "Lots"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Number",
+            "fr": "Numéro"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Lots",
+            "fr": "Lots"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Lots",
+            "fr": "Lots"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "free",
+              "label": {
+                "en": "Free",
+                "fr": "Libre"
+              },
+              "color": "green"
+            },
+            {
+              "key": "hold",
+              "label": {
+                "en": "On hold",
+                "fr": "En attente"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "blocked",
+              "label": {
+                "en": "Blocked",
+                "fr": "Bloqué"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "ready",
+          "type": "date",
+          "label": {
+            "en": "Ready on",
+            "fr": "Disponible le"
+          }
+        },
+        {
+          "key": "expires",
+          "type": "date",
+          "label": {
+            "en": "Use before",
+            "fr": "À utiliser avant"
+          }
+        },
+        {
+          "key": "source",
+          "type": "text",
+          "label": {
+            "en": "Origin",
+            "fr": "Origine"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "label": {
+            "en": "Supplier",
+            "fr": "Fournisseur"
+          },
+          "to": "contact",
+          "inverse": {
+            "en": "Lots",
+            "fr": "Lots"
+          }
+        },
+        {
+          "key": "why",
+          "type": "text",
+          "label": {
+            "en": "Why it is held",
+            "fr": "Raison du blocage"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "stock_move",
+      "fields": [
+        {
+          "key": "warehouse",
+          "type": "relation",
+          "label": {
+            "en": "Location",
+            "fr": "Lieu"
+          },
+          "to": "warehouse",
+          "inverse": {
+            "en": "Movements",
+            "fr": "Mouvements"
+          }
+        },
+        {
+          "key": "lot",
+          "type": "relation",
+          "label": {
+            "en": "Lot",
+            "fr": "Lot"
+          },
+          "to": "stock_lot",
+          "inverse": {
+            "en": "Movements",
+            "fr": "Mouvements"
+          }
+        },
+        {
+          "key": "cost",
+          "type": "money",
+          "label": {
+            "en": "Unit cost",
+            "fr": "Coût unitaire"
+          },
+          "currency": "EUR",
+          "precision": 4
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        }
+      ],
+      "options": {
+        "kind": [
+          {
+            "key": "receipt",
+            "label": {
+              "en": "Received",
+              "fr": "Réception"
+            },
+            "color": "green"
+          },
+          {
+            "key": "sale",
+            "label": {
+              "en": "Sale",
+              "fr": "Vente"
+            },
+            "color": "teal"
+          },
+          {
+            "key": "transfer",
+            "label": {
+              "en": "Transfer",
+              "fr": "Transfert"
+            },
+            "color": "blue"
+          },
+          {
+            "key": "use",
+            "label": {
+              "en": "Used",
+              "fr": "Consommé"
+            },
+            "color": "amber"
+          },
+          {
+            "key": "make",
+            "label": {
+              "en": "Made",
+              "fr": "Fabriqué"
+            },
+            "color": "green"
+          },
+          {
+            "key": "back",
+            "label": {
+              "en": "Returned",
+              "fr": "Retour"
+            },
+            "color": "red"
+          }
+        ]
+      }
+    },
+    {
+      "object": "product",
+      "fields": [
+        {
+          "key": "unit",
+          "type": "choice",
+          "label": {
+            "en": "Unit",
+            "fr": "Unité"
+          },
+          "options": [
+            {
+              "key": "u",
+              "label": {
+                "en": "piece",
+                "fr": "pièce"
+              }
+            },
+            {
+              "key": "kg",
+              "label": {
+                "en": "kg",
+                "fr": "kg"
+              }
+            },
+            {
+              "key": "g",
+              "label": {
+                "en": "g",
+                "fr": "g"
+              }
+            },
+            {
+              "key": "l",
+              "label": {
+                "en": "litre",
+                "fr": "litre"
+              }
+            },
+            {
+              "key": "ml",
+              "label": {
+                "en": "ml",
+                "fr": "ml"
+              }
+            },
+            {
+              "key": "m",
+              "label": {
+                "en": "metre",
+                "fr": "mètre"
+              }
+            },
+            {
+              "key": "m2",
+              "label": {
+                "en": "m²",
+                "fr": "m²"
+              }
+            },
+            {
+              "key": "h",
+              "label": {
+                "en": "hour",
+                "fr": "heure"
+              }
+            }
+          ]
+        },
+        {
+          "key": "track",
+          "type": "choice",
+          "label": {
+            "en": "Tracked",
+            "fr": "Suivi"
+          },
+          "options": [
+            {
+              "key": "none",
+              "label": {
+                "en": "By quantity",
+                "fr": "Par quantité"
+              }
+            },
+            {
+              "key": "lot",
+              "label": {
+                "en": "By lot",
+                "fr": "Par lot"
+              },
+              "color": "blue"
+            }
+          ]
+        },
+        {
+          "key": "usage",
+          "type": "choice",
+          "label": {
+            "en": "Used as",
+            "fr": "Rôle"
+          },
+          "options": [
+            {
+              "key": "sold",
+              "label": {
+                "en": "Sold",
+                "fr": "Vendu"
+              },
+              "color": "green"
+            },
+            {
+              "key": "raw",
+              "label": {
+                "en": "Material",
+                "fr": "Matière"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "pack",
+              "label": {
+                "en": "Packaging",
+                "fr": "Emballage"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "part",
+              "label": {
+                "en": "Part",
+                "fr": "Pièce"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "semi",
+              "label": {
+                "en": "Semi-finished",
+                "fr": "Intermédiaire"
+              },
+              "color": "blue"
+            }
+          ]
+        },
+        {
+          "key": "high",
+          "type": "number",
+          "label": {
+            "en": "Maximum",
+            "fr": "Maximum"
+          }
+        },
+        {
+          "key": "model",
+          "type": "attachment",
+          "label": {
+            "en": "3D file (GLB)",
+            "fr": "Fichier 3D (GLB)"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "warehouse",
+      "id": "warehouse-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "stock_lot",
+      "id": "stock-lot-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ],
+  "profiles": [
+    {
+      "id": "member",
+      "label": {
+        "en": "Team member",
+        "fr": "Membre de l’équipe"
+      },
+      "grants": [
+        {
+          "object": "warehouse",
+          "do": [
+            "read"
+          ]
+        },
+        {
+          "object": "stock_lot",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        }
+      ]
+    }
+  ]
+}

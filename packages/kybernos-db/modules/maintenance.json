@@ -1,0 +1,422 @@
+{
+  "id": "maintenance",
+  "version": "1.0.0",
+  "name": {
+    "en": "Maintenance",
+    "fr": "Maintenance"
+  },
+  "description": {
+    "en": "Your equipment, the care it needs and when, and each breakdown with how long it lasted.",
+    "fr": "Tes équipements, l’entretien qu’il leur faut et quand, et chaque panne avec sa durée."
+  },
+  "requires": [
+    "core",
+    "workshop"
+  ],
+  "objects": [
+    {
+      "key": "equipment",
+      "label": {
+        "en": "Equipment",
+        "fr": "Équipements"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "center",
+          "type": "relation",
+          "label": {
+            "en": "Work center",
+            "fr": "Poste"
+          },
+          "to": "work_center",
+          "inverse": {
+            "en": "Equipment",
+            "fr": "Équipements"
+          }
+        },
+        {
+          "key": "place",
+          "type": "text",
+          "label": {
+            "en": "Where",
+            "fr": "Où"
+          }
+        },
+        {
+          "key": "serial",
+          "type": "text",
+          "label": {
+            "en": "Serial number",
+            "fr": "Numéro de série"
+          }
+        },
+        {
+          "key": "bought",
+          "type": "date",
+          "label": {
+            "en": "Bought on",
+            "fr": "Acheté le"
+          }
+        },
+        {
+          "key": "warranty",
+          "type": "date",
+          "label": {
+            "en": "Under warranty until",
+            "fr": "Garantie jusqu’au"
+          }
+        },
+        {
+          "key": "meter",
+          "type": "number",
+          "label": {
+            "en": "Hours at the start",
+            "fr": "Heures au départ"
+          }
+        },
+        {
+          "key": "photo",
+          "type": "attachment",
+          "label": {
+            "en": "Photo",
+            "fr": "Photo"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "care_plan",
+      "label": {
+        "en": "Planned care",
+        "fr": "Entretiens prévus"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Care",
+            "fr": "Entretien"
+          }
+        },
+        {
+          "key": "equipment",
+          "type": "relation",
+          "label": {
+            "en": "Equipment",
+            "fr": "Équipement"
+          },
+          "to": "equipment",
+          "inverse": {
+            "en": "Planned care",
+            "fr": "Entretiens prévus"
+          }
+        },
+        {
+          "key": "every",
+          "type": "number",
+          "label": {
+            "en": "Every",
+            "fr": "Tous les"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "choice",
+          "label": {
+            "en": "Counted in",
+            "fr": "Compté en"
+          },
+          "options": [
+            {
+              "key": "days",
+              "label": {
+                "en": "days",
+                "fr": "jours"
+              }
+            },
+            {
+              "key": "hours",
+              "label": {
+                "en": "running hours",
+                "fr": "heures de marche"
+              }
+            }
+          ]
+        },
+        {
+          "key": "last",
+          "type": "date",
+          "label": {
+            "en": "Last done on",
+            "fr": "Dernier fait le"
+          }
+        },
+        {
+          "key": "last_hours",
+          "type": "number",
+          "label": {
+            "en": "Meter at the last one",
+            "fr": "Compteur au dernier"
+          }
+        },
+        {
+          "key": "steps",
+          "type": "longtext",
+          "label": {
+            "en": "What to do",
+            "fr": "À faire"
+          }
+        }
+      ]
+    },
+    {
+      "key": "care_job",
+      "label": {
+        "en": "Interventions",
+        "fr": "Interventions"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Intervention",
+            "fr": "Intervention"
+          }
+        },
+        {
+          "key": "equipment",
+          "type": "relation",
+          "label": {
+            "en": "Equipment",
+            "fr": "Équipement"
+          },
+          "to": "equipment",
+          "inverse": {
+            "en": "Interventions",
+            "fr": "Interventions"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {
+            "en": "Type",
+            "fr": "Type"
+          },
+          "options": [
+            {
+              "key": "care",
+              "label": {
+                "en": "Care",
+                "fr": "Entretien"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "down",
+              "label": {
+                "en": "Breakdown",
+                "fr": "Panne"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "todo",
+              "label": {
+                "en": "To do",
+                "fr": "À faire"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "doing",
+              "label": {
+                "en": "In progress",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Terminée"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Planned on",
+            "fr": "Prévue le"
+          }
+        },
+        {
+          "key": "stopped",
+          "type": "text",
+          "label": {
+            "en": "Stopped since",
+            "fr": "Arrêt depuis"
+          }
+        },
+        {
+          "key": "back",
+          "type": "text",
+          "label": {
+            "en": "Running again at",
+            "fr": "Remise en marche"
+          }
+        },
+        {
+          "key": "cost",
+          "type": "money",
+          "label": {
+            "en": "Cost",
+            "fr": "Coût"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "by_name",
+          "type": "text",
+          "label": {
+            "en": "By",
+            "fr": "Par"
+          }
+        },
+        {
+          "key": "plan",
+          "type": "relation",
+          "label": {
+            "en": "Planned care",
+            "fr": "Entretien prévu"
+          },
+          "to": "care_plan",
+          "inverse": {
+            "en": "Interventions",
+            "fr": "Interventions"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "equipment",
+      "id": "equipment-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "care_plan",
+      "id": "care-plan-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "care_job",
+      "id": "care-job-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "care_job",
+      "id": "care-job-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "date"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "member",
+      "label": {
+        "en": "Team member",
+        "fr": "Membre de l’équipe"
+      },
+      "grants": [
+        {
+          "object": "equipment",
+          "do": [
+            "read"
+          ]
+        },
+        {
+          "object": "care_plan",
+          "do": [
+            "read"
+          ]
+        },
+        {
+          "object": "care_job",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        }
+      ]
+    }
+  ]
+}

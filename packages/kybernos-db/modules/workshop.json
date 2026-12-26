@@ -1,0 +1,173 @@
+{
+  "id": "workshop",
+  "version": "1.0.0",
+  "name": {
+    "en": "Work centers",
+    "fr": "Postes de travail"
+  },
+  "description": {
+    "en": "The places and machines of a workshop, with their hours. Manufacturing and Maintenance share them.",
+    "fr": "Les postes et les machines d’un atelier, avec leurs heures. Fabrication et Maintenance les partagent."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "work_center",
+      "label": {
+        "en": "Work centers",
+        "fr": "Postes de travail"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "rate",
+          "type": "money",
+          "label": {
+            "en": "Cost per hour",
+            "fr": "Coût par heure"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "hours",
+          "type": "number",
+          "label": {
+            "en": "Hours per day",
+            "fr": "Heures par jour"
+          }
+        },
+        {
+          "key": "opens",
+          "type": "text",
+          "label": {
+            "en": "Opens at",
+            "fr": "Ouvre à"
+          }
+        },
+        {
+          "key": "days",
+          "type": "multichoice",
+          "label": {
+            "en": "Works on",
+            "fr": "Travaille le"
+          },
+          "options": [
+            {
+              "key": "mon",
+              "label": {
+                "en": "Monday",
+                "fr": "lundi"
+              }
+            },
+            {
+              "key": "tue",
+              "label": {
+                "en": "Tuesday",
+                "fr": "mardi"
+              }
+            },
+            {
+              "key": "wed",
+              "label": {
+                "en": "Wednesday",
+                "fr": "mercredi"
+              }
+            },
+            {
+              "key": "thu",
+              "label": {
+                "en": "Thursday",
+                "fr": "jeudi"
+              }
+            },
+            {
+              "key": "fri",
+              "label": {
+                "en": "Friday",
+                "fr": "vendredi"
+              }
+            },
+            {
+              "key": "sat",
+              "label": {
+                "en": "Saturday",
+                "fr": "samedi"
+              }
+            },
+            {
+              "key": "sun",
+              "label": {
+                "en": "Sunday",
+                "fr": "dimanche"
+              }
+            }
+          ]
+        },
+        {
+          "key": "x",
+          "type": "number",
+          "label": {
+            "en": "On the plan, left to right (%)",
+            "fr": "Sur le plan, de gauche à droite (%)"
+          }
+        },
+        {
+          "key": "y",
+          "type": "number",
+          "label": {
+            "en": "On the plan, back to front (%)",
+            "fr": "Sur le plan, du fond à l’avant (%)"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "work_center",
+      "id": "work-center-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ],
+  "profiles": [
+    {
+      "id": "member",
+      "label": {
+        "en": "Team member",
+        "fr": "Membre de l’équipe"
+      },
+      "grants": [
+        {
+          "object": "work_center",
+          "do": [
+            "read"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,679 @@
+{
+  "id": "purchases",
+  "version": "1.0.0",
+  "name": {
+    "en": "Purchases",
+    "fr": "Achats"
+  },
+  "description": {
+    "en": "Ask for prices, order, receive all or part of it, send back. What runs low is proposed with its reason.",
+    "fr": "Demander un prix, commander, recevoir tout ou une partie, renvoyer. Ce qui va manquer est proposé, avec la raison."
+  },
+  "requires": [
+    "core",
+    "products",
+    "supply"
+  ],
+  "objects": [
+    {
+      "key": "purchase_order",
+      "label": {
+        "en": "Purchase orders",
+        "fr": "Commandes d’achat"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Number",
+            "fr": "Numéro"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "required": true,
+          "label": {
+            "en": "Supplier",
+            "fr": "Fournisseur"
+          },
+          "to": "contact",
+          "inverse": {
+            "en": "Purchase orders",
+            "fr": "Commandes d’achat"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "asked",
+              "label": {
+                "en": "Price asked",
+                "fr": "Prix demandé"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "ordered",
+              "label": {
+                "en": "Ordered",
+                "fr": "Commandée"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "closed",
+              "label": {
+                "en": "Closed",
+                "fr": "Close"
+              },
+              "color": "green"
+            },
+            {
+              "key": "cancelled",
+              "label": {
+                "en": "Cancelled",
+                "fr": "Annulée"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Ordered on",
+            "fr": "Commandée le"
+          }
+        },
+        {
+          "key": "due",
+          "type": "date",
+          "label": {
+            "en": "Expected on",
+            "fr": "Attendue le"
+          }
+        },
+        {
+          "key": "value",
+          "type": "money",
+          "label": {
+            "en": "Total before tax",
+            "fr": "Total HT"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "group",
+          "type": "text",
+          "label": {
+            "en": "Comparison",
+            "fr": "Comparaison"
+          }
+        },
+        {
+          "key": "requester",
+          "type": "text",
+          "label": {
+            "en": "Asked by",
+            "fr": "Demandée par"
+          }
+        },
+        {
+          "key": "note",
+          "type": "longtext",
+          "label": {
+            "en": "Note",
+            "fr": "Note"
+          }
+        }
+      ]
+    },
+    {
+      "key": "purchase_line",
+      "label": {
+        "en": "Purchase lines",
+        "fr": "Lignes d’achat"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Item",
+            "fr": "Article"
+          }
+        },
+        {
+          "key": "order",
+          "type": "relation",
+          "label": {
+            "en": "Order",
+            "fr": "Commande"
+          },
+          "to": "purchase_order",
+          "inverse": {
+            "en": "Lines",
+            "fr": "Lignes"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Purchases",
+            "fr": "Achats"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Purchases",
+            "fr": "Achats"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "key": "pack",
+          "type": "number",
+          "label": {
+            "en": "Pieces per pack",
+            "fr": "Pièces par lot d’achat"
+          }
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "label": {
+            "en": "Price of a pack",
+            "fr": "Prix du lot d’achat"
+          },
+          "currency": "EUR",
+          "precision": 4
+        },
+        {
+          "key": "dropped",
+          "type": "number",
+          "label": {
+            "en": "No longer expected",
+            "fr": "Abandonné"
+          }
+        }
+      ]
+    },
+    {
+      "key": "receipt",
+      "label": {
+        "en": "Receipts",
+        "fr": "Réceptions"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Number",
+            "fr": "Numéro"
+          }
+        },
+        {
+          "key": "order",
+          "type": "relation",
+          "label": {
+            "en": "Order",
+            "fr": "Commande"
+          },
+          "to": "purchase_order",
+          "inverse": {
+            "en": "Receipts",
+            "fr": "Réceptions"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {
+            "en": "Way",
+            "fr": "Sens"
+          },
+          "options": [
+            {
+              "key": "in",
+              "label": {
+                "en": "In",
+                "fr": "Entrée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "back",
+              "label": {
+                "en": "Sent back",
+                "fr": "Retour"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "slip",
+          "type": "text",
+          "label": {
+            "en": "Delivery note",
+            "fr": "Bon de livraison"
+          }
+        },
+        {
+          "key": "by_name",
+          "type": "text",
+          "label": {
+            "en": "Received by",
+            "fr": "Reçue par"
+          }
+        }
+      ]
+    },
+    {
+      "key": "receipt_line",
+      "label": {
+        "en": "Receipt lines",
+        "fr": "Lignes de réception"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Item",
+            "fr": "Article"
+          }
+        },
+        {
+          "key": "receipt",
+          "type": "relation",
+          "label": {
+            "en": "Receipt",
+            "fr": "Réception"
+          },
+          "to": "receipt",
+          "inverse": {
+            "en": "Lines",
+            "fr": "Lignes"
+          }
+        },
+        {
+          "key": "line",
+          "type": "relation",
+          "label": {
+            "en": "Purchase line",
+            "fr": "Ligne d’achat"
+          },
+          "to": "purchase_line",
+          "inverse": {
+            "en": "Received",
+            "fr": "Reçu"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Receipts",
+            "fr": "Réceptions"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Receipts",
+            "fr": "Réceptions"
+          }
+        },
+        {
+          "key": "accepted",
+          "type": "number",
+          "label": {
+            "en": "Accepted",
+            "fr": "Accepté"
+          }
+        },
+        {
+          "key": "refused",
+          "type": "number",
+          "label": {
+            "en": "Refused",
+            "fr": "Refusé"
+          }
+        },
+        {
+          "key": "why",
+          "type": "text",
+          "label": {
+            "en": "Why",
+            "fr": "Motif"
+          }
+        },
+        {
+          "key": "lot",
+          "type": "relation",
+          "label": {
+            "en": "Lot",
+            "fr": "Lot"
+          },
+          "to": "stock_lot",
+          "inverse": {
+            "en": "Receipts",
+            "fr": "Réceptions"
+          }
+        }
+      ]
+    },
+    {
+      "key": "product_supplier",
+      "label": {
+        "en": "Supplier prices",
+        "fr": "Prix des fournisseurs"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Supplier reference",
+            "fr": "Référence du fournisseur"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Supplier prices",
+            "fr": "Prix des fournisseurs"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Supplier prices",
+            "fr": "Prix des fournisseurs"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "label": {
+            "en": "Supplier",
+            "fr": "Fournisseur"
+          },
+          "to": "contact",
+          "inverse": {
+            "en": "Sells",
+            "fr": "Vend"
+          }
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "label": {
+            "en": "Price of a pack",
+            "fr": "Prix du lot d’achat"
+          },
+          "currency": "EUR",
+          "precision": 4
+        },
+        {
+          "key": "pack",
+          "type": "number",
+          "label": {
+            "en": "Pieces per pack",
+            "fr": "Pièces par lot d’achat"
+          }
+        },
+        {
+          "key": "first",
+          "type": "checkbox",
+          "label": {
+            "en": "Preferred",
+            "fr": "Préféré"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "contact",
+      "fields": [
+        {
+          "key": "lead",
+          "type": "number",
+          "label": {
+            "en": "Delivery time (days)",
+            "fr": "Délai (jours)"
+          }
+        },
+        {
+          "key": "minimum",
+          "type": "money",
+          "label": {
+            "en": "Minimum order",
+            "fr": "Minimum de commande"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "terms",
+          "type": "choice",
+          "label": {
+            "en": "We pay",
+            "fr": "On paie"
+          },
+          "options": [
+            {
+              "key": "now",
+              "label": {
+                "en": "With the order",
+                "fr": "À la commande"
+              }
+            },
+            {
+              "key": "d30",
+              "label": {
+                "en": "In 30 days",
+                "fr": "À 30 jours"
+              }
+            },
+            {
+              "key": "d45",
+              "label": {
+                "en": "In 45 days",
+                "fr": "À 45 jours"
+              }
+            },
+            {
+              "key": "d60",
+              "label": {
+                "en": "In 60 days",
+                "fr": "À 60 jours"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "purchase_order",
+      "id": "purchase-order-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "purchase_order",
+      "id": "purchase-order-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "purchase_order",
+      "id": "purchase-order-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "due"
+    },
+    {
+      "object": "receipt",
+      "id": "receipt-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "product_supplier",
+      "id": "product-supplier-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ],
+  "profiles": [
+    {
+      "id": "member",
+      "label": {
+        "en": "Team member",
+        "fr": "Membre de l’équipe"
+      },
+      "grants": [
+        {
+          "object": "purchase_order",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        {
+          "object": "purchase_line",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        {
+          "object": "receipt",
+          "do": [
+            "read",
+            "create"
+          ]
+        },
+        {
+          "object": "receipt_line",
+          "do": [
+            "read",
+            "create"
+          ]
+        },
+        {
+          "object": "product_supplier",
+          "do": [
+            "read"
+          ]
+        }
+      ]
+    }
+  ]
+}
