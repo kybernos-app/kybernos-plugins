@@ -1,0 +1,1164 @@
+{
+  "id": "invoicing",
+  "version": "1.0.0",
+  "name": {
+    "en": "Invoicing",
+    "fr": "Facturation"
+  },
+  "description": {
+    "en": "Invoices, deposits, credit notes, reminders, subscriptions, and the invoices you receive.",
+    "fr": "Factures, acomptes, avoirs, relances, abonnements, et les factures que tu reçois."
+  },
+  "requires": [
+    "core",
+    "finance"
+  ],
+  "objects": [
+    {
+      "key": "subscription",
+      "label": {
+        "en": "Subscriptions",
+        "fr": "Abonnements"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Subscription",
+            "fr": "Abonnement"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "required": true,
+          "label": {
+            "en": "Customer",
+            "fr": "Client"
+          },
+          "to": "contact",
+          "inverse": {
+            "en": "Subscriptions",
+            "fr": "Abonnements"
+          }
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "required": true,
+          "label": {
+            "en": "Amount before tax",
+            "fr": "Montant HT"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "tax",
+          "type": "relation",
+          "label": {
+            "en": "VAT",
+            "fr": "TVA"
+          },
+          "to": "tax"
+        },
+        {
+          "key": "every",
+          "type": "choice",
+          "label": {
+            "en": "Every",
+            "fr": "Tous les"
+          },
+          "options": [
+            {
+              "key": "month",
+              "label": {
+                "en": "Month",
+                "fr": "Mois"
+              }
+            },
+            {
+              "key": "quarter",
+              "label": {
+                "en": "Quarter",
+                "fr": "Trimestres"
+              }
+            },
+            {
+              "key": "year",
+              "label": {
+                "en": "Year",
+                "fr": "Ans"
+              }
+            }
+          ]
+        },
+        {
+          "key": "next_date",
+          "type": "date",
+          "label": {
+            "en": "Next invoice",
+            "fr": "Prochaine facture"
+          }
+        },
+        {
+          "key": "day",
+          "type": "number",
+          "label": {
+            "en": "Day of the month",
+            "fr": "Jour du mois"
+          }
+        },
+        {
+          "key": "end_date",
+          "type": "date",
+          "label": {
+            "en": "Until",
+            "fr": "Jusqu’au"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "active",
+              "label": {
+                "en": "Active",
+                "fr": "Actif"
+              },
+              "color": "green"
+            },
+            {
+              "key": "paused",
+              "label": {
+                "en": "Paused",
+                "fr": "En pause"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "ended",
+              "label": {
+                "en": "Ended",
+                "fr": "Terminé"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "invoice",
+      "label": {
+        "en": "Invoices",
+        "fr": "Factures"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Number",
+            "fr": "Numéro"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "label": {
+            "en": "Customer",
+            "fr": "Client"
+          },
+          "to": "contact",
+          "inverse": {
+            "en": "Invoices",
+            "fr": "Factures"
+          }
+        },
+        {
+          "key": "subject",
+          "type": "text",
+          "label": {
+            "en": "Subject",
+            "fr": "Objet"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {
+            "en": "Type",
+            "fr": "Type"
+          },
+          "options": [
+            {
+              "key": "invoice",
+              "label": {
+                "en": "Invoice",
+                "fr": "Facture"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "deposit",
+              "label": {
+                "en": "Deposit",
+                "fr": "Acompte"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "credit",
+              "label": {
+                "en": "Credit note",
+                "fr": "Avoir"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "sent",
+              "label": {
+                "en": "To be paid",
+                "fr": "À payer"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "partial",
+              "label": {
+                "en": "Paid in part",
+                "fr": "Payée en partie"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "paid",
+              "label": {
+                "en": "Paid",
+                "fr": "Payée"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "issue_date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "due_date",
+          "type": "date",
+          "label": {
+            "en": "Due on",
+            "fr": "Échéance"
+          }
+        },
+        {
+          "key": "subtotal",
+          "type": "money",
+          "label": {
+            "en": "Before tax",
+            "fr": "Total HT"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "vat",
+          "type": "money",
+          "label": {
+            "en": "VAT",
+            "fr": "TVA"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "total",
+          "type": "money",
+          "label": {
+            "en": "Total",
+            "fr": "Total TTC"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "left",
+          "type": "money",
+          "label": {
+            "en": "Left to pay",
+            "fr": "Reste à payer"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "currency",
+          "type": "choice",
+          "label": {
+            "en": "Currency",
+            "fr": "Devise"
+          },
+          "options": [
+            {
+              "key": "eur",
+              "label": {
+                "en": "Euro",
+                "fr": "Euro"
+              }
+            },
+            {
+              "key": "chf",
+              "label": {
+                "en": "Swiss franc",
+                "fr": "Franc suisse"
+              }
+            },
+            {
+              "key": "usd",
+              "label": {
+                "en": "US dollar",
+                "fr": "Dollar"
+              }
+            },
+            {
+              "key": "gbp",
+              "label": {
+                "en": "Pound",
+                "fr": "Livre sterling"
+              }
+            },
+            {
+              "key": "cad",
+              "label": {
+                "en": "Canadian dollar",
+                "fr": "Dollar canadien"
+              }
+            },
+            {
+              "key": "tnd",
+              "label": {
+                "en": "Tunisian dinar",
+                "fr": "Dinar tunisien"
+              }
+            },
+            {
+              "key": "mad",
+              "label": {
+                "en": "Moroccan dirham",
+                "fr": "Dirham marocain"
+              }
+            }
+          ]
+        },
+        {
+          "key": "rate",
+          "type": "number",
+          "label": {
+            "en": "Exchange rate",
+            "fr": "Taux de change"
+          }
+        },
+        {
+          "key": "origin",
+          "type": "relation",
+          "label": {
+            "en": "Linked invoice",
+            "fr": "Facture liée"
+          },
+          "to": "invoice",
+          "inverse": {
+            "en": "Deposits and credit notes",
+            "fr": "Acomptes et avoirs"
+          }
+        },
+        {
+          "key": "subscription",
+          "type": "relation",
+          "label": {
+            "en": "Subscription",
+            "fr": "Abonnement"
+          },
+          "to": "subscription",
+          "inverse": {
+            "en": "Invoices",
+            "fr": "Factures"
+          }
+        },
+        {
+          "key": "order",
+          "type": "text",
+          "label": {
+            "en": "Order",
+            "fr": "Commande"
+          }
+        },
+        {
+          "key": "network",
+          "type": "choice",
+          "label": {
+            "en": "Sending",
+            "fr": "Envoi"
+          },
+          "options": [
+            {
+              "key": "none",
+              "label": {
+                "en": "Not sent",
+                "fr": "Pas envoyée"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "mail",
+              "label": {
+                "en": "Sent by email",
+                "fr": "Envoyée par e-mail"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "filed",
+              "label": {
+                "en": "Filed on the platform",
+                "fr": "Déposée"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "received",
+              "label": {
+                "en": "Received by the customer",
+                "fr": "Reçue par le client"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "rejected",
+              "label": {
+                "en": "Rejected",
+                "fr": "Rejetée"
+              },
+              "color": "red"
+            },
+            {
+              "key": "cashed",
+              "label": {
+                "en": "Declared as paid",
+                "fr": "Déclarée encaissée"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "network_ref",
+          "type": "text",
+          "label": {
+            "en": "Reference of the platform",
+            "fr": "Référence de la plateforme"
+          }
+        },
+        {
+          "key": "pay_link",
+          "type": "url",
+          "label": {
+            "en": "Payment link",
+            "fr": "Lien de paiement"
+          }
+        },
+        {
+          "key": "reminders",
+          "type": "number",
+          "label": {
+            "en": "Reminders",
+            "fr": "Relances"
+          }
+        },
+        {
+          "key": "reminded_on",
+          "type": "date",
+          "label": {
+            "en": "Last reminder",
+            "fr": "Dernière relance"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Words on the invoice",
+            "fr": "Message sur la facture"
+          }
+        },
+        {
+          "key": "frozen",
+          "type": "longtext",
+          "label": {
+            "en": "As it was issued",
+            "fr": "Telle qu’elle a été validée"
+          }
+        }
+      ]
+    },
+    {
+      "key": "invoice_line",
+      "label": {
+        "en": "Invoice lines",
+        "fr": "Lignes de facture"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Désignation"
+          }
+        },
+        {
+          "key": "invoice",
+          "type": "relation",
+          "label": {
+            "en": "Invoice",
+            "fr": "Facture"
+          },
+          "to": "invoice",
+          "inverse": {
+            "en": "Lines",
+            "fr": "Lignes"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "text",
+          "label": {
+            "en": "Unit",
+            "fr": "Unité"
+          }
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "label": {
+            "en": "Price before tax",
+            "fr": "Prix HT"
+          },
+          "precision": 4,
+          "currency": "EUR"
+        },
+        {
+          "key": "discount",
+          "type": "number",
+          "label": {
+            "en": "Discount (%)",
+            "fr": "Remise (%)"
+          }
+        },
+        {
+          "key": "tax",
+          "type": "relation",
+          "label": {
+            "en": "VAT",
+            "fr": "TVA"
+          },
+          "to": "tax"
+        },
+        {
+          "key": "rate",
+          "type": "number",
+          "label": {
+            "en": "VAT rate (%)",
+            "fr": "Taux de TVA (%)"
+          }
+        },
+        {
+          "key": "rank",
+          "type": "number",
+          "label": {
+            "en": "Place",
+            "fr": "Rang"
+          }
+        },
+        {
+          "key": "source",
+          "type": "text",
+          "label": {
+            "en": "Comes from",
+            "fr": "Vient de"
+          }
+        }
+      ]
+    },
+    {
+      "key": "supplier_invoice",
+      "label": {
+        "en": "Invoices to pay",
+        "fr": "Factures à payer"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Number of the supplier",
+            "fr": "Numéro du fournisseur"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "required": true,
+          "label": {
+            "en": "Supplier",
+            "fr": "Fournisseur"
+          },
+          "to": "contact",
+          "inverse": {
+            "en": "Invoices to pay",
+            "fr": "Factures à payer"
+          }
+        },
+        {
+          "key": "subject",
+          "type": "text",
+          "label": {
+            "en": "Subject",
+            "fr": "Objet"
+          }
+        },
+        {
+          "key": "order",
+          "type": "text",
+          "label": {
+            "en": "Purchase order",
+            "fr": "Commande d’achat"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "check",
+              "label": {
+                "en": "To check",
+                "fr": "À vérifier"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "ok",
+              "label": {
+                "en": "Good to pay",
+                "fr": "Bonne à payer"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "dispute",
+              "label": {
+                "en": "Disputed",
+                "fr": "Contestée"
+              },
+              "color": "red"
+            },
+            {
+              "key": "paid",
+              "label": {
+                "en": "Paid",
+                "fr": "Payée"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "issue_date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "due_date",
+          "type": "date",
+          "label": {
+            "en": "To pay on",
+            "fr": "À payer le"
+          }
+        },
+        {
+          "key": "subtotal",
+          "type": "money",
+          "label": {
+            "en": "Before tax",
+            "fr": "HT"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "vat",
+          "type": "money",
+          "label": {
+            "en": "VAT",
+            "fr": "TVA"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "total",
+          "type": "money",
+          "label": {
+            "en": "Total",
+            "fr": "TTC"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "left",
+          "type": "money",
+          "label": {
+            "en": "Left to pay",
+            "fr": "Reste à payer"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "category",
+          "type": "choice",
+          "label": {
+            "en": "Category",
+            "fr": "Catégorie"
+          },
+          "options": [
+            {
+              "key": "goods",
+              "label": {
+                "en": "Goods",
+                "fr": "Marchandises"
+              }
+            },
+            {
+              "key": "works",
+              "label": {
+                "en": "Subcontracting",
+                "fr": "Sous-traitance"
+              }
+            },
+            {
+              "key": "rent",
+              "label": {
+                "en": "Rent",
+                "fr": "Loyer"
+              }
+            },
+            {
+              "key": "tools",
+              "label": {
+                "en": "Software",
+                "fr": "Logiciels"
+              }
+            },
+            {
+              "key": "supplies",
+              "label": {
+                "en": "Supplies",
+                "fr": "Fournitures"
+              }
+            },
+            {
+              "key": "meals",
+              "label": {
+                "en": "Meals",
+                "fr": "Repas"
+              }
+            },
+            {
+              "key": "travel",
+              "label": {
+                "en": "Travel",
+                "fr": "Déplacement"
+              }
+            },
+            {
+              "key": "lodging",
+              "label": {
+                "en": "Hotel",
+                "fr": "Hôtel"
+              }
+            },
+            {
+              "key": "phone",
+              "label": {
+                "en": "Phone and Internet",
+                "fr": "Téléphone et Internet"
+              }
+            },
+            {
+              "key": "insurance",
+              "label": {
+                "en": "Insurance",
+                "fr": "Assurance"
+              }
+            },
+            {
+              "key": "fees",
+              "label": {
+                "en": "Fees",
+                "fr": "Honoraires"
+              }
+            },
+            {
+              "key": "bank",
+              "label": {
+                "en": "Bank",
+                "fr": "Banque"
+              }
+            },
+            {
+              "key": "other",
+              "label": {
+                "en": "Other",
+                "fr": "Autre"
+              }
+            }
+          ]
+        },
+        {
+          "key": "source",
+          "type": "choice",
+          "label": {
+            "en": "Came by",
+            "fr": "Arrivée par"
+          },
+          "options": [
+            {
+              "key": "hand",
+              "label": {
+                "en": "Typed",
+                "fr": "Saisie"
+              }
+            },
+            {
+              "key": "mail",
+              "label": {
+                "en": "Email",
+                "fr": "E-mail"
+              }
+            },
+            {
+              "key": "photo",
+              "label": {
+                "en": "Document",
+                "fr": "Document"
+              }
+            },
+            {
+              "key": "platform",
+              "label": {
+                "en": "Platform",
+                "fr": "Plateforme"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "files",
+          "type": "attachment",
+          "label": {
+            "en": "Document",
+            "fr": "Document"
+          }
+        },
+        {
+          "key": "why",
+          "type": "text",
+          "label": {
+            "en": "Why it is disputed",
+            "fr": "Pourquoi elle est contestée"
+          }
+        },
+        {
+          "key": "doubt",
+          "type": "text",
+          "label": {
+            "en": "To check",
+            "fr": "À vérifier"
+          }
+        },
+        {
+          "key": "network_ref",
+          "type": "text",
+          "label": {
+            "en": "Reference of the platform",
+            "fr": "Référence de la plateforme"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "supplier_invoice_line",
+      "label": {
+        "en": "Lines to pay",
+        "fr": "Lignes à payer"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Description",
+            "fr": "Désignation"
+          }
+        },
+        {
+          "key": "bill",
+          "type": "relation",
+          "label": {
+            "en": "Invoice to pay",
+            "fr": "Facture à payer"
+          },
+          "to": "supplier_invoice",
+          "inverse": {
+            "en": "Lines",
+            "fr": "Lignes"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "label": {
+            "en": "Price before tax",
+            "fr": "Prix HT"
+          },
+          "precision": 4,
+          "currency": "EUR"
+        },
+        {
+          "key": "rate",
+          "type": "number",
+          "label": {
+            "en": "VAT rate (%)",
+            "fr": "Taux de TVA (%)"
+          }
+        },
+        {
+          "key": "purchase_line",
+          "type": "text",
+          "label": {
+            "en": "Purchase line",
+            "fr": "Ligne d’achat"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "payment_part",
+      "fields": [
+        {
+          "key": "invoice",
+          "type": "relation",
+          "label": {
+            "en": "Invoice",
+            "fr": "Facture"
+          },
+          "to": "invoice",
+          "inverse": {
+            "en": "Payments",
+            "fr": "Paiements"
+          }
+        },
+        {
+          "key": "supplier_invoice",
+          "type": "relation",
+          "label": {
+            "en": "Invoice to pay",
+            "fr": "Facture à payer"
+          },
+          "to": "supplier_invoice",
+          "inverse": {
+            "en": "Payments",
+            "fr": "Paiements"
+          }
+        },
+        {
+          "key": "order",
+          "type": "text",
+          "label": {
+            "en": "Purchase order",
+            "fr": "Commande d’achat"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "invoice",
+      "id": "invoice-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "invoice",
+      "id": "invoice-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "invoice",
+      "id": "invoice-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "due_date"
+    },
+    {
+      "object": "supplier_invoice",
+      "id": "supplier-invoice-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "supplier_invoice",
+      "id": "supplier-invoice-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "supplier_invoice",
+      "id": "supplier-invoice-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "due_date"
+    },
+    {
+      "object": "subscription",
+      "id": "subscription-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "subscription",
+      "id": "subscription-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "next_date"
+    }
+  ]
+}

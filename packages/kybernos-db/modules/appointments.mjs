@@ -2,7 +2,7 @@
 //
 // The host is the one that says whether somebody is free: a screen, Kaby and a visitor may all book at the same moment, and two appointments never share an employee. What a person decides at a
 // screen may be outside the working hours (they know why); Kaby keeps to the hours, and to the services an employee does.
-// The gestures of team-rows.mjs (the work of a team), of orders.mjs under it and of stock.mjs under that go through here unchanged: this is the one way to write a row of any table.
+// The gestures of team-rows.mjs (the work of a team), of finance.mjs and orders.mjs under it and of stock.mjs under that go through here unchanged: this is the one way to write a row of any table.
 
 import { dayAfter, formatHours, minutesOf, parseHours, timeOf, weekdayOf } from './hours.mjs'
 import * as below from './team-rows.mjs'

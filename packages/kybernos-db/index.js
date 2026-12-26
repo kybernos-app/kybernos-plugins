@@ -37,12 +37,14 @@ import { makeScreenLayouts } from './screen-layouts.mjs'
 import { stockTools } from './agent/stock-tools.mjs'
 import { almTools } from './agent/alm-tools.mjs'
 import { ALM, ALM_FIXES, activeIn } from './modules/alm.mjs'
-import { APPOINTMENTS, GOODS, OFFERED } from './modules/shipped.mjs'
+import { APPOINTMENTS, GOODS, MONEY, OFFERED } from './modules/shipped.mjs'
 import { makeContractDoor } from './modules/contract-door.mjs'
 import { COURSES } from './modules/meet-rows.mjs'
 import { LEAVE, PAYROLL } from './modules/team-rows.mjs'
 import { teamTool } from './agent/team-tools.mjs'
 import { slotTool } from './agent/slot-tool.mjs'
+import { makeDocuments } from './agent/documents.mjs'
+import { moneyTools } from './agent/finance-tools.mjs'
 import { supplyTools } from './agent/supply-tools.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
 import { esignGate, esignTools } from './agent/esign-tools.mjs'
@@ -332,6 +334,8 @@ export function apply (ctx, options = {}) {
     const retraits = []
     // The business rules (modules/rules.mjs): what the store refuses, what waits for the person, what is done once a record is written.
     const rules = makeRules({ service, access, paths: pathsOf(dbsDir(home)), file: join(dirname(dbsDir(home)), 'rules.json'), four: () => held?.kept() ?? null, ask: makeAskOnce({ get: (name) => ctx.get(name), purpose: 'kybernos-rule-read' }), log: say })
+    // Receipts and invoices, read once whether they are dropped on the page or sent in a chat (agent/documents.mjs).
+    const documents = makeDocuments({ service: seen, ask: makeAskOnce({ get: (name) => ctx.get(name), purpose: 'kybernos-document-read', ms: 40000 }), files: () => ctx.get('attachments'), ...options.documentPorts })
     const publisher = buildPublisher({ home, service, options, holder })
     tellWhenReady(options)
     retraits.push(publishSeam(service, () => api, access, { ...rules.deals, skills: rules.skills }, (...args) => (held === null ? NOT_HELD : held.call(...args)), {
@@ -450,7 +454,7 @@ export function apply (ctx, options = {}) {
       try {
         const own = c.get('webServer')
         const webServer = own === undefined ? undefined : access.guardServer(own, isReserved)
-        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site, makeContractDoor({ api, service, signatures }), talks, cards))
+        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site, makeContractDoor({ api, service, signatures }), talks, cards, documents))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
         if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }
@@ -479,7 +483,7 @@ export function apply (ctx, options = {}) {
         // these tools cost words in every chat: they are there only once the base has a module they serve
         const there = new Set()
         const once = (name, tools) => { if (!there.has(name)) { there.add(name); for (const tool of tools()) put(tool) } }
-        const toolsFor = (id) => { once('layout', () => [layouts.tool()]); if (id === ALM || id === ALM_FIXES) once('alm', () => almTools(seen, { signer })); if (id === APPOINTMENTS) once('slots', () => [slotTool(seen)]); if (GOODS.includes(id)) once('supply', () => supplyTools(seen, { signer, hold })); if (id === LEAVE || id === PAYROLL || id === COURSES) once('team', () => [teamTool(seen, { signer })]) }
+        const toolsFor = (id) => { once('layout', () => [layouts.tool()]); if (id === ALM || id === ALM_FIXES) once('alm', () => almTools(seen, { signer })); if (id === APPOINTMENTS) once('slots', () => [slotTool(seen)]); if (GOODS.includes(id)) once('supply', () => supplyTools(seen, { signer, hold })); if (MONEY.includes(id)) once('money', () => moneyTools(seen, { signer, hold, documents })); if (id === LEAVE || id === PAYROLL || id === COURSES) once('team', () => [teamTool(seen, { signer })]) }
         moduleAdded = toolsFor
         for (const tool of [...dbTools(seen, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(seen, { paths: pathsOf(dbsDir(home)), added: toolsFor }), ...stockTools(seen, { signer, hold }), comments.tool(signer), ruleTool(rules, signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
         const base = businessOf(service, pathsOf(dbsDir(home)))

@@ -1,6 +1,6 @@
 // The work of a team: what a row of Project work, Time, Leave and Payroll must hold, whoever writes it, and what follows from it (the balance of a time off).
 //
-// These rules sit between appointments.mjs and orders.mjs: appointments.mjs stays the one way to write a row of any table. They only watch the tables of an active module, never a table of
+// These rules sit between appointments.mjs and finance.mjs: appointments.mjs stays the one way to write a row of any table. They only watch the tables of an active module, never a table of
 // the same name somebody made.
 //
 //   what a person decides, Kaby prepares: a sheet of hours, a time off, a month of pay is approved by a person. An agent writes such an answer only once a person said yes (`sign.approval`).
@@ -9,7 +9,7 @@
 import { COUNTERS, countOf, countedDays, isMonth, payTroubles, round2 } from '../core/workdays.mjs'
 import { MEET } from './meet-rows.mjs'
 import { OFFICE } from './office-rows.mjs'
-import * as below from './orders.mjs'
+import * as below from './finance.mjs'
 import { alone, blank, has, live, moduleOn, no, person, plain, rowsOf, say } from './row-kit.mjs'
 
 export const PROJECT_WORK = 'project-work'

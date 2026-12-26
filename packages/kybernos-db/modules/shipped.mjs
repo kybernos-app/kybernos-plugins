@@ -32,20 +32,33 @@ export const MANUFACTURING = 'manufacturing'
 export const QUALITY = 'quality'
 export const MAINTENANCE = 'maintenance'
 export const POS = 'pos'
+export const INVOICING = 'invoicing'
+export const EXPENSES = 'expenses'
+export const BANK = 'bank'
+export const BOOKS = 'books'
+/** The modules of the money, over the company, the rates and the payments of `finance`. */
+export const MONEY = Object.freeze([INVOICING, EXPENSES, BANK, BOOKS])
 /** The modules that move goods, over the places and the lots of `supply`. */
 export const GOODS = Object.freeze([INVENTORY, PURCHASES, MANUFACTURING, QUALITY, MAINTENANCE, POS])
 /** The work of a team (team-rows.mjs). */
 export const TEAM = Object.freeze([PROJECT_WORK, TIME, LEAVE, PAYROLL, CONTRACTS, RECRUITING, DISCUSSIONS, CALLS, RESOURCES, FLEET, EVENTS, COURSES])
-export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, NOTES, HELPDESK, PEOPLE, APPOINTMENTS, WEBSITE, FORMS, BLOG, SHOP, ...GOODS, ...TEAM, CREATIVE, ...COMMERCE])
+export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, NOTES, HELPDESK, PEOPLE, APPOINTMENTS, WEBSITE, FORMS, BLOG, SHOP, ...GOODS, ...MONEY, ...TEAM, CREATIVE, ...COMMERCE])
 /** Modules with amounts: they take the currency the base already uses. */
 const PRICED = Object.freeze([SHOP, PAYROLL, CONTRACTS, FLEET, RESOURCES, EVENTS])
 /** Shipped modules nobody asks for by name: they go in with one that needs them, never back on when the person turned them off. */
 const NEEDED = Object.freeze(['crm', 'crm-activities', SIGNATURES_MODULE])
 /** Two that go in, are brought up to date and come back on through their own door. */
 const DOORS = Object.freeze({ projects: projectsDoor, 'project-tasks': projectTasksDoor })
-/** Two that have no switch of their own: they come back on with the first module that needs them. */
-const UNDER = Object.freeze(['supply', 'workshop'])
+/** Those that have no switch of their own: they come back on with the first module that needs them. */
+const UNDER = Object.freeze(['supply', 'workshop', 'finance'])
+/** Those whose tables follow the currency of the base, and that something is written in once installed. */
+const OURS = Object.freeze([...GOODS, ...MONEY, ...UNDER])
 const PLACES = Object.freeze({ en: [['Main stock', 'store'], ['On the way', 'transit'], ['Refused', 'refused']], fr: [['Stock principal', 'store'], ['En route', 'transit'], ['Refusés', 'refused']] })
+/** The VAT rates of a new base: `[title, rate, scope, first, words on the invoice]`. */
+const RATES = Object.freeze({
+  fr: [['TVA 20 %', 20, 'both', true, ''], ['TVA 10 %', 10, 'both', false, ''], ['TVA 5,5 %', 5.5, 'both', false, ''], ['TVA 2,1 %', 2.1, 'both', false, ''], ['Franchise de TVA', 0, 'sale', false, 'TVA non applicable, art. 293 B du CGI'], ['Client hors de France', 0, 'sale', false, 'TVA non applicable, client établi hors de France']],
+  en: [['VAT 20%', 20, 'both', true, ''], ['VAT 10%', 10, 'both', false, ''], ['VAT 5.5%', 5.5, 'both', false, ''], ['VAT 2.1%', 2.1, 'both', false, ''], ['Exempt from VAT', 0, 'sale', false, 'VAT not applicable, art. 293 B of the French tax code'], ['Customer outside France', 0, 'sale', false, 'VAT not applicable, customer established outside France']],
+})
 /** A manifest as shipped, raw. */
 export const shippedManifest = almManifest
 const no = (code, message, extra) => ({ ok: false, code, message, ...(extra || {}) })
@@ -58,10 +71,11 @@ function sameMoney (db, mod) {
   for (const f of fields) f.precision = Math.max(f.precision ?? 0, precision.get(f))
   return mod
 }
-/** What a manifest cannot say: the journals that are only added to, and the first places. */
+/** What a manifest cannot say: the journals that are only added to, the first places and the first rates. */
 function finish (db, id, by) {
   for (const key of shippedManifest(id).objects.map((o) => o.key).filter((k) => LOGS.includes(k))) { const r = db.updateObject(key, { log: true }, by); if (!r.ok) return r }
   if (id === 'supply' && db.count(PLACE) === 0) for (const [i, [title, kind]] of PLACES[languageOfDb(db) === 'fr' ? 'fr' : 'en'].entries()) { const r = db.create(PLACE, { title, kind, main: i === 0 }, by); if (!r.ok) return r }
+  if (id === 'finance' && db.count('tax') === 0) for (const [title, rate, scope, usual, note] of RATES[languageOfDb(db) === 'fr' ? 'fr' : 'en']) { const r = db.create('tax', { title, rate, scope, usual, note: note || null }, by); if (!r.ok) return r }
   return { ok: true }
 }
 
@@ -83,7 +97,7 @@ export function installShipped (service, { id, lang = 'en', by = 'person', snaps
     // what it needs first: it is checked against the tables they add
     for (const need of shippedManifest(want).requires) {
       if (Object.hasOwn(DOORS, need)) { const r = DOORS[need](service).link({ lang, by }); if (!r.ok) return no(r.error, r.message); continue }
-      if (known && !GOODS.includes(want) && !UNDER.includes(want)) continue
+      if (known && !OURS.includes(want)) continue
       if (UNDER.includes(need)) { const r = put(need); if (r !== null) return r; continue }
       if (!OFFERED.includes(need) && (!NEEDED.includes(need) || base.db.modules().some((m) => m.id === need))) continue
       const r = put(need)
@@ -91,11 +105,11 @@ export function installShipped (service, { id, lang = 'en', by = 'person', snaps
     }
     const v = validateModule(shippedManifest(want), known ? [] : base.db.objects({ all: true }), { lang: languageOfDb(base.db) })
     if (!known && !v.ok) return no('invalid', String(v.errors[0] || 'the module does not fit this base'), { errors: v.errors })
-    const r = installModule({ db: base.db, module: known ? { id: want } : PRICED.includes(want) ? priced(base.db, v.resolved) : GOODS.includes(want) || UNDER.includes(want) ? sameMoney(base.db, v.resolved) : v.resolved, source: 'shipped', by, snapshots: snapshots(base.id), taken: copy })
+    const r = installModule({ db: base.db, module: known ? { id: want } : PRICED.includes(want) ? priced(base.db, v.resolved) : OURS.includes(want) ? sameMoney(base.db, v.resolved) : v.resolved, source: 'shipped', by, snapshots: snapshots(base.id), taken: copy })
     if (!r.ok) return r
     if (!known) {
       copy = r.entry.snapshot
-      if (GOODS.includes(want) || UNDER.includes(want)) { const f = finish(base.db, want, by); if (!f.ok) return f }
+      if (OURS.includes(want)) { const f = finish(base.db, want, by); if (!f.ok) return f }
     }
     installed.push(want)
     return null

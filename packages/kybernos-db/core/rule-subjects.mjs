@@ -1,4 +1,4 @@
-// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Purchases, Inventory, Manufacturing, Quality, Maintenance, the till, Projects, Time, Payroll, Contracts, Recruiting, Discussions, Calls, Resources, Fleet, Events and Courses can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
+// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Purchases, Inventory, Manufacturing, Quality, Maintenance, the till, Invoicing, Expenses, Bank, VAT, Projects, Time, Payroll, Contracts, Recruiting, Discussions, Calls, Resources, Fleet, Events and Courses can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
 // are made by `workRow` and `workTimes` below, so a subject is described in this one file. Pure.
 //
 //   m, f, n   as in business-rules.mjs. `say` is how a condition reads in a sentence ({a}: the measure, {de}: the same after « de »), `when` how a gesture does
@@ -350,12 +350,65 @@ export const WORK = Object.freeze({
     f: [{ k: 'close', re: /(\b(est|se|is) )?(ferm\w+|clos(e|es|ed|ing)\b)/, label: { en: 'closed', fr: 'fermée' }, does: true, to: ['status', ['closed']], when: { en: 'The till is closed', fr: 'La caisse est fermée' } }],
     n: ['status'],
   },
+  invoice: {
+    app: 'invoicing', one: { en: 'an invoice', fr: 'une facture' }, re: /factures?|avoirs?|acomptes?|invoices?|credit notes?|deposits?/, due: 'due_date', open: ['status', ['sent', 'partial']], contact: true,
+    // a credit note is under zero: what counts is how much
+    m: [LATE_M, { ...amount(/montants?|totaux|total|amounts?|factures?|invoices?|avoirs?|credit notes?/), from: (v) => (typeof v.total === 'number' ? Math.abs(v.total) : undefined) }],
+    f: [
+      LATE_F,
+      { k: 'issue', re: /(est |soit |is |be )?(valid\w+|issu(e|es|ed|ing)\b)/, label: { en: 'validated', fr: 'validée' }, does: true, to: ['status', ['sent', 'partial', 'paid']], when: { en: 'An invoice is validated', fr: 'Une facture est validée' } },
+      { k: 'pay', re: /(est |soit |is |be )?(payee?s?|paid|encaissee?s?)\b/, label: { en: 'paid', fr: 'payée' }, does: true, to: ['status', ['paid']], when: { en: 'An invoice is paid', fr: 'Une facture est payée' } },
+      { k: 'reject', re: /(est |soit |is |be )?(rejet\w+|reject\w*)/, label: { en: 'rejected', fr: 'rejetée' }, does: true, to: ['network', ['rejected']], when: { en: 'An invoice is rejected by the platform', fr: 'Une facture est rejetée par la plateforme' } },
+    ],
+    n: ['status', 'kind'],
+  },
+  supplier_invoice: {
+    app: 'invoicing', one: { en: 'an invoice to pay', fr: 'une facture à payer' }, re: /factures? (a payer|d achat|(d un |du |de )?fournisseurs?|recues?)|invoices? to pay|suppliers? invoices?|bills?/, due: 'due_date', open: ['status', ['check', 'ok']], contact: true,
+    m: [LATE_M, { ...amount(/montants?|totaux|total|amounts?|factures?|invoices?|bills?/), of: 'total' }],
+    f: [
+      LATE_F,
+      { k: 'accept', re: /(est |soit |is |be )?(accept\w*|bonnes? a payer|good to pay)/, label: { en: 'accepted', fr: 'acceptée' }, does: true, to: ['status', ['ok']], when: { en: 'An invoice to pay is accepted', fr: 'Une facture à payer est acceptée' } },
+      { k: 'dispute', re: /(est |soit |is |be )?(contest\w+|disput\w+)/, label: { en: 'disputed', fr: 'contestée' }, does: true, to: ['status', ['dispute']], when: { en: 'An invoice to pay is disputed', fr: 'Une facture à payer est contestée' } },
+    ],
+    n: ['status', 'category'],
+  },
+  expense: {
+    app: 'expenses', one: { en: 'an expense', fr: 'une dépense' }, re: /depenses?|notes? de frais|recus?|expenses?/, open: ['status', ['incomplete', 'todo']],
+    m: [amount(/montants?|totaux|total|amounts?|depenses?|expenses?/), { k: 'age', unit: 'day', re: /attend\w*( depuis)?|(has been |is )?waiting( for)?|depuis/, label: { en: 'Waiting for', fr: 'Attend depuis' }, daily: true, say: { en: 'it is still to answer {a} after it was added', fr: 'elle attend encore {a} après son ajout' } }],
+    f: [
+      { k: 'noreceipt', re: /(sans|pas de|aucun) (recu|justificatif)|(without|no) (a )?receipt/, label: { en: 'without a receipt', fr: 'sans reçu' }, say: { en: 'it has no receipt', fr: 'elle n’a pas de reçu' } },
+      { k: 'approve', re: /(est |soit |is |be )?(valid\w+|approv\w+|approuv\w+)/, label: { en: 'approved', fr: 'validée' }, does: true, to: ['status', ['ok', 'repay', 'repaid']], when: { en: 'An expense is approved', fr: 'Une dépense est validée' } },
+      { k: 'refuse', re: /(est|soit|is|be|kaby) (refus\w+|declin\w+)/, label: { en: 'refused', fr: 'refusée' }, does: true, to: ['status', ['refused']], when: { en: 'An expense is refused', fr: 'Une dépense est refusée' } },
+    ],
+    n: ['status', 'category'],
+  },
+  payment: {
+    app: 'invoicing', one: { en: 'a payment', fr: 'un paiement' }, re: /paiements?|payments?|reglements?|encaissements?/, contact: true,
+    m: [amount(/montants?|totaux|total|amounts?|paiements?|payments?/)],
+    f: [{ k: 'fail', re: /(est |soit |is |be )?(rejet\w+|reject\w*|echou\w+|fail(s|ed)?\b)/, label: { en: 'rejected', fr: 'rejeté' }, does: true, to: ['status', ['failed']], when: { en: 'A payment is rejected', fr: 'Un paiement est rejeté' } }],
+    n: ['status', 'direction'],
+  },
+  bank_line: {
+    app: 'bank', one: { en: 'a transaction', fr: 'une opération' }, re: /operations?|transactions?|virements?|prelevements?|transfers?|debits?/, open: ['status', ['todo']],
+    m: [{ ...amount(/montants?|totaux|total|amounts?|operations?|transactions?|virements?|transfers?/), from: (v) => (typeof v.amount === 'number' ? Math.abs(v.amount) : undefined) }, { k: 'age', unit: 'day', re: /attend\w*( depuis)?|(has been |is )?waiting( for)?|depuis/, label: { en: 'Waiting for', fr: 'Attend depuis' }, daily: true, say: { en: 'it is still to match {a} after it came', fr: 'elle attend encore {a} après son arrivée' } }],
+    f: [{ k: 'match', re: /(est |soit |is |be )?(rapproch\w+|match\w*)/, label: { en: 'matched', fr: 'rapprochée' }, does: true, to: ['status', ['done']], when: { en: 'A transaction is matched', fr: 'Une opération est rapprochée' } }],
+    n: ['status'],
+  },
+  period: {
+    app: 'books', one: { en: 'a month', fr: 'un mois' }, re: /mois|months?|cloture|closing/,
+    m: [{ ...amount(/tva|vat|montants?|amounts?/, 'VAT to pay', 'TVA à payer'), from: (v) => num(v.due), say: { en: 'the VAT to pay is {a}', fr: 'la TVA à payer est {de}' } }],
+    f: [
+      { k: 'close', re: /(est |soit |is |be )?(clotur\w+|clos(e|es|ed|ing)\b|ferm\w+)/, label: { en: 'closed', fr: 'clôturé' }, does: true, to: ['status', ['closed']], when: { en: 'A month is closed', fr: 'Un mois est clôturé' } },
+      { k: 'reopen', re: /(est |soit |is |be )?(rouv\w+|reopen\w*|open(s|ed)? again)/, label: { en: 'opened again', fr: 'rouvert' }, does: true, later: true, to: ['status', ['open']], when: { en: 'A month is opened again', fr: 'Un mois est rouvert' } },
+    ],
+    n: ['status'],
+  },
 })
 export const isWork = (object) => Object.hasOwn(WORK, object)
 
 const FLAGS = {
   noaddress: (v) => blank(v.address), nostaff: (v) => blank(v.staff), notracking: (v) => blank(v.tracking), nophoto: (v) => blank(v.photo), noenergy: (v) => blank(v.energy), nofix: (v) => blank(v.fix), failed: (v) => v.verdict === 'failed', noproof: (v) => blank(v.evidence),
-  nobug: (v) => blank(v.bugs), empty: (v) => blank(v.body), nohtml: (v) => blank(v.html), nosummary: (v) => blank(v.summary), nolicence: (v) => blank(v.licence), noproject: (v) => blank(v.project), nocv: (v) => blank(v.cv), nogoal: (v) => blank(v.goal),
+  nobug: (v) => blank(v.bugs), empty: (v) => blank(v.body), nohtml: (v) => blank(v.html), nosummary: (v) => blank(v.summary), noreceipt: (v) => blank(v.receipt), nolicence: (v) => blank(v.licence), noproject: (v) => blank(v.project), nocv: (v) => blank(v.cv), nogoal: (v) => blank(v.goal),
   norights: (v, get) => (Array.isArray(v.assets) ? v.assets : [v.assets]).some((id) => { const a = blank(id) ? null : get('creative_asset', id); return isPlain(a) && a.deleted === null && a.values.rights === 'to_check' }),
 }
 /** The most people of the team already off on one of the days of this time off, beside its own. `others`: the values of the rows of the table. */

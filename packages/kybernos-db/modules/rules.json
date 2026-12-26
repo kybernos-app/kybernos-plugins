@@ -473,6 +473,54 @@
                 "fr": "Skills"
               },
               "color": "purple"
+            },
+            {
+              "key": "invoice",
+              "label": {
+                "en": "Invoice",
+                "fr": "Facture"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "supplier_invoice",
+              "label": {
+                "en": "Invoice to pay",
+                "fr": "Facture à payer"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "expense",
+              "label": {
+                "en": "Expense",
+                "fr": "Dépense"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "payment",
+              "label": {
+                "en": "Payment",
+                "fr": "Paiement"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "bank_line",
+              "label": {
+                "en": "Transaction",
+                "fr": "Opération"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "period",
+              "label": {
+                "en": "Month",
+                "fr": "Mois"
+              },
+              "color": "gray"
             }
           ]
         },
@@ -999,6 +1047,54 @@
                 "fr": "Skills"
               },
               "color": "purple"
+            },
+            {
+              "key": "invoice",
+              "label": {
+                "en": "Invoice",
+                "fr": "Facture"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "supplier_invoice",
+              "label": {
+                "en": "Invoice to pay",
+                "fr": "Facture à payer"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "expense",
+              "label": {
+                "en": "Expense",
+                "fr": "Dépense"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "payment",
+              "label": {
+                "en": "Payment",
+                "fr": "Paiement"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "bank_line",
+              "label": {
+                "en": "Transaction",
+                "fr": "Opération"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "period",
+              "label": {
+                "en": "Month",
+                "fr": "Mois"
+              },
+              "color": "gray"
             }
           ]
         },

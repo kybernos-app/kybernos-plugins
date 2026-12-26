@@ -30,7 +30,8 @@ import { rollbackModule, setModuleState } from './modules/engine.mjs'
 import { installShipped, planShipped } from './modules/shipped.mjs'
 import { businessOf } from './agent/module-tools.mjs'
 import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts, watched } from './modules/supply.mjs'
-import { ACTS, act, checkTill, isAct, tillArchive } from './modules/supply-acts.mjs'
+import { ACTS, act, isAct } from './modules/acts.mjs'
+import { checkTill, tillArchive } from './modules/supply-acts.mjs'
 import { hasTalk } from './modules/record-chat.mjs'
 import { ACTS as TEAM_ACTS, act as teamAct, isAct as isTeamAct } from './modules/team-acts.mjs'
 import { changeRow, createRow, freeSlots, nowHere, removeRow, restoreRow } from './modules/appointments.mjs'
@@ -141,7 +142,7 @@ export function makeApi ({ service, ports = {} }) {
     if (r.error !== undefined) return r
     return r.ok ? { ok: true, move: shape(r.move), variant: r.variant, before: r.before, after: r.after } : { ...fromStore(r), ...(r.variants === undefined ? {} : { variants: r.variants }), ...(r.cells === undefined ? {} : { cells: r.cells }) }
   }
-  /** One gesture of Purchases, Inventory, Manufacturing, Quality, Maintenance or the till (modules/supply-acts.mjs). */
+  /** One gesture of the goods or of the money: it changes several rows (modules/acts.mjs). */
   const supplyBy = (by) => (body, sign) => {
     const t = base(body)
     if (t.err) return t.err

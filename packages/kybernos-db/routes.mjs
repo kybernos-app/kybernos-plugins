@@ -145,7 +145,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards) => ({
+export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
@@ -171,6 +171,7 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules, si
     layout: { method: 'POST', run: (b) => layouts.act(b) },
   } : {}),
   ...(rules ? { rules: { method: 'POST', run: (b, req) => rules.tell(b, pagePerson(req)) } } : {}),
+  ...(documents ? { scan: { method: 'POST', run: (b) => documents.scan(b) } } : {}),
   ...(site ? {
     site: { method: 'GET', run: (q) => site.read(q) },
     'site-act': { method: 'POST', run: (b, req) => site.act(b, { via: 'page', person: pagePerson(req) }) },
@@ -477,9 +478,9 @@ export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
 }
 
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards) {
+export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }

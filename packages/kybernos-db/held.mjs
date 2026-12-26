@@ -23,8 +23,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isPlain, sameJson } from './core/index.mjs'
 import { DEFAULT_VARIANT, MOVE, PRODUCT, PROMO, VARIANT, adjustStock, countStock, readSupply, stockTables } from './modules/supply.mjs'
-import { act } from './modules/supply-acts.mjs'
-import { ACT_WORDS } from './modules/supply-words.mjs'
+import { ACT_WORDS, act } from './modules/acts.mjs'
 import { createRow, removeRow, restoreRow, updateRow } from './modules/appointments.mjs'
 import { LINE, ORDER, SALE } from './modules/orders.mjs'
 import { findObject } from './store/catalog.mjs'
@@ -220,15 +219,23 @@ function titleOf (db, object, id) {
   return parent === null ? own : parent.values.title + (own === DEFAULT_VARIANT ? '' : ', ' + own)
 }
 /** The record a gesture is about, and what it said when it was asked: a gesture somebody made in between is not made twice. */
-const targetOf = (c) => c.about.id ?? c.about.plan ?? c.about.equipment ?? c.about.point ?? null
+const targetOf = (c) => c.about.id ?? c.about.plan ?? c.about.equipment ?? c.about.point ?? c.about.payment ?? c.about.order ?? null
 const gist = (db, c) => { const id = targetOf(c); const o = id === null ? undefined : db.objects().find((x) => db.get(x.key, id) !== null); if (o === undefined) return ''; const r = db.get(o.key, id); return r.rev + '/' + db.backlinks(o.key, id, { limit: 200 }).flatMap((g) => g.ids.map((x) => x + ':' + db.get(g.object, x).rev)).sort().join(',') }
 /** What a gesture says, line by line: the record, then each product with its quantity. */
 function describeAct (db, c) {
   const nameOf = (id) => { const o = blank(id) ? undefined : db.objects().find((x) => db.get(x.key, id) !== null); return o === undefined ? null : titleOf(db, o.key, id) }
   const units = (n) => both((l) => new Intl.NumberFormat(l, { maximumFractionDigits: 3 }).format(n))
   const lines = [...(Array.isArray(c.about.lines) ? c.about.lines : []), ...(Array.isArray(c.about.items) ? c.about.items : [])].filter(isPlain)
+  const money = (n) => shown(db, { type: 'money', protection: 'normal', precision: 2, currency: 'EUR', ...findObject(db.objects(), 'payment')?.fields.find((f) => f.key === 'amount') }, n)
   const facts = lines.flatMap((x) => { const n = x.accepted ?? x.got ?? x.quantity; return typeof n === 'number' ? [{ label: same(nameOf(x.line ?? x.variant ?? x.product) ?? '?'), was: null, now: units(n) }] : [] })
-  for (const [k, en, fr] of [['quantity', 'Quantity', 'Quantité'], ['good', 'Made', 'Fabriqués'], ['scrap', 'Thrown away', 'Jetés'], ['status', 'State', 'État'], ['decision', 'Decision', 'Décision'], ['why', 'Why', 'Raison']]) {
+  for (const x of (Array.isArray(c.about.parts) ? c.about.parts : []).filter(isPlain)) if (typeof x.amount === 'number') facts.push({ label: same(nameOf(x.id) ?? String(x.id)), was: null, now: money(x.amount) })
+  // a statement is said by how many transactions it has, and by its first ones
+  const read = lines.filter((x) => typeof x.amount === 'number')
+  if (read.length > 0) facts.push({ label: { en: 'Transactions', fr: 'Opérations' }, was: null, now: units(read.length) }, ...read.slice(0, 5).map((x) => ({ label: same(String(x.title ?? '?').slice(0, 80)), was: null, now: money(x.amount) })))
+  for (const id of [c.about.ids, c.about.expenses, c.about.payments].flatMap((l) => (Array.isArray(l) ? l : [])).slice(0, 20)) facts.push({ label: same(nameOf(id) ?? '?'), was: null, now: WORDS.yes })
+  if (typeof c.about.amount === 'number') facts.push({ label: { en: 'Amount', fr: 'Montant' }, was: null, now: money(c.about.amount) })
+  if (c.about.anyway === true) facts.push({ label: { en: 'Although something is missing', fr: 'Même s’il manque quelque chose' }, was: null, now: WORDS.yes })
+  for (const [k, en, fr] of [['percent', 'Part (%)', 'Part (%)'], ['month', 'Month', 'Mois'], ['title', 'Name', 'Nom'], ['method', 'Means', 'Moyen'], ['category', 'Category', 'Catégorie'], ['quantity', 'Quantity', 'Quantité'], ['good', 'Made', 'Fabriqués'], ['scrap', 'Thrown away', 'Jetés'], ['status', 'State', 'État'], ['decision', 'Decision', 'Décision'], ['why', 'Why', 'Raison']]) {
     const v = c.about[k]
     if (typeof v === 'number') facts.push({ label: { en, fr }, was: null, now: units(v) })
     else if (typeof v === 'string' && v !== '') facts.push({ label: { en, fr }, was: null, now: same(v.slice(0, 200)) })

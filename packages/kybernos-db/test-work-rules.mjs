@@ -12,6 +12,7 @@ import { tools } from './agent/tools.mjs'
 import { APP_SUBJECTS, SUBJECTS, checkSpec, missingOf, readRule, sayRule } from './core/business-rules.mjs'
 import { rulePrompt } from './core/rule-model.mjs'
 import { WORK } from './core/rule-subjects.mjs'
+import { moneyTools } from './agent/finance-tools.mjs'
 import { supplyTools } from './agent/supply-tools.mjs'
 import { makeHeld } from './held.mjs'
 import { almManifest } from './modules/alm.mjs'
@@ -26,9 +27,9 @@ const root = mkdtempSync(join(tmpdir(), 'kb-work-rules-'))
 test.after(() => rmSync(root, { recursive: true, force: true }))
 const NORA = { name: 'Nora' }
 const DAY = 86400000
-const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms', 'shop', 'inventory', 'purchases', 'manufacturing', 'quality', 'maintenance', 'pos', 'project-work', 'time', 'leave', 'payroll', 'contracts', 'recruiting', 'discussions', 'calls', 'resources', 'fleet', 'events', 'courses']
+const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms', 'shop', 'inventory', 'purchases', 'manufacturing', 'quality', 'maintenance', 'pos', 'invoicing', 'expenses', 'bank', 'books', 'project-work', 'time', 'leave', 'payroll', 'contracts', 'recruiting', 'discussions', 'calls', 'resources', 'fleet', 'events', 'courses']
 /** Every module whose tables these apps have rules on: the projects and their tasks are modules of their own. */
-const MODULES = [...APPS, 'supply', 'projects', 'project-tasks']
+const MODULES = [...APPS, 'supply', 'finance', 'projects', 'project-tasks']
 let n = 0
 const good = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const later = () => new Promise((r) => setTimeout(r, 12))
@@ -243,4 +244,30 @@ test('Purchases, stock, workshop and till: Kaby waits for the gesture a rule ask
   good(go(w.db, { op: 'declare', id: work, good: 10, short: true }, 'person', {})); good(go(w.db, { op: 'declare', id: work, good: 9, scrap: 1, short: true }, 'person', {}))
   w.rules.tick()
   assert.deepEqual(w.runs('manufacturing').map((r) => r.on), ['production_run'])
+})
+
+test('Invoicing, expenses, bank and VAT: Kaby waits above an amount, an expense without its receipt is refused, a late invoice counts', async () => {
+  const w = world()
+  w.write('invoicing', 'Avant que Kaby valide une facture de plus de 1 000 €, demander mon accord')
+  w.write('expenses', 'Empêcher de valider une dépense sans reçu')
+  w.write('invoicing', 'Quand une facture a plus de 10 jours de retard, me prévenir')
+  w.write('books', 'Before Kaby closes a month, ask for my approval')
+  w.write('bank', 'Quand une opération attend depuis plus de 5 jours, me prévenir')
+  await later()
+  good(w.add('own_company', { title: 'Rivage', address: '12 quai Imaginaire' }))
+  const contact = good(w.add('contact', { name: 'North Workshop', kind: 'company', address: '14 rue des Essais' })).record.id
+  const draft = (price) => { const id = good(w.add('invoice', { title: '', contact })).record.id; good(w.add('invoice_line', { title: 'Advice', invoice: id, quantity: 1, price })); return id }
+  const signer = () => ({ via: 'chat', agent: { id: 'main' }, person: NORA, chat: 'ses-1', batch: 'b' + (n++) })
+  const kaby = moneyTools({ resolve: () => ({ ok: true, db: w.db }) }, { signer, hold: w.held.call })[1].execute
+  const [small, big] = [draft(100), draft(2000)]
+  assert.equal((await kaby({ op: 'invoice_issue', about: { id: small } })).ok, true)
+  assert.equal((await kaby({ op: 'invoice_issue', about: { id: big } })).error, 'waiting')
+  const [item] = w.held.source.list().items
+  assert.match(item.title.fr, /^Valider la facture/)
+  assert.deepEqual(w.held.source.decide({ id: item.id, decision: 'allowed', by: NORA }), { ok: true })
+  assert.equal(w.db.get('invoice', big).values.status, 'sent')
+  const { act: go } = await import('./modules/acts.mjs')
+  const e = good(w.add('expense', { title: 'Taxi', amount: 20, vat: 0, date: '2026-01-05', category: 'travel', paid_with: 'company' })).record.id
+  assert.equal(go(w.db, { op: 'expense_ok', id: e, anyway: true }, 'person', {}).code, 'rule')
+  assert.deepEqual((await kaby({ op: 'expense_ok', about: { id: e } })).error, 'invalid')
 })
