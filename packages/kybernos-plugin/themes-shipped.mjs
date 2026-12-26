@@ -196,6 +196,12 @@ export function readShipped (root) {
   return { themes, skipped }
 }
 
+/** The databases the shipped themes make (`db/<id>.json`), read once: kybernos-db finds in them the words of a table in each language. */
+export function dbTemplates (root) {
+  let list = null
+  return () => (list ??= readShipped(root).themes.map((t) => readDbTemplate(t.folder)?.template).filter(plain))
+}
+
 /** What the page receives: the same themes, without the folder on this computer. */
 export const publicView = (themes) => (Array.isArray(themes) ? themes : []).map((t) => { const { folder, ...rest } = t; return rest })
 

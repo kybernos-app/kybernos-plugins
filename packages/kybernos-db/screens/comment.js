@@ -216,7 +216,7 @@ const sorry = m => { $('#main').innerHTML = `<div class="em"><p>${h(m)}</p><butt
 async function start() {
   document.documentElement.lang = LANG; watchDocTheme();
   $('#main').innerHTML = `<div class="em" role="status"><p>${T('Loading…')}</p></div>`;
-  const st = await api('GET', '/state'), db = st.ok && st.dbs.find(x => x.id === DB); if (!db) return sorry(st.ok ? T('This app is not on this computer any more.') : T('The local server is not answering.'));
+  const st = await api('GET', '/state?lang=' + LANG), db = st.ok && st.dbs.find(x => x.id === DB); if (!db) return sorry(st.ok ? T('This app is not on this computer any more.') : T('The local server is not answering.'));
   NAME = db.name; const labels = new Map(); const mine = appTables(); db.objects.forEach(o => { if (!mine.has(o.key)) return; const d = tableOf(o); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); DT[d.name] = BYKEY[d.key] = d; labels.set(o.key, d.name); });
   Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = labels.get(f.o.slice(1)) || f.o; })); if (!Object.keys(DT).length && !APP.solo) return sorry(T('There is no table for this app here yet.'));
   document.title = APP.name; APPS[APP.name] = { icon: APP.icon, color: APP.color, side: sideOf() }; stdSide[APP.name] = JSON.stringify(APPS[APP.name].side);

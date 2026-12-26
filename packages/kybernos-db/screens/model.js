@@ -297,7 +297,7 @@ function filled(d, rec, only) {
 async function lastSeq() { const r = await api('GET', '/journal' + qs({ limit: 1 })); return r.ok ? r.entries[0]?.seq || 0 : 0; }
 async function watch() {
   if (document.visibilityState === 'hidden' || WAIT) return;
-  const st = await api('GET', '/state'), db = st.ok && st.dbs.find(x => x.id === DB); if (!st.ok || !db) { if (!LOST) { LOST = true; toast(kt('Le serveur local ne répond plus.', 'The local server is not answering.')); } return; }
+  const st = await api('GET', '/state?lang=' + LANG), db = st.ok && st.dbs.find(x => x.id === DB); if (!st.ok || !db) { if (!LOST) { LOST = true; toast(kt('Le serveur local ne répond plus.', 'The local server is not answering.')); } return; }
   LOST = false; if (db.fingerprint === FP || WAIT) return; const j = await api('GET', '/journal' + qs({ limit: 100 })); if (!j.ok || WAIT) return;
   const news = j.entries.filter(e => e.seq > SEQ), far = news.length === j.entries.length && news.length > 0, touched = new Set(news.flatMap(e => [e.object, ...PARTS.moved[e.object] || []])); SEQ = Math.max(SEQ, ...j.entries.map(e => e.seq));
   const list = Object.values(DT).filter(d => far || touched.has(d.key)); for (const d of list) await loadTable(d); if (WAIT) return;

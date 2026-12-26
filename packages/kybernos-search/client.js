@@ -329,7 +329,7 @@ window.__ModuleLoader__.load(((m) => {
             }))
           } else if (scope === 'record') {
             // The person's own tables (Contacts, Products, Orders…), read through the page's route: this computer only. At most 2,000 rows of each.
-            const state = await getJson('/kybernos-db/state')
+            const state = await getJson('/kybernos-db/state?lang=' + kt('fr', 'en'))
             const tables = (Array.isArray(state?.dbs) ? state.dbs : []).flatMap((d) => (Array.isArray(d.objects) ? d.objects : []).filter((o) => o.count > 0 && o.log !== true).map((o) => ({ d, o }))).slice(0, 40)
             const words = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : (Array.isArray(v) ? v.map(words).filter(Boolean).join(' ') : ''))
             const got = await Promise.all(tables.map(async ({ d, o }) => {

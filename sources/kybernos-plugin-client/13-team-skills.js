@@ -1332,8 +1332,8 @@
               if (action.indexOf('db:') === 0) {
                 if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
                 const q = (o) => { const u = new URLSearchParams(); for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k] !== '') u.set(k, o[k]); return u.toString() }
-                if (action === 'db:business') url = '/kybernos-db/state'
-                else if (action === 'db:links') url = '/kybernos-db/links?' + q({ db: payload.db, object: payload.object, id: payload.id })
+                if (action === 'db:business') url = '/kybernos-db/state?lang=' + kbe('en', 'fr')
+                else if (action === 'db:links') url = '/kybernos-db/links?' + q({ db: payload.db, object: payload.object, id: payload.id, lang: kbe('en', 'fr') })
                 else if (action === 'db:open') {
                   // a row of another table (an order of this contact) opens in the module that shows it
                   const seam = window.__KB_TABLES__

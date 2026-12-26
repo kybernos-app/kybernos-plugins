@@ -86,7 +86,7 @@ import { makeLedger as makeSuggestionLedger } from './suggestions.mjs'
 import { loadPacks as loadDomainPacks, domainOfProfil, packsOf, CORE_POINTS } from './domain-pack.mjs'
 import { fetchArchiveBytes, fetchCatalogueSources, handleThemes, readThemes, themeTarget, verifyArchive } from './theme-installer.mjs'
 import { featureOn } from './feature-switch.mjs'
-import { coverFile, photoFile, previewFolder, readNext, readShipped } from './themes-shipped.mjs'
+import { coverFile, dbTemplates, photoFile, previewFolder, readNext, readShipped } from './themes-shipped.mjs'
 const pluginDir = dirname(fileURLToPath(import.meta.url))
 // ── Le filet du compactage, sans retouche du moteur (23/09/2026) ────────────
 // Mesuré : notre bundle monte APRÈS `dsh-web-app`, donc les enfants de preset
@@ -13981,6 +13981,8 @@ function boot(ctx) {
     // the other bundles; absent, they fall back to their own store.
     // The price of one model call in dollars, for the guard's spending limit on Computer use; null when the model has no known price.
     try { globalThis[Symbol.for('kybernos.usdOf')] = usdOf } catch (e) { /* a frozen global: the guard counts tokens instead */ }
+    // The databases the shipped themes make: kybernos-db reads in them how a column or a choice is called in each language.
+    try { globalThis[Symbol.for('kybernos.dbTemplates')] = dbTemplates(pluginDir + '/themes') } catch (e) { /* a frozen global: those labels stay in the language of the base */ }
     try { globalThis[Symbol.for('kybernos.workspace')] = { sessionCwd: kbSessionCwd, pathAllowed: cheminAutorise } } catch (e) { /* a frozen global: the other bundles degrade */ }
     if (ctx.get('webServer') !== undefined) mountWebRoutes(ctx.get('webServer'))
     else ctx.inject(['webServer'], (hostCtx) => mountWebRoutes(hostCtx.webServer))

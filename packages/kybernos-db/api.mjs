@@ -8,7 +8,7 @@
 // any answer, a write that touches a field the profile gives only to read is refused, a member never deletes, restores, changes a view or the structure, and their writes are
 // journalled as « member:<id> ». Anyone else gets a door that refuses everything (`forbidden`). The decision is made here, on every call, never in the page.
 //
-//   state()                              the dbs (apps) with their objects, fields and views, a fingerprint to poll, the archived apps, and « today »; on a host that can publish, each db also says
+//   state({ lang? })                     the dbs (apps) with their objects, fields and views, a fingerprint to poll, the archived apps, and « today »; on a host that can publish, each db also says
 //                                        `published` (null, or { slug, url, since, lastSync, syncError, host: { id, name, region } | null, hostGone }) and the state says `hosting` ({ available, name }): no secret
 //   app({ db, object?, op, confirm? })   op: archive | restore | delete, for an app or (with `object`) one of its tables; delete only what is archived, and asks the name back
 //   impact({ db, object? })              what deleting an app or a table would take: tables, rows, links cut, files
@@ -25,6 +25,7 @@
 
 import { can, fieldAccess, grantOf, grantUpdates, isGroup, profileOf, queryRecords } from './core/index.mjs'
 import { findObject } from './store/catalog.mjs'
+import { appNameIn, fieldIn, langOf, moduleIn, objectIn, sameApp, sameWord, word } from './modules/labels.mjs'
 import { planUndo, readHistory } from './history.mjs'
 import { rollbackModule, setModuleState } from './modules/engine.mjs'
 import { installShipped, planShipped } from './modules/shipped.mjs'
@@ -206,7 +207,8 @@ export function makeApi ({ service, ports = {} }) {
     /** A gesture that changes several rows: `{ db, op, … }`. */
     supply: supplyBy(by),
 
-    state () {
+    state (q) {
+      const lang = langOf(plain(q) ? q.lang : undefined)
       const dbs = []
       const archived = []
       const unreadable = []
@@ -215,16 +217,16 @@ export function makeApi ({ service, ports = {} }) {
         const r = service.byId(d.id)
         if (d.archived !== null) {
           if (r.ok && r.db.limited === true) continue
-          if (r.ok) { try { archived.push({ id: d.id, name: d.name, archived: d.archived, tables: r.db.objects({ all: true }).length, objects: r.db.objects({ all: true }).map((o) => ({ key: o.key, fields: o.fields.map((f) => ({ key: f.key, ...(f.total === undefined ? {} : { total: f.total }) })) })), rows: sumRows(r.db) }) } catch (e) { /* a db that fails here is not listed */ } }
+          if (r.ok) { try { archived.push({ id: d.id, name: appNameIn(d.name, lang), archived: d.archived, tables: r.db.objects({ all: true }).length, objects: r.db.objects({ all: true }).map((o) => ({ key: o.key, fields: o.fields.map((f) => ({ key: f.key, ...(f.total === undefined ? {} : { total: f.total }) })) })), rows: sumRows(r.db) }) } catch (e) { /* a db that fails here is not listed */ } }
           continue
         }
         if (!r.ok) { unreadable.push({ id: d.id, name: d.name, error: r.code, message: r.message }); continue }
         let fingerprint = ''
         try { fingerprint = r.db.fingerprint() } catch (e) { unreadable.push({ id: d.id, name: d.name, error: 'failed', message: 'the database could not be read' }); continue }
         dbs.push({
-          id: d.id, name: d.name, ...madeOf(made, d.id), modules: typeof r.db.modules === 'function' ? r.db.modules() : [], version: r.db.info().version, fingerprint, ...(remote === null ? {} : { published: publishedOf(d.id) }),
-          objects: r.db.objects().map((o) => ({ ...o, count: r.db.count(o.key), views: r.db.listViews(o.key), stamps: r.db.viewStamps(o.key), ...(r.db.limited === true ? { rights: r.db.rights(o.key) } : {}) })),
-          archivedObjects: r.db.objects({ all: true }).filter((o) => o.archived !== undefined).map((o) => ({ key: o.key, label: o.label, archived: o.archived, count: r.db.count(o.key) })),
+          id: d.id, name: appNameIn(d.name, lang), ...madeOf(made, d.id), modules: typeof r.db.modules === 'function' ? r.db.modules().map((m) => moduleIn(m, lang)) : [], version: r.db.info().version, fingerprint, ...(remote === null ? {} : { published: publishedOf(d.id) }),
+          objects: r.db.objects().map((o) => ({ ...objectIn({ ...o, views: r.db.listViews(o.key) }, lang), count: r.db.count(o.key), stamps: r.db.viewStamps(o.key), ...(r.db.limited === true ? { rights: r.db.rights(o.key) } : {}) })),
+          archivedObjects: r.db.objects({ all: true }).filter((o) => o.archived !== undefined).map((o) => ({ key: o.key, label: word(o.key, o.label, lang), archived: o.archived, count: r.db.count(o.key) })),
         })
       }
       return { ok: true, dbs, archived, unreadable, today: today(), ...(remote === null ? {} : { hosting: hostingOf() }) }
@@ -236,7 +238,7 @@ export function makeApi ({ service, ports = {} }) {
       const found = typeof a.db === 'string' ? service.list().find((d) => d.id === a.db) : undefined
       if (found === undefined) return fail('unknown_db', 'no such app')
       if (a.object === undefined) {
-        if (a.op === 'delete' && a.confirm !== found.name) return fail('confirm', 'type the name of the app to confirm')
+        if (a.op === 'delete' && !sameApp(found.name, a.confirm)) return fail('confirm', 'type the name of the app to confirm')
         const r = a.op === 'archive' ? service.archive(a.db, by) : a.op === 'restore' ? service.unarchive(a.db) : service.remove(a.db)
         return r.ok ? { ok: true, applied: r.applied !== false } : fromStore(r)
       }
@@ -245,7 +247,7 @@ export function makeApi ({ service, ports = {} }) {
       if (reserved(t.db)) return reserved(t.db)
       const obj = findObject(t.db.objects({ all: true }), a.object)
       if (!obj) return fail('unknown_object', 'no such table in this app')
-      if (a.op === 'delete' && a.confirm !== obj.label) return fail('confirm', 'type the name of the table to confirm')
+      if (a.op === 'delete' && !sameWord(obj.key, obj.label, a.confirm)) return fail('confirm', 'type the name of the table to confirm')
       const r = a.op === 'archive' ? t.db.archiveObject(obj.key, by) : a.op === 'restore' ? t.db.restoreObject(obj.key, by) : t.db.deleteObject(obj.key, by)
       return r.ok ? { ok: true, applied: r.applied !== false } : fromStore(r)
     },
@@ -315,7 +317,7 @@ export function makeApi ({ service, ports = {} }) {
           if (f.type !== 'relation' || f.to !== obj.key) continue
           const n = rowsOf(o).reduce((m, r) => m + (Array.isArray(r.values[f.key]) ? r.values[f.key].length : (r.values[f.key] ? 1 : 0)), 0)
           links += n
-          cut.push({ object: o.key, objectLabel: o.label, field: f.key, fieldLabel: f.label, links: n })
+          cut.push({ object: o.key, objectLabel: word(o.key, o.label, langOf(a.lang)), field: f.key, fieldLabel: fieldIn(o.key, f, langOf(a.lang)).label, links: n })
         }
       }
       return { ok: true, tables: 1, rows: own.length, fields: obj.fields.length, links, files: filesOf(obj, own), views: t.db.listViews(obj.key).length, cut }
@@ -341,9 +343,10 @@ export function makeApi ({ service, ports = {} }) {
       const objects = t.db.objects()
       const groups = t.db.backlinks(t.obj.key, id, { limit: LINKS_MAX }).map((g) => {
         const from = findObject(objects, g.object)
-        const field = from.fields.find((f) => f.key === g.field)
+        const lang = langOf(t.a.lang)
+        const field = fieldIn(from.key, from.fields.find((f) => f.key === g.field), lang)
         const titled = g.ids.map((rid) => t.db.get(g.object, rid)).filter((r) => r !== null).map((r) => ({ id: r.id, title: r.values[from.title] === null || r.values[from.title] === undefined ? '' : String(r.values[from.title]) }))
-        return { object: g.object, objectLabel: from.label, field: g.field, fieldLabel: field.label, inverse: field.inverse === undefined ? null : field.inverse, many: field.many === true, count: g.count, records: titled }
+        return { object: g.object, objectLabel: word(from.key, from.label, lang), field: g.field, fieldLabel: field.label, inverse: field.inverse === undefined ? null : field.inverse, many: field.many === true, count: g.count, records: titled }
       })
       return { ok: true, object: t.obj.key, id, groups }
     },
@@ -399,7 +402,13 @@ export function makeApi ({ service, ports = {} }) {
       const t = aim(body)
       if (t.err) return t.err
       const { db, obj, a } = t
-      if (a.op === 'save') { const r = db.saveView(obj.key, a.view, by); return r.ok ? { ok: true, view: r.view, created: r.created, applied: r.applied } : fromStore(r) }
+      if (a.op === 'save') {
+        // a view sent back under the name the page showed keeps the one the base holds
+        const kept = plain(a.view) && typeof a.view.id === 'string' ? db.getView(obj.key, a.view.id) : null
+        const view = kept !== null && a.view.name !== kept.name && sameWord(obj.key + '/' + kept.id, kept.name, a.view.name) ? { ...a.view, name: kept.name } : a.view
+        const r = db.saveView(obj.key, view, by)
+        return r.ok ? { ok: true, view: r.view, created: r.created, applied: r.applied } : fromStore(r)
+      }
       if (a.op === 'remove') { const r = db.removeView(obj.key, a.id); return r.ok ? { ok: true, removed: r.removed } : fromStore(r) }
       return fail('invalid', 'op is save or remove')
     },
@@ -502,7 +511,8 @@ export function makeApi ({ service, ports = {} }) {
         return v.effect === 'allow' ? owner.supply(body, sign) : denied(v)
       },
 
-      state () {
+      state (q) {
+        const lang = langOf(plain(q) ? q.lang : undefined)
         const dbs = []
         const made = templates()
         for (const d of service.list()) {
@@ -514,12 +524,12 @@ export function makeApi ({ service, ports = {} }) {
           const objects = r.db.objects().filter((o) => can({ ...who, profile }, 'record.read', { object: o.key }).effect === 'allow').map((o) => {
             const grant = grantOf(profile, o.key)
             return {
-              key: o.key, label: o.label, title: seen(profile, o).some((x) => x.field.key === o.title) ? o.title : null, count: r.db.count(o.key),
+              key: o.key, label: word(o.key, o.label, lang), title: seen(profile, o).some((x) => x.field.key === o.title) ? o.title : null, count: r.db.count(o.key),
               can: { create: grant.do.includes('create'), update: grantUpdates(grant) },
-              fields: seen(profile, o).map((x) => ({ ...x.field, access: x.access })),
+              fields: seen(profile, o).map((x) => ({ ...fieldIn(o.key, x.field, lang), access: x.access })),
             }
           })
-          dbs.push({ id: d.id, name: d.name, ...madeOf(made, d.id), fingerprint: r.db.fingerprint(), profile: { id: profile.id, label: profile.label }, objects })
+          dbs.push({ id: d.id, name: appNameIn(d.name, lang), ...madeOf(made, d.id), fingerprint: r.db.fingerprint(), profile: { id: profile.id, label: profile.label }, objects })
         }
         return { ok: true, dbs, today: today() }
       },

@@ -16,6 +16,7 @@ import { isPlain, isUlid } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { openDb } from '../store/index.mjs'
 import { languagesOf, pick } from '../template.mjs'
+import { BUSINESS_NAMES } from './labels.mjs'
 import { createRow } from './stock.mjs'
 import { checkModule, mergeProfiles, splitStructure, validateModule } from './spec.mjs'
 
@@ -209,7 +210,7 @@ export function ensureBusiness ({ service, file, lang = 'en', by = 'kybernos', s
   const core = coreManifest()
   const v = validateModule(core, [], { lang })
   if (!v.ok) return fail('core', 'the core module does not check: ' + v.errors[0])
-  const name = lang === 'fr' ? 'Mon entreprise' : lang === 'es' ? 'Mi empresa' : lang === 'ar' ? 'شركتي' : 'My business'
+  const name = BUSINESS_NAMES[lang] ?? BUSINESS_NAMES.en
   const made = service.create({ name, by })
   if (!made.ok) return fail('failed', made.message || made.code)
   const id = made.db.info().id

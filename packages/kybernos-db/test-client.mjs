@@ -255,6 +255,10 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     // the rights may leave only one table of the module to somebody: they have the same screens
     const part = { id: 'a1', modules: [{ id: 'alm', state: 'active' }], objects: [{ key: 'bug' }] }
     assert.deepEqual([part, { ...part, modules: [{ id: 'alm', state: 'off' }] }, { ...part, objects: [{ key: 'contact' }] }].map((d) => T.ownScreens(alm, d)), [true, false, false])
+    // a module whose table came from a theme offers its own screens: in the business base only, and not to somebody whose rights are narrower
+    const sales = { id: 'sales', tables: ['orders'], adds: 'sales', screens: 'sales', whole: ['orders', 'order_line'] }
+    const biz = { id: 'b', objects: [{ key: 'orders' }], modules: [{ id: 'core', state: 'active' }] }
+    assert.deepEqual([biz, { ...biz, modules: [] }, { ...biz, modules: [...biz.modules, { id: 'sales', state: 'active' }] }, { ...biz, objects: [{ key: 'orders', rights: {} }] }, { ...biz, objects: [{ key: 'contact' }] }].map((d) => T.canRenew(sales, d)), [true, false, false, false, false])
     // a tile whose artwork the core does not have is refused without a word (kbTileOf)
     const art = /const kbLauncherArt = \{\n([\s\S]*?)\n    \}/.exec(readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8'))[1]
     for (const t of T.launcherTiles().filter((x) => x.over === undefined)) assert.ok(new RegExp('^ {6}' + t.art + ": '.svg ", 'm').test(art), 'no artwork for the tile ' + t.id)

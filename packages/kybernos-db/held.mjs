@@ -26,6 +26,7 @@ import { DEFAULT_VARIANT, MOVE, PRODUCT, PROMO, VARIANT, adjustStock, countStock
 import { ACT_WORDS, act } from './modules/acts.mjs'
 import { createRow, removeRow, restoreRow, updateRow } from './modules/appointments.mjs'
 import { LINE, ORDER, SALE } from './modules/orders.mjs'
+import { fieldIn, word } from './modules/labels.mjs'
 import { findObject } from './store/catalog.mjs'
 import { holdsNow, meets, passing } from './core/business-rules.mjs'
 
@@ -197,14 +198,17 @@ const WORDS = {
   yes: { en: 'Yes', fr: 'Oui' }, no: { en: 'No', fr: 'Non' }, stock: { en: 'Stock', fr: 'Stock' }, deleted: { en: 'deleted', fr: 'supprimé' }, there: { en: 'kept', fr: 'gardé' }, state: { en: 'Record', fr: 'Fiche' },
   hidden: { en: 'a protected value', fr: 'une valeur protégée' }, files: { en: 'file(s)', fr: 'fichier(s)' },
 }
-function shown (db, field, value) {
+/** The name of a table in both languages. */
+const tableIn = (db, object) => { const o = findObject(db.objects({ all: true }), object); return both((l) => word(o.key, o.label, l)) }
+/** The value of a field of `object`, as a person reads it. */
+function shown (db, object, field, value) {
   if (blank(value) || (Array.isArray(value) && value.length === 0)) return null
   if (field.protection !== 'normal') return WORDS.hidden
   switch (field.type) {
     case 'money': return both((l) => new Intl.NumberFormat(l, { style: 'currency', currency: field.currency, minimumFractionDigits: Math.min(field.precision, 2), maximumFractionDigits: field.precision }).format(value))
     case 'number': return both((l) => new Intl.NumberFormat(l, { maximumFractionDigits: 6 }).format(value))
     case 'checkbox': return value ? WORDS.yes : WORDS.no
-    case 'choice': case 'multichoice': return same([value].flat().map((k) => field.options.find((o) => o.key === k)?.label ?? k).join(', '))
+    case 'choice': case 'multichoice': return both((l) => [value].flat().map((k) => fieldIn(object, field, l).options.find((o) => o.key === k)?.label ?? k).join(', '))
     case 'relation': return same([value].flat().map((id) => titleOf(db, field.to, id)).join(', '))
     case 'attachment': return both((l) => value.length + ' ' + WORDS.files[l] + ' : ' + value.map((f) => f.name).join(', '))
     default: return same(String(value))
@@ -226,7 +230,7 @@ function describeAct (db, c) {
   const nameOf = (id) => { const o = blank(id) ? undefined : db.objects().find((x) => db.get(x.key, id) !== null); return o === undefined ? null : titleOf(db, o.key, id) }
   const units = (n) => both((l) => new Intl.NumberFormat(l, { maximumFractionDigits: 3 }).format(n))
   const lines = [...(Array.isArray(c.about.lines) ? c.about.lines : []), ...(Array.isArray(c.about.items) ? c.about.items : [])].filter(isPlain)
-  const money = (n) => shown(db, { type: 'money', protection: 'normal', precision: 2, currency: 'EUR', ...findObject(db.objects(), 'payment')?.fields.find((f) => f.key === 'amount') }, n)
+  const money = (n) => shown(db, 'payment', { type: 'money', protection: 'normal', precision: 2, currency: 'EUR', ...findObject(db.objects(), 'payment')?.fields.find((f) => f.key === 'amount') }, n)
   const facts = lines.flatMap((x) => { const n = x.accepted ?? x.got ?? x.quantity; return typeof n === 'number' ? [{ label: same(nameOf(x.line ?? x.variant ?? x.product) ?? '?'), was: null, now: units(n) }] : [] })
   for (const x of (Array.isArray(c.about.parts) ? c.about.parts : []).filter(isPlain)) if (typeof x.amount === 'number') facts.push({ label: same(nameOf(x.id) ?? String(x.id)), was: null, now: money(x.amount) })
   // a statement is said by how many transactions it has, and by its first ones
@@ -260,10 +264,10 @@ function describe (db, c) {
     return { name: titleOf(db, c.object, c.id), record: home, facts: [{ label: WORDS.state, was, now }] }
   }
   const facts = Object.keys(c.values).map((k) => obj.fields.find((f) => f.key === k)).filter((f) => f !== undefined && !sameJson(rec?.values[f.key] ?? null, c.values[f.key] ?? null))
-    .map((f) => ({ label: same(f.label), was: shown(db, f, rec?.values[f.key]), now: shown(db, f, c.values[f.key]) }))
+    .map((f) => ({ label: both((l) => fieldIn(obj.key, f, l).label), was: shown(db, obj.key, f, rec?.values[f.key]), now: shown(db, obj.key, f, c.values[f.key]) }))
   // put on sale, at what price?
   const price = c.object === PRODUCT && c.values.status === 'live' && !('price' in c.values) ? obj.fields.find((f) => f.key === 'price') : undefined
-  if (price !== undefined) facts.push({ label: same(price.label), was: null, now: shown(db, price, rec.values.price) })
+  if (price !== undefined) facts.push({ label: both((l) => fieldIn(obj.key, price, l).label), was: null, now: shown(db, obj.key, price, rec.values.price) })
   const name = rec !== null ? titleOf(db, c.object, c.id) : c.object === MOVE ? titleOf(db, VARIANT, c.values.variant) : [String(c.values[obj.title] ?? obj.label), home === null ? null : productOf(db, home)?.values.title].filter((x) => !blank(x)).join(', ')
   return { name, record: home, facts }
 }
@@ -336,9 +340,9 @@ export function makeHeld ({ service, file, access = null, now = () => Date.now()
         for (const o of said?.objects ?? [change.object ?? MOVE]) objects.add(o)
         if (!thread()) return { error: 'needs_person', detail: rule === 'rights' ? 'this needs an approval, and there is nowhere to ask for it here' : 'only the person may do this (' + (own === null ? WHY[rule](load().rules).en.slice(0, -1) : 'their rule: ' + own.phrase) + '): ask them to do it on the ' + (stockTables(db) !== null && rule !== 'rule' ? 'Products' : 'app\'s') + ' screen' }
         const { stock, ...facts } = describe(db, change)
-        if (rule === 'rights') facts.module = findObject(db.objects({ all: true }), change.object ?? MOVE).label
+        if (rule === 'rights') facts.module = tableIn(db, change.object ?? MOVE)
         const prev = change.op === 'update' ? Object.fromEntries(Object.keys(change.values).map((k) => [k, db.get(change.object, change.id).values[k] ?? null])) : undefined
-        if (own !== null) { facts.ruleId = own.id; facts.phrase = own.phrase; facts.module = facts.module ?? (stockTables(db) !== null && [PRODUCT, VARIANT, MOVE, PROMO].includes(change.object ?? MOVE) ? undefined : findObject(db.objects({ all: true }), change.object).label) }
+        if (own !== null) { facts.ruleId = own.id; facts.phrase = own.phrase; facts.module = facts.module ?? (stockTables(db) !== null && [PRODUCT, VARIANT, MOVE, PROMO].includes(change.object ?? MOVE) ? undefined : tableIn(db, change.object)) }
         changes.push({ ...change, rule, ...facts, ...(prev === undefined ? {} : { prev }), ...(change.op === 'count' ? { stock } : {}), ...(change.op === 'supply' ? { gist: gist(db, change) } : {}) })
         return { held: true }
       },
@@ -387,7 +391,7 @@ export function makeHeld ({ service, file, access = null, now = () => Date.now()
         const why = [...new Map(i.changes.map((c) => [c.ruleId ?? c.rule, c])).values()].map((c) => (c.phrase === undefined ? WHY[c.rule](load().rules) : { en: 'your rule: “' + c.phrase + '”', fr: 'ta règle : « ' + c.phrase + ' »' }))
         const [alone, many] = titleOfChange(first)
         return {
-          id: i.id, db: i.db, objects: i.objects ?? [PRODUCT], records: [...new Set(i.changes.flatMap((c) => [c.id, c.record]).filter((r) => typeof r === 'string'))], module: first.module === undefined ? { en: 'Products', fr: 'Produits' } : same(first.module), kind: first.rule, title: one ? both((l) => alone[l] + ' ' + first.name) : many,
+          id: i.id, db: i.db, objects: i.objects ?? [PRODUCT], records: [...new Set(i.changes.flatMap((c) => [c.id, c.record]).filter((r) => typeof r === 'string'))], module: first.module === undefined ? { en: 'Products', fr: 'Produits' } : typeof first.module === 'string' ? same(first.module) : first.module, kind: first.rule, title: one ? both((l) => alone[l] + ' ' + first.name) : many,
           agent: i.sign.agent?.name ?? i.sign.agent?.id ?? null, person: i.sign.person?.name ?? access?.nameOf(i.sign.person?.id) ?? null, via: i.sign.via ?? null, session: i.sign.chat ?? null, reason: i.sign.reason ?? null,
           facts: i.changes.flatMap((c) => c.facts.map((f) => (one ? f : { ...f, label: both((l) => c.name + ', ' + f.label[l]) }))),
           why: both((l) => why.map((w) => w[l]).join(' ')), rules: [...new Set(i.changes.map((c) => c.ruleId).filter((x) => x !== undefined))],

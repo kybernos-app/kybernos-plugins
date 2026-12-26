@@ -1146,6 +1146,9 @@ window.__ModuleLoader__.load({
         .kbtb-tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
         .kbtb-tbl th{position:sticky;top:0;z-index:1;text-align:start;font-weight:600;font-size:12px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2);border-bottom:1px solid var(--dsw-alias-border-l1);padding:0 10px;white-space:nowrap}
         .kbtb-tbl th.num,.kbtb-tbl td.num{text-align:end}
+        .kbtb-tbl th .kbtb-thb{margin-inline-start:-6px}
+        .kbtb-tbl th.num .kbtb-th{flex-direction:row-reverse}
+        .kbtb-tbl th.num .kbtb-thb{margin-inline:0 -6px}
         .kbtb-tbl td{padding:9px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);vertical-align:middle;max-width:320px}
         .kbtb-tbl tbody tr{cursor:pointer;transition:background .12s}
         .kbtb-tbl tbody tr:hover{background:var(--dsw-alias-bg-layer-2)}
@@ -1819,6 +1822,12 @@ window.__ModuleLoader__.load({
       ])
       /** Whether this module has its own screens for this database (screens/, in a frame). An app published on the web keeps the Tables. Somebody whose rights show only one table of it has the screens too. */
       const ownScreens = (m, d) => m !== null && typeof m.screens === 'string' && plain(d) && ((Array.isArray(d.modules) && d.modules.some((x) => x.id === m.screens && x.state === 'active') && d.objects.some((o) => m.tables.includes(o.key))) || m.whole.every((k) => d.objects.some((o) => o.key === k))) && pubOf(d) === null
+      /**
+       * Whether this module is still shown by the old screen although the bundle ships its own: a theme made its tables, the module itself is not in. Only for the business base (it holds the core),
+       * and for somebody who may add a module to it.
+       */
+      const canRenew = (m, d) => m !== null && typeof m.adds === 'string' && typeof m.screens === 'string' && holds(m, d) && !ownScreens(m, d) && pubOf(d) === null &&
+        Array.isArray(d.modules) && d.modules.some((x) => x.id === 'core' && x.state === 'active') && d.objects.every((o) => o.rights === undefined)
       /** The address of those screens, on a record when one was asked for. */
       const screensUrl = (app, d, object, record, lang, chat) => BASE + '/screens/' + ((MODULES.find((m) => m.screens === app) || {}).page || '') + qs(Object.assign({ db: d, lang, app }, chat ? { chat: 1 } : {}, record ? { object, record } : {}))
       /** The members, their profiles and what these may do (screens/rights.html): one page for the whole Kybernos, whatever app is open. */
@@ -3272,7 +3281,7 @@ window.__ModuleLoader__.load({
           useEffect(() => {
             let off = false
             ;(async () => {
-              const r = await call('GET', '/links' + qs({ db: p.db.id, object: p.obj.key, id }))
+              const r = await call('GET', '/links' + qs({ db: p.db.id, object: p.obj.key, id, lang: kt('fr', 'en') }))
               if (off) return
               setSt((cur) => (r.ok ? { status: 'ok', groups: r.groups, error: null } : { status: 'error', groups: cur.groups, error: r }))
             })()
@@ -3526,6 +3535,21 @@ window.__ModuleLoader__.load({
               p.solo ? null : pub !== null ? h('button', { type: 'button', role: 'menuitem', 'aria-disabled': 'true', className: 'kbtb-mi2 dis', 'data-kb': 'apps-menu-archive', title: kt('Arrête la publication pour changer cela', 'Unpublish to change this'), onClick: stop }, svg('archive', 15), kt('Ranger l’app…', 'Archive app…'), h('span', { className: 'kbtb-why' }, kt('Arrête la publication d’abord', 'Unpublish first')))
                 : h('button', { type: 'button', role: 'menuitem', className: 'kbtb-mi2', 'data-kb': 'apps-menu-archive', onClick: () => p.confirmArchive(p.db.id, null) }, svg('archive', 15), kt('Ranger l’app…', 'Archive app…'))) : null,
             p.menu === 'archt' ? h(Pop, { label: kt('Tables rangées', 'Archived tables'), cls: 'archt' }, h(PopHead, { title: kt('Tables rangées', 'Archived tables') }), h('div', { className: 'kbtb-alist' }, away.map(row))) : null)
+        }
+        /** Over the old screen of a module that has its own now: what changes, and one button. The rows stay where they are. */
+        const RenewStrip = ({ p }) => {
+          const [state, setState] = useState({ busy: false, error: '' })
+          const go = async () => {
+            setState({ busy: true, error: '' })
+            const r = await moduleSeam.add(p.solo.adds)
+            if (r.ok) await p.refresh()
+            setState({ busy: false, error: r.ok ? '' : r.message })
+          }
+          const name = p.solo.label[kt('fr', 'en')]
+          return h('div', { className: 'kbtb-banner', role: 'status', 'data-kb': 'module-renew' }, svg('sparkle', 16),
+            h('span', { className: 'sp' }, h('b', null, kt('« ' + name + ' » a un nouvel écran.', '“' + name + '” has a new screen.')), ' ',
+              state.error !== '' ? h('span', { role: 'alert' }, state.error) : kt('Il reprend tes lignes et ajoute les champs qui manquent. Une copie de ta base est gardée avant.', 'It takes your rows and adds the fields they lack. A copy of your base is kept first.')),
+            h('button', { type: 'button', className: 'kbtb-btn sm primary', 'data-kb': 'module-renew-go', disabled: state.busy, onClick: () => { void go() } }, state.busy ? kt('Installation…', 'Installing…') : kt('Passer au nouvel écran', 'Use the new screen')))
         }
         /** Beside the title of a module shown alone: the app its rows are in, to change it, and the way to that whole app. */
         const SoloApp = ({ p }) => {
@@ -4566,7 +4590,7 @@ window.__ModuleLoader__.load({
             if (inflight.current) return
             inflight.current = true
             try {
-              const [r, fl] = await Promise.all([call('GET', '/state'), call('GET', '/live')])
+              const [r, fl] = await Promise.all([call('GET', '/state' + qs({ lang: kt('fr', 'en') })), call('GET', '/live')])
               if (!alive.current) return
               if (fl.ok && Array.isArray(fl.feeds)) setFeeds((old) => (JSON.stringify(old) === JSON.stringify(fl.feeds) ? old : fl.feeds))
               if (fl.ok && Array.isArray(fl.links)) { setLinks((old) => (JSON.stringify(old) === JSON.stringify(fl.links) ? old : fl.links)); setConnector(fl.connector === true) }
@@ -5070,6 +5094,7 @@ window.__ModuleLoader__.load({
           const banners = [].concat(
             screen === 'app' && !loading && !failed && db !== null && pubOf(db) !== null ? [h(PublishedNote, { key: 'published', p })] : [],
             screen === 'gallery' ? data.unreadable.map((u) => h('div', { key: 'u' + u.id, className: 'kbtb-banner warn', role: 'alert', 'data-kb': 'tables-unreadable' }, svg('alert', 16), h('span', { className: 'sp' }, h('b', null, u.name + ' : '), errorText(u)))) : [],
+            screen === 'app' && !loading && !failed && canRenew(solo, db) ? [h(RenewStrip, { key: 'renew-' + solo.id, p })] : [],
             data.stale ? [h('div', { key: 'stale', className: 'kbtb-banner', role: 'status', 'data-kb': 'tables-stale' }, svg('alert', 16), h('span', { className: 'sp' }, kt('Le serveur local ne répond plus : ce que tu vois peut dater de quelques secondes.', 'The local server is not answering: what you see may be a few seconds old.')))] : [])
 
           // a module with its own screens: they take the whole page
@@ -5197,7 +5222,7 @@ window.__ModuleLoader__.load({
           order: 20,
           foldsRow: ROW_ID,
           load: async () => {
-            const r = await call('GET', '/state')
+            const r = await call('GET', '/state' + qs({ lang: kt('fr', 'en') }))
             const dbs = r.ok && Array.isArray(r.dbs) ? r.dbs : []
             return dbs.filter((d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects)).map((d) => ({
               id: d.id,
@@ -5231,7 +5256,7 @@ window.__ModuleLoader__.load({
       // calls `install` and opens it. Any other says « To create » and asks Kaby for one (the page of the apps when no chat can open).
       const launcherTiles = () => MODULES.map((m) => {
         const find = async () => {
-          const r = await call('GET', '/state')
+          const r = await call('GET', '/state' + qs({ lang: kt('fr', 'en') }))
           const from = (r.ok && Array.isArray(r.dbs) ? r.dbs : []).filter((d) => holds(m, d))
           const shops = m.any === true ? from.filter((d) => d.objects.some(isShop)) : []
           let last = null
@@ -5357,7 +5382,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { rightsUrl, memoryUrl, skillsUrl, freeUrl, ownScreens, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { rightsUrl, memoryUrl, skillsUrl, freeUrl, ownScreens, canRenew, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

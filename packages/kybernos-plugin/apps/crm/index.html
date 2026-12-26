@@ -1894,7 +1894,8 @@ body { font-family:var(--letters,Figtree),system-ui,sans-serif; font-weight:420;
       tile('contacts', customers.length, word('Customers', 'Clients'), fmtMoney(wonValue) + word(' won', ' gagnés'), { filter: 'Customer' }),
       tile('companies', db.companies.length, word('Companies', 'Entreprises'), '', { nav: true }),
       tile('activities', db.activities.length, word('Activities', 'Activités'), '', { filter: 'All', nav: true }),
-      tile('changes', kaby == null ? '—' : kaby, word('Changes', 'Modifications'), word('by Kaby', 'par Kaby'), { nav: true })
+      tile('changes', kaby == null ? '—' : kaby, word('Changes', 'Modifications'), word('by Kaby', 'par Kaby'), { nav: true }),
+      tile('rules', '›', word('Rules', 'Règles'), word('what Kaby may do', 'ce que Kaby a le droit de faire'), { nav: true })
     ];
 
     return `
