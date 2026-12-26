@@ -190,15 +190,11 @@ test('activities: planned task sources, done/reopen, invalid time/status, lastTo
 })
 
 
-test('pipeline uses the shared displays and excludes closed deals from both totals', () => {
+test('pipeline uses the shared displays, and says that the estimates of the contacts are not in it', () => {
   const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
   const page = read('./apps/crm/index.html')
   assert.ok(page.includes(read('../kybernos-db/screens/display.js').match(/function docDisplay\([\s\S]*?\n}/)[0]))
-  const render = new Function('db','docDisplay','esc','fmtMoney','contactById','companyById',
-    page.slice(page.indexOf('  const dealStages ='),page.indexOf('  function planRow(')) + 'return renderDeals()')
-  const html = render({contacts:[{dealValue:999}], deals:[dealBody(),dealBody({stage:'Won',odds:100}),dealBody({stage:'Lost',odds:0})]},
-    () => '', String, String, () => null, () => null)
-  assert.match(html,/Open pipeline<\/span><b>1200<\/b>/)
-  assert.match(html,/Weighted forecast<\/span><b>480<\/b>/)
-  assert.match(html,/not included.*999/)
+  // the totals themselves, with what is won and lost left out: test-crm-alm.mjs
+  assert.match(page, /const forecastOf = l => l\.filter\(isOpenDeal\)/)
+  assert.match(page, /'Contact estimates, not included'/)
 })

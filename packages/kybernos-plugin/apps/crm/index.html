@@ -193,8 +193,6 @@ a:hover { text-decoration: underline; }
 .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
 
 .tl-agent { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-3); }
-.agent-bar { align-items: center; gap: 10px; }
-.agent-bar-l { font-size: 12px; color: var(--ink-3); flex: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border);
@@ -678,8 +676,6 @@ body { font-size: 15px; overflow: hidden; }
 .rec-kicker { font-size: 12px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
 .rec-title { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 650; overflow-wrap: anywhere; }
 .rec-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.rec-hero { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.rec-hero span { display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); }
 .rec-acts { margin-top: 4px; }
 .rec-acts .btn { display: inline-flex; align-items: center; gap: 6px; }
 .rec-card { padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin: 0 0 14px; }
@@ -720,14 +716,14 @@ body { font-size: 15px; overflow: hidden; }
 .doc-list .lt, .doc-list .ls { white-space: normal; overflow-wrap: anywhere; flex-wrap: wrap; }
 .rec-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .rec-form .inline-edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.rec-kicker, .rec-hero, .rec-f dd { overflow-wrap: anywhere; }
+.rec-kicker, .rec-f dd { overflow-wrap: anywhere; }
 .doc-pane { min-width: 0; }
 .doc-tools { display: flex; justify-content: end; gap: 8px; margin-bottom: 12px; }
 @media (min-width: 1120px) {
   .doc-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(410px,46%); gap: 22px; }
   .doc-split > * { min-width: 0; max-height: calc(100dvh - 120px); overflow: auto; }
   .doc-pane { border-left: 1px solid var(--border); padding-left: 20px; }
-  .doc-pane .rec-grid, .doc-pane .rec-form { grid-template-columns: minmax(0,1fr); }
+  .doc-pane .rec-grid, .doc-pane .rec-form { grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); }
 }
 @media (max-width: 1119px) { .doc-split > .doc-list { display: none; } }
 @media (max-width: 540px) {
@@ -746,15 +742,12 @@ body { font-size: 15px; overflow: hidden; }
 .btn-danger { background: #c2362b; border-color: #c2362b; color: #fff; }
 .confirm-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
 .lretry { display: flex; justify-content: center; }
-.forecast, .work-fields { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
-.forecast { margin-bottom:18px; }
-.forecast b { display:block; font-size:clamp(18px,2vw,26px); }
-.forecast > div { background:var(--surface-2); padding:12px; border-radius:12px; min-width:0; overflow-wrap:anywhere; }
+.work-fields { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .deal-card { display:grid; gap:6px; width:100%; text-align:left; background:var(--surface); border:1px solid var(--border); padding:12px; border-radius:9px; margin-top:10px; }
 .deal-card:hover { border-color:var(--accent); }
-.deal-card small, .forecast span, .work-muted { color:var(--ink-2); font-size:12px; }
-.results .pc { display:inline-block; width:55%; height:5px; background:var(--border); border-radius:6px; margin-right:6px; vertical-align:middle; }
-.results .pc i { display:block; background:var(--lane,var(--accent)); height:100%; border-radius:inherit; }
+.deal-card small, .work-muted { color:var(--ink-2); font-size:12px; }
+:is(.results,.rec-figs) .pc { display:inline-block; width:55%; height:5px; background:var(--border); border-radius:6px; margin-right:6px; vertical-align:middle; }
+:is(.results,.rec-figs) .pc i { display:block; background:var(--lane,var(--accent)); height:100%; border-radius:inherit; }
 .work-fields { margin-top:14px; }
 .work-fields .field { min-width:0; font-size:12px; margin:0; }
 .work-fields .wide { grid-column:1/-1; }
@@ -766,7 +759,7 @@ body { font-size: 15px; overflow: hidden; }
 .plan-row { display:grid; gap:8px; overflow-wrap:anywhere; padding:12px 0; border-bottom:1px solid var(--border); }
 .plan-row .work-actions { justify-content:flex-start; }
 .plan-row .late { color:var(--warn); font-weight:600; }
-@media(max-width:480px) { .work-fields { grid-template-columns:1fr; } .forecast { gap:6px; } .forecast > div { padding:9px; } }
+@media(max-width:480px) { .work-fields { grid-template-columns:1fr; } }
 /* ALM workspace, using the host palette when supplied. */
 html.embed, html { --sidebar-w:248px; --gray:#858e99; --blue:#1976c9; --orange:#e75f08; --green:#2d9e48; --red:#e03339; --wash:var(--bg); }
 html.embed[data-theme=light] { --bg:#f5f7fb; --surface:#fff; --surface-2:#edf1f7; --border:#dfe6f3; --ink:#151b2d; --ink-2:#394461; --ink-3:#596887; --accent:#315ae1; --accent-soft:#e6edff; --accent-ink:white; }
@@ -782,104 +775,260 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
 .lhead h1 { font-size:21px; font-weight:700; }
 #page-icon, .lhead .iconbtn, #pager button, #pager select, #modes { background:var(--surface-2); border:none; height:36px; border-radius:11px; color:var(--ink-2); }
 #page-icon { color:var(--accent); background:var(--accent-soft); display:grid; place-items:center; width:36px; }
-#sync-assets-btn .lbl, #page-icon:empty, #modes:empty, #pager:empty, .compact-detail { display:none; }
+#sync-assets-btn .lbl, #page-icon:empty, #modes:empty, #pager:empty { display:none; }
 #sync-assets-btn { width:36px; padding:0; }
 #lhead #primary-cta { color:var(--accent-ink); background:var(--accent); font-weight:650; font-size:14px; }
+/* The lists, records and home of the other apps (kybernos-db/screens/smart.css), with the colours of this page. */
 #modes { display:flex; padding:2px; gap:1px; }
-#modes button,.fields button,.results button:not(.bv-link),.distribution button { border:0; background:none; color:inherit; font:inherit; cursor:pointer; padding:0; }
+:where(#modes,.results,.ask-row,#pop,.sum,.ideas,.stage-line,.step-list) button:where(:not(.btn,.rb,.iconbtn,.bv-link)) { border:0; background:none; color:inherit; font:inherit; cursor:pointer; padding:0; text-align:left; }
 #modes button { display:grid; place-items:center; width:32px; border-radius:9px; }
 #modes button[aria-pressed=true] { color:var(--accent); background:var(--surface); box-shadow:0 1px 3px var(--border-strong); }
-#modes .ic,.fields .ic,.results .ic,.lhead .ic { width:16px; height:16px; }
-#view:has(.fields) { padding:0 31px 24px 20px; max-width:none; font-size:15px; }
-.fields,.fields button,#pager,.stat,.who,.tools,.distribution { display:flex; align-items:center; }
-.fields { gap:22px; min-height:66px; color:var(--ink-3); }
-.fields button { gap:6px; }
-.fields select,.fields input { min-width:0; max-width:32%; background:none; border:none; padding:8px; color:var(--ink-3); font:inherit; }
-.fields input { width:29%; }
-.fields input::placeholder { color:var(--ink-3); }
-.fields button:first-of-type { margin-left:auto; }
-.fields button[aria-pressed=true],.tools button[aria-pressed=true],.results button:hover,.stat:hover,.fields button:hover { color:var(--accent); }
-.distribution { background:var(--wash); border-radius:16px; margin-bottom:13px; position:relative; gap:38px; padding:18px 29px; min-height:50px; }
-.distribution [data-fold] { position:absolute; right:14px; top:12px; width:36px; height:32px; }
-.ring { width:104px; aspect-ratio:1; padding:11px; border-radius:50%; flex:none; }
-.ring div { background:var(--wash); height:100%; border-radius:50%; display:grid; place-content:center; text-align:center; font-size:13px; color:var(--ink-3); }
-.ring b { font-size:24px; color:var(--ink); }
-.distribution .stat { display:grid; grid-template-columns:8px 112px 30px 38px; text-align:left; height:29px; gap:8px; color:var(--ink-2); }
-.stat i { height:8px; border-radius:50%; }
-.stat small,.stat b { text-align:right; font-variant-numeric:tabular-nums; }
+#modes .ic,.results .ic,.lhead .ic,.ask-row .ic,.sum .ic { width:16px; height:16px; }
+.lhead h1 { flex:none; padding:0; }
+#page-count { font-size:14px; font-weight:560; color:var(--ink-3); background:var(--surface-2); border-radius:8px; padding:2px 9px; white-space:nowrap; }
+#page-count:empty { display:none; }
+.lhead .gap { flex:1; }
+#filter-btn { position:relative; }
+#filter-btn.on { background:var(--accent-soft); color:var(--accent); }
+#filter-btn b { position:absolute; right:-4px; top:-5px; min-width:18px; height:18px; border-radius:9px; background:var(--accent); color:var(--accent-ink); font-size:11px; font-weight:650; display:grid; place-items:center; }
+#filter-btn b:empty { display:none; }
+#view:has(.ask-row) { padding:0 16px 24px 20px; max-width:none; font-size:15px; }
+.ask-row { display:flex; align-items:center; gap:6px 12px; padding:12px 0; min-width:0; }
+.ask { display:flex; align-items:center; gap:8px; flex:0 1 400px; min-width:150px; height:36px; padding:0 6px 0 10px; margin-left:-10px; border-radius:10px; color:var(--ink-3); }
+.ask:hover,.ask:focus-within,.ask.on { background:var(--surface-2); }
+.ask:focus-within { box-shadow:0 0 0 1.5px var(--accent); }
+.ask input { flex:1; min-width:0; height:100%; border:0; outline:0; background:none; color:var(--ink); font:inherit; text-overflow:ellipsis; }
+.ask input::placeholder { color:var(--ink-3); opacity:1; }
+.ask button { width:26px; height:26px; display:grid; place-items:center; border-radius:8px; }
+.pill-row { flex:1; min-width:0; display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+.pill,.ask-row button.pill { display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 9px; border-radius:9px; font-size:14px; color:var(--ink-3); white-space:nowrap; max-width:300px; }
+.pill .u { overflow:hidden; text-overflow:ellipsis; }
+.ask-row button.pill:hover { background:var(--surface-2); color:var(--ink); }
+.pill.on,.ask-row button.pill.on { background:var(--accent-soft); color:var(--accent); }
+.pill.on button { width:22px; height:22px; display:grid; place-items:center; }
+.pill .ic[class~=sm] { flex:none; }
+.pill>.ic:last-child:has(use[href="#i-chev"]),.total .ic,.soft-link .ic { transform:rotate(90deg); }
+.sort-pill { display:flex; flex:none; }
+.soft-link,.ask-row button.soft-link,#pop button.soft-link,.sum button.soft-link { display:inline-flex; align-items:center; gap:5px; border:0; background:none; cursor:pointer; font:inherit; font-size:14px; color:var(--accent); padding:4px 6px; }
+.soft-link:hover { text-decoration:underline; }
+#pop { position:fixed; z-index:40; display:flex; flex-direction:column; background:var(--surface); color:var(--ink); border:1px solid var(--border); border-radius:18px; box-shadow:var(--shadow-lg); overflow:hidden; font-size:14px; }
+#pop[hidden] { display:none; }
+#pop header { display:flex; align-items:center; gap:10px; padding:12px 10px 8px 18px; }
+#pop header b { font-size:15px; }
+#pop header span { flex:1; color:var(--ink-3); }
+#pop header .iconbtn,.sum header .iconbtn { border:0; cursor:pointer; background:none; color:inherit; }
+#pop header .iconbtn { display:grid; place-items:center; width:32px; height:32px; }
+.pop-body { overflow:auto; padding:10px 18px 14px; display:grid; gap:16px; min-height:0; }
+#pop header + .pop-body { padding-top:0; }
+.pop-body h4 { display:flex; align-items:center; gap:4px; margin:0 0 4px; font-size:13px; font-weight:500; color:var(--ink-3); }
+.pop-body p { margin:0; color:var(--ink-3); }
+#pop .pin { width:28px; height:28px; display:grid; place-items:center; border-radius:8px; color:var(--ink-3); }
+#pop .pin:hover { background:var(--surface-2); color:var(--ink); }
+#pop .pin[aria-pressed=true] { color:var(--accent); }
+#pop .pin[aria-pressed=true] .ic { fill:currentColor; }
+.opts { display:flex; flex-wrap:wrap; gap:7px; }
+#pop .opt,.sum button.opt { min-height:34px; padding:4px 11px; border-radius:10px; background:var(--surface-2); font-size:14px; color:var(--ink); display:inline-flex; align-items:center; gap:7px; }
+#pop .opt:hover { background:var(--surface-hover); }
+#pop .opt[aria-pressed=true] { background:var(--accent); color:var(--accent-ink); }
+.opt small { font-variant-numeric:tabular-nums; color:var(--ink-3); }
+.opt[aria-pressed=true] small { color:inherit; }
+.opts select { flex:1; min-width:0; height:34px; border:0; border-radius:10px; padding:0 9px; background:var(--surface-2); color:var(--ink); font:inherit; }
+#pop footer { display:flex; padding:12px 18px; border-top:1px solid var(--border); }
+#pop footer .btn { flex:1; justify-content:center; }
+.pop-body.menu { gap:2px; padding:8px; }
+#pop .menu button { display:flex; justify-content:space-between; gap:14px; padding:9px 10px; border-radius:10px; }
+#pop .menu button:hover { background:var(--surface-2); }
+#pop .menu button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); }
+.menu b,.total b { font-variant-numeric:tabular-nums; }
+#pager { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 16px 9px 20px; border-top:1px solid var(--border); color:var(--ink-2); font-size:14px; }
+#pager>div:first-child { flex:1; min-width:0; }
+#pager button,#pager select { padding:0 10px; font-size:15px; cursor:pointer; }
+#pager .steps button { width:36px; font-size:20px; }
+#pager button:disabled { opacity:.5; cursor:default; }
+#pager .total { display:flex; align-items:center; gap:7px; max-width:100%; padding:0 10px; background:none; margin-left:-10px; font-size:15px; }
+#pager .total:hover { background:var(--surface-2); }
+.total span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.total b { color:var(--ink); white-space:nowrap; }
 .results { container-type:inline-size; }
 .results section { border:1px solid var(--border); border-radius:16px; overflow:hidden; margin-bottom:12px; }
-.results .line { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) 92px; gap:10px; min-height:50px; align-items:center; padding:4px 14px 4px 30px; color:var(--ink-2); font-size:15px; }
-.results .line:has(.who [data-doc=Contact]) { min-height:58px; }
+.results .line { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) 76px; gap:10px; min-height:60px; align-items:center; padding:4px 10px 4px 18px; color:var(--ink-2); font-size:15px; }
 .results .line + .line { border-top:1px solid var(--border); }
-.results .line:hover { background:var(--wash); }
-.results .headings,.group-name { background:var(--wash); color:var(--ink-3); min-height:43px; font-size:13px; font-weight:600; }
-.group-name { display:block; padding:12px 18px; }
-.results .headings button { text-align:left; }
-.results .headings small { text-align:right; font-size:13px; }
-.line > *, .who > div, .line .u { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.who { gap:8px; font-weight:600; color:var(--ink); }
-.who .u { display:block; }
-.results .doc-link,.results .work-actions { color:var(--ink-2); font-size:inherit; font-weight:400; margin:0; }
-.results .work-actions { font-size:12px; }
-.results .work-actions .doc-id { display:none; }
-.results .doc-id[data-doc=Company] { --tint:var(--accent-soft); --tink:var(--accent); }
-.tools { justify-content:flex-end; gap:6px; }
-.tools button { width:30px; height:34px; }
+.results .line.tap:hover { background:var(--wash); }
+.results .line[aria-current] { background:var(--accent-soft); }
+.results .line.headings { min-height:40px; background:var(--wash); color:var(--ink-3); font-size:13px; font-weight:600; }
+.headings button { display:flex; align-items:center; gap:4px; min-width:0; }
+.results .headings .ic { width:12px; height:12px; flex:none; }
+.group-name { display:flex; align-items:center; gap:8px; margin:0; padding:10px 18px; font-size:14px; font-weight:600; color:var(--ink); }
+.group-name i { width:8px; height:8px; border-radius:50%; flex:none; }
+.group-name small { color:var(--ink-3); font-size:13px; font-weight:500; }
+.group-name em { margin-left:auto; font-style:normal; font-variant-numeric:tabular-nums; font-size:13px; }
+.line > * { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.who { display:flex; align-items:center; gap:12px; color:var(--ink); min-width:0; }
+.who .doc-id>* { margin-right:0!important; }
+.two { flex:1; min-width:0; }
+.two>* { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.two>div { font-weight:600; line-height:1.3; }
+.two small { font-size:13px; color:var(--ink-3); }
+.mark { display:grid; place-items:center; width:32px; height:32px; border-radius:27%; background:var(--surface-2); color:var(--ink-3); flex:none; }
+.mark.big { width:44px; height:44px; margin:0; }
+.late { color:var(--warn); font-weight:600; }
+.results .warn { color:color-mix(in srgb,var(--orange) 75%,var(--ink)); }
+.results .doc-link { color:var(--ink-2); font-size:inherit; font-weight:400; margin:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.results .doc-id[data-doc=Company],.doc-pane .doc-id[data-doc=Company] { --tint:var(--accent-soft); --tink:var(--accent); }
+.tools { display:flex; justify-content:flex-end; gap:2px; }
+.results .tools button { width:34px; height:34px; display:grid; place-items:center; border-radius:9px; color:var(--ink-3); }
+.results .tools button:hover { background:var(--surface-2); color:var(--ink); }
+.results .tools button[aria-pressed=true] { color:var(--accent); }
+.results .tools button[aria-pressed=true] .ic { fill:currentColor; }
+.results .tools button[hidden],.compact-detail { display:none; }
+@media(hover:hover) and (min-width:860px) { .results [data-pin-row][aria-pressed=false]:not(:focus-visible) { opacity:0; } .results .tap:hover [data-pin-row] { opacity:1; } }
 .bd { display:inline-block; font-size:13px; padding:4px 9px; border-radius:8px; font-weight:550; background:color-mix(in srgb,var(--tone) 15%,var(--surface)); color:color-mix(in srgb,var(--tone) 59%,var(--ink)); }
 [data-theme=dark] .bd { background:color-mix(in srgb,var(--tone) 24%,var(--surface)); }
 .bd.blue { --tone:var(--blue); } .bd.red { --tone:var(--red); } .bd.orange { --tone:var(--orange); } .bd.gray { --tone:var(--gray); } .bd.green { --tone:var(--green); }
-#pager { justify-content:space-between; padding:9px 16px 9px 20px; border-top:1px solid var(--border); color:var(--ink-2); font-size:14px; }
-#pager button,#pager select { padding:0 10px; font-size:15px; cursor:pointer; }
-#pager button { width:36px; font-size:20px; }
-#pager button:disabled { opacity:.5; cursor:default; }
-.results.grid .line { min-height:40px; }
-.results.grid .doc-id { display:none; }
-.results.cards section,.results.board { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr)); border:none; }
-.results.cards .group-name { grid-column:1/-1; }
-.results:is(.cards,.board) .headings { display:none; }
-.results:is(.cards,.board) .lrow { display:flex; flex-wrap:wrap; padding:14px; }
-.results.cards .lrow { border:1px solid var(--border); border-radius:14px; }
-.results:is(.cards,.board) .who { width:100%; }
-.results:is(.cards,.board) .tools { margin-left:auto; }
-@container (max-width:760px) {
-  .results:is(.list,.grid) .line { grid-template-columns:minmax(0,1fr) minmax(82px,auto) 32px; padding:5px 8px; gap:5px; font-size:14px; }
-  .results:is(.list,.grid) .line > :is(:nth-child(3),:nth-child(4)), .results .headings small,.results .tools:has([data-kaby-call]) [data-pin-row] { display:none; }
-  .results .compact-detail { display:block; color:var(--ink-3); font-size:12px; }
-  .results .headings button { font-size:12px; }
-  .results .line:has(.who [data-doc=Contact]) { min-height:52px; }
+.results.grid .line { min-height:40px; font-size:14px; }
+.results.grid .line .doc-id,.results.grid .mark,.results.grid .two small { display:none; }
+.results.cards section { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr)); border:none; border-radius:0; }
+.results.cards .group-name { grid-column:1/-1; padding:8px 0 0; }
+.lcard { display:flex; flex-direction:column; gap:9px; padding:14px; border:1px solid var(--border); border-radius:14px; background:var(--surface); color:var(--ink-2); cursor:pointer; min-width:0; }
+.lcard:hover { border-color:var(--border-strong); }
+.lcard .mid { font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lcard .foot { display:flex; align-items:center; gap:8px; font-size:13px; margin-top:auto; min-height:34px; }
+.lcard .foot b { color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums; }
+.lcard .foot>span:not(.bd) { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right; }
+.results.board { display:flex; align-items:flex-start; gap:12px; overflow-x:auto; padding-bottom:8px; container-type:normal; }
+.results.board section { flex:1 0 272px; max-width:340px; background:var(--wash); border-color:transparent; padding:0 8px 8px; min-height:140px; }
+.results.board .group-name { padding:12px 6px; }
+.results.board .lcard { margin-bottom:8px; }
+.results.board .lcard.lifted { opacity:.45; }
+.results.board section.over { border-color:var(--accent); background:var(--accent-soft); }
+@container (max-width:900px) { .results .line { grid-template-columns:minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.2fr) minmax(0,1fr) 76px; } .results .line > :nth-child(5):not(.tools) { display:none; } }
+@container (max-width:640px) {
+  .results .line { grid-template-columns:minmax(0,1fr) auto 38px; padding:6px 4px 6px 12px; gap:8px; font-size:14px; }
+  .results .line > :is(:nth-child(3),:nth-child(4)):not(.tools) { display:none; }
+  .results .tools:has([data-kaby-call]) [data-pin-row] { display:none; }
+  .results .who { flex-wrap:nowrap; }
 }
+.toast { align-items:center; gap:14px; }
+.toast button { border:0; background:none; color:inherit; font:inherit; font-weight:650; text-decoration:underline; cursor:pointer; padding:4px 0; }
+/* the small summary */
+.sum { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin:0 0 16px; padding:0 0 16px; border-bottom:1px solid var(--border); container-type:inline-size; }
+.sum header { display:flex; align-items:center; gap:10px; justify-content:space-between; }
+.sum header .soft-link { color:var(--ink-3); margin-left:-6px; }
+.sum header .iconbtn { width:32px; height:32px; display:grid; place-items:center; flex:none; background:none; }
+.sum p { margin:0; }
+.sum.try { padding:14px 18px 16px; border:1px solid var(--border); border-radius:16px; gap:16px; }
+.try header { align-items:flex-start; color:var(--accent); }
+.try header p { flex:1; color:var(--ink-2); }
+.try header p b { color:var(--ink); font-weight:600; }
+.sum footer { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.sum footer .btn { display:inline-flex; align-items:center; gap:6px; }
+.sum footer button.opt { background:none; color:var(--ink-3); }
+.sum footer button.opt:hover,.sum footer button.opt[aria-pressed=true] { background:var(--surface-2); color:var(--ink); }
+.minis { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:20px 0; overflow:hidden; }
+.mini { min-width:0; padding:0 22px; border-left:1px solid var(--border); margin-left:-1px; display:flex; flex-direction:column; gap:8px; }
+.minis>.mini:first-child { padding-left:0; border-left-color:transparent; }
+.mini h4 { margin:0; font-size:14px; font-weight:500; color:var(--ink-3); }
+.mini>p { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; color:var(--ink-3); }
+.mini>p b { font-size:22px; line-height:1.15; font-weight:650; color:var(--ink); font-variant-numeric:tabular-nums; }
+.mini small { font-size:13px; color:var(--ink-3); }
+.mini em { font-style:normal; }
+.gain,.fall { display:inline-flex; gap:3px; align-items:center; font-weight:560; }
+.gain { color:var(--ok); } .fall { color:var(--warn); }
+.sum .gain .ic,.sum .fall .ic { width:12px; height:12px; }
+.line-draw { position:relative; height:74px; margin:6px 5px 0 0; }
+.line-draw svg { width:100%; height:100%; overflow:visible; display:block; }
+.line-draw .stroke { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+.line-draw .area { fill:var(--accent); opacity:.1; }
+.line-draw>i { position:absolute; top:0; bottom:0; width:18%; transform:translateX(-50%); }
+.line-draw u { position:absolute; left:50%; width:10px; height:10px; margin:-5px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--surface); opacity:0; }
+.line-draw>i:last-of-type u,.line-draw>i:hover u { opacity:1; }
+.axis { display:flex; justify-content:space-between; font-size:12px; color:var(--ink-3); }
+.col-draw { display:flex; align-items:flex-end; gap:2px; height:74px; border-bottom:1px solid var(--border-strong); margin-top:6px; }
+.col-draw>i { flex:1; height:100%; display:flex; align-items:flex-end; justify-content:center; }
+.col-draw u { width:min(24px,72%); border-radius:4px 4px 0 0; background:color-mix(in srgb,var(--accent) 55%,var(--surface)); }
+.col-draw>i:hover u { background:var(--accent); }
+.col-draw>i u.bad { background:var(--red); }
+.bar-draw { display:grid; gap:9px; }
+.bar-draw>*,.sum .bar-draw>button { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 12px; font-size:14px; width:100%; }
+.bar-draw span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink-2); }
+.bar-draw button:hover span { color:var(--ink); text-decoration:underline; }
+.bar-draw em { color:var(--ink); font-weight:560; font-variant-numeric:tabular-nums; }
+.bar-draw i { grid-column:1/-1; height:6px; border-radius:3px; background:var(--surface-2); display:block; }
+.bar-draw u { display:block; height:100%; border-radius:3px; background:var(--accent); }
+.bar-draw u.warn { background:var(--orange); }
+.ring-draw { display:flex; align-items:center; gap:18px; }
+.ring-draw>div:first-child { position:relative; width:104px; height:104px; flex:none; }
+.ring-draw>div:last-child { flex:1; min-width:0; display:grid; gap:6px; }
+.ring-draw circle { fill:none; stroke:var(--surface-2); stroke-width:4.4; }
+.ring-draw>div>b { position:absolute; inset:0; display:grid; place-content:center; text-align:center; font-size:17px; line-height:1.15; }
+.ring-draw b small { display:block; font-size:12px; font-weight:400; }
+.sum .ring-draw button { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--ink-2); min-width:0; }
+.ring-draw button span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ring-draw button:hover span { text-decoration:underline; }
+.ring-draw button i { width:8px; height:8px; border-radius:50%; flex:none; }
+.ring-draw button b { color:var(--ink); font-variant-numeric:tabular-nums; }
+/* what Kaby proposes, and the sheet of a record */
+.ideas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:8px; }
+.ideas button { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:13px; background:var(--surface-2); min-width:0; }
+.ideas button:hover { background:var(--surface-hover); }
+.ideas i { width:34px; height:34px; border-radius:10px; background:var(--surface); color:var(--accent); display:grid; place-items:center; flex:none; }
+.ideas span { flex:1; min-width:0; color:var(--ink); font-size:14px; font-weight:560; line-height:1.3; overflow-wrap:anywhere; }
+.ideas small { display:block; font-size:13px; font-weight:400; color:var(--ink-3); }
+.ideas>button>.ic { color:var(--ink-3); flex:none; }
+.rec-head { border:none; border-radius:0; background:none; padding:6px 0 0; }
+.rec-card { border:none; border-top:1px solid var(--border); border-radius:0; background:none; padding:16px 0 2px; }
+.rec-card h3 { font-size:15px; font-weight:650; color:var(--ink); }
+.rec-kicker { text-transform:none; letter-spacing:0; font-size:13px; }
+.rec-figs { display:flex; flex-wrap:wrap; gap:12px 30px; margin:0 0 16px; }
+.rec-figs>div { display:grid; gap:1px; min-width:0; max-width:240px; }
+.rec-figs small,.rec-figs em { font-size:13px; font-style:normal; color:var(--ink-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rec-figs b { font-size:17px; font-weight:650; font-variant-numeric:tabular-nums; }
+.rec-figs>div:first-child b { font-size:24px; line-height:1.1; }
+.stage-line { list-style:none; margin:4px 0 18px; padding:0; display:flex; }
+.stage-line li { flex:1; position:relative; min-width:0; }
+.stage-line li:before { content:""; position:absolute; top:10px; right:50%; width:100%; height:2px; background:var(--border-strong); }
+.stage-line li:first-child:before { display:none; }
+.stage-line button { width:100%; display:grid; justify-items:center; gap:6px; font-size:13px; color:var(--ink-3); text-align:center; }
+.stage-line button:hover:not(:disabled) span { text-decoration:underline; }
+.stage-line i { width:22px; height:22px; border-radius:50%; background:var(--surface); border:2px solid var(--border-strong); display:grid; place-items:center; position:relative; z-index:1; color:var(--accent-ink); }
+.stage-line i .ic { width:12px; height:12px; stroke-width:3; }
+.stage-line .past i,.stage-line .now i { background:var(--accent); border-color:var(--accent); }
+.stage-line .past:before,.stage-line .now:before { background:var(--accent); }
+.stage-line .now button { color:var(--ink); font-weight:600; cursor:default; }
+.home-two { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; margin-top:18px; }
+.home-two .card-title { font-size:15px; margin-bottom:12px; }
+.home-two .ideas { grid-template-columns:minmax(0,1fr); }
+.step-list>div { display:flex; align-items:center; gap:12px; min-height:54px; border-bottom:1px solid var(--border); font-size:14px; }
+.step-list>div:last-child { border:0; }
+.step-list button:not(.rb) { flex:1; min-width:0; }
+.step-list button.rb { flex:none; }
+.step-list button span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:560; color:var(--ink); }
+.step-list button:hover span { text-decoration:underline; }
+.step-list small { display:block; font-size:13px; font-weight:400; color:var(--ink-3); overflow:hidden; text-overflow:ellipsis; }
+@media(min-width:1000px) { .home-two { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:1050px) { html.embed { --sidebar-w:195px; } .lhead { gap:7px; } }
 @media(max-width:859px) {
-  #view:has(.fields) { padding:0 10px 18px; }
-  #page-icon,.lhead:has(#modes:not(:empty)) #sync-assets-btn { display:none; }
+  #view:has(.ask-row) { padding:0 12px 18px; }
+  #page-icon,.lhead:has(#filter-btn:not([hidden])) #sync-assets-btn { display:none; }
   .lhead { height:58px; padding:0 10px; gap:6px; }
   .lhead h1 { font-size:16px; padding:0; }
   .lhead .iconbtn { width:36px; padding:0; }
+  .lhead #filter-btn:not([hidden]) { display:grid; place-items:center; }
   #modes button { width:26px; }
-  .fields { gap:8px; flex-wrap:wrap; padding:10px 4px; font-size:14px; }
-  .fields input,.fields select { width:46%; max-width:46%; }
-  .fields button:first-of-type { margin:0; }
-  #pager { padding:8px 10px; font-size:13px; }
+  .ask-row { flex-wrap:wrap; }
+  .ask { flex:1 1 140px; margin-left:0; }
+  .pill-row { order:3; flex:1 0 100%; }
+  .pill-row:empty { display:none; }
+  .ask input { font-size:16px; }
+  .minis { grid-template-columns:minmax(0,1fr); }
+  .mini,.minis>.mini:first-child { padding:0; border:0; margin:0; }
+  #pager { padding:8px 10px; font-size:13px; flex-wrap:wrap; }
+  #pager .total { margin-left:0; font-size:14px; }
   #pager label span { display:none; }
 }
-@media(max-width:540px) {
-  .distribution { padding:12px; gap:14px; font-size:14px; }
-  .distribution .stat { grid-template-columns:8px minmax(76px,1fr) 20px 34px; gap:5px; }
-  .ring { width:80px; padding:8px; }
-  .ring b { font-size:20px; }
-  .distribution [data-fold] { right:0; top:0; width:22px; }
-  .bd { padding:4px 6px; font-size:12px; }
-}
-#lhead:has(#modes:not(:empty)) :is(#q-input,#search-btn) { display:none; }
-.fields input { flex:1; max-width:42%; }
-@media(max-width:540px) { .fields input { flex:auto; max-width:52%; } .fields { justify-content:space-between; } }
-.results .deal-title { max-width:100%; text-align:left; }
-.results .tools button[hidden] { display:none; }
-.results .headings button { white-space:normal; overflow-wrap:anywhere; }
-.results .work-actions button { min-width:0; max-width:100%; }
-.results .line > .who { overflow:visible; }
-.results.board { align-items:start; }
+@media(max-width:480px) { #pager label { display:none; } }
+@media(max-width:420px) { .lhead:has(#modes:not(:empty)) #page-count { display:none; } }
+#lhead:has(#filter-btn:not([hidden])) :is(#q-input,#search-btn) { display:none; }
 .doc-split { padding-top:14px; }
 .doc-pane .doc-tools { padding:8px 0; }
 .doc-split .doc-list { padding-top:8px; }
@@ -887,7 +1036,6 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
 .rec-form :is(input,select) { background:var(--surface-2); border-color:transparent; border-radius:11px; min-height:36px; }
 .rec-form .field { min-width:0; }
 @media (max-width:859px) { #lhead #back-btn { background:transparent; } }
-@media (max-width:380px) { .results .work-actions { gap:3px; } .results .work-actions button { max-width:100%; } .results .work-actions .doc-link { display:none; } }
 </style>
 </head>
 <body>
@@ -897,6 +1045,8 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
     <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
     <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></symbol>
     <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-deal" viewBox="0 0 24 24"><path d="M3 8h18v12H3zM8 8V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 13h18"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
     <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
     <symbol id="i-sms" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
@@ -941,7 +1091,7 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
         <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-building"/></svg><span>Companies</span></span>
       </button>
       <button type="button" class="nav-btn" data-page="deals">
-        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg><span>Deals</span></span>
+        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-deal"/></svg><span>Deals</span></span>
       </button>
       <button type="button" class="nav-btn" data-page="activities">
         <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg><span>Activities</span></span>
@@ -963,7 +1113,10 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
       <button type="button" class="iconbtn" id="back-btn" aria-label="Back" hidden><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <span id="page-icon"></span>
       <h1 id="page-title">Contacts</h1>
+      <small id="page-count" class="u"></small>
+      <span class="gap"></span>
       <div id="modes"></div>
+      <button type="button" class="iconbtn" id="filter-btn" data-do="filters" aria-haspopup="dialog" hidden><svg class="ic" aria-hidden="true"><use href="#i-tune"/></svg><b></b></button>
       <input class="lsearch" id="q-input" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search">
       <button type="button" class="iconbtn" id="search-btn" aria-label="Search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
       <button type="button" class="iconbtn" id="sync-assets-btn" aria-label="Sync calls and emails" title="Fetch the latest calls and emails"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="lbl">Sync Calls &amp; Emails</span></button>
@@ -976,6 +1129,9 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
     <footer id="pager"></footer>
   </div>
 </div>
+
+<!-- The panel of a list: filters, sort, total -->
+<div id="pop" role="dialog" hidden></div>
 
 <!-- Modal -->
 <div class="modal-bg" id="modal-bg" role="dialog" aria-modal="true">
@@ -1183,13 +1339,13 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
     base_off: 'Not saved: the CRM module of your business base is turned off.',
     base_unreadable: 'Not saved: your business base cannot be read.'
   };
-  // One write, asked to Kybernos before anything is shown as done: true once it is kept. A refusal says why, and the page shows the records as they really are.
+  // One write, asked to Kybernos before anything is shown as done: the answer once it is kept, else false. A refusal says why, and the page shows the records as they really are.
   async function save(action, payload, form) {
     try {
       const res = await bridgeCall(action, payload);
       if (!takeData(res && res.data)) throw new Error('bad_json');
       if (res.acted > 0) showToast(word('Saved. A rule added a task to your activities.', 'Enregistré. Une règle a ajouté une tâche dans tes activités.'));
-      return true;
+      return res;
     } catch (e) {
       const code = String(e && e.message || '');
       if (SAVE_ERRORS[code]) held = code;
@@ -1228,19 +1384,12 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
 
   const ui = {
     page: 'contacts',
-    dealSearch: '',
     dashTab: 'crm', // the Dashboard page: 'crm' (the tiles) or 'kaby' (Kaby's activity, drawn by Kybernos)
-    recordType: null, // 'contact' | 'company' | null
+    recordType: null, // 'contact' | 'company' | 'deal' | null
     recordId: null,
     editingContact: false,
     editingCompany: false,
-    contactSearch: '',
-    contactFilter: 'All',
-    companySearch: '',
-    companyFilter: 'All',
-    activitySearch: '',
-    activityFilter: 'All',
-    activityAgent: 'All', // 'All', 'none' (no agent named) or an agent's id: 'kaby' or a team's
+    contactSearch: '', // the search of the base's views; a list keeps its own (listState)
     inboxSearch: '',
     inboxFilter: 'All',
     expandedTranscripts: new Set(),
@@ -1415,7 +1564,7 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
   window.addEventListener('message', (ev) => {
     const m = ev.data;
     if (ev.source !== window.parent || !m || m.type !== 'kb-crm-open' || typeof m.id !== 'string') return;
-    if (m.on === 'deal') { const d = db.deals.find((x) => x.id === m.id); if (d) { goPage('deals'); openWork(false, d.id); } }
+    if (m.on === 'deal') { const d = db.deals.find((x) => x.id === m.id); if (d) openRecord('deal', d.id); }
     else if (m.on === 'contact' && contactById(m.id)) openRecord('contact', m.id);
     else if (m.on === 'company' && companyById(m.id)) openRecord('company', m.id);
   });
@@ -1484,9 +1633,11 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
   const askKaby = (text) => bridgeCall('crm:askKaby', { text }, 5000).catch(() => showToast('The chat could not be opened.'));
 
   let toastTimer = null;
-  function showToast(msg, ms) {
+  // `undo`: the change of the journal that « Undo » puts back
+  function showToast(msg, ms, undo) {
     const el = document.getElementById('toast');
     el.textContent = msg;
+    if (undo) el.insertAdjacentHTML('beforeend', `<button type="button" class="u" data-do="undo:${esc(undo)}">${word('Undo', 'Annuler')}</button>`);
     el.classList.add('open');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('open'), ms || 3600);
@@ -1749,6 +1900,7 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
       ${dashTabsHtml()}
       ${now}
       <div class="tiles">${hero}${tiles.join('')}</div>
+      ${homeIdeas()}
       <div class="lfoot">
         <span class="js-sync-status">${syncLineHtml()}</span>
       </div>
@@ -1922,10 +2074,11 @@ function docIdentity(kind, value, options, h) {
   return `<span aria-hidden="true" style="${style}">${icon ? `<svg class="orgMark" width="85%" height="85%" viewBox="0 0 32 32" fill="currentColor"><path d="${path}"/></svg>` : h(initials || '?')}</span>`;
 }
 
-  // Two document types over one table. Writes still go through the CRM journal.
+  // Contacts and companies are two document types over one table; a deal is of the CRM alone. Writes still go through the CRM journal.
   const crmDocs = {
     contact: { name: 'Contact', kind: 'person', display: 'Avatar', list: renderContacts, record: renderContactRecord },
-    company: { name: 'Company', kind: 'company', display: 'Logo', list: renderCompanies, record: renderCompanyRecord }
+    company: { name: 'Company', kind: 'company', display: 'Logo', list: renderCompanies, record: renderCompanyRecord },
+    deal: { name: 'Deal', list: dealList, record: renderDealRecord }
   };
   function identity(type, row, size = 'list') {
     const doc = crmDocs[type];
@@ -1979,116 +2132,601 @@ function docIdentity(kind, value, options, h) {
     return `<div class="doc-split">${list()}<aside class="doc-pane"><div class="doc-tools"><button class="btn btn-sm" data-expand-doc>Full record</button><button class="btn btn-sm" data-close-doc>Close</button></div>${sheet}</aside></div>`;
   }
 
-  // ALM list state belongs to this frame, never to the CRM journal.
+  // ── Lists: the design of the other apps (kybernos-db/screens/smart.js, dash.js, ideas.js), written again for the records of this page, which cannot load their scripts ──
+  // A list opens with one quiet row: a search that understands a sentence, the criteria each person pinned, the sort. The panel behind the filter button reads its criteria from the records
+  // shown, the total at the bottom follows the filter, and a small summary comes only when it is asked for.
   const word = (en, fr) => FR ? fr : en;
-  const lists = new Map();
-  function listState() {
-    if (!lists.has(ui.page)) lists.set(ui.page, { mode:'list', offset:0, limit:20, sort:0, reverse:false, filter:'', folded:false, pins:new Set() });
-    return lists.get(ui.page);
-  }
+  const dealStages = ['Lead','Qualified','Proposal','Won','Lost'];
+  const isOpenDeal = d => d.stage !== 'Won' && d.stage !== 'Lost';
+  const dealSum = rows => rows.reduce((n,d) => n + (Number(d.amount) || 0), 0);
+  const plans = {plan_task:'Task', plan_call:'Call', plan_meeting:'Meeting', plan_followup:'Follow-up'};
+  const isPlan = a => a.type === 'task' && Object.hasOwn(plans,a.source) && Number.isFinite(Date.parse(a.time));
+  const isLate = a => isPlan(a) && a.status !== 'done' && Date.parse(a.time) < Date.now();
+
+  const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const num = v => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }).format(v || 0);
+  const count = (n, one, many = one + 's') => `${num(n)} ${(FR ? n < 2 : n === 1) ? one : many}`;
+  const share = v => Math.round(v) + word('%', ' %');
+  const pad2 = n => String(n).padStart(2, '0');
+  const dayKey = v => { const d = new Date(v); return Number.isNaN(+d) ? '' : `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+  const dayFrom = n => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); };
+  const daysTo = k => Math.round((new Date(k + 'T12:00') - new Date(dayFrom(0) + 'T12:00')) / DAY_MS);
+  const shortDay = k => k ? new Date(k + 'T12:00').toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', ...(k.slice(0, 4) === dayFrom(0).slice(0, 4) ? {} : { year: 'numeric' }) }) : '';
+  const sayDay = k => { const n = daysTo(k), a = Math.abs(n); return n === 0 ? word('today', 'aujourd’hui') : n === 1 ? word('tomorrow', 'demain') : n === -1 ? word('yesterday', 'hier') : n > 0 ? word(`in ${n} days`, `dans ${n} jours`) : word(`${a} days ago`, `il y a ${a} jours`); };
+  const stageLabel = key => ({ Lead: word('Lead', 'Prospect'), Qualified: word('Qualified', 'Qualifié'), Proposal: word('Proposal', 'Proposition'), Customer: word('Customer', 'Client') })[key] || key || '—';
+  const dealLabel = key => ({ Lead: word('Prospecting', 'Prospection'), Won: word('Won', 'Gagnée'), Lost: word('Lost', 'Perdue') })[key] || stageLabel(key);
   const tones = { Lead:'gray', Qualified:'blue', Proposal:'orange', Customer:'green', Won:'green', Lost:'red' };
-  const stageName = key => ui.page === 'deals' && key === 'Lead' ? word('Prospecting','Prospection') : key;
-  function distribution(rows, stages, goal) {
-    const state = listState();
-    const counts = stages.map(key => rows.filter(r => r.stage === key).length);
-    const percent = n => rows.length ? Math.round(n * 100 / rows.length) : 0;
-    let edge = 0;
-    const stops = counts.map((n,i) => {
-      const start = edge;
-      edge += n * 100 / (rows.length || 1);
-      return `var(--${tones[stages[i]]}) ${start}% ${edge}%`;
-    });
-    stops.push(`var(--border) ${edge}% 100%`);
-    return `<section class="distribution"><button data-fold aria-expanded="${!state.folded}" aria-label="${word('Stage breakdown','Répartition par étape')}">${state.folded ? '⌄' : '⌃'}</button>
-      ${state.folded ? word('Stage breakdown','Répartition par étape') : `<div class="ring" style="background:conic-gradient(${stops.join(',')})"><div><b>${percent(counts[stages.indexOf(goal)])}%</b>${goal === 'Won' ? word('won','gagnées') : word('customers','clients')}</div></div>
-      <div>${stages.map((key,i) => `<button class="stat" data-stage-key="${key}"><i style="background:var(--${tones[key]})"></i><span>${stageName(key)}</span><b>${counts[i]}</b><small>${percent(counts[i])}%</small></button>`).join('')}</div>`}
-    </section>`;
-  }
-  function setListFilter(value) {
-    listState().offset = 0;
-    if (ui.page === 'contacts') ui.contactFilter = value;
-    else if (ui.page === 'companies') ui.companyFilter = value;
-    else listState().filter = value;
-  }
-  function listHead(kind) {
-    const paths = {list:'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',grid:'M3 3h18v18H3zM3 9h18M3 15h18M10 3v18',cards:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',board:'M3 3h18v18H3zM9 3v13M15 3v8'};
-    const names = [word('List','Liste'),word('Table','Tableau'),word('Cards','Cartes'),'Kanban'];
-    return Object.keys(paths).slice(0,kind === 'companies' ? 2 : 4).map((mode,i) => `<button data-mode="${mode}" aria-pressed="${listState().mode === mode}" title="${names[i]}" aria-label="${names[i]}"><svg viewBox="0 0 24 24" class="ic"><path d="${paths[mode]}"/></svg></button>`).join('');
-  }
-  function listPage(kind, source, options, empty) {
-    const state = listState(), people = kind === 'contacts', deals = kind === 'deals';
-    const stages = deals ? dealStages : ['Lead','Qualified','Proposal','Customer'];
-    const goal = deals ? 'Won' : 'Customer';
-    const title = people ? word('Full name','Nom complet') : deals ? word('Subject','Objet') : word('Company name','Raison sociale');
-    const labels = people ? [title,word('Status','Statut'),word('Company','Entreprise'),word('Estimated heat','Température estimée')] : deals ? [title,word('Stage','Étape'),word('Amount (€)','Montant (€)'),word('Closing (%)','Signature (%)')] : [title,word('Industry','Secteur'),word('City','Ville'),'Contacts'];
-    const filter = people ? ui.contactFilter : deals ? state.filter : ui.companyFilter;
-    const counts = new Map();
-    if (!people && !deals) for (const c of db.contacts) counts.set(c.companyId,(counts.get(c.companyId)||0)+1);
-    // A read-only stage proxy, not a stored lead score.
-    const heat = {Lead:word('Cold','Froid'),Qualified:word('Warm','Tiède'),Proposal:word('Hot','Chaud')};
-    const hint = word('Estimated from stage: lead = cold, qualified = warm, proposal = hot','Estimation selon le statut : prospect = froid, qualifié = tiède, proposition = chaud');
-    const values = r => deals ? [r.title,r.stage,r.amount,r.odds] : people ? [r.name,r.stage,companyById(r.companyId)?.name,heat[r.stage]] : [r.name,r.industry,r.location,counts.get(r.id)||0];
-    const rows = source.slice().sort((a,b) => {
-      const pinned = Number(state.pins.has(b.id))-Number(state.pins.has(a.id));
-      if (pinned || !state.sort) return pinned;
-      const col = state.sort - 1;
-      return String(values(a)[col] ?? '').localeCompare(String(values(b)[col] ?? ''),LOCALE,{numeric:true}) * (state.reverse ? -1 : 1);
-    });
-    const pageSize = state.mode === 'board' ? Math.max(1,rows.length) : state.limit;
-    const pages = Math.ceil(rows.length/pageSize) || 1;
-    state.offset = Math.min(state.offset,pages-1);
-    const start = state.offset * pageSize;
-    const visible = rows.slice(start,start+pageSize);
-    const footer = document.getElementById('pager');
-    if (!ui.recordType && state.mode !== 'board') footer.innerHTML = `<label><select data-limit aria-label="${word('Per page','Par page')}">${[10,20,50,100].map(n => `<option ${n===state.limit?'selected':''}>${n}</option>`).join('')}</select> <span>${word('per page','par page')}</span></label><span>${rows.length} ${rows.length===1 ? word('result','résultat') : word('results','résultats')}</span><div><button data-step="-1" aria-label="${word('Previous','Précédent')}" ${start?'':'disabled'}>‹</button> ${state.offset+1} ${word('of','sur')} ${pages} <button data-step="1" aria-label="${word('Next','Suivant')}" ${state.offset+1===pages?'disabled':''}>›</button></div>`;
-    const controls = `<div class="fields"><input type="search" data-directory-search aria-label="${esc(SEARCH[kind].hint)}" placeholder="${word('Search','Rechercher')}" value="${esc(ui[SEARCH[kind].key])}"><select data-list-filter aria-label="${labels[1]}">${options.map((key,i) => `<option value="${esc(key)}" ${key===filter?'selected':''}>${i ? esc(stageName(key)) : labels[1]}</option>`).join('')}</select><button data-group aria-pressed="${state.grouped===true}">${ic('list')} ${word('Group','Grouper')}</button><button data-sort="1">${state.reverse?'↓':'↑'} ${deals ? labels[0] : word('Name','Nom')}</button></div>`;
-    const top = ui.recordType ? '' : controls + ((people||deals) && rows.length ? distribution(rows,stages,goal) : '');
-    if (!rows.length) return top + empty;
-    const header = `<div class="line headings">${labels.map((text,i) => `<button ${ui.recordType ? 'disabled' : ''} data-sort="${i+1}" ${people && i===3 ? `title="${hint}"`:''}>${text} ${state.sort===i+1 ? state.reverse?'↓':'↑':'↕'}</button>`).join('')}<small>${visible.length} ${word('of','sur')} ${rows.length}</small></div>`;
-    function row(r) {
-      const co = people || deals ? companyById(r.companyId) : r;
-      const icon = people ? identity('contact',r) : co ? identity('company',co) : ic('building');
-      const name = deals ? `<button class="u deal-title" data-deal="${esc(r.id)}">${esc(r.title)}</button>` : exTag(samples[kind].has(r.id),r.name);
-      const badge = `<span class="bd ${tones[r.stage] || 'gray'}">${esc(stageName(r.stage)) || '—'}</span>`;
-      const temperature = people ? `<span title="${hint}">${docDisplay('Temperature',heat[r.stage],{level:({Lead:'cold',Qualified:'warm',Proposal:'hot'})[r.stage]})}</span>` : '';
-      const tail = people ? temperature : deals ? docDisplay('Progress',r.odds) : counts.get(r.id)||0;
-      const call = people && r.needsAction ? `<button data-kaby-call="${esc(r.id)}" aria-label="Ask Kaby to call back ${esc(r.name)}" title="Ask Kaby to call back">${ic('phone','sm')}</button>` : '';
-      const attr = deals ? 'deal-row' : people ? 'open-contact' : 'open-company';
-      const pin = word('Pin to top','Épingler en haut');
-      return `<div class="line lrow tap" role="button" tabindex="0" data-${attr}="${esc(r.id)}">
-        <div class="who">${icon}<div>${name}${deals?partyLinks(r):''}<div class="compact-detail">${people?temperature:deals?fmtMoney(r.amount):esc(r.location)}</div></div></div>
-        <div>${deals||people ? badge : `<span class="u">${esc(r.industry)||'—'}</span>`}</div>
-        <div>${people ? co ? companyLink(co) : '—' : deals ? fmtMoney(r.amount) : `<span class="u">${esc(r.location)||'—'}</span>`}</div>
-        <div>${tail}</div><div class="tools">${call}<button ${ui.recordType ? 'hidden' : ''} aria-label="${pin}" title="${pin}" data-pin-row="${esc(r.id)}" aria-pressed="${state.pins.has(r.id)}"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h12l-2 3v6l4 4H4l4-4V6zM12 16v6"/></svg></button></div></div>`;
+  const stageBadge = (key, name = stageLabel) => `<span class="bd u ${tones[key] || 'gray'}">${esc(name(key))}</span>`;
+
+  // What the records say about each other, worked out once for each answer of Kybernos
+  let FACTS = null;
+  function facts() {
+    if (FACTS && FACTS.of === db) return FACTS;
+    const f = FACTS = { of: db, talks: new Map(), next: new Map(), deals: new Map(), people: new Map() };
+    const put = (map, key, x) => { if (key) { if (map.has(key)) map.get(key).push(x); else map.set(key, [x]); } };
+    for (const c of db.contacts) put(f.people, c.companyId, c);
+    for (const d of db.deals) { put(f.deals, d.contactId, d); put(f.deals, d.companyId, d); }
+    for (const a of db.activities) {
+      const map = isPlan(a) ? (a.status === 'done' ? null : f.next) : f.talks;
+      if (map) { put(map, a.contactId, a); put(map, a.companyId || contactById(a.contactId)?.companyId, a); }
     }
-    const grouped = state.grouped || state.mode==='board';
-    const groups = state.mode === 'board' ? [...new Set([...stages,...visible.map(r=>r.stage)])] : grouped ? [...new Set(visible.map(r=>values(r)[1]))] : [null];
-    return top + `<div class="results ${state.mode}">${groups.map(key => `<section>${grouped ? `<strong class="group-name"><span>${esc(stageName(key))||'—'}</span>${deals ? ' · '+fmtMoney(dealSum(rows.filter(r=>r.stage===key))) : ''}</strong>`:''}${header}${visible.filter(r=>!grouped||values(r)[1]===key).map(row).join('')}</section>`).join('')}</div>`;
+    for (const l of f.next.values()) l.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+    return f;
   }
-  function dealList() {
-    const state = listState();
-    const q = ui.dealSearch.trim().toLowerCase();
-    const rows = db.deals.filter(r => (!state.filter || r.stage===state.filter) && [r.title,companyById(r.companyId)?.name,contactById(r.contactId)?.name].join(' ').toLowerCase().includes(q));
-    return listPage('deals',rows,['',...dealStages],lempty('activity',db.deals.length ? word('No matching deals','Aucune affaire correspondante') : 'No deals yet.')) + renderDeals();
+  const lastTalk = id => (facts().talks.get(id) || []).reduce((m, a) => { const k = dayKey(a.createdAt); return k > m ? k : m; }, '');
+  const nextStep = id => facts().next.get(id)?.[0];
+  const stepOf = d => nextStep(d.contactId) || nextStep(d.companyId);
+  const openDealsOf = id => (facts().deals.get(id) || []).filter(isOpenDeal);
+  const peopleOf = id => facts().people.get(id) || [];
+  const isQuiet = id => { const k = lastTalk(id); return k !== '' && daysTo(k) <= -30; };
+  const isClient = co => peopleOf(co.id).some(c => c.stage === 'Customer') || (facts().deals.get(co.id) || []).some(d => d.stage === 'Won');
+  const isUnmatched = a => a.source === 'asset_event' || a.unmatched || (a.direction === 'Inbound' && !a.contactId);
+  const lateBy = a => { const n = -daysTo(dayKey(a.time)); return n ? word(`${count(n, 'day')} late`, `${count(n, 'jour')} de retard`) : word('late today', 'en retard, aujourd’hui'); };
+  const sayStep = a => a ? `<span class="${isLate(a) ? 'late' : ''}">${esc(isLate(a) ? lateBy(a) : sayDay(dayKey(a.time)))}</span>` : '—';
+  const typeName = key => ({ call: word('Call', 'Appel'), email: word('Email', 'E-mail'), sms: 'SMS', chat: 'Chat', note: word('Note', 'Note'), task: word('Task', 'Tâche') })[key] || key;
+  const nameOf = (l, id) => l.find(x => x.id === id)?.name || '';
+
+  // Each list: its fields (t = pick, number or date), what it warns about, its sorts, totals, summaries and columns.
+  // flags: [key, label, the words that say it, test, weight] · tots: [key, label, sum(rows), when it is the one to show]
+  const companyFields = of => [
+    { n: 'industry', l: word('Industry', 'Secteur'), t: 'pick', get: r => of(r)?.industry },
+    { n: 'location', l: word('City', 'Ville'), t: 'pick', get: r => of(r)?.location }
+  ];
+  const partyFields = [
+    { n: 'company', l: word('Company', 'Entreprise'), t: 'pick', get: r => r.companyId, name: id => nameOf(db.companies, id) },
+    ...companyFields(r => companyById(r.companyId))
+  ];
+  const flagQuiet = ['quiet', word('Silent for 30 days', 'Sans nouvelles depuis 30 jours'), /sans nouvelles?( depuis 30 jours)?|silencieux|silent( for 30 days)?|no news/, r => isQuiet(r.id), 6];
+  const flagLate = of => ['late', word('Next step overdue', 'Étape en retard'), /(etapes? |relances? )?en retard|(next steps? )?overdue|\blate\b/, r => { const a = of(r); return Boolean(a && isLate(a)); }, 9];
+  const TABLES = {
+    contacts: {
+      one: word('contact', 'contact'), many: 'contacts', rows: () => db.contacts, board: 'stage', stages: STAGES, label: stageLabel, title: r => r.name,
+      ex: word('clients silent for 30 days', 'clients sans nouvelles'), money: 'value',
+      hay: r => [r.name, r.email, r.phone, r.role, r.source, r.agent, companyById(r.companyId)?.name],
+      fields: [
+        { n: 'stage', l: word('Status', 'Statut'), t: 'pick', o: STAGES, get: r => r.stage, name: stageLabel },
+        ...partyFields,
+        { n: 'value', l: word('Estimated value', 'Valeur estimée'), t: 'number', money: 1, get: r => Number(r.dealValue) || 0 },
+        { n: 'last', l: word('Last exchange', 'Dernier échange'), t: 'date', past: 1, get: r => lastTalk(r.id) },
+        { n: 'source', l: 'Source', t: 'pick', get: r => r.source },
+        { n: 'agent', l: word('Agent', 'Agent'), t: 'pick', get: r => r.agent }
+      ],
+      flags: [
+        ['action', word('To call back', 'À relancer'), /(a )?(relancer|rappeler|traiter)|needs? action|to call back/, r => r.needsAction, 10], flagLate(r => nextStep(r.id)), flagQuiet,
+        ['nostep', word('No next step', 'Sans prochaine étape'), /sans (prochaine )?etape|no next step/, r => r.stage !== 'Customer' && !nextStep(r.id), 4],
+        ['nocoord', word('No email or phone', 'Sans coordonnées'), /sans coordonnees|no (email or phone|details)/, r => !r.email && !r.phone, 5],
+        ['alone', word('No company', 'Sans entreprise'), /sans entreprise|no company/, r => !companyById(r.companyId), 3]
+      ],
+      sorts: { name: [word('Name', 'Nom'), r => r.name], stage: [word('Status', 'Statut'), r => STAGES.indexOf(r.stage)], company: [word('Company', 'Entreprise'), r => companyById(r.companyId)?.name || ''], last: [word('Last exchange', 'Dernier échange'), r => lastTalk(r.id), -1], value: [word('Estimated value', 'Valeur estimée'), r => Number(r.dealValue) || 0, -1] },
+      cols: ['name', 'stage', 'company', 'heat', 'last'],
+      tots: [
+        ['value', word('Estimated value', 'Valeur estimée'), l => fmtMoney(l.reduce((n, r) => n + (Number(r.dealValue) || 0), 0))],
+        ['open', word('Their open deals', 'Leurs affaires ouvertes'), l => { const ids = new Set(l.map(r => r.id)); return fmtMoney(dealSum(db.deals.filter(d => isOpenDeal(d) && ids.has(d.contactId)))); }],
+        ['reach', word('With an email or a phone', 'Joignables'), l => share(l.filter(r => r.email || r.phone).length * 100 / l.length), l => hasCond('!nocoord')],
+        ['silent', word('Silent for 30 days', 'Sans nouvelles depuis 30 jours'), l => num(l.filter(r => isQuiet(r.id)).length)]
+      ]
+    },
+    companies: {
+      one: word('company', 'entreprise'), many: word('companies', 'entreprises'), rows: () => db.companies, title: r => r.name, ex: word('Paris, over 50,000 €', 'Paris, plus de 50 000 €'), money: 'arr',
+      hay: r => [r.name, r.domain, r.industry, r.location, r.size, ...peopleOf(r.id).map(c => c.name)],
+      fields: [
+        ...companyFields(r => r),
+        { n: 'arr', l: word('Annual value', 'Valeur annuelle'), t: 'number', money: 1, get: r => Number(r.arr) || 0 },
+        { n: 'pipe', l: word('Open deals', 'Affaires ouvertes'), t: 'number', money: 1, get: r => dealSum(openDealsOf(r.id)) },
+        { n: 'people', l: 'Contacts', t: 'number', get: r => peopleOf(r.id).length },
+        { n: 'last', l: word('Last exchange', 'Dernier échange'), t: 'date', past: 1, get: r => lastTalk(r.id) },
+        { n: 'size', l: word('Size', 'Taille'), t: 'pick', get: r => r.size }
+      ],
+      flags: [
+        flagLate(r => nextStep(r.id)), flagQuiet,
+        ['client', word('Customers', 'Clientes'), /\bclient(e)?s?\b|customers?/, isClient, 1],
+        ['nobody', word('No contact', 'Sans contact'), /sans contact|no contact/, r => !peopleOf(r.id).length, 7],
+        ['nodeal', word('No open deal', 'Sans affaire ouverte'), /sans affaires?( ouvertes?)?|no (open )?deals?/, r => !openDealsOf(r.id).length, 3]
+      ],
+      sorts: { name: [word('Name', 'Nom'), r => r.name], industry: [word('Industry', 'Secteur'), r => r.industry || ''], location: [word('City', 'Ville'), r => r.location || ''], people: ['Contacts', r => peopleOf(r.id).length, -1], pipe: [word('Open deals', 'Affaires ouvertes'), r => dealSum(openDealsOf(r.id)), -1], last: [word('Last exchange', 'Dernier échange'), r => lastTalk(r.id), -1], arr: [word('Annual value', 'Valeur annuelle'), r => Number(r.arr) || 0, -1] },
+      cols: ['name', 'industry', 'location', 'people', 'pipe'],
+      tots: [
+        ['pipe', word('Open deals', 'Affaires ouvertes'), l => fmtMoney(l.reduce((n, r) => n + dealSum(openDealsOf(r.id)), 0))],
+        ['arr', word('Annual value', 'Valeur annuelle'), l => fmtMoney(l.reduce((n, r) => n + (Number(r.arr) || 0), 0)), () => hasCond('!client') || hasCond('arr')],
+        ['people', 'Contacts', l => num(l.reduce((n, r) => n + peopleOf(r.id).length, 0))]
+      ]
+    },
+    deals: {
+      one: word('deal', 'affaire'), many: word('deals', 'affaires'), rows: () => db.deals, board: 'stage', stages: dealStages, label: dealLabel, title: r => r.title, ex: word('open over 10,000 €', 'ouvertes de plus de 10 000 €'), money: 'amount',
+      hay: r => [r.title, companyById(r.companyId)?.name, contactById(r.contactId)?.name],
+      fields: [
+        { n: 'stage', l: word('Stage', 'Étape'), t: 'pick', o: dealStages, get: r => r.stage, name: dealLabel },
+        { n: 'amount', l: word('Amount', 'Montant'), t: 'number', money: 1, get: r => Number(r.amount) || 0 },
+        { n: 'odds', l: word('Closing', 'Signature'), t: 'number', percent: 1, get: r => Number(r.odds) || 0 },
+        ...partyFields,
+        { n: 'contact', l: 'Contact', t: 'pick', get: r => r.contactId, name: id => nameOf(db.contacts, id) }
+      ],
+      flags: [
+        ['open', word('Open', 'Ouvertes'), /\bouvertes?\b|\bopen\b/, isOpenDeal, 1], flagLate(r => isOpenDeal(r) ? stepOf(r) : null),
+        ['nostep', word('No next step', 'Sans prochaine étape'), /sans (prochaine )?etape|no next step/, r => isOpenDeal(r) && !stepOf(r), 8],
+        ['near', word('Close to signing', 'Bientôt signées'), /bientot( signees?)?|close to signing/, r => isOpenDeal(r) && r.odds >= 60, 2],
+        ['alone', word('No contact', 'Sans contact'), /sans contact|no contact/, r => !contactById(r.contactId), 5]
+      ],
+      sorts: { name: [word('Subject', 'Objet'), r => r.title], stage: [word('Stage', 'Étape'), r => dealStages.indexOf(r.stage)], amount: [word('Amount', 'Montant'), r => Number(r.amount) || 0, -1], odds: [word('Closing', 'Signature'), r => Number(r.odds) || 0, -1], step: [word('Next step', 'Prochaine étape'), r => { const a = isOpenDeal(r) && stepOf(r); return a ? a.time : '9999'; }] },
+      cols: ['name', 'stage', 'amount', 'odds', 'step'],
+      tots: [
+        ['open', word('Open pipeline', 'Affaires ouvertes'), l => fmtMoney(dealSum(l.filter(isOpenDeal))), l => l.some(isOpenDeal) && !hasCond('odds') && !hasCond('!near')],
+        ['forecast', word('Weighted forecast', 'Prévision pondérée'), l => fmtMoney(forecastOf(l)), l => l.some(isOpenDeal)],
+        ['won', word('Won', 'Gagné'), l => fmtMoney(dealSum(l.filter(d => d.stage === 'Won'))), l => l.every(d => d.stage === 'Won')],
+        ['lost', word('Lost', 'Perdu'), l => fmtMoney(dealSum(l.filter(d => d.stage === 'Lost'))), l => l.every(d => d.stage === 'Lost')],
+        ['all', word('Total amount', 'Montant total'), l => fmtMoney(dealSum(l)), () => true],
+        ['guess', word('Contact estimates, not included', 'Estimations des contacts, hors prévision'), () => fmtMoney(db.contacts.reduce((n, c) => n + (c.stage === 'Customer' ? 0 : Number(c.dealValue || 0)), 0))]
+      ]
+    },
+    activities: {
+      one: word('activity', 'activité'), many: word('activities', 'activités'), rows: () => db.activities, plain: true, ex: word('calls of the last 7 days', 'appels de Kaby'),
+      title: r => r.subject || r.summary || r.body,
+      hay: r => [r.subject, r.body, r.summary, r.remoteAddress, r.status, r.direction, agentLabel(r), contactById(r.contactId)?.name, companyById(r.companyId)?.name],
+      fields: [
+        { n: 'type', l: 'Type', t: 'pick', o: ['call', 'email', 'sms', 'chat', 'task', 'note'], get: r => r.type, name: typeName },
+        { n: 'when', l: 'Date', t: 'date', past: 1, get: r => isPlan(r) ? '' : dayKey(r.createdAt) },
+        { n: 'due', l: word('Due', 'Échéance'), t: 'date', get: r => isPlan(r) && r.status !== 'done' ? dayKey(r.time) : '' },
+        { n: 'agent', l: word('Agent', 'Agent'), t: 'pick', get: r => r.agentId, name: id => { const a = db.activities.find(x => x.agentId === id); return a ? agentLabel(a) : id; } },
+        { n: 'direction', l: word('Direction', 'Sens'), t: 'pick', get: r => r.direction, name: v => ({ Inbound: word('Received', 'Reçu'), Outbound: word('Sent', 'Envoyé'), Internal: word('Internal', 'Interne') })[v] || v },
+        partyFields[0],
+        { n: 'contact', l: 'Contact', t: 'pick', get: r => r.contactId, name: id => nameOf(db.contacts, id) }
+      ],
+      flags: [
+        ['todo', word('To handle', 'À traiter'), /a traiter|to handle/, r => r.unhandled, 10], ['late', word('Overdue', 'En retard'), /en retard|overdue|\blate\b/, isLate, 9],
+        ['planned', word('Planned', 'Planifiées'), /planifiee?s?|a faire|planned/, r => isPlan(r) && r.status !== 'done', 3], ['done', word('Completed', 'Terminées'), /terminee?s?|completed/, r => isPlan(r) && r.status === 'done', 1],
+        ['unknown', word('Unknown sender', 'Expéditeur inconnu'), /inconnue?s?|unknown( sender)?/, r => !isPlan(r) && isUnmatched(r), 7], ['noagent', word('No agent named', 'Sans agent'), /sans agent|no agent/, r => !r.agentId, 0]
+      ],
+      sorts: { when: ['Date', r => isPlan(r) ? r.time : r.createdAt || '', -1] },
+      tots: [
+        ['todo', word('To handle', 'À traiter'), l => num(l.filter(a => a.unhandled).length), l => l.some(a => a.unhandled)],
+        ['plan', word('Planned', 'Planifiées'), l => num(l.filter(a => isPlan(a) && a.status !== 'done').length), l => l.some(isPlan)],
+        ['reply', word('Average reply', 'Réponse moyenne'), l => { const t = l.map(a => a.responseMinutes).filter(Number.isFinite); return t.length ? Math.round(t.reduce((n, x) => n + x, 0) / t.length) + ' min' : '—'; }, () => true],
+        ['calls', word('Calls', 'Appels'), l => num(l.filter(a => a.type === 'call').length)]
+      ]
+    }
+  };
+  const forecastOf = l => l.filter(isOpenDeal).reduce((n, d) => n + d.amount * d.odds / 100, 0);
+
+  // Where each list stands. It belongs to this frame, never to the CRM journal.
+  const lists = new Map();
+  function listState(page = ui.page) {
+    if (!lists.has(page)) lists.set(page, { mode:'list', offset:0, limit:20, sort:'', dir:1, flt:[], say:'', group:'', pins:new Set() });
+    return lists.get(page);
+  }
+  const isListPage = () => Boolean(TABLES[ui.page]) && !ui.recordType && !(ui.page === 'contacts' && ui.contactsView && bizState.crmLinked);
+  const hasCond = n => listState().flt.some(f => f[0] === n);
+  // A page opened from elsewhere names its own filter: [[field, 'in', values]] or [['!flag', 'flag']]
+  function showOnly(page, flt) { Object.assign(listState(page), { flt, say: '', offset: 0 }); }
+  const FILTER_OF = { All: [], Customer: [['stage', 'in', ['Customer']]], 'Needs action': [['!action', 'flag']], Planned: [['!planned', 'flag']] };
+
+  // What each person arranged here (criteria pinned on top, total chosen, summary kept) is held by Kybernos: this frame has no storage of its own.
+  const kept = { pins: {}, tot: {}, sum: {} };
+  function takeKept(p) { for (const k of Object.keys(kept)) if (p && p[k] && typeof p[k] === 'object') kept[k] = { ...p[k] }; }
+  const keepIt = () => { bridgeCall('crm:prefs', { save: kept }, 5000).catch(() => {}); };
+  async function loadKept() { try { takeKept((await bridgeCall('crm:prefs', {}, 5000)).prefs); render(); } catch { /* an older Kybernos: it lasts for this page */ } }
+
+  // ── The conditions a sentence or the panel make ──
+  const fieldOf = (t, n) => t.fields.find(f => f.n === n), flagOf = (t, n) => t.flags.find(f => '!' + f[0] === n);
+  function meets(t, r, [n, op, v]) {
+    if (op === 'flag') return Boolean(flagOf(t, n)?.[3](r));
+    if (op === 'word') { const text = fold([...t.hay(r), ...t.fields.filter(f => f.o).map(f => f.name(f.get(r)))].join(' ')); return v.some(w => text.includes(w)); }
+    const x = fieldOf(t, n)?.get(r);
+    if (op === 'in') return v.includes(x);
+    return x !== '' && x != null && (v[0] === null || x >= v[0]) && (v[1] === null || x < v[1] || Boolean(v[2]) && x === v[1]);
+  }
+  const fitting = (t, flt) => t.rows().filter(r => flt.every(f => meets(t, r, f)));
+  const unitText = (f, v) => f.t === 'date' ? shortDay(v) : f.money ? fmtMoney(v) : f.percent ? share(v) : num(v);
+  const pickText = (f, v) => (f.name ? f.name(v) : v) || word('None', 'Aucun');
+  function spanText(f, [a, b, all]) {
+    if (f.t === 'date' && a !== null && b !== null && !all) { const d = new Date(b + 'T12:00'); d.setDate(d.getDate() - 1); b = dayKey(d); }
+    const u = v => unitText(f, v), date = f.t === 'date';
+    return a === b ? u(a) : a === null ? (date ? word('before ', 'avant le ') : word('under ', 'moins de ')) + u(b) : b === null ? (date ? word('from ', 'à partir du ') + u(a) : u(a) + word(' and over', ' et plus')) : u(a) + word(' to ', ' à ') + u(b);
+  }
+  function condText(t, [n, op, v]) {
+    const f = fieldOf(t, n), or = word(' or ', ' ou ');
+    return op === 'flag' ? flagOf(t, n)?.[1] || '' : op === 'word' ? v.map(w => `“${w}”`).join(or) : op === 'in' ? v.map(x => pickText(f, x)).join(or) : f.l + word(': ', ' : ') + spanText(f, v);
   }
 
-  function renderContacts() {
-    const q = ui.contactSearch.trim().toLowerCase();
-    const chips = ['All', 'Needs action', 'Lead', 'Qualified', 'Proposal', 'Customer'];
-    const rows = db.contacts.filter((c) => {
-      if (ui.contactFilter === 'Needs action' && !c.needsAction) return false;
-      if (ui.contactFilter !== 'All' && ui.contactFilter !== 'Needs action' && c.stage !== ui.contactFilter) return false;
-      if (q) {
-        const co = companyById(c.companyId);
-        const hay = [c.name, c.email, c.phone, c.role, co ? co.name : ''].join(' ').toLowerCase();
-        if (!hay.includes(q)) return false;
+  // A sentence becomes conditions, in this page: nothing is sent anywhere.
+  const PLAIN_WORDS = new Set((word('', 'les le la des de du un une et ou au aux avec sans pour en dans chez qui que sont est moi montre trouve cherche affiche tous toutes tout euros euro ceux celles depuis ') + 'the an and or of to in at with without for from are is me show find all some that which last ones').split(' '));
+  const MONTHS = 'janvier january fevrier february mars march avril april mai may juin june juillet july aout august septembre september octobre october novembre november decembre december'.split(' ');
+  const bare = w => fold(w).replace(/e?s?$/, '');
+  function understand(t, q) {
+    const f = [], out = { f };
+    let s = ' ' + fold(q).replace(/[’']/g, ' ').replace(/[\u00a0\u202f]|[,;](?!\d)/g, ' ') + ' ';
+    if (!FR) s = s.replace(/(\d),(?=\d{3})/g, '$1');
+    const big = t.money && s.match(/ (?:les |the )?(plus (?:gros(?:se)?s?|cher(?:e)?s?)|biggest|largest|(?:plus petit(?:e)?s?|smallest))(?= )/);
+    if (big) { out.sort = [t.money, /petit|small/.test(big[1]) ? 1 : -1]; s = s.replace(big[0], ' '); }
+    // the days first: « 7 derniers jours » and « sans nouvelles depuis 30 jours » both hold a number
+    for (const x of t.flags) { const m = s.match(x[2]); if (m) { f.push(['!' + x[0], 'flag']); s = s.replace(m[0], ' '); } }
+    const past = t.fields.find(x => x.t === 'date' && x.past);
+    if (past) {
+      const last = s.match(/ (?:(\d+) derniers jours|last (\d+) days)/), today = s.match(/ (aujourd hui|today|hier|yesterday)(?= )/), month = s.match(new RegExp(` (?:en |de |d |in |of )?(${MONTHS.join('|')})(?: (20\\d\\d))?(?= )`));
+      if (last) { f.push([past.n, 'range', [dayFrom(1 - (last[1] || last[2])), dayFrom(1)]]); s = s.replace(last[0], ' '); }
+      else if (today) { const k = /hier|yest/.test(today[1]) ? -1 : 0; f.push([past.n, 'range', [dayFrom(k), dayFrom(k), 1]]); s = s.replace(today[0], ' '); }
+      else if (month) { const i = MONTHS.indexOf(month[1]) >> 1, now = new Date(), y = +month[2] || now.getFullYear() - (i > now.getMonth()); f.push([past.n, 'range', [dayKey(new Date(y, i, 1)), dayKey(new Date(y, i + 1, 0)), 1]]); s = s.replace(month[0], ' '); }
+    }
+    const N = '[€$£]?(\\d[\\d ]*(?:[.,]\\d+)?) ?(k€?|m€|millions?|%|€|euros?|contacts?)?(?! ?\\d)', val = (x, u = '') => { const v = +x.replace(/ /g, '').replace(',', '.'); return /^k/.test(u) ? v * 1e3 : /^(m€|mill)/.test(u) ? v * 1e6 : v; };
+    const add = (u = '', range) => { const n = u === '%' ? 'odds' : /^contact/.test(u) ? 'people' : t.money; if (n && fieldOf(t, n)) f.push([n, 'range', range]); };
+    s = s.replace(new RegExp(`(?:entre|between) ${N} ?(?:et|and) ${N}`), (_, a, u, b, w) => { add(w || u, [val(a, u || w), val(b, w), 1]); return ' '; });
+    s = s.replace(new RegExp(`(?:a |de )?(?:moins de|sous|max(?:imum)?|jusqu a|less than|under|below|up to|<) ?${N}`), (_, a, u) => { add(u, [null, val(a, u)]); return ' '; });
+    s = s.replace(new RegExp(`(?:a |de )?(?:plus de|au dessus de|min(?:imum)?|a partir de|more than|over|above|from|>) ?${N}`), (_, a, u) => { add(u, [val(a, u), null]); return ' '; });
+    // the choices of the list, singular or plural, and the values the records hold (a city, an agent)
+    const got = {}, seen = [];
+    for (const x of t.fields) if (x.t === 'pick' && !['company', 'contact'].includes(x.n)) for (const v of new Set([...(x.o || []), ...t.rows().map(x.get)])) if (v) seen.push([fold(pickText(x, v)), x.n, v]);
+    for (const [w, n, v] of seen.sort((a, b) => b[0].length - a[0].length)) {
+      const re = new RegExp(' ' + w.trim().split(/\s+/).map(p => p.replace(/e?s?$/, '').replace(/[^a-z0-9-]/g, '.') + 'e?s?').join(' ') + '(?= )');
+      if (w.length > 1 && re.test(s)) { s = s.replace(re, ' '); (got[n] ??= []).push(v); }
+    }
+    for (const n in got) f.push([n, 'in', got[n]]);
+    const known = new Set([t.one, t.many, ...f.map(x => fieldOf(t, x[0])?.l || '')].flatMap(x => fold(x).split(' ')).map(bare));
+    for (const w of s.split(/[ ,;.!?…]+/)) if (w.length > 1 && !PLAIN_WORDS.has(w) && !known.has(bare(w))) f.push(['*', 'word', [w.replace(/s$/, '')]]);
+    return out;
+  }
+  // The search acts while typing: known words become conditions, the others look in every field.
+  function saySearch(text) {
+    const t = TABLES[ui.page], st = listState(), u = understand(t, st.say = text);
+    st.flt = [...st.flt.filter(f => !f.typed && !u.f.some(y => y[0] === f[0])), ...u.f.map(f => Object.assign(f, { typed: true }))];
+    if (u.sort) [st.sort, st.dir] = u.sort;
+    st.offset = 0;
+  }
+
+  // ── The row on top, and the panel behind the filter button ──
+  const pinned = () => kept.pins[ui.page] || ['#sort'];
+  const isWord = f => f.typed && f[0] === '*';
+  const groupable = t => t.plain ? [] : t.fields.filter(f => f.t === 'pick' && f.n !== 'contact');
+  const partName = (t, k) => ({ '#sort': word('Sort by', 'Trier par'), '#look': word('Worth a look', 'À regarder'), '#group': word('Group by', 'Grouper par') })[k] || fieldOf(t, k)?.l || k;
+  const sortName = (t, st) => st.sort ? t.sorts[st.sort][0] : t.plain ? word('Most recent', 'Plus récentes') : word('As added', 'Ordre d’ajout');
+  const dirIcon = st => ic(st.dir < 0 ? 'down' : 'up', 'sm');
+  function pill(t, k) {
+    const st = listState();
+    if (k === '#sort') return `<span class="sort-pill"><button type="button" class="pill" data-do="part:#sort" aria-haspopup="dialog" title="${partName(t, k)}">${esc(sortName(t, st))}</button><button type="button" class="pill" data-do="flip" aria-label="${st.dir < 0 ? word('Descending', 'Décroissant') : word('Ascending', 'Croissant')}">${dirIcon(st)}</button></span>`;
+    if (k[0] !== '#' && !fieldOf(t, k) || k === '#group' && (!groupable(t).length || st.mode === 'board')) return '';
+    const on = k === '#group' ? (st.group ? [fieldOf(t, st.group).l] : []) : st.flt.filter(f => k === '#look' ? f[1] === 'flag' : f[0] === k).map(f => condText(t, f));
+    return `<button type="button" class="pill ${on.length ? 'on' : ''}" data-do="part:${esc(k)}" aria-haspopup="dialog"><span class="u">${esc(on.length ? on.join(', ') : partName(t, k))}</span>${ic('chev', 'sm')}</button>`;
+  }
+  function searchRow(t) {
+    const st = listState(), pins = pinned(), shown = st.flt.map((f, i) => [f, i]).filter(([f]) => !isWord(f) && !pins.includes(f[1] === 'flag' ? '#look' : f[0]));
+    const hint = word('Search', 'Rechercher');
+    return `<div class="ask-row"><label class="ask ${st.say ? 'on' : ''}">${ic('search')}<input id="ask" type="text" enterkeyhint="search" autocomplete="off" value="${esc(st.say)}" placeholder="${esc(innerWidth > 860 ? hint + word(': ', ' : ') + t.ex : hint)}" aria-label="${word('Search, or filter with a sentence', 'Rechercher, ou filtrer avec une phrase')}">${st.say ? `<button type="button" data-do="unsay" aria-label="${word('Clear the search', 'Effacer la recherche')}">${ic('x', 'sm')}</button>` : ''}</label>
+      <div class="pill-row">${pins.filter(k => k !== '#sort').map(k => pill(t, k)).join('')}${shown.map(([f, i]) => `<span class="pill on"><span class="u">${esc(condText(t, f))}</span><button type="button" data-do="drop:${i}" aria-label="${word('Remove', 'Retirer')} ${esc(condText(t, f))}">${ic('x', 'sm')}</button></span>`).join('')}${st.flt.filter(f => !isWord(f)).length > 1 ? `<button type="button" class="soft-link" data-do="clear">${word('Clear all', 'Tout effacer')}</button>` : ''}${sumButton(t)}</div>
+      ${pins.includes('#sort') ? pill(t, '#sort') : ''}</div>`;
+  }
+  // Only the criteria that still tell the records apart, the ones in use first
+  const roundish = v => { const p = 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(v) || 1)) - 1); return Math.round(v / p) * p; };
+  function criteria(t) {
+    const st = listState(), out = [];
+    t.fields.forEach((f, order) => {
+      const at = st.flt.find(x => x[0] === f.n), rows = fitting(t, st.flt.filter(x => x[0] !== f.n)), sameAs = r => JSON.stringify(at?.[2]) === JSON.stringify(r);
+      const span = (name, r) => [name, rows.filter(x => meets(t, x, [f.n, 'range', r])).length, `span:${f.n}|${r[0] ?? ''}|${r[1] ?? ''}`, sameAs(r)];
+      let v = [];
+      if (f.t === 'pick') {
+        const m = new Map(), cur = at ? at[2] : [];
+        for (const r of rows) { const k = f.get(r) || ''; if (k || f.o) m.set(k, (m.get(k) || 0) + 1); }
+        for (const k of cur) if (!m.has(k)) m.set(k, 0);
+        v = [...m].map(([k, n]) => [pickText(f, k), n, `pick:${f.n}|${k}`, cur.includes(k), k]);
+        if (f.o) v.sort((a, b) => f.o.indexOf(a[4]) - f.o.indexOf(b[4])); else v = v.filter(x => m.size <= rows.length * .7 || x[1] > 1 || x[3]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      } else if (f.t === 'number') {
+        const x = rows.map(f.get).sort((a, b) => a - b);
+        if (new Set(x).size > 4) { const a = roundish(x[Math.floor(x.length / 3)]), b = roundish(x[Math.floor(x.length * 2 / 3)]); v = (a < b ? [[null, a], [a, b], [b, null]] : [[null, b], [b, null]]).map(r => span(spanText(f, r).replace(/^./, c => c.toUpperCase()), r)).filter(q => q[1] || q[3]); }
+      } else {
+        v = (f.past ? [[word('Today', 'Aujourd’hui'), 0, 1], [word('Last 7 days', '7 derniers jours'), -6, 1], [word('Last 30 days', '30 derniers jours'), -29, 1], [word('Older than 30 days', 'Plus de 30 jours'), null, -29]] : [[word('Overdue', 'Dépassée'), null, 0], [word('Next 7 days', '7 prochains jours'), 0, 8], [word('Next 30 days', '30 prochains jours'), 0, 31]])
+          .map(([name, a, b]) => span(name, [a === null ? null : dayFrom(a), dayFrom(b)])).filter(q => q[1] || q[3]);
       }
-      return true;
+      if (at || v.length > 1 || f.t === 'date' && v.length) out.push({ f, v, rank: (at ? -100 : 0) + order });
     });
-
-    const empty = rows.length ? '' : db.contacts.length === 0 ? lempty('users', 'No contacts yet', 'Add your first contact with the button at the top, or ask Kaby to import your list.') : lempty(q ? 'search' : 'users', q ? 'No contact matches' : 'No contacts here', q ? '' : 'Change the filter to see the others.');
-    return bvContactsBar() + listPage('contacts', rows, chips, empty);
+    return out.sort((a, b) => a.rank - b.rank);
   }
+  let allCriteria = false;
+  const option = ([name, n, act, on]) => `<button type="button" class="opt" data-do="${esc(act)}" aria-pressed="${Boolean(on)}"><span class="u">${esc(name)}</span>${n === '' ? '' : `<small>${n}</small>`}</button>`;
+  // One part of the panel, with the pin that shows it on top of the list; the same opens alone from there
+  function part(t, k, all) {
+    const st = listState(), name = partName(t, k), on = pinned().includes(k), tip = on ? word(`Take “${name}” off the top of the list`, `Retirer « ${name} » du haut de la liste`) : word(`Show “${name}” on top of the list`, `Afficher « ${name} » en haut de la liste`);
+    let body;
+    if (k === '#look') body = t.flags.map(f => [f[1], fitting(t, [...st.flt.filter(x => x[0] !== '!' + f[0]), ['!' + f[0], 'flag']]).length, 'flag:' + f[0], hasCond('!' + f[0])]).filter(x => x[1] || x[3]).map(option).join('');
+    else if (k === '#sort') body = `<select data-sort-by aria-label="${esc(name)}">${['', ...Object.keys(t.sorts)].map(x => `<option value="${x}" ${x === st.sort ? 'selected' : ''}>${esc(sortName(t, { sort: x }))}</option>`).join('')}</select><button type="button" class="opt" data-do="flip">${dirIcon(st)} ${st.dir < 0 ? word('Descending', 'Décroissant') : word('Ascending', 'Croissant')}</button>`;
+    else if (k === '#group') body = st.mode === 'board' || !groupable(t).length ? '' : [[word('None', 'Aucun'), '', 'group:', !st.group], ...groupable(t).map(f => [f.l, '', 'group:' + f.n, st.group === f.n])].map(option).join('');
+    else body = (all.find(x => x.f.n === k)?.v || []).map(option).join('') || `<p>${word('Only one value in this list.', 'Une seule valeur dans cette liste.')}</p>`;
+    return body ? `<section><h4><span>${esc(name)}</span><button type="button" class="pin" data-do="pin:${esc(k)}" aria-pressed="${on}" aria-label="${esc(tip)}" title="${esc(tip)}">${PIN}</button></h4><div class="opts">${body}</div></section>` : '';
+  }
+  const PIN = '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l-2 3v6l4 4H4l4-4V6zM12 16v6"/></svg>';
+  function filterPanel(t) {
+    const st = listState(), all = criteria(t), n = fitting(t, st.flt).length, of = t.rows().length, more = all.length - 4;
+    return `<header><b>${word('Filters and sort', 'Filtres et tri')}</b><span>${n === of ? count(n, t.one, t.many) : word(`${n} of ${of}`, `${n} sur ${of}`)}</span><button type="button" class="iconbtn" data-do="shut" aria-label="${word('Close', 'Fermer')}">${ic('x', 'sm')}</button></header>
+      <div class="pop-body">${part(t, '#look', all)}${(allCriteria ? all : all.slice(0, 4)).map(x => part(t, x.f.n, all)).join('')}${more > 0 ? `<button type="button" class="soft-link" data-do="more">${allCriteria ? word('Fewer criteria', 'Moins de critères') : count(more, word('more criterion', 'autre critère'), word('more criteria', 'autres critères'))}</button>` : ''}${part(t, '#sort', all)}${part(t, '#group', all)}</div>
+      <footer><button type="button" class="btn" data-do="clear" ${st.flt.length ? '' : 'disabled'}>${word('Clear all', 'Tout effacer')}</button></footer>`;
+  }
+  // One panel at a time, beside the button that opened it
+  let popFor = '';
+  function shutPop() { popFor = ''; const p = document.getElementById('pop'); p.hidden = true; p.replaceChildren(); }
+  function openPop(key) {
+    const t = TABLES[ui.page], pop = document.getElementById('pop'), top = pop.querySelector('.pop-body')?.scrollTop || 0;
+    const at = key === 'all' ? document.getElementById('filter-btn') : document.querySelector(key === 'total' ? '[data-do=total]' : `.ask-row [data-do="part:${CSS.escape(key)}"]`);
+    if (!t || !at || at.offsetParent === null) return shutPop();
+    popFor = key;
+    const list = shownRows(t);
+    pop.innerHTML = key === 'all' ? filterPanel(t) : key === 'total' ? `<div class="pop-body menu">${t.tots.map(x => `<button type="button" data-do="tot:${x[0]}" aria-pressed="${kept.tot[ui.page] === x[0]}"><span>${esc(x[1])}</span><b class="u">${list.length ? esc(x[2](list)) : '—'}</b></button>`).join('')}<button type="button" data-do="tot:" aria-pressed="${!kept.tot[ui.page]}"><span>${word('Choose from the filter', 'Choisir selon le filtre')}</span></button></div>` : `<div class="pop-body">${part(t, key, criteria(t))}</div>`;
+    pop.hidden = false;
+    const w = Math.min(key === 'all' ? 390 : 330, innerWidth - 16), r = at.getBoundingClientRect(), up = key === 'total', left = key === 'all' || key === '#sort' ? r.right - w : r.left;
+    pop.style.cssText = `width:${w}px;left:${Math.max(8, Math.min(left, innerWidth - w - 8))}px;` + (up ? `bottom:${innerHeight - r.top + 6}px;max-height:${r.top - 14}px` : `top:${r.bottom + 6}px;max-height:${innerHeight - r.bottom - 14}px`);
+    const body = pop.querySelector('.pop-body'); if (body) body.scrollTop = top;
+  }
+  // The list is drawn again under the panel, which stays open where it was, with the keyboard on the same button
+  function redraw() {
+    const key = popFor, held = document.activeElement?.closest?.('#pop') && document.activeElement.dataset.do;
+    render();
+    if (key) openPop(key);
+    if (held) document.querySelector(`#pop [data-do="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
+  }
+  function setCond(n, cond) { const st = listState(); st.flt = st.flt.filter(f => f[0] !== n); if (cond) st.flt.push(cond); st.offset = 0; redraw(); }
+
+  // ── The total at the bottom: the sum follows the filter, and another can be chosen ──
+  const totalOf = (t, list) => list.length ? t.tots.find(x => x[0] === kept.tot[ui.page]) || t.tots.find(x => x[3]?.(list)) || t.tots[0] : null;
+  function drawPager(t, list) {
+    const st = listState(), x = totalOf(t, list), pages = Math.ceil(list.length / st.limit) || 1;
+    document.getElementById('pager').innerHTML = `<div>${x ? `<button type="button" class="total" data-do="total" aria-haspopup="dialog"><span>${esc(x[1])}${word(':', ' :')}</span> <b class="u">${esc(x[2](list))}</b>${ic('chev', 'sm')}</button>` : ''}</div>` +
+      (st.mode === 'board' || list.length <= 10 ? '' : `<label><select data-limit aria-label="${word('Per page','Par page')}">${[10,20,50,100].map(n => `<option ${n===st.limit?'selected':''}>${n}</option>`).join('')}</select> <span>${word('per page','par page')}</span></label><div class="steps"><button type="button" data-step="-1" aria-label="${word('Previous','Précédent')}" ${st.offset?'':'disabled'}>‹</button> <span>${st.offset+1} ${word('of','sur')} ${pages}</span> <button type="button" data-step="1" aria-label="${word('Next','Suivant')}" ${st.offset+1>=pages?'disabled':''}>›</button></div>`);
+  }
+
+  // ── The records of a list ──
+  function shownRows(t) {
+    const st = listState(), get = st.sort && t.sorts[st.sort][1];
+    const rows = fitting(t, st.flt);
+    if (t.plain && !get && rows.every(isPlan)) rows.sort((a, b) => Date.parse(a.time) - Date.parse(b.time)); // steps alone: the next one first
+    if (get) {
+      const key = new Map(rows.map(r => [r, get(r)]));
+      rows.sort((a, b) => { const x = key.get(a), y = key.get(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), LOCALE, { numeric: true })) * st.dir; });
+    } else if (st.dir < 0) rows.reverse();
+    return st.pins.size ? rows.sort((a, b) => st.pins.has(b.id) - st.pins.has(a.id)) : rows;
+  }
+  const MODES = { list: ['M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13', word('List','Liste')], grid: ['M3 3h18v18H3zM3 9h18M3 15h18M10 3v18', word('Table','Tableau')], cards: ['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', word('Cards','Cartes')], board: ['M3 3h18v18H3zM9 3v13M15 3v8', 'Kanban'] };
+  function listHead(kind) {
+    const t = TABLES[kind];
+    return t.plain ? '' : Object.keys(MODES).filter(m => m !== 'board' || t.board).map(m => `<button type="button" data-mode="${m}" aria-pressed="${listState().mode === m}" title="${MODES[m][1]}" aria-label="${MODES[m][1]}"><svg viewBox="0 0 24 24" class="ic"><path d="${MODES[m][0]}"/></svg></button>`).join('');
+  }
+  const two = (a, b) => `<div class="two"><div>${a}</div>${b ? `<small>${b}</small>` : ''}</div>`;
+  const heatOf = r => ({ Lead: [word('Cold','Froid'), 'cold'], Qualified: [word('Warm','Tiède'), 'warm'], Proposal: [word('Hot','Chaud'), 'hot'] })[r.stage];
+  const HEAT_TIP = word('Estimated from stage: lead = cold, qualified = warm, proposal = hot','Estimation selon le statut : prospect = froid, qualifié = tiède, proposition = chaud');
+  const u = s => `<span class="u">${esc(s) || '—'}</span>`;
+  // What each cell of a list says; the first one is the name, with a line under it
+  const CELLS = {
+    contacts: {
+      name: r => identity('contact', r) + two(exTag(samples.contacts.has(r.id), r.name), u(r.role || r.email || r.phone || '')), stage: r => stageBadge(r.stage),
+      company: r => { const co = companyById(r.companyId); return co ? companyLink(co) : '—'; },
+      heat: r => { const x = heatOf(r); return x ? `<span title="${HEAT_TIP}">${docDisplay('Temperature', x[0], { level: x[1] })}</span>` : '—'; }, last: r => { const k = lastTalk(r.id); return k ? `<span class="${isQuiet(r.id) ? 'warn' : ''}">${esc(sayDay(k))}</span>` : '—'; }
+    },
+    companies: { name: r => identity('company', r) + two(exTag(samples.companies.has(r.id), r.name), u(r.domain || '')), industry: r => u(r.industry), location: r => u(r.location), people: r => num(peopleOf(r.id).length), pipe: r => { const n = dealSum(openDealsOf(r.id)); return n ? `<b>${fmtMoney(n)}</b>` : '—'; } },
+    deals: {
+      name: r => { const co = companyById(r.companyId), c = contactById(r.contactId); return (co ? identity('company', co) : `<span class="mark">${ic('deal')}</span>`) + two(u(r.title), [c, co].filter(Boolean).map(x => u(x.name)).join(' · ')); },
+      stage: r => stageBadge(r.stage, dealLabel), amount: r => `<b>${fmtMoney(r.amount)}</b>`, odds: r => docDisplay('Progress', r.odds), step: r => isOpenDeal(r) ? sayStep(stepOf(r)) : '—'
+    }
+  };
+  const HEAD_OF = { heat: word('Estimated heat','Température estimée') };
+  const openAttr = { contacts: 'open-contact', companies: 'open-company', deals: 'open-deal' };
+  function rowTools(kind, r, st) {
+    const bare = ui.recordType || st.mode === 'board', pin = word('Pin to top','Épingler en haut');
+    return `<div class="tools">${kind === 'contacts' && r.needsAction ? `<button type="button" data-kaby-call="${esc(r.id)}" aria-label="Ask Kaby to call back ${esc(r.name)}" title="Ask Kaby to call back">${ic('phone','sm')}</button>` : ''}${bare ? '' : `<button type="button" aria-label="${pin}" title="${pin}" data-pin-row="${esc(r.id)}" aria-pressed="${st.pins.has(r.id)}">${PIN}</button>`}</div>`;
+  }
+  function listRow(kind, r, st) {
+    const t = TABLES[kind], c = CELLS[kind], under = kind === 'contacts' ? companyById(r.companyId)?.name : kind === 'deals' ? fmtMoney(r.amount) : r.location;
+    return `<div class="line lrow tap" role="button" tabindex="0" data-${openAttr[kind]}="${esc(r.id)}"><div class="who">${c.name(r)}<small class="compact-detail u">${esc(under)}</small></div>${t.cols.slice(1).map(k => `<div>${c[k](r)}</div>`).join('')}${rowTools(kind, r, st)}</div>`;
+  }
+  function listCard(kind, r, st) {
+    const c = CELLS[kind], foot = kind === 'contacts' ? [Number(r.dealValue) ? `<b>${fmtMoney(r.dealValue)}</b>` : '', lastTalk(r.id) ? c.last(r) : ''] : kind === 'deals' ? [c.amount(r), isOpenDeal(r) ? share(r.odds) + (stepOf(r) ? ' · ' + sayStep(stepOf(r)) : '') : ''] : [c.pipe(r), count(peopleOf(r.id).length, 'contact')];
+    const mid = kind === 'contacts' ? (companyById(r.companyId) ? c.company(r) : '') : kind === 'companies' ? u([r.industry, r.location].filter(Boolean).join(' · ')) : '';
+    return `<div class="lcard tap" role="button" tabindex="0" ${st.mode === 'board' ? `draggable="true" data-drag="${esc(r.id)}"` : ''} data-${openAttr[kind]}="${esc(r.id)}"><div class="who">${c.name(r)}</div>${mid ? `<div class="mid">${mid}</div>` : ''}<div class="foot">${st.mode === 'board' || kind === 'companies' ? '' : c.stage(r)}${foot[0]}<span>${foot[1]}</span>${rowTools(kind, r, st)}</div></div>`;
+  }
+  const sumOfGroup = (kind, l) => kind === 'deals' ? fmtMoney(dealSum(l)) : kind === 'contacts' ? fmtMoney(l.reduce((n, r) => n + (Number(r.dealValue) || 0), 0)) : '';
+  function listPage(kind, empty) {
+    const t = TABLES[kind], st = listState(), rows = shownRows(t), board = st.mode === 'board' && Boolean(t.board);
+    st.offset = Math.max(0, Math.min(st.offset, Math.ceil(rows.length / st.limit) - 1));
+    const visible = board ? rows : rows.slice(st.offset * st.limit, (st.offset + 1) * st.limit);
+    const total = t.rows().length, badge = document.getElementById('page-count');
+    let top = '';
+    if (!ui.recordType) {
+      drawPager(t, rows);
+      badge.textContent = rows.length === total ? num(total) : word(`${num(rows.length)} of ${num(total)}`, `${num(rows.length)} sur ${num(total)}`);
+      top = total ? searchRow(t) + sumBand(t, rows) : '';
+    }
+    if (!rows.length) return top + (total ? lempty('search', word('Nothing matches', 'Aucun résultat'), word('Take a criterion off to see more.', 'Retire un critère pour élargir.')) : empty);
+    if (t.plain) return top + renderTimelineItems(visible, { showActions: true });
+    const field = board ? fieldOf(t, t.board) : fieldOf(t, st.group), keyOf = r => field.get(r) || '';
+    const groups = board ? [...new Set([...t.stages, ...rows.map(keyOf)])] : field ? [...new Set(visible.map(keyOf))].sort((a, b) => field.o ? field.o.indexOf(a) - field.o.indexOf(b) : pickText(field, a).localeCompare(pickText(field, b), LOCALE)) : [null];
+    const cards = board || st.mode === 'cards', draw = r => cards ? listCard(kind, r, st) : listRow(kind, r, st);
+    const header = cards ? '' : `<div class="line headings">${t.cols.map(k => { const by = k === 'heat' ? 'stage' : k; return `<button type="button" ${ui.recordType ? 'disabled' : ''} data-do="sort:${by}">${esc(HEAD_OF[k] || t.sorts[k][0])}${st.sort === by && k !== 'heat' ? ic(st.dir < 0 ? 'down' : 'up', 'sm') : ''}</button>`; }).join('')}<span></span></div>`;
+    return top + `<div class="results ${board ? 'board' : st.mode}">${groups.map(key => {
+      const mine = key === null ? visible : visible.filter(r => keyOf(r) === key), all = key === null ? rows : rows.filter(r => keyOf(r) === key);
+      return `<section ${board ? `data-drop="${esc(key)}"` : ''}>${key === null ? '' : `<h3 class="group-name">${field.n === 'stage' ? `<i style="background:var(--${tones[key] || 'gray'})"></i>` : ''}<span class="u">${esc(pickText(field, key))}</span><small>${all.length}</small><em class="u">${sumOfGroup(kind, all)}</em></h3>`}${header}${mine.map(draw).join('')}</section>`;
+    }).join('')}</div>`;
+  }
+  function dealList() { return listPage('deals', lempty('deal', word('No deals yet', 'Aucune affaire pour le moment'), word('Add the first one with the button at the top.', 'Ajoute la première avec le bouton en haut.'))); }
+  function renderContacts() { return (ui.recordType ? '' : bvContactsBar()) + listPage('contacts', lempty('users', 'No contacts yet', 'Add your first contact with the button at the top, or ask Kaby to import your list.')); }
+  function renderCompanies() { return listPage('companies', lempty('building', 'No companies yet', 'Add your first company with the button at the top.')); }
+  function renderActivities() { return listPage('activities', lempty('activity', word('No activity yet', 'Aucune activité pour le moment'), word('Calls, emails and planned steps come here.', 'Les appels, les e-mails et les étapes prévues arrivent ici.'))); }
+
+  // A card dropped in another column changes the stage. A closed deal opens its form: its probability has to be said again.
+  async function moveTo(kind, id, stage) {
+    const r = (kind === 'deals' ? db.deals : db.contacts).find(x => x.id === id);
+    if (!r || r.stage === stage) return;
+    if (kind === 'deals' && !isOpenDeal(r) && isOpenDeal({ stage })) { openWork(false, id, { stage }); return; }
+    const ok = await (kind === 'deals' ? save('crm:saveDeal', { ...r, stage }) : save('crm:saveContact', { id, stage }));
+    if (ok) showToast(kind === 'deals' ? word('Deal moved to: ', 'Affaire passée à : ') + dealLabel(stage) : word('Contact moved to: ', 'Contact passé à : ') + stageLabel(stage), 6000, ok.changeId);
+    render();
+  }
+
+  // ── The small summary of a list: never there by itself. « Add a summary » shows what Kaby proposes, to keep, change or close ──
+  const trying = {};
+  const mini = (title, value, sub, body) => `<section class="mini"><h4>${esc(title)}</h4>${value || sub ? `<p>${value ? `<b class="u">${esc(value)}</b>` : ''}${sub ? `<small>${sub}</small>` : ''}</p>` : ''}${body}</section>`;
+  const nothing = () => `<p>${word('Nothing to show here.', 'Rien à montrer ici.')}</p>`;
+  const spoken = l => esc(l.map(x => x[0] + word(': ', ' : ') + x[1]).join(', '));
+  const lineDraw = l => {
+    const max = Math.max(1, ...l.map(x => x[1])) * 1.12, x = i => i / (l.length - 1) * 100, y = v => 100 - v / max * 100, d = l.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p[1]).toFixed(1)}`).join('');
+    return `<div class="line-draw" role="img" aria-label="${spoken(l)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="${d}L100 100L0 100Z"/><path class="stroke" d="${d}"/></svg>${l.map((p, i) => `<i style="left:${x(i)}%" data-chart-tip="${spoken([p])}"><u style="top:${y(p[1])}%"></u></i>`).join('')}</div><div class="axis"><span>${esc(l[0][2])}</span><span>${word('Today', 'Aujourd’hui')}</span></div>`;
+  };
+  const colDraw = l => { const max = Math.max(1, ...l.map(x => x[1])); return `<div class="col-draw" role="img" aria-label="${spoken(l)}">${l.map(x => `<i data-chart-tip="${spoken([x])}"><u class="${x[3] || ''}" style="height:${x[1] ? Math.max(4, x[1] / max * 100) : 0}%"></u></i>`).join('')}</div><div class="axis"><span>${esc(l[0][2])}</span><span>${esc(l.at(-1)[2])}</span></div>`; };
+  // bars: [label, value, text, action, tone]
+  const barDraw = (l, of) => { const max = of || Math.max(1, ...l.map(x => x[1])); return `<div class="bar-draw">${l.map(([name, v, text, act, tone]) => { const g = act ? 'button type="button"' : 'div'; return `<${g} ${act ? `data-do="${esc(act)}"` : ''}><span class="u">${esc(name)}</span><em class="u">${esc(text)}</em><i><u class="${tone || ''}" style="width:${Math.max(v > 0 ? 2 : 0, Math.min(100, v / max * 100))}%"></u></i></${act ? 'button' : 'div'}>`; }).join('') || nothing()}</div>`; };
+  const ringDraw = (l, big, sub) => {
+    const on = l.filter(x => x[1]), n = on.reduce((s, x) => s + x[1], 0) || 1, gap = on.length > 1 ? 1.6 : 0;
+    let at = 0;
+    const arcs = on.map(([, v, tone]) => { const w = v / n * 100, len = Math.max(.5, w - gap), s = `<circle cx="21" cy="21" r="15.915" style="stroke:var(--${tone})" stroke-dasharray="${len} ${100 - len}" stroke-dashoffset="${25 - at - gap / 2}"/>`; at += w; return s; }).join('');
+    return `<div class="ring-draw"><div><svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="15.915"/>${arcs}</svg><b>${esc(big)}<small>${esc(sub)}</small></b></div><div>${l.map(([name, v, tone, act]) => `<button type="button" data-do="${esc(act)}"><i style="background:var(--${tone})"></i><span>${esc(name)}</span><b>${v}</b></button>`).join('')}</div></div>`;
+  };
+  const tally = (l, f, v = () => 1) => { const m = new Map(); for (const r of l) { const k = f(r); if (k) m.set(k, (m.get(k) || 0) + v(r)); } return [...m].sort((a, b) => b[1] - a[1]); };
+  const byWeek = f => Array.from({ length: 6 }, (_, i) => { const a = dayFrom(-7 * (5 - i) - 6), b = dayFrom(-7 * (5 - i)); return [i === 5 ? word('Last 7 days', '7 derniers jours') : word(`Week of ${shortDay(a)}`, `Semaine du ${shortDay(a)}`), f(a, b), shortDay(a)]; });
+  const evolution = l => { const a = l.at(-2)[1], b = l.at(-1)[1], p = a ? Math.round((b / a - 1) * 100) : 0; return p ? `<em class="${p > 0 ? 'gain' : 'fall'}">${ic(p > 0 ? 'up' : 'down', 'sm')}${share(Math.abs(p))}</em> ${word('in a week', 'en une semaine')}` : word('over 7 days', 'sur 7 jours'); };
+  const stepsIn = l => [[word('Late', 'En retard'), l.filter(isLate).length, word('Late', 'Retard'), 'bad'], ...Array.from({ length: 7 }, (_, i) => [i ? shortDay(dayFrom(i)) : word('Today', 'Aujourd’hui'), l.filter(a => !isLate(a) && dayKey(a.time) === dayFrom(i)).length, shortDay(dayFrom(i))])];
+  const stagesRing = (t, l, big, sub) => ringDraw(t.stages.map(k => [t.label(k), l.filter(r => r.stage === k).length, tones[k], `pick:stage|${k}`]), big, sub);
+  function rhythm(talks, steps, silent) {
+    const w = byWeek((a, b) => talks.filter(x => { const k = dayKey(x.createdAt); return k >= a && k <= b; }).length), d = stepsIn(steps);
+    return mini(word('Exchanges', 'Échanges'), num(w.at(-1)[1]), evolution(w), lineDraw(w)) + mini(word('Planned steps', 'Étapes prévues'), num(steps.length), d[0][1] ? word(`${d[0][1]} late`, `dont ${d[0][1]} en retard`) : word('none late', 'aucune en retard'), colDraw(d)) +
+      mini(word('Longest silence', 'Plus longs silences'), '', '', barDraw(silent.map(r => [r, -daysTo(lastTalk(r.id) || dayFrom(0))]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([r, n]) => [r.name, n, count(n, word('day', 'jour')), `open:${ui.page}|${r.id}`, n >= 30 ? 'warn' : ''])));
+  }
+  const watched = (t, l) => t.flags.filter(f => f[4] > 2).map(f => [f, l.filter(f[3]).length]).filter(x => x[1]).sort((a, b) => b[0][4] - a[0][4]);
+  const allOf = (map, l) => [...new Set(l.flatMap(r => map.get(r.id) || []))];
+  const SUMS = {
+    contacts: [
+      ['rhythm', word('Follow-ups', 'Relances'), l => { const n = l.filter(r => isQuiet(r.id)).length; return n ? word(`${count(n, 'contact')} silent for 30 days.`, `${count(n, 'contact')} sans nouvelles depuis 30 jours.`) : word('To keep the exchanges going.', 'Pour garder le fil des échanges.'); }, l => rhythm(allOf(facts().talks, l), allOf(facts().next, l), l)],
+      ['path', word('Path to customer', 'Parcours'), l => word(`${share(l.filter(r => r.stage === 'Customer').length * 100 / l.length)} are customers.`, `${share(l.filter(r => r.stage === 'Customer').length * 100 / l.length)} sont déjà clients.`), (l, t) => mini(word('Status', 'Statut'), '', '', stagesRing(t, l, share(l.filter(r => r.stage === 'Customer').length * 100 / l.length), word('customers', 'clients'))) +
+        mini(word('Estimated value', 'Valeur estimée'), fmtMoney(l.reduce((n, r) => n + (Number(r.dealValue) || 0), 0)), '', barDraw(STAGES.map(k => { const n = l.filter(r => r.stage === k).reduce((s, r) => s + (Number(r.dealValue) || 0), 0); return [stageLabel(k), n, fmtMoney(n), `pick:stage|${k}`]; }))) +
+        mini(word('Where they come from', 'D’où ils viennent'), '', '', barDraw(tally(l, r => r.source).slice(0, 4).map(([k, n]) => [k, n, num(n), `pick:source|${k}`])))]
+    ],
+    companies: [
+      ['worth', word('Portfolio', 'Portefeuille'), l => { const n = l.filter(r => !openDealsOf(r.id).length).length; return n ? word(`${count(n, 'company', 'companies')} without an open deal.`, `${count(n, 'entreprise')} sans affaire ouverte.`) : word('Every company has an open deal.', 'Chaque entreprise a une affaire ouverte.'); }, l => { const pipe = r => dealSum(openDealsOf(r.id)), bars = (list, f) => barDraw(tally(list, r => r.id, f).filter(x => x[1]).slice(0, 4).map(([id, n]) => [nameOf(db.companies, id), n, fmtMoney(n), `open:companies|${id}`])); return mini(word('Open deals', 'Affaires ouvertes'), fmtMoney(l.reduce((n, r) => n + pipe(r), 0)), '', bars(l, pipe)) + mini(word('Annual value', 'Valeur annuelle'), fmtMoney(l.reduce((n, r) => n + (Number(r.arr) || 0), 0)), '', bars(l, r => Number(r.arr) || 0)) + mini(word('Industry', 'Secteur'), '', '', barDraw(tally(l, r => r.industry).slice(0, 5).map(([k, n]) => [k, n, num(n), `pick:industry|${k}`]))); }],
+      ['rhythm', word('Follow-ups', 'Relances'), () => word('To keep the exchanges going.', 'Pour garder le fil des échanges.'), l => rhythm(allOf(facts().talks, l), allOf(facts().next, l), l)]
+    ],
+    deals: [
+      ['forecast', word('Forecast', 'Prévision'), l => word(`${fmtMoney(forecastOf(l))} expected from the open deals.`, `${fmtMoney(forecastOf(l))} attendus sur les affaires ouvertes.`), l => {
+        const open = l.filter(isOpenDeal), done = l.filter(d => !isOpenDeal(d)), won = done.filter(d => d.stage === 'Won'), sum = dealSum(open);
+        return mini(word('Open pipeline', 'Affaires ouvertes'), fmtMoney(sum), count(open.length, word('deal', 'affaire')), barDraw(dealStages.slice(0, 3).map(k => { const n = dealSum(open.filter(d => d.stage === k)); return [dealLabel(k), n, fmtMoney(n), `pick:stage|${k}`]; }))) +
+          mini(word('Weighted forecast', 'Prévision pondérée'), fmtMoney(forecastOf(l)), sum ? word(`${share(forecastOf(l) * 100 / sum)} of the open amount`, `${share(forecastOf(l) * 100 / sum)} du montant ouvert`) : '', barDraw(open.slice().sort((a, b) => b.amount * b.odds - a.amount * a.odds).slice(0, 3).map(d => [d.title, d.odds, share(d.odds), `open:deals|${d.id}`]), 100)) +
+          mini(word('Closed deals', 'Affaires conclues'), '', '', done.length ? ringDraw([[dealLabel('Won'), won.length, 'green', 'pick:stage|Won'], [dealLabel('Lost'), done.length - won.length, 'red', 'pick:stage|Lost']], share(won.length * 100 / done.length), word('won', 'gagnées')) : nothing());
+      }],
+      ['next', word('Next steps', 'Prochaines étapes'), l => { const n = l.filter(d => isOpenDeal(d) && !stepOf(d)).length; return n ? word(`${count(n, 'deal')} without a next step.`, `${count(n, 'affaire')} sans prochaine étape.`) : word('Every open deal has a next step.', 'Chaque affaire ouverte a sa prochaine étape.'); }, l => {
+        const open = l.filter(isOpenDeal), steps = [...new Set(open.map(stepOf).filter(Boolean))], has = open.filter(stepOf).length, d = stepsIn(steps);
+        return mini(word('In the coming days', 'Dans les jours qui viennent'), num(steps.length), d[0][1] ? word(`${d[0][1]} late`, `dont ${d[0][1]} en retard`) : '', colDraw(d)) + mini(word('Followed', 'Affaires suivies'), open.length ? share(has * 100 / open.length) : '—', '', barDraw([[word('With a next step', 'Avec une étape'), has, num(has)], [word('Without', 'Sans étape'), open.length - has, num(open.length - has), 'flag:nostep', 'warn']], open.length)) +
+          mini(word('To plan first', 'À planifier d’abord'), '', '', barDraw(open.filter(x => !stepOf(x)).sort((a, b) => b.amount - a.amount).slice(0, 4).map(x => [x.title, x.amount, fmtMoney(x.amount), `open:deals|${x.id}`])));
+      }]
+    ],
+    activities: [
+      ['week', word('Exchanges', 'Échanges'), l => word(`${count(l.filter(a => a.unhandled).length, 'message')} to handle.`, `${count(l.filter(a => a.unhandled).length, 'message')} à traiter.`), l => {
+        const talks = l.filter(a => !isPlan(a)), w = byWeek((a, b) => talks.filter(x => { const k = dayKey(x.createdAt); return k >= a && k <= b; }).length), tone = { call: 'blue', email: 'orange', sms: 'green', chat: 'green', note: 'gray', task: 'gray' };
+        return mini(word('Rhythm', 'Rythme'), num(w.at(-1)[1]), evolution(w), lineDraw(w)) + mini(word('Types', 'Types'), '', '', ringDraw(tally(talks, a => a.type).slice(0, 4).map(([k, n]) => [typeName(k), n, tone[k] || 'gray', `pick:type|${k}`]), num(talks.length), word('exchanges', 'échanges'))) + mini(word('Handled by', 'Traités par'), '', '', barDraw(tally(talks, a => a.agentId).slice(0, 4).map(([k, n]) => [agentLabel(db.activities.find(a => a.agentId === k)), n, num(n), `pick:agent|${k}`])));
+      }]
+    ]
+  };
+  const WATCH = ['watch', word('To watch', 'À surveiller'), (l, t) => { const [f, n] = watched(t, l)[0]; return `${f[1]}${word(': ', ' : ')}${count(n, t.one, t.many)}.`; }, (l, t) => watched(t, l).slice(0, 4).map(([f, n]) => mini(f[1], num(n), word(`of ${l.length}`, `sur ${l.length}`), `<div class="bar-draw"><button type="button" data-do="flag:${f[0]}" aria-label="${word('Filter', 'Filtrer')} ${esc(f[1])}"><i><u class="${f[4] > 6 ? 'warn' : ''}" style="width:${n / l.length * 100}%"></u></i></button></div>`)).join('')];
+  const sumsOf = (t, l) => [...SUMS[ui.page], ...(l.length && watched(t, l).length ? [WATCH] : [])];
+  const sumButton = t => trying[ui.page] || kept.sum[ui.page] || listState().mode === 'board' || !shownRows(t).length ? '' : `<button type="button" class="pill" data-do="sum" title="${word('Kaby proposes a small dashboard', 'Kaby propose un petit tableau de bord')}">${ic('activity', 'sm')}<span>${word('Add a summary', 'Ajouter un résumé')}</span></button>`;
+  function sumBand(t, l) {
+    const page = ui.page, all = sumsOf(t, l), x = all.find(y => y[0] === (trying[page] || kept.sum[page]));
+    if (!x || listState().mode === 'board') return '';
+    const shut = `<button type="button" class="iconbtn" data-do="unsum" aria-label="${word('Close the summary', 'Fermer le résumé')}" title="${word('Close', 'Fermer')}">${ic('x', 'sm')}</button>`, body = l.length ? `<div class="minis">${x[3](l, t)}</div>` : nothing();
+    return trying[page] ? `<section class="sum try"><header>${ic('star')}<p><b>${word('Kaby proposes: ', 'Kaby propose : ')}${esc(x[1])}.</b> <span class="u">${l.length ? esc(x[2](l, t)) : ''}</span></p>${shut}</header>${body}<footer><button type="button" class="btn btn-primary" data-do="sumkeep">${ic('check', 'sm')} ${word('Keep', 'Garder')}</button>${all.map(y => `<button type="button" class="opt" data-do="sumpick:${y[0]}" aria-pressed="${y === x}">${esc(y[1])}</button>`).join('')}</footer></section>` :
+      `<section class="sum"><header><button type="button" class="soft-link" data-do="sumedit" title="${word('See the other displays', 'Voir les autres affichages')}">${esc(x[1])} ${ic('chev', 'sm')}</button>${shut}</header>${body}</section>`;
+  }
+
+  // ── What Kaby proposes, on a record and on the home page ──
+  // An idea always comes from the figures of the record: [key, icon, title, why, weight, what to ask Kaby (a chat opens with it, the person sends it) or a gesture made here].
+  const AGREE = word(' Show me first, and send or change nothing before I agree.', ' Montre-moi d’abord, et n’envoie ni ne change rien sans mon accord.');
+  const lateStep = (a, about) => a && isLate(a) && ['late', 'cal', word('Catch up on the overdue step', 'Rattraper l’étape en retard'), `${inLang(plans[a.source])}, ${lateBy(a)}`, 96, word(`The step “${a.body}” planned with ${about} is overdue. Read their history in the CRM and prepare what to say.`, `L’étape « ${a.body} » prévue avec ${about} est en retard. Lis l’historique dans le CRM et prépare ce qu’il faut dire.`) + AGREE];
+  const inLang = s => FR ? inFrench(s) : s;
+  const IDEAS = {
+    contacts(c) {
+      const about = who(c), talks = facts().talks.get(c.id) || [], wait = talks.find(a => a.unhandled), k = lastTalk(c.id), step = nextStep(c.id), deals = facts().deals.get(c.id) || [];
+      return [
+        wait && ['reply', 'mail', word('Answer the last message', 'Répondre au dernier message'), `${typeName(wait.type)}, ${sayDay(dayKey(wait.createdAt))}`, 98, word(`Prepare an answer to the last message of ${about}. Read their history in the CRM.`, `Prépare une réponse au dernier message de ${about}. Lis son historique dans le CRM.`) + AGREE],
+        lateStep(step, about),
+        !wait && isQuiet(c.id) && ['back', 'phone', word('Get back in touch', 'Reprendre contact'), word(`Last exchange ${sayDay(k)}`, `Dernier échange ${sayDay(k)}`), 80, word(`${about} has been silent since ${shortDay(k)}. Read their history in the CRM, then propose the best channel and a short message with a real reason to write.`, `${about} ne donne plus de nouvelles depuis le ${shortDay(k)}. Lis son historique dans le CRM, puis propose le meilleur canal et un court message avec une vraie raison d’écrire.`) + AGREE],
+        c.stage === 'Proposal' && !deals.length && ['deal', 'deal', word('Open the deal', 'Ouvrir l’affaire'), word('In proposal, with no deal yet', 'En proposition, sans affaire'), 72, () => openWork(false, '', { contactId: c.id, companyId: c.companyId, stage: 'Proposal', amount: Number(c.dealValue) || '' })],
+        c.stage !== 'Customer' && !step && ['plan', 'cal', word('Plan the next step', 'Planifier la prochaine étape'), word('Nothing planned', 'Rien de prévu'), 60, () => openWork(true, '', { contactId: c.id, companyId: c.companyId, source: 'plan_followup' })],
+        (!c.email || !c.phone || !c.role) && ['fill', 'edit', word('Complete the record', 'Compléter la fiche'), word('Missing: ', 'Il manque : ') + [!c.email && word('email', 'e-mail'), !c.phone && word('phone', 'téléphone'), !c.role && word('role', 'fonction')].filter(Boolean).join(', '), !c.email && !c.phone ? 65 : 30, word(`The CRM record of ${about} is incomplete. Look for the missing professional details in our exchanges first, then in public sources, and tell me where each one comes from.`, `La fiche CRM de ${about} est incomplète. Cherche les informations professionnelles manquantes d’abord dans nos échanges, puis dans des sources publiques, et dis-moi d’où vient chacune.`) + AGREE],
+        c.stage === 'Customer' && ['more', 'star', word('Propose something more', 'Proposer une suite'), word('Already a customer', 'Déjà client'), 40, word(`${about} is already a customer. Read their deals and exchanges in the CRM, then propose one offer that would help them now, and why.`, `${about} est déjà client. Lis ses affaires et ses échanges dans le CRM, puis propose une offre qui l’aiderait maintenant, et dis pourquoi.`) + AGREE],
+        talks.length > 1 && ['brief', 'doc', word('Sum up the relationship', 'Résumer la relation'), count(talks.length, word('exchange', 'échange')), 20, word(`Sum up our relationship with ${about} from the CRM: where we stand, what was promised, what is waiting. Ten lines at most.`, `Résume notre relation avec ${about} à partir du CRM : où nous en sommes, ce qui a été promis, ce qui attend. Dix lignes au plus.`)]
+      ];
+    },
+    companies(co) {
+      const people = peopleOf(co.id), k = lastTalk(co.id), open = openDealsOf(co.id), talks = facts().talks.get(co.id) || [], gaps = [!co.industry && word('industry', 'secteur'), !co.domain && word('website', 'site'), !co.location && word('city', 'ville')].filter(Boolean);
+      return [
+        lateStep(nextStep(co.id), co.name),
+        !people.length && ['person', 'users', word('Find the right contact', 'Trouver le bon contact'), word('Nobody known here', 'Personne de connu ici'), 85, word(`We know nobody at ${co.name}. Look for who decides there in public sources, and tell me where each name comes from.`, `Nous ne connaissons personne chez ${co.name}. Cherche dans des sources publiques qui y décide, et dis-moi d’où vient chaque nom.`) + AGREE],
+        isQuiet(co.id) && ['back', 'phone', word('Get back in touch', 'Reprendre contact'), word(`Last exchange ${sayDay(k)}`, `Dernier échange ${sayDay(k)}`), 78, word(`${co.name} has been silent since ${shortDay(k)}. Read the history in the CRM, then propose whom to contact, by which channel and with which reason.`, `${co.name} ne donne plus de nouvelles depuis le ${shortDay(k)}. Lis l’historique dans le CRM, puis propose qui contacter, par quel canal et avec quelle raison.`) + AGREE],
+        people.length > 0 && !open.length && ['deal', 'deal', word('Find the next deal', 'Chercher la prochaine affaire'), word('No open deal', 'Aucune affaire ouverte'), 55, word(`${co.name} has no open deal. Read their exchanges and past deals in the CRM, then propose the most likely opportunity and its first step.`, `${co.name} n’a aucune affaire ouverte. Lis ses échanges et ses affaires passées dans le CRM, puis propose la piste la plus probable et sa première étape.`) + AGREE],
+        gaps.length > 0 && ['fill', 'edit', word('Complete the record', 'Compléter la fiche'), word('Missing: ', 'Il manque : ') + gaps.join(', '), 35, word(`The CRM record of ${co.name} is incomplete (${gaps.join(', ')}). Look for it in public sources and tell me where each detail comes from.`, `La fiche CRM de ${co.name} est incomplète (${gaps.join(', ')}). Cherche dans des sources publiques et dis-moi d’où vient chaque information.`) + AGREE],
+        talks.length > 1 && ['brief', 'doc', word('Prepare a meeting', 'Préparer un rendez-vous'), count(talks.length, word('exchange', 'échange')), 25, word(`Prepare my next meeting with ${co.name} from the CRM: who is who, open deals, what was promised, three questions to ask.`, `Prépare mon prochain rendez-vous avec ${co.name} à partir du CRM : qui est qui, affaires ouvertes, ce qui a été promis, trois questions à poser.`)]
+      ];
+    },
+    deals(d) {
+      const c = contactById(d.contactId), co = companyById(d.companyId), about = c ? who(c) : co ? co.name : word('this customer', 'ce client'), name = word(`the deal “${d.title}” (${fmtMoney(d.amount)})`, `l’affaire « ${d.title} » (${fmtMoney(d.amount)})`), step = stepOf(d), done = db.deals.filter(x => !isOpenDeal(x)), won = done.filter(x => x.stage === 'Won').length * 100 / (done.length || 1);
+      if (d.stage === 'Won') return [['thanks', 'star', word('Ask for a review', 'Demander un avis'), word('Won deal', 'Affaire gagnée'), 45, word(`We won ${name} with ${about}. Prepare a short thank-you message that asks for a review.`, `Nous avons gagné ${name} avec ${about}. Prépare un court message de remerciement qui demande un avis.`) + AGREE], ['more', 'plus', word('Propose something more', 'Proposer une suite'), word('Already a customer', 'Déjà client'), 30, word(`We won ${name} with ${about}. Propose the next offer that would really help them, and when to talk about it.`, `Nous avons gagné ${name} avec ${about}. Propose la prochaine offre qui les aiderait vraiment, et quand en parler.`) + AGREE]];
+      if (d.stage === 'Lost') return [['why', 'search', word('Understand the loss', 'Comprendre la perte'), fmtMoney(d.amount), 42, word(`We lost ${name} with ${about}. Read the exchanges in the CRM and tell me the likely reason, and what to change next time.`, `Nous avons perdu ${name} avec ${about}. Lis les échanges dans le CRM et dis-moi la raison probable, et ce qu’il faut changer la prochaine fois.`)]];
+      return [
+        lateStep(step, about),
+        !step && ['plan', 'cal', word('Plan the next step', 'Planifier la prochaine étape'), word('Nothing planned', 'Rien de prévu'), 60 + Math.min(20, d.odds / 5), () => openWork(true, '', { contactId: d.contactId, companyId: d.companyId, source: 'plan_followup' })],
+        d.stage === 'Proposal' && ['close', 'check', word('Prepare the closing', 'Préparer la signature'), word(`Closing at ${share(d.odds)}`, `Signature à ${share(d.odds)}`), 70, word(`Help me close ${name} with ${about}. From the CRM: what still blocks, the likely objections with an answer for each, and the message to send now.`, `Aide-moi à conclure ${name} avec ${about}. À partir du CRM : ce qui bloque encore, les objections probables avec une réponse pour chacune, et le message à envoyer maintenant.`) + AGREE],
+        d.stage === 'Qualified' && ['offer', 'doc', word('Write the proposal', 'Rédiger la proposition'), word('Qualified, no proposal yet', 'Qualifiée, sans proposition'), 58, word(`Write a proposal for ${name}, for ${about}, from what the CRM says of their need. List what is missing instead of inventing it.`, `Rédige une proposition pour ${name}, pour ${about}, à partir de ce que le CRM dit de leur besoin. Liste ce qui manque au lieu de l’inventer.`) + AGREE],
+        d.stage === 'Lead' && ['ask', 'sms', word('Prepare the questions to ask', 'Préparer les questions à poser'), word('To qualify the deal', 'Pour qualifier l’affaire'), 50, word(`Prepare five questions to qualify ${name} with ${about}: need, budget, date, who decides, alternatives.`, `Prépare cinq questions pour qualifier ${name} avec ${about} : besoin, budget, date, qui décide, autres solutions.`)],
+        done.length > 3 && d.odds - won > 25 && ['odds', 'eye', word('Check the probability', 'Vérifier la probabilité'), word(`${share(d.odds)}, and ${share(won)} of closed deals are won`, `${share(d.odds)}, alors que ${share(won)} des affaires conclues sont gagnées`), 44, word(`${name} is said to close at ${share(d.odds)}. Read the exchanges with ${about} in the CRM and tell me whether that is realistic, with the facts for and against.`, `${name} est annoncée à ${share(d.odds)} de chances de signature. Lis les échanges avec ${about} dans le CRM et dis-moi si c’est réaliste, avec les faits pour et contre.`)],
+        !c && ['person', 'users', word('Name a contact', 'Choisir un contact'), word('Nobody follows this deal there', 'Personne n’est lié à cette affaire'), 52, () => openWork(false, d.id)]
+      ];
+    }
+  };
+  const ideasOf = (kind, r) => IDEAS[kind](r).filter(Boolean).sort((a, b) => b[4] - a[4]);
+  const ideaButton = (kind, r, [key, icon, title, why], about) => `<button type="button" data-do="idea:${kind}|${esc(r.id)}|${key}"><i>${ic(icon, 'sm')}</i><span class="u">${esc(title)}<small>${about ? esc(about) + '. ' : ''}${esc(why)}</small></span>${ic('chev', 'sm')}</button>`;
+  let allIdeas = '';
+  function ideasBox(kind, r) {
+    const l = ideasOf(kind, r), all = allIdeas === r.id;
+    return l.length ? `<section class="rec-card"><h3>${word('Kaby proposes', 'Kaby propose')}</h3><div class="ideas">${l.slice(0, all ? 12 : 4).map(x => ideaButton(kind, r, x)).join('')}</div>${l.length > 4 && !all ? `<button type="button" class="soft-link" data-do="allideas:${esc(r.id)}">${count(l.length - 4, word('more idea', 'autre idée'), word('more ideas', 'autres idées'))}</button>` : ''}</section>` : '';
+  }
+  // On the home page: the strongest ideas, one per subject and per person or company
+  function homeIdeas() {
+    const seen = new Set(), all = Object.keys(IDEAS).flatMap(kind => TABLES[kind].rows().flatMap(r => ideasOf(kind, r).filter(x => x[4] > 40).map(x => [kind, r, x]))).sort((a, b) => b[2][4] - a[2][4]);
+    const l = all.filter(([, r, x]) => { const k = r.contactId || r.id, co = r.companyId || r.id; if (seen.has(x[0]) || seen.has(k) || seen.has(co)) return false; for (const y of [x[0], k, co]) seen.add(y); return true; }).slice(0, 5);
+    const steps = db.activities.filter(a => isPlan(a) && a.status !== 'done').sort((a, b) => Date.parse(a.time) - Date.parse(b.time)).slice(0, 5);
+    return !db.contacts.length && !db.deals.length ? '' : `<div class="home-two"><section class="card"><h2 class="card-title">${word('Kaby proposes', 'Kaby propose')}</h2><div class="ideas">${l.map(([kind, r, x]) => ideaButton(kind, r, x, TABLES[kind].title(r))).join('') || nothing()}</div></section>
+      <section class="card"><h2 class="card-title">${word('Next steps', 'Prochaines étapes')}</h2><div class="step-list">${steps.map(a => `<div><button type="button" class="rb" data-finish="${esc(a.id)}" aria-label="Complete" title="Complete">${ic('check', 'sm')}</button><button type="button" data-plan="${esc(a.id)}"><span class="u">${esc(a.body)}<small>${esc([inLang(plans[a.source]), contactById(a.contactId)?.name || companyById(a.companyId)?.name].filter(Boolean).join(' · '))}</small></span></button>${sayStep(a)}</div>`).join('') || `<p>${word('Nothing planned.', 'Rien de prévu.')}</p>`}</div></section></div>`;
+  }
+
+  // ── The gestures of the lists, named by data-do="gesture:what" ──
+  const cut = a => { const i = a.indexOf('|'); return [a.slice(0, i), a.slice(i + 1)]; };
+  const DO = {
+    filters: () => popFor === 'all' ? shutPop() : openPop('all'), part: k => popFor === k ? shutPop() : openPop(k), total: () => popFor === 'total' ? shutPop() : openPop('total'), shut: shutPop,
+    more: () => { allCriteria = !allCriteria; openPop('all'); },
+    pin: k => { const on = pinned().includes(k), t = TABLES[ui.page], name = partName(t, k); kept.pins[ui.page] = on ? pinned().filter(x => x !== k) : [...pinned(), k]; keepIt(); if (on && popFor === k) popFor = ''; if (!popFor) shutPop(); redraw(); showToast(on ? word(`“${name}” is taken off the top of the list`, `« ${name} » est retiré du haut de la liste`) : word(`“${name}” is shown on top of the list`, `« ${name} » est affiché en haut de la liste`)); },
+    flag: k => setCond('!' + k, hasCond('!' + k) ? null : ['!' + k, 'flag']),
+    pick: a => { const [n, v] = cut(a), cur = listState().flt.find(f => f[0] === n)?.[2] || [], l = cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]; setCond(n, l.length ? [n, 'in', l] : null); },
+    span: a => { const [n, rest] = cut(a), f = fieldOf(TABLES[ui.page], n), r = cut(rest).map(v => v === '' ? null : f.t === 'date' ? v : Number(v)), on = JSON.stringify(listState().flt.find(x => x[0] === n)?.[2]) === JSON.stringify(r); setCond(n, on ? null : [n, 'range', r]); },
+    drop: i => { listState().flt.splice(i, 1); listState().offset = 0; redraw(); }, unsay: () => { saySearch(''); redraw(); document.getElementById('ask').focus(); }, clear: () => { showOnly(ui.page, []); redraw(); },
+    flip: () => { listState().dir *= -1; redraw(); }, sort: k => { sortBy(k, true); redraw(); }, group: k => { listState().group = k; redraw(); },
+    tot: k => { kept.tot[ui.page] = k; keepIt(); shutPop(); render(); },
+    sum: () => { const t = TABLES[ui.page]; trying[ui.page] = sumsOf(t, shownRows(t))[0][0]; render(); document.querySelector('[data-do=sumkeep]')?.focus({ preventScroll: true }); }, sumedit: () => { trying[ui.page] = kept.sum[ui.page]; render(); },
+    sumpick: k => { trying[ui.page] = k; render(); }, sumkeep: () => { kept.sum[ui.page] = trying[ui.page]; delete trying[ui.page]; keepIt(); render(); }, unsum: () => { if (trying[ui.page]) delete trying[ui.page]; else { delete kept.sum[ui.page]; keepIt(); } render(); },
+    open: a => { const [kind, id] = cut(a); openRecord({ contacts: 'contact', companies: 'company', deals: 'deal' }[kind], id); },
+    undo: id => { document.getElementById('toast').classList.remove('open'); void undoChange(id); },
+    stage: k => { void moveTo('deals', ui.recordId, k); }, allideas: id => { allIdeas = id; render(); },
+    idea: a => { const [kind, rest] = cut(a), [id, key] = cut(rest), r = TABLES[kind].rows().find(x => x.id === id), x = r && ideasOf(kind, r).find(y => y[0] === key); if (x) { if (typeof x[5] === 'function') x[5](); else askKaby(x[5]); } }
+  };
+  function sortBy(k, again) { const st = listState(), first = TABLES[ui.page].sorts[k]?.[2] || 1; st.dir = again && st.sort === k ? -st.dir : first; st.sort = k; st.offset = 0; }
 
   function activityTypeMeta(type) {
     if (type === 'call') return { icon: '📞', label: 'Call' };
@@ -2113,13 +2751,6 @@ function docIdentity(kind, value, options, h) {
     if (a.agentName) return a.agentName;
     return a.agentId === 'kaby' ? 'Kaby' : a.agentId;
   }
-  // Every agent named on the timeline, newest name first, Kaby first.
-  function agentsOnTimeline() {
-    const seen = new Map();
-    for (const a of db.activities) { if (a.agentId && !seen.has(a.agentId)) seen.set(a.agentId, agentLabel(a)); }
-    return Array.from(seen.entries()).sort((x, y) => (x[0] === 'kaby' ? -1 : y[0] === 'kaby' ? 1 : x[1].localeCompare(y[1])));
-  }
-
   const h = esc;
 function docDisplay(kind, value, options = {}) {
   const missing = '—';
@@ -2153,27 +2784,14 @@ function docDisplay(kind, value, options = {}) {
   }
 }
 
-  const dealStages = ['Lead','Qualified','Proposal','Won','Lost'];
-  const isOpenDeal = d => d.stage !== 'Won' && d.stage !== 'Lost';
-  const dealSum = rows => rows.reduce((n,d) => n + d.amount, 0);
-  const plans = {plan_task:'Task', plan_call:'Call', plan_meeting:'Meeting', plan_followup:'Follow-up'};
-  const isPlan = a => a.type === 'task' && Object.hasOwn(plans,a.source) && Number.isFinite(Date.parse(a.time));
   function partyLinks(item) {
     const c = contactById(item.contactId), co = companyById(item.companyId);
     return `<div class="work-actions" style="justify-content:flex-start">${c ? `<button type="button" class="bv-link u" data-open-contact="${esc(c.id)}">${esc(c.name)}</button>` : ''}${co ? companyLink(co) : ''}</div>`;
   }
   function relatedDeals(key,id) {
     const rows = db.deals.filter(d => d[key] === id);
-    return `<section class="rec-card"><h3>Deals</h3>${rows.map(d => `<button class="deal-card" type="button" data-deal="${esc(d.id)}"><b class="u">${esc(d.title)}</b><span>${fmtMoney(d.amount)} · <span>${esc(d.stage)}</span> · ${d.odds}%</span></button>`).join('')}
+    return `<section class="rec-card"><h3>Deals</h3>${rows.map(d => `<button class="deal-card" type="button" data-open-deal="${esc(d.id)}"><b class="u">${esc(d.title)}</b><span>${fmtMoney(d.amount)} · <span>${esc(d.stage)}</span> · ${d.odds}%</span></button>`).join('')}
       <div class="work-actions"><button class="btn btn-sm" data-deal="">New deal</button><button class="btn btn-sm" data-plan="">Schedule</button></div></section>`;
-  }
-  function renderDeals() {
-    const open = db.deals.filter(isOpenDeal);
-    const forecast = open.reduce((n,d) => n + d.amount * d.odds / 100,0);
-    const legacy = db.contacts.reduce((n,c) => n + (c.stage === 'Customer' ? 0 : Number(c.dealValue || 0)),0);
-    return `<div class="forecast"><div><span>Open pipeline</span><b>${fmtMoney(dealSum(open))}</b></div><div><span>Weighted forecast</span><b>${fmtMoney(forecast)}</b></div></div>
-      <p class="work-muted">Open deals only, weighted by probability.</p>
-      ${legacy ? `<button class="bv-link" style="display:block;text-align:left" data-go="contacts" data-filter="All"><span>Contact estimates (not included)</span> · ${fmtMoney(legacy)}</button>` : ''}`;
   }
   function planRow(a) {
     const done = a.status === 'done', late = !done && Date.parse(a.time) < Date.now();
@@ -2227,60 +2845,25 @@ function docDisplay(kind, value, options = {}) {
     }).join('') + '</div>';
   }
 
-  function renderActivities() {
-    const q = ui.activitySearch.trim().toLowerCase();
-    const filters = [
-      { id: 'All', label: 'All' },
-      ...['Planned', 'Overdue', 'Completed'].map(id => ({ id, label:id })),
-      { id: 'unmatched', label: 'Unmatched / Inbound' },
-      { id: 'call', label: '📞 Calls' },
-      { id: 'email', label: '✉ Email' },
-      { id: 'sms', label: '💬 SMS' },
-      { id: 'task', label: '☑ Tasks' },
-      { id: 'note', label: '📝 Notes' }
-    ];
-    const liveCount = db.activities.filter((a) => a.source === 'asset_event').length;
-    const unmatchedCount = db.activities.filter((a) => a.source === 'asset_event' || a.unmatched || (a.direction === 'Inbound' && !a.contactId)).length;
-
-    const agents = agentsOnTimeline();
-    if (ui.activityAgent !== 'All' && ui.activityAgent !== 'none' && !agents.some((x) => x[0] === ui.activityAgent)) ui.activityAgent = 'All';
-    const items = db.activities.filter((a) => {
-      if (ui.activityAgent === 'none' && a.agentId) return false;
-      if (ui.activityAgent !== 'All' && ui.activityAgent !== 'none' && a.agentId !== ui.activityAgent) return false;
-      if (['Planned', 'Overdue', 'Completed'].includes(ui.activityFilter)) {
-        if (!isPlan(a) || (ui.activityFilter === 'Completed') !== (a.status === 'done')) return false;
-        if (ui.activityFilter === 'Overdue' && Date.parse(a.time) >= Date.now()) return false;
-      } else if (ui.activityFilter === 'unmatched') {
-        if (!(a.source === 'asset_event' || a.unmatched || (a.direction === 'Inbound' && !a.contactId))) return false;
-      } else if (ui.activityFilter !== 'All' && a.type !== ui.activityFilter) {
-        return false;
-      }
-      if (q) {
-        const ct = contactById(a.contactId);
-        const co = companyById(a.companyId);
-        const hay = [a.subject, a.body, a.summary, a.remoteAddress, a.status, a.direction, ct ? ct.name : '', co ? co.name : ''].join(' ').toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
-    if (['Planned','Overdue','Completed'].includes(ui.activityFilter)) items.sort((a,b) => Date.parse(a.time) - Date.parse(b.time));
-    return `
-      <div class="toolbar">
-        <div class="chips" style="flex-wrap:wrap">
-          ${filters.map((f) => `<button type="button" class="chip ${ui.activityFilter === f.id ? 'active' : ''}" data-afilter="${esc(f.id)}">${f.label}${f.id === 'unmatched' && unmatchedCount > 0 ? ' (' + unmatchedCount + ')' : ''}</button>`).join('')}
-        </div>
-      </div>
-      ${agents.length ? `
-      <div class="toolbar agent-bar">
-        <span class="agent-bar-l">Agent</span>
-        <div class="chips">
-          ${[['All', 'All agents']].concat(agents, [['none', 'No agent named']]).map((x) => `<button type="button" class="chip ${ui.activityAgent === x[0] ? 'active' : ''}" data-aagent="${esc(x[0])}">${esc(x[1])}</button>`).join('')}
-        </div>
-      </div>` : ''}
-      <div class="sect-h">${ui.activityFilter === 'unmatched' ? 'Unmatched / inbound calls &amp; emails' : 'Timeline'} <span style="font-weight:500">${items.length} shown · ${liveCount} synced</span></div>
-      ${renderTimelineItems(items, { showActions: true })}
-    `;
+  const figures = l => `<div class="rec-figs">${l.filter(Boolean).map(([name, v, sub]) => `<div><small>${name}</small><b>${v}</b>${sub ? `<em class="u">${sub}</em>` : ''}</div>`).join('')}</div>`;
+  const stepFigure = a => [word('Next step', 'Prochaine étape'), sayStep(a), a ? esc(a.body) : ''];
+  // A deal has its sheet, like a contact: where it stands, what it is worth, what comes next. Its form stays one press away.
+  function renderDealRecord(id) {
+    const d = db.deals.find(x => x.id === id);
+    if (!d) return lempty('deal', word('Deal not found', 'Affaire introuvable'));
+    const c = contactById(d.contactId), co = companyById(d.companyId), at = dealStages.indexOf(d.stage), line = d.stage === 'Lost' ? ['Lead', 'Qualified', 'Proposal', 'Lost'] : dealStages.slice(0, 4);
+    const steps = (facts().next.get(d.contactId) || facts().next.get(d.companyId) || []), talks = facts().talks.get(d.contactId) || facts().talks.get(d.companyId) || [];
+    return `<section class="rec-head person">${co ? identity('company', co, 'record') : `<span class="mark big">${ic('deal')}</span>`}<div class="rec-main">
+        <div class="rec-kicker">${[c && u(c.name), co && u(co.name)].filter(Boolean).join(' · ') || word('Deal', 'Affaire')}</div><h2 class="rec-title u">${esc(d.title)}</h2>
+        <div class="rec-acts"><button type="button" class="btn btn-sm btn-primary" data-deal="${esc(d.id)}">${ic('edit', 'sm')} ${word('Edit', 'Modifier')}</button><button type="button" class="btn btn-sm" data-plan="">${ic('cal', 'sm')} Schedule</button></div></div></section>
+      <ol class="stage-line">${line.map((k, i) => `<li class="${k === d.stage ? 'now' : i < (d.stage === 'Lost' ? 3 : at) ? 'past' : ''}"><button type="button" data-do="stage:${k}" ${k === d.stage ? 'aria-current="step" disabled' : ''}><i>${i < at && d.stage !== 'Lost' || k === d.stage && k === 'Won' ? ic('check', 'sm') : ''}</i><span>${dealLabel(k)}</span></button></li>`).join('')}</ol>
+      ${figures([[word('Amount', 'Montant'), fmtMoney(d.amount)], [word('Closing', 'Signature'), share(d.odds)], isOpenDeal(d) && [word('Weighted', 'Pondéré'), fmtMoney(d.amount * d.odds / 100)], isOpenDeal(d) && stepFigure(steps[0])])}
+      ${ideasBox('deals', d)}
+      <section class="rec-card"><h3>Details</h3><dl class="rec-grid">${[c && ['Contact', `<button type="button" class="bv-link u" data-open-contact="${esc(c.id)}">${esc(c.name)}</button>`], co && ['Company', companyLink(co)], c && c.phone && ['Phone', `<a class="bv-link" href="tel:${esc(String(c.phone).replace(/[^+0-9]/g, ''))}">${esc(c.phone)}</a>`], c && c.email && ['Email', `<a class="bv-link" href="mailto:${esc(c.email)}">${esc(c.email)}</a>`], d.notes && ['Notes', `<span class="u">${esc(d.notes)}</span>`]].filter(Boolean).map(([k, v]) => `<div class="rec-f"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>
+      <section class="rec-card"><div class="work-log" data-history="${esc(d.id)}"></div></section>
+      ${steps.length ? `<section class="rec-card"><h3>${word('Next steps', 'Prochaines étapes')}</h3>${steps.map(planRow).join('')}</section>` : ''}
+      <div class="sect-h">${word('Exchanges', 'Échanges')} <span style="font-weight:500">${talks.length}</span></div>
+      ${renderTimelineItems(talks.slice(0, 10), { hideCompany: true })}`;
   }
 
   function renderContactRecord(id) {
@@ -2293,7 +2876,6 @@ function docDisplay(kind, value, options = {}) {
     const head = '<section class="rec-head person">' + identity('contact', c, 'record') + '<div class="rec-main">' +
       '<div class="rec-kicker">' + esc([c.role || 'Contact', co ? co.name : ''].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title u">' + esc(c.name) + '</h2>' +
       '<div class="rec-chips">' + (samples.contacts.has(c.id) ? '<span class="badge example">Example</span>' : '') + crmStagePill(c.stage) + (c.needsAction ? '<span class="bv-pill" style="--pc:' + BV_COLORS.red + '">Needs action</span>' : '') + '</div>' +
-      (Number(c.dealValue) > 0 ? '<div class="rec-hero">' + esc(fmtMoney(c.dealValue)) + '<span>Deal value</span></div>' : '') +
       (ui.editingContact ? '' : '<div class="rec-acts">' + actBtn('data-kaby-call="' + esc(c.id) + '" title="Ask Kaby to call back"', 'phone', 'Call back', true) + actBtn('data-kaby-email="' + esc(c.id) + '" title="Ask Kaby to reply"', 'mail', 'Reply') + actBtn('id="edit-contact-btn"', 'edit', 'Edit') + actBtn('data-delete-contact="' + esc(c.id) + '"', 'x', 'Delete') + '</div>') +
       '</div></section>';
     const details = [
@@ -2301,8 +2883,7 @@ function docDisplay(kind, value, options = {}) {
       c.email ? ['Email', '<a class="bv-link" href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>'] : null,
       c.phone ? ['Phone', '<a class="bv-link" href="tel:' + esc(String(c.phone).replace(/[^+0-9]/g, '')) + '">' + esc(c.phone) + '</a>'] : null,
       c.agent ? ['Assigned agent', esc(c.agent)] : null,
-      c.source ? ['Source', esc(c.source)] : null,
-      acts.length ? ['Last touch', esc(whenOf(acts.reduce((x, y) => (String(y.createdAt || '') > String(x.createdAt || '') ? y : x))))] : null
+      c.source ? ['Source', esc(c.source)] : null
     ].filter(Boolean);
     const info = ui.editingContact ? head + `
       <section class="rec-card"><h3>Edit contact</h3>
@@ -2329,7 +2910,7 @@ function docDisplay(kind, value, options = {}) {
             <button type="submit" class="btn btn-sm btn-primary">Save</button>
           </div>
         </form>
-      </section>` : head + '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + details.map(([k, v]) => '<div class="rec-f"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>';
+      </section>` : head + figures([[word('Estimated value', 'Valeur estimée'), fmtMoney(c.dealValue)], [word('Open deals', 'Affaires ouvertes'), fmtMoney(dealSum(openDealsOf(c.id)))], [word('Last exchange', 'Dernier échange'), lastTalk(c.id) ? esc(sayDay(lastTalk(c.id))) : '—'], stepFigure(nextStep(c.id))]) + ideasBox('contacts', c) + '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + details.map(([k, v]) => '<div class="rec-f"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>';
     return `
       ${info}
       ${relatedDeals('contactId', c.id)}
@@ -2345,19 +2926,6 @@ function docDisplay(kind, value, options = {}) {
     `;
   }
 
-  function renderCompanies() {
-    const q = ui.companySearch.trim().toLowerCase();
-    const industries = ['All', ...Array.from(new Set(db.companies.map((c) => c.industry).filter(Boolean)))];
-    const rows = db.companies.filter((co) => {
-      if (ui.companyFilter !== 'All' && co.industry !== ui.companyFilter) return false;
-      if (q && ![co.name, co.domain, co.industry, co.location].join(' ').toLowerCase().includes(q)) return false;
-      return true;
-    });
-
-    const empty = rows.length ? '' : db.companies.length === 0 ? lempty('building', 'No companies yet', 'Add your first company with the button at the top.') : lempty(q ? 'search' : 'building', q ? 'No company matches' : 'No companies here', q ? '' : 'Change the filter to see the others.');
-    return listPage('companies', rows, industries, empty);
-  }
-
   function renderCompanyRecord(id) {
     const co = companyById(id);
     if (!co) return lempty('building', 'Company not found');
@@ -2365,8 +2933,7 @@ function docDisplay(kind, value, options = {}) {
     const acts = db.activities.filter((a) => a.companyId === co.id);
     const site = co.domain ? (/^https?:\/\//i.test(co.domain) ? co.domain : 'https://' + co.domain) : '';
     const head = '<section class="rec-head person">' + identity('company', co, 'record') + '<div class="rec-main">' +
-      '<div class="rec-kicker">' + esc(['Company', co.industry].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title u">' + esc(co.name) + '</h2>' +
-      (Number(co.arr) > 0 ? '<div class="rec-hero">' + esc(fmtMoney(co.arr)) + '<span>Annual value</span></div>' : '') +
+      '<div class="rec-kicker">' + esc([word('Company', 'Entreprise'), co.industry].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title u">' + esc(co.name) + '</h2>' +
       (ui.editingCompany ? '' : '<div class="rec-acts"><button type="button" class="btn btn-sm btn-primary" id="edit-company-btn">' + ic('edit', 'sm') + ' Edit</button></div>') +
       '</div></section>';
     const details = [
@@ -2389,7 +2956,7 @@ function docDisplay(kind, value, options = {}) {
             <button type="submit" class="btn btn-sm btn-primary">Save</button>
           </div>
         </form>
-      </section>` : head + (details.length ? '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + details.map(([k, v]) => '<div class="rec-f"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>' : '');
+      </section>` : head + figures([[word('Annual value', 'Valeur annuelle'), fmtMoney(co.arr)], [word('Open deals', 'Affaires ouvertes'), fmtMoney(dealSum(openDealsOf(co.id)))], [word('Last exchange', 'Dernier échange'), lastTalk(co.id) ? esc(sayDay(lastTalk(co.id))) : '—'], stepFigure(nextStep(co.id))]) + ideasBox('companies', co) + (details.length ? '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + details.map(([k, v]) => '<div class="rec-f"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>' : '');
 
     const peopleRows = people.length
       ? lgroup(people.map((p) => tapRow(`data-open-contact="${esc(p.id)}"`, {
@@ -2466,12 +3033,9 @@ function docDisplay(kind, value, options = {}) {
     `;
   }
 
-  // The pages that have a search, and what it searches. The field lives in the header; the views keep only their filters.
+  // The pages searched from the header: the base's views of the contacts and the inbox. A list has its own search, above it.
   const SEARCH = {
-    deals: { key:'dealSearch', hint:word('Subject, contact, company','Objet, contact, entreprise') },
     contacts: { key: 'contactSearch', hint: 'Search contacts, companies, email' },
-    companies: { key: 'companySearch', hint: 'Search companies, domain, industry' },
-    activities: { key: 'activitySearch', hint: 'Search calls, emails, numbers, transcripts' },
     inbox: { key: 'inboxSearch', hint: 'Search unhandled calls, texts, emails' }
   };
   const PAGE_TITLE = { deals: 'Deals', dashboard: 'Dashboard', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes', rules: 'Rules' };
@@ -3041,7 +3605,7 @@ function docDisplay(kind, value, options = {}) {
     const title = document.getElementById('page-title');
     const cta = document.getElementById('primary-cta');
     const onRecord = Boolean(ui.recordType);
-    const sk = !onRecord ? SEARCH[ui.page] : null;
+    const listing = isListPage(), sk = !onRecord && !listing ? SEARCH[ui.page] : null;
     const searching = Boolean(sk && ui.searchOpen);
     const level = searching ? 'search' : onRecord ? 'record' : ui.page === 'dashboard' ? 'root' : 'page';
 
@@ -3052,7 +3616,7 @@ function docDisplay(kind, value, options = {}) {
     back.hidden = level === 'root';
     back.dataset.level = level;
     back.setAttribute('aria-label', level === 'search' ? 'Close search' : level === 'record' ? 'Back to the list' : 'Back to the dashboard');
-    title.textContent = onRecord ? (ui.recordType === 'contact' ? 'Contact' : 'Company') : (PAGE_TITLE[ui.page] || 'CRM');
+    title.textContent = onRecord ? ({ contact: 'Contact', company: 'Company', deal: word('Deal', 'Affaire') })[ui.recordType] : (PAGE_TITLE[ui.page] || 'CRM');
 
     if (sk) {
       if (q.dataset.q !== sk.key || q.value !== ui[sk.key]) { q.dataset.q = sk.key; q.value = ui[sk.key]; }
@@ -3060,17 +3624,22 @@ function docDisplay(kind, value, options = {}) {
       q.setAttribute('aria-label', sk.hint);
     }
 
-    const listing = !onRecord && ['contacts','companies','deals'].includes(ui.page) && !(ui.page==='contacts' && ui.contactsView);
     document.getElementById('modes').innerHTML = listing ? listHead(ui.page) : '';
     document.getElementById('page-icon').innerHTML = onRecord ? '' : document.querySelector('.nav-btn.active svg')?.outerHTML || '';
-    if (listing) title.textContent = {contacts:'Contact',companies:'Company',deals:word('Deal','Affaire')}[ui.page];
+    const conds = listing ? listState().flt.filter(f => !isWord(f)).length : 0, fb = document.getElementById('filter-btn');
+    fb.hidden = !listing;
+    fb.classList.toggle('on', conds > 0);
+    fb.querySelector('b').textContent = conds || '';
+    fb.title = word('Filter, sort, group', 'Filtrer, trier, grouper');
+    fb.setAttribute('aria-label', fb.title);
+    if (!listing) document.getElementById('page-count').textContent = '';
     // The one main action of the page
     let action = 'new-contact', label = 'New contact', icon = 'plus';
     if (ui.page === 'companies' && !onRecord) { action = 'new-company'; label = 'New company'; }
     if (ui.page === 'changes') { action = 'refresh-changes'; label = 'Refresh'; icon = 'refresh'; }
     if (ui.page === 'deals') { action = 'new-deal'; label = 'New deal'; }
     if (ui.page === 'activities') { action = 'plan'; label = 'Schedule'; }
-    if (listing) label = word('Add ','Ajouter ') + (FR ? inFrench(title.textContent) : title.textContent);
+    if (listing && action !== 'plan') label = word('Add ', 'Ajouter ') + ({ contacts: word('a contact', 'un contact'), companies: word('a company', 'une entreprise'), deals: word('a deal', 'une affaire') })[ui.page];
     cta.dataset.action = action;
     cta.setAttribute('aria-label', label);
     cta.title = label;
@@ -3089,6 +3658,7 @@ function docDisplay(kind, value, options = {}) {
   }
 
   function renderBody() {
+    const typing = document.activeElement?.id === 'ask' ? document.activeElement.selectionStart : -1; // the search is drawn again too, and keeps the keyboard
     document.getElementById('pager').replaceChildren();
     document.body.classList.toggle('on-rules', ui.page === 'rules' && !ui.recordType);
     renderNotice();
@@ -3103,11 +3673,15 @@ function docDisplay(kind, value, options = {}) {
     if (ui.page === 'dashboard') view.innerHTML = renderDashboard();
     else if (ui.page === 'contacts') view.innerHTML = !ui.recordType && ui.contactsView && bizState.crmLinked && bizObject('contact') ? renderBizView('contact', bvCrmTab(false)) : renderDirectory('contact');
     else if (ui.page === 'companies') view.innerHTML = renderDirectory('company');
-    else if (ui.page === 'deals') view.innerHTML = dealList();
+    else if (ui.page === 'deals') view.innerHTML = renderDirectory('deal');
     else if (ui.page === 'activities') view.innerHTML = renderActivities();
     else if (ui.page === 'inbox') view.innerHTML = renderInbox();
     else if (ui.page === 'changes') view.innerHTML = renderChanges();
     else if (ui.page === 'rules') view.innerHTML = bizState.db === null ? lempty('building', word('Your business base is not ready yet', 'Ta base d’entreprise n’est pas encore prête')) : '<div id="dash-slot" class="dash-slot rules-slot" data-show="rules"></div>';
+    const past = view.querySelector('[data-history]');
+    if (past) void dealHistory(past.dataset.history, past);
+    const ask = typing < 0 ? null : document.getElementById('ask');
+    if (ask) { ask.focus({ preventScroll: true }); ask.setSelectionRange(typing, typing); }
     if (view.querySelector('.doc-split')) {
       const row = Array.from(view.querySelectorAll('.doc-list .lrow')).find(el => el.getAttribute('data-open-' + ui.recordType) === ui.recordId);
       if (row) { row.setAttribute('aria-current', 'true'); row.scrollIntoView({ block: 'nearest' }); }
@@ -3170,6 +3744,7 @@ function docDisplay(kind, value, options = {}) {
   // Move to a page (the sidebar, a tile, the back arrow). A filter is only changed when the caller names one.
   function goPage(page, opts) {
     const o = opts || {};
+    shutPop();
     ui.page = page;
     if (!o.keepRule) ui.ruleOpen = null;
     ui.recordType = null;
@@ -3179,9 +3754,9 @@ function docDisplay(kind, value, options = {}) {
     ui.searchOpen = false;
     const sk = SEARCH[page];
     if (sk) ui[sk.key] = '';
-    if (o.filter != null) {
-      if (page === 'contacts') ui.contactFilter = o.filter;
-      else if (page === 'activities') ui.activityFilter = o.filter;
+    if (TABLES[page]) {
+      if (o.filter != null) showOnly(page, FILTER_OF[o.filter] || []);
+      else showOnly(page, listState(page).flt.filter((f) => !f.typed));
     }
     render();
     const sc = document.getElementById('scroll');
@@ -3190,7 +3765,8 @@ function docDisplay(kind, value, options = {}) {
   }
 
   function openRecord(type, id) {
-    ui.page = type === 'company' ? 'companies' : 'contacts';
+    shutPop();
+    ui.page = { company: 'companies', deal: 'deals' }[type] || 'contacts';
     ui.preview = matchMedia('(min-width: 1120px)').matches && !(type === 'contact' && ui.contactsView);
     ui.recordType = type;
     ui.recordId = id;
@@ -3246,11 +3822,14 @@ function docDisplay(kind, value, options = {}) {
       target.innerHTML = `<b>Probability history</b> ${trend}` + events.map(e => `<p>${new Date(e.at).toLocaleString(LOCALE)} · <span>${esc(e.after.stage)}</span> · ${esc(e.after.odds)}% · ${fmtMoney(e.after.amount)}</p>`).join('') + (hasMore ? '…' : '');
     } catch { target.textContent = 'History unavailable'; }
   }
-  function openWork(plan, id) {
-    const item = id ? (plan ? db.activities : db.deals).find(x => x.id === id) : {
-      contactId:ui.recordType === 'contact' ? ui.recordId : '', companyId:ui.recordType === 'company' ? ui.recordId : ''
+  // `preset`: what a proposal, or the column a card was dropped in, already says
+  function openWork(plan, id, preset) {
+    const from = ui.recordType === 'deal' ? db.deals.find(x => x.id === ui.recordId) : null;
+    const found = id ? (plan ? db.activities : db.deals).find(x => x.id === id) : {
+      contactId:ui.recordType === 'contact' ? ui.recordId : from?.contactId || '', companyId:ui.recordType === 'company' ? ui.recordId : contactById(ui.recordType === 'contact' ? ui.recordId : '')?.companyId || from?.companyId || ''
     };
-    if (!item) return;
+    if (!found) return;
+    const item = { ...found, ...preset };
     const modal = document.getElementById('modal-body');
     const field = (label,html,wide=false) => `<label class="field ${wide ? 'wide' : ''}"><span>${label}</span>${html}</label>`;
     const select = (name,rows) => `<select name="${name}">${rows.map(([key,label]) => `<option value="${esc(key)}" ${key === item[name] ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
@@ -3294,7 +3873,7 @@ function docDisplay(kind, value, options = {}) {
       }
       void saveForm(form,plan ? id ? 'crm:markActivity' : 'crm:addActivity' : 'crm:saveDeal',payload,() => {
         closeModal();
-        if (plan && !ui.recordType) { ui.activityFilter = 'Planned'; ui.activitySearch = ''; ui.activityAgent = 'All'; }
+        if (plan && ui.page === 'activities' && !ui.recordType) showOnly('activities', FILTER_OF.Planned);
         render();
       });
     };
@@ -3368,6 +3947,9 @@ function docDisplay(kind, value, options = {}) {
 
   // Event delegation
   document.addEventListener('click', (e) => {
+    const gesture = e.target.closest('[data-do]');
+    if (gesture) { const [, name, what] = /^(\w+):?([^]*)$/.exec(gesture.dataset.do); DO[name](what, gesture); return; }
+    if (popFor && !e.target.closest('#pop')) shutPop();
     if (e.target.closest('[data-expand-doc]')) {
       const pane = document.querySelector('.doc-pane');
       const view = pane.closest('.content');
@@ -3389,15 +3971,11 @@ function docDisplay(kind, value, options = {}) {
     if (e.target.closest('[data-bv-view],[data-bv-pop],[data-bv-month],[data-bv-add-sort],[data-bv-del-sort],[data-bv-add-cond],[data-bv-del-cond]') && bvClick(e)) return;
     // Buttons that hold an icon are hit through their svg: always ask for the closest element with the id
     const byId = (id) => e.target.closest('#' + id);
-    const control = e.target.closest('[data-mode],[data-fold],[data-sort],[data-step],[data-stage-key],[data-pin-row],[data-group]');
+    const control = e.target.closest('[data-mode],[data-step],[data-pin-row]');
     if (control) {
       const a = control.dataset, state = listState();
       if (a.mode) state.mode = a.mode;
-      if ('fold' in a) state.folded = !state.folded;
-      if ('group' in a) state.grouped = !state.grouped;
       if (a.step) { state.offset += Number(a.step); document.getElementById('scroll').scrollTop = 0; }
-      if (a.sort) { state.reverse = state.sort === +a.sort && !state.reverse; state.sort = +a.sort; state.offset = 0; }
-      if (a.stageKey) setListFilter(a.stageKey);
       if (a.pinRow) {
         if (state.pins.has(a.pinRow)) state.pins.delete(a.pinRow);
         else state.pins.add(a.pinRow);
@@ -3421,8 +3999,8 @@ function docDisplay(kind, value, options = {}) {
       return;
     }
 
-    const dealRow = e.target.closest('[data-deal-row]');
-    if (dealRow) { openWork(false, dealRow.dataset.dealRow); return; }
+    const dealRow = e.target.closest('[data-open-deal]');
+    if (dealRow) { openRecord('deal', dealRow.dataset.openDeal); return; }
     const work = e.target.closest('[data-deal],[data-plan],[data-finish]');
     if (work) {
       const {deal,plan,finish} = work.dataset;
@@ -3517,11 +4095,6 @@ function docDisplay(kind, value, options = {}) {
 
     const ifilter = e.target.closest('[data-ifilter]');
     if (ifilter) { ui.inboxFilter = ifilter.dataset.ifilter; render(); return; }
-
-    const afilter = e.target.closest('[data-afilter]');
-    if (afilter) { ui.activityFilter = afilter.dataset.afilter; render(); return; }
-    const aagent = e.target.closest('[data-aagent]');
-    if (aagent) { ui.activityAgent = aagent.dataset.aagent; render(); return; }
 
     const chfilter = e.target.closest('[data-chfilter]');
     if (chfilter) { ui.changes.filter = chfilter.dataset.chfilter; void loadChanges(false); return; }
@@ -3633,13 +4206,10 @@ function docDisplay(kind, value, options = {}) {
   });
 
   document.addEventListener('input', (e) => {
-    if (e.target.matches('[data-directory-search]')) {
-      const pos = e.target.selectionStart;
-      ui[SEARCH[ui.page].key] = e.target.value;
-      listState().offset = 0;
-      renderBody();
-      const input = document.querySelector('[data-directory-search]');
-      input.focus({preventScroll:true}); input.setSelectionRange(pos,pos);
+    if (e.target.id === 'ask') {
+      saySearch(e.target.value);
+      shutPop();
+      render();
       return;
     }
     if (e.target.id === 'q-input') {
@@ -3649,15 +4219,33 @@ function docDisplay(kind, value, options = {}) {
   });
 
   document.addEventListener('change', (e) => {
-    if (e.target.matches('[data-list-filter]')) { setListFilter(e.target.value); render(); return; }
+    if (e.target.matches('[data-sort-by]')) { if (e.target.value) sortBy(e.target.value); else Object.assign(listState(), { sort: '', dir: 1, offset: 0 }); redraw(); return; }
     if (e.target.matches('[data-limit]')) { listState().limit = +e.target.value; listState().offset = 0; render(); return; }
     bvInput(e);
   });
   // A row that opens something is a div with role=button: Enter and Space open it, as on a button.
   document.addEventListener('keydown', (e) => {
     const t = e.target;
+    if (e.key === 'Escape' && popFor) { shutPop(); return; }
+    if (t && t.id === 'ask' && (e.key === 'Enter' || e.key === 'Escape')) {
+      // Enter keeps what was understood as criteria, Escape forgets the sentence
+      e.preventDefault();
+      const st = listState();
+      if (e.key === 'Escape') saySearch('');
+      else { for (const f of st.flt) if (!isWord(f)) delete f.typed; if (!st.flt.some(isWord)) st.say = ''; }
+      render(); document.getElementById('ask').focus(); return;
+    }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && document.getElementById('ask') && !t.matches('input,textarea,select') && !document.querySelector('.modal-bg.open')) { e.preventDefault(); document.getElementById('ask').focus(); return; }
     if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('tap')) { e.preventDefault(); t.click(); }
   });
+  window.addEventListener('resize', () => { if (popFor) openPop(popFor); });
+
+  // A card of the board carried to another column
+  let lifted = '';
+  document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('[data-drag]'); if (!c) return; lifted = c.dataset.drag; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', lifted); c.classList.add('lifted'); });
+  document.addEventListener('dragend', () => { lifted = ''; document.querySelectorAll('.lifted,.over').forEach((x) => x.classList.remove('lifted', 'over')); });
+  document.addEventListener('dragover', (e) => { const to = lifted && e.target.closest?.('[data-drop]'); document.querySelectorAll('.over').forEach((x) => { if (x !== to) x.classList.remove('over'); }); if (to) { e.preventDefault(); to.classList.add('over'); } });
+  document.addEventListener('drop', (e) => { const to = lifted && e.target.closest?.('[data-drop]'); if (to) { e.preventDefault(); void moveTo(ui.page, lifted, to.dataset.drop); } });
 
   document.addEventListener('submit', (e) => {
     if (e.target.id === 'new-contact-form') {
@@ -3755,6 +4343,7 @@ function docDisplay(kind, value, options = {}) {
   updateSyncBadge();
   render();
   void reload().then((ok) => { if (ok) void triggerAssetsSync({ silent: true }); });
+  void loadKept();
   void loadBusiness();
   void loadKabyChangeCount();
 })();

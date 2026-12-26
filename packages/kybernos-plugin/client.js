@@ -17711,6 +17711,20 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 reply(kbStartChatText(text) !== false, {}, 'unavailable')
                 return
               }
+              if (action === 'crm:prefs') {
+                // what each person arranged in the lists of the CRM (criteria pinned, total, summary): kept in this browser, the frame has no storage of its own
+                if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
+                const key = 'kb-crm-lists'
+                try {
+                  if (payload.save !== undefined) {
+                    const text = JSON.stringify(payload.save)
+                    if (typeof text !== 'string' || text.length > 20000) { reply(false, null, 'too_long'); return }
+                    window.localStorage.setItem(key, text)
+                  }
+                  reply(true, { prefs: JSON.parse(window.localStorage.getItem(key) || 'null') }, null)
+                } catch (e2) { reply(false, null, 'unavailable') }
+                return
+              }
               if (action.indexOf('db:') === 0) {
                 if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
                 const q = (o) => { const u = new URLSearchParams(); for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k] !== '') u.set(k, o[k]); return u.toString() }
