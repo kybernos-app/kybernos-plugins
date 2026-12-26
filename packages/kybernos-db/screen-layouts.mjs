@@ -13,8 +13,8 @@ import { dirname } from 'node:path'
 import { isPlain, sameJson } from './core/index.mjs'
 
 export const LAYOUT_TOOL = 'app_screen_layout'
-export const VIEWS = Object.freeze(['list', 'report', 'dashboard', 'kanban'])
-export const BLOCKS = Object.freeze(['number', 'bars', 'donut', 'list', 'links', 'text'])
+export const VIEWS = Object.freeze(['list', 'report', 'dashboard', 'kanban', 'gallery'])
+export const BLOCKS = Object.freeze(['number', 'bars', 'donut', 'list', 'gallery', 'links', 'text'])
 const OPS = ['=', '!=', 'like', '!like', 'set', '!set', '>', '<']
 const TEXT = (text) => [{ type: 'text', text }]
 const no = (error, message) => ({ ok: false, error, message })

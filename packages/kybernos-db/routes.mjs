@@ -383,13 +383,14 @@ export function mountRightsRoutes (webServer, access) {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights', 'activity', 'knowledge', 'helpdesk'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights', 'activity', 'knowledge', 'helpdesk', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
+  'creative.css': ['creative.css', 'text/css; charset=utf-8'],
   'rights.html': ['rights.html', 'text/html; charset=utf-8'],
   'rights.css': ['rights.css', 'text/css; charset=utf-8'],
 }
 // (a recording is read from this server, then played from memory: `blob:` lets no other address in)
-const SCREEN_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src blob:; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+const SCREEN_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 /** Serves the page of the ALM: a GET with the person's session, shown only in a frame of this same origin. It may read this server and nothing else. */
 export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
   try {

@@ -1,0 +1,793 @@
+{
+  "id": "creative",
+  "version": "1.0.0",
+  "name": {
+    "en": "Creative Studio",
+    "fr": "Creative Studio"
+  },
+  "description": {
+    "en": "Creations of a project (video, image, sound, post), the assets they share, their versions and their campaign.",
+    "fr": "Les créations d’un projet (vidéo, image, son, publication), les assets qu’elles partagent, leurs versions et leur campagne."
+  },
+  "requires": [
+    "core",
+    "projects"
+  ],
+  "objects": [
+    {
+      "key": "campaign",
+      "label": {
+        "en": "Campaigns",
+        "fr": "Campagnes"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "planned",
+              "label": {
+                "en": "Planned",
+                "fr": "Prévue"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "running",
+              "label": {
+                "en": "Running",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Terminée"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "starts_on",
+          "type": "date",
+          "label": {
+            "en": "Starts on",
+            "fr": "Commence le"
+          }
+        },
+        {
+          "key": "ends_on",
+          "type": "date",
+          "label": {
+            "en": "Ends on",
+            "fr": "Finit le"
+          }
+        },
+        {
+          "key": "goal",
+          "type": "longtext",
+          "label": {
+            "en": "Goal",
+            "fr": "Objectif"
+          }
+        }
+      ]
+    },
+    {
+      "key": "creative_asset",
+      "label": {
+        "en": "Assets",
+        "fr": "Assets"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "File",
+            "fr": "Fichier"
+          },
+          "required": true
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "to": "project",
+          "inverse": {
+            "en": "Assets",
+            "fr": "Assets"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {
+            "en": "Kind",
+            "fr": "Genre"
+          },
+          "options": [
+            {
+              "key": "video",
+              "label": {
+                "en": "Video",
+                "fr": "Vidéo"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "image",
+              "label": {
+                "en": "Image",
+                "fr": "Image"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "voice",
+              "label": {
+                "en": "Voice",
+                "fr": "Voix"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "music",
+              "label": {
+                "en": "Music",
+                "fr": "Musique"
+              },
+              "color": "green"
+            },
+            {
+              "key": "sound",
+              "label": {
+                "en": "Sound effect",
+                "fr": "Bruitage"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "rights",
+          "type": "choice",
+          "label": {
+            "en": "Rights",
+            "fr": "Droits"
+          },
+          "options": [
+            {
+              "key": "owned",
+              "label": {
+                "en": "Owned",
+                "fr": "À nous"
+              },
+              "color": "green"
+            },
+            {
+              "key": "licensed",
+              "label": {
+                "en": "Licensed",
+                "fr": "Sous licence"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "to_check",
+              "label": {
+                "en": "To check",
+                "fr": "À vérifier"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "origin",
+          "type": "choice",
+          "label": {
+            "en": "Comes from",
+            "fr": "Provenance"
+          },
+          "options": [
+            {
+              "key": "imported",
+              "label": {
+                "en": "Imported",
+                "fr": "Importé"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "kaby",
+              "label": {
+                "en": "Made by Kaby",
+                "fr": "Fait par Kaby"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "recorded",
+              "label": {
+                "en": "Recorded",
+                "fr": "Enregistré"
+              },
+              "color": "teal"
+            }
+          ]
+        },
+        {
+          "key": "file",
+          "type": "attachment",
+          "label": {
+            "en": "File",
+            "fr": "Fichier"
+          }
+        },
+        {
+          "key": "cover",
+          "type": "attachment",
+          "label": {
+            "en": "Preview",
+            "fr": "Aperçu"
+          }
+        },
+        {
+          "key": "seconds",
+          "type": "number",
+          "label": {
+            "en": "Length (seconds)",
+            "fr": "Durée (secondes)"
+          }
+        },
+        {
+          "key": "prompt",
+          "type": "longtext",
+          "label": {
+            "en": "Request given to Kaby",
+            "fr": "Demande faite à Kaby"
+          }
+        },
+        {
+          "key": "licence",
+          "type": "longtext",
+          "label": {
+            "en": "Licence or permission",
+            "fr": "Licence ou autorisation"
+          }
+        },
+        {
+          "key": "studio_media",
+          "type": "text",
+          "label": {
+            "en": "Media in the video editor",
+            "fr": "Média dans l’éditeur vidéo"
+          }
+        }
+      ]
+    },
+    {
+      "key": "creation",
+      "label": {
+        "en": "Creations",
+        "fr": "Créations"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          },
+          "required": true
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          },
+          "to": "project",
+          "inverse": {
+            "en": "Creations",
+            "fr": "Créations"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {
+            "en": "Kind",
+            "fr": "Genre"
+          },
+          "options": [
+            {
+              "key": "video",
+              "label": {
+                "en": "Video",
+                "fr": "Vidéo"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "image",
+              "label": {
+                "en": "Image",
+                "fr": "Image"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "audio",
+              "label": {
+                "en": "Audio",
+                "fr": "Audio"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "post",
+              "label": {
+                "en": "Post",
+                "fr": "Publication"
+              },
+              "color": "pink"
+            }
+          ]
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "idea",
+              "label": {
+                "en": "Idea",
+                "fr": "Idée"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "in_progress",
+              "label": {
+                "en": "In progress",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "to_approve",
+              "label": {
+                "en": "To approve",
+                "fr": "À approuver"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "changes_requested",
+              "label": {
+                "en": "Changes requested",
+                "fr": "À modifier"
+              },
+              "color": "red"
+            },
+            {
+              "key": "approved",
+              "label": {
+                "en": "Approved",
+                "fr": "Approuvée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "scheduled",
+              "label": {
+                "en": "Scheduled",
+                "fr": "Programmée"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "published",
+              "label": {
+                "en": "Published",
+                "fr": "Publiée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "archived",
+              "label": {
+                "en": "Archived",
+                "fr": "Archivée"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "campaign",
+          "type": "relation",
+          "label": {
+            "en": "Campaign",
+            "fr": "Campagne"
+          },
+          "to": "campaign",
+          "inverse": {
+            "en": "Creations",
+            "fr": "Créations"
+          }
+        },
+        {
+          "key": "due_date",
+          "type": "date",
+          "label": {
+            "en": "Due date",
+            "fr": "Échéance"
+          }
+        },
+        {
+          "key": "cover",
+          "type": "attachment",
+          "label": {
+            "en": "Cover",
+            "fr": "Vignette"
+          }
+        },
+        {
+          "key": "brief",
+          "type": "longtext",
+          "label": {
+            "en": "What it must say",
+            "fr": "Ce qu’elle doit dire"
+          }
+        },
+        {
+          "key": "assets",
+          "type": "relation",
+          "label": {
+            "en": "Assets",
+            "fr": "Assets"
+          },
+          "to": "creative_asset",
+          "many": true,
+          "inverse": {
+            "en": "Creations",
+            "fr": "Créations"
+          }
+        },
+        {
+          "key": "channel",
+          "type": "choice",
+          "label": {
+            "en": "Where it goes",
+            "fr": "Où elle va"
+          },
+          "options": [
+            {
+              "key": "website",
+              "label": {
+                "en": "Website",
+                "fr": "Site"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "instagram",
+              "label": {
+                "en": "Instagram",
+                "fr": "Instagram"
+              },
+              "color": "pink"
+            },
+            {
+              "key": "tiktok",
+              "label": {
+                "en": "TikTok",
+                "fr": "TikTok"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "youtube",
+              "label": {
+                "en": "YouTube",
+                "fr": "YouTube"
+              },
+              "color": "red"
+            },
+            {
+              "key": "shop",
+              "label": {
+                "en": "Shop",
+                "fr": "Boutique"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "print",
+              "label": {
+                "en": "Print",
+                "fr": "Impression"
+              },
+              "color": "blue"
+            }
+          ]
+        },
+        {
+          "key": "text",
+          "type": "longtext",
+          "label": {
+            "en": "Text that goes with it",
+            "fr": "Texte qui l’accompagne"
+          }
+        },
+        {
+          "key": "studio_project",
+          "type": "text",
+          "label": {
+            "en": "Edit in the video editor",
+            "fr": "Montage dans l’éditeur vidéo"
+          }
+        },
+        {
+          "key": "edit",
+          "type": "longtext",
+          "label": {
+            "en": "Settings of the editor",
+            "fr": "Réglages de l’éditeur"
+          }
+        },
+        {
+          "key": "last_edit",
+          "type": "text",
+          "label": {
+            "en": "Editor",
+            "fr": "Éditeur"
+          }
+        }
+      ]
+    },
+    {
+      "key": "creation_export",
+      "label": {
+        "en": "Exports",
+        "fr": "Exports"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "File",
+            "fr": "Fichier"
+          },
+          "required": true
+        },
+        {
+          "key": "creation",
+          "type": "relation",
+          "label": {
+            "en": "Creation",
+            "fr": "Création"
+          },
+          "to": "creation",
+          "inverse": {
+            "en": "Exports",
+            "fr": "Exports"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "final",
+              "label": {
+                "en": "Final",
+                "fr": "Finale"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "version",
+          "type": "number",
+          "label": {
+            "en": "Version",
+            "fr": "Version"
+          }
+        },
+        {
+          "key": "quality",
+          "type": "text",
+          "label": {
+            "en": "Quality",
+            "fr": "Qualité"
+          }
+        },
+        {
+          "key": "file",
+          "type": "attachment",
+          "label": {
+            "en": "File",
+            "fr": "Fichier"
+          }
+        },
+        {
+          "key": "studio_media",
+          "type": "text",
+          "label": {
+            "en": "Media in the video editor",
+            "fr": "Média dans l’éditeur vidéo"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "project",
+      "fields": [
+        {
+          "key": "campaign",
+          "type": "relation",
+          "label": {
+            "en": "Campaign",
+            "fr": "Campagne"
+          },
+          "to": "campaign",
+          "inverse": {
+            "en": "Projects",
+            "fr": "Projets"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Projects",
+            "fr": "Projets"
+          }
+        },
+        {
+          "key": "cover",
+          "type": "attachment",
+          "label": {
+            "en": "Cover",
+            "fr": "Vignette"
+          }
+        },
+        {
+          "key": "brief",
+          "type": "longtext",
+          "label": {
+            "en": "What it is for",
+            "fr": "À quoi il sert"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "campaign",
+      "id": "creative-campaigns",
+      "name": {
+        "en": "All campaigns",
+        "fr": "Toutes les campagnes"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "creation",
+      "id": "creative-creations",
+      "name": {
+        "en": "All creations",
+        "fr": "Toutes les créations"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "creation",
+      "id": "creative-creations-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    },
+    {
+      "object": "creation",
+      "id": "creative-creations-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "due_date"
+    },
+    {
+      "object": "creative_asset",
+      "id": "creative-assets",
+      "name": {
+        "en": "All assets",
+        "fr": "Tous les assets"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "creative_asset",
+      "id": "creative-assets-rights",
+      "name": {
+        "en": "By rights",
+        "fr": "Par droits"
+      },
+      "kind": "board",
+      "by": "rights"
+    },
+    {
+      "object": "creation_export",
+      "id": "creative-exports",
+      "name": {
+        "en": "All exports",
+        "fr": "Tous les exports"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ]
+}

@@ -67,7 +67,7 @@ export function moduleTools (service, ports = {}) {
 
   const turnTool = {
     name: 'module_turn',
-    description: 'Turns a module of the business base on or off. Off puts its tables away (archived: hidden, nothing deleted) and turns off the modules that need it; on brings them back, or adds a shipped module the base does not have yet (alm: versions, test runs and bugs of a project; alm-fixes: fix campaigns and deliveries; knowledge: articles for the team or the customers; helpdesk: tickets, with the calls, e-mails and chats of the customers). The core never turns off. The person approves a card.',
+    description: 'Turns a module of the business base on or off. Off puts its tables away (archived: hidden, nothing deleted) and turns off the modules that need it; on brings them back, or adds a shipped module the base does not have yet (alm: versions, test runs and bugs of a project; alm-fixes: fix campaigns and deliveries; knowledge: articles for the team or the customers; helpdesk: tickets, with the calls, e-mails and chats of the customers; creative: the Creative Studio, with creations, shared assets, exports and campaigns). The core never turns off. The person approves a card.',
     parameters: { type: 'object', additionalProperties: false, properties: { id: { type: 'string', description: 'The module id (module_list).' }, on: { type: 'boolean' } }, required: ['id', 'on'] },
     output: {
       schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },

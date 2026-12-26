@@ -4,12 +4,14 @@ const auV = (f, v, names) => { if (v === null || v === undefined || v === '') re
 const auWho = e => e.sign?.agent?.name || (e.who === 'agent' ? 'Kaby' : e.sign?.person?.name || (e.who === 'person' ? who('person') : 'Kybernos'));
 async function aboutRow() { const id = S.name, d = D(); if (!id || id === '*' || String(id).startsWith('new-')) return; const r = await api('GET', '/journal' + qs({ object: d.key, record: id, limit: 100 })); if (!r.ok) return; const was = JSON.stringify(LOG[id]?.length); LOG[id] = r.entries; if (S.name === id && !typing() && (S.ct === 'audit' || was !== JSON.stringify(r.entries.length))) draw(); }
 const auditHtml = r => { const d = D(), l = LOG[r.name]; if (!l) return `<p class="hint">${T('Reading the journal…')}</p>`; const K = { create: T('Record created'), delete: T('Record deleted'), restore: T('Record restored') };
-  return `<div class="tw"><table class="tb au"><thead><tr><th>${T('When')}</th><th>${T('Who')}</th><th>${T('Field')}</th><th>${T('Before')}</th><th>${T('After')}</th></tr></thead><tbody>${l.map(e => { const t = `<td>${agoL(+new Date(e.at))}</td><td>${h(auWho(e))}</td>`; return K[e.kind] ? `<tr>${t}<td colspan="3">${K[e.kind]}</td></tr>` : e.changes.map(x => { const f = vf(d).find(y => y.k === x.field); return `<tr>${t}<td>${h(f?.l || x.field)}</td>${e.aged || x.secret ? `<td colspan="2"><i>${T('Not shown')}</i></td>` : `<td class="bf">${h(auV(f, x.from, e.names)) || `<i>${T('Empty')}</i>`}</td><td>${h(auV(f, x.to, e.names)) || `<i>${T('Empty')}</i>`}</td>`}</tr>`; }).join(''); }).join('')}</tbody></table></div>`; };
+  return `<div class="tw"><table class="tb au"><thead><tr><th>${T('When')}</th><th>${T('Who')}</th><th>${T('Field')}</th><th>${T('Before')}</th><th>${T('After')}</th></tr></thead><tbody>${l.map(e => { const t = `<td>${agoL(+new Date(e.at))}</td><td>${h(auWho(e))}</td>`; return K[e.kind] ? `<tr>${t}<td colspan="3">${K[e.kind]}</td></tr>` : e.changes.filter(x => !LAY[d.key]?.mute?.includes(x.field)).map(x => { const f = [...vf(d), ...d.kept].find(y => y.k === x.field); return `<tr>${t}<td>${h(f?.l || x.field)}</td>${e.aged || x.secret ? `<td colspan="2"><i>${T('Not shown')}</i></td>` : `<td class="bf">${h(auV(f, x.from, e.names)) || `<i>${T('Empty')}</i>`}</td><td>${h(auV(f, x.to, e.names)) || `<i>${T('Empty')}</i>`}</td>`}</tr>`; }).join(''); }).join('')}</tbody></table></div>`; };
 A.ct = t => { S.ct = t; draw(); if (t === 'audit') aboutRow(); };
 
 /* ---------- boards: the home page and the Dashboard view share the same blocks ---------- */
 const BOARDS = {}; let BE = null;
 const BT = { number: [T('Number'), 'hash', 1], bars: [T('Bar chart'), 'chart-bar', 2], donut: [T('Status ring'), 'chart-pie', 2], list: [T('List'), 'list', 2], links: [T('Shortcuts'), 'layout-grid', 4], text: [T('Free text'), 'type', 4] };
+/* the blocks a file of its own draws: (block, its records, its title, its place) */
+const BLOCK_BODY = {};
 const bkey = () => S.page === 'home' ? 'home' : D().key;
 const apDts = () => APPS[S.app].side.filter(e => DT[e.to] && !e.off);
 /* how many records are in a status: the first of `st` that the table has */
@@ -36,6 +38,7 @@ function bBlock(b, i) {
   else if (b.t === 'bars') { const f = fld(d, b.by), l = f ? count(d, rs, f) : [], mx = Math.max(1, ...l.map(x => x[1])); c = `<section class="card"><h3>${t}</h3>${l.slice(0, 12).map(([k, n]) => `<button class="br" data-a="${act(k)}" title="${h(k)}: ${n}"><span>${h(k)}</span><i><b style="width:${n / mx * 100}%"></b></i><em>${n}</em></button>`).join('') || `<p class="no">${T('No data')}</p>`}</section>`; }
   else if (b.t === 'donut') c = `<section class="card"><h3>${t}</h3>${ring(d, rs, act)}</section>`;
   else if (b.t === 'list') c = `<section class="card"><h3>${t}<button class="lk" data-a="bopen:${i}">${rs.length} ${T('in total')}</button></h3>${[...rs].sort((x, y) => y._m - x._m).slice(0, b.n || 5).map(r => `<button class="tl" data-a="openRec:${h(b.dt)}/${h(r.name)}"><span>${h(r[d.title])}</span>${d.status ? badge(d, r[d.status]) : `<small>${h(idOf(d, r))}</small>`}</button>`).join('') || `<p class="no">${T('No data')}</p>`}</section>`;
+  else if (BLOCK_BODY[b.t]) c = BLOCK_BODY[b.t](b, rs, t, i);
   else if (b.t === 'links') c = `<div><h3>${t}</h3><div class="sc">${apDts().filter(e => !b.to?.length || b.to.includes(e.to)).map(e => `<button data-a="nav:${h(e.to)}">${ic(e.i)}<span>${h(e.l)}</span><em>${DT[e.to].rows.length}</em></button>`).join('')}</div></div>`;
   else c = `<section class="tx">${t ? `<h3>${t}</h3>` : ''}<p>${h(b.text)}</p></section>`;
   return `<div class="bk w${b.w || BT[b.t][2]}" data-bk="${i}"${BR ? ' draggable="true"' : ''}>${c}</div>`;

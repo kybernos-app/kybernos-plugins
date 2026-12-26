@@ -337,6 +337,9 @@ export function editorHandler (host, jobs) {
           if (scope !== host.scope()) mediaFail('workspace_changed')
           return sendJson(res, 200, { ok: true, info })
         }
+        case 'attach':
+          fields(body, ['action', 'from', 'mediaId'])
+          return sendJson(res, 200, { ok: true, ...host.shareMedia(id, scope, body.from, body.mediaId) })
         case 'start': {
           fields(body, ['action', 'base', 'start', 'end', 'height'])
           const { base, start, end, height } = body

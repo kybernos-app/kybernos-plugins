@@ -60,7 +60,7 @@ A.close = () => $('#dlg').close();
 /* ---------- navigation ---------- */
 const go = (o, force) => {
   if (S.dirty && !force) { A._go = o; return dlg(T('Unsaved changes'), `<p>${T('This record has changes that are not saved.')}</p>`, `<button class="bt soft" data-a="discard">${T('Discard')}</button><button class="bt dark" data-a="saveGo">${T('Save')}</button>`, 'sm'); }
-  remember(); const { full, keep: kp, ...q } = o, was = S.dt, same = S.page === 'doc' && q.dt === S.dt && (!S.name || S.peek), pk = same && !!q.name && !full, open = S.peek && S.name;
+  remember(); const { full, keep: kp, ...q } = o, was = S.dt, same = S.page === 'doc' && q.dt === S.dt && (!S.name || S.peek), pk = same && !!q.name && !full && !LAY[DT[q.dt].key]?.page, open = S.peek && S.name;
   if (!(same && (pk || kp))) { Object.assign(S, { group: '', pg: 0, q: '', find: false, liked: false }); S.sel = new Set(); }
   Object.assign(S, { name: null, page: 'doc', draft: null, dirty: false, peek: pk }, q);
     if (S.page === 'doc') { const vs = viewsOf(D()); if (o.view && !vs.includes(o.view)) o.view = S.view = vs[0]; if (!o.view && !(same && (pk || kp)) && (!S.name || S.dt !== was)) S.view = D().dview; }
@@ -131,7 +131,9 @@ document.addEventListener('pointerdown', e => {
 
 /* ---------- list header + filter row ---------- */
 const VIEWS = { list: [T('List View'), 'list'], report: [T('Report View'), 'table'], dashboard: [T('Dashboard View'), 'layout-dashboard'], kanban: [T('Kanban View'), 'square-kanban'] };
-const viewsOf = d => Object.keys(VIEWS).filter(k => (d.plain ? k === 'list' : !d.off.includes(k)) && (k === 'kanban' ? vf(d).some(f => f.t === 'Select' && !f.calc) : k === 'dashboard' ? vf(d).some(f => ['Select', 'Link'].includes(f.t)) : true));
+/* what one app adds to these screens (creative.js): a view of a list, by name, and what stands at the top of a record of a table */
+const MORE_VIEWS = {}, KEEP = [];
+const viewsOf = d => Object.keys(VIEWS).filter(k => (d.plain ? k === 'list' : !d.off.includes(k)) && (MORE_VIEWS[k] ? MORE_VIEWS[k].fits(d) : k === 'kanban' ? vf(d).some(f => f.t === 'Select' && !f.calc) : k === 'dashboard' ? vf(d).some(f => ['Select', 'Link'].includes(f.t)) : true));
 const grpF = d => S.view === 'report' ? S.group : S.view === 'kanban' ? (S.kan[S.dt] || (fld(d, d.status)?.calc ? '' : d.status) || vf(d).find(f => f.t === 'Select' && !f.calc)?.n) : d.grp;
 const burger = `<button class="ib burger" data-a="menu" aria-label="${T('Menu')}">${ic('menu')}</button>`;
 function listHead() {
@@ -250,6 +252,8 @@ document.addEventListener('dragover', e => { const z = e.target.closest?.('[data
 document.addEventListener('drop', e => { const z = e.target.closest?.('[data-drop]'); if (!z) return; e.preventDefault(); const [n, v] = z.dataset.drop.split('|'), r = D().rows.find(r => r.name === e.dataTransfer.getData('text/plain')); if (r && r[n] !== v) { const u = snap(); r[n] = v; r._m = Date.now(); draw(); toast(`${nameOfRow(D(), r)}: ${v}`, u); } else draw(); });
 
 /* ---------- form ---------- */
+/* the status of an open record is changed where it is read, unless it is worked out from other tables */
+A.sts = v => { const d = D(), r = live(); if (S.draft[d.status] === v) return; if (S.dirty || !r) { S.draft[d.status] = v; S.dirty = true; return draw(); } const u = snap(); r[d.status] = v; r._m = Date.now(); r._mby = who('person'); S.draft = structuredClone(r); draw(); toast(`${nameOfRow(d, r)}: ${v}`, u); };
 const conns = dn => Object.values(DT).flatMap(d => vf(d).filter(f => ['Link', 'Links'].includes(f.t) && f.o === dn).map(f => [d.name, f.n])).filter((c, i, a) => a.findIndex(x => x[0] === c[0]) === i);
 const linked = (c, n) => DT[c[0]].rows.filter(r => [].concat(r[c[1]] || []).includes(n)).length;
 function field(d, f, r) {
@@ -268,13 +272,13 @@ function field(d, f, r) {
 }
 const x = (i, c, l, v = '') => `<button data-x="${c}" data-v="${v}" title="${l}" aria-label="${l}">${ic(i)}</button>`;
 function formBody() {
-  const d = D(), r = S.draft, nw = r.name === '*', st = d.status && r[d.status], cs = nw ? [] : conns(S.dt), i = rows().findIndex(q => q.name === r.name);
+  const d = D(), r = S.draft, nw = r.name === '*', st = d.status && r[d.status], cs = nw || LAY[d.key]?.alone ? [] : conns(S.dt), i = rows().findIndex(q => q.name === r.name);
   const secs = []; let s = { cols: [[]] }; secs.push(s); d.fields.forEach(f => { if (f.t === 'Section') secs.push(s = { l: f.l, n: f.n, fold: f.fold, cols: [[]] }); else if (f.t === 'Column') s.cols.push([]); else if (!f.hid) s.cols.at(-1).push(f); });
-  const act = d.act && !nw ? (st === d.act.to ? d.act.back : d.act.l) : '';
-  const head = `<header class="hd fm">${S.peek ? '' : burger}<h1>${S.peek ? `<span>${nw ? T('New') + ' ' + h(S.dt) : h(r[d.title])}</span>` : `<button data-a="nav:${h(S.dt)}">${h(S.dt)}</button><i>/</i><span>${nw ? T('New') + ' ' + h(S.dt) : h(r[d.title])}</span>`}</h1><span id="hst">${S.dirty ? `<span class="bd orange">${T('Not Saved')}</span>` : stBtn(d, r)}</span><span class="sp"></span>${act ? `<button class="bt soft hm" data-a="act">${act}</button>` : ''}${cs.length && !S.peek ? `<button class="bt soft hm" data-a="create" aria-haspopup="menu"><span>${T('Create')}</span>${ic('chevrons-up-down', 14)}</button>` : ''}${nw ? '' : `<button class="ib soft hm" data-a="step:-1" aria-label="${T('Previous')}"${i <= 0 ? ' disabled' : ''}>${ic('chevron-left')}</button><button class="ib soft hm" data-a="step:1" aria-label="${T('Next')}"${i < 0 || i >= rows().length - 1 ? ' disabled' : ''}>${ic('chevron-right')}</button><button class="ib soft" data-a="moreF" aria-label="${T('More')}" aria-haspopup="menu">${ic('ellipsis')}</button>`}${S.peek ? `<button class="ib soft hm" data-a="full" aria-label="${T('Full page')}" title="${T('Full page')}">${ic('maximize-2')}</button>` : `<button class="ib soft hm" data-a="beside" aria-label="${T('Open beside the list')}" title="${T('Open beside the list')}">${ic('panel-right')}</button>`}<button class="bt dark" data-a="save">${T('Save')}</button>${S.peek ? `<button class="ib" data-a="shut" aria-label="${T('Close')}" title="${T('Close')}">${ic('x')}</button>` : ''}</header>`;
+  const act = d.act && !nw && (!LAY[d.key]?.only || [d.act.from, d.act.to].includes(st)) ? (st === d.act.to ? d.act.back : d.act.l) : '';
+  const head = `<header class="hd fm">${S.peek ? '' : burger}<h1>${S.peek ? `<span>${nw ? T('New') + ' ' + h(S.dt) : h(r[d.title])}</span>` : `<button data-a="nav:${h(S.dt)}">${h(S.dt)}</button><i>/</i><span>${nw ? T('New') + ' ' + h(S.dt) : h(r[d.title])}</span>`}</h1><span id="hst">${S.dirty ? `<span class="bd orange">${T('Not Saved')}</span>` : stBtn(d, r)}</span><span class="sp"></span>${act ? `<button class="bt soft hm" data-a="act">${act}</button>` : ''}${cs.length && !S.peek ? `<button class="bt soft hm" data-a="create" aria-haspopup="menu"><span>${T('Create')}</span>${ic('chevrons-up-down', 14)}</button>` : ''}${nw ? '' : `<button class="ib soft hm" data-a="step:-1" aria-label="${T('Previous')}"${i <= 0 ? ' disabled' : ''}>${ic('chevron-left')}</button><button class="ib soft hm" data-a="step:1" aria-label="${T('Next')}"${i < 0 || i >= rows().length - 1 ? ' disabled' : ''}>${ic('chevron-right')}</button><button class="ib soft" data-a="moreF" aria-label="${T('More')}" aria-haspopup="menu">${ic('ellipsis')}</button>`}${S.peek ? `<button class="ib soft hm" data-a="full" aria-label="${T('Full page')}" title="${T('Full page')}">${ic('maximize-2')}</button>` : LAY[d.key]?.page ? '' : `<button class="ib soft hm" data-a="beside" aria-label="${T('Open beside the list')}" title="${T('Open beside the list')}">${ic('panel-right')}</button>`}<button class="bt dark" data-a="save">${T('Save')}</button>${S.peek ? `<button class="ib" data-a="shut" aria-label="${T('Close')}" title="${T('Close')}">${ic('x')}</button>` : ''}</header>`;
   const sec = (s, k) => { if (!s.cols.flat().length) return ''; const key = S.dt + s.n, op = s.fold ? (S.open[key] ?? (s.fold === 2 || (nw && s.n !== 'sec-more'))) : true; return `<section class="fs">${s.l ? (s.fold ? `<button class="sh" data-a="fold:${h(key)}|${s.fold}" aria-expanded="${op}">${h(s.l)}${ic(op ? 'chevron-down' : 'chevron-right')}</button>` : `<h3>${h(s.l)}</h3>`) : ''}${op ? `<div class="fc c${s.cols.length}">${s.cols.map(c => `<div>${c.map(f => field(d, f, r)).join('')}</div>`).join('')}</div>` : ''}</section>`; };
   const own = nw ? null : PARTS.page[d.key]?.(d, r); if (own?.body) return head + own.bar + own.body;
-  return `${head}${own?.bar || ''}<div class="fw"><div class="fb">${PARTS.top[d.key]?.(d, r) || ''}${cs.length && !PARTS.below[d.key] ? `<section class="fs"><h3>${T('Activity')}</h3><div class="cn">${cs.map(c => { const n = linked(c, r.name); return `<div><button class="lk" data-a="conn:${h(c[0])}|${c[1]}">${h(DT[c[0]].plural)}${n ? `<b>${n}</b>` : ''}</button><button class="ib soft" data-a="cnew:${h(c[0])}|${c[1]}" aria-label="${T('New')} ${h(c[0])}">${ic('plus')}</button></div>`; }).join('')}</div></section>` : ''}${secs.map((s, k) => sec(s, k) + (k || nw ? '' : PARTS.below[d.key]?.(d, r) || '')).join('')}
+  return `${head}${own?.bar || ''}<div class="fw"><div class="fb">${nw ? '' : PARTS.top[d.key]?.(d, r) || ''}${cs.length && !PARTS.below[d.key] ? `<section class="fs"><h3>${T('Activity')}</h3><div class="cn">${cs.map(c => { const n = linked(c, r.name); return `<div><button class="lk" data-a="conn:${h(c[0])}|${c[1]}">${h(DT[c[0]].plural)}${n ? `<b>${n}</b>` : ''}</button><button class="ib soft" data-a="cnew:${h(c[0])}|${c[1]}" aria-label="${T('New')} ${h(c[0])}">${ic('plus')}</button></div>`; }).join('')}</div></section>` : ''}${secs.map((s, k) => sec(s, k) + (k || nw ? '' : PARTS.below[d.key]?.(d, r) || '')).join('')}
   ${nw ? '' : `<section class="cs"><div class="tabs" role="tablist"><button role="tab" aria-selected="${S.ct !== 'audit'}" data-a="ct:com">${T('Comments')}${ofRow(r.name).length ? ` <small>${ofRow(r.name).length}</small>` : ''}</button><button role="tab" aria-selected="${S.ct === 'audit'}" data-a="ct:audit">${T('Audit Trail')}${LOG[r.name] ? ` <small>${LOG[r.name].length}</small>` : ''}</button></div>${S.ct === 'audit' ? auditHtml(r) : `<div class="cw"><span class="av">${ic('message-circle', 14)}</span><input class="in" id="com" data-k="com" placeholder="${T('Type a comment')}" aria-label="${T('Type a comment')}"></div><ul>${ofRow(r.name).flatMap(c => c.msgs.map(m => [c, m])).reverse().map(([c, m]) => `<li><span class="av">${m.by === 'Kaby' ? ic('kaby-comment', 14) : ic('user', 14)}</span><div><b>${h(m.by)}</b> <small>${agoL(m.at)}</small><p>${h(m.text)}</p></div></li>`).join('')}</ul>`}</section>`}</div>
   ${nw ? '' : `<aside><div class="st0"><div><b>${h(r[d.title])}</b><small>${h(idOf(d, r) || S.dt)}</small></div><button class="ib" data-a="rename" aria-label="${T('Rename')}">${ic('square-pen')}</button><button class="ib" data-a="print" aria-label="${T('Print')}">${ic('printer')}</button><button class="ib hb${r._like ? ' on' : ''}" data-a="likeF" aria-label="${T('Pin')}" title="${T('Pin')}">${ic('pin')}</button></div><div class="sm"><p>${T('Last Edited By')} ${h(r._mby || '')}</p><small>${agoL(r._m)}</small><p>${T('Created By')} ${h(r._by)}</p><small>${agoL(r._c)}</small></div></aside>`}</div>`;
 }
@@ -324,14 +328,16 @@ A.docs = () => { const d = D(); if (!d) return; dlg(h(S.dt) + ' ' + T('Documenta
 
 
 /* ---------- home, all apps ---------- */
+const viewBody = () => (MORE_VIEWS[S.view]?.body || { list: listBody, report: reportBody, dashboard: dashBody, kanban: kanBody }[S.view])();
 const homeBody = () => `<header class="hd">${burger}<h1 class="w"><i class="hi">${ic(APPS[S.app].icon, 19)}</i><span>${h(S.app)}</span></h1><span class="sp"></span></header><div class="ho">${boardHtml()}</div>`;
 
 /* ---------- draw + events ---------- */
 function draw() {
   const f = document.activeElement, k = f?.dataset?.k, p = k && f.selectionStart, m = $('#main'), t = m.scrollTop, lt = $('.lw')?.scrollTop || 0; drawSide(); sync(); remember(); const pt = $('.pk')?.scrollTop || 0;
   if (S.peek && S.name && S.name !== '*' && !S.dirty) { const r = live(); if (r) S.draft = structuredClone(r); else { S.name = null; S.peek = false; } }
-  const list = () => listHead() + `<div id="body" class="v-${S.view}">${{ list: listBody, report: reportBody, dashboard: dashBody, kanban: kanBody }[S.view]()}</div>`;
-  m.innerHTML = S.page === 'home' ? homeBody() : S.name && !S.peek ? formBody() : list() + (S.name ? `<section class="pk" aria-label="${h(S.dt)}">${formBody()}</section>` : '');
+  const list = () => listHead() + `<div id="body" class="v-${S.view}">${viewBody()}</div>`;
+  const page = S.page === 'home' ? homeBody() : S.name && !S.peek ? formBody() : list() + (S.name ? `<section class="pk" aria-label="${h(S.dt)}">${formBody()}</section>` : '');
+  if (!KEEP.some(f => f(m, page))) m.innerHTML = page;
   if ($('.pk')) { $('.pk').scrollTop = pt; $$('.lr,article').forEach(x => x.dataset.a === `openRec:${S.dt}/${S.name}` && x.classList.add('cur')); }
   if (BR) { const c = bCtx(); if (BR.c !== c) { BR.t = ''; BR.c = c; } drawBr();  }
   PARTS.after.forEach(fn => fn());
@@ -364,7 +370,7 @@ document.addEventListener('input', e => { const t = e.target, q = t.dataset;
   else if (q.e && q.link) { const d = DT[q.link], v = t.value.trim(), x = d.rows.find(r => norm(r[d.title]) === norm(v)); S.draft[q.e] = x ? x.name : ''; if (v && !x) linkText[q.e] = v; else delete linkText[q.e]; t.closest('.bad')?.classList.remove('bad'); mark(); linkPop(t); }
   else if (q.e && t.type !== 'checkbox') { S.draft[q.e] = t.type === 'number' ? (t.value === '' ? '' : +t.value) : t.value; t.closest('.bad')?.classList.remove('bad'); mark(); }
   else if (q.es) { E[q.es].l = t.value; $('#ep') && (() => { const v = E[q.es]; let s = null; $('#ep').innerHTML = E.map(e => { if (!e.sub) s = e; return e.off || (e.sub && s?.off) ? '' : `<div class="${e.sub ? 'sub' : ''}">${h(e.l)}</div>`; }).join(''); })(); } });
-const bodyOnly = () => { $('#body').innerHTML = { list: listBody, report: reportBody, dashboard: dashBody, kanban: kanBody }[S.view](); };
+const bodyOnly = () => { $('#body').innerHTML = viewBody(); };
 document.addEventListener('change', e => { const t = e.target, q = t.dataset;
   if (q.io) { I.recs[q.io].on = t.checked; return impCount(); }
   if (q.ir) { if (t.tagName === 'SELECT' || t.type === 'checkbox') { const k = q.ir.indexOf('.'); I.recs[+q.ir.slice(0, k)].r[q.ir.slice(k + 1)] = t.type === 'checkbox' ? t.checked : t.value; } return drawImp(); }

@@ -252,6 +252,7 @@ test('a ticket opens on its chat, asked of the host once and only then; an inter
   const show = () => p.run('PARTS.page.support_ticket(D(), S.draft)')
   assert.deepEqual([...show().bar.matchAll(/data-a="tktab:(\w+)"/g)].map((m) => m[1]), ['chat', 'journal', 'talks', 'record'])
   assert.doesNotMatch(p.run('formBody()'), /chat_session|Kaby chat/)
+  assert.equal(p.run("rowOf(D(), S.name).chat_session = 'ses-1'; [...vf(D()), ...D().kept].some(f => f.n === 'chat_session') || 'chat_session' in copyOf(D(), rowOf(D(), S.name))"), false, 'the page never holds the chat of a ticket: a copy of the ticket would take it along')
   p.run("A.tktab('chat')"); assert.match(show().body, /Opening the chat/)
   await p.run('new Promise(r => queueMicrotask(() => queueMicrotask(r)))'); await new Promise((r) => setTimeout(r, 5))
   assert.deepEqual(JSON.parse(p.run('JSON.stringify(sent)')), [{ db: 'x', id: ticket, op: 'open', lang: 'en' }])

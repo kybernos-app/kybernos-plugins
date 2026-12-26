@@ -46,7 +46,7 @@
 .sv7 input[type=range],.sv7 progress{accent-color:var(--s-accent)}.sv7 .v-scrub{appearance:none;display:block;margin:0;width:100%;cursor:pointer;height:10px;background:linear-gradient(to right,var(--s-accent) var(--at),color-mix(in srgb,var(--s-text) 32%,transparent) var(--at)) center/100% 2px no-repeat}
 .sv7 .v-scrub::-webkit-slider-thumb{appearance:none;width:10px;height:10px;border:2px solid var(--s-accent);background:var(--s-bg);border-radius:50%}
 .sv7 .v-divider{height:7px;flex:none;cursor:row-resize;touch-action:none;display:grid;place-items:center;background:var(--s-stage)}.sv7 .v-divider:before{content:'';width:26px;height:2px;background:var(--s-dim);opacity:.5}
-.sv7 .v-sequence{flex:0 0 auto;min-height:min(230px,48%);padding:0 16px 12px;overflow:hidden;background:var(--s-panel)}
+.sv7 .v-sequence{flex:0 0 auto;min-height:min(230px,48%);padding:0 16px 12px;overflow:hidden;background:var(--s-panel);isolation:isolate}
 .sv7 .v-tools{min-height:60px}.sv7 .v-tools .v-button[title]{font-weight:550}.sv7 .v-tools .v-button:nth-child(3),.sv7 .v-tools .v-button:nth-child(5){margin-left:7px}
 .sv7 .v-transport{justify-content:center;gap:7px}.sv7 .v-transport button{width:37px;height:37px;padding:0;border-radius:50%;border:1px solid var(--s-line)}
 .sv7 .v-transport .v-play,.sv7 .v-transport .v-play:hover:not(:disabled){background:var(--s-text);color:var(--s-panel);width:43px;height:43px;border:none;margin:0 4px;fill:currentColor}
@@ -78,3 +78,5 @@
 }
 @container (max-width:380px){.sv7 .v-tools .v-row:first-child button:nth-child(n+5),.sv7 .v-mobiletools svg{display:none}.sv7 .v-head .prime{padding-inline:8px}.sv7 .v-head button{padding-inline:5px}.sv7 .v-status{gap:3px}.sv7 .v-transport button:not(.v-play){width:23px}.sv7 .v-status .v-row button{padding-inline:4px}}
 @media (max-height:560px){.sv7.v-expanded .v-head,.sv7.v-expanded .v-mobiletools{display:none}.sv7.v-expanded .v-viewer{padding-block:3px}.sv7.v-expanded .v-top{top:4px}.sv7.v-expanded .v-sequence{min-height:130px}}
+.kbst[data-kb=studio-embedded]>.v-editor{height:100%;border-radius:0}
+.sv7 .v-head.v-embedded{grid-template-columns:minmax(0,1fr) auto}.sv7 .v-embedded strong.v-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

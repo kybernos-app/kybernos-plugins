@@ -266,6 +266,13 @@ export function createStudioHost ({ home = dshHome(), scopeOf = activeScope, now
     return context.library.open(context.project, itemId)
   }
 
+  /** Bring a media of another project of the same workspace into this one. */
+  function shareMedia (projectId, expectedScope, fromId, itemId) {
+    const to = mediaContext(projectId, expectedScope)
+    const from = mediaContext(fromId, expectedScope)
+    return to.library.share(from.project, itemId, to.project)
+  }
+
   function reserveMediaUpload (projectId, expectedScope, declaredSize) {
     const context = mediaContext(projectId, expectedScope)
     if (pendingTemps.size >= MAX_INFLIGHT_UPLOADS) fail('too_many_uploads')
@@ -310,6 +317,6 @@ export function createStudioHost ({ home = dshHome(), scopeOf = activeScope, now
   return {
     list, scope, create, rename, close,
     editor, edit,
-    listMedia, openMedia, reserveMediaUpload, commitMediaUpload, discardMediaUpload
+    listMedia, openMedia, shareMedia, reserveMediaUpload, commitMediaUpload, discardMediaUpload
   }
 }

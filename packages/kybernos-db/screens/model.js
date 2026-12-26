@@ -34,7 +34,8 @@ const LAY = {
   case_proposal: { en: 'Case Proposal', fr: 'Proposition de cas', icon: 'message-square-plus', main: [['title', 'case'], ['status', 'kind']], secs: [['Proposal', 1, [['proposed'], ['rationale']]], ['Notes', 0, [['notes']]]], cols: ['status', 'kind', 'case'], std: ['title', 'status'], done: ['approved', 'rejected', 'integrated'] },
   handoff: { en: 'Handoff', fr: 'Relais', icon: 'arrow-right-left', main: [['title'], ['status', 'date']], secs: [['Work', 1, [['done', 'remaining'], ['next', 'constraints']]], ['Evidence', 0, [['evidence']]]], cols: ['status', 'date'], std: ['title', 'status'], done: ['done'] },
   knowledge_article: { en: 'Article', fr: 'Article', icon: 'book-open', main: [['title', 'topic'], ['status', 'audience']], secs: [['', 1, [['body']]]], cols: ['topic', 'status', 'audience'], std: ['title', 'topic', 'status'], done: ['published'], by: 'topic' },
-  support_ticket: { en: 'Ticket', fr: 'Ticket', icon: 'inbox', ref: 'number', hide: ['chat_session'], main: [['title', 'contact', 'request_type'], ['status', 'priority', 'acting']], secs: [['Resolution', 0, [['resolution']]]], cols: ['status', 'priority', 'acting', 'contact'], std: ['title', 'status', 'acting'], done: ['solved', 'closed'], by: 'request_type' },
+  /* `never`: a field only the host writes. The page does not hold it, so a copy of a ticket never takes its chat along */
+  support_ticket: { en: 'Ticket', fr: 'Ticket', icon: 'inbox', ref: 'number', never: ['chat_session'], main: [['title', 'contact', 'request_type'], ['status', 'priority', 'acting']], secs: [['Resolution', 0, [['resolution']]]], cols: ['status', 'priority', 'acting', 'contact'], std: ['title', 'status', 'acting'], done: ['solved', 'closed'], by: 'request_type' },
   /* the same tables as the CRM's, the way the HelpDesk calls them and lays them out: `<app>:<table>` */
   'helpdesk:activity': { en: 'Interaction', fr: 'Interaction', plural: ['Interactions', 'Interactions'], icon: 'message-circle', status: 'type', plain: 1, main: [['contact', 'agent_name'], ['outcome', 'ticket']], secs: [['Details', 0, [['title', 'type', 'subject', 'summary'], ['day', 'direction', 'duration', 'body']]]], cols: ['type', 'outcome', 'ticket', 'contact'], std: [], sort: 'happened_at' },
   'helpdesk:contact': { noband: 1, en: 'Customer', fr: 'Client', plural: ['Customers', 'Clients'], icon: 'user', main: [['name_', 'company'], ['email', 'phone', 'city']], secs: [], cols: ['company', 'email', 'phone', 'city'], std: ['name_', 'email', 'phone'] },
@@ -61,7 +62,7 @@ function fieldOf(f) {
 }
 /* one table as the screens want it; what the layout does not name goes in « More », so no field is ever out of reach */
 function tableOf(o) {
-  const L = LAY[APP.id + ':' + o.key] || LAY[o.key] || {}, name = kt(L.fr, L.en) || o.label, only = APP.only?.[o.key], all = o.fields.filter(f => !L.hide?.includes(f.key)).map(f => fieldOf(f.key === only?.[0] ? { ...f, options: f.options.filter(x => only[1].includes(x.key)) } : f)), get = n => all.find(f => f.n === n), title = o.title === 'name' ? 'name_' : o.title;
+  const L = LAY[APP.id + ':' + o.key] || LAY[o.key] || {}, name = kt(L.fr, L.en) || o.label, only = APP.only?.[o.key], kept = f => L.hide?.includes(f.key), all = o.fields.filter(f => !kept(f) && !L.never?.includes(f.key)).map(f => fieldOf(f.key === only?.[0] ? { ...f, options: f.options.filter(x => only[1].includes(x.key)) } : f)), get = n => all.find(f => f.n === n), title = o.title === 'name' ? 'name_' : o.title;
   (CALC[o.key] || []).forEach(([n, en, fr, t]) => { const f = { n: '%' + n, k: '', l: kt(fr, en), t, ro: true, calc: true, o: '' }; if (n === 'verdict') { f.o = VERDICT.map(v => kt(v[2], v[1])); f.keys = Object.fromEntries(VERDICT.map(v => [kt(v[2], v[1]), v[0]])); f.hues = Object.fromEntries(VERDICT.map(v => [kt(v[2], v[1]), hue(v[3])])); } all.push(f); });
   const used = new Set(), out = [], put = cols => cols.forEach((c, i) => { if (i) out.push({ t: 'Column', n: 'col' + out.length }); c.forEach(n => { const f = get(n); if (f && !used.has(n)) { used.add(n); out.push(f); } }); });
   if (L.main) { put(L.main); L.secs.forEach(([en, open, cols]) => { if (!cols.flat().some(n => get(n) && !used.has(n))) return; out.push({ t: 'Section', l: T(en), fold: open ? 2 : 1, n: 'sec-' + en }); put(cols); }); }
@@ -70,7 +71,7 @@ function tableOf(o) {
   const status = L.status && get(L.status) ? L.status : get('status')?.t === 'Select' ? 'status' : all.find(f => f.t === 'Select')?.n || '', sf = status && get(status);
   const cols = (L.cols || [status, ...all.filter(f => f.n !== title && f.n !== status && !['Text', 'Links', 'Files'].includes(f.t)).slice(0, 3).map(f => f.n)]).filter(n => n && get(n));
   all.forEach(f => { f.list = f.n === title || cols.includes(f.n); f.std = (L.std || [title, status]).includes(f.n); });
-  const lab = k => sf?.o.find(l => sf.keys[l] === k), d = { key: o.key, name, plural: L.plural ? kt(L.plural[1], L.plural[0]) : o.label, icon: L.icon || 'table-2', title, colors: sf?.hues || {}, status, fields: out, rows: [], cols, dcols: cols, dview: 'list', grp: get(L.grp) ? L.grp : '', off: [], flt: [], by: get(L.by) ? L.by : '', ref: get(L.ref || 'ref') ? L.ref || 'ref' : '', plain: !!L.plain, noband: !!L.noband, sort0: get(L.sort) ? L.sort : 'creation' };
+  const lab = k => sf?.o.find(l => sf.keys[l] === k), d = { key: o.key, name, plural: L.plural ? kt(L.plural[1], L.plural[0]) : o.label, icon: L.icon || 'table-2', title, colors: sf?.hues || {}, status, fields: out, kept: o.fields.filter(kept).map(fieldOf), rows: [], cols, dcols: cols, dview: L.view || 'list', grp: get(L.grp) ? L.grp : '', off: [], flt: [], by: get(L.by) ? L.by : '', ref: get(L.ref || 'ref') ? L.ref || 'ref' : '', plain: !!L.plain, noband: !!L.noband, sort0: get(L.sort) ? L.sort : 'creation' };
   d.due = get('due_date') ? 'due_date' : '';
   d.done = L.done ? L.done.map(lab).filter(Boolean) : Object.keys(d.colors).filter(k => d.colors[k] === 'green');
   if (L.act && lab(L.act[0]) && lab(L.act[1])) d.act = { from: lab(L.act[0]), to: lab(L.act[1]), l: kt(L.act[3], L.act[2]), back: kt(L.act[5], L.act[4]) };
@@ -87,6 +88,9 @@ const SCREEN_APPS = {
   /* `only`: the rows of a shared table this app is about. The CRM's timeline also holds tasks, notes and SMS; here an interaction is a call, an e-mail or a chat */
   helpdesk: { name: 'HelpDesk', icon: 'headset', color: '#d9480f', side: [['support_ticket'], ['activity'], ['contact']], tables: [], only: { activity: ['type', ['call', 'email', 'chat']] },
     home: () => { const k = 'support_ticket', a = BYKEY.activity, o = a && fld(a, 'outcome'), back = o?.o.find(l => o.keys[l] === 'call_back'); return [stdNum(k, ['new'], kt('Nouveaux tickets', 'New Tickets')), stdNum(k, ['to_approve'], kt('À valider', 'To Approve')), back && { t: 'number', dt: a.name, l: kt('À rappeler', 'To Call Back'), f: [['outcome', '=', back]] }, BYKEY[k] && { t: 'list', dt: BYKEY[k].name, l: kt('Tickets modifiés récemment', 'Recently Updated Tickets'), f: [], w: 4, n: 8 }]; } },
+  creative: { name: 'Creative Studio', icon: 'clapperboard', color: '#c2255c', tables: ['product'],
+    side: [['project'], ['creation'], ['creative_asset'], ['creation_export'], ['campaign'], ['Reports', 'Rapports', 'notepad-text', [['creation', 'status', 'Creations by Status', 'Créations par état'], ['creation', 'project', 'Creations by Project', 'Créations par projet'], ['creative_asset', 'rights', 'Assets by Rights', 'Assets par droits']]]],
+    home: () => { const pics = k => BYKEY[k] && { t: 'gallery', dt: BYKEY[k].name, l: BYKEY[k].plural, f: [], n: 4 }; return [stdNum('creation', ['to_approve'], kt('À approuver', 'To approve')), stdNum('creation', ['changes_requested'], kt('À modifier', 'Changes requested')), stdNum('creation', ['in_progress'], kt('En cours', 'In progress')), stdNum('creative_asset', ['to_check'], kt('Droits à vérifier', 'Rights to check')), pics('project'), pics('creation')].filter(Boolean); } },
 };
 const APP = (id => ({ id, ...SCREEN_APPS[id] }))(Object.hasOwn(SCREEN_APPS, QS.get('app') || '') ? QS.get('app') : 'alm');
 const appTables = () => new Set([...APP.side.flatMap(x => x.length === 1 ? [x[0]] : x[3].map(k => Array.isArray(k) ? k[0] : k)), ...APP.tables]);
@@ -99,16 +103,18 @@ function sideOf() {
 }
 
 /* ---------- reading ---------- */
+/* what a record holds in the base: the fields it shows, and the ones only an editor writes (LAY.hide) */
+const held = d => [...vf(d).filter(f => !f.calc), ...d.kept];
 const toRow = (d, r) => {
   const o = { name: r.id, _c: +new Date(r.created.at), _m: +new Date(r.modified.at), _by: who(r.created.by), _mby: who(r.modified.by), _like: PINS.has(r.id) ? 1 : 0 };
-  vf(d).forEach(f => { if (!f.calc) o[f.n] = inOf(f, r.values[f.k]); }); return o;
+  held(d).forEach(f => { o[f.n] = inOf(f, r.values[f.k]); }); return o;
 };
 const who = b => b === 'person' ? kt('toi', 'You') : b === 'agent' || b === 'kaby' ? 'Kaby' : String(b || '').startsWith('member:') ? kt('un membre', 'a member') : 'Kybernos';
 const inOf = (f, v) => f.keys ? (Array.isArray(v) ? v.map(k => f.o.find(l => f.keys[l] === k)).filter(Boolean) : f.o.find(l => f.keys[l] === v) || (f.t === 'Multi' ? [] : '')) : v ?? (['Links', 'Files', 'Multi'].includes(f.t) ? [] : f.t === 'Check' ? false : '');
 const outOf = (f, v) => f.keys ? (Array.isArray(v) ? v.map(l => f.keys[l]) : f.keys[v] ?? null) : Array.isArray(v) || typeof v === 'boolean' ? v : v === '' || v === undefined ? null : v;
 const PINS = new Set(), SNAP = new Map(), IDS = new Map(), GONE = new Set();
 let FP = '', SEQ = 0, LOST = false;
-const copyOf = (d, r) => Object.fromEntries(vf(d).filter(f => !f.calc).map(f => [f.n, Array.isArray(r[f.n]) ? [...r[f.n]] : r[f.n]]));
+const copyOf = (d, r) => Object.fromEntries(held(d).map(f => [f.n, Array.isArray(r[f.n]) ? [...r[f.n]] : r[f.n]]));
 async function loadTable(d) {
   const r = await api('GET', '/records' + qs({ object: d.key })); if (!r.ok) return r;
   const only = APP.only?.[d.key]; d.rows = r.records.filter(x => !only || only[1].includes(x.values[only[0]])).map(x => toRow(d, x)); [...SNAP.keys()].forEach(k => { if (SNAP.get(k).d === d) SNAP.delete(k); }); d.rows.forEach(x => SNAP.set(x.name, { d, v: copyOf(d, x) })); return r;
@@ -138,12 +144,12 @@ function sync() {
       hit = true; SNAP.set(r.name, { d, v: now }); const back = GONE.delete(r.name);
       if (back) return queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'restore', id: real(r.name) }); if (!x.ok) await refused(d, x); });
       return queue(async () => {
-        const values = {}; vf(d).forEach(f => { if (!f.calc && !f.secret) { const v = outOf(f, real(now[f.n])); if (v !== null && !(Array.isArray(v) && !v.length)) values[f.k] = v; } });
+        const values = {}; held(d).forEach(f => { if (!f.secret) { const v = outOf(f, real(now[f.n])); if (v !== null && !(Array.isArray(v) && !v.length)) values[f.k] = v; } });
         const x = await api('POST', '/write', { db: DB, object: d.key, op: 'create', values }); if (!x.ok) return refused(d, x);
         renamed(d, r.name, x.record.id); filled(d, x.record); draw();
       });
     }
-    const ch = vf(d).filter(f => !f.calc && !f.secret && !same(now[f.n], s.v[f.n])); if (!ch.length) return;
+    const ch = held(d).filter(f => !f.secret && !same(now[f.n], s.v[f.n])); if (!ch.length) return;
     hit = true; s.v = now; const values = Object.fromEntries(ch.map(f => [f.k, f])), id = r.name;
     queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'update', id: real(id), values: Object.fromEntries(Object.entries(values).map(([k, f]) => [k, outOf(f, real(now[f.n]))])) }); if (!x.ok) await refused(d, x); });
   }));
