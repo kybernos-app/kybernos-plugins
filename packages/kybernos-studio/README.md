@@ -49,7 +49,7 @@ A portable **Studio 0.3 JSON** project file can be exported and imported, up to 
 
 ## The editor inside another app
 
-`window.__KB_STUDIO__` (version 1) lets a page of the same origin show this editor and use this store: `projects`, `create`, `items`, `state`, `send`, `attach` (a media of another project of the workspace, one file on disk for both), `url`, `download`, `message` and `mount(element, { id, scope, embed })`. `ui/embed.js` lists what `embed` answers. Creative Studio in `kybernos-db` uses it; the page keeps its own title, assets, comments and Kaby, so the embedded editor leaves these out.
+`window.__KB_STUDIO__` (version 1) lets a page of the same origin show this editor and use this store: `projects`, `create`, `items`, `state`, `job` (the last render of a project), `send`, `attach` (a media of another project of the workspace, one file on disk for both), `url`, `download`, `message` and `mount(element, { id, scope, embed })`. `ui/embed.js` lists what `embed` answers. Creative Studio in `kybernos-db` uses it; the page keeps its own title, assets, comments and Kaby, so the embedded editor leaves these out, and it follows a render itself: the render goes on when the editor is closed.
 
 ## Integration boundary
 

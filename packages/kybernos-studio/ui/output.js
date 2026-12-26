@@ -30,7 +30,7 @@ function Output ({ id, scope, snapshot, clip, total, close, onError, embed }) {
     op.current = controller
     try {
       const result = await editorCall(id, scope, payload, controller.signal)
-      if (embed && payload.action === 'start') followRender(id, scope, result.job.jobId, job => embed.onRender({ ...job, height: payload.height }))
+      if (embed && payload.action === 'start') embed.onRender({ ...result.job, height: payload.height })
       if (!controller.signal.aborted) setJob(result.job)
     } catch (e) { if (!controller.signal.aborted) onError(e.message) } finally {
       if (!controller.signal.aborted) { setRetry(n => n + 1); setWaiting(false) }

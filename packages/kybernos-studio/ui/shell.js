@@ -350,6 +350,7 @@ window.__ModuleLoader__.load({
           projects: () => request(null),
           create: (scope, title, requestId) => request({ action: 'create', title, fps: { num: 30, den: 1 }, requestId }, undefined, scope),
           state: (id, scope) => editorCall(id, scope),
+          job: async (id, scope) => (await editorCall(id, scope, { action: 'status' })).job,
           items: async (id, scope) => (await mediaRequest(id, scope)).items,
           send: async (id, scope, file) => (await mediaRequest(id, scope, undefined, file)).item,
           attach: async (id, scope, from, mediaId) => (await editorCall(id, scope, { action: 'attach', from, mediaId })).item,

@@ -31,6 +31,28 @@ const inEditor = k => ['video', 'image', 'voice', 'music', 'sound'].includes(k);
 const GESTURE = { 'clip.place': ['Clip ajouté', 'Clip added'], 'clip.move': ['Clip déplacé', 'Clip moved'], 'clip.trim': ['Clip raccourci ou rallongé', 'Clip trimmed'], 'clip.split': ['Clip scindé', 'Clip split'], 'clip.lift': ['Clip retiré', 'Clip removed'], 'clip.swap': ['Plans échangés', 'Shots swapped'], 'clip.gain': ['Volume changé', 'Volume changed'], 'clip.fade': ['Fondu changé', 'Fade changed'], 'track.gain': ['Volume d’une piste changé', 'Track volume changed'], 'track.mute': ['Piste coupée ou remise', 'Track muted or heard'], 'track.lock': ['Piste verrouillée ou libérée', 'Track locked or unlocked'], 'project.meta': ['Couleur, sous-titres ou notes changés', 'Look, captions or notes changed'] };
 const gesture = done => done === 'undo' ? vdt('Annulation', 'Undo') : done === 'redo' ? vdt('Rétablissement', 'Redo') : vdt(...GESTURE[done.find(c => c.type === 'clip.place')?.type || done.at(-1)?.type] || ['Montage modifié', 'Edit changed']);
 
+/* ---------- a render goes on in Kybernos when this page is left: the creation keeps a note of it until the version is in its exports ---------- */
+const renderOf = r => { try { return JSON.parse(r.edit).render || null; } catch { return null; } };
+const FOLLOWED = new Set();
+async function follow(id) {
+  const n = renderOf(nowOf(id) || {}); if (!n || FOLLOWED.has(n.job) || !homeFor(n.project)) return; FOLLOWED.add(n.job);
+  const still = () => renderOf(nowOf(id) || {})?.job === n.job, run = async () => {
+    let job = null;
+    for (let miss = 0; still() && !job;) {
+      try { const x = await studio().job(n.project, HOUSE.scope); if (x.jobId !== n.job || x.state !== 'running') job = x; miss = 0; } catch { if (++miss > 5) return FOLLOWED.delete(n.job); }
+      if (!job) await new Promise(ok => setTimeout(ok, 1000));
+    }
+    if (!still()) return;
+    if (job.jobId === n.job && job.state === 'ready') {
+      try { const res = await fetch(studio().download(n.project, HOUSE.scope, n.job)); if (!res.ok) throw Error('export_not_found'); await keepExport(id, await res.blob(), 'mp4', { quality: n.height + 'p', big: inBigStore(id) }); } catch (e) { toast(vdt('Version non gardée : ', 'Version not kept: ') + said(e)); }
+    } else if (job.state !== 'cancelled') toast(vdt('La vidéo n’a pas pu être fabriquée : ', 'The video could not be made: ') + nowOf(id)[BYKEY.creation.title]);
+    if (still()) { const r = nowOf(id); r.edit = ''; if (S.draft && real(S.name) === real(id)) S.draft.edit = ''; sync(); }
+  };
+  /* one window at a time: the next one finds the note gone */
+  navigator.locks ? navigator.locks.request('kb-render-' + n.job, run) : run();
+}
+PARTS.after.push(() => { if (HOUSE && studio()?.job) BYKEY.creation?.rows.forEach(r => r.edit && renderOf(r) && follow(r.name)); });
+
 /* ---------- the block in the record ---------- */
 EDITORS.video = (r0, el, me) => {
   const id = r0.name, tell = t => { el.innerHTML = `<p class="hint">${h(t)}</p>`; }; let open = null, scope, gone = false, project, held = new Set();
@@ -63,9 +85,7 @@ EDITORS.video = (r0, el, me) => {
       const other = (r.assets || []).filter(n => !used.includes(n) && !held.has(mediaIdOf(rowOf(BYKEY.creative_asset, n) || {})));
       touch(id, { assets: [...used, ...other], last_edit: gesture(done) });
     },
-    async onRender(job) {
-      try { const res = await fetch(s.download(project, scope, job.jobId)); if (!res.ok) throw Error('export_not_found'); await keepExport(id, await res.blob(), 'mp4', { quality: job.height + 'p', big: inBigStore(id) }); } catch (e) { toast(vdt('Version non gardée : ', 'Version not kept: ') + said(e)); }
-    },
+    onRender(job) { touch(id, { edit: JSON.stringify({ render: { job: job.jobId, project, height: job.height } }) }); follow(id); },
   } });
   (async () => {
     tell(vdt('Ouverture du montage…', 'Opening the edit…'));
