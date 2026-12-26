@@ -3,10 +3,16 @@
 Use Node 22.13+ with built-in SQLite (24+ for the server). In the plugins checkout:
 
 ```sh
-node scripts/run-all-tests.mjs                 # full gate
+node scripts/run-all-tests.mjs --dev --list   # preview; not a verdict
+node scripts/run-all-tests.mjs --dev          # committed merge candidate, after merging dev
+node scripts/run-all-tests.mjs --shared       # one full run for a combined batch
 node scripts/run-all-tests.mjs --only test-local-capacity --jobs 1
 node scripts/local-capacity.mjs status         # slots=0 means waiting
 ```
+
+Use exact tests or `--only` while editing. `--dev` compares HEAD with local dev (including both sides of renames), runs repository tests plus whole affected components and transitive literal consumers. Shared paths, sensitive changes, empty diffs and components without tests fall back to full. A dirty tree, stale base or changed candidate is not a verdict. Only fast-forward the tested commit. Both gate modes bypass the checkout cache.
+
+Static analysis cannot infer computed imports, message routes or implicit data contracts. When those cross components or scope is unclear, choose `--shared`. For parallel changes one lead combines reviewed commits in a dedicated integration worktree, merges dev there and runs `--shared` once instead of asking every agent for a full run. Share the log and exact SHA. Overlapping full requests in that checkout can join after queue admission if HEAD and Node match; no reuse across worktrees, red, flaky, cached or earlier runs. Do not edit dependencies or change test environments during a batch. A new request after completion runs again. Promotion always runs a fresh full gate on the clone.
 
 In the server checkout, use the absolute path to the plugins launcher (example for sibling checkouts; keep the same absolute path in worktrees):
 

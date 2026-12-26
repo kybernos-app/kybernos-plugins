@@ -702,14 +702,40 @@ body { font-size: 15px; overflow: hidden; }
   .rec-grid, .rec-form { grid-template-columns: 1fr; }
   .bv-map.real { height: 62vh; }
 }
-.rec-head.person { grid-template-columns: 72px 1fr; }
-.rec-ava { width: 72px; height: 72px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 24px; font-weight: 650; }
-.rec-ava.co { border-radius: 16px; }
+.rec-head.person { grid-template-columns: auto minmax(0,1fr); gap: 12px; }
+.doc-id { display: inline-flex; position: relative; flex: none; font-weight: 650; --tint: var(--accent-soft); --tink: var(--ink); }
+.doc-id > :first-child { margin-right: 0 !important; }
+.doc-id[data-doc="Company"] { --tint: var(--surface-2); }
+.doc-id[data-doc="Company"] > span { box-shadow: inset 0 0 0 1px var(--border); }
+.doc-id[data-size="record"] > span { font-size: 17px !important; }
+.doc-link { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; vertical-align: middle; text-align: left; }
+.doc-link .u { overflow: hidden; text-overflow: ellipsis; }
+.doc-list .chips { flex-wrap: wrap; overflow: visible; }
+.doc-list .chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; transition: none; }
+.doc-list .lrow:hover, .doc-list .lrow[aria-current] { background: var(--surface-hover); }
+.doc-list .ls { display: flex; align-items: center; gap: 8px; }
+.doc-list .ls > span { overflow: hidden; text-overflow: ellipsis; }
+.doc-list .ls > .doc-link { flex: 0 1 auto; }
+.doc-list .lr { gap: 4px; }
+.doc-list .lt, .doc-list .ls { white-space: normal; overflow-wrap: anywhere; flex-wrap: wrap; }
 .rec-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .rec-form .inline-edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
-@media (max-width: 640px) {
-  .rec-head.person { grid-template-columns: 56px 1fr; }
-  .rec-ava { width: 56px; height: 56px; font-size: 19px; }
+.rec-kicker, .rec-hero, .rec-f dd { overflow-wrap: anywhere; }
+.doc-pane { min-width: 0; }
+.doc-tools { display: flex; justify-content: end; gap: 8px; margin-bottom: 12px; }
+@media (min-width: 1120px) {
+  .doc-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(410px,46%); gap: 22px; }
+  .doc-split > * { min-width: 0; max-height: calc(100dvh - 120px); overflow: auto; }
+  .doc-pane { border-left: 1px solid var(--border); padding-left: 20px; }
+  .doc-pane .rec-grid, .doc-pane .rec-form { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 1119px) { .doc-split > .doc-list { display: none; } }
+@media (max-width: 540px) {
+  .doc-list .lrow { gap: 8px; padding: 10px; flex-wrap: wrap; }
+  .doc-list .lb { flex: 1 1 110px; }
+  .doc-list .lr { margin-left: auto; }
+  .doc-id[data-size="list"][data-doc="Contact"] > :first-child { width: 36px !important; height: 36px !important; }
+  .rec-head.person { gap: 10px; }
 }
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 16px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 13px; color: var(--ink-2); }
 .notice > span { flex: 1 1 260px; }
@@ -719,6 +745,31 @@ body { font-size: 15px; overflow: hidden; }
 .btn-danger { background: #c2362b; border-color: #c2362b; color: #fff; }
 .confirm-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
 .lretry { display: flex; justify-content: center; }
+.forecast, .deal-board, .work-fields { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.forecast { margin-bottom:18px; }
+.forecast b { display:block; font-size:clamp(18px,2vw,26px); }
+.deal-board { grid-template-columns:repeat(5,minmax(0,1fr)); margin-bottom:20px; }
+.deal-lane, .forecast > div { background:var(--surface-2); padding:12px; border-radius:12px; min-width:0; overflow-wrap:anywhere; }
+.deal-lane { border-top:3px solid var(--lane); }
+.deal-lane > strong { display:flex; justify-content:space-between; gap:6px; }
+.deal-card { display:grid; gap:6px; width:100%; text-align:left; background:var(--surface); border:1px solid var(--border); padding:12px; border-radius:9px; margin-top:10px; }
+.deal-card:hover { border-color:var(--accent); }
+.deal-card small, .deal-lane > small, .forecast span, .work-muted { color:var(--ink-2); font-size:12px; }
+.deal-card .pc { display:inline-block; width:55%; height:5px; background:var(--border); border-radius:6px; margin-right:6px; vertical-align:middle; }
+.deal-card .pc i { display:block; background:var(--lane,var(--accent)); height:100%; border-radius:inherit; }
+.work-fields { margin-top:14px; }
+.work-fields .field { min-width:0; font-size:12px; margin:0; }
+.work-fields .wide { grid-column:1/-1; }
+.work-fields :is(input,textarea,select) { width:100%; min-width:0; }
+.work-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:flex-end; }
+.work-log:empty { display:none; }
+.work-log { --ink3:var(--ink-3); --red:var(--warn); --green:var(--ok); font-size:12px; }
+.work-log p { border-top:1px solid var(--border); padding:8px 0; margin:0; }
+.plan-row { display:grid; gap:8px; overflow-wrap:anywhere; padding:12px 0; border-bottom:1px solid var(--border); }
+.plan-row .work-actions { justify-content:flex-start; }
+.plan-row .late { color:var(--warn); font-weight:600; }
+@media(max-width:1170px) { .deal-board { grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); } }
+@media(max-width:480px) { .work-fields { grid-template-columns:1fr; } .forecast { gap:6px; } .forecast > div { padding:9px; } }
 </style>
 </head>
 <body>
@@ -775,6 +826,9 @@ body { font-size: 15px; overflow: hidden; }
       <button type="button" class="nav-btn" data-page="companies">
         <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-building"/></svg><span>Companies</span></span>
       </button>
+      <button type="button" class="nav-btn" data-page="deals">
+        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg><span>Deals</span></span>
+      </button>
       <button type="button" class="nav-btn" data-page="activities">
         <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg><span>Activities</span></span>
         <span class="nav-badge live" id="activities-badge" style="display:none">0</span>
@@ -823,6 +877,14 @@ body { font-size: 15px; overflow: hidden; }
 
   // French: the page is written in English; what it draws is put in French as it is drawn, text by text, never inside what the person or Kaby wrote (class « u »).
   const FR_WORDS = {
+    'Deals':'Affaires', 'New deal':'Nouvelle affaire', 'Edit deal':'Modifier l’affaire', 'Won':'Gagnée', 'Lost':'Perdue',
+    'Weighted forecast':'Prévision pondérée', 'Probability (%)':'Probabilité (%)', 'Amount (€)':'Montant (€)', 'Deal title':'Objet',
+    'Contact estimates (not included)':'Estimations des contacts (hors prévision)', 'Probability history':'Historique des probabilités',
+    'History unavailable':'Historique indisponible', 'Schedule':'Planifier', 'Due':'Échéance', 'Overdue':'En retard', 'Planned':'À faire',
+    'Call':'Appel', 'Task':'Tâche', 'Complete':'Terminer', 'Reopen':'Rouvrir', 'Reschedule':'Replanifier', 'Meeting':'Rendez-vous', 'Follow-up':'Relance',
+    'Activity type':'Type d’activité', 'No automatic calls or messages.':'Aucun appel ni message automatique.', 'Description':'Description',
+    'Open deals only, weighted by probability.':'Affaires ouvertes uniquement, pondérées par probabilité.', 'No deals yet.':'Aucune affaire pour le moment.',
+    'Deal updated elsewhere. Refresh before editing.':'Affaire modifiée ailleurs. Actualisez avant de la modifier.',
     'Dashboard': 'Tableau de bord', 'Contacts': 'Contacts', 'Companies': 'Entreprises', 'Activities': 'Activités', 'Inbox': 'À traiter', 'Changes': 'Modifications', 'Contact': 'Contact', 'Company': 'Entreprise', 'Kaby activity': 'Activité de Kaby',
     'Back': 'Retour', 'Search': 'Rechercher', 'Close': 'Fermer', 'Close search': 'Fermer la recherche', 'Back to the list': 'Retour à la liste', 'Back to the dashboard': 'Retour au tableau de bord', 'Main navigation': 'Navigation',
     'Search contacts, companies, email': 'Rechercher un contact, une entreprise, un e-mail', 'Search companies, domain, industry': 'Rechercher une entreprise, un site, un secteur', 'Search calls, emails, numbers, transcripts': 'Rechercher un appel, un e-mail, un numéro', 'Search unhandled calls, texts, emails': 'Rechercher dans ce qui reste à traiter',
@@ -885,7 +947,7 @@ body { font-size: 15px; overflow: hidden; }
   }
 
   // The records come from Kybernos, asked when the page opens: nothing is invented and nothing is kept in the browser.
-  let db = { contacts: [], companies: [], activities: [] };
+  let db = { deals: [], contacts: [], companies: [], activities: [] };
   let loaded = false;      // the first answer is in
   let loadError = '';
   let held = null;         // why nothing can be written now: 'base_archived', 'base_off', 'base_unreadable' or null
@@ -893,7 +955,9 @@ body { font-size: 15px; overflow: hidden; }
   const isList = (d) => Boolean(d && Array.isArray(d.contacts) && Array.isArray(d.companies) && Array.isArray(d.activities));
   function takeData(d) {
     if (!isList(d)) return false;
-    db = { contacts: d.contacts, companies: d.companies, activities: d.activities };
+    portraits = new Map();
+    delete bvTitles.contact;
+    db = { deals: Array.isArray(d.deals) ? d.deals : [], contacts: d.contacts, companies: d.companies, activities: d.activities };
     if (d.samples && typeof d.samples === 'object') samples = { contacts: new Set(d.samples.contacts || []), companies: new Set(d.samples.companies || []), activities: new Set(d.samples.activities || []) };
     if (d.held !== undefined) held = d.held || null;
     loaded = true; loadError = '';
@@ -908,7 +972,7 @@ body { font-size: 15px; overflow: hidden; }
 
   window.addEventListener('message', (ev) => {
     const msg = ev.data;
-    if (!msg || typeof msg !== 'object' || msg.type !== 'kb-crm-res') return;
+    if (ev.source !== window.parent || !msg || typeof msg !== 'object' || msg.type !== 'kb-crm-res') return;
     const entry = pendingReqs.get(msg.reqId);
     if (!entry) return;
     pendingReqs.delete(msg.reqId);
@@ -1008,7 +1072,7 @@ body { font-size: 15px; overflow: hidden; }
     } catch (e) {
       const code = String(e && e.message || '');
       if (SAVE_ERRORS[code]) held = code;
-      showToast(SAVE_ERRORS[code] || 'Not saved. Try again in a moment.');
+      showToast(code === 'changed_since' ? 'Deal updated elsewhere. Refresh before editing.' : SAVE_ERRORS[code] || 'Not saved. Try again in a moment.');
       return false;
     }
   }
@@ -1144,7 +1208,7 @@ body { font-size: 15px; overflow: hidden; }
   function changedFieldsOf(e) {
     if (!e.before || !e.after) return [];
     return Object.keys(Object.assign({}, e.before, e.after))
-      .filter((k) => JSON.stringify(e.before[k]) !== JSON.stringify(e.after[k]))
+      .filter((k) => k !== 'revision' && JSON.stringify(e.before[k]) !== JSON.stringify(e.after[k]))
       .slice(0, 6);
   }
 
@@ -1156,7 +1220,9 @@ body { font-size: 15px; overflow: hidden; }
     const authorCls = e.author === 'kaby' ? 'qualified' : e.author === 'sync' ? 'live-src' : 'dir-out';
     const busy = ui.changes.busyId !== '';
     const target = undone ? e.undoneBy : e.id;
-    const open = !isSync && (e.kind === 'contact' ? contactById(e.entityId) : e.kind === 'company' && companyById(e.entityId))
+    const open = e.kind === 'deal' && db.deals.some(d => d.id === e.entityId)
+      ? `<button type="button" class="btn btn-sm" data-deal="${esc(e.entityId)}">Open record</button>`
+      : !isSync && (e.kind === 'contact' ? contactById(e.entityId) : e.kind === 'company' && companyById(e.entityId))
       ? `<button type="button" class="btn btn-sm" data-open-${e.kind}="${esc(e.entityId)}">Open record</button>` : '';
     return `
       <div class="tl-item ${undone ? 'is-undone' : ''}">
@@ -1485,13 +1551,13 @@ body { font-size: 15px; overflow: hidden; }
     if (ui.dashTab === 'kaby' && kabyDashOk !== false) return dashTabsHtml() + '<div id="dash-slot" class="dash-slot" data-kb="crm-dash-slot"></div>';
     const unread = db.activities.filter((a) => a.unhandled);
     const needsActionCount = db.contacts.filter((c) => c.needsAction).length;
-    const openDeals = db.contacts.filter((c) => c.stage !== 'Customer');
-    const openPipeline = openDeals.reduce((s, c) => s + Number(c.dealValue || 0), 0);
-    const customers = db.contacts.filter((c) => c.stage === 'Customer');
-    const wonValue = customers.reduce((s, c) => s + Number(c.dealValue || 0), 0);
-    const stageTotals = STAGES.map((st) => {
-      const list = db.contacts.filter((c) => c.stage === st);
-      return { stage: st, amount: list.reduce((s, c) => s + Number(c.dealValue || 0), 0), count: list.length };
+    const openDeals = db.deals.filter(isOpenDeal);
+    const openPipeline = dealSum(openDeals);
+    const customers = db.contacts.filter(c => c.stage === 'Customer');
+    const wonValue = dealSum(db.deals.filter(d => d.stage === 'Won'));
+    const stageTotals = dealStages.slice(0,3).map(stage => {
+      const list = openDeals.filter(d => d.stage === stage);
+      return { stage, amount: dealSum(list), count: list.length };
     });
 
     // What waits for the person, with the gesture one tap away: the newest unhandled call, text or email.
@@ -1507,7 +1573,7 @@ body { font-size: 15px; overflow: hidden; }
       }) + '</div>';
     }
 
-    const hero = `<button type="button" class="tile hero ${first ? 'slim' : ''}" data-go="contacts" data-filter="All" aria-label="${esc('Open pipeline: ' + fmtMoney(openPipeline) + ', ' + openDeals.length + ' open deals')}" title="Contacts">
+    const hero = `<button type="button" class="tile hero ${first ? 'slim' : ''}" data-go="deals" aria-label="${esc('Open pipeline: ' + fmtMoney(openPipeline) + ', ' + openDeals.length + ' open deals')}" title="Deals">
       <span class="hcol"><span class="hl">Open pipeline</span><span class="hn">${fmtMoney(openPipeline)}</span><span class="hs">${openDeals.length} open ${openDeals.length === 1 ? 'deal' : 'deals'} · ${fmtMoney(wonValue)} won</span></span>
       ${stageSvg(stageTotals)}
     </button>`;
@@ -1535,7 +1601,7 @@ body { font-size: 15px; overflow: hidden; }
 
   // The charts of the former dashboard, kept for wide screens only (a phone has the tiles).
   function renderDashboardDetails(stageTotals) {
-    const openDeals = db.contacts.filter((c) => c.stage !== 'Customer');
+    const openDeals = db.deals.filter(isOpenDeal);
     const timedActs = db.activities.filter((a) => typeof a.responseMinutes === 'number' && Number.isFinite(a.responseMinutes));
     const avgResponse = timedActs.length
       ? Math.round(timedActs.reduce((s, a) => s + a.responseMinutes, 0) / timedActs.length)
@@ -1668,7 +1734,7 @@ body { font-size: 15px; overflow: hidden; }
         </div>
         <div class="stage-bars">
           ${stageTotals.map((s) => {
-            const tip = `${s.stage} · ${s.count} ${s.count === 1 ? 'contact' : 'contacts'} · ${fmtMoney(s.amount)}`;
+            const tip = `${s.stage} · ${s.count} ${s.count === 1 ? 'deal' : 'deals'} · ${fmtMoney(s.amount)}`;
             return `
             <div class="stage-row" data-chart-tip="${esc(tip)}">
               <span>${esc(s.stage)} <span style="color:var(--ink-3)">(${s.count})</span></span>
@@ -1686,6 +1752,74 @@ body { font-size: 15px; overflow: hidden; }
     if (stage === 'Proposal') return 'proposal';
     if (stage === 'Qualified') return 'qualified';
     return '';
+  }
+
+  // Generated from kybernos-db/screens/display.js. The frame cannot import scripts.
+function docIdentity(kind, value, options, h) {
+  const person = kind === 'Avatar', size = person ? (options.record ? 64 : options.compact ? 36 : 44) : (options.inline ? 22 : options.record ? 36 : options.compact ? 25 : 32);
+  const style = `display:inline-grid;place-items:center;vertical-align:middle;flex:none;width:${size}px;height:${size}px;object-fit:cover;border-radius:${person?'50%':'27%'};margin-right:8px;background:var(--tint);color:var(--tink);font-size:12px`;
+  if (person && typeof options.photo === 'string' && options.photo.length <= 350000 && /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/]+=*$/i.test(options.photo)) return `<img class="personPhoto" alt="" style="${style}" src="${options.photo}">`;
+  const initials = String(value ?? '').trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toUpperCase();
+  const path = options.path;
+  const icon = !person && typeof path === 'string' && path.length <= 1024 && /^M[MLHVZCQSTA0-9., +\-]+$/i.test(path);
+  return `<span aria-hidden="true" style="${style}">${icon ? `<svg class="orgMark" width="85%" height="85%" viewBox="0 0 32 32" fill="currentColor"><path d="${path}"/></svg>` : h(initials || '?')}</span>`;
+}
+
+  // Two document types over one table. Writes still go through the CRM journal.
+  const crmDocs = {
+    contact: { name: 'Contact', kind: 'person', display: 'Avatar', list: renderContacts, record: renderContactRecord },
+    company: { name: 'Company', kind: 'company', display: 'Logo', list: renderCompanies, record: renderCompanyRecord }
+  };
+  function identity(type, row, size = 'list') {
+    const doc = crmDocs[type];
+    return `<span class="doc-id" data-doc="${doc.name}" data-size="${size}" data-row="${esc(row.id)}">${docIdentity(doc.display, row.name, { record: size === 'record', inline: size === 'inline' }, esc)}</span>`;
+  }
+  function companyLink(co) {
+    return `<button type="button" class="bv-link doc-link" data-open-company="${esc(co.id)}">${identity('company', co, 'inline')}<span class="u">${esc(co.name)}</span></button>`;
+  }
+
+  // Load only visible portraits. Replace the initials, never the active form or its draft.
+  let portraits = new Map();
+  function contactRows() {
+    if (!portraits.has('rows')) portraits.set('rows', bridgeCall('db:records', { db: bizState.db, object: 'contact', limit: 500 }, 12000));
+    return portraits.get('rows');
+  }
+  const visiblePhotos = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting || !target.isConnected) continue;
+      visiblePhotos.unobserve(target);
+      const cache = portraits, base = bizState.db;
+      if (!cache.has('index')) cache.set('index', contactRows().then(result => {
+        const index = new Map();
+        for (const row of result.records || []) {
+          const key = row.values.crm_ref || row.id;
+          index.set(key, index.has(key) || row.values.kind !== crmDocs.contact.kind ? null : row);
+        }
+        return index;
+      }).catch(() => new Map()));
+      cache.get('index').then(async index => {
+        const row = index.get(target.dataset.row);
+        if (!row || cache !== portraits || !target.isConnected) return;
+        const file = bizFiles(row, { key: 'photo' }).find(bizIsImage);
+        if (!file) return;
+        const key = 'photo:' + row.id;
+        if (!cache.has(key)) cache.set(key, bridgeCall('db:file', { db: base, object: 'contact', id: row.id, field: 'photo', hash: file.hash }, 20000).catch(() => null));
+        const picture = await cache.get(key);
+        if (!picture || cache !== portraits || !target.isConnected) return;
+        const fallback = target.innerHTML;
+        target.innerHTML = docIdentity('Avatar', row.values.name, { record: target.dataset.size === 'record', photo: picture.url }, esc);
+        const img = target.querySelector('img');
+        if (img) img.onerror = () => { target.innerHTML = fallback; };
+      });
+    }
+  });
+  function renderDirectory(type) {
+    const doc = crmDocs[type];
+    const list = () => '<div class="doc-list">' + doc.list() + '</div>';
+    if (!ui.recordType) return list();
+    const sheet = crmDocs[ui.recordType].record(ui.recordId);
+    if (!ui.preview || ui.editingContact || ui.editingCompany) return sheet;
+    return `<div class="doc-split">${list()}<aside class="doc-pane"><div class="doc-tools"><button class="btn btn-sm" data-expand-doc>Full record</button><button class="btn btn-sm" data-close-doc>Close</button></div>${sheet}</aside></div>`;
   }
 
   function renderContacts() {
@@ -1709,10 +1843,10 @@ body { font-size: 15px; overflow: hidden; }
           ? `<button type="button" class="rb call" data-kaby-call="${esc(c.id)}" aria-label="Ask Kaby to call back ${esc(c.name)}" title="Ask Kaby to call back">${ic('phone', 'sm')}</button>`
           : '';
         return tapRow(`data-open-contact="${esc(c.id)}"`, {
-          lead: lav(initials(c.name), c.needsAction),
+          lead: identity('contact', c),
           t: exTag(samples.contacts.has(c.id), c.name),
-          s: (co ? '<span class="u">' + esc(co.name) + '</span> · ' : '') + '<span>' + esc(c.stage) + '</span>',
-          right: `<span class="amt">${fmtMoney(c.dealValue)}</span>`,
+          s: (c.role ? '<span>' + esc(c.role) + '</span>' : '') + (co ? companyLink(co) : ''),
+          right: crmStagePill(c.stage) + (c.dealValue ? `<span class="amt">${fmtMoney(c.dealValue)}</span>` : ''),
           after: call
         });
       }))
@@ -1758,6 +1892,75 @@ body { font-size: 15px; overflow: hidden; }
     return Array.from(seen.entries()).sort((x, y) => (x[0] === 'kaby' ? -1 : y[0] === 'kaby' ? 1 : x[1].localeCompare(y[1])));
   }
 
+  const h = esc;
+function docDisplay(kind, value, options = {}) {
+  const missing = '—';
+  const number = x => typeof x === 'number' || (typeof x === 'string' && x.trim()) ? Number(x) : NaN;
+  const v = number(value);
+  switch (kind) {
+    case 'Avatar':
+    case 'Logo': return docIdentity(kind, value, options, h);
+    case 'Temperature': {
+      const tone = {hot:'red',warm:'orange',cold:'blue'};
+      return value && Object.hasOwn(tone, options.level) ? `<span class="bd ${tone[options.level]}">${h(value)}</span>` : h(value || missing);
+    }
+    case 'Progress':
+      if (!Number.isFinite(v) || v < 0 || v > 100) return missing;
+      return `<span class="pc" aria-hidden="true"><i style="width:${v}%"></i></span><small>${v}%</small>`;
+    case 'Sparkline': {
+      if (!Array.isArray(value) || value.length < 2 || value.length > 256) return missing;
+      const a = Array.from(value, number);
+      if (!a.every(Number.isFinite)) return missing;
+      const min = Math.min(...a), range = Math.max(...a) - min;
+      if (!Number.isFinite(range)) return missing;
+      const points = a.map((n,i) => `${(2+54*i/(a.length-1)).toFixed(2)},${range ? (27-22*((n-min)/range)).toFixed(2) : 16}`).join(' ');
+      return `<svg role="img" aria-label="${h(a.join(', '))}" width="${options.compact ? 32 : 52}" height="25" viewBox="0 0 60 32"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+    }
+    case 'Trend': {
+      const delta = Number((v - number(options.previous)).toFixed(2));
+      if (!Number.isFinite(delta)) return missing;
+      return `<span style="color:var(--${delta>0?'green':delta<0?'red':'ink3'})">${delta>0?'↗ +':delta<0?'↘ −':'→ '}${Math.abs(delta)}</span>`;
+    }
+    default: return h(value);
+  }
+}
+
+  const dealStages = ['Lead','Qualified','Proposal','Won','Lost'];
+  const isOpenDeal = d => d.stage !== 'Won' && d.stage !== 'Lost';
+  const dealSum = rows => rows.reduce((n,d) => n + d.amount, 0);
+  const plans = {plan_task:'Task', plan_call:'Call', plan_meeting:'Meeting', plan_followup:'Follow-up'};
+  const isPlan = a => a.type === 'task' && Object.hasOwn(plans,a.source) && Number.isFinite(Date.parse(a.time));
+  function partyLinks(item) {
+    const c = contactById(item.contactId), co = companyById(item.companyId);
+    return `<div class="work-actions" style="justify-content:flex-start">${c ? `<button type="button" class="bv-link u" data-open-contact="${esc(c.id)}">${esc(c.name)}</button>` : ''}${co ? companyLink(co) : ''}</div>`;
+  }
+  function relatedDeals(key,id) {
+    const rows = db.deals.filter(d => d[key] === id);
+    return `<section class="rec-card"><h3>Deals</h3>${rows.map(d => `<button class="deal-card" type="button" data-deal="${esc(d.id)}"><b class="u">${esc(d.title)}</b><span>${fmtMoney(d.amount)} · <span>${esc(d.stage)}</span> · ${d.odds}%</span></button>`).join('')}
+      <div class="work-actions"><button class="btn btn-sm" data-deal="">New deal</button><button class="btn btn-sm" data-plan="">Schedule</button></div></section>`;
+  }
+  function renderDeals() {
+    const open = db.deals.filter(isOpenDeal);
+    const forecast = open.reduce((n,d) => n + d.amount * d.odds / 100,0);
+    const legacy = db.contacts.reduce((n,c) => n + (c.stage === 'Customer' ? 0 : Number(c.dealValue || 0)),0);
+    return `<div class="forecast"><div><span>Open pipeline</span><b>${fmtMoney(dealSum(open))}</b></div><div><span>Weighted forecast</span><b>${fmtMoney(forecast)}</b></div></div>
+      ${db.deals.length ? '' : '<p>No deals yet.</p>'}
+      <div class="deal-board">${dealStages.map((stage,i) => {
+        const rows = db.deals.filter(d => d.stage === stage);
+        return `<section class="deal-lane" style="--lane:var(--${['ink-3','accent','note','ok','warn'][i]})">
+          <strong><span>${stage}</span>${rows.length}</strong><small>${fmtMoney(dealSum(rows))}</small>
+          ${rows.map(d => `<button class="deal-card" type="button" data-deal="${esc(d.id)}"><b class="u">${esc(d.title)}</b><span>${fmtMoney(d.amount)}</span><span>${docDisplay('Progress',d.odds)}</span></button>${partyLinks(d)}`).join('')}</section>`;
+      }).join('')}</div><p class="work-muted">Open deals only, weighted by probability.</p>
+      ${legacy ? `<button class="bv-link" style="display:block;text-align:left" data-go="contacts" data-filter="All"><span>Contact estimates (not included)</span> · ${fmtMoney(legacy)}</button>` : ''}`;
+  }
+  function planRow(a) {
+    const done = a.status === 'done', late = !done && Date.parse(a.time) < Date.now();
+    return `<section class="plan-row"><div><b>${plans[a.source]}</b> · <span class="${late ? 'late' : ''}">${done ? 'Completed' : late ? 'Overdue' : 'Planned'}</span> · ${new Date(a.time).toLocaleString(LOCALE,{dateStyle:'medium',timeStyle:'short'})}</div>
+      <div class="u">${esc(a.body)}</div>${partyLinks(a)}
+      <div class="work-actions"><button type="button" class="btn btn-sm" data-finish="${esc(a.id)}">${done ? 'Reopen' : 'Complete'}</button>
+      ${done ? '' : `<button type="button" class="btn btn-sm" data-plan="${esc(a.id)}">Reschedule</button>`}</div></section>`;
+  }
+
   function renderTimelineItems(items, opts) {
     const showActions = Boolean(opts && opts.showActions);
     // On a contact's own record the person and the company are already the page: they are not repeated on every event.
@@ -1767,6 +1970,7 @@ body { font-size: 15px; overflow: hidden; }
     return '<div class="timeline">' + items.map((a) => {
       const ct = contactById(a.contactId);
       const co = companyById(a.companyId);
+      if (isPlan(a)) return planRow(a);
       const meta = activityTypeMeta(a.type);
       const dir = a.direction || '';
       const dirClass = dir.toLowerCase() === 'inbound' ? 'dir-in' : 'dir-out';
@@ -1805,6 +2009,7 @@ body { font-size: 15px; overflow: hidden; }
     const q = ui.activitySearch.trim().toLowerCase();
     const filters = [
       { id: 'All', label: 'All' },
+      ...['Planned', 'Overdue', 'Completed'].map(id => ({ id, label:id })),
       { id: 'unmatched', label: 'Unmatched / Inbound' },
       { id: 'call', label: '📞 Calls' },
       { id: 'email', label: '✉ Email' },
@@ -1820,7 +2025,10 @@ body { font-size: 15px; overflow: hidden; }
     const items = db.activities.filter((a) => {
       if (ui.activityAgent === 'none' && a.agentId) return false;
       if (ui.activityAgent !== 'All' && ui.activityAgent !== 'none' && a.agentId !== ui.activityAgent) return false;
-      if (ui.activityFilter === 'unmatched') {
+      if (['Planned', 'Overdue', 'Completed'].includes(ui.activityFilter)) {
+        if (!isPlan(a) || (ui.activityFilter === 'Completed') !== (a.status === 'done')) return false;
+        if (ui.activityFilter === 'Overdue' && Date.parse(a.time) >= Date.now()) return false;
+      } else if (ui.activityFilter === 'unmatched') {
         if (!(a.source === 'asset_event' || a.unmatched || (a.direction === 'Inbound' && !a.contactId))) return false;
       } else if (ui.activityFilter !== 'All' && a.type !== ui.activityFilter) {
         return false;
@@ -1834,9 +2042,10 @@ body { font-size: 15px; overflow: hidden; }
       return true;
     });
 
+    if (['Planned','Overdue','Completed'].includes(ui.activityFilter)) items.sort((a,b) => Date.parse(a.time) - Date.parse(b.time));
     return `
       <div class="toolbar">
-        <div class="chips">
+        <div class="chips" style="flex-wrap:wrap">
           ${filters.map((f) => `<button type="button" class="chip ${ui.activityFilter === f.id ? 'active' : ''}" data-afilter="${esc(f.id)}">${f.label}${f.id === 'unmatched' && unmatchedCount > 0 ? ' (' + unmatchedCount + ')' : ''}</button>`).join('')}
         </div>
       </div>
@@ -1859,14 +2068,14 @@ body { font-size: 15px; overflow: hidden; }
     const acts = db.activities.filter((a) => a.contactId === c.id);
     // a sheet like the rows of the base: who, where they stand and what the deal is worth, the ways to reach them, then only the fields that are filled
     const actBtn = (attrs, icon, label, primary) => '<button type="button" class="btn btn-sm' + (primary ? ' btn-primary' : '') + '" ' + attrs + '>' + ic(icon, 'sm') + ' ' + label + '</button>';
-    const head = '<section class="rec-head person"><div class="rec-ava">' + esc(initials(c.name)) + '</div><div class="rec-main">' +
+    const head = '<section class="rec-head person">' + identity('contact', c, 'record') + '<div class="rec-main">' +
       '<div class="rec-kicker">' + esc([c.role || 'Contact', co ? co.name : ''].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title u">' + esc(c.name) + '</h2>' +
       '<div class="rec-chips">' + (samples.contacts.has(c.id) ? '<span class="badge example">Example</span>' : '') + crmStagePill(c.stage) + (c.needsAction ? '<span class="bv-pill" style="--pc:' + BV_COLORS.red + '">Needs action</span>' : '') + '</div>' +
       (Number(c.dealValue) > 0 ? '<div class="rec-hero">' + esc(fmtMoney(c.dealValue)) + '<span>Deal value</span></div>' : '') +
       (ui.editingContact ? '' : '<div class="rec-acts">' + actBtn('data-kaby-call="' + esc(c.id) + '" title="Ask Kaby to call back"', 'phone', 'Call back', true) + actBtn('data-kaby-email="' + esc(c.id) + '" title="Ask Kaby to reply"', 'mail', 'Reply') + actBtn('id="edit-contact-btn"', 'edit', 'Edit') + actBtn('data-delete-contact="' + esc(c.id) + '"', 'x', 'Delete') + '</div>') +
       '</div></section>';
     const details = [
-      co ? ['Company', '<button type="button" class="bv-link" data-open-company="' + esc(co.id) + '">' + ic('building', 'sm') + ' ' + esc(co.name) + '</button>'] : null,
+      co ? ['Company', companyLink(co)] : null,
       c.email ? ['Email', '<a class="bv-link" href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>'] : null,
       c.phone ? ['Phone', '<a class="bv-link" href="tel:' + esc(String(c.phone).replace(/[^+0-9]/g, '')) + '">' + esc(c.phone) + '</a>'] : null,
       c.agent ? ['Assigned agent', esc(c.agent)] : null,
@@ -1901,6 +2110,7 @@ body { font-size: 15px; overflow: hidden; }
       </section>` : head + '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + details.map(([k, v]) => '<div class="rec-f"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>';
     return `
       ${info}
+      ${relatedDeals('contactId', c.id)}
       ${renderLinked(c.id)}
       <div class="sect-h">Activity <span style="font-weight:500">${acts.length}</span></div>
       <form class="note-form" id="add-note-form" data-contact-id="${esc(c.id)}" data-company-id="${esc(c.companyId || '')}">
@@ -1926,7 +2136,7 @@ body { font-size: 15px; overflow: hidden; }
       ? lgroup(rows.map((co) => {
         const count = db.contacts.filter((c) => c.companyId === co.id).length;
         return tapRow(`data-open-company="${esc(co.id)}"`, {
-          lead: lav(initials(co.name), false, true),
+          lead: identity('company', co),
           t: exTag(samples.companies.has(co.id), co.name),
           s: esc([co.industry, co.location].filter(Boolean).join(' · ')),
           right: `<span class="amt">${fmtMoney(co.arr)}</span><span>${count} ${count === 1 ? 'contact' : 'contacts'}</span>`
@@ -1950,7 +2160,7 @@ body { font-size: 15px; overflow: hidden; }
     const people = db.contacts.filter((c) => c.companyId === co.id);
     const acts = db.activities.filter((a) => a.companyId === co.id);
     const site = co.domain ? (/^https?:\/\//i.test(co.domain) ? co.domain : 'https://' + co.domain) : '';
-    const head = '<section class="rec-head person"><div class="rec-ava co">' + esc(initials(co.name)) + '</div><div class="rec-main">' +
+    const head = '<section class="rec-head person">' + identity('company', co, 'record') + '<div class="rec-main">' +
       '<div class="rec-kicker">' + esc(['Company', co.industry].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title u">' + esc(co.name) + '</h2>' +
       (Number(co.arr) > 0 ? '<div class="rec-hero">' + esc(fmtMoney(co.arr)) + '<span>Annual value</span></div>' : '') +
       (ui.editingCompany ? '' : '<div class="rec-acts"><button type="button" class="btn btn-sm btn-primary" id="edit-company-btn">' + ic('edit', 'sm') + ' Edit</button></div>') +
@@ -1979,7 +2189,7 @@ body { font-size: 15px; overflow: hidden; }
 
     const peopleRows = people.length
       ? lgroup(people.map((p) => tapRow(`data-open-contact="${esc(p.id)}"`, {
-        lead: lav(initials(p.name), p.needsAction), t: esc(p.name), s: esc(p.role || 'Contact'), right: crmStagePill(p.stage)
+        lead: identity('contact', p), t: esc(p.name), s: esc(p.role || 'Contact'), right: crmStagePill(p.stage)
       })))
       : '<div class="lgroup"><div class="lrow"><span class="lb"><span class="ls">No contacts linked yet.</span></span></div></div>';
 
@@ -1987,6 +2197,7 @@ body { font-size: 15px; overflow: hidden; }
       ${info}
       <div class="sect-h">Contacts <span style="font-weight:500">${people.length}</span></div>
       ${peopleRows}
+      ${relatedDeals('companyId', co.id)}
       <div class="sect-h">Activity <span style="font-weight:500">${acts.length}</span></div>
       ${renderTimelineItems(acts, { hideCompany: true })}
     `;
@@ -2058,7 +2269,7 @@ body { font-size: 15px; overflow: hidden; }
     activities: { key: 'activitySearch', hint: 'Search calls, emails, numbers, transcripts' },
     inbox: { key: 'inboxSearch', hint: 'Search unhandled calls, texts, emails' }
   };
-  const PAGE_TITLE = { dashboard: 'Dashboard', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes' };
+  const PAGE_TITLE = { deals: 'Deals', dashboard: 'Dashboard', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes' };
 
   // ── The business base, seen from the CRM: the contacts it shares, and what the other modules hold about them ────────────────
   // Kybernos keeps one business base made of modules (kybernos-db). Each has its own page (Sales, Products…): here, only its views of the contacts and, on a contact's
@@ -2077,8 +2288,10 @@ body { font-size: 15px; overflow: hidden; }
     } catch (e) {
       bizState.db = null; bizState.objects = []; bizState.crmLinked = false;
     }
+    portraits = new Map();
+    delete bvTitles.contact;
     bizState.links = {};
-    if (ui.page === 'contacts') renderBody();
+    if (['contacts', 'companies'].includes(ui.page) && !ui.editingContact && !ui.editingCompany && !document.getElementById('note-text')?.value) renderBody();
   }
 
   // a field's value as text: a choice's label, an amount with its currency, a date, a yes/no; links and files are shown elsewhere
@@ -2128,7 +2341,7 @@ body { font-size: 15px; overflow: hidden; }
     if (bizState.links[id] === undefined) {
       bizState.links[id] = [];
       bridgeCall('db:links', { db: bizState.db, object: 'contact', id }, 12000)
-        .then((r) => { bizState.links[id] = ((r && r.groups) || []).filter((g) => g.count > 0 && g.object !== 'activity'); if (ui.recordId === contactId && !ui.editingContact) renderBody(); })
+        .then((r) => { bizState.links[id] = ((r && r.groups) || []).filter((g) => g.count > 0 && g.object !== 'activity'); if (ui.recordId === contactId && !ui.editingContact && !document.getElementById('note-text')?.value) renderBody(); })
         .catch(() => { /* the sheet does without them */ });
     }
     return bizState.links[id].map((g) => '<section class="rec-card linked"><h3>' + esc(g.objectLabel) + ' <span>' + g.count + '</span></h3>' +
@@ -2255,12 +2468,15 @@ body { font-size: 15px; overflow: hidden; }
     const t = bvTitles[key];
     if (t) return t.status === 'ok' ? t.map : null;
     bvTitles[key] = { status: 'loading', map: {} };
-    bridgeCall('db:records', { db: bizState.db, object: key, limit: 500 }, 12000).then((r) => {
+    const request = key === 'contact' ? contactRows() : bridgeCall('db:records', { db: bizState.db, object: key, limit: 500 }, 12000);
+    const pending = bvTitles[key];
+    request.then((r) => {
+      if (bvTitles[key] !== pending) return;
       const map = {};
       for (const rec of (r && r.records) || []) map[rec.id] = { title: bizTitle(to, rec), crm: rec.values.crm_ref || rec.id };
       bvTitles[key] = { status: 'ok', map };
-      renderBody();
-    }).catch(() => { bvTitles[key] = { status: 'error', map: {} }; });
+      if (!ui.editingContact && !ui.editingCompany && !document.getElementById('note-text')?.value) renderBody();
+    }).catch(() => { if (bvTitles[key] === pending) bvTitles[key] = { status: 'error', map: {} }; });
     return null;
   }
   const bvShown = (o, v) => { const hidden = bvState(v).hidden; return o.fields.filter((f) => f.key !== o.title && !hidden.includes(f.key)); };
@@ -2643,6 +2859,8 @@ body { font-size: 15px; overflow: hidden; }
     let action = 'new-contact', label = 'New contact', icon = 'plus';
     if (ui.page === 'companies' && !onRecord) { action = 'new-company'; label = 'New company'; }
     if (ui.page === 'changes') { action = 'refresh-changes'; label = 'Refresh'; icon = 'refresh'; }
+    if (ui.page === 'deals') { action = 'new-deal'; label = 'New deal'; }
+    if (ui.page === 'activities') { action = 'plan'; label = 'Schedule'; }
     cta.dataset.action = action;
     cta.setAttribute('aria-label', label);
     cta.title = label;
@@ -2668,13 +2886,22 @@ body { font-size: 15px; overflow: hidden; }
     }
     const view = document.getElementById('view');
     // The dashboard uses the whole width of a wide screen; lists and records keep a readable column.
-    view.classList.toggle('col', ui.page !== 'dashboard' && !bvWide());
+    visiblePhotos.disconnect();
+    view.classList.toggle('col', ui.page !== 'dashboard' && ui.page !== 'deals' && !bvWide() && !(ui.recordType && ui.preview));
     if (ui.page === 'dashboard') view.innerHTML = renderDashboard();
-    else if (ui.page === 'contacts') view.innerHTML = ui.recordType === 'contact' ? renderContactRecord(ui.recordId) : ui.recordType === 'company' ? renderCompanyRecord(ui.recordId) : ui.contactsView && bizState.crmLinked && bizObject('contact') ? renderBizView('contact', bvCrmTab(false)) : renderContacts();
-    else if (ui.page === 'companies') view.innerHTML = ui.recordType === 'company' ? renderCompanyRecord(ui.recordId) : renderCompanies();
+    else if (ui.page === 'contacts') view.innerHTML = !ui.recordType && ui.contactsView && bizState.crmLinked && bizObject('contact') ? renderBizView('contact', bvCrmTab(false)) : renderDirectory('contact');
+    else if (ui.page === 'companies') view.innerHTML = renderDirectory('company');
+    else if (ui.page === 'deals') view.innerHTML = renderDeals();
     else if (ui.page === 'activities') view.innerHTML = renderActivities();
     else if (ui.page === 'inbox') view.innerHTML = renderInbox();
     else if (ui.page === 'changes') view.innerHTML = renderChanges();
+    if (view.querySelector('.doc-split')) {
+      const row = Array.from(view.querySelectorAll('.doc-list .lrow')).find(el => el.getAttribute('data-open-' + ui.recordType) === ui.recordId);
+      if (row) { row.setAttribute('aria-current', 'true'); row.scrollIntoView({ block: 'nearest' }); }
+    }
+    if (bizState.crmLinked && bizObject('contact')?.fields.some(f => f.key === 'photo' && f.type === 'attachment' && !f.secret)) {
+      view.querySelectorAll('.doc-id[data-doc="Contact"]').forEach(el => visiblePhotos.observe(el));
+    }
     fitTiles();
     bvMountMap();
     syncKabyDash();
@@ -2750,6 +2977,7 @@ body { font-size: 15px; overflow: hidden; }
 
   function openRecord(type, id) {
     ui.page = type === 'company' ? 'companies' : 'contacts';
+    ui.preview = matchMedia('(min-width: 1120px)').matches && !(type === 'contact' && ui.contactsView);
     ui.recordType = type;
     ui.recordId = id;
     ui.editingContact = false;
@@ -2793,6 +3021,72 @@ body { font-size: 15px; overflow: hidden; }
     ui.confirm = act;
     document.getElementById('modal-bg').classList.add('open');
     document.getElementById('cancel-modal').focus();
+  }
+
+  async function dealHistory(id, target) {
+    try {
+      const {entries,hasMore} = await bridgeCall('crm:journal',{kind:'deal',entityId:id,limit:100});
+      const events = entries.filter(e => e.after);
+      const odds = events.map(e => e.after.odds).reverse();
+      const trend = odds.length < 2 ? '' : docDisplay('Sparkline',odds) + ' ' + docDisplay('Trend',odds.at(-1),{previous:odds.at(-2)}) + ' pts';
+      target.innerHTML = `<b>Probability history</b> ${trend}` + events.map(e => `<p>${new Date(e.at).toLocaleString(LOCALE)} · <span>${esc(e.after.stage)}</span> · ${esc(e.after.odds)}% · ${fmtMoney(e.after.amount)}</p>`).join('') + (hasMore ? '…' : '');
+    } catch { target.textContent = 'History unavailable'; }
+  }
+  function openWork(plan, id) {
+    const item = id ? (plan ? db.activities : db.deals).find(x => x.id === id) : {
+      contactId:ui.recordType === 'contact' ? ui.recordId : '', companyId:ui.recordType === 'company' ? ui.recordId : ''
+    };
+    if (!item) return;
+    const modal = document.getElementById('modal-body');
+    const field = (label,html,wide=false) => `<label class="field ${wide ? 'wide' : ''}"><span>${label}</span>${html}</label>`;
+    const select = (name,rows) => `<select name="${name}">${rows.map(([key,label]) => `<option value="${esc(key)}" ${key === item[name] ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
+    const parties = (key,rows) => `<span class="u">${select(key,[['','—'],...rows.map(x => [x.id,x.name])])}</span>`;
+    const due = new Date(item.time || Date.now());
+    const local = new Date(+due - due.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    modal.innerHTML = `<h2 class="card-title">${plan ? id ? 'Reschedule' : 'Schedule' : id ? 'Edit deal' : 'New deal'}</h2>
+      <form class="work-fields" id="work-form">
+        ${plan ? field('Activity type',select('source',Object.entries(plans))) + field('Due',`<input type="datetime-local" name="time" required value="${id ? local : ''}">`) +
+          field('Description',`<textarea required maxlength="2000" class="textarea" name="body">${esc(item.body)}</textarea>`,true) :
+          field('Deal title',`<input required maxlength="160" name="title" value="${esc(item.title)}">`,true) +
+          field('Amount (€)',`<input required type="number" min="0" max="1000000000000" step="0.01" name="amount" value="${esc(item.amount)}">`) +
+          field('Stage',select('stage',dealStages.map(x => [x,x]))) +
+          field('Probability (%)',`<input required type="number" min="0" max="100" step="any" name="odds" value="${esc(item.odds)}">`,true)}
+        ${field('Contact',parties('contactId',db.contacts))}${field('Company',parties('companyId',db.companies))}
+        ${plan ? '<div class="wide work-muted">No automatic calls or messages.</div>' : field('Notes',`<textarea class="textarea" maxlength="4000" name="notes">${esc(item.notes)}</textarea>`,true)}
+        <div class="work-actions wide" style="padding-bottom:8px"><button type="button" class="btn" id="cancel-modal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+        <div class="work-log wide"></div>
+      </form>`;
+    const form = modal.querySelector('form'), fields = form.elements;
+    if (!plan) {
+      let previous = isOpenDeal(item) ? fields.odds.value : '';
+      fields.stage.onchange = () => {
+        if (!fields.odds.readOnly) previous = fields.odds.value;
+        const stage = fields.stage.value;
+        fields.odds.readOnly = !isOpenDeal({stage});
+        fields.odds.value = stage === 'Won' ? '100' : stage === 'Lost' ? '0' : previous;
+      };
+      if (!isOpenDeal(item)) fields.odds.readOnly = true;
+      if (id) void dealHistory(id,form.querySelector('.work-log'));
+    }
+    fields.contactId.onchange = () => { fields.companyId.value = contactById(fields.contactId.value)?.companyId || ''; };
+    form.onsubmit = e => {
+      e.preventDefault();
+      const payload = Object.fromEntries(new FormData(form));
+      if (id) payload.id = id;
+      if (!plan) Object.assign(payload,{revision:item.revision,amount:Number(payload.amount),odds:Number(payload.odds)});
+      else {
+        payload.time = new Date(payload.time).toISOString();
+        if (!id) Object.assign(payload,{type:'task',status:'planned',direction:'Internal'});
+      }
+      void saveForm(form,plan ? id ? 'crm:markActivity' : 'crm:addActivity' : 'crm:saveDeal',payload,() => {
+        closeModal();
+        if (plan && !ui.recordType) { ui.activityFilter = 'Planned'; ui.activitySearch = ''; ui.activityAgent = 'All'; }
+        render();
+      });
+    };
+    document.getElementById('modal-bg').classList.add('open');
+    modal.scrollTop = 0;
+    fields[0].focus();
   }
 
   // Modals
@@ -2860,6 +3154,15 @@ body { font-size: 15px; overflow: hidden; }
 
   // Event delegation
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-expand-doc]')) {
+      const pane = document.querySelector('.doc-pane');
+      const view = pane.closest('.content');
+      pane.querySelector('.doc-tools').remove();
+      view.replaceChildren(...pane.childNodes);
+      view.classList.add('col'); ui.preview = false;
+      return;
+    }
+    if (e.target.closest('[data-close-doc]')) { document.getElementById('back-btn').click(); return; }
     const lk = e.target.closest('.bv-link[data-open-contact], .bv-link[data-open-company]');
     const gt = e.target.closest('[data-bv-goto]');
     if (gt) {
@@ -2889,10 +3192,22 @@ body { font-size: 15px; overflow: hidden; }
       return;
     }
 
+    const work = e.target.closest('[data-deal],[data-plan],[data-finish]');
+    if (work) {
+      const {deal,plan,finish} = work.dataset;
+      if (finish) {
+        const a = db.activities.find(x => x.id === finish);
+        if (!a || !isPlan(a)) return;
+        work.disabled = true;
+        void save('crm:markActivity',{id:finish,status:a.status === 'done' ? 'planned' : 'done'}).then(() => render());
+      } else openWork(plan !== undefined, plan ?? deal);
+      return;
+    }
     const ctaBtn = byId('primary-cta');
     if (ctaBtn) {
       const act = ctaBtn.dataset.action;
       if (act === 'refresh-changes') void loadChanges(false);
+      else if (act === 'new-deal' || act === 'plan') openWork(act === 'plan');
       else if (act === 'new-company') openNewCompanyModal();
       else openNewContactModal();
       return;
@@ -2970,10 +3285,10 @@ body { font-size: 15px; overflow: hidden; }
     if (byId('cancel-edit-company')) { ui.editingCompany = false; render(); return; }
 
     const cfilter = e.target.closest('[data-cfilter]');
-    if (cfilter) { ui.contactFilter = cfilter.dataset.cfilter; render(); return; }
+    if (cfilter) { ui.recordType = ui.recordId = null; ui.contactFilter = cfilter.dataset.cfilter; render(); return; }
 
     const cofilter = e.target.closest('[data-cofilter]');
-    if (cofilter) { ui.companyFilter = cofilter.dataset.cofilter; render(); return; }
+    if (cofilter) { ui.recordType = ui.recordId = null; ui.companyFilter = cofilter.dataset.cofilter; render(); return; }
 
     const ifilter = e.target.closest('[data-ifilter]');
     if (ifilter) { ui.inboxFilter = ifilter.dataset.ifilter; render(); return; }
