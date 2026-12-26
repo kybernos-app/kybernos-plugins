@@ -50,6 +50,7 @@ export function planDev (root, { base, head }, jobs) {
     if (name) packages.set(name, posix.dirname(file))
   }
   for (const file of tracked) {
+    if (file === 'scripts/impact-plan.mjs') continue // Mapping rules are not runtime consumers.
     const text = readFileSync(join(root, file), 'utf8')
     for (const [, spec] of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"`]((?:@[\w.-]+\/)?[\w-]+)(?:\/[^'"`\s]*)?['"`]/g)) {
       const pkg = packages.get(spec)

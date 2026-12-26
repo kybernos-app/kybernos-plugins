@@ -23,6 +23,7 @@ function fixture (t) {
   put('packages/c/index.js', "import '@local/b'")
   put('packages/other/index.js', "const label = '@local/b'")
   put('scripts/test-common.mjs')
+  put('scripts/impact-plan.mjs', "const mapping = 'packages/a/data.js'")
   git('add', '.'); git('commit', '-qm', 'base'); git('checkout', '-qb', 'candidate')
   put('packages/a/data.js', 'export const value = 2')
   git('commit', '-qam', 'change')
