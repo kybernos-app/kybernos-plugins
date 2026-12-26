@@ -50,6 +50,7 @@ import { validateTeamSkill, skillVersion, frontmatterOfText, TEAM_SKILL_LIMITS }
 import { LEARNED_SEAM, listLearned, readAudit, proposeFromLessons, proposeFromAutomation, acceptProposal, editProposal, discardProposal, restoreProposal, undoAccept, getSettings, patchSettings, keepChange, stopAll, sessionView, markShared, isSensitive, readSettings } from './learned.mjs'
 import { mountLearned, sessionOf } from './learned-tools.mjs'
 import { installTool, makeSkillApp } from './skill-app.mjs'
+import { readHead } from './skill-desk.mjs'
 import { coverState, requestCovers, setAuto as setCoversAuto } from './cover-maker.mjs'
 import { SCOUT_LIMITS, dismissFound, goalsOf, runScout, scanning, viewScout } from './scout.mjs'
 import { answerNotice, forgetNotice, listNotices, noticeFor } from './learned-repeat.mjs'
@@ -1623,7 +1624,7 @@ const previewSkill = async (source, name, textChars) => {
     if (got.missing === true) continue
     if (got.ok !== true) return got
     const { text } = got
-    const fm = frontmatterOfText(text)
+    const fm = readHead(text)
     // The same rule as the install: the frontmatter names the skill. A root SKILL.md of another skill is not this one.
     if (fm.name !== name) continue
     const folder = dirname(path) === '.' ? '' : dirname(path)

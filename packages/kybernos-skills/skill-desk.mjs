@@ -162,6 +162,26 @@ export function splitText (text) {
   const end = lines[0] === '---' ? lines.indexOf('---', 1) : -1
   return end < 0 ? { head: [], body: lines.join('\n').trim() } : { head: lines.slice(1, end), body: lines.slice(end + 1).join('\n').trim() }
 }
+/**
+ * The frontmatter as the agents read it: `frontmatterOfText` (the shared contract with the server, one line per key), and the values a file writes on several lines, a `>` or `|` block or a sentence
+ * carried on under its key. Read as one line, such a description is « > », and saving the page would write that over it.
+ */
+export function readHead (text) {
+  const out = frontmatterOfText(text)
+  const { head } = splitText(text)
+  for (let i = 0; i < head.length; i += 1) {
+    const key = /^([A-Za-z][A-Za-z0-9_-]*):/.exec(head[i])?.[1]
+    if (key === undefined || out[key] === undefined) continue
+    const lines = []
+    while (i + 1 < head.length && (/^\s+\S/.test(head[i + 1]) || head[i + 1].trim() === '')) lines.push(head[i += 1].trim())
+    const kept = lines.join('\n').trim()
+    const block = /^[>|][+-]?\d?[+-]?$/.test(out[key])
+    if (kept === '' || (out[key] === '' && !block)) continue
+    if (block && out[key][0] === '|') out[key] = kept
+    else out[key] = ((block ? '' : out[key] + '\n') + kept).replace(/\n+/g, (m) => (m.length === 1 ? ' ' : m.slice(1))).trim()
+  }
+  return out
+}
 /** One key of the frontmatter written again, its continued lines included; the other keys keep their place and their form. An empty value takes the key out. */
 function setKey (head, key, value) {
   const out = []
@@ -237,7 +257,7 @@ export function backTo (dsh, entry, n, now = Date.now()) {
 export function skillPage (dsh, entry, now = Date.now()) {
   let text = ''
   try { text = readFileSync(entry.file, 'utf8') } catch (e) { return { ok: false, error: 'not_found' } }
-  const fm = frontmatterOfText(text)
+  const fm = readHead(text)
   if (entry.writable === true) observe(dsh, entry.name, text, { now })
   const s = readDesk(dsh).skills[entry.name] ?? blank()
   const list = entry.writable === true ? s.versions : []

@@ -7,8 +7,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { acceptProposal, appendAudit, discardProposal, isSensitive, kyDir, listLearned, readLedger } from './learned.mjs'
-import { frontmatterOfText, scriptFiles } from './team-skills.mjs'
-import { backTo, forget, idleSince, noteSource, observe, observeAll, readDesk, saveText, skillPage, usesOf, withDesk } from './skill-desk.mjs'
+import { scriptFiles } from './team-skills.mjs'
+import { backTo, forget, idleSince, noteSource, observe, observeAll, readDesk, readHead, saveText, skillPage, usesOf, withDesk } from './skill-desk.mjs'
 import { checksOf, draftEdit, draftNew, readTurns, searchWords, tryOut } from './skill-kaby.mjs'
 
 export const APP_LIMITS = Object.freeze({ repoSkills: 40, atOnce: 6, found: 6, asks: 10, askDays: 30, titleMax: 60 })
@@ -214,7 +214,7 @@ export function makeSkillApp (api, { now = () => Date.now(), model = () => db()?
     const read = await each(paths, APP_LIMITS.atOnce, async (path) => {
       const got = await api.read(at.source, path)
       if (got.ok !== true) return got
-      const fm = frontmatterOfText(got.text)
+      const fm = readHead(got.text)
       const name = line(fm.name, 80)
       if (name === '' || line(fm.description, 1024) === '' || seen.has(name)) return null
       seen.add(name)

@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DESK_LIMITS, composeText, countUse, diffOf, observe, observeAll, readDesk, usesOf, versionText } from './skill-desk.mjs'
+import { DESK_LIMITS, composeText, countUse, diffOf, observe, observeAll, readDesk, readHead, usesOf, versionText } from './skill-desk.mjs'
 import { appendAudit, readAudit, readLedger, writeLedger } from './learned.mjs'
 import { installTool, makeSkillApp, repoOf, runsCommands } from './skill-app.mjs'
 import { readJson } from './skill-kaby.mjs'
@@ -63,6 +63,8 @@ try {
     assert.equal(next, '---\nname: a\ndescription: "New: \\"quoted\\" words"\nwhenToUse: "when asked"\nlicense: MIT\nmetadata:\n  author: someone\n---\n\n# A\n\nOther.\n')
     assert.equal(composeText(next, { name: 'a', description: 'x', whenToUse: '', body: 'b' }).includes('whenToUse'), false)
     assert.deepEqual(diffOf('---\nname: a\n---\none\ntwo\ntwo', '---\nname: a\n---\none\ntwo\nthree'), { plus: ['three'], minus: ['two'], more: 0 })
+    const folded = readHead('---\nname: a\ndescription: >\n  old words\n  on two lines\n\n  and more\nnote: |-\n  one\n  two\nplain: a sentence\n  carried on\nmetadata:\n  author: someone\n---\nbody')
+    assert.deepEqual(folded, { name: 'a', description: 'old words on two lines\nand more', note: 'one\ntwo', plain: 'a sentence carried on', metadata: '' }, 'a value on several lines is read whole')
     ok('a save writes the description, the « when » and the body, and keeps every other line of the frontmatter as it was')
   }
   {
