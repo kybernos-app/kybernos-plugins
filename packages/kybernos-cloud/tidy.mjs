@@ -257,6 +257,8 @@ const askModelOnce = async (llm, model, prompt, { timeoutMs = BRAIN_TIMEOUT_MS, 
   try {
     const stream = llm.stream({
       provider: model.slice(0, slash), model: model.slice(slash + 1), maxTokens, purpose: 'kybernos-tidy', signal: stop.signal,
+      // OpenCode routes by session and refuses a request without one. Each question is its own conversation, never a chat of the person.
+      ...(['opencode-go', 'opencode'].includes(model.slice(0, slash)) ? { sessionId: randomUUID() } : {}),
       messages: [{ id: id === undefined ? randomUUID() : id, role: 'user', content: [{ type: 'text', text: prompt }], source: { kind: 'kybernos-tidy' } }],
     })
     for await (const chunk of stream) {
