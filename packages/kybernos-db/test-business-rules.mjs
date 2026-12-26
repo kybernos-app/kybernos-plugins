@@ -14,7 +14,9 @@ import { makeService } from './agent/service.mjs'
 import { stockTools } from './agent/stock-tools.mjs'
 import { tools } from './agent/tools.mjs'
 import { makeApi } from './api.mjs'
+import { makeAskOnce } from './agent/ask-once.mjs'
 import { missingOf, readRule, sayRule } from './core/business-rules.mjs'
+import { readAnswer, rulePrompt } from './core/rule-model.mjs'
 import { joinThread, makeHeld } from './held.mjs'
 import { publishSeam } from './index.js'
 import { ensureBusiness, readBusiness } from './modules/engine.mjs'
@@ -29,7 +31,7 @@ const root = mkdtempSync(join(tmpdir(), 'kb-db-rules-'))
 const NORA = { name: 'Nora' }
 let n = 0
 
-const world = ({ had = null, crm = null } = {}) => {
+const world = ({ had = null, crm = null, ask = null } = {}) => {
   const home = join(root, 'h' + (n++))
   const service = makeService({ dir: join(home, 'kybernos-db', 'dbs') })
   const paths = pathsOf(service.dir)
@@ -38,7 +40,7 @@ const world = ({ had = null, crm = null } = {}) => {
   const clock = { at: Date.now() }
   const now = () => clock.at
   let held = null
-  const make = () => makeRules({ service, paths, file: join(home, 'rules.json'), four: () => had ?? held?.kept() ?? null, crm: () => crm, now })
+  const make = () => makeRules({ service, paths, file: join(home, 'rules.json'), four: () => had ?? held?.kept() ?? null, crm: () => crm, ask, now })
   const rules = make()
   held = makeHeld({ service, file: join(home, 'approvals.json'), now, seam: () => ({ open: true }), rules, heard: rules.waiting })
   assert.equal(rules.ensure().ok, true)
@@ -241,6 +243,53 @@ try {
       assert.equal(act('list').runs[0].outcome, 'blocked')
       assert.equal(listJournal(file, {}).entries?.some?.((e) => /Énorme/.test(JSON.stringify(e))) ?? false, false)
     } finally { off() }
+  })
+  await ok('a new sentence is read once by the model; an answer that does not hold leaves it to the grammar', async () => {
+    const asked = []
+    let answer = null
+    const w = world({ ask: async (p) => { asked.push(p); return typeof answer === 'string' || answer === null ? answer : JSON.stringify(answer) } })
+    const tell = (op, more = {}, app = 'crm') => w.rules.tell({ op, app, lang: 'fr', ...more }, NORA)
+    const form = { on: 'deal', ev: 'save', conds: [{ k: 'amount', op: '>', v: 2000 }], eff: 'act', who: 'all', act: 'me passer un coup de fil', kind: 'call', search: false, unread: [] }
+    const text = 'Dès qu’une affaire pèse plus de 2 000 €, il faut que je passe un coup de fil'
+    answer = 'Voici : ' + JSON.stringify(form)
+    const r = await tell('read', { text })
+    assert.deepEqual([r.ok, r.by, r.card.missing, r.card.spec.kind, r.card.spec.conds], [true, 'model', [], 'call', [{ k: 'amount', op: '>', v: 2000 }]], JSON.stringify(r))
+    assert.match(asked[0], /2 000 €/)
+    assert.equal(asked[0].includes('Nora'), false)
+    const made = await tell('create', { card: r.card, active: true })
+    assert.equal(made.rule.status, 'active')
+    await tell('list')
+    await tell('tweak', { card: r.card, change: { part: 'v', i: 0, value: '3000' } })
+    assert.equal(asked.length, 1, 'only a sentence costs a call')
+    // a number, a field, a subject the sentence or the app does not have; not JSON; nothing
+    for (const bad of [{ ...form, conds: [{ k: 'amount', op: '>', v: 5000 }] }, { ...form, conds: [{ k: 'price', op: '>', v: 2000 }] }, { ...form, on: 'product' }, { ...form, conds: [{ n: 'stage', v: 'Nope' }] }, { ...form, act: '' }, { ...form, eff: 'delete' }, 'no', null]) {
+      answer = bad
+      const g = await tell('read', { text: 'Si une affaire dépasse 2 000 €, programmer un appel' })
+      assert.deepEqual([g.ok, g.by, g.card.spec.conds[0].v], [true, 'grammar', 2000], JSON.stringify([bad, g]))
+    }
+    // what the form cannot say keeps the rule from being switched on
+    answer = { ...form, unread: ['sauf en août'] }
+    const part = await tell('read', { text: text + ', sauf en août' })
+    assert.deepEqual([part.by, part.card.missing], ['model', ['words']])
+    assert.equal((await tell('create', { card: part.card, active: true })).error, 'incomplete')
+    // a short answer the grammar understands costs nothing
+    const n0 = asked.length
+    assert.equal((await tell('read', { text: '3500', card: r.card })).card.spec.conds[0].v, 3500)
+    assert.equal(asked.length, n0)
+    // a rule that is on keeps its version while the new sentence waits
+    answer = { ...form, conds: [{ k: 'amount', op: '>=', v: 4000 }] }
+    const e = await tell('edit', { id: made.rule.id, text: 'Une affaire de 4 000 € ou plus mérite que je passe un coup de fil' })
+    assert.deepEqual([e.by, e.rule.card.spec.conds[0].v, e.rule.pending.spec.conds[0].v], ['model', 2000, 4000], JSON.stringify(e))
+    assert.equal(readAnswer(JSON.stringify({ ...form, conds: [{ k: 'amount', op: '>', v: 2000 }] }), 'plus de deux mille euros', { app: 'crm' })?.spec.conds[0].v, 2000)
+    assert.match(rulePrompt('x', { app: 'products', words: { product: { category: [{ key: 'soap', label: 'Savon' }] } } }), /"soap":"Savon"/)
+  })
+  await ok('one question to the model: its text, or null when it is absent, fails or is too slow', async () => {
+    const on = (stream, ms) => makeAskOnce({ get: (k) => ({ llm: { stream }, agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) } })[k], purpose: 't', ms })('hello')
+    assert.equal(await on(async function * () { yield { type: 'text-delta', text: 'a' }; yield { type: 'text-delta', text: 'b' }; yield { type: 'finish', reason: { kind: 'stop' } } }), 'ab')
+    assert.equal(await on(async function * () { yield { type: 'text-delta', text: 'a' }; yield { type: 'finish', reason: { kind: 'error' } } }), null)
+    assert.equal(await on(() => { throw new Error('down') }), null)
+    assert.equal(await on(async function * () { await new Promise(() => {}) }, 30), null)
+    assert.equal(await makeAskOnce({ get: () => { throw new Error('none') }, purpose: 't' })('hello'), null)
   })
   console.log(`\n${count} checks passed`)
 } finally { rmSync(root, { recursive: true, force: true }) }
