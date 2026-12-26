@@ -79,11 +79,6 @@ a:hover { text-decoration: underline; }
 .brand {
   display: flex; align-items: center; gap: 9px; padding: 4px 6px;
 }
-.brand-mark {
-  width: 26px; height: 26px; border-radius: 7px;
-  background: var(--accent); color: var(--accent-ink);
-  display: grid; place-items: center; font-weight: 700; font-size: 13px;
-}
 .brand-name { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; }
 .brand-sub { font-size: 11px; color: var(--ink-3); }
 
@@ -745,18 +740,15 @@ body { font-size: 15px; overflow: hidden; }
 .btn-danger { background: #c2362b; border-color: #c2362b; color: #fff; }
 .confirm-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
 .lretry { display: flex; justify-content: center; }
-.forecast, .deal-board, .work-fields { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.forecast, .work-fields { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .forecast { margin-bottom:18px; }
 .forecast b { display:block; font-size:clamp(18px,2vw,26px); }
-.deal-board { grid-template-columns:repeat(5,minmax(0,1fr)); margin-bottom:20px; }
-.deal-lane, .forecast > div { background:var(--surface-2); padding:12px; border-radius:12px; min-width:0; overflow-wrap:anywhere; }
-.deal-lane { border-top:3px solid var(--lane); }
-.deal-lane > strong { display:flex; justify-content:space-between; gap:6px; }
+.forecast > div { background:var(--surface-2); padding:12px; border-radius:12px; min-width:0; overflow-wrap:anywhere; }
 .deal-card { display:grid; gap:6px; width:100%; text-align:left; background:var(--surface); border:1px solid var(--border); padding:12px; border-radius:9px; margin-top:10px; }
 .deal-card:hover { border-color:var(--accent); }
-.deal-card small, .deal-lane > small, .forecast span, .work-muted { color:var(--ink-2); font-size:12px; }
-.deal-card .pc { display:inline-block; width:55%; height:5px; background:var(--border); border-radius:6px; margin-right:6px; vertical-align:middle; }
-.deal-card .pc i { display:block; background:var(--lane,var(--accent)); height:100%; border-radius:inherit; }
+.deal-card small, .forecast span, .work-muted { color:var(--ink-2); font-size:12px; }
+.results .pc { display:inline-block; width:55%; height:5px; background:var(--border); border-radius:6px; margin-right:6px; vertical-align:middle; }
+.results .pc i { display:block; background:var(--lane,var(--accent)); height:100%; border-radius:inherit; }
 .work-fields { margin-top:14px; }
 .work-fields .field { min-width:0; font-size:12px; margin:0; }
 .work-fields .wide { grid-column:1/-1; }
@@ -768,8 +760,128 @@ body { font-size: 15px; overflow: hidden; }
 .plan-row { display:grid; gap:8px; overflow-wrap:anywhere; padding:12px 0; border-bottom:1px solid var(--border); }
 .plan-row .work-actions { justify-content:flex-start; }
 .plan-row .late { color:var(--warn); font-weight:600; }
-@media(max-width:1170px) { .deal-board { grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); } }
 @media(max-width:480px) { .work-fields { grid-template-columns:1fr; } .forecast { gap:6px; } .forecast > div { padding:9px; } }
+/* ALM workspace, using the host palette when supplied. */
+html.embed, html { --sidebar-w:248px; --gray:#858e99; --blue:#1976c9; --orange:#e75f08; --green:#2d9e48; --red:#e03339; --wash:var(--bg); }
+html.embed[data-theme=light] { --bg:#f5f7fb; --surface:#fff; --surface-2:#edf1f7; --border:#dfe6f3; --ink:#151b2d; --ink-2:#394461; --ink-3:#596887; --accent:#315ae1; --accent-soft:#e6edff; --accent-ink:white; }
+html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#21283a; --border:#293144; --ink:#f2f5fc; --ink-2:#d5dbea; --ink-3:#a7b3cf; --accent:#85aaff; --accent-soft:#202e50; --accent-ink:#11182a; }
+.main { background:var(--surface); }
+.sidebar { background:var(--wash); padding:0 10px 14px; gap:0; }
+.brand { height:66px; padding:0 8px; flex:none; }
+.brand-name { font-size:17px; }
+.brand-sub { margin:auto 8px 0; padding-top:20px; color:var(--ink-3); font-size:13px; }
+.nav-btn { height:37px; border-radius:11px; font-size:14px; }
+.nav-btn .ic, .main .ic { stroke-width:1.55; }
+.lhead { height:66px; gap:12px; padding:0 16px 0 20px; background:var(--surface); border-bottom:1px solid var(--border); }
+.lhead h1 { font-size:21px; font-weight:700; }
+#page-icon, .lhead .iconbtn, #pager button, #pager select, #modes { background:var(--surface-2); border:none; height:36px; border-radius:11px; color:var(--ink-2); }
+#page-icon { color:var(--accent); background:var(--accent-soft); display:grid; place-items:center; width:36px; }
+#sync-assets-btn .lbl, #page-icon:empty, #modes:empty, #pager:empty, .compact-detail { display:none; }
+#sync-assets-btn { width:36px; padding:0; }
+#lhead #primary-cta { color:var(--accent-ink); background:var(--accent); font-weight:650; font-size:14px; }
+#modes { display:flex; padding:2px; gap:1px; }
+#modes button,.fields button,.results button:not(.bv-link),.distribution button { border:0; background:none; color:inherit; font:inherit; cursor:pointer; padding:0; }
+#modes button { display:grid; place-items:center; width:32px; border-radius:9px; }
+#modes button[aria-pressed=true] { color:var(--accent); background:var(--surface); box-shadow:0 1px 3px var(--border-strong); }
+#modes .ic,.fields .ic,.results .ic,.lhead .ic { width:16px; height:16px; }
+#view:has(.fields) { padding:0 31px 24px 20px; max-width:none; font-size:15px; }
+.fields,.fields button,#pager,.stat,.who,.tools,.distribution { display:flex; align-items:center; }
+.fields { gap:22px; min-height:66px; color:var(--ink-3); }
+.fields button { gap:6px; }
+.fields select,.fields input { min-width:0; max-width:32%; background:none; border:none; padding:8px; color:var(--ink-3); font:inherit; }
+.fields input { width:29%; }
+.fields input::placeholder { color:var(--ink-3); }
+.fields button:first-of-type { margin-left:auto; }
+.fields button[aria-pressed=true],.tools button[aria-pressed=true],.results button:hover,.stat:hover,.fields button:hover { color:var(--accent); }
+.distribution { background:var(--wash); border-radius:16px; margin-bottom:13px; position:relative; gap:38px; padding:18px 29px; min-height:50px; }
+.distribution [data-fold] { position:absolute; right:14px; top:12px; width:36px; height:32px; }
+.ring { width:104px; aspect-ratio:1; padding:11px; border-radius:50%; flex:none; }
+.ring div { background:var(--wash); height:100%; border-radius:50%; display:grid; place-content:center; text-align:center; font-size:13px; color:var(--ink-3); }
+.ring b { font-size:24px; color:var(--ink); }
+.distribution .stat { display:grid; grid-template-columns:8px 112px 30px 38px; text-align:left; height:29px; gap:8px; color:var(--ink-2); }
+.stat i { height:8px; border-radius:50%; }
+.stat small,.stat b { text-align:right; font-variant-numeric:tabular-nums; }
+.results { container-type:inline-size; }
+.results section { border:1px solid var(--border); border-radius:16px; overflow:hidden; margin-bottom:12px; }
+.results .line { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) 92px; gap:10px; min-height:50px; align-items:center; padding:4px 14px 4px 30px; color:var(--ink-2); font-size:15px; }
+.results .line:has(.who [data-doc=Contact]) { min-height:58px; }
+.results .line + .line { border-top:1px solid var(--border); }
+.results .line:hover { background:var(--wash); }
+.results .headings,.group-name { background:var(--wash); color:var(--ink-3); min-height:43px; font-size:13px; font-weight:600; }
+.group-name { display:block; padding:12px 18px; }
+.results .headings button { text-align:left; }
+.results .headings small { text-align:right; font-size:13px; }
+.line > *, .who > div, .line .u { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.who { gap:8px; font-weight:600; color:var(--ink); }
+.who .u { display:block; }
+.results .doc-link,.results .work-actions { color:var(--ink-2); font-size:inherit; font-weight:400; margin:0; }
+.results .work-actions { font-size:12px; }
+.results .work-actions .doc-id { display:none; }
+.results .doc-id[data-doc=Company] { --tint:var(--accent-soft); --tink:var(--accent); }
+.tools { justify-content:flex-end; gap:6px; }
+.tools button { width:30px; height:34px; }
+.bd { display:inline-block; font-size:13px; padding:4px 9px; border-radius:8px; font-weight:550; background:color-mix(in srgb,var(--tone) 15%,var(--surface)); color:color-mix(in srgb,var(--tone) 59%,var(--ink)); }
+[data-theme=dark] .bd { background:color-mix(in srgb,var(--tone) 24%,var(--surface)); }
+.bd.blue { --tone:var(--blue); } .bd.red { --tone:var(--red); } .bd.orange { --tone:var(--orange); } .bd.gray { --tone:var(--gray); } .bd.green { --tone:var(--green); }
+#pager { justify-content:space-between; padding:9px 16px 9px 20px; border-top:1px solid var(--border); color:var(--ink-2); font-size:14px; }
+#pager button,#pager select { padding:0 10px; font-size:15px; cursor:pointer; }
+#pager button { width:36px; font-size:20px; }
+#pager button:disabled { opacity:.5; cursor:default; }
+.results.grid .line { min-height:40px; }
+.results.grid .doc-id { display:none; }
+.results.cards section,.results.board { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr)); border:none; }
+.results.cards .group-name { grid-column:1/-1; }
+.results:is(.cards,.board) .headings { display:none; }
+.results:is(.cards,.board) .lrow { display:flex; flex-wrap:wrap; padding:14px; }
+.results.cards .lrow { border:1px solid var(--border); border-radius:14px; }
+.results:is(.cards,.board) .who { width:100%; }
+.results:is(.cards,.board) .tools { margin-left:auto; }
+@container (max-width:760px) {
+  .results:is(.list,.grid) .line { grid-template-columns:minmax(0,1fr) minmax(82px,auto) 32px; padding:5px 8px; gap:5px; font-size:14px; }
+  .results:is(.list,.grid) .line > :is(:nth-child(3),:nth-child(4)), .results .headings small,.results .tools:has([data-kaby-call]) [data-pin-row] { display:none; }
+  .results .compact-detail { display:block; color:var(--ink-3); font-size:12px; }
+  .results .headings button { font-size:12px; }
+  .results .line:has(.who [data-doc=Contact]) { min-height:52px; }
+}
+@media(max-width:1050px) { html.embed { --sidebar-w:195px; } .lhead { gap:7px; } }
+@media(max-width:859px) {
+  #view:has(.fields) { padding:0 10px 18px; }
+  #page-icon,.lhead:has(#modes:not(:empty)) #sync-assets-btn { display:none; }
+  .lhead { height:58px; padding:0 10px; gap:6px; }
+  .lhead h1 { font-size:16px; padding:0; }
+  .lhead .iconbtn { width:36px; padding:0; }
+  #modes button { width:26px; }
+  .fields { gap:8px; flex-wrap:wrap; padding:10px 4px; font-size:14px; }
+  .fields input,.fields select { width:46%; max-width:46%; }
+  .fields button:first-of-type { margin:0; }
+  #pager { padding:8px 10px; font-size:13px; }
+  #pager label span { display:none; }
+}
+@media(max-width:540px) {
+  .distribution { padding:12px; gap:14px; font-size:14px; }
+  .distribution .stat { grid-template-columns:8px minmax(76px,1fr) 20px 34px; gap:5px; }
+  .ring { width:80px; padding:8px; }
+  .ring b { font-size:20px; }
+  .distribution [data-fold] { right:0; top:0; width:22px; }
+  .bd { padding:4px 6px; font-size:12px; }
+}
+#lhead:has(#modes:not(:empty)) :is(#q-input,#search-btn) { display:none; }
+.fields input { flex:1; max-width:42%; }
+@media(max-width:540px) { .fields input { flex:auto; max-width:52%; } .fields { justify-content:space-between; } }
+.results .deal-title { max-width:100%; text-align:left; }
+.results .tools button[hidden] { display:none; }
+.results .headings button { white-space:normal; overflow-wrap:anywhere; }
+.results .work-actions button { min-width:0; max-width:100%; }
+.results .line > .who { overflow:visible; }
+.results.board { align-items:start; }
+.doc-split { padding-top:14px; }
+.doc-pane .doc-tools { padding:8px 0; }
+.doc-split .doc-list { padding-top:8px; }
+#view:has(.doc-split) { max-width:none; }
+.rec-form :is(input,select) { background:var(--surface-2); border-color:transparent; border-radius:11px; min-height:36px; }
+.rec-form .field { min-width:0; }
+@media (max-width:859px) { #lhead #back-btn { background:transparent; } }
+@media (max-width:380px) { .results .work-actions { gap:3px; } .results .work-actions button { max-width:100%; } .results .work-actions .doc-link { display:none; } }
 </style>
 </head>
 <body>
@@ -810,15 +922,11 @@ body { font-size: 15px; overflow: hidden; }
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <div class="brand-mark">K</div>
-      <div>
-        <div class="brand-name">Kybernos CRM</div>
-        <div class="brand-sub js-sync-status" id="sync-status"><span class="sync-dot"></span>Loading…</div>
-      </div>
+      <div class="brand-name">CRM</div>
     </div>
     <nav class="nav" aria-label="Main navigation">
       <button type="button" class="nav-btn active" data-page="dashboard">
-        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Dashboard</span></span>
+        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></span>
       </button>
       <button type="button" class="nav-btn" data-page="contacts">
         <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Contacts</span></span>
@@ -838,13 +946,15 @@ body { font-size: 15px; overflow: hidden; }
         <span class="nav-badge" id="inbox-badge">0</span>
       </button>
     </nav>
-
+    <div class="brand-sub js-sync-status" id="sync-status"><span class="sync-dot"></span>Loading…</div>
   </aside>
 
   <div class="main">
     <header class="lhead" id="lhead">
       <button type="button" class="iconbtn" id="back-btn" aria-label="Back" hidden><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
-      <h1 id="page-title">Dashboard</h1>
+      <span id="page-icon"></span>
+      <h1 id="page-title">Contacts</h1>
+      <div id="modes"></div>
       <input class="lsearch" id="q-input" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search">
       <button type="button" class="iconbtn" id="search-btn" aria-label="Search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
       <button type="button" class="iconbtn" id="sync-assets-btn" aria-label="Sync calls and emails" title="Fetch the latest calls and emails"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span class="lbl">Sync Calls &amp; Emails</span></button>
@@ -854,6 +964,7 @@ body { font-size: 15px; overflow: hidden; }
       <div id="notice"></div>
       <main class="content" id="view"></main>
     </div>
+    <footer id="pager"></footer>
   </div>
 </div>
 
@@ -885,7 +996,7 @@ body { font-size: 15px; overflow: hidden; }
     'Activity type':'Type d’activité', 'No automatic calls or messages.':'Aucun appel ni message automatique.', 'Description':'Description',
     'Open deals only, weighted by probability.':'Affaires ouvertes uniquement, pondérées par probabilité.', 'No deals yet.':'Aucune affaire pour le moment.',
     'Deal updated elsewhere. Refresh before editing.':'Affaire modifiée ailleurs. Actualisez avant de la modifier.',
-    'Dashboard': 'Tableau de bord', 'Contacts': 'Contacts', 'Companies': 'Entreprises', 'Activities': 'Activités', 'Inbox': 'À traiter', 'Changes': 'Modifications', 'Contact': 'Contact', 'Company': 'Entreprise', 'Kaby activity': 'Activité de Kaby',
+    'Full record':'Fiche complète', 'Home':'Accueil', 'Dashboard': 'Tableau de bord', 'Contacts': 'Contacts', 'Companies': 'Entreprises', 'Activities': 'Activités', 'Inbox': 'À traiter', 'Changes': 'Modifications', 'Contact': 'Contact', 'Company': 'Entreprise', 'Kaby activity': 'Activité de Kaby',
     'Back': 'Retour', 'Search': 'Rechercher', 'Close': 'Fermer', 'Close search': 'Fermer la recherche', 'Back to the list': 'Retour à la liste', 'Back to the dashboard': 'Retour au tableau de bord', 'Main navigation': 'Navigation',
     'Search contacts, companies, email': 'Rechercher un contact, une entreprise, un e-mail', 'Search companies, domain, industry': 'Rechercher une entreprise, un site, un secteur', 'Search calls, emails, numbers, transcripts': 'Rechercher un appel, un e-mail, un numéro', 'Search unhandled calls, texts, emails': 'Rechercher dans ce qui reste à traiter',
     'New contact': 'Nouveau contact', 'New company': 'Nouvelle entreprise', 'Refresh': 'Actualiser', 'Sync Calls & Emails': 'Actualiser appels et e-mails', 'Sync calls and emails': 'Actualiser appels et e-mails', 'Syncing calls and emails': 'Actualisation des appels et e-mails', 'Syncing…': 'Actualisation…', 'Fetch the latest calls and emails': 'Récupérer les derniers appels et e-mails',
@@ -1088,7 +1199,8 @@ body { font-size: 15px; overflow: hidden; }
   }
 
   const ui = {
-    page: 'dashboard',
+    page: 'contacts',
+    dealSearch: '',
     dashTab: 'crm', // the Dashboard page: 'crm' (the tiles) or 'kaby' (Kaby's activity, drawn by Kybernos)
     recordType: null, // 'contact' | 'company' | null
     recordId: null,
@@ -1822,6 +1934,99 @@ function docIdentity(kind, value, options, h) {
     return `<div class="doc-split">${list()}<aside class="doc-pane"><div class="doc-tools"><button class="btn btn-sm" data-expand-doc>Full record</button><button class="btn btn-sm" data-close-doc>Close</button></div>${sheet}</aside></div>`;
   }
 
+  // ALM list state belongs to this frame, never to the CRM journal.
+  const word = (en, fr) => FR ? fr : en;
+  const lists = new Map();
+  function listState() {
+    if (!lists.has(ui.page)) lists.set(ui.page, { mode:'list', offset:0, limit:20, sort:0, reverse:false, filter:'', folded:false, pins:new Set() });
+    return lists.get(ui.page);
+  }
+  const tones = { Lead:'gray', Qualified:'blue', Proposal:'orange', Customer:'green', Won:'green', Lost:'red' };
+  const stageName = key => ui.page === 'deals' && key === 'Lead' ? word('Prospecting','Prospection') : key;
+  function distribution(rows, stages, goal) {
+    const state = listState();
+    const counts = stages.map(key => rows.filter(r => r.stage === key).length);
+    const percent = n => rows.length ? Math.round(n * 100 / rows.length) : 0;
+    let edge = 0;
+    const stops = counts.map((n,i) => {
+      const start = edge;
+      edge += n * 100 / (rows.length || 1);
+      return `var(--${tones[stages[i]]}) ${start}% ${edge}%`;
+    });
+    stops.push(`var(--border) ${edge}% 100%`);
+    return `<section class="distribution"><button data-fold aria-expanded="${!state.folded}" aria-label="${word('Stage breakdown','Répartition par étape')}">${state.folded ? '⌄' : '⌃'}</button>
+      ${state.folded ? word('Stage breakdown','Répartition par étape') : `<div class="ring" style="background:conic-gradient(${stops.join(',')})"><div><b>${percent(counts[stages.indexOf(goal)])}%</b>${goal === 'Won' ? word('won','gagnées') : word('customers','clients')}</div></div>
+      <div>${stages.map((key,i) => `<button class="stat" data-stage-key="${key}"><i style="background:var(--${tones[key]})"></i><span>${stageName(key)}</span><b>${counts[i]}</b><small>${percent(counts[i])}%</small></button>`).join('')}</div>`}
+    </section>`;
+  }
+  function setListFilter(value) {
+    listState().offset = 0;
+    if (ui.page === 'contacts') ui.contactFilter = value;
+    else if (ui.page === 'companies') ui.companyFilter = value;
+    else listState().filter = value;
+  }
+  function listHead(kind) {
+    const paths = {list:'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',grid:'M3 3h18v18H3zM3 9h18M3 15h18M10 3v18',cards:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',board:'M3 3h18v18H3zM9 3v13M15 3v8'};
+    const names = [word('List','Liste'),word('Table','Tableau'),word('Cards','Cartes'),'Kanban'];
+    return Object.keys(paths).slice(0,kind === 'companies' ? 2 : 4).map((mode,i) => `<button data-mode="${mode}" aria-pressed="${listState().mode === mode}" title="${names[i]}" aria-label="${names[i]}"><svg viewBox="0 0 24 24" class="ic"><path d="${paths[mode]}"/></svg></button>`).join('');
+  }
+  function listPage(kind, source, options, empty) {
+    const state = listState(), people = kind === 'contacts', deals = kind === 'deals';
+    const stages = deals ? dealStages : ['Lead','Qualified','Proposal','Customer'];
+    const goal = deals ? 'Won' : 'Customer';
+    const title = people ? word('Full name','Nom complet') : deals ? word('Subject','Objet') : word('Company name','Raison sociale');
+    const labels = people ? [title,word('Status','Statut'),word('Company','Entreprise'),word('Estimated heat','Température estimée')] : deals ? [title,word('Stage','Étape'),word('Amount (€)','Montant (€)'),word('Closing (%)','Signature (%)')] : [title,word('Industry','Secteur'),word('City','Ville'),'Contacts'];
+    const filter = people ? ui.contactFilter : deals ? state.filter : ui.companyFilter;
+    const counts = new Map();
+    if (!people && !deals) for (const c of db.contacts) counts.set(c.companyId,(counts.get(c.companyId)||0)+1);
+    // A read-only stage proxy, not a stored lead score.
+    const heat = {Lead:word('Cold','Froid'),Qualified:word('Warm','Tiède'),Proposal:word('Hot','Chaud')};
+    const hint = word('Estimated from stage: lead = cold, qualified = warm, proposal = hot','Estimation selon le statut : prospect = froid, qualifié = tiède, proposition = chaud');
+    const values = r => deals ? [r.title,r.stage,r.amount,r.odds] : people ? [r.name,r.stage,companyById(r.companyId)?.name,heat[r.stage]] : [r.name,r.industry,r.location,counts.get(r.id)||0];
+    const rows = source.slice().sort((a,b) => {
+      const pinned = Number(state.pins.has(b.id))-Number(state.pins.has(a.id));
+      if (pinned || !state.sort) return pinned;
+      const col = state.sort - 1;
+      return String(values(a)[col] ?? '').localeCompare(String(values(b)[col] ?? ''),LOCALE,{numeric:true}) * (state.reverse ? -1 : 1);
+    });
+    const pageSize = state.mode === 'board' ? Math.max(1,rows.length) : state.limit;
+    const pages = Math.ceil(rows.length/pageSize) || 1;
+    state.offset = Math.min(state.offset,pages-1);
+    const start = state.offset * pageSize;
+    const visible = rows.slice(start,start+pageSize);
+    const footer = document.getElementById('pager');
+    if (!ui.recordType && state.mode !== 'board') footer.innerHTML = `<label><select data-limit aria-label="${word('Per page','Par page')}">${[10,20,50,100].map(n => `<option ${n===state.limit?'selected':''}>${n}</option>`).join('')}</select> <span>${word('per page','par page')}</span></label><span>${rows.length} ${rows.length===1 ? word('result','résultat') : word('results','résultats')}</span><div><button data-step="-1" aria-label="${word('Previous','Précédent')}" ${start?'':'disabled'}>‹</button> ${state.offset+1} ${word('of','sur')} ${pages} <button data-step="1" aria-label="${word('Next','Suivant')}" ${state.offset+1===pages?'disabled':''}>›</button></div>`;
+    const controls = `<div class="fields"><input type="search" data-directory-search aria-label="${esc(SEARCH[kind].hint)}" placeholder="${word('Search','Rechercher')}" value="${esc(ui[SEARCH[kind].key])}"><select data-list-filter aria-label="${labels[1]}">${options.map((key,i) => `<option value="${esc(key)}" ${key===filter?'selected':''}>${i ? esc(stageName(key)) : labels[1]}</option>`).join('')}</select><button data-group aria-pressed="${state.grouped===true}">${ic('list')} ${word('Group','Grouper')}</button><button data-sort="1">${state.reverse?'↓':'↑'} ${deals ? labels[0] : word('Name','Nom')}</button></div>`;
+    const top = ui.recordType ? '' : controls + ((people||deals) && rows.length ? distribution(rows,stages,goal) : '');
+    if (!rows.length) return top + empty;
+    const header = `<div class="line headings">${labels.map((text,i) => `<button ${ui.recordType ? 'disabled' : ''} data-sort="${i+1}" ${people && i===3 ? `title="${hint}"`:''}>${text} ${state.sort===i+1 ? state.reverse?'↓':'↑':'↕'}</button>`).join('')}<small>${visible.length} ${word('of','sur')} ${rows.length}</small></div>`;
+    function row(r) {
+      const co = people || deals ? companyById(r.companyId) : r;
+      const icon = people ? identity('contact',r) : co ? identity('company',co) : ic('building');
+      const name = deals ? `<button class="u deal-title" data-deal="${esc(r.id)}">${esc(r.title)}</button>` : exTag(samples[kind].has(r.id),r.name);
+      const badge = `<span class="bd ${tones[r.stage] || 'gray'}">${esc(stageName(r.stage)) || '—'}</span>`;
+      const temperature = people ? `<span title="${hint}">${docDisplay('Temperature',heat[r.stage],{level:({Lead:'cold',Qualified:'warm',Proposal:'hot'})[r.stage]})}</span>` : '';
+      const tail = people ? temperature : deals ? docDisplay('Progress',r.odds) : counts.get(r.id)||0;
+      const call = people && r.needsAction ? `<button data-kaby-call="${esc(r.id)}" aria-label="Ask Kaby to call back ${esc(r.name)}" title="Ask Kaby to call back">${ic('phone','sm')}</button>` : '';
+      const attr = deals ? 'deal-row' : people ? 'open-contact' : 'open-company';
+      const pin = word('Pin to top','Épingler en haut');
+      return `<div class="line lrow tap" role="button" tabindex="0" data-${attr}="${esc(r.id)}">
+        <div class="who">${icon}<div>${name}${deals?partyLinks(r):''}<div class="compact-detail">${people?temperature:deals?fmtMoney(r.amount):esc(r.location)}</div></div></div>
+        <div>${deals||people ? badge : `<span class="u">${esc(r.industry)||'—'}</span>`}</div>
+        <div>${people ? co ? companyLink(co) : '—' : deals ? fmtMoney(r.amount) : `<span class="u">${esc(r.location)||'—'}</span>`}</div>
+        <div>${tail}</div><div class="tools">${call}<button ${ui.recordType ? 'hidden' : ''} aria-label="${pin}" title="${pin}" data-pin-row="${esc(r.id)}" aria-pressed="${state.pins.has(r.id)}"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h12l-2 3v6l4 4H4l4-4V6zM12 16v6"/></svg></button></div></div>`;
+    }
+    const grouped = state.grouped || state.mode==='board';
+    const groups = state.mode === 'board' ? [...new Set([...stages,...visible.map(r=>r.stage)])] : grouped ? [...new Set(visible.map(r=>values(r)[1]))] : [null];
+    return top + `<div class="results ${state.mode}">${groups.map(key => `<section>${grouped ? `<strong class="group-name"><span>${esc(stageName(key))||'—'}</span>${deals ? ' · '+fmtMoney(dealSum(rows.filter(r=>r.stage===key))) : ''}</strong>`:''}${header}${visible.filter(r=>!grouped||values(r)[1]===key).map(row).join('')}</section>`).join('')}</div>`;
+  }
+  function dealList() {
+    const state = listState();
+    const q = ui.dealSearch.trim().toLowerCase();
+    const rows = db.deals.filter(r => (!state.filter || r.stage===state.filter) && [r.title,companyById(r.companyId)?.name,contactById(r.contactId)?.name].join(' ').toLowerCase().includes(q));
+    return listPage('deals',rows,['',...dealStages],lempty('activity',db.deals.length ? word('No matching deals','Aucune affaire correspondante') : 'No deals yet.')) + renderDeals();
+  }
+
   function renderContacts() {
     const q = ui.contactSearch.trim().toLowerCase();
     const chips = ['All', 'Needs action', 'Lead', 'Qualified', 'Proposal', 'Customer'];
@@ -1836,31 +2041,8 @@ function docIdentity(kind, value, options, h) {
       return true;
     });
 
-    const list = rows.length
-      ? lgroup(rows.map((c) => {
-        const co = companyById(c.companyId);
-        const call = c.needsAction
-          ? `<button type="button" class="rb call" data-kaby-call="${esc(c.id)}" aria-label="Ask Kaby to call back ${esc(c.name)}" title="Ask Kaby to call back">${ic('phone', 'sm')}</button>`
-          : '';
-        return tapRow(`data-open-contact="${esc(c.id)}"`, {
-          lead: identity('contact', c),
-          t: exTag(samples.contacts.has(c.id), c.name),
-          s: (c.role ? '<span>' + esc(c.role) + '</span>' : '') + (co ? companyLink(co) : ''),
-          right: crmStagePill(c.stage) + (c.dealValue ? `<span class="amt">${fmtMoney(c.dealValue)}</span>` : ''),
-          after: call
-        });
-      }))
-      : db.contacts.length === 0 ? lempty('users', 'No contacts yet', 'Add your first contact with the button at the top, or ask Kaby to import your list.') : lempty(q ? 'search' : 'users', q ? 'No contact matches' : 'No contacts here', q ? '' : 'Change the filter to see the others.');
-
-    return `
-      ${bvContactsBar()}
-      <div class="toolbar">
-        <div class="chips">
-          ${chips.map((ch) => `<button type="button" class="chip ${ui.contactFilter === ch ? 'active' : ''}" data-cfilter="${esc(ch)}">${esc(ch)}</button>`).join('')}
-        </div>
-      </div>
-      ${list}
-    `;
+    const empty = rows.length ? '' : db.contacts.length === 0 ? lempty('users', 'No contacts yet', 'Add your first contact with the button at the top, or ask Kaby to import your list.') : lempty(q ? 'search' : 'users', q ? 'No contact matches' : 'No contacts here', q ? '' : 'Change the filter to see the others.');
+    return bvContactsBar() + listPage('contacts', rows, chips, empty);
   }
 
   function activityTypeMeta(type) {
@@ -1944,13 +2126,7 @@ function docDisplay(kind, value, options = {}) {
     const forecast = open.reduce((n,d) => n + d.amount * d.odds / 100,0);
     const legacy = db.contacts.reduce((n,c) => n + (c.stage === 'Customer' ? 0 : Number(c.dealValue || 0)),0);
     return `<div class="forecast"><div><span>Open pipeline</span><b>${fmtMoney(dealSum(open))}</b></div><div><span>Weighted forecast</span><b>${fmtMoney(forecast)}</b></div></div>
-      ${db.deals.length ? '' : '<p>No deals yet.</p>'}
-      <div class="deal-board">${dealStages.map((stage,i) => {
-        const rows = db.deals.filter(d => d.stage === stage);
-        return `<section class="deal-lane" style="--lane:var(--${['ink-3','accent','note','ok','warn'][i]})">
-          <strong><span>${stage}</span>${rows.length}</strong><small>${fmtMoney(dealSum(rows))}</small>
-          ${rows.map(d => `<button class="deal-card" type="button" data-deal="${esc(d.id)}"><b class="u">${esc(d.title)}</b><span>${fmtMoney(d.amount)}</span><span>${docDisplay('Progress',d.odds)}</span></button>${partyLinks(d)}`).join('')}</section>`;
-      }).join('')}</div><p class="work-muted">Open deals only, weighted by probability.</p>
+      <p class="work-muted">Open deals only, weighted by probability.</p>
       ${legacy ? `<button class="bv-link" style="display:block;text-align:left" data-go="contacts" data-filter="All"><span>Contact estimates (not included)</span> · ${fmtMoney(legacy)}</button>` : ''}`;
   }
   function planRow(a) {
@@ -2132,26 +2308,8 @@ function docDisplay(kind, value, options = {}) {
       return true;
     });
 
-    const list = rows.length
-      ? lgroup(rows.map((co) => {
-        const count = db.contacts.filter((c) => c.companyId === co.id).length;
-        return tapRow(`data-open-company="${esc(co.id)}"`, {
-          lead: identity('company', co),
-          t: exTag(samples.companies.has(co.id), co.name),
-          s: esc([co.industry, co.location].filter(Boolean).join(' · ')),
-          right: `<span class="amt">${fmtMoney(co.arr)}</span><span>${count} ${count === 1 ? 'contact' : 'contacts'}</span>`
-        });
-      }))
-      : db.companies.length === 0 ? lempty('building', 'No companies yet', 'Add your first company with the button at the top.') : lempty(q ? 'search' : 'building', q ? 'No company matches' : 'No companies here', q ? '' : 'Change the filter to see the others.');
-
-    return `
-      <div class="toolbar">
-        <div class="chips">
-          ${industries.map((ind) => `<button type="button" class="chip ${ui.companyFilter === ind ? 'active' : ''}" data-cofilter="${esc(ind)}">${esc(ind)}</button>`).join('')}
-        </div>
-      </div>
-      ${list}
-    `;
+    const empty = rows.length ? '' : db.companies.length === 0 ? lempty('building', 'No companies yet', 'Add your first company with the button at the top.') : lempty(q ? 'search' : 'building', q ? 'No company matches' : 'No companies here', q ? '' : 'Change the filter to see the others.');
+    return listPage('companies', rows, industries, empty);
   }
 
   function renderCompanyRecord(id) {
@@ -2264,6 +2422,7 @@ function docDisplay(kind, value, options = {}) {
 
   // The pages that have a search, and what it searches. The field lives in the header; the views keep only their filters.
   const SEARCH = {
+    deals: { key:'dealSearch', hint:word('Subject, contact, company','Objet, contact, entreprise') },
     contacts: { key: 'contactSearch', hint: 'Search contacts, companies, email' },
     companies: { key: 'companySearch', hint: 'Search companies, domain, industry' },
     activities: { key: 'activitySearch', hint: 'Search calls, emails, numbers, transcripts' },
@@ -2850,17 +3009,22 @@ function docDisplay(kind, value, options = {}) {
     title.textContent = onRecord ? (ui.recordType === 'contact' ? 'Contact' : 'Company') : (PAGE_TITLE[ui.page] || 'CRM');
 
     if (sk) {
-      if (q.dataset.q !== sk.key) { q.dataset.q = sk.key; q.value = ui[sk.key]; }
+      if (q.dataset.q !== sk.key || q.value !== ui[sk.key]) { q.dataset.q = sk.key; q.value = ui[sk.key]; }
       q.placeholder = sk.hint;
       q.setAttribute('aria-label', sk.hint);
     }
 
+    const listing = !onRecord && ['contacts','companies','deals'].includes(ui.page) && !(ui.page==='contacts' && ui.contactsView);
+    document.getElementById('modes').innerHTML = listing ? listHead(ui.page) : '';
+    document.getElementById('page-icon').innerHTML = onRecord ? '' : document.querySelector('.nav-btn.active svg')?.outerHTML || '';
+    if (listing) title.textContent = {contacts:'Contact',companies:'Company',deals:word('Deal','Affaire')}[ui.page];
     // The one main action of the page
     let action = 'new-contact', label = 'New contact', icon = 'plus';
     if (ui.page === 'companies' && !onRecord) { action = 'new-company'; label = 'New company'; }
     if (ui.page === 'changes') { action = 'refresh-changes'; label = 'Refresh'; icon = 'refresh'; }
     if (ui.page === 'deals') { action = 'new-deal'; label = 'New deal'; }
     if (ui.page === 'activities') { action = 'plan'; label = 'Schedule'; }
+    if (listing) label = word('Add ','Ajouter ') + (FR ? inFrench(title.textContent) : title.textContent);
     cta.dataset.action = action;
     cta.setAttribute('aria-label', label);
     cta.title = label;
@@ -2879,6 +3043,7 @@ function docDisplay(kind, value, options = {}) {
   }
 
   function renderBody() {
+    document.getElementById('pager').replaceChildren();
     renderNotice();
     if (!loaded) {
       document.getElementById('view').innerHTML = loadError ? lempty('building', 'Your CRM could not be loaded', 'Open it from Kybernos, or try again.') + '<div class="lretry"><button type="button" class="btn" data-reload>Try again</button></div>' : lempty('refresh', 'Loading…');
@@ -2891,7 +3056,7 @@ function docDisplay(kind, value, options = {}) {
     if (ui.page === 'dashboard') view.innerHTML = renderDashboard();
     else if (ui.page === 'contacts') view.innerHTML = !ui.recordType && ui.contactsView && bizState.crmLinked && bizObject('contact') ? renderBizView('contact', bvCrmTab(false)) : renderDirectory('contact');
     else if (ui.page === 'companies') view.innerHTML = renderDirectory('company');
-    else if (ui.page === 'deals') view.innerHTML = renderDeals();
+    else if (ui.page === 'deals') view.innerHTML = dealList();
     else if (ui.page === 'activities') view.innerHTML = renderActivities();
     else if (ui.page === 'inbox') view.innerHTML = renderInbox();
     else if (ui.page === 'changes') view.innerHTML = renderChanges();
@@ -3175,6 +3340,21 @@ function docDisplay(kind, value, options = {}) {
     if (e.target.closest('[data-bv-view],[data-bv-pop],[data-bv-month],[data-bv-add-sort],[data-bv-del-sort],[data-bv-add-cond],[data-bv-del-cond]') && bvClick(e)) return;
     // Buttons that hold an icon are hit through their svg: always ask for the closest element with the id
     const byId = (id) => e.target.closest('#' + id);
+    const control = e.target.closest('[data-mode],[data-fold],[data-sort],[data-step],[data-stage-key],[data-pin-row],[data-group]');
+    if (control) {
+      const a = control.dataset, state = listState();
+      if (a.mode) state.mode = a.mode;
+      if ('fold' in a) state.folded = !state.folded;
+      if ('group' in a) state.grouped = !state.grouped;
+      if (a.step) { state.offset += Number(a.step); document.getElementById('scroll').scrollTop = 0; }
+      if (a.sort) { state.reverse = state.sort === +a.sort && !state.reverse; state.sort = +a.sort; state.offset = 0; }
+      if (a.stageKey) setListFilter(a.stageKey);
+      if (a.pinRow) {
+        if (state.pins.has(a.pinRow)) state.pins.delete(a.pinRow);
+        else state.pins.add(a.pinRow);
+      }
+      render(); return;
+    }
     const navBtn = e.target.closest('.nav-btn');
     if (navBtn) { goPage(navBtn.dataset.page); return; }
 
@@ -3192,6 +3372,8 @@ function docDisplay(kind, value, options = {}) {
       return;
     }
 
+    const dealRow = e.target.closest('[data-deal-row]');
+    if (dealRow) { openWork(false, dealRow.dataset.dealRow); return; }
     const work = e.target.closest('[data-deal],[data-plan],[data-finish]');
     if (work) {
       const {deal,plan,finish} = work.dataset;
@@ -3283,12 +3465,6 @@ function docDisplay(kind, value, options = {}) {
     if (byId('cancel-edit-contact')) { ui.editingContact = false; render(); return; }
     if (byId('edit-company-btn')) { ui.editingCompany = true; render(); return; }
     if (byId('cancel-edit-company')) { ui.editingCompany = false; render(); return; }
-
-    const cfilter = e.target.closest('[data-cfilter]');
-    if (cfilter) { ui.recordType = ui.recordId = null; ui.contactFilter = cfilter.dataset.cfilter; render(); return; }
-
-    const cofilter = e.target.closest('[data-cofilter]');
-    if (cofilter) { ui.recordType = ui.recordId = null; ui.companyFilter = cofilter.dataset.cofilter; render(); return; }
 
     const ifilter = e.target.closest('[data-ifilter]');
     if (ifilter) { ui.inboxFilter = ifilter.dataset.ifilter; render(); return; }
@@ -3408,6 +3584,15 @@ function docDisplay(kind, value, options = {}) {
   });
 
   document.addEventListener('input', (e) => {
+    if (e.target.matches('[data-directory-search]')) {
+      const pos = e.target.selectionStart;
+      ui[SEARCH[ui.page].key] = e.target.value;
+      listState().offset = 0;
+      renderBody();
+      const input = document.querySelector('[data-directory-search]');
+      input.focus({preventScroll:true}); input.setSelectionRange(pos,pos);
+      return;
+    }
     if (e.target.id === 'q-input') {
       const key = e.target.dataset.q;
       if (key && Object.prototype.hasOwnProperty.call(ui, key)) { ui[key] = e.target.value; renderBody(); }
@@ -3415,6 +3600,8 @@ function docDisplay(kind, value, options = {}) {
   });
 
   document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-list-filter]')) { setListFilter(e.target.value); render(); return; }
+    if (e.target.matches('[data-limit]')) { listState().limit = +e.target.value; listState().offset = 0; render(); return; }
     bvInput(e);
   });
   // A row that opens something is a div with role=button: Enter and Space open it, as on a button.
