@@ -102,6 +102,8 @@ const SCREEN_APPS = {
   properties: { name: kt('Agence immobilière', 'Real estate agency'), icon: 'building-2', color: '#9c4221', tables: ['contact'], rules: ['property', 'sales', 'lettings'], side: [['property'], ['sales'], ['lettings'], ['Reports', 'Rapports', 'notepad-text', [['property', 'district', 'Properties by District', 'Biens par quartier'], ['sales', 'source', 'Sales by Source', 'Ventes par origine']]]],
     home: () => [panelOf('for_sale'), panelOf('to_let'), panelOf('open_sales'), panelOf('offers'), panelOf('ideas'), panelOf('next'), panelOf('mandates'), panelOf('viewings')] },
 };
+/* the skills are files, not tables: skills.js reads them, makes the side and the home */
+SCREEN_APPS.skills = { name: 'Skills', icon: 'sparkles', color: '#7048e8', rules: ['skill'], tables: [], side: [], home: () => [] };
 /* the rules of the CRM, drawn inside the CRM's own page (kybernos-plugin/apps/crm): `solo`, one page without a menu */
 SCREEN_APPS.crm = { name: 'CRM', icon: 'user', color: '#0b7285', solo: 'rules', rules: ['deal', 'company', 'contact'], tables: ['contact'], side: [], home: () => [] };
 const APP = (id => ({ id, ...SCREEN_APPS[id] }))(Object.hasOwn(SCREEN_APPS, QS.get('app') || '') ? QS.get('app') : 'alm');

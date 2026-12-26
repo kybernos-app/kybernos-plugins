@@ -1782,6 +1782,7 @@ window.__ModuleLoader__.load({
         { id: 'helpdesk', label: { en: 'HelpDesk', fr: 'HelpDesk' }, tables: ['support_ticket'], adds: 'helpdesk', screens: 'helpdesk', whole: ['support_ticket'], order: 16 },
         { id: 'creative', label: { en: 'Creative Studio', fr: 'Creative Studio' }, tables: ['creation', 'creative_asset', 'creation_export', 'campaign'], needs: ['creation'], adds: 'creative', screens: 'creative', whole: ['creation', 'creative_asset'], over: 9, order: 16 },
         { id: 'memory', label: { en: 'Memory', fr: 'Mémoire' }, tables: [LOG_TAB], any: true, free: true, order: 17 },
+        { id: 'skills', label: { en: 'Skills', fr: 'Skills' }, tables: [LOG_TAB], any: true, free: true, order: 18 },
         { id: 'journal', label: { en: 'Activity Log', fr: 'Journal d’activité' }, tables: [LOG_TAB], any: true, order: 20 },
         { id: 'access', label: { en: 'Access', fr: 'Accès' }, tables: [LOG_TAB], any: true, order: 21 },
       ])
@@ -1793,6 +1794,10 @@ window.__ModuleLoader__.load({
       const rightsUrl = (lang, object) => BASE + '/screens/rights.html' + qs(Object.assign({ lang }, object ? { object } : {}))
       /** What Kaby remembers (screens/memory.html): the memories of the account, the lessons of the agent teams, those of the workspace. No app holds them. */
       const memoryUrl = (lang) => BASE + '/screens/memory.html' + qs({ lang })
+      /** The skills of Kaby (screens/skills.html): files of this computer, read through the routes of kybernos-skills. No app holds them. */
+      const skillsUrl = (lang) => BASE + '/screens/skills.html' + qs({ app: 'skills', lang })
+      /** The page of a module no app holds: each has its own, the rights and the activity log share one. */
+      const freeUrl = (id, lang) => id === 'memory' ? memoryUrl(lang) : id === 'skills' ? skillsUrl(lang) : rightsUrl(lang, id === 'journal' ? 'activity' : '')
       /** The table a module opens on in this database. */
       const firstOf = (m, d) => m.tables.find((k) => k === LOG_TAB || d.objects.some((o) => o.key === k)) || ''
       /** Whether this database holds what the module shows. */
@@ -5045,9 +5050,9 @@ window.__ModuleLoader__.load({
 
           // the rights and the activity log are two doors to one page, for the whole Kybernos (the Journal tab of an app stays with its app)
           if (!loading && !failed && solo !== null && (solo.free === true ? screen !== 'new' : screen === 'app' && (solo.id === 'access' || solo.id === 'journal'))) {
-            return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': solo.id === 'memory' ? 'memory' : 'access', ref: wrapRef },
+            return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': solo.free === true ? solo.id : 'access', ref: wrapRef },
               h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
-              h(ScreenFrame, { key: solo.id, url: solo.id === 'memory' ? memoryUrl(kt('fr', 'en')) : rightsUrl(kt('fr', 'en'), solo.id === 'journal' ? 'activity' : ''), title: solo.label[kt('fr', 'en')] }))
+              h(ScreenFrame, { key: solo.id, url: freeUrl(solo.id, kt('fr', 'en')), title: solo.label[kt('fr', 'en')] }))
           }
 
           const inTable = screen === 'app' && ready && !loading && !failed
@@ -5283,7 +5288,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { rightsUrl, memoryUrl, ownScreens, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { rightsUrl, memoryUrl, skillsUrl, freeUrl, ownScreens, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

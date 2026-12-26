@@ -258,4 +258,4 @@ export function diffOf (from, to) {
 /** Where a skill came from, noted when it is installed; what is known of it later is added (`facts`: audit, installs). */
 export const noteSource = (dsh, name, source, now = Date.now(), facts = {}) => withDesk(dsh, (state, of) => { const s = of(name); s.from = { ...(s.from?.source === source ? s.from : { source, at: new Date(now).toISOString() }), ...facts } })
 /** Since when a skill has not been used, in ms: its last use, else the day it came; never before the count began. */
-export const idleSince = (desk, name, last) => Math.max(desk.started ?? Infinity, Date.parse(last ?? desk.skills[name]?.from?.at ?? '') || 0)
+export const idleSince = (desk, name, last) => Math.max(desk.started ?? Infinity, Date.parse(last ?? desk.skills[name]?.from?.at ?? desk.skills[name]?.versions?.[0]?.at ?? '') || 0)

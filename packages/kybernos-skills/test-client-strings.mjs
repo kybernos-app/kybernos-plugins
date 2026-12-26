@@ -123,7 +123,11 @@ for (const st of ['later', 'never', 'done']) assert.ok(dict.has('ls2.rep.s.' + s
 const scoutHost = readFileSync(join(here, 'scout.mjs'), 'utf8')
 const scoutCodes = [...scoutHost.matchAll(/\berror: '([a-z_]+)'/g)].map((m) => m[1])
 assert.ok(scoutCodes.length >= 3, 'the codes of scout.mjs were read (' + scoutCodes.length + ')')
-const codes = new Set([...literal, ...built, ...learnedCodes, ...settingsCodes, ...repeatCodes, ...scoutCodes])
+// The rules of the person (skill-app.mjs, `gate`) answer an install of this page too.
+const ruleCodes = [...readFileSync(join(here, 'skill-app.mjs'), 'utf8').matchAll(/\berror: '(rule[a-z_]*)'/g)].map((m) => m[1])
+assert.ok(ruleCodes.length >= 2, 'the codes of the rules were read')
+for (const a of ['installed', 'written', 'edited', 'on', 'off', 'deleted']) assert.ok(dict.has('ln.j.act.' + a), 'no sentence for the act ' + a)
+const codes = new Set([...ruleCodes, ...literal, ...built, ...learnedCodes, ...settingsCodes, ...repeatCodes, ...scoutCodes])
 // Nobody reads these on the screen: an image route, a method guard of a route the page never gets wrong, a note the page does not show.
 const unseen = new Set(['get_required', 'post_required', 'no_cover', 'cover_unreadable', 'bad_name', 'bad_root', 'bad_path', 'bad_target'])
 const noHe = [...codes].filter((w) => !unseen.has(w) && !dict.has('he.' + w))

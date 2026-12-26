@@ -145,7 +145,7 @@ export function makeSkillApp (api, { now = () => Date.now(), model = () => db()?
         return {
           name: e.name, title: s?.title ?? null, root: e.root, folder: e.folder ?? e.file, description: e.description, whenToUse: e.whenToUse, active: e.active, writable: e.writable, modifiedAt: e.modifiedAt,
           origin: originOf(e, desk, ledger), source: s?.from?.source ?? null, ver: e.writable ? s?.versions.at(-1)?.n ?? 1 : null, ...used, idle: Math.max(0, Math.floor((now() - idleSince(desk, e.name, used.last)) / DAY)), runs: runsOf(e), cover: api.cover(e.name),
-          teamVersion: e.teamVersion ?? null, teamModified: e.teamModified === true,
+          teamVersion: e.teamVersion ?? null, teamModified: e.teamModified === true, catalogueHash: e.catalogueHash ?? null,
           ...(l === undefined ? {} : { alone: l.by === 'kaby' && l.mode === 'auto' && l.reviewed !== true, score: Number.isFinite(l.score) ? l.score : null, shared: l.sharedAt !== null && l.sharedAt !== undefined, chats: l.uses }),
         }
       }),

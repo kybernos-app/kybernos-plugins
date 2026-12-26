@@ -332,6 +332,25 @@ Applications › Memory: one table of what Kaby remembers, on the engine of the 
   `kybernos-cloud` and `kybernos-memory` follow no rights yet, so it does not protect the memories of a Kybernos that several people open.
 - A place that does not answer says so in a banner, and the others are still shown. The switches of the memory stay in Settings › Memory & Lessons.
 
+## Skills (`screens/skills.html`, `skills.js`, `skills-kaby.js`, `skills.css`, since 2026-12-26)
+
+Applications › Skills: the skills of Kaby on the engine of the ALM's screens. A skill stays a `SKILL.md` file on this computer, the only source of its text: no app holds these rows, and Kaby reads the files whether this page
+exists or not. The Skills page of `kybernos-skills` still works, on the same files.
+
+| Table | Read from | What can be done |
+| --- | --- | --- |
+| Skills | `kybernos-skills`, `/app/list`, `/app/skill` | write, edit (a version at each save), go back to a version, on or off, feature, share, duplicate, delete |
+| Catalogue | `/picks`, `/index`, `/search`, `/scout`; `kybernos-cloud`, `/team/skills` and `/skill-catalogue` | read the text and the checks, install, update. Each shelf fails on its own |
+| To approve | the suggestions of `/learned` and what an agent asked to install | accept, edit, refuse |
+| Log | `/learned/journal`, with whether its chain holds | read |
+| Settings | `/learned/settings`, `/index-source`, `/covers` | one record; only what changed is sent, to the route that keeps it |
+
+- **A table of one record.** `LAY.<table>.single: true` (`app.js`, `oneOf`): the table opens its only record on the whole page, without a list, a crumb, a status, comments or a trail. Any app can declare one.
+- **With Kaby** (`skills-kaby.js`): the panel on the right writes a skill, changes one, or reads a repository, through `/app/kaby`, `/app/repo` and `/app/find`. The model answers with a question or a draft and
+  writes nothing; the checks shown are the host's. « Try on an example » runs the text once on an invented case. A click creates, applies or installs.
+- **Rules.** `rules: ['skill']`: « prevent », on an install (its source, its checks, its installs, whether it runs commands). The host asks them again when it installs, whoever asked. See `test-skill-rules.mjs`.
+- The activity log reads the journal of the skills too, for an administrator.
+
 ## Comments on the screens (`screen-comments.mjs`, since 2026-12-22)
 
 « Ask Kaby » in the header of an app: write for the whole screen, or click a row, a cell or a column and say what to change; it goes to Kaby in a chat and her answer comes back in the panel

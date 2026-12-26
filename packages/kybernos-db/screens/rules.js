@@ -152,7 +152,7 @@ if (APP.rules) {
   A.rsee = id => { A.close(); A.rule(id); };
   /* on a record: what the rules left to do on it, and those that watch it */
   APP.rules.forEach(k => { const t0 = PARTS.tail[k]; PARTS.tail[k] = (d, r) => {
-    const id = real(r.name), todo = rTodo().filter(x => x.on === k && x.record === id), l = (RP.rules || []).filter(x => x.status === 'active' && x.card.spec.on === k && x.card.spec.eff !== 'guide');
+    const id = real(r.name), todo = rTodo().filter(x => x.on === k && x.record === id), l = (RP.rules || []).filter(x => x.status === 'active' && x.card.spec.on === k && x.card.spec.eff !== 'guide' && x.card.spec.ev !== 'install');
     return (todo.length ? sect(rkt('À faire', 'To do'), rRuns(todo.slice(0, 5), 1)) : '') + (t0?.(d, r) || '') + (l.length ? sect(rkt('Règles', 'Rules'), `<div class="rl rs">${l.slice(0, 4).map(x => `<button data-a="rule:${h(x.id)}">${effI(x.card.spec.eff, 15)}<span>${h(x.title)}<small>${h(x.card.phrase)}</small></span></button>`).join('')}</div>${l.length > 4 ? `<button class="lk2" data-a="nav:rules">${rkt('Toutes les règles', 'All the rules')}</button>` : ''}`) : '');
   }; });
   document.addEventListener('input', e => { if (e.target.id === 'rq') { RP.q = e.target.value; draw(); } });

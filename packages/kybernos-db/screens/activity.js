@@ -2,6 +2,7 @@
      the journal of every app this person may see        `/journal`, which the host answers with their rights
      the changes of the rights                          `/rights-log`, an administrator's
      what was answered in « To approve »                the requests of rights.js
+     what happened to the skills of Kaby                `/kybernos-skills/learned/journal`, a chained log that is only read here; an administrator's
      the calls to AI models, connected apps, the web    `/kybernos-log/events`, never what was said; an administrator's
    Each source is read page by page. A source that was read less far back than the others would leave a hole, so nothing older than the shortest reach is shown until « Show older ». */
 Object.assign(ICONS, {
@@ -11,7 +12,7 @@ const ft = (fr, en) => fe(fr, en);
 NM.activity = ft('Journal d’activité', 'Activity Log');
 LAY.activity = { en: NM.activity, fr: NM.activity, icon: 'scroll-text', main: [['title', 'who', 'place'], ['kind', 'at', 'why']], secs: [], cols: ['kind', 'who', 'place', 'at'], std: ['kind', 'who', 'title'], status: 'kind' };
 SPEC.push({ key: 'activity', label: NM.activity, title: 'title', fields: [txf('title', ft('Ce qui s’est passé', 'What Happened')), txf('who', ft('Qui', 'Who')), txf('place', ft('Où', 'Where')), txf('at', ft('Quand', 'When')), txf('why', ft('Pourquoi', 'Why')),
-  chf('kind', ft('Type', 'Kind'), [['record', ft('Fiche', 'Record'), 'blue'], ['rights', ft('Droits', 'Rights'), 'purple'], ['approval', ft('Accord', 'Approval'), 'orange'], ['ai', ft('Appel IA', 'AI Call'), 'teal'], ['service', ft('Service extérieur', 'Outside Service'), 'gray']])] });
+  chf('kind', ft('Type', 'Kind'), [['record', ft('Fiche', 'Record'), 'blue'], ['rights', ft('Droits', 'Rights'), 'purple'], ['approval', ft('Accord', 'Approval'), 'orange'], ['skill', 'Skill', 'green'], ['ai', ft('Appel IA', 'AI Call'), 'teal'], ['service', ft('Service extérieur', 'Outside Service'), 'gray']])] });
 
 const ACT = { src: null, read: 0, busy: false, gap: false }, HEAD_MS = 10000, STEP = 40, ROUNDS = 12;
 const when = t => new Date(t).toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
@@ -39,6 +40,11 @@ function callRows(list, titles) {
   return [...by].map(([k, g]) => actRow('c' + k, g.ai ? 'ai' : 'service', g.to, { title: `${g.what}${ft(' : ', ': ')}${g.n} ${ft('appel', 'call')}${g.n === 1 ? '' : 's'}${g.lost ? ft(`, ${g.lost} échec${g.lost > 1 ? 's' : ''}`, `, ${g.lost} failed`) : ''}`, who: ft('Agent IA', 'AI agent'), place: titles[g.session] || ft('Un chat', 'A chat') }, g));
 }
 
+/* ---------- the skills ---------- */
+const SKILLED = { proposed: ft('Suggéré', 'Suggested'), accepted: ft('Accepté', 'Accepted'), created: ft('Créé par Kaby', 'Created by Kaby'), improved: ft('Amélioré', 'Improved'), discarded: ft('Refusé', 'Refused'), restored: ft('Rétabli', 'Restored'), reverted: ft('Version remise', 'Version put back'), reviewed: ft('Relu', 'Read'), expired: ft('Expiré', 'Expired'), adopted: ft('Repris', 'Adopted'), removed: ft('Retiré', 'Removed'), settings: ft('Réglages changés', 'Settings changed'), paused: ft('Retour à « Demande-moi »', 'Back to “Ask me”'), shared: ft('Proposé à l’équipe', 'Proposed to the team'), installed: ft('Installé', 'Installed'), written: ft('Écrit', 'Written'), edited: ft('Modifié', 'Changed'), on: ft('Allumé', 'Switched on'), off: ft('Éteint', 'Switched off'), deleted: ft('Supprimé', 'Deleted') };
+const skillRowA = e => actRow('s' + e.n, 'skill', +new Date(e.t), { title: `${SKILLED[e.act] || ft('Changé', 'Changed')}${e.skill && e.skill !== '—' ? ft(' : ', ': ') + e.skill : ''}`, who: e.by === 'kaby' ? 'Kaby' : e.by === 'you' ? ft('Le propriétaire', 'The owner') : 'Kybernos', place: 'Skills', why: e.by === 'kaby' && e.mode === 'auto' ? ft('Fait seul, selon ton réglage', 'Done alone, as you set it') : '' }, { ...e, skilled: true });
+const skillBox = e => box('Skills', `<div class="tw"><table class="tb"><tbody>${[['Skill', e.skill], [ft('Version', 'Version'), e.ver ? 'v' + e.ver : ''], [ft('Confiance', 'Confidence'), Number.isFinite(e.score) ? String(e.score) : '']].filter(x => x[1] && x[1] !== '—').map(([a, b]) => `<tr><th scope="row">${a}</th><td>${h(b)}</td></tr>`).join('')}</tbody></table></div><p class="nt">${ft('Les versions et le retour en arrière sont dans le module Skills.', 'The versions, and going back to one, are in the Skills module.')}</p>`);
+
 /* ---------- reading ---------- */
 /* `page(cursor)` answers { list, next, bad }, newest first; `next` null when there is nothing older */
 const source = (kinds, idOf, timeOf, page) => ({ kinds, idOf, timeOf, page, got: new Map(), next: undefined, end: false, bad: false });
@@ -47,6 +53,8 @@ function sources() {
   const l = DBS.map(b => ({ ...source(['record'], e => e.id, e => +new Date(e.at), async c => { const r = await api('GET', '/journal?' + new URLSearchParams({ db: b.id, limit: 100, ...(c ? { before: c } : {}) })); return r.ok ? { list: r.entries, next: r.next } : { bad: true }; }), db: b.id }));
   if (!YOU?.administrator) return l;
   l.push({ ...source(['rights'], e => e.n, e => e.at, async c => { const r = await api('GET', '/rights-log?' + new URLSearchParams({ limit: 100, ...(c ? { before: c } : {}) })); return r.ok ? { list: r.entries, next: r.next } : { bad: true }; }), rights: true });
+  /* its route only takes how many lines to give: going back asks for more of them. A Kybernos without that plugin has no such log, which is not a failure */
+  l.push({ ...source(['skill'], e => e.n, e => +new Date(e.t), async c => { try { const x = await fetch('/kybernos-skills/learned/journal?' + new URLSearchParams({ limit: c || 100 }), { cache: 'no-store', credentials: 'same-origin' }); if (x.status === 404) return { list: [], next: null }; const r = await x.json(); return r.ok === true ? { list: r.entries, next: r.entries.length < Math.min(r.count, 5000) ? r.entries.length * 4 : null } : { bad: true }; } catch { return { bad: true }; } }), skills: true });
   const calls = { ...source(['ai', 'service'], e => e.seq, e => e.at, async c => { try { const r = await (await fetch('/kybernos-log/events?' + new URLSearchParams({ types: 'llm,connector,websearch', limit: 500, ...(c ? { before: c } : {}) }), { cache: 'no-store', credentials: 'same-origin' })).json(); if (r.ok !== true) return { bad: true }; Object.assign(calls.titles, r.titles); const e = r.events; return { list: [...e].reverse(), next: r.hasMore && e.length ? Math.min(...e.map(x => x.seq)) : null }; } catch { return { bad: true }; } }), calls: true, titles: {} };
   return [...l, calls];
 }
@@ -58,7 +66,7 @@ const wanted = () => { const f = vst(NM.activity).flt.find(x => x[0] === 'kind' 
 const usedSources = () => { const k = wanted(); return (ACT.src || []).filter(s => !k || s.kinds.includes(k)); };
 function layActivity() {
   if (!ACT.src) return; const used = usedSources(), far = Math.max(0, ...used.map(farOf)), l = [];
-  (ACT.src || []).forEach(s => { const list = [...s.got.values()]; l.push(...(s.db ? list.map(e => recordRow(s.db, e)) : s.rights ? list.filter(e => e.changes?.length).map(rightsRow) : callRows(list.filter(e => e.at >= far), s.titles))); });
+  (ACT.src || []).forEach(s => { const list = [...s.got.values()]; l.push(...(s.db ? list.map(e => recordRow(s.db, e)) : s.rights ? list.filter(e => e.changes?.length).map(rightsRow) : s.skills ? list.map(skillRowA) : callRows(list.filter(e => e.at >= far), s.titles))); });
   dk('request').rows.filter(r => !['waiting', 'leaving'].includes(fld(dk('request'), 'status').keys[r.status])).forEach(r => { const t = r.q.at || r._c; l.push(actRow('a' + r.name, 'approval', t, { title: `${r.status}${ft(' : ', ': ')}${r.title}`, who: r.by || r.who, place: r.module || '', why: sayA(r.q.reason) }, { q: r.q })); });
   const d = dk('activity'); d.rows = l.filter(r => r._c >= far); d._ix = null; ACT.gap = used.some(s => !s.end); ACT.lost = used.some(s => s.bad);
 }
@@ -96,5 +104,5 @@ function callBox(g) {
   const n = x => x.toLocaleString(LANG === 'fr' ? 'fr-FR' : 'en-GB'), l = [[ft('Appels', 'Calls'), n(g.n)], ...(g.lost ? [[ft('Échecs', 'Failed'), n(g.lost)]] : []), ...(g.ai ? [[ft('Jetons lus', 'Tokens read'), n(g.input)], [ft('Jetons écrits', 'Tokens written'), n(g.output)]] : []), [ft('Premier', 'First'), when(g.from)], [ft('Dernier', 'Last'), when(g.to)]];
   return box(ft('Ce qui est parti', 'What was sent out'), `<div class="tw"><table class="tb"><tbody>${l.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${h(b)}</td></tr>`).join('')}</tbody></table></div><p class="nt">${ft('Le contenu des échanges n’est jamais gardé ici.', 'What was said is never kept here.')}</p>`);
 }
-function activityBox(r) { const e = r.e; if (!e) return ''; return e.q ? requestBox({ ...r, q: e.q }) : e.db ? recordBox(e) : e.changes ? changedBox(e) : callBox(e); }
+function activityBox(r) { const e = r.e; if (!e) return ''; return e.q ? requestBox({ ...r, q: e.q }) : e.db ? recordBox(e) : e.skilled ? skillBox(e) : e.changes ? changedBox(e) : callBox(e); }
 A.takeback = async () => { const e = S.draft.e, r = await api('POST', '/undo', { db: e.db, id: e.id }); if (!r.ok) return toast(STUCK[r.error] || ft('Pas annulé : ', 'Not undone: ') + why(r)); ACT.busy = false; await readActivity(true); draw(); toast(ft('C’est annulé. Le journal garde les deux lignes.', 'Undone. The log keeps both lines.')); };

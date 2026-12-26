@@ -256,7 +256,7 @@ export const readAudit = (dsh, limit = 200) => {
     entries.push(e)
     prev = typeof e.hash === 'string' ? e.hash : prev
   }
-  return { verified: brokenAt === null, count: entries.length, brokenAt, entries: entries.reverse().slice(0, Math.max(1, Math.min(500, limit))) }
+  return { verified: brokenAt === null, count: entries.length, brokenAt, entries: entries.reverse().slice(0, Math.max(1, Math.min(5000, limit))) }
 }
 
 // ── versions: the text as it was accepted ───────────────────────────────────────────────────────────────────────────────────

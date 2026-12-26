@@ -546,6 +546,12 @@ window.__ModuleLoader__.load({
         'ln.j.act.expired': { fr: 'Expiré', en: 'Expired' },
         'ln.j.act.adopted': { fr: 'Repris', en: 'Adopted' },
         'ln.j.act.removed': { fr: 'Retiré', en: 'Removed' },
+        'ln.j.act.installed': { fr: 'Installé', en: 'Installed' },
+        'ln.j.act.written': { fr: 'Écrit', en: 'Written' },
+        'ln.j.act.edited': { fr: 'Modifié', en: 'Changed' },
+        'ln.j.act.on': { fr: 'Allumé', en: 'Switched on' },
+        'ln.j.act.off': { fr: 'Éteint', en: 'Switched off' },
+        'ln.j.act.deleted': { fr: 'Supprimé', en: 'Deleted' },
         'ln.j.act.other': { fr: 'Autre', en: 'Other' },
         'ln.j.by.you': { fr: 'Toi', en: 'You' },
         'ln.j.by.kaby': { fr: 'Kaby', en: 'Kaby' },
@@ -611,6 +617,8 @@ window.__ModuleLoader__.load({
         'he.archive_unreadable': { fr: 'Archive illisible.', en: 'Unreadable archive.' },
         'he.skill_not_in_repo': { fr: 'Skill « {name} » introuvable dans {source}.', en: 'Skill “{name}” not found in {source}.' },
         'he.repo_ambiguous': { fr: '{count} dossiers de {source} portent ce nom.', en: '{count} folders of {source} have this name.' },
+        'he.rule': { fr: 'Une de tes règles empêche cette installation : {rule}', en: 'One of your rules prevents this install: {rule}' },
+        'he.rule_facts': { fr: 'Une de tes règles demande les contrôles de sécurité, et ils n’ont pas répondu : rien n’a été installé.', en: 'One of your rules needs the security checks, and they did not answer: nothing was installed.' },
         'he.repo_has_links': { fr: 'Rien n’a été installé : le dossier de ce skill dans {source} contient un lien. Seuls des fichiers et des dossiers ordinaires sont installés.', en: 'Nothing was installed: the folder of this skill in {source} holds a link. Only plain files and folders are installed.' },
         'he.copy_incomplete': { fr: 'Copie incomplète : SKILL.md absent.', en: 'Incomplete copy: SKILL.md is missing.' },
         'he.description_required': { fr: 'Une description est requise.', en: 'A description is required.' },
@@ -1973,7 +1981,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         const code = (j !== null && j !== undefined && typeof j.error === 'string') ? j.error : ''
         if (code === '') return fallback
         if (STR['he.' + code] === undefined) return code
-        const text = t('he.' + code, { source: j.source, name: j.name, http: j.http, count: j.count, max: j.max, dest: j.dest })
+        const text = t('he.' + code, { source: j.source, name: j.name, http: j.http, count: j.count, max: j.max, dest: j.dest, rule: j.rule && j.rule.title })
         // The relay's own words are added when they say more than the sentence ("index unavailable" under « The index did not answer »
         // was the same thing twice).
         const detail = typeof j.detail === 'string' ? j.detail.trim() : ''
@@ -4044,7 +4052,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           }).catch(() => { if (stop !== true) setData({ phase: 'error', error: t('err.unavail', { r: 'learned/journal' }) }) })
           return () => { stop = true }
         }, [props.tick])
-        const ACTS = ['proposed', 'accepted', 'created', 'improved', 'discarded', 'restored', 'reverted', 'reviewed', 'expired', 'adopted', 'removed', 'settings', 'paused', 'shared']
+        const ACTS = ['proposed', 'accepted', 'created', 'improved', 'discarded', 'restored', 'reverted', 'reviewed', 'expired', 'adopted', 'removed', 'settings', 'paused', 'shared', 'installed', 'written', 'edited', 'on', 'off', 'deleted']
         const when = (iso) => { try { return new Date(iso).toLocaleString(isEn() ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch (e) { return '' } }
         const src = (f) => {
           if (f === null || typeof f !== 'object') return ''

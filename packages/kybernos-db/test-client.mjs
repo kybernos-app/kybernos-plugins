@@ -261,7 +261,7 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.deepEqual(core.list().map((t) => t.over), [9, null])
     assert.equal(T.screensUrl('alm', 'a1', 'bug', 'r&1', 'fr'), '/kybernos-db/screens/?db=a1&lang=fr&app=alm&object=bug&record=r%261')
     assert.equal(T.screensUrl('knowledge', 'a1', 'knowledge_article', '', 'en'), '/kybernos-db/screens/?db=a1&lang=en&app=knowledge')
-    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'knowledge', 'helpdesk', 'creative', 'memory', 'journal', 'access'])
+    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'knowledge', 'helpdesk', 'creative', 'memory', 'skills', 'journal', 'access'])
     assert.deepEqual(T.launcherTiles().filter((t) => t.over !== undefined).map((t) => [t.id, t.over]), [['creative', 9]], 'it opens from the Creative Studio card')
     assert.deepEqual([T.rightsUrl('fr'), T.rightsUrl('en', 'activity')], ['/kybernos-db/screens/rights.html?lang=fr', '/kybernos-db/screens/rights.html?lang=en&object=activity'])
     await tile('issues').open()
@@ -297,6 +297,11 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.deepEqual([await tile('memory').ready(), await tile('access').ready()], [true, false])
     await tile('memory').open()
     assert.deepEqual([sel().db, sel().solo, asked.length, pages.length], ['', 'memory', 1, 5])
+    await tile('skills').open()
+    assert.deepEqual([await tile('skills').ready(), sel().solo, pages.length], [true, 'skills', 6])
+    assert.match(T.freeUrl('skills', 'fr'), /\/screens\/skills\.html\?app=skills&lang=fr$/)
+    assert.match(T.freeUrl('memory', 'fr'), /\/screens\/memory\.html/)
+    assert.match(T.freeUrl('journal', 'fr'), /\/screens\/rights\.html/)
   } finally { globalThis.localStorage = keep; globalThis.fetch = real; delete window.__KB_OPEN__; delete window.__KB_ASK__ }
 })
 ok('the contacts of an app linked to the CRM have one screen: the app opens on its next table', () => {

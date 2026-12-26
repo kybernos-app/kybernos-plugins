@@ -1,0 +1,87 @@
+// The screens of the Skills app (screens/skills.html, skills.js, skills-kaby.js): the page is served by the same rule as the others, what it names exists, it asks only for routes that are there, every refusal
+// of kybernos-skills has a sentence, the settings are a table of one record, and the activity log reads the journal of the skills.
+//
+//   node packages/kybernos-db/test-skills-screens.mjs
+
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { Script, runInNewContext } from 'node:vm'
+import { AUTHORITY, browserHeaders, installSession } from './lib-session-test.mjs'
+
+const home = mkdtempSync(join(tmpdir(), 'kb-skills-screens-'))
+process.env.DSH_HOME = join(home, 'dsh')
+installSession(process.env.DSH_HOME)
+const { SCREENS_ROUTE, screensHandler } = await import('./routes.mjs')
+test.after(() => rmSync(home, { recursive: true, force: true }))
+
+const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8')
+const src = (f) => read('./screens/' + f)
+const between = (s, a, b) => { const i = s.indexOf(a); const j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j) }
+const get = async (url, headers = browserHeaders()) => { let status = 200; let body = ''; const res = { setHeader () {}, writeHead (s) { status = s }, end (b) { body = String(b ?? '') } }; await screensHandler()({ method: 'GET', url, headers: { host: AUTHORITY, ...headers }, socket: { localPort: Number(AUTHORITY.split(':')[1]) || 3080, remoteAddress: '127.0.0.1' } }, res); return { status, body } }
+const page = src('skills.html')
+const scripts = [...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
+const ours = src('skills.js') + src('skills-kaby.js')
+
+test('the page is served with a session only, holds no script of its own, and starts last', async () => {
+  const r = await get(SCREENS_ROUTE + 'skills.html?app=skills&lang=fr')
+  assert.equal(r.status, 200)
+  assert.doesNotMatch(r.body, /<script>|\son[a-z]+=/)
+  assert.deepEqual(scripts.slice(-3), ['skills.js', 'skills-kaby.js', 'comment.js'])
+  for (const f of [...scripts, 'skills.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
+  assert.equal((await get(SCREENS_ROUTE + 'skills.html', {})).status, 401)
+})
+
+test('the files share one page: no name is declared twice, and every icon exists', () => {
+  assert.doesNotThrow(() => new Script(scripts.map(src).join('\n;\n')))
+  const icons = new Set(scripts.flatMap((f) => [...src(f).matchAll(/^\s*'([a-z0-9-]+)': '</gm)].map((m) => m[1])).concat([...src('icons.js').matchAll(/["']([a-z0-9-]+)["']: ?["']</g)].map((m) => m[1])))
+  const asked = new Set([...ours.matchAll(/\bic\('([a-z0-9-]+)'/g), ...ours.matchAll(/'(?:soft|dark)', '([a-z0-9-]+)'\)/g), ...ours.matchAll(/pill1\('p\w+', '([a-z0-9-]+)'/g), ...ours.matchAll(/icon: '([a-z0-9-]+)'/g)].map((m) => m[1]))
+  assert.ok(asked.size > 15)
+  assert.deepEqual([...asked].filter((i) => !icons.has(i)), [])
+})
+
+test('every button has its action', () => {
+  const all = scripts.map(src).join('\n')
+  const named = new Set([...ours.matchAll(/data-a="([a-zA-Z0-9]+)[:"]/g), ...ours.matchAll(/\bb1\('([a-zA-Z0-9]+)[:']/g)].map((m) => m[1]))
+  assert.ok(named.size > 40, String(named.size))
+  assert.deepEqual([...named].filter((a) => !new RegExp('\\bA\\.' + a + '\\b|(?:^|[\\s{,])' + a + ': (?:async )?(?:\\(|[a-z_]+ =>|A\\.)|(?:^|[\\s{,])' + a + '\\(', 'm').test(all)), [])
+})
+
+test('it asks only for routes that kybernos-skills and kybernos-cloud serve', () => {
+  const host = read('../kybernos-skills/index.js')
+  const paths = new Set([...ours.matchAll(/HERE \+ '([a-z/-]+)'/g)].map((m) => m[1]))
+  assert.ok(paths.size > 30, String(paths.size))
+  assert.deepEqual([...paths].filter((p) => p !== 'cover/' && !host.includes("'/kybernos-skills/" + p + "'")), [])
+})
+
+test('every refusal it can meet has a sentence, in both languages', () => {
+  const say = between(src('skills.js'), 'const SAY', 'const sayS')
+  const have = new Set([...say.matchAll(/([a-z_]+): fe\(/g)].map((m) => m[1]))
+  const host = ['skill-app.mjs', 'skill-kaby.mjs', 'skill-desk.mjs', 'learned.mjs', 'index.js'].map((f) => read('../kybernos-skills/' + f)).join('\n')
+  const codes = new Set([...host.matchAll(/\berror: '([a-z_]+)'/g)].map((m) => m[1]))
+  // `rule` opens a dialog that names the rule. The others are what a wrong request gets, which this page does not send, or a folder in a state only a person can make by hand: the page then says that it did not work, with the code.
+  const plain = new Set(['rule', 'active_required', 'double_marker', 'path_outside_root', 'real_path_outside_root', 'tar_missing', 'copy_incomplete', 'bad_name', 'bad_root', 'bad_path', 'bad_target', 'get_required', 'post_required', 'request_failed', 'origin_refused', 'root_missing', 'skill_not_in_registry', 'no_cover', 'cover_unreadable', 'bad_op', 'no_lessons', 'already_proposed', 'not_improvable'])
+  assert.deepEqual([...codes].filter((c) => !have.has(c) && !plain.has(c)), [])
+})
+
+test('the settings are a table of one record, opened at once, and no list of it is drawn', () => {
+  const app = src('app.js')
+  const oneOf = runInNewContext('(LAY) => { ' + between(app, 'const oneOf =', '\n') + '; return oneOf }')({ settings: { single: true }, bug: {} })
+  assert.deepEqual([oneOf({ key: 'settings' }), oneOf({ key: 'bug' }), oneOf(null)], [true, false, false])
+  assert.match(src('skills.js'), /settings: \{[^\n]*single: true/)
+  const others = scripts.filter((f) => !['skills.js', 'app.js'].includes(f)).map(src).join('\n')
+  assert.doesNotMatch(others, /single: true/)
+})
+
+test('the activity log has the journal of the skills, for an administrator, and every act it can hold has a word', () => {
+  const log = src('activity.js')
+  assert.ok(log.indexOf("fetch('/kybernos-skills/learned/journal") > log.indexOf('if (!YOU?.administrator) return l;'))
+  const words = between(log, 'const SKILLED = {', '};')
+  const host = read('../kybernos-skills/learned.mjs') + read('../kybernos-skills/skill-app.mjs')
+  const acts = new Set([...host.matchAll(/\bact: '([a-z]+)'/g), ...host.matchAll(/\bnote\('([a-z]+)'/g)].map((m) => m[1]))
+  assert.ok(acts.size > 8, String(acts.size))
+  assert.deepEqual([...acts].filter((a) => !words.includes(a + ':')), [])
+  assert.deepEqual([...acts].filter((a) => !between(src('skills.js'), 'const ACTS', ']];').includes("'" + a + "'")), [])
+})
