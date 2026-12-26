@@ -480,6 +480,11 @@ body { font-size: 15px; overflow: hidden; }
 /* The Dashboard page's two views: Kaby's activity (a dashboard Kybernos draws over .dash-slot) and the CRM's own tiles */
 .dtabs { margin-bottom: 12px; }
 .dash-slot { min-height: 320px; border-radius: 14px; }
+/* the Rules page brings its own header: the CRM's one only stays on a phone, for the way back */
+.on-rules #primary-cta { display: none; }
+.on-rules .content { padding: 0; max-width: none; }
+.on-rules .scroll { overflow: hidden; }
+@media (min-width: 860px) { .on-rules .lhead { display: none; } }
 
 /* Lists: one block, rows, state by a dot or an icon, never a badge. */
 .lgroup { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 12px; }
@@ -945,6 +950,9 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
         <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg><span>Inbox</span></span>
         <span class="nav-badge" id="inbox-badge">0</span>
       </button>
+      <button type="button" class="nav-btn" data-page="rules">
+        <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Rules</span></span>
+      </button>
     </nav>
     <div class="brand-sub js-sync-status" id="sync-status"><span class="sync-dot"></span>Loading…</div>
   </aside>
@@ -988,7 +996,7 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
 
   // French: the page is written in English; what it draws is put in French as it is drawn, text by text, never inside what the person or Kaby wrote (class « u »).
   const FR_WORDS = {
-    'Deals':'Affaires', 'New deal':'Nouvelle affaire', 'Edit deal':'Modifier l’affaire', 'Won':'Gagnée', 'Lost':'Perdue',
+    'Rules':'Règles', 'Deals':'Affaires', 'New deal':'Nouvelle affaire', 'Edit deal':'Modifier l’affaire', 'Won':'Gagnée', 'Lost':'Perdue',
     'Weighted forecast':'Prévision pondérée', 'Probability (%)':'Probabilité (%)', 'Amount (€)':'Montant (€)', 'Deal title':'Objet',
     'Contact estimates (not included)':'Estimations des contacts (hors prévision)', 'Probability history':'Historique des probabilités',
     'History unavailable':'Historique indisponible', 'Schedule':'Planifier', 'Due':'Échéance', 'Overdue':'En retard', 'Planned':'À faire',
@@ -1089,7 +1097,7 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
     pendingReqs.delete(msg.reqId);
     clearTimeout(entry.timer);
     if (msg.ok) entry.resolve(msg.data);
-    else entry.reject(new Error(msg.error || 'bridge_error'));
+    else entry.reject(Object.assign(new Error(msg.error || 'bridge_error'), { data: msg.data }));
   });
 
   function bridgeCall(action, payload, timeoutMs) {
@@ -1179,10 +1187,13 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
     try {
       const res = await bridgeCall(action, payload);
       if (!takeData(res && res.data)) throw new Error('bad_json');
+      if (res.acted > 0) showToast(word('Saved. A rule added a task to your activities.', 'Enregistré. Une règle a ajouté une tâche dans tes activités.'));
       return true;
     } catch (e) {
       const code = String(e && e.message || '');
       if (SAVE_ERRORS[code]) held = code;
+      const rule = code === 'rule' && e.data && e.data.rule;
+      if (rule) { showToast(word('Not saved, your rule prevents it: ', 'Pas enregistré, ta règle l’empêche : ') + rule.phrase, 7000); return false; }
       showToast(code === 'changed_since' ? 'Deal updated elsewhere. Refresh before editing.' : SAVE_ERRORS[code] || 'Not saved. Try again in a moment.');
       return false;
     }
@@ -1383,6 +1394,15 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
     return head + body;
   }
 
+  // A record named by a rule is opened from the Rules page, through Kybernos
+  window.addEventListener('message', (ev) => {
+    const m = ev.data;
+    if (ev.source !== window.parent || !m || m.type !== 'kb-crm-open' || typeof m.id !== 'string') return;
+    if (m.on === 'deal') { const d = db.deals.find((x) => x.id === m.id); if (d) { goPage('deals'); openWork(false, d.id); } }
+    else if (m.on === 'contact' && contactById(m.id)) openRecord('contact', m.id);
+    else if (m.on === 'company' && companyById(m.id)) openRecord('company', m.id);
+  });
+
   // Theme and language: the app's own, told by the frame (data-kb-theme and data-kb-lang on the root), then by { type: 'kb-theme' } on each change
   function initTheme() {
     const kb = document.documentElement.getAttribute('data-kb-theme');
@@ -1447,12 +1467,12 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
   const askKaby = (text) => bridgeCall('crm:askKaby', { text }, 5000).catch(() => showToast('The chat could not be opened.'));
 
   let toastTimer = null;
-  function showToast(msg) {
+  function showToast(msg, ms) {
     const el = document.getElementById('toast');
     el.textContent = msg;
     el.classList.add('open');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('open'), 3600);
+    toastTimer = setTimeout(() => el.classList.remove('open'), ms || 3600);
   }
 
   // Dynamic 7-day buckets computed purely from db.activities
@@ -1645,15 +1665,23 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
   }
   function syncKabyDash() {
     const slot = document.getElementById('dash-slot');
+    const rules = Boolean(slot && slot.dataset.show === 'rules');
     const modal = document.getElementById('modal-bg');
     const covered = Boolean(modal && modal.classList.contains('open'));
     if (!slot || covered) {
       if (kabyDashShown) { kabyDashShown = false; bridgeCall('dash:hide', {}).catch(() => {}); }
       return;
     }
-    slot.style.height = Math.max(320, window.innerHeight - slot.getBoundingClientRect().top - 22) + 'px';
+    slot.style.height = Math.max(320, window.innerHeight - slot.getBoundingClientRect().top - (rules ? 0 : 22)) + 'px';
     const r = slot.getBoundingClientRect();
     kabyDashShown = true;
+    if (rules) {
+      // the « Rules » page is the one every app has (kybernos-db/screens/rules.js), drawn by Kybernos over the slot
+      if (bizState.db === null) { kabyDashShown = false; return; }
+      bridgeCall('rules:show', { db: bizState.db, rect: { x: r.left, y: r.top, w: r.width, h: r.height } })
+        .catch(() => { kabyDashShown = false; slot.innerHTML = lempty('building', word('Rules open from Kybernos', 'Les règles s’ouvrent depuis Kybernos')); });
+      return;
+    }
     bridgeCall('dash:show', { preset: 'kaby-activity', rect: { x: r.left, y: r.top, w: r.width, h: r.height } })
       .then(() => { kabyDashOk = true; })
       .catch(() => { kabyDashShown = false; kabyDashOk = false; if (ui.page === 'dashboard') renderBody(); });
@@ -2429,7 +2457,7 @@ function docDisplay(kind, value, options = {}) {
     activities: { key: 'activitySearch', hint: 'Search calls, emails, numbers, transcripts' },
     inbox: { key: 'inboxSearch', hint: 'Search unhandled calls, texts, emails' }
   };
-  const PAGE_TITLE = { deals: 'Deals', dashboard: 'Dashboard', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes' };
+  const PAGE_TITLE = { deals: 'Deals', dashboard: 'Dashboard', contacts: 'Contacts', companies: 'Companies', activities: 'Activities', inbox: 'Inbox', changes: 'Changes', rules: 'Rules' };
 
   // ── The business base, seen from the CRM: the contacts it shares, and what the other modules hold about them ────────────────
   // Kybernos keeps one business base made of modules (kybernos-db). Each has its own page (Sales, Products…): here, only its views of the contacts and, on a contact's
@@ -3045,6 +3073,7 @@ function docDisplay(kind, value, options = {}) {
 
   function renderBody() {
     document.getElementById('pager').replaceChildren();
+    document.body.classList.toggle('on-rules', ui.page === 'rules' && !ui.recordType);
     renderNotice();
     if (!loaded) {
       document.getElementById('view').innerHTML = loadError ? lempty('building', 'Your CRM could not be loaded', 'Open it from Kybernos, or try again.') + '<div class="lretry"><button type="button" class="btn" data-reload>Try again</button></div>' : lempty('refresh', 'Loading…');
@@ -3053,7 +3082,7 @@ function docDisplay(kind, value, options = {}) {
     const view = document.getElementById('view');
     // The dashboard uses the whole width of a wide screen; lists and records keep a readable column.
     visiblePhotos.disconnect();
-    view.classList.toggle('col', ui.page !== 'dashboard' && ui.page !== 'deals' && !bvWide() && !(ui.recordType && ui.preview));
+    view.classList.toggle('col', ui.page !== 'dashboard' && ui.page !== 'deals' && ui.page !== 'rules' && !bvWide() && !(ui.recordType && ui.preview));
     if (ui.page === 'dashboard') view.innerHTML = renderDashboard();
     else if (ui.page === 'contacts') view.innerHTML = !ui.recordType && ui.contactsView && bizState.crmLinked && bizObject('contact') ? renderBizView('contact', bvCrmTab(false)) : renderDirectory('contact');
     else if (ui.page === 'companies') view.innerHTML = renderDirectory('company');
@@ -3061,6 +3090,7 @@ function docDisplay(kind, value, options = {}) {
     else if (ui.page === 'activities') view.innerHTML = renderActivities();
     else if (ui.page === 'inbox') view.innerHTML = renderInbox();
     else if (ui.page === 'changes') view.innerHTML = renderChanges();
+    else if (ui.page === 'rules') view.innerHTML = bizState.db === null ? lempty('building', word('Your business base is not ready yet', 'Ta base d’entreprise n’est pas encore prête')) : '<div id="dash-slot" class="dash-slot rules-slot" data-show="rules"></div>';
     if (view.querySelector('.doc-split')) {
       const row = Array.from(view.querySelectorAll('.doc-list .lrow')).find(el => el.getAttribute('data-open-' + ui.recordType) === ui.recordId);
       if (row) { row.setAttribute('aria-current', 'true'); row.scrollIntoView({ block: 'nearest' }); }
