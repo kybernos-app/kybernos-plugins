@@ -31,10 +31,11 @@ function context (db, by, sign) {
   let first = true
   // the first row written carries the whole signature, the others what is not about one row only
   const signed = () => { const s = first ? sign : rest; first = false; return s }
+  const say = (en, fr) => (languageOfDb(db) === 'fr' ? fr : en)
   const c = {
     db, by, today,
     get S () { return readSupply(db, today) },
-    say: (en, fr) => (languageOfDb(db) === 'fr' ? fr : en),
+    say,
     has: (object) => watched(db, object),
     add: (object, values) => must(db.create(object, values, by, signed())).record.id,
     /** A row written as a person would: its number, its name, its lines are filled in. */

@@ -41,7 +41,7 @@
     ],
     "kybernos-adaptive-ui": "pending",
     "kybernos-dashboards": [],
-    "kybernos-db": [],
+    "kybernos-db": ["Écart d’arrondi", "Écart de caisse", "Avance déduite"],
     "kybernos-door": [],
     "kybernos-flow": [],
     "kybernos-free-llms": [],

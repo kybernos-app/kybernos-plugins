@@ -2,7 +2,7 @@
    and every gesture is one call to `POST /supply` (modules/finance-acts.mjs): a state, a number or a total is never written from here. What is shared is held by MO, so that no name of another file is taken. */
 const mkt = (fr, en) => kt(fr, en), MO = { you: who('person') }, MAPP = ['invoicing', 'expenses', 'bank', 'books'].includes(APP.id);
 if (MAPP) {
-  Object.assign(FR, { Settings: 'Réglages', Notes: 'Notes', Files: 'Fichiers', Receipt: 'Reçu', Address: 'Adresse', VAT: 'TVA', Numbers: 'Numéros', 'Foot of the invoice': 'Bas de la facture', Accountant: 'Comptable' });
+  const MONEY_FR = { Settings: 'Réglages', Notes: 'Notes', Files: 'Fichiers', Receipt: 'Reçu', Address: 'Adresse', VAT: 'TVA', Numbers: 'Numéros', 'Foot of the invoice': 'Bas de la facture', Accountant: 'Comptable' }; Object.assign(FR, MONEY_FR);
   const PAY = { en: 'Payment', fr: 'Paiement', plural: ['Payments', 'Paiements'], icon: 'credit-card', alone: 1, fixed: ['status', 'till'], unseen: ['status', 'till'], main: [['title', 'contact', 'direction'], ['amount', 'date', 'method', 'ref']], secs: [['Notes', 0, [['notes']]]], cols: ['status', 'amount', 'date', 'contact', 'method'], std: ['title', 'status'], done: ['cleared'], by: 'method', sort: 'date' };
   Object.assign(LAY, {
     /* « late » depends on the day: it is worked out here and never written, so the state shown is `%state` */

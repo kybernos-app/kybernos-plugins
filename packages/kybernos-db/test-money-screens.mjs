@@ -25,7 +25,7 @@ const objects = (() => {
   service.close()
   return all
 })()
-const page = runInNewContext(between(src('screens/money.js'), '  Object.assign(FR', '  /* ---------- the core of the host') + ';({ LAY, CALC, REFUSALS })', { FR: {}, LAY: {}, CALC: {}, REFUSALS: {}, mkt: (fr) => fr, Object })
+const page = runInNewContext(between(src('screens/money.js'), '  const MONEY_FR', '  /* ---------- the core of the host') + ';({ LAY, CALC, REFUSALS })', { FR: {}, LAY: {}, CALC: {}, REFUSALS: {}, mkt: (fr) => fr, Object })
 /** The name a screen gives to a field whose key is taken (model.js). */
 const real = (k) => (k === 'name_' ? 'name' : k)
 

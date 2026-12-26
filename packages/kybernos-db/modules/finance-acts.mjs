@@ -36,10 +36,11 @@ function context (db, by, sign) {
   const signed = () => { const s = first ? sign : rest; first = false; return s }
   let read = null
   const wrote = (r) => { read = null; return must(r) }
+  const say = (en, fr) => (languageOfDb(db) === 'fr' ? fr : en)
   const c = {
     db, by, today,
     get M () { return (read ??= readMoney(db, today)) },
-    say: (en, fr) => (languageOfDb(db) === 'fr' ? fr : en),
+    say,
     has: (object) => kept(db, object),
     add: (object, values) => wrote(db.create(object, values, by, signed())).record.id,
     /** A row written as a person would: its defaults and its totals are filled in. */
