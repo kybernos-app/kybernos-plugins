@@ -1,5 +1,5 @@
 // The two scripts added to a page that is shown inside the app. The page has no origin (its answer carries a `sandbox` policy), so it reaches nothing: it tells the frame around it, which decides.
-// VISIT: a link, a form, a booking. EDIT: which part was clicked, and the words written on it.
+// VISIT: a link, a form, a booking, a cart (kept by the frame around, since a page without origin keeps nothing). EDIT: which part was clicked, and the words written on it.
 
 const POST = "var P=parent,post=function(o){o.kyb=1;P.postMessage(o,'*')};"
 export const VISIT = `<script>(function(){${POST}
@@ -13,7 +13,17 @@ if(F){F.date.addEventListener('change',times);F.addEventListener('submit',functi
 addEventListener('message',function(e){if(e.source!==P)return;var d=e.data||{};if(d.today&&F){F.date.min=d.today;if(!F.date.value)F.date.value=d.today}
 if(d.times&&T){T.textContent=d.times.length?'':d.none;d.times.forEach(function(t){var b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed','false');b.onclick=function(){T.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});B.time=t};T.appendChild(b)})}
 if(d.said!==undefined&&wait){said(wait,d.said);wait.querySelector('button.btn').disabled=false;if(d.ok){wait.reset();if(wait===F)times()}wait=null}});
-post({ready:1})})();</script>`
+document.querySelectorAll('[data-kyb-buy]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();ask({add:{id:f.getAttribute('data-kyb-buy'),variant:f.variant?f.variant.value:null,n:+f.n.value}},f)})});
+var K=document.querySelector('[data-kyb-cart]'),O=K&&K.querySelector('form'),C=null,q=function(s){return K.querySelector(s)};
+var eur=function(n){return new Intl.NumberFormat(K.dataset.lang,{style:'currency',currency:K.dataset.currency,minimumFractionDigits:n%1?2:0}).format(n)},el=function(t,x,p){var e=document.createElement(t);if(x!==undefined)e.textContent=x;if(p)p.appendChild(e);return e};
+var choice=function(){var r=O.querySelector('[name=choice]:checked');return C.choices.filter(function(c){return r&&c.id===r.value})[0]},sums=function(){var c=choice();if(!c)return;q('[data-fee]').textContent=eur(c.fee);q('[data-total]').textContent=eur(C.sum+c.fee);q('[data-address]').hidden=!c.delivery;O.address.required=c.delivery};
+var cart=function(c){C=c;var u=q('.lines'),had=O.querySelector('[name=choice]:checked');u.textContent='';q('[data-empty]').hidden=c.lines.length>0;O.hidden=!c.lines.length;q('[data-note]').textContent=c.note||'';
+c.lines.forEach(function(l,i){var li=el('li',undefined,u),s=el('span',l.title,li),d=el('div',undefined,li),b=function(t,n,a){var x=el('button',t,d);x.type='button';x.setAttribute('aria-label',a+' '+l.title);x.disabled=n>l.max;x.onclick=function(){post({set:[i,n]})}};d.className='step';b('\u2212',l.n-1,c.words[0]);el('b',l.n,d);b('+',l.n+1,c.words[1]);el('strong',eur(l.price*l.n),li)});
+var B=q('[data-choices]');B.textContent='';c.choices.forEach(function(o,i){var l=el('label',undefined,B),r=el('input',undefined,l),s=el('span',o.title+', '+(o.fee?eur(o.fee):c.words[2]),l);l.className='choice';r.type='radio';r.name='choice';r.value=o.id;r.required=true;r.checked=had?had.value===o.id:!i;if(o.info)el('small',o.info,s);r.onchange=sums});sums()};
+if(K)O.addEventListener('submit',function(e){e.preventDefault();O.querySelector('button.btn').disabled=true;post({order:{choice:choice().id,name:O.name.value,email:O.email.value,phone:O.phone.value,address:O.address.value,note:O.note.value}})});
+addEventListener('message',function(e){if(e.source!==P)return;var d=e.data||{};if(d.count!==undefined)document.querySelectorAll('[data-kyb-count]').forEach(function(x){x.textContent=d.count?'('+d.count+')':''});
+if(K&&d.cart)cart(d.cart);if(K&&d.ordered!==undefined){O.querySelector('button.btn').disabled=false;q('[data-note]').textContent=d.ordered;if(d.ok){q('.lines').textContent='';O.hidden=true}q('[data-note]').scrollIntoView({block:'center'})}});
+post({ready:1,cart:!!K})})();</script>`
 
 export const EDIT = `<style>[data-kyb-hov]{outline:2px solid #7ea2ff!important;outline-offset:-2px;cursor:pointer!important}[data-kyb-sel]{outline:3px solid #2f5bd7!important;outline-offset:-3px}[contenteditable=true],[contenteditable=plaintext-only]{cursor:text!important}</style><script>(function(){${POST}
 var SK='kybernos-bloc,kybernos-menu,kybernos-pied',sel=null,hov=null,kids=function(e){return [].filter.call(e.children,function(x){return x.tagName!=='SCRIPT'&&x.tagName!=='STYLE'})};

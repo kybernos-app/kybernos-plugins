@@ -1787,6 +1787,7 @@ window.__ModuleLoader__.load({
         { id: 'website', label: { en: 'Website', fr: 'Site web' }, tables: ['site_page'], adds: 'website', screens: 'website', whole: ['site_page'], order: 16 },
         { id: 'forms', label: { en: 'Forms', fr: 'Formulaires' }, tables: ['form', 'form_answer'], adds: 'forms', screens: 'forms', whole: ['form', 'form_question', 'form_answer'], order: 16 },
         { id: 'blog', label: { en: 'Blog', fr: 'Blog' }, tables: ['blog_post'], adds: 'blog', screens: 'blog', whole: ['blog_post'], order: 16 },
+        { id: 'shop', label: { en: 'Online shop', fr: 'Boutique' }, tables: ['shop_delivery'], adds: 'shop', screens: 'shop', whole: ['shop_delivery', 'product', 'orders'], order: 16 },
         { id: 'creative', label: { en: 'Creative Studio', fr: 'Creative Studio' }, tables: ['creation', 'creative_asset', 'creation_export', 'campaign'], needs: ['creation'], adds: 'creative', screens: 'creative', whole: ['creation', 'creative_asset'], over: 9, order: 16 },
         { id: 'memory', label: { en: 'Memory', fr: 'Mémoire' }, tables: [LOG_TAB], any: true, free: true, order: 17 },
         { id: 'skills', label: { en: 'Skills', fr: 'Skills' }, tables: [LOG_TAB], any: true, free: true, order: 18 },

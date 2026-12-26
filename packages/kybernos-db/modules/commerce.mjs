@@ -18,14 +18,19 @@ export const COMMERCE = Object.freeze([PRODUCTS_MODULE, SALES, PROPERTIES])
 const no = (code, message, extra) => ({ ok: false, code, message, ...(extra || {}) })
 /** How many decimals the money of a table keeps, as its products do. */
 const moneyOf = (db) => { const f = findObject(db.objects(), 'product')?.fields.find((x) => x.key === 'price'); return f === undefined ? {} : { currency: f.currency, precision: f.precision } }
+/** The amounts of a module written like the prices of the products. */
+export function priced (db, mod) {
+  const money = moneyOf(db)
+  for (const o of [...mod.objects, ...mod.extends]) for (const f of o.fields) if (f.type === 'money') Object.assign(f, money)
+  return mod
+}
 
 /** The shipped module over the tables this base already has. */
 function fitted (db, id) {
   const v = validateModule(almManifest(id), [...db.objects({ all: true }).filter((o) => !almManifest(id).objects.some((x) => x.key === o.key))], { lang: languageOfDb(db) })
   if (!v.ok) return no('invalid', String(v.errors[0] || 'the module does not fit this base'), { errors: v.errors })
   const mod = v.resolved
-  const money = id === SALES ? moneyOf(db) : {}
-  for (const o of [...mod.objects, ...mod.extends]) for (const f of o.fields) if (f.type === 'money') Object.assign(f, money)
+  if (id === SALES) priced(db, mod)
   const there = db.objects().filter((o) => mod.objects.some((x) => x.key === o.key))
   if (there.length === 0) return { ok: true, module: mod }
   const split = splitStructure(mod, there, mod)

@@ -16,7 +16,7 @@ process.env.DSH_HOME = join(home, 'dsh')
 installSession(process.env.DSH_HOME)
 const { makeService } = await import('./agent/service.mjs')
 const { PROPERTIES, SALES } = await import('./modules/commerce.mjs')
-const { installShipped } = await import('./modules/shipped.mjs')
+const { SHOP, installShipped } = await import('./modules/shipped.mjs')
 const { pathsOf } = await import('./modules/host.mjs')
 const { SCREENS_ROUTE, screensHandler } = await import('./routes.mjs')
 const { cleanLayout } = await import('./screen-layouts.mjs')
@@ -45,7 +45,7 @@ test('the screens name tables, fields and steps that the modules have', () => {
   const read = (code) => { const LAY = {}; runInNewContext(code, { LAY, CALC, FR: {}, PARTS, Object, ckt: (fr, en) => en, ekt: (fr, en) => en }); return LAY }
   const shop = read(between(src('commerce.js'), '  Object.assign(LAY', '\n}\n'))
   const estate = read(between(src('estate.js'), "  const deal = {", '\n}\n'))
-  for (const [lay, objects] of [[shop, objectsOf(SALES)], [estate, objectsOf(PROPERTIES)]]) {
+  for (const [lay, objects] of [[shop, objectsOf(SHOP)], [estate, objectsOf(PROPERTIES)]]) {
     for (const [key, l] of Object.entries(lay)) {
       assert.ok(objects[key], key)
       const fields = objects[key].fields

@@ -7,7 +7,7 @@
 //   read({ db })                              the site, and the state of every record it can show: off, sched, live or changed
 //   act({ db, op, ... }, sign)                publish { object, id? }, schedule { id, at }, unschedule { id }, unpublish { object, id? }, site { name, line, color, lang }, field { object, field }, export
 //   view({ db, path } | { db, object, id, edit? })   one page, whole: as visitors would see it, or a record as it is now
-//   visit({ db, form, answers } | { db, book } | { db, slots, date })   what a visitor of the trial does
+//   visit({ db, form, answers } | { db, book } | { db, slots, date } | { db, cart } | { db, cart, order })   what a visitor of the trial does
 //   tick()                                    what was planned for this hour goes live, in every database whose site was read once
 
 import { randomUUID } from 'node:crypto'
@@ -15,6 +15,8 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 import { changeRow, createRow, freeSlots, nowHere } from '../modules/appointments.mjs'
 import { minutesOf, timeOf } from '../modules/hours.mjs'
+import { PRODUCT } from '../modules/stock.mjs'
+import { choicesOf, feeOf, leftOf, order, priceOf, quote, shopCopy } from './shop.mjs'
 import { COLORS, WEB, pathOf, siteOf, slugOf } from './site.mjs'
 import { EDIT, VISIT } from './bridge.mjs'
 
@@ -44,7 +46,7 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
   const open = (q, from = service) => {
     const t = from.byId(typeof q?.db === 'string' ? q.db : '')
     if (!t.ok) return { err: no(t.code, t.message) }
-    const shape = (db) => { const objects = db.objects(); return { id: q.db, db, has: (k) => objects.some((o) => o.key === k), field: (k, f) => objects.find((o) => o.key === k)?.fields.find((x) => x.key === f) } }
+    const shape = (db) => { const objects = db.objects(); return { id: q.db, db, has: (k) => objects.some((o) => o.key === k && (WEB[k]?.with === undefined || o.fields.some((f) => f.key === WEB[k].with))), field: (k, f) => objects.find((o) => o.key === k)?.fields.find((x) => x.key === f) } }
     const own = shape(t.db)
     // what is published is the whole record, also when somebody who does not see all of it publishes it
     return { ...own, whole: t.db.limited === true ? shape(owner.byId(q.db).db) : own }
@@ -59,27 +61,30 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
   const copyOf = (t, object, rec) => ({
     ...Object.fromEntries(WEB[object].fields.filter((k) => t.field(object, k)?.protection === 'normal').map((k) => [k, rec.values[k] ?? null])),
     ...(object === 'form' ? { questions: questionsOf(t, rec.id) } : {}),
+    ...(object === PRODUCT ? shopCopy(t, rec) : {}),
   })
-  const offered = (object, rec) => { const [k, v] = WEB[object].whole; return rec.values[k] === v }
+  const offered = (object, rec) => { return [WEB[object].whole, WEB[object].also].every((x) => x === undefined || rec.values[x[0]] === x[1]) }
   const stateOf = (t, m, object, rec) => {
     if (m.shown[rec.id] !== undefined) return JSON.stringify(m.shown[rec.id].values) === JSON.stringify(copyOf(t.whole, object, t.whole.db.get(object, rec.id))) ? 'live' : 'changed'
     return m.sched[rec.id] !== undefined ? 'sched' : 'off'
   }
   /** The address of a record: kept once it is published, so that a link somebody has keeps working when the title changes. */
+  const pathAt = (m, object, id) => (object === 'site_page' ? m.shown[id].slug : '/' + WEB[object].route + (WEB[object].whole && object !== PRODUCT ? '' : '/' + m.shown[id].slug))
   const slugFor = (m, object, rec) => {
     if (object === 'site_page') return pathOf(rec.values.path, rec.values.title)
     if (m.shown[rec.id]?.slug) return m.shown[rec.id].slug
     const taken = new Set(Object.entries(m.shown).filter(([id, x]) => x.object === object && id !== rec.id).map(([, x]) => x.slug))
     const base = slugOf(rec.values.title)
+    if (object === PRODUCT) taken.add('panier') // the address of the cart
     for (let i = 1; ; i++) { const s = i === 1 ? base : base + '-' + i; if (!taken.has(s)) return s }
   }
   const put = (t, m, object, rec, values = copyOf(t.whole, object, t.whole.db.get(object, rec.id))) => { m.shown[rec.id] = { object, slug: slugFor(m, object, { ...rec, values: { ...rec.values, ...values } }), at: stamp(), values }; delete m.sched[rec.id] }
-  const RESERVED = new Set(['/rdv', '/equipe', '/blog', '/f'])
+  const RESERVED = new Set(['/rdv', '/equipe', '/blog', '/f', '/boutique'])
   /** Why a page cannot take the address it asks for. */
   const clash = (m, object, rec) => {
     if (object !== 'site_page') return null
     const at = slugFor(m, object, rec)
-    if (RESERVED.has(at) || /^\/(blog|f)\//.test(at)) return no('address', 'the address ' + at + ' belongs to another module: choose another one')
+    if (RESERVED.has(at) || /^\/(blog|f|boutique)\//.test(at)) return no('address', 'the address ' + at + ' belongs to another module: choose another one')
     return Object.entries(m.shown).some(([id, x]) => id !== rec.id && x.object === 'site_page' && x.slug === at) ? no('address', 'another page is already at ' + at) : null
   }
   /** Why a record cannot be shown, or null. */
@@ -130,8 +135,10 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
     }
   }
   const listOf = (m) => Object.entries(m.shown).map(([id, x]) => ({ id, ...x }))
-  const siteNow = (id, m, picture, shown = listOf(m)) => siteOf({ site: { ...m.site, name: nameOf(m, id) }, shown, picture })
-  const EMPTY = { fr: { 'rendez-vous': 'Rendez-vous', equipe: 'Équipe', blog: 'Blog', formulaire: 'Formulaires' }, en: { 'rendez-vous': 'Appointments', equipe: 'People', blog: 'Blog', formulaire: 'Forms' } }
+  /** What the pages of the shop ask: the price of the day and what is left. The stock is read once a page, when a product asks. */
+  const shopNow = (id) => { let left; const { date } = now(); return { price: (v, variant) => priceOf(v, variant, date), left: (product, variant) => (left ??= leftOf(owner.byId(id).db, date))(product, variant) } }
+  const siteNow = (id, m, picture, shown = listOf(m), still = false) => siteOf({ site: { ...m.site, name: nameOf(m, id) }, shown, picture, still, shop: shopNow(id) })
+  const EMPTY = { fr: { boutique: 'Boutique', 'rendez-vous': 'Rendez-vous', equipe: 'Équipe', blog: 'Blog', formulaire: 'Formulaires' }, en: { boutique: 'Online shop', 'rendez-vous': 'Appointments', equipe: 'People', blog: 'Blog', formulaire: 'Forms' } }
 
   /** The files of the site, for a host that only serves files: what needs a computer to answer is left out, and said. */
   const filesOf = (t, id, m) => {
@@ -145,7 +152,7 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
       return name
     }
     const left = listOf(m).filter((x) => WEB[x.object].needs)
-    const s = siteNow(id, m, picture, listOf(m).filter((x) => !WEB[x.object].needs))
+    const s = siteNow(id, m, picture, listOf(m).filter((x) => !WEB[x.object].needs), true)
     const nameAt = (p) => (p === '/' ? 'index.html' : p.slice(1).replace(/\//g, '-') + '.html')
     const known = new Set(s.paths)
     for (const p of s.paths) files.set(nameAt(p), Buffer.from(s.page(p).replace(/href="(\/[^"#?]*)([^"]*)"/g, (all0, a, more) => (known.has(a) ? `href="${nameAt(a)}${more}"` : all0))))
@@ -159,7 +166,8 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
         if (t.db.limited === true) return no('forbidden', 'only an administrator publishes a whole table')
         const l = t.db.list(b.object).filter((r) => offered(b.object, r))
         if (l.length === 0) return no('empty', 'there is nothing to publish yet')
-        for (const [id, x] of Object.entries(m.shown)) if (x.object === b.object) delete m.shown[id]
+        const kept = new Set(l.map((r) => r.id)) // a record that stays keeps its address
+        for (const [id, x] of Object.entries(m.shown)) if (x.object === b.object && !kept.has(id)) delete m.shown[id]
         for (const r of l) put(t, m, b.object, r)
         return null
       }
@@ -235,7 +243,7 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
     for (const object of Object.keys(WEB).filter(t.has)) {
       for (const rec of t.db.list(object)) {
         const state = stateOf(t, m, object, rec)
-        if (state !== 'off') records[rec.id] = { object, state, ...(m.sched[rec.id] ? { on: m.sched[rec.id].at } : {}), ...(m.shown[rec.id] ? { at: m.shown[rec.id].at, path: WEB[object].whole ? '/' + WEB[object].route : object === 'site_page' ? m.shown[rec.id].slug : '/' + WEB[object].route + '/' + m.shown[rec.id].slug } : {}) }
+        if (state !== 'off') records[rec.id] = { object, state, ...(m.sched[rec.id] ? { on: m.sched[rec.id].at } : {}), ...(m.shown[rec.id] ? { at: m.shown[rec.id].at, path: pathAt(m, object, rec.id) } : {}) }
         else if (WEB[object].whole ? offered(object, rec) : rec.values.status === 'live') records[rec.id] = { object, state, ...(WEB[object].whole ? {} : { why: refusal(t.whole, m, object, rec)?.error }) }
       }
     }
@@ -302,6 +310,26 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
         const r = createRow(t.db, 'form_answer', { title: who || email || (m.site.lang === 'en' ? 'Visitor' : 'Visiteur'), form: b.form, status: 'new', date: today.date, ...(email ? { email } : {}), ...(contact ? { contact } : {}), ...(marked > 0 ? { score: right + ' / ' + marked } : {}), answers: lines.join('\n') }, 'person', sign)
         return r.ok ? { ok: true, said: x.values.thanks || '' } : refused(r)
       })
+    }
+    if (b.cart !== undefined) {
+      if (!t.has(PRODUCT)) return no('missing', 'the shop is not published')
+      // whoever is signed in tries the site as a visitor: what is left is counted on all the orders, also those they may not see
+      const cart = quote({ db: t.whole.db, shown: m.shown, asked: b.cart, day: today.date })
+      const choices = choicesOf(t.whole.db, m.site.lang).map((c) => ({ ...c, fee: feeOf(c, cart.sum) }))
+      if (b.order === undefined) return { ok: true, ...cart, choices }
+      if (cart.lines.length === 0) return no('empty_cart', 'the cart is empty')
+      if (cart.gone) return { ...no('stock', 'some of it is no longer for sale'), ...cart, choices }
+      const o = plain(b.order) ? b.order : {}
+      const choice = choices.find((c) => c.id === o.choice)
+      const who = { name: text(o.name, 120), email: text(o.email, 200), phone: text(o.phone, 40), address: text(o.address, 500), note: text(o.note, 1000) }
+      if (choice === undefined) return no('required', 'choice')
+      if (who.name === '') return no('required', 'name')
+      if (!EMAIL.test(who.email)) return no('email', 'email')
+      if (choice.delivery && who.address === '') return no('required', 'address')
+      if (!choice.delivery) who.address = ''
+      if (who.note) who.note = (m.site.lang === 'en' ? 'From the customer: ' : 'Mot du client : ') + who.note
+      const r = order({ db: t.db, cart, choice, who, day: today.date, sign })
+      return r.ok ? { ok: true, title: r.title, info: choice.info } : refused(r)
     }
     const service1 = b.book?.service ?? b.slots
     if (typeof service1 !== 'string' || m.shown[service1]?.object !== 'service') return no('missing', 'this service is not published')

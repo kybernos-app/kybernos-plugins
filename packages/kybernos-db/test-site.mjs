@@ -9,6 +9,7 @@ import test from 'node:test'
 import { makeService } from './agent/service.mjs'
 import { changeRow, createRow, removeRow } from './modules/appointments.mjs'
 import { pathsOf } from './modules/host.mjs'
+import { countStock } from './modules/stock.mjs'
 import { installShipped } from './modules/shipped.mjs'
 import { siteHandler } from './routes.mjs'
 import { SESSION_SECRET, browserHeaders } from './lib-session-test.mjs'
@@ -206,4 +207,112 @@ test('a page is served without an origin: its scripts reach nothing of the compu
   assert.match(r.headers['content-security-policy'], /^sandbox allow-scripts allow-forms; default-src 'none'.*form-action 'none'/)
   assert.ok(!r.headers['content-security-policy'].includes('allow-same-origin') && !r.headers['content-security-policy'].includes('connect-src'))
   assert.notEqual((await ask('/kybernos-db/site-view?db=' + w.id + '&path=/', { origin: 'http://evil.example' })).status, 200)
+})
+
+function shop () {
+  const w = world('shop')
+  const apron = w.add('product', { title: 'Tablier en lin', status: 'live', price: 38, online: true, description: 'Du lin lavé.' })
+  const soap = w.add('product', { title: 'Savon', status: 'live', price: 6.5, online: true, cost: 2 })
+  w.add('product', { title: 'Vitrine', status: 'live', price: 900 })
+  w.add('product', { title: 'Vieux savon', status: 'archived', price: 5, online: true })
+  const small = w.add('product_variant', { title: 'Petit', product: apron, price: 30 })
+  const large = w.add('product_variant', { title: 'Grand', product: apron })
+  for (const v of w.db.list('product_variant').filter((v) => v.values.product === apron && ![small, large].includes(v.id))) good(removeRow(w.db, 'product_variant', v.id, 'person'))
+  const post = w.add('shop_delivery', { title: 'Par la poste', kind: 'delivery', price: 5, free_from: 60, info: 'Sous trois jours.' })
+  const here = w.add('shop_delivery', { title: 'À l’atelier', kind: 'pickup' })
+  w.add('shop_delivery', { title: 'Coursier', kind: 'delivery', status: 'off' })
+  const cart = (cart, more) => w.site.visit({ db: w.id, cart, ...more })
+  const who = { name: 'Inès Roux', email: 'ines@exemple.fr', address: '12, rue des Tilleuls' }
+  return { ...w, apron, soap, small, large, post, here, cart, who, count: (about, quantity) => good(countStock(w.db, { ...about, quantity, reason: 'Comptage' }, 'person')) }
+}
+
+test('the shop sells the products of the base that are active and marked for it', () => {
+  const w = shop()
+  assert.ok(!world('products').site.read({ db: 'x' }).ok)
+  good(w.act('publish', { object: 'product' }))
+  const page = w.page('/boutique')
+  for (const t of ['Tablier en lin', 'Savon', '6,50']) assert.ok(page.includes(t), t)
+  for (const t of ['Vitrine', 'Vieux savon', '900']) assert.ok(!page.includes(t), t)
+  assert.equal(w.read().records[w.soap].path, '/boutique/savon')
+  // the address stays when the title changes, and the price is the one that was published
+  w.set('product', w.soap, { title: 'Savon doux', price: 7 })
+  assert.equal(w.state(w.soap), 'changed')
+  assert.equal(good(w.cart([{ id: w.soap, n: 1 }])).sum, 6.5)
+  good(w.act('publish', { object: 'product' }))
+  assert.equal(w.read().records[w.soap].path, '/boutique/savon')
+  assert.equal(good(w.cart([{ id: w.soap, n: 1 }])).sum, 7)
+  // the cost never leaves
+  assert.ok(!JSON.stringify(readFileSync(join(w.dir, 'site.json'), 'utf8')).includes('cost'))
+  w.set('product', w.soap, { online: false })
+  assert.equal(w.state(w.soap), 'off')
+  assert.ok(!w.page('/boutique').includes('Savon'))
+})
+
+test('a base with products and no shop has no page for them', () => {
+  const w = world('blog', 'products')
+  assert.deepEqual(w.read().has, ['blog_post'])
+})
+
+test('a promotion runs between its dates, without publishing again', () => {
+  const w = shop()
+  w.add('product_promo', { title: 'Soldes', product: w.soap, price: 5, starts: '2027-02-01', ends: '2027-02-10' })
+  good(w.act('publish', { object: 'product' }))
+  const price = () => good(w.cart([{ id: w.soap, n: 1 }])).sum
+  assert.equal(price(), 6.5)
+  w.at.date = '2027-02-10'
+  assert.equal(price(), 5)
+  assert.ok(w.page('/boutique/savon').includes('<s>6,50'))
+  w.at.date = '2027-02-11'
+  assert.equal(price(), 6.5)
+})
+
+test('the cart is worked out here: its prices, the variants, what is left', () => {
+  const w = shop()
+  w.count({ variant: w.small }, 3)
+  good(w.act('publish', { object: 'product' }))
+  const c = good(w.cart([{ id: w.apron, variant: w.small, n: 2, price: 1 }, { id: w.apron, variant: w.small, n: 9 }, { id: w.apron, variant: w.large, n: 1 }]))
+  assert.deepEqual(c.lines.map((l) => [l.title, l.price, l.n]), [['Tablier en lin, Petit', 30, 2], ['Tablier en lin, Petit', 30, 1], ['Tablier en lin, Grand', 38, 1]])
+  assert.deepEqual([c.sum, c.gone], [128, true])
+  assert.deepEqual(c.choices.map((x) => [x.title, x.fee]), [['Par la poste', 0], ['À l’atelier', 0]])
+  assert.equal(good(w.cart([{ id: w.soap, n: 1 }])).choices[0].fee, 5)
+  for (const bad of [[{ id: w.apron, n: 1 }], [{ id: w.soap, n: -2 }], [{ id: w.soap, n: 1.5 }], [{ id: '__proto__', n: 1 }], [null], 'x', [{ id: w.soap, variant: w.small, n: 1 }]]) assert.equal(good(w.cart(bad)).lines.length, 0)
+})
+
+test('an order arrives in Sales with its lines, its customer and its total, and holds what it takes', () => {
+  const w = shop()
+  w.count({ variant: w.small }, 3)
+  good(w.act('publish', { object: 'product' }))
+  const lines = [{ id: w.apron, variant: w.small, n: 1 }, { id: w.soap, n: 2 }]
+  const send = (cart, more) => w.cart(cart, { order: { choice: w.post, ...w.who, ...more } })
+  assert.equal(code(send([])), 'empty_cart')
+  assert.equal(code(send(lines, { choice: 'x' })), 'required')
+  assert.equal(code(send(lines, { name: ' ' })), 'required')
+  assert.equal(code(send(lines, { email: 'ines' })), 'email')
+  assert.equal(code(send(lines, { address: '' })), 'required')
+  assert.equal(w.db.list('orders').length, 0)
+  const r = good(send(lines, { note: 'Merci' }))
+  assert.deepEqual([r.title, r.info], ['#1001', 'Sous trois jours.'])
+  const [o] = w.db.list('orders')
+  assert.deepEqual([o.values.stage, o.values.source, o.values.value, o.values.shipping, o.values.ordered, o.values.delivery, o.values.address, o.values.note], ['new', 'website', 48, 5, '2027-01-25', w.post, w.who.address, 'Mot du client : Merci'])
+  assert.equal(w.db.get('contact', o.values.contact).values.email, 'ines@exemple.fr')
+  // the same customer is not written twice, whatever the case of the address
+  good(send([{ id: w.apron, variant: w.small, n: 2 }], { email: 'INES@exemple.fr', choice: w.here }))
+  assert.equal(w.db.list('contact').length, 1)
+  assert.deepEqual(w.db.list('orders').map((x) => [x.values.title, x.values.address ?? null]).sort(), [['#1001', w.who.address], ['#1002', null]])
+  // nothing was sent yet, and yet nothing is left to sell
+  assert.equal(w.db.get('product_variant', w.small).values.stock, 3)
+  assert.equal(code(send([{ id: w.apron, variant: w.small, n: 1 }])), 'empty_cart')
+  assert.match(w.page('/boutique/tablier-en-lin'), /Petit, 30\s€, épuisé/)
+  good(changeRow(w.db, 'orders', o.id, { stage: 'cancelled' }, 'person'))
+  assert.equal(good(w.cart([{ id: w.apron, variant: w.small, n: 5 }])).lines[0].n, 1)
+})
+
+test('for the Internet the shop is a window: products and prices, no cart', () => {
+  const w = shop()
+  good(w.act('publish', { object: 'product' }))
+  const r = good(w.act('export'))
+  const all = readdirSync(r.dir)
+  assert.ok(all.includes('boutique.html') && !all.some((f) => /panier|tablier/.test(f)), all.join())
+  const html = readFileSync(join(r.dir, 'boutique.html'), 'utf8').replace(/<style>[\s\S]*?<\/style>/g, '')
+  assert.ok(html.includes('Du lin lavé.') && !html.includes('panier') && !html.includes('data-kyb'))
 })

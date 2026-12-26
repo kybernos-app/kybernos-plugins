@@ -1,0 +1,157 @@
+{
+  "id": "shop",
+  "version": "1.0.0",
+  "name": {
+    "en": "Online shop",
+    "fr": "Boutique"
+  },
+  "description": {
+    "en": "Your products for sale on your site, with a cart. The orders arrive with the others.",
+    "fr": "Tes produits en vente sur ton site, avec un panier. Les commandes arrivent avec les autres."
+  },
+  "requires": [
+    "core",
+    "products",
+    "sales"
+  ],
+  "objects": [
+    {
+      "key": "shop_delivery",
+      "label": {
+        "en": "Delivery choices",
+        "fr": "Livraison et retrait"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "options": [
+            {
+              "key": "pickup",
+              "label": {
+                "en": "Pick up",
+                "fr": "Retrait"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "delivery",
+              "label": {
+                "en": "Delivery",
+                "fr": "Livraison"
+              },
+              "color": "teal"
+            }
+          ],
+          "label": {
+            "en": "How",
+            "fr": "Comment"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "live",
+              "label": {
+                "en": "Offered",
+                "fr": "Proposé"
+              },
+              "color": "green"
+            },
+            {
+              "key": "off",
+              "label": {
+                "en": "Not offered",
+                "fr": "Pas proposé"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Price",
+            "fr": "Prix"
+          }
+        },
+        {
+          "key": "free_from",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Free from",
+            "fr": "Offert à partir de"
+          }
+        },
+        {
+          "key": "order",
+          "type": "number",
+          "label": {
+            "en": "Order",
+            "fr": "Ordre"
+          }
+        },
+        {
+          "key": "info",
+          "type": "longtext",
+          "label": {
+            "en": "What the customer reads: when, where, how to pay",
+            "fr": "Ce que le client lit : quand, où, comment payer"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "product",
+      "fields": [
+        {
+          "key": "online",
+          "type": "checkbox",
+          "label": {
+            "en": "Sold online",
+            "fr": "Vendu en ligne"
+          }
+        }
+      ]
+    },
+    {
+      "object": "orders",
+      "fields": [
+        {
+          "key": "delivery",
+          "type": "relation",
+          "to": "shop_delivery",
+          "label": {
+            "en": "Delivery choice",
+            "fr": "Mode de remise"
+          },
+          "inverse": {
+            "en": "Orders",
+            "fr": "Commandes"
+          }
+        }
+      ]
+    }
+  ]
+}
