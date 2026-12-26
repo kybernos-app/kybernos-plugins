@@ -29,6 +29,7 @@ import { businessOf, moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { joinThread, makeHeld } from './held.mjs'
 import { makeRules } from './modules/rules.mjs'
 import { makeSite } from './web/register.mjs'
+import { makeCards } from './pay/cards.mjs'
 import { makeAskOnce } from './agent/ask-once.mjs'
 import { ruleTool } from './agent/rule-tools.mjs'
 import { makeScreenComments } from './screen-comments.mjs'
@@ -352,7 +353,8 @@ export function apply (ctx, options = {}) {
     // The routes of the Tables page (routes.mjs): every data route needs DSH's signed session.
     const remote = publisher === null ? undefined : { info: (id) => publisher.info(id), hosting: () => publisher.hostingState() }
     let moduleAdded = () => {} // the tools of a module, once the tools are there
-    const api = makeApi({ service: seen, ports: { paths: pathsOf(dbsDir(home)), added: (id) => moduleAdded(id), hold: (...args) => (held === null ? NOT_HELD : held.call(...args)), markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
+    const cards = makeCards({ file: join(dirname(dbsDir(home)), 'cards.json') })
+    const api = makeApi({ service: seen, ports: { cards, paths: pathsOf(dbsDir(home)), added: (id) => moduleAdded(id), hold: (...args) => (held === null ? NOT_HELD : held.call(...args)), markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
     // The usual Tables listener serves owner routes. Never offer it as a
     // member gateway. Only a trusted host can inject a separate registrar,
     // an explicit database and its administrator-managed policy file.
@@ -448,7 +450,7 @@ export function apply (ctx, options = {}) {
       try {
         const own = c.get('webServer')
         const webServer = own === undefined ? undefined : access.guardServer(own, isReserved)
-        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site, makeContractDoor({ api, service, signatures }), talks))
+        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site, makeContractDoor({ api, service, signatures }), talks, cards))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
         if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }

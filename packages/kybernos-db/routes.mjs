@@ -143,7 +143,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks) => ({
+export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
@@ -153,6 +153,7 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules, si
   stock: { method: 'POST', run: (b, req) => api.stock(b, { via: 'page', person: pagePerson(req) }) },
   team: { method: 'POST', run: (b, req) => api.team(b, { via: 'page', person: pagePerson(req) }) },
   supply: { method: 'POST', run: (b, req) => api.supply(b, { via: 'page', person: pagePerson(req) }) },
+  till: { method: 'GET', run: (q) => api.till(q) },
   journal: { method: 'GET', run: (q) => api.journal(q) },
   undo: { method: 'POST', run: (b, req) => api.undo(b, { via: 'page', person: pagePerson(req) }) },
   view: { method: 'POST', run: (b) => api.view(b) },
@@ -175,6 +176,10 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules, si
   } : {}),
   ...(contracts ? { contract: { method: 'POST', run: (b, req) => contracts.act(b, { via: 'page', person: pagePerson(req) }) } } : {}),
   ...(talks ? { 'record-chat': { method: 'POST', run: (b, req) => talks.act(b, pagePerson(req)) } } : {}),
+  ...(cards ? {
+    cards: { method: 'GET', run: () => cards.read() },
+    card: { method: 'POST', run: (b) => cards.act(b) },
+  } : {}),
   ...(tickets ? { 'ticket-chat': { method: 'POST', run: (b, req) => tickets.act(b, pagePerson(req)) } } : {}),
   ...(publisher ? {
     'publish-check': { method: 'GET', run: (q) => through(publisher, q, (id) => publisher.check(id)) },
@@ -424,7 +429,7 @@ export const siteHandler = (site) => async (req, res) => {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'qr', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'talks', 'publish', 'supply', 'goods', 'making', 'view3d', 'plant', 'care', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'qr', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'talks', 'publish', 'supply', 'goods', 'making', 'view3d', 'plant', 'care', 'till', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'planning.css': ['planning.css', 'text/css; charset=utf-8'],
@@ -470,9 +475,9 @@ export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
 }
 
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site, contracts, talks) {
+export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site, contracts, talks))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }

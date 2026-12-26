@@ -602,6 +602,16 @@ export function checkTill (db) {
   }
   return { ok: broken.length === 0, tickets: sales.length, days: closed.length, broken }
 }
+/** The days, the tickets, their lines and their payments, in turn, with the marks and how to work them out again: what a control asks for, readable without Kybernos. */
+export function tillArchive (db) {
+  const S = readSupply(db)
+  const own = ({ at, ...x }) => x
+  return {
+    made: new Date().toISOString(), start: START, marks: { how: 'SHA-256 of JSON [mark before, sale, lines sorted, payments sorted] for a ticket, and of [mark before, day, mark of its last ticket] for a day', sale: SALE_KEYS, line: LINE_KEYS, payment: PAY_KEYS, day: DAY_KEYS },
+    days: S.T('till_session').slice().sort((a, b) => a.at - b.at).map((d) => ({ ...own(d), totals: dayTotals(S, d, placesOf(db)), cash: S.of('till_cash', 'session', d.id).map(own) })),
+    tickets: inTurn(S.T('till_sale')).map((s) => ({ ...own(s), lines: S.of('till_line', 'sale', s.id).map(own), payments: S.of('till_payment', 'sale', s.id).map(own) })),
+  }
+}
 const placesOf = (db) => { const f = findObject(db.objects(), 'till_sale')?.fields.find((x) => x.key === 'value'); return f?.precision ?? 2 }
 const clockNow = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
 function writeTicket (c, day, head, lines, payments) {

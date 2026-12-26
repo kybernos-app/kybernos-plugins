@@ -76,6 +76,8 @@ function ring (S, sold, items, { cut = 0, warehouse, places = 2 } = {}) {
         left = round(left - n)
       }
     }
+    // what is here is blocked, recalled or out of date: it is not sold, whatever the counter says
+    if (left > EPS && f.p.type === 'goods') { const bad = S.cellsOf(f.v.id, { place: warehouse }).find((c) => c.q > EPS && S.lotState(c.lot) !== null); if (bad !== undefined) refuse('lot_blocked', 'the lots of it here cannot be sold: ' + f.title, { variant: f.v.id, state: S.lotState(bad.lot) }) }
     // sold though the stock does not know it: it is on the counter. The stock goes under zero and says so
     if (left > EPS) parts.push({ lot: null, quantity: left })
     let rest = total

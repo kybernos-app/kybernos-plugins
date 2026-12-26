@@ -18,6 +18,7 @@
 //   write({ db, object, op, id?, values? })   op: create | update | delete | restore
 //   upload({ db, object, field, name, type, bytes })   stores a file for an attachment field and gives the value to write (the file waits, unheld, until a row holds it)
 //   file({ db, object, id, field, hash })     one file a row holds, with its bytes
+//   till({ db, archive? })              whether each ticket of the till is still the one that was paid (modules/supply-acts.mjs)
 //   products({ db })                     the products with their variants, the price of today, the margin and the state of the stock (modules/stock.mjs)
 //   stock({ db, op, product | variant, quantity, reason?, document? })   op: count | adjust; a movement is added, nothing is overwritten
 //   view({ db, object, op, view?, id? })      op: save | remove
@@ -28,8 +29,8 @@ import { planUndo, readHistory } from './history.mjs'
 import { rollbackModule, setModuleState } from './modules/engine.mjs'
 import { installShipped, planShipped } from './modules/shipped.mjs'
 import { businessOf } from './agent/module-tools.mjs'
-import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts } from './modules/supply.mjs'
-import { ACTS, act, isAct } from './modules/supply-acts.mjs'
+import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts, watched } from './modules/supply.mjs'
+import { ACTS, act, checkTill, isAct, tillArchive } from './modules/supply-acts.mjs'
 import { hasTalk } from './modules/record-chat.mjs'
 import { ACTS as TEAM_ACTS, act as teamAct, isAct as isTeamAct } from './modules/team-acts.mjs'
 import { changeRow, createRow, freeSlots, nowHere, removeRow, restoreRow } from './modules/appointments.mjs'
@@ -147,7 +148,14 @@ export function makeApi ({ service, ports = {} }) {
     if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
     const { db: _, reason, ...about } = t.a
     if (!isAct(about.op)) return fail('invalid', 'no such gesture')
+    // a payment taken on a reader counts only when it went through, for this very amount, and once (pay/cards.mjs)
+    const taken = []
+    if (about.op === 'till_sell' && Array.isArray(about.payments)) {
+      for (const p of about.payments.filter((x) => plain(x) && x.card !== undefined)) { const c = ports.cards?.paid(p.card, p.amount) ?? fail('card_not_paid', 'no reader is connected'); if (!c.ok || taken.includes(p.card)) return c.ok ? fail('card_used', 'the same card payment is there twice') : c; taken.push(p.card) }
+      about.payments = about.payments.map((p) => (!plain(p) ? p : p.card === undefined ? { ...p, ref: /^pi_/.test(p.ref) ? null : p.ref } : { method: 'card', amount: p.amount, ref: ports.cards.paid(p.card, p.amount).ref }))
+    }
     const r = within(t.db, { op: 'supply', object: ACTS[about.op].object, about }, by, sign, reason, () => act(t.db, about, by, { ...sign, reason }))
+    if (r.ok) for (const id of taken) ports.cards.used(id, r.title)
     if (r.ok || r.error !== undefined) return r
     const { ok, code, message, ...more } = r
     return { ...fromStore(r), ...more }
@@ -162,6 +170,16 @@ export function makeApi ({ service, ports = {} }) {
     products (q) { const t = base(q); if (t.err) return t.err; const r = readProducts({ db: t.db, today: today() }); return r.ok ? { ...r, fingerprint: t.db.fingerprint() } : fromStore(r) },
     /** The free times for a service (modules/appointments.mjs `freeSlots`): `{ db, service, staff?, from?, days? }`. */
     slots (q) { const t = base(q); if (t.err) return t.err; const { service: of, staff, from, days } = t.a; const r = freeSlots(t.db, { service: of, staff, from, ...(days === undefined ? {} : { days: Number(days) }) }, nowHere()); return r.ok ? r : fromStore(r) },
+    /** The tickets read again one after the other: `{ db, archive? }`, `archive` for everything a control asks for (modules/supply-acts.mjs `checkTill`). */
+    till (q) {
+      const t = base(q)
+      if (t.err) return t.err
+      if (!watched(t.db, 'till_sale')) return fail('no_module', 'the till is not on in this app')
+      // somebody who does not see every ticket whole would find a chain that looks broken
+      if (t.db.limited === true && !['till_sale', 'till_line', 'till_payment', 'till_session'].every((k) => t.db.rights(k).see.every((n) => n > 0))) return fail('forbidden', 'you may not do that here', { reason: 'no-access' })
+      const { ok, ...found } = checkTill(t.db)
+      return { ok: true, sound: ok, ...found, ...(t.a.archive === undefined ? {} : { archive: tillArchive(t.db) }) }
+    },
     /** The stock counted or adjusted: `{ db, op: count|adjust, product | variant, quantity, reason?, document? }`. */
     stock: stockBy(by),
     /** A gesture of the team modules that writes several rows: `{ db, op, … }` (modules/team-acts.mjs). */
@@ -381,7 +399,7 @@ export function makeApi ({ service, ports = {} }) {
   /** A door that refuses everything: for an actor that is neither the owner nor a member. */
   const closedDoor = () => {
     const no = () => forbidden('not-allowed')
-    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, slots: no, stock: no, supply: no, team: no, records: no, links: no, upload: no, file: no, write: no, view: no }
+    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, slots: no, till: no, stock: no, supply: no, team: no, records: no, links: no, upload: no, file: no, write: no, view: no }
   }
 
   /** The door of a team member: every call is asked of `can()`, from the profile the app holds for their role. */
@@ -439,6 +457,12 @@ export function makeApi ({ service, ports = {} }) {
         if (t.err) return t.err
         const v = ask(t, 'record.read')
         return v.effect === 'allow' ? owner.slots(q) : denied(v)
+      },
+      till (q) {
+        const t = within({ ...(plain(q) ? q : {}), object: 'till_sale' })
+        if (t.err) return t.err
+        const v = ask(t, 'record.read')
+        return v.effect === 'allow' ? owner.till(q) : denied(v)
       },
       // a gesture on the stock adds a movement: whoever may add one may count and adjust
       stock (body, sign) {
