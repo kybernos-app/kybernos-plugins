@@ -149,10 +149,10 @@ export function shapeOf (service) {
  * `contacts` and `install` do not, and what offers them to a person or an agent asks `rights` first. The service is reached when a call comes, never at boot. Since 2026-12-07 a template is installed as a
  * MODULE of the business base (modules/host.mjs), with the same answer as before.
  */
-export function publishSeam (service, api, access, rules, hold) {
+export function publishSeam (service, api, access, rules, hold, more = {}) {
   const { service: seen, ...rights } = access === undefined ? { service } : { service: access.guardService(service), rights: access.seam }
   const named = access === undefined ? (fn) => fn() : access.unnamed
-  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }), contacts: contactsDoor(service, { hold }), ...(rules === undefined ? {} : { rules }), shape: () => named(() => shapeOf(seen)), ...rights,
+  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }), contacts: contactsDoor(service, { hold }), ...(rules === undefined ? {} : { rules }), shape: () => named(() => shapeOf(seen)), ...rights, ...more,
     // a copy of the person's setup that is taken back (kybernos-cloud, setup-store.mjs): the database it had brought is closed, then removed
     discard: (id) => (typeof service === 'function' ? service() : service).discard(id),
     // the reads of the Tables page, for the other modules of this host (the figures of the widgets a person keeps); nothing here writes
@@ -325,7 +325,11 @@ export function apply (ctx, options = {}) {
     const rules = makeRules({ service, access, paths: pathsOf(dbsDir(home)), file: join(dirname(dbsDir(home)), 'rules.json'), four: () => held?.kept() ?? null, ask: makeAskOnce({ get: (name) => ctx.get(name), purpose: 'kybernos-rule-read' }), log: say })
     const publisher = buildPublisher({ home, service, options, holder })
     tellWhenReady(options)
-    retraits.push(publishSeam(service, () => api, access, rules.deals, (...args) => (held === null ? NOT_HELD : held.call(...args))))
+    retraits.push(publishSeam(service, () => api, access, { ...rules.deals, skills: rules.skills }, (...args) => (held === null ? NOT_HELD : held.call(...args)), {
+      // the person's model, for another part of Kybernos that writes a text with them (the skills): one question, one answer
+      ask: makeAskOnce({ get: (name) => ctx.get(name), purpose: 'kybernos-skill-write', maxTokens: 6000, ms: 120000 }),
+      administrator: (person) => access.isAdmin(person),
+    }))
     // The apps the templates made before modules existed move into the business base once, a few seconds after start (owner decision 2026-12-07). A timer that never holds DSH open.
     if (options.migrate !== false) {
       const timer = setTimeout(() => { try { migrateTemplateApps({ service, log: say }) } catch (e) { say('migration not run: ' + why(e)) } try { rules.ensure() } catch (e) { say('the business rules are not there: ' + why(e)) } }, Number.isFinite(options.migrateAfterMs) ? options.migrateAfterMs : 3000)

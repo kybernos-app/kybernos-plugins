@@ -1,7 +1,7 @@
 // The rules a person writes in a sentence (« If a deal is over 2,000 €, schedule a call »): how one is kept, read, said and judged. Pure: no storage, no clock, no model.
 //
 //   spec = { on, ev, conds, eff, who, act, kind }
-//     on      what it is about: product | deal | company | contact | support_ticket, or a table of rule-subjects.mjs (`SUBJECTS`)
+//     on      what it is about: product | deal | company | contact | support_ticket, skill, or a table of rule-subjects.mjs (`SUBJECTS`)
 //     ev      'save' (created or changed) or 'create'
 //     conds   all of them must hold:  { k, op, v } a measure · { f } a state or a gesture · { n, v, l } a field that says this value (`l`: how it is shown)
 //     eff     block  the write is refused, whoever makes it
@@ -91,14 +91,32 @@ export const SUBJECTS = Object.freeze({
     ],
     n: ['priority', 'status', 'request_type', 'channel', 'acting'],
   },
+  // a skill is a file, not a row: its facts are read by kybernos-skills when it is about to be installed, and it asks here first (modules/rules.mjs, `skills`)
+  skill: {
+    app: 'skills', one: { en: 'a skill', fr: 'un skill' }, re: /skills?|competences?/,
+    m: [
+      m('unused', 'day', /(n a |n est |ne |has |is |been )*(pas|jamais|plus|not|never)( ete| been)? (servi|sert|utilise|used)( depuis| for)?|(reste |est |is |stays )?(inutilise|unused)( depuis| for)?|sans servir/, 'Days without being used', 'Sans servir depuis', { daily: true, say: { en: 'it has not been used for {a}', fr: 'il n’a pas servi depuis {a}' } }),
+      m('installs', 'install', /installations?|installs?|telechargements?|downloads?/, 'Popularity', 'Popularité', { say: { en: 'it has {a}', fr: 'il a {a}' } }),
+    ],
+    f: [
+      f('install', /(est |soit |is |gets? |be )?(?<!\d )\b(re)?install(er|ee?s?|ed|ing|ent|s)?\b/, 'installed', 'installé', { does: true, when: { en: 'A skill is installed', fr: 'Un skill est installé' } }),
+      f('auditfail', /(dont |whose |with |avec |si |if )?(un |le |les |des |l |a |an |its |the |one )*((controles?|audits?|verifications?|security checks?|checks?)( de securite)?( (publics?|de skills sh))? (a |ont |est |is |has |have )?(echoue\w*|rate\w*|fail\w*)|(echec|failed)( d un| of a)? (security )?(controles?|audits?|checks?)( de securite)?)/, 'with a failed security check', 'avec un contrôle de sécurité échoué', { say: { en: 'one of its security checks failed', fr: 'un de ses contrôles de sécurité a échoué' } }),
+      f('auditwarn', /(avec |a |with |has |qui a |that has )?(une |des |a |any |security )*(alertes?|avertissements?|warnings?)( de securite)?/, 'with a security warning', 'avec une alerte de sécurité', { say: { en: 'one of its security checks warns or failed', fr: 'un de ses contrôles de sécurité alerte ou a échoué' } }),
+      f('runs', /(peut |peuvent |sait |can |may |able to )?(lanc|execut|run)\w* (des |une |une? |any |a )?commandes?\b|(peut |can )?(lanc|execut|run)\w* (des |a |any )?(programmes?|programs?|scripts?|commands?)/, 'able to run commands', 'qui peut lancer des commandes', { say: { en: 'it can run commands', fr: 'il peut lancer des commandes' } }),
+      f('github', /((venu |vient |venant |comes? |coming )?(depuis|de|from|on|sur) )?(un depot )?github/, 'from GitHub', 'de GitHub', { say: { en: 'it comes from GitHub', fr: 'il vient de GitHub' } }),
+    ],
+    n: ['origin'],
+  },
   ...WORK,
 })
+/** The subjects whose words are written with them (`say`, `when`) and whose gesture may be named in the other half of the sentence. */
+const spoken = (on) => isWork(on) || on === 'skill'
 /** The names of the fields compared with a word. */
 export const FIELD_NAMES = Object.freeze({ category: { en: 'category', fr: 'catégorie' }, status: { en: 'status', fr: 'état' }, stage: { en: 'stage', fr: 'étape' }, sector: { en: 'sector', fr: 'secteur' }, city: { en: 'city', fr: 'ville' }, priority: { en: 'priority', fr: 'priorité' }, request_type: { en: 'request type', fr: 'type de demande' }, channel: { en: 'channel', fr: 'canal' }, acting: { en: 'owner', fr: 'responsable' },
   source: { en: 'source', fr: 'origine' }, kind: { en: 'kind', fr: 'genre' }, district: { en: 'district', fr: 'quartier' }, severity: { en: 'severity', fr: 'sévérité' }, nature: { en: 'nature', fr: 'nature' }, decision: { en: 'decision', fr: 'décision' }, verdict: { en: 'verdict', fr: 'verdict' },
   audience: { en: 'audience', fr: 'audience' }, topic: { en: 'topic', fr: 'sujet' }, rights: { en: 'rights status', fr: 'statut des droits' }, origin: { en: 'origin', fr: 'origine' } })
 /** What each app has rules on, the most usual first. */
-export const APP_SUBJECTS = Object.freeze({ products: ['product'], crm: ['deal', 'company', 'contact'], helpdesk: ['support_ticket'], sales: ['orders'], properties: ['property', 'sales', 'lettings'], alm: ['bug', 'test_result'], knowledge: ['knowledge_article'], creative: ['creation', 'creative_asset'] })
+export const APP_SUBJECTS = Object.freeze({ products: ['product'], crm: ['deal', 'company', 'contact'], helpdesk: ['support_ticket'], sales: ['orders'], properties: ['property', 'sales', 'lettings'], alm: ['bug', 'test_result'], knowledge: ['knowledge_article'], creative: ['creation', 'creative_asset'], skills: ['skill'] })
 
 /** Lower case, no accent, no apostrophe: what every comparison of words is made on. The length never changes, so a place found in it is a place in the sentence. */
 export const flat = (s) => Array.from(String(s ?? '').normalize('NFC')).map((c) => { const x = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /[’'\u00a0\u202f]/.test(c) ? ' ' : x.length === c.length ? x : c }).join('')
@@ -188,7 +206,7 @@ const KIND_WORDS = [['call', /appel\w*|telephon\w*|rappel(er|le\w*)\b|\bcall\w*|
 const HANDING = /\b(confi\w*|pass\w*|transf\w*|donn\w*|hand\w*|give\w*|assign\w*|escalat\w*)\b.*\b(personne|humain|collegue|person|human|colleague|teammate)\b/
 const SEARCHING = /linkedin|logo|recherch\w+|cherch\w+|look up|search/
 const OPERATORS = [['>=', /superieur\w* ou egal\w*( a)?|egal\w* ou superieur\w*( a)?|greater than or equal to|au moins|minimum|a partir d\w*|ou plus|atteint|at least|\bor more|reaches/], ['<', /moins d\w*|sous|inferieur\w*( a)?|en dessous d\w*|descend\w*( a)?|<|less than|fewer than|under|below/], ['>', /plus d\w*|depass\w+|superieur\w*( a)?|au dessus d\w*|>|depuis|more than|over|above|exceeds?|\bfor\b/]]
-const UNITS = [['money', /^(k?€|k|euros?|\$|dollars?)/], ['%', /^(%|pour|percent|per cent)/], ['unit', /^(piece|unit)/], ['day', /^(jour|day)/], ['contact', /^(contact|people)/]]
+const UNITS = [['money', /^(k?€|k|euros?|\$|dollars?)/], ['%', /^(%|pour|percent|per cent)/], ['unit', /^(piece|unit)/], ['day', /^(jour|day)/], ['contact', /^(contact|people)/], ['install', /^(install|telecharg|download)/]]
 const FILLER = /^(si|quand|lorsqu?e?|des|que|qui|apres|avant|tout|toute|tous|toutes|chaque|fois|pour|les?|la|une?|son|sa|ses|mes|mon|ma|est|sont|sera|etre|avoir|ont|dans|avec|sur|par|aux|passe|passent|devient|arrive|recu|recoit|renseigne\w*|type|genre|kaby|agents?|user|utilisateur|quelqu|ajoute\w*|modifie\w*|change\w*|cas|depuis|mettre|mise?|met|vente|plus|moins|demande\w*|adresse|donne\w*|veut|veux|nouveau|nouvelle|compte\w*|ecart|ils?|elles?|d|the|an?|is|are|has|have|its?|his|her|their|with|without|when|if|once|whenever|before|after|every|each|time|somebody|someone|becomes?|goes|gets?|falls?|than|for|from|by|of|to|in|on|new|added?|changed?|created?|puts?|sale|euros?|le|du|de|au|et|and|or|ou|any|secteur|sector|ville|city|categorie|category|etape|stage|etat|status)$/
 
 /** The words of an effect: what is left of « block shipping an order » once they are gone is part of the case. */
@@ -281,7 +299,7 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
   // « Block a deal if its amount … »: what is refused or asked for is what it is about, said in the other half
   if (places.length === 0 && (eff === 'block' || eff === 'ask')) places = placesIn(' ' + doing + ' ')
   // « Block shipping an order if … »: the gesture that is refused or asked for is half of the case
-  const gesture = (s) => (isWork(s) && (eff === 'block' || eff === 'ask') && doing !== n ? SUBJECTS[s].f.filter((y) => y.does && y.re.test(doing)) : [])
+  const gesture = (s) => (spoken(s) && (eff === 'block' || eff === 'ask') && doing !== n ? SUBJECTS[s].f.filter((y) => y.does && y.re.test(doing)) : [])
   if (cond !== full) { const said = placesIn(' ' + doing + ' ').filter((p) => gesture(p.s).length > 0); if (said.length > 0) places = said }
   const guessed = places.length === 0
   spec.on = places[0]?.s ?? (mine.includes(was) ? was : mine[0])
@@ -298,14 +316,14 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
     eat(/\b(est |a ete |is )?(cree\w*|created)( ou modifie\w*| or changed)?/); eat(/\b(nouve(au|lle)|new)\b/)
   }
   // the rest of that half is read with the case, so nothing of it is left out in silence
-  if (cond !== full && isWork(spec.on) && (eff === 'block' || eff === 'ask')) t += doing.replace(EFFECT_WORDS, ' ') + ' '
+  if (cond !== full && spoken(spec.on) && (eff === 'block' || eff === 'ask')) t += doing.replace(EFFECT_WORDS, ' ') + ' '
   for (const y of S.f) if (y.re.test(t)) { spec.conds.push({ f: y.k }); eat(y.re) }
   t = t.replace(new RegExp('\\b(' + Object.keys(NUMBER_WORDS).join('|') + ')\\b(?= (contacts?|people|jours?|days?|pieces?|units?|euros?))', 'g'), (w) => NUMBER_WORDS[w])
   // 2,000 as English writes it
   t = t.replace(/(\d),(?=\d{3}(\D|$))/g, '$1')
   // a choice that is a code (« P1 ») is read before the numbers: its figure is not one
   for (const name of S.n) for (const o of words[spec.on]?.[name] ?? []) { const w = flat(o.label).trim(); if (/^[a-z]+\d+$/.test(w) && new RegExp('\\b' + w + '\\b').test(t)) { eat(new RegExp('\\b' + w + '\\b')); spec.conds.push({ n: name, v: o.key, l: o.label }) } }
-  const N = /(?<![a-z\d])[€$]? ?(\d[\d ]*(?:[.,]\d+)?) ?(k€|k\b|€|\$|euros?|dollars?|%|pour cent|per ?cent|pieces?|unites?|units?|jours?|days?|contacts?|people)?(?=[ ,;.]|$)/
+  const N = /(?<![a-z\d])[€$]? ?(\d[\d ]*(?:[.,]\d+)?) ?(k€|k\b|€|\$|euros?|dollars?|%|pour cent|per ?cent|pieces?|unites?|units?|jours?|days?|contacts?|people|installations?|installs?|telechargements?|downloads?)?(?=[ ,;.]|$)/
   for (const seg of t.split(/ (?:et|and) (?!plus|moins|more|less)/)) {
     const g = seg.match(N)
     if (!g) continue
@@ -371,7 +389,7 @@ const numeral = (v, lang, cents = false) => {
   return whole.replace(/\B(?=(\d{3})+$)/g, lang === 'fr' ? '\u202f' : ',') + (rest === '' ? '' : inLang(',', '.', lang) + rest)
 }
 const SIGNS = { EUR: '€', USD: '$', GBP: '£' }
-const UNIT_WORDS = { unit: { en: ['unit', 'units'], fr: ['pièce', 'pièces'] }, day: { en: ['day', 'days'], fr: ['jour', 'jours'] }, contact: { en: ['contact', 'contacts'], fr: ['contact', 'contacts'] } }
+const UNIT_WORDS = { unit: { en: ['unit', 'units'], fr: ['pièce', 'pièces'] }, day: { en: ['day', 'days'], fr: ['jour', 'jours'] }, contact: { en: ['contact', 'contacts'], fr: ['contact', 'contacts'] }, install: { en: ['install', 'installs'], fr: ['installation', 'installations'] } }
 /** « 2 000 € », « 15 % », « 3 days ». */
 export function amountOf (on, c, lang, currency = 'EUR') {
   const { unit } = measureOf(on, c.k)
@@ -385,7 +403,7 @@ const OP_WORDS = { fr: { '>': 'plus de', '>=': 'au moins', '<': 'moins de' }, en
 const de = (s) => (/^au /.test(s) ? 'd’' : 'de ') + s
 function sayCond (on, c, lang, currency) {
   const fr = lang === 'fr'
-  const own = isWork(on) ? (c.k !== undefined ? measureOf(on, c.k) : c.f !== undefined ? stateOf(on, c.f) : undefined)?.say?.[fr ? 'fr' : 'en'] : undefined
+  const own = spoken(on) ? (c.k !== undefined ? measureOf(on, c.k) : c.f !== undefined ? stateOf(on, c.f) : undefined)?.say?.[fr ? 'fr' : 'en'] : undefined
   if (own !== undefined) {
     if (c.k === undefined) return own
     const a = OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(on, c, lang, currency)
@@ -407,7 +425,7 @@ function sayCond (on, c, lang, currency) {
   if (c.f !== undefined) return { nophoto: inLang('il n’a pas de photo', 'it has no photo', lang), pro: inLang('il a un e-mail professionnel', 'they have a work e-mail', lang), nomail: inLang('il n’a pas d’e-mail', 'they have no e-mail', lang), nophone: inLang('il n’a pas de téléphone', 'they have no phone number', lang), sell: inLang('il est mis en vente', 'it is put on sale', lang), gone: inLang('il est retiré ou supprimé', 'it is taken off or deleted', lang),
     refund: inLang('un remboursement est inscrit', 'a refund is entered', lang), nosource: inLang('la réponse est écrite sans source', 'the answer is written without a source', lang), security: inLang('c’est un signalement de sécurité', 'it is a security report', lang), angry: inLang('le client est en colère', 'the customer is angry', lang) }[c.f]
   const name = FIELD_NAMES[c.n][fr ? 'fr' : 'en']
-  return fr ? (/^[aeiouyéèê]/.test(name) || ['sector', 'status', 'request_type', 'channel', 'acting', 'kind', 'district', 'verdict', 'topic', 'rights'].includes(c.n) ? 'son ' : 'sa ') + name + ' est « ' + (c.l ?? c.v) + ' »' : 'its ' + name + ' is “' + (c.l ?? c.v) + '”'
+  return fr ? (/^[aeiouyéèê]/.test(name) || ['sector', 'status', 'request_type', 'channel', 'acting', 'kind', 'district', 'verdict', 'topic', 'rights', 'origin'].includes(c.n) ? 'son ' : 'sa ') + name + ' est « ' + (c.l ?? c.v) + ' »' : 'its ' + name + ' is “' + (c.l ?? c.v) + '”'
 }
 /** When it plays, in words. */
 export function whenOf (spec, lang) {
@@ -424,6 +442,8 @@ export function whenOf (spec, lang) {
   if (does?.k === 'refunded') return inLang('Le remboursement d’un ticket change', 'The refund of a ticket changes', lang)
   if (does?.f === 'nosource') return inLang('Une réponse au client est écrite sans source', 'An answer to the customer is written without a source', lang)
   if (isDaily(spec)) return inLang('Chaque jour', 'Every day', lang)
+  // the only moment a rule on a skill looks at it, besides the days that pass
+  if (spec.on === 'skill') return stateOf('skill', 'install').when[fr ? 'fr' : 'en']
   const one = upper(SUBJECTS[spec.on].one[fr ? 'fr' : 'en'])
   const e = SUBJECTS[spec.on].one.fr.startsWith('une') ? 'e' : ''
   return spec.ev === 'create' ? inLang(one + ' est créé' + e, one + ' is created', lang) : inLang(one + ' est créé' + e + ' ou modifié' + e, one + ' is created or changed', lang)
@@ -433,7 +453,7 @@ export function sayRule (spec, lang = 'en', currency = 'EUR') {
   const fr = lang === 'fr'
   const does = spec.conds.filter((c) => PASSING(spec.on, c))
   const rest = spec.conds.filter((c) => !does.includes(c))
-  const then = spec.eff === 'block' ? inLang('empêcher l’enregistrement', 'block the change', lang) : spec.eff === 'ask' ? inLang('demander mon accord', 'ask for my approval', lang) : spec.act || inLang('me prévenir', 'tell me', lang)
+  const then = spec.eff === 'block' ? (spec.on === 'skill' ? inLang('empêcher l’installation', 'block the install', lang) : inLang('empêcher l’enregistrement', 'block the change', lang)) : spec.eff === 'ask' ? inLang('demander mon accord', 'ask for my approval', lang) : spec.act || inLang('me prévenir', 'tell me', lang)
   const say = (l) => l.map((c) => sayCond(spec.on, c, lang, currency)).join(inLang(' et ', ' and ', lang))
   const one = SUBJECTS[spec.on].one[fr ? 'fr' : 'en']
   const agents = spec.who === 'agents' && (spec.eff === 'block' || spec.eff === 'act') ? inLang(' (Kaby et les agents)', ' (Kaby and the agents)', lang) : ''
@@ -443,12 +463,12 @@ export function sayRule (spec, lang = 'en', currency = 'EUR') {
     const more = does.length > 0 && does[0].k !== undefined ? [...does, ...rest] : rest
     head = inLang('Quand ', 'When ', lang) + (first === '' ? say(more) : first + (more.length > 0 ? inLang(' et que ', ' and ', lang) + say(more) : ''))
   } else head = inLang('Pour ', 'For ', lang) + one + (rest.length > 0 ? inLang(', si ', ', if ', lang) + say(rest) : '')
-  return (head + ', ' + then + agents + '.').replace(/que (il|elle)\b/g, 'qu’$1').replace(/si il\b/g, 's’il')
+  return (head + ', ' + then + agents + '.').replace(/que (il|elle|un|une)\b/g, 'qu’$1').replace(/si il\b/g, 's’il')
 }
 /** A short name for a rule. */
 export function nameRule (spec, phrase, lang = 'en', currency = 'EUR') {
   const fr = lang === 'fr'
-  const c = spec.conds.find((y) => y.f !== undefined && !PASSING(spec.on, y)) ?? spec.conds[0]
+  const c = spec.conds.find((y) => y.f !== undefined && !PASSING(spec.on, y)) ?? spec.conds.find((y) => !PASSING(spec.on, y) && y.k !== undefined) ?? spec.conds[0]
   if (c === undefined || spec.eff === 'guide') return String(phrase).replace(/[.]$/, '').split(' ').slice(0, 6).join(' ').replace(/[,;:]$/, '')
   if (c.k === 'people') return upper(sayCond(spec.on, c, lang, currency).replace(/^(elle a|it has) /, ''))
   if (c.k !== undefined) return measureOf(spec.on, c.k).label[fr ? 'fr' : 'en'] + inLang(' : ', ': ', lang) + OP_WORDS[fr ? 'fr' : 'en'][c.op] + ' ' + amountOf(spec.on, c, lang, currency)

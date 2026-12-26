@@ -3,8 +3,9 @@
 //   skill_propose   the agent proposes a skill after the person asked it to remember how to do something
 //   skill_improve   the agent adds one paragraph to a skill Kaby made and the person accepted
 //   skill_scout     the weekly automation (or the person) has the public skills index scanned and filtered by the host; nothing is installed (scout.mjs)
+//   skill_install   the agent asks for a public skill to be installed; it always waits for the person (skill-app.mjs)
 //   system prompt   a short chunk telling the agent when to use them and what never goes into a skill
-//   tools/pre-execute (watched, never blocked): a chat that reaches the outside world is noted (learned-taint.mjs), and a chat that loads a learned skill counts as one use of it
+//   tools/pre-execute (watched, never blocked): a chat that reaches the outside world is noted (learned-taint.mjs), and a chat that loads a learned skill counts as one use of it (for any skill: skill-desk.mjs)
 //   agent/inbox/claimed: a turn began, so the chat is followed from its start
 //
 // The tools never activate a skill by themselves: learned.mjs checks the text, scores it by rules and applies it only when the person's settings allow and no hard stop
@@ -12,6 +13,7 @@
 import { proposeFromAsked, proposeImprove, readSettings, recordUse } from './learned.mjs'
 import { repeatInfo } from './learned-repeat.mjs'
 import { noteTool, noteTurn } from './learned-taint.mjs'
+import { countUse } from './skill-desk.mjs'
 
 export const CHUNK_NAME = 'kybernos:learned-skills'
 export const CHUNK_ORDER = 138
@@ -55,7 +57,7 @@ const say = (value, what) => {
   return 'Suggested: “' + value.name + '” waits for the person\'s yes in Skills. It is NOT active.' + (Array.isArray(value.stops) && value.stops.length > 0 ? ' Why it waits: ' + value.stops.map((s) => STOP_WORDS[s] || s).join('; ') + '.' : '')
 }
 
-/** The two tools as literals the registry accepts (the shape `defineTool` of the engine produces). `deps`: `{ dsh(), existing(sessionId), invalidate() }`. */
+/** The tools as literals the registry accepts (the shape `defineTool` of the engine produces). `deps`: `{ dsh(), existing(sessionId), invalidate(), tools? }`. */
 export const toolDefinitions = (deps) => {
   const proposeTool = {
     name: 'skill_propose',
@@ -114,7 +116,7 @@ export const toolDefinitions = (deps) => {
       return deps.scout('automation')
     }
   }
-  return [proposeTool, improveTool, scoutTool]
+  return [proposeTool, improveTool, scoutTool, ...(deps.tools ?? [])]
 }
 
 /** What the agent is told of a scan (the same words whatever the answer). */
@@ -126,7 +128,7 @@ export const sayScout = (v) => {
   return 'Scanned ' + String(v.seen) + ' skills from the public index (' + (Array.isArray(v.queries) ? v.queries.join(', ') : '') + '). ' + (finds.length > 0 ? String(finds.length) + ' new find(s) wait in Skills › Featured, nothing is installed: ' + finds.join('; ') + '.' : 'Nothing new passed the filter.') + (why !== '' ? ' Filtered out: ' + why + '.' : '')
 }
 
-/** What `tools/pre-execute` sees of a call: noted for the taint record, and a `skill` load counts as one use of a learned skill. Never throws, never blocks. */
+/** What `tools/pre-execute` sees of a call: noted for the taint record, and a `skill` load counts as one use of that skill. Never throws, never blocks. */
 export const watchCall = (dsh, exec) => {
   const name = exec !== null && typeof exec === 'object' ? String(exec.name === undefined ? '' : exec.name) : ''
   const sid = sessionOf(exec)
@@ -135,7 +137,9 @@ export const watchCall = (dsh, exec) => {
   if (name === 'skill') {
     const args = exec.arguments !== null && typeof exec.arguments === 'object' ? exec.arguments : {}
     const wanted = [args.name, args.skill, args.skill_name].find((v) => typeof v === 'string' && v.trim() !== '')
-    if (wanted !== undefined) recordUse({ dsh, name: wanted.trim(), sessionId: sid }).catch(() => null)
+    if (wanted === undefined) return
+    recordUse({ dsh, name: wanted.trim(), sessionId: sid }).catch(() => null)
+    countUse(dsh, wanted.trim(), sid)
   }
 }
 

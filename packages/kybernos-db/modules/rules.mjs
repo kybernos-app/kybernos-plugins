@@ -9,7 +9,8 @@
 //
 // What was brought in by a synchronisation, or more than BULK changes made by one call (a file imported), makes no rule act.
 //
-// The deals live in the CRM's own file (kybernos-plugin/crm-store.mjs): the two meet on `globalThis`, `kybernos.crm` for what the CRM offers, `kybernos.db`.rules for what is asked here.
+// The deals live in the CRM's own file (kybernos-plugin/crm-store.mjs): the two meet on `globalThis`, `kybernos.crm` for what the CRM offers, `kybernos.db`.rules for what is asked here. The skills
+// are files that kybernos-skills reads: the same way, `kybernos.skills` lists them and `kybernos.db`.rules.skills is asked before one is installed.
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -72,11 +73,15 @@ const one = (v) => (Array.isArray(v) ? v[0] : v) || null
 const langOf = (v) => (v === 'fr' ? 'fr' : 'en')
 const crmSeam = () => { try { const s = globalThis[Symbol.for('kybernos.crm')]; return s?.version === 1 ? s : null } catch (e) { return null } }
 
+const skillSeam = () => { try { const s = globalThis[Symbol.for('kybernos.skills')]; return s?.version === 1 ? s : null } catch (e) { return null } }
+/** Where a skill comes from, in words (the origins of kybernos-skills, skill-app.mjs). */
+const ORIGINS = { fr: { learned: 'Appris', mine: 'Écrit par toi', team: 'Équipe', verified: 'Vérifié par Kybernos', public: 'Public', shipped: 'Kybernos' }, en: { learned: 'Learned', mine: 'Written by you', team: 'Team', verified: 'Checked by Kybernos', public: 'Public', shipped: 'Kybernos' } }
+
 /**
  * `{ service, paths, file, access?, four?, crm?, ask?, now?, log? }`: `ask(prompt) → Promise<string|null>` is the model that reads a new sentence (`tell`); `file` keeps how far the journal was read; `four()` the settings kept before there were rules; `crm()` what the CRM offers:
  * `{ deals() → [{ id, title, amount, odds, stage, contactId, companyId, touched }], plan({ kind, title, body, contactId, companyId, contact, company }) → { ok } }`.
  */
-export function makeRules ({ service, paths, file, access = null, four = () => null, crm = crmSeam, ask = null, now = () => Date.now(), log = () => {} }) {
+export function makeRules ({ service, paths, file, access = null, four = () => null, crm = crmSeam, skills: skillsOf = skillSeam, ask = null, now = () => Date.now(), log = () => {} }) {
   /** The business base while its rules are on, else null. Never makes one. */
   const base = () => {
     const known = readBusiness(paths.business)
@@ -131,12 +136,13 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   }
   /**
    * Puts the module in the business base when it has an app with rules (`RULED`): `{ ok, db, installed }`, or null when there is nothing to put it in. One turned off by a person stays off.
+   * `asked`: the page of the skills is open, an app that has no module of its own.
    */
-  function ensure (by = 'kybernos') {
+  function ensure (by = 'kybernos', asked = false) {
     const b = base()
     if (b === null || b.db.published === true) return null
     const { db } = b
-    if (!RULED.some((id) => activeIn(db, id))) return null
+    if (!asked && !RULED.some((id) => activeIn(db, id))) return null
     const known = db.modules().find((m) => m.id === RULES_MODULE)
     if (known !== undefined && known.state !== 'active') return no('off', 'the rules are turned off')
     let installed = false
@@ -187,11 +193,15 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
 
   // ── what a rule looks at ────────────────────────────────────────────────────────────────────────────────
   const dealsNow = () => { try { return crm()?.deals?.() ?? [] } catch (e) { return [] } }
+  const skillsNow = () => { try { return skillsOf()?.rows?.() ?? [] } catch (e) { return [] } }
+  /** The facts of a skill, as kybernos-skills knows them: one it does not know is absent, and no condition holds on it. */
+  const skillRow = (s) => ({ origin: s.origin ?? '', github: s.github === true, runs: s.runs === true, auditfail: s.audit === 'fail', auditwarn: s.audit === 'fail' || s.audit === 'warn', installs: typeof s.installs === 'number' ? s.installs : undefined })
   const quiet = (d) => { const t = Date.parse(d.touched ?? ''); return ['Won', 'Lost'].includes(d.stage) || !Number.isFinite(t) ? undefined : Math.floor((now() - t) / DAY) }
   const viewDeal = (d) => dealRow({ ...d, silent: quiet(d) })
   /** Every record a subject has now: `[{ id, title, row }]`. */
   function recordsOf (db, subject) {
     if (subject === 'deal') return dealsNow().map((d) => ({ id: d.id, title: d.title, row: viewDeal(d), since: { silent: Date.parse(d.touched ?? '') }, contactId: d.contactId, companyId: d.companyId }))
+    if (subject === 'skill') return skillsNow().map((s) => ({ id: s.name, title: s.title, since: { unused: s.since }, row: { ...skillRow(s), ...(s.active && Number.isFinite(s.since) ? { unused: Math.floor((now() - s.since) / DAY) } : {}) } }))
     if (subject === 'product') return findObject(db.objects(), 'product') === undefined ? [] : db.list('product').filter((r) => r.values.status !== 'archived').map((r) => ({ id: r.id, title: r.values.title, row: productRow(r.values) }))
     if (subject === TICKET) {
       if (findObject(db.objects(), TICKET) === undefined) return []
@@ -217,13 +227,13 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const options = (object, field) => findObject(db.objects(), object)?.fields.find((f) => f.key === field)?.options?.map((o) => ({ key: o.key, label: o.label })) ?? []
     const stage = Object.entries(STAGES[lang]).flatMap(([key, label]) => [{ key, label }, ...(label === key ? [] : [{ key, label: key }])])
     const work = Object.fromEntries(Object.entries(WORK).map(([on, S]) => [on, Object.fromEntries(S.n.map((n) => [n, options(on, n)]))]))
-    return { ...work, product: { category: options('product', 'category').filter((o) => o.key !== 'other') }, deal: { stage }, contact: { stage: options('contact', 'crm_stage') },
+    return { ...work, skill: { origin: Object.entries(ORIGINS[lang]).map(([key, label]) => ({ key, label })) }, product: { category: options('product', 'category').filter((o) => o.key !== 'other') }, deal: { stage }, contact: { stage: options('contact', 'crm_stage') },
       support_ticket: { ...Object.fromEntries(['priority', 'status', 'request_type', 'acting'].map((k) => [k, options(TICKET, k).flatMap((o) => (o.key === 'urgent' && lang === 'fr' ? [{ key: o.key, label: 'Urgent' }, o] : [o]))])), channel: options('activity', 'type').filter((o) => ['call', 'email', 'chat'].includes(o.key)) } }
   }
 
   // ── a card of what was understood ───────────────────────────────────────────────────────────────────────
   /** What the agents cannot do anyway: a rule that asks before it would never serve. */
-  const uselessAsk = (spec) => spec.eff === 'ask' && spec.on === 'deal'
+  const uselessAsk = (spec) => spec.eff === 'ask' && ['deal', 'skill'].includes(spec.on)
   function card (db, read, lang, self) {
     const currency = currencyOf(db)
     const { spec } = read
@@ -233,7 +243,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const near = said === null ? undefined : db.list(RULE).find((r) => r.id !== self && r.values.status !== 'paused' && parseSpec(r.values.spec) !== null && nearly(said, parseSpec(r.values.spec)))
     return {
       phrase: read.phrase, spec, unread: read.unread ?? [], guessed: read.guessed === true, search: read.search === true, missing, knot: knotOf(read.unread ?? []),
-      name: nameRule(spec, read.phrase, lang, currency), when: whenOf(spec, lang), whens: passing(spec).length > 0 || isDaily(spec) ? null : { save: whenOf({ ...spec, ev: 'save' }, lang), create: whenOf({ ...spec, ev: 'create' }, lang) },
+      name: nameRule(spec, read.phrase, lang, currency), when: whenOf(spec, lang), whens: passing(spec).length > 0 || isDaily(spec) || spec.on === 'skill' ? null : { save: whenOf({ ...spec, ev: 'save' }, lang), create: whenOf({ ...spec, ev: 'create' }, lang) },
       lines: spec.conds.map((c, i) => {
         if (c.k !== undefined) { const m = S.m.find((x) => x.k === c.k); return { i, label: m.label[lang], op: c.op, v: c.v, unit: m.unit, moves: m.moves === true, text: amountOf(spec.on, c, lang, currency) } }
         if (c.f !== undefined) { const f = S.f.find((x) => x.k === c.f); return { i, label: f.label[lang].replace(/^./, (x) => x.toUpperCase()), does: f.does === true } }
@@ -245,7 +255,10 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   }
   /** What it would have met: the records it holds for today, or for a gesture what the journal says of the last 30 days. */
   function trial (db, spec, lang, currency) {
-    if (passing(spec).length === 0) {
+    // nobody can say what an install would have been: the skills that are there are looked at, by the other conditions
+    if (passing(spec).length === 0 || spec.on === 'skill') {
+      const does = passing(spec)
+      spec = { ...spec, conds: spec.conds.filter((c) => !does.includes(c)) }
       const all = recordsOf(db, spec.on)
       const me = spec.conds.find((c) => c.k !== undefined)
       const hits = spec.conds.length === 0 ? [] : all.filter((r) => holdsNow(spec, r.row))
@@ -363,7 +376,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const lang = langOf(b.lang)
     if (!Object.hasOwn(APP_SUBJECTS, b.app)) return no('invalid', 'app is ' + Object.keys(APP_SUBJECTS).join(' or '))
     if (!mayWrite(person)) return no('forbidden', 'only an administrator writes the rules')
-    if (b.op === 'open') { const e = ensure(); if (e !== null && !e.ok) return e }
+    if (b.op === 'open') { const e = ensure('kybernos', b.app === 'skills'); if (e !== null && !e.ok) return e }
     const t = on()
     if (t === null) return no('no_rules', 'the rules are not there yet')
     const { db } = t
@@ -501,7 +514,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     if (rule.spec.kind === 'person' && !db.update(TICKET, id, { acting: 'person' }, RULES_BY).ok) return false
     // of a ticket, an order or a sale, only what is said to its customer goes to the CRM
     const linked = subject === TICKET || isWork(subject)
-    const door = subject === 'product' || (linked && (!contact || !['call', 'message'].includes(rule.spec.kind))) ? null : crm()
+    const door = subject === 'product' || subject === 'skill' || (linked && (!contact || !['call', 'message'].includes(rule.spec.kind))) ? null : crm()
     let outcome = 'todo'
     if (door !== null && typeof door.plan === 'function') {
       let r = null
@@ -582,6 +595,32 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   })
   const dealView = (before, after) => ({ on: 'deal', id: after.id, title: after.title, row: viewDeal(after), was: before === null ? null : viewDeal(before), moved: {}, did: [], made: before === null })
 
+  /** What kybernos-skills asks before a skill is installed, and says once it is. */
+  const skills = Object.freeze({
+    /** The facts the active rules that block look at (`runs`, `audit`, `installs`), or null when no rule blocks a skill: nothing is then fetched. */
+    needs () {
+      const t = on()
+      const l = t === null ? [] : t.db.businessRules().filter((r) => r.spec.on === 'skill' && r.spec.eff === 'block')
+      return l.length === 0 ? null : [...new Set(l.flatMap((r) => r.spec.conds).map((c) => ({ runs: 'runs', auditfail: 'audit', auditwarn: 'audit', installs: 'installs' })[c.f ?? c.k]).filter(Boolean))]
+    },
+    /** The rule that stops this install, as `{ id, title, phrase }`, or null. `facts`: `{ name, origin, github, runs?, audit?, installs? }`. */
+    check (facts, by) {
+      const t = on()
+      if (t === null) return null
+      const rule = stopping(t.db.businessRules(), [skillView(facts)], by)
+      if (rule === null) return null
+      note(t.db, { rule: rule.id, on: 'skill', record: facts.name, name: facts.name, outcome: 'blocked', text: by === 'kaby' ? 'Kaby' : '' })
+      return stopped(rule).extra.rule
+    },
+    /** A skill was installed: what follows from it. */
+    saved (facts, by) {
+      const t = on()
+      if (t === null) return 0
+      return acting(t.db).filter((r) => r.spec.on === 'skill' && !isDaily(r.spec) && (r.spec.who === 'all' || by === 'kaby') && meets(r.spec, skillView(facts))).filter((r) => perform(t.db, r, { on: 'skill', id: facts.name, title: facts.name })).length
+    },
+  })
+  const skillView = (s) => ({ on: 'skill', id: s.name, title: s.name, row: skillRow(s), was: null, moved: {}, did: ['install'], made: true })
+
   /** The words the agents read: the active « guide » rules, short. */
   function guide () {
     const t = on()
@@ -620,5 +659,5 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     }
   }
 
-  return { ensure, act, tell, draft, tick, guide, deals, waiting, four: fourNow, setFour, base: on }
+  return { ensure, act, tell, draft, tick, guide, deals, skills, waiting, four: fourNow, setFour, base: on }
 }

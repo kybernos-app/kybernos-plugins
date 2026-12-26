@@ -48,7 +48,8 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { validateTeamSkill, skillVersion, frontmatterOfText, TEAM_SKILL_LIMITS } from './team-skills.mjs'
 import { LEARNED_SEAM, listLearned, readAudit, proposeFromLessons, proposeFromAutomation, acceptProposal, editProposal, discardProposal, restoreProposal, undoAccept, getSettings, patchSettings, keepChange, stopAll, sessionView, markShared, isSensitive, readSettings } from './learned.mjs'
-import { mountLearned } from './learned-tools.mjs'
+import { mountLearned, sessionOf } from './learned-tools.mjs'
+import { installTool, makeSkillApp } from './skill-app.mjs'
 import { coverState, requestCovers, setAuto as setCoversAuto } from './cover-maker.mjs'
 import { SCOUT_LIMITS, dismissFound, goalsOf, runScout, scanning, viewScout } from './scout.mjs'
 import { answerNotice, forgetNotice, listNotices, noticeFor } from './learned-repeat.mjs'
@@ -1584,6 +1585,24 @@ const siblingDirsOf = (files, folder) => files
 
 // A path comes from the repository's listing, but it is still a path in a URL: plain characters only, no `..`.
 const SAFE_PATH_RE = /^[A-Za-z0-9._ @+-]+(?:\/[A-Za-z0-9._ @+-]+)*$/
+/** One SKILL.md of a repository, by the path its listing gives: `{ ok, text }`, `{ missing }` or a code. Cached like the listing. */
+const repoText = async (source, path) => {
+  const key = 'file:' + source + '/' + path
+  const kept = memoGet(key)
+  if (kept !== undefined) return { ok: true, text: kept }
+  const res = await githubGet(GITHUB_RAW + '/' + source + '/HEAD/' + path.split('/').map(encodeURIComponent).join('/'), 'text/plain', MAX_PREVIEW_FILE_BYTES)
+  if (res.status === 404) return { ok: false, error: 'not_found', missing: true }
+  if (res.status !== 200) return githubFail(res, source)
+  memoSet(key, res.text)
+  return { ok: true, text: res.text }
+}
+/** The same for a file of a repository the Skills app lists: with what the rules say of its text, the other skills of the repository known. */
+const repoSkill = async (source, path) => {
+  if (!SAFE_PATH_RE.test(path) || path.split('/').includes('..')) return { ok: false, error: 'not_found' }
+  const [listing, got] = await Promise.all([skillFilesOf(source), repoText(source, path)])
+  if (got.ok !== true) return got
+  return { ok: true, text: got.text, check: checkSkillText(got.text, listing.ok === true ? siblingDirsOf(listing.files, dirname(path) === '.' ? '' : dirname(path)) : []) }
+}
 // `textChars` (the scout's) asks for more than the usual start of the file; `size` is always the whole file's length.
 const previewSkill = async (source, name, textChars) => {
   const cut = Number.isInteger(textChars) && textChars > PREVIEW_TEXT_CHARS ? Math.min(textChars, MAX_PREVIEW_FILE_BYTES) : PREVIEW_TEXT_CHARS
@@ -1600,15 +1619,10 @@ const previewSkill = async (source, name, textChars) => {
     .sort((a, b) => (depthHidden(a) - depthHidden(b)) || (a.length - b.length) || (a < b ? -1 : 1))
     .slice(0, PREVIEW_CANDIDATES)
   for (const path of candidates) {
-    const fileKey = 'file:' + source + '/' + path
-    let text = memoGet(fileKey)
-    if (text === undefined) {
-      const res = await githubGet(GITHUB_RAW + '/' + source + '/HEAD/' + path.split('/').map(encodeURIComponent).join('/'), 'text/plain', MAX_PREVIEW_FILE_BYTES)
-      if (res.status === 404) continue
-      if (res.status !== 200) return githubFail(res, source)
-      text = res.text
-      memoSet(fileKey, text)
-    }
+    const got = await repoText(source, path)
+    if (got.missing === true) continue
+    if (got.ok !== true) return got
+    const { text } = got
     const fm = frontmatterOfText(text)
     // The same rule as the install: the frontmatter names the skill. A root SKILL.md of another skill is not this one.
     if (fm.name !== name) continue
@@ -1869,7 +1883,24 @@ export function tellSkillPointWhenReady (options = {}) {
 }
 
 // ── mounting the routes (mirror of :2728-2729 and :2873-2874, base daed42e) ──────────────────────────────────────
-const mountWebRoutes = (ctx, webServerSvc) => {
+/** What the Skills app of the Apps page asks of this file (skill-app.mjs): one per host context, shared by the routes and the agent's tool. */
+const skillAppOf = (ctx) => makeSkillApp({
+  dsh: () => configOf().dsh,
+  catalogue: (sessionId) => catalogueOf(ctx, configOf(), sessionId),
+  entry: ({ root, name, sessionId }) => skillOf({ ctx, root, name, config: configOf(), sessionId }),
+  install: ({ source, name, sessionId }) => installSkill({ ctx, source, name, config: configOf(), sessionId }),
+  create: (input) => createSkill({ ctx, ...input, config: configOf() }),
+  toggle: (input) => toggleSkill({ ctx, ...input, config: configOf() }),
+  preview: previewSkill,
+  files: skillFilesOf,
+  read: repoSkill,
+  audit: auditSkill,
+  search: searchSkills,
+  cover: (name) => coverFileOf(configOf(), name) !== null,
+  invalidate: (sessionId) => invalidateSkills(ctx, sessionId)
+})
+
+const mountWebRoutes = (ctx, webServerSvc, app = skillAppOf(ctx)) => {
   webServerSvc = kbFenced(webServerSvc)
   const GET = (path, label, fn) => ctx.effect(() => webServerSvc.register({ kind: 'exact', path, handler: async (req, res) => {
     if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'get_required' })
@@ -1915,9 +1946,22 @@ const mountWebRoutes = (ctx, webServerSvc) => {
   POST('/kybernos-skills/skill/duplicate', 'kybernos-skills: route skill duplicate', async (body) => duplicateSkill({
     ctx, root: body.root, name: body.name, config: configOf(), sessionId: body.sessionId
   }))
-  POST('/kybernos-skills/skill/delete', 'kybernos-skills: route skill delete', async (body) => deleteSkill({
-    ctx, root: body.root, name: body.name, config: configOf(), sessionId: body.sessionId
-  }))
+  POST('/kybernos-skills/skill/delete', 'kybernos-skills: route skill delete', async (body) => {
+    const done = await deleteSkill({ ctx, root: body.root, name: body.name, config: configOf(), sessionId: body.sessionId })
+    if (done.ok === true) app.forget(done.name)
+    return done
+  })
+  // ── the Skills app (kybernos-db/screens/skills.html): the list with its versions and uses, the text of a skill, a repository read whole, Kaby's drafts, an agent's requests (skill-app.mjs) ──
+  GET('/kybernos-skills/app/list', 'kybernos-skills: route app list', async (req) => app.list(queryParam(req, 'sessionId')))
+  POST('/kybernos-skills/app/skill', 'kybernos-skills: route app skill', async (body) => app.page(body))
+  POST('/kybernos-skills/app/save', 'kybernos-skills: route app save', async (body) => app.save(body), 256 * 1024)
+  POST('/kybernos-skills/app/back', 'kybernos-skills: route app back', async (body) => app.back(body))
+  POST('/kybernos-skills/app/create', 'kybernos-skills: route app create', async (body) => app.make(body), 256 * 1024)
+  GET('/kybernos-skills/app/repo', 'kybernos-skills: route app repo', async (req) => app.repo(queryParam(req, 'source')))
+  POST('/kybernos-skills/app/find', 'kybernos-skills: route app find', async (body) => app.find(body.need))
+  POST('/kybernos-skills/app/kaby', 'kybernos-skills: route app kaby', async (body) => app.kaby(body), 256 * 1024)
+  POST('/kybernos-skills/app/answer', 'kybernos-skills: route app answer', async (body) => app.answer({ id: body.id, yes: body.yes === true }))
+  ctx.effect(() => app.join(), 'kybernos-skills: requests in « To approve »')
   // A remote skill, before it is installed: its folder, description and the start of its SKILL.md, read from its repository.
   GET('/kybernos-skills/preview', 'kybernos-skills: route preview', async (req) => previewSkill(queryParam(req, 'source'), queryParam(req, 'name')))
 
@@ -1965,7 +2009,9 @@ const mountWebRoutes = (ctx, webServerSvc) => {
     const root = typeof body.root === 'string' ? body.root : ''
     const name = typeof body.name === 'string' ? body.name : ''
     if (root === '') return { ok: false, error: 'root_missing' }
-    return await toggleSkill({ ctx, root, name, active: body.active, config: configOf(), sessionId: body.sessionId }) // semantic refusals as HTTP 200 { ok:false, error } (precedent :2100/:2169/:2182/:2207)
+    const done = await toggleSkill({ ctx, root, name, active: body.active, config: configOf(), sessionId: body.sessionId })
+    if (done.ok === true) app.note(body.active === true ? 'on' : 'off', name)
+    return done // semantic refusals as HTTP 200 { ok:false, error } (precedent :2100/:2169/:2182/:2207)
   })
 
   POST('/kybernos-skills/create', 'kybernos-skills: route create', async (body) => createSkill({
@@ -1980,14 +2026,14 @@ const mountWebRoutes = (ctx, webServerSvc) => {
     sessionId: body.sessionId
   }))
 
-  POST('/kybernos-skills/install', 'kybernos-skills: route install', async (body) => installSkill({
+  POST('/kybernos-skills/install', 'kybernos-skills: route install', async (body) => app.installed({ kind: 'github', source: body.source, name: body.name }, 'you', () => installSkill({
     ctx,
     source: body.source,
     name: body.name,
     root: body.root,
     config: configOf(),
     sessionId: body.sessionId
-  }))
+  })))
 
   // ── Team skills (see docs/dev/team-skills-contract.md): the page asks here for the disk half, kybernos-cloud for the server half ──
   POST('/kybernos-skills/team/pack', 'kybernos-skills: route team pack', async (body) => packSkill({
@@ -1996,7 +2042,7 @@ const mountWebRoutes = (ctx, webServerSvc) => {
     config: configOf()
   }))
 
-  POST('/kybernos-skills/team/install', 'kybernos-skills: route team install', async (body) => installTeamSkill({
+  POST('/kybernos-skills/team/install', 'kybernos-skills: route team install', async (body) => app.installed({ kind: 'team', name: body.name, files: body.files, update: body.replace === true }, 'you', () => installTeamSkill({
     ctx,
     root: body.root,
     name: body.name,
@@ -2006,10 +2052,10 @@ const mountWebRoutes = (ctx, webServerSvc) => {
     replace: body.replace === true,
     config: configOf(),
     sessionId: body.sessionId
-  }), 4 * 1024 * 1024)
+  })), 4 * 1024 * 1024)
 
   // ── The Kybernos skill catalogue: kybernos-cloud brings the files from the server, this writes them and switches off what the server revoked ──
-  POST('/kybernos-skills/catalogue/install', 'kybernos-skills: route catalogue install', async (body) => installCatalogueSkill({
+  POST('/kybernos-skills/catalogue/install', 'kybernos-skills: route catalogue install', async (body) => app.installed({ kind: 'verified', name: body.name, files: body.files, update: body.replace === true }, 'you', () => installCatalogueSkill({
     ctx,
     root: body.root,
     name: body.name,
@@ -2021,7 +2067,7 @@ const mountWebRoutes = (ctx, webServerSvc) => {
     replace: body.replace === true,
     config: configOf(),
     sessionId: body.sessionId
-  }), 4 * 1024 * 1024)
+  })), 4 * 1024 * 1024)
   POST('/kybernos-skills/catalogue/revocations', 'kybernos-skills: route catalogue revocations', async (body) => applyCatalogueRevocations({ ctx, hashes: body.hashes, config: configOf() }), 512 * 1024)
   // kybernos-cloud reads the server's revocation list on a timer, page open or not, and hands it over through this seam (a bundle never imports another).
   ctx.effect(() => {
@@ -2190,8 +2236,10 @@ export function apply(ctx) {
   tellSkillPointWhenReady()
   // The agent's two tools, their prompt chunk and the watchers of the tool calls (learned-tools.mjs). Guarded part by part: a missing seam drops that part only.
   try {
+    const app = skillAppOf(ctx)
     mountLearned(ctx, {
       dsh: () => configOf().dsh,
+      tools: [installTool((input) => app.request(input), sessionOf)],
       existing: async (sid) => { try { return (await catalogueOf(ctx, configOf(), sid)).skills.map((x) => ({ name: x.name, description: x.description })) } catch (e) { return [] } },
       invalidate: () => invalidateSkills(ctx, undefined),
       scout: async (by) => {

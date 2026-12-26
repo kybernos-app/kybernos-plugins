@@ -225,6 +225,14 @@
                 "fr": "Assets"
               },
               "color": "gray"
+            },
+            {
+              "key": "skill",
+              "label": {
+                "en": "Skills",
+                "fr": "Skills"
+              },
+              "color": "purple"
             }
           ]
         },
@@ -503,6 +511,14 @@
                 "fr": "Assets"
               },
               "color": "gray"
+            },
+            {
+              "key": "skill",
+              "label": {
+                "en": "Skills",
+                "fr": "Skills"
+              },
+              "color": "purple"
             }
           ]
         },
