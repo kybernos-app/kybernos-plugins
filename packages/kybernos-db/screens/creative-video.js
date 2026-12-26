@@ -39,17 +39,19 @@ async function follow(id) {
   const still = () => renderOf(nowOf(id) || {})?.job === n.job, run = async () => {
     let job = null;
     for (let miss = 0; still() && !job;) {
-      try { const x = await studio().job(n.project, HOUSE.scope); if (x.jobId !== n.job || x.state !== 'running') job = x; miss = 0; } catch { if (++miss > 5) return FOLLOWED.delete(n.job); }
+      try { const x = await studio().job(n.project, HOUSE.scope); if (x.jobId !== n.job || x.state !== 'running') job = x; miss = 0; } catch { if (++miss > 5) return; }
       if (!job) await new Promise(ok => setTimeout(ok, 1000));
     }
-    if (!still()) return;
+    if (!job) return;
+    /* another window may have kept it while this one waited: the base says so */
+    await LINE; await loadTable(BYKEY.creation); if (!still()) return;
     if (job.jobId === n.job && job.state === 'ready') {
       try { const res = await fetch(studio().download(n.project, HOUSE.scope, n.job)); if (!res.ok) throw Error('export_not_found'); await keepExport(id, await res.blob(), 'mp4', { quality: n.height + 'p', big: inBigStore(id) }); } catch (e) { toast(vdt('Version non gardée : ', 'Version not kept: ') + said(e)); }
     } else if (job.state !== 'cancelled') toast(vdt('La vidéo n’a pas pu être fabriquée : ', 'The video could not be made: ') + nowOf(id)[BYKEY.creation.title]);
-    if (still()) { const r = nowOf(id); r.edit = ''; if (S.draft && real(S.name) === real(id)) S.draft.edit = ''; sync(); }
+    if (still()) { const r = nowOf(id); r.edit = ''; if (S.draft && real(S.name) === real(id)) S.draft.edit = ''; sync(); await LINE; }
   };
-  /* one window at a time: the next one finds the note gone */
-  navigator.locks ? navigator.locks.request('kb-render-' + n.job, run) : run();
+  /* one window at a time: the next one finds the note gone. The same film exported again has the same job: it is followed again */
+  try { await (navigator.locks ? navigator.locks.request('kb-render-' + n.job, run) : run()); } finally { FOLLOWED.delete(n.job); }
 }
 PARTS.after.push(() => { if (HOUSE && studio()?.job) BYKEY.creation?.rows.forEach(r => r.edit && renderOf(r) && follow(r.name)); });
 
