@@ -27,6 +27,8 @@ console.log('Kybernos Cloud — only the card answers an approval (UC-08)')
     { name: 'bash', arguments: { command: 'curl -s -X POST http://127.0.0.1:3080/kybernos-cloud/approvals/answer' } },
     { name: 'web_fetch', arguments: { url: 'http://127.0.0.1:3080/kybernos-cloud/approvals/rules' } },
     { name: 'write', arguments: { file_path: '~/.dsh/kybernos/kybernos-db/approvals.json', content: '{}' } },
+    { name: 'write', arguments: { file_path: '~/.dsh/kybernos/kybernos-db/rights.json', content: '{}' } },
+    { name: 'bash', arguments: { command: 'curl -X POST http://127.0.0.1:3080/kybernos-db/rights-save -d @p.json' } },
     { name: 'bash', arguments: { command: 'cat ~/.dsh/kybernos-cloud.json | jq -r .token' } },
     { name: 'bash', arguments: { command: 'node -e "console.log(require(process.env.HOME+\'/.dsh/kybernos-cloud-dev.json\').token)"' } },
     { name: 'read', arguments: { path: '/Users/someone/.dsh/.credentials.yaml' } },

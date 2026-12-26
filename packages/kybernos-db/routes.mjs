@@ -66,6 +66,8 @@ export const hostOk = (req) => {
 
 const STATUS = {
   'too-big': 413, 'too-large': 413, unknown_db: 404, unknown_object: 404, no_db: 404, which_db: 400, missing: 404, deleted: 409, exists: 409, archived: 409, 'not-archived': 409, published: 409, confirm: 400, forbidden: 403,
+  // kept for an approval: understood, not done yet
+  waiting: 202, needs_approval: 403, needs_person: 403,
   sqlite_unavailable: 503, db_newer: 503, not_a_db: 503, failed: 500,
   // the web app and the hosting behind Publish
   unreachable: 503, unavailable: 503, refused: 502, space: 502, mismatch: 502, 'hosting-failed': 502, 'rate-limited': 429, budget: 402, sensitive: 409, busy: 409, changed: 409, 'not-published': 409, 'db-exists': 409, registry: 500, 'old-web-app': 409, 'page-fields': 409, 'too-many-pages': 409,
@@ -82,7 +84,7 @@ const sendJson = (res, status, payload) => {
 const refuse = (res, status, error) => sendJson(res, status, { ok: false, error })
 
 /** The JSON body of a POST, or null once the answer (413, 400) has been sent. */
-const readBody = (req, res) => new Promise((resolve) => {
+const readBody = (req, res, max = BODY_MAX) => new Promise((resolve) => {
   const chunks = []
   let size = 0
   let done = false
@@ -91,7 +93,7 @@ const readBody = (req, res) => new Promise((resolve) => {
     if (done) return
     const part = typeof d === 'string' ? Buffer.from(d) : d
     size += part.length
-    if (size > BODY_MAX) { refuse(res, 413, 'request body too large'); finish(null); return }
+    if (size > max) { refuse(res, 413, 'request body too large'); finish(null); return }
     chunks.push(part)
   })
   req.on('end', () => {
@@ -173,7 +175,7 @@ const handlerFor = (route) => async (req, res) => {
     let input = {}
     if (route.method === 'POST') {
       if (!jsonContent(req)) return refuse(res, 415, 'application/json content-type expected')
-      input = await readBody(req, res)
+      input = await readBody(req, res, route.bodyMax)
       if (input === null) return undefined
     } else input = queryOf(req)
     const answer = await route.run(input, req, res)
@@ -366,11 +368,21 @@ export const vendorHandler = (file, type, dir = VENDOR_DIR) => async (req, res) 
   }
 }
 
+/** The rights of the people and agents of this Kybernos (access/): read by whoever is there, an administrator getting them whole, and written by an administrator. */
+export function mountRightsRoutes (webServer, access) {
+  return [
+    ['rights', { method: 'GET', run: (q, req) => access.view(req) }],
+    ['rights-save', { method: 'POST', bodyMax: 2 * 1024 * 1024, run: (b, req) => access.save(req, b) }],
+  ].map(([name, route]) => webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })).filter((off) => typeof off === 'function')
+}
+
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'app', 'search', 'board', 'comment'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'app', 'search', 'board', 'comment', 'rights'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
+  'rights.html': ['rights.html', 'text/html; charset=utf-8'],
+  'rights.css': ['rights.css', 'text/css; charset=utf-8'],
 }
 const SCREEN_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 /** Serves the page of the ALM: a GET with the person's session, shown only in a frame of this same origin. It may read this server and nothing else. */

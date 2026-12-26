@@ -3528,6 +3528,39 @@
               "fr": "Un changement ne s’annule plus si la fiche a été modifiée depuis.",
               "en": "A change can no longer be undone once the row has been changed again."
             }
+          },
+          "access": {
+            "title": {
+              "fr": "Accès",
+              "en": "Access"
+            },
+            "what": {
+              "fr": "Qui peut faire quoi : tes membres, leurs profils et les agents IA.",
+              "en": "Who may do what: your members, their profiles and the AI agents."
+            },
+            "steps": [
+              {
+                "fr": "Dans « Rôles », choisis table par table : voir, créer, modifier, supprimer, approuver.",
+                "en": "In “Roles”, choose table by table: see, create, edit, delete, approve."
+              },
+              {
+                "fr": "Un profil réunit des rôles. Donne un ou plusieurs profils à chaque membre.",
+                "en": "A profile groups roles. Give each member one or several profiles."
+              },
+              {
+                "fr": "« Avec accord » : le changement attend dans « À valider ».",
+                "en": "“Ask first”: the change waits in “To Approve”."
+              }
+            ],
+            "where": {
+              "fr": "Applications › Accès",
+              "en": "Applications › Access",
+              "page": true
+            },
+            "good": {
+              "fr": "Rien ne change tant que tu n’as pas activé les droits.",
+              "en": "Nothing changes until you turn the rights on."
+            }
           }
         }
       }

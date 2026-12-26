@@ -187,4 +187,5 @@ async function start() {
   if (to && rowOf(to, QS.get('record'))) go({ dt: to.name, name: QS.get('record') }); else if (at.page === 'doc' && d) go({ dt: d.name, view: viewsOf(d).includes(at.view) ? at.view : 'list' }); else { S.dt = Object.keys(DT)[0]; go({ page: 'home' }); }
   setInterval(watch, 5000); document.addEventListener('visibilitychange', watch);
 }
-start();
+/* rights.html shows its own tables on this same engine (rights.js) */
+(window.KB_START || start)();

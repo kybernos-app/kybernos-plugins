@@ -10,6 +10,9 @@
 // where it was (REACH_MS), so a big change cut into small ones is still a big change. A change that waits has written NOTHING; approved, it is made by the agent's own signature with the
 // person beside it, and only if the row still says what the person was shown. Unanswered, it runs out and nothing happens.
 //
+// Since 2026-12-26 it also keeps what somebody's RIGHTS only let them do with an approval (core/roles.mjs, « ask »), from an agent or from a person at the page: rule `rights`. The whole
+// gesture waits, made of everything it writes, and only somebody whose rights let them approve in every table it touches may answer (`access.mayApprove`).
+//
 // Not covered: an app published on the web, whose rows are written there.
 
 import { randomUUID } from 'node:crypto'
@@ -103,22 +106,36 @@ export function ruleOf (db, change, rules, now) {
   return null
 }
 
-/** Makes a change, the way the agent's tools do. */
-function make (db, c, sign) {
+/** Makes a change, the way the agent's tools and the page do. */
+function make (db, c, sign, by) {
   switch (c.op) {
-    case 'create': return createRow(db, c.object, c.values, BY, sign)
-    case 'update': return updateRow(db, c.object, c.id, c.values, BY, sign, sign.reason)
-    case 'delete': return removeRow(db, c.object, c.id, BY, sign)
-    case 'restore': return restoreRow(db, c.object, c.id, BY, sign)
-    case 'count': return countStock(db, { ...c.about, quantity: c.quantity, reason: sign.reason }, BY, sign)
-    default: return adjustStock(db, { ...c.about, quantity: c.quantity, reason: sign.reason }, BY, sign)
+    case 'create': return createRow(db, c.object, c.values, by, sign)
+    case 'update': return updateRow(db, c.object, c.id, c.values, by, sign, sign.reason)
+    case 'delete': return removeRow(db, c.object, c.id, by, sign)
+    case 'restore': return restoreRow(db, c.object, c.id, by, sign)
+    case 'count': return countStock(db, { ...c.about, quantity: c.quantity, reason: sign.reason }, by, sign)
+    default: return adjustStock(db, { ...c.about, quantity: c.quantity, reason: sign.reason }, by, sign)
   }
 }
 /** Would it be accepted? Made, looked at, and taken back. */
-function rehearse (db, change, sign) {
+function rehearse (db, change, sign, by) {
   let r = null
-  db.together(() => { r = make(db, change, sign); return no('rehearsal', '') })
+  db.together(() => { r = make(db, change, sign, by); return no('rehearsal', '') })
   return r
+}
+/** The tables where one gesture writes in several: it is rehearsed whole to know what the rights say of it. */
+const COMPOSED = [PRODUCT, VARIANT, MOVE]
+/** What the rights of whoever asks (`db` is theirs, access/guard.mjs) say of a change: null when nothing limits them, a refusal, or `{ asks, objects }`. */
+function rightsOn (db, change, sign, by) {
+  if (db.limited !== true) return null
+  if (change.object === undefined || COMPOSED.includes(change.object)) {
+    // an app published on the web is written there: nothing to rehearse here
+    if (db.published === true) return null
+    const t = db.rehearse(() => make(db, change, sign, by))
+    return t.r !== null && !t.r.ok ? t.r : t
+  }
+  const v = db.may(change.op, change.object, change.id, change.values)
+  return typeof v === 'object' ? v : { asks: v === 'ask', objects: [change.object] }
 }
 
 // ── what the person is shown ─────────────────────────────────────────────────────────────────────────────────
@@ -159,7 +176,7 @@ function describe (db, c) {
     return { name: titleOf(db, VARIANT, variant), record: db.get(VARIANT, variant).values.product, stock: from, facts: [{ label: WORDS.stock, was: number(from), now: number(c.op === 'count' ? c.quantity : (from ?? 0) + c.quantity) }] }
   }
   const rec = blank(c.id) ? null : db.get(c.object, c.id)
-  const home = c.object === PRODUCT ? c.id : (rec?.values.product ?? c.values.product ?? null)
+  const home = c.object === PRODUCT ? c.id : (rec?.values.product ?? c.values?.product ?? null)
   if (c.op === 'delete' || c.op === 'restore') {
     const [was, now] = c.op === 'delete' ? [WORDS.there, WORDS.deleted] : [WORDS.deleted, WORDS.there]
     return { name: titleOf(db, c.object, c.id), record: home, facts: [{ label: WORDS.state, was, now }] }
@@ -177,10 +194,17 @@ const TITLES = {
   price: [{ en: 'Lower the price of', fr: 'Baisser le prix de' }, { en: 'Lower prices', fr: 'Baisser des prix' }],
   stock: [{ en: 'Correct the stock of', fr: 'Corriger le stock de' }, { en: 'Correct stocks', fr: 'Corriger des stocks' }],
   sale: [{ en: 'Put on sale:', fr: 'Mettre en vente :' }, { en: 'Put products on sale', fr: 'Mettre des produits en vente' }],
+  create: [{ en: 'Add:', fr: 'Ajouter :' }, { en: 'Add records', fr: 'Ajouter des fiches' }],
+  update: [{ en: 'Change:', fr: 'Modifier :' }, { en: 'Change records', fr: 'Modifier des fiches' }],
+  delete: [{ en: 'Delete:', fr: 'Supprimer :' }, { en: 'Delete records', fr: 'Supprimer des fiches' }],
+  restore: [{ en: 'Bring back:', fr: 'Rétablir :' }, { en: 'Bring records back', fr: 'Rétablir des fiches' }],
   remove: [{ en: 'Take away:', fr: 'Retirer :' }, { en: 'Take products away', fr: 'Retirer des produits' }],
 }
 const said = (text, n) => both((l) => text[l].replace('{n}', String(n)))
+/** Which words say it: those of the rule, or of the gesture itself when it waits because of somebody's rights. */
+const titleOfChange = (c) => TITLES[c.rule !== 'rights' ? c.rule : TITLES[c.op] === undefined ? 'stock' : c.op]
 const WHY = {
+  rights: () => ({ en: 'their rights ask for an approval.', fr: 'leurs droits demandent un accord.' }),
   price: (r) => said({ en: 'a price goes down by {n}% or more.', fr: 'un prix baisse de {n} % ou plus.' }, r.price),
   stock: (r) => said({ en: 'the stock moves by {n} units or more.', fr: 'le stock change de {n} unités ou plus.' }, r.stock),
   sale: () => ({ en: 'a product is put on sale.', fr: 'un produit est mis en vente.' }),
@@ -190,10 +214,10 @@ const WHY = {
 // ── the changes that wait ────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * `{ service, file, now?, seam? }`: `file` keeps the rules and what waits. `seam()` is the register of the common thread; while no thread is there to ask in, a change a rule meets is
+ * `{ service, file, access?, now?, seam? }`: `file` keeps the rules and what waits. `seam()` is the register of the common thread; while no thread is there to ask in, a change a rule meets is
  * refused, with what to tell the person.
  */
-export function makeHeld ({ service, file, now = () => Date.now(), seam = () => globalThis[HOLD_SEAM] }) {
+export function makeHeld ({ service, file, access = null, now = () => Date.now(), seam = () => globalThis[HOLD_SEAM] }) {
   let kept = null
   const load = () => {
     if (kept !== null) return kept
@@ -211,19 +235,29 @@ export function makeHeld ({ service, file, now = () => Date.now(), seam = () => 
   const waiting = () => load().items.filter((i) => i.until > now())
   const thread = () => { try { return seam()?.open === true } catch (e) { return false } }
 
-  /** One call of an agent: `take(change)` says null (go on), `{ held: true }` or a refusal; `close()` puts what was held to the person, as one request. */
-  const call = (db, sign, reason) => {
+  /**
+   * One call of an agent, or of a person at the page (`by`): `take(change)` says null (go on), `{ held: true }` or a refusal; `close()` puts what was held to whoever may answer, as one
+   * request. `db` is the app as the one who asks sees it; what the rules look at and what the request says is read in the app itself.
+   */
+  const call = (db, sign, reason, by = BY) => {
     const changes = []
+    const objects = new Set()
+    const theirs = db
     const why = typeof reason === 'string' ? reason : undefined
     return {
       take (change) {
-        if (db.published === true || stockTables(db) === null) return null
-        const rule = ruleOf(db, change, load().rules, now())
+        const said = rightsOn(theirs, change, { ...sign, reason: why }, by)
+        if (said !== null && said.ok === false) return { error: said.code, detail: said.message }
+        if (theirs.published === true) return null
+        const db = theirs.limited === true ? service.byId(theirs.info().id).db : theirs
+        const rule = (by === BY && stockTables(db) !== null ? ruleOf(db, change, load().rules, now()) : null) ?? (said?.asks ? 'rights' : null)
         if (rule === null) return null
-        const r = rehearse(db, change, { ...sign, reason: why })
-        if (r === null || !r.ok) return null // it would be refused anyway: the ordinary way says why
-        if (!thread()) return { error: 'needs_person', detail: 'only the person may do this (' + WHY[rule](load().rules).en.slice(0, -1) + '): ask them to do it on the Products screen' }
+        const r = rehearse(db, change, { ...sign, reason: why }, by)
+        if (r === null || !r.ok) return r === null || rule !== 'rights' ? null : { error: r.code, detail: r.message } // it would be refused anyway: the ordinary way says why
+        for (const o of said?.objects ?? [change.object ?? MOVE]) objects.add(o)
+        if (!thread()) return { error: 'needs_person', detail: rule === 'rights' ? 'this needs an approval, and there is nowhere to ask for it here' : 'only the person may do this (' + WHY[rule](load().rules).en.slice(0, -1) + '): ask them to do it on the Products screen' }
         const { stock, ...facts } = describe(db, change)
+        if (rule === 'rights') facts.module = findObject(db.objects({ all: true }), change.object ?? MOVE).label
         const prev = change.op === 'update' ? Object.fromEntries(Object.keys(change.values).map((k) => [k, db.get(change.object, change.id).values[k] ?? null])) : undefined
         changes.push({ ...change, rule, ...facts, ...(prev === undefined ? {} : { prev }), ...(change.op === 'count' ? { stock } : {}) })
         return { held: true }
@@ -232,13 +266,13 @@ export function makeHeld ({ service, file, now = () => Date.now(), seam = () => 
       close () {
         if (changes.length === 0) return {}
         const db_ = db.info().id
-        const print = JSON.stringify([db_, changes.map(({ op, object, id, values, about, quantity }) => [op, object, id, values, about, quantity])])
+        const print = JSON.stringify([db_, sign.person?.id, by, changes.map(({ op, object, id, values, about, quantity }) => [op, object, id, values, about, quantity])])
         const items = waiting()
         // the same request asked again is the one already waiting
         let item = items.find((i) => i.print === print)
         if (item === undefined) {
           if (items.length >= HELD_MAX) return { waitingError: 'too many changes already wait for the person: nothing was asked' }
-          item = { id: randomUUID(), db: db_, print, changes, sign: { ...sign, reason: why }, at: now(), until: now() + HELD_MS }
+          item = { id: randomUUID(), db: db_, print, changes, by, objects: [...objects], sign: { ...sign, reason: why }, at: now(), until: now() + HELD_MS }
           try { save({ ...load(), items: [...items, item] }) } catch (e) { return { waitingError: 'the request could not be kept: nothing was changed' } }
         }
         return { waiting: { id: item.id, changes: changes.length, until: new Date(item.until).toISOString() } }
@@ -256,36 +290,43 @@ export function makeHeld ({ service, file, now = () => Date.now(), seam = () => 
     return rec === null || Object.keys(c.prev).some((k) => !sameJson(rec.values[k] ?? null, c.prev[k]))
   }
 
+  /** An old request says no table: it is about the products. */
+  const mayAnswer = (person, i) => access === null || access.mayApprove(person, i.db, i.objects ?? [PRODUCT])
+
   /** What the thread reads and answers (kybernos-cloud/approvals-thread.mjs says what a source is). */
   const source = {
     name: 'products',
-    list: () => ({
+    /** Every request, or with `viewer` those this person may answer. */
+    list: ({ viewer } = {}) => ({
       ok: true,
-      items: waiting().map((i) => {
+      items: waiting().filter((i) => viewer === undefined || mayAnswer(viewer.person, i)).map((i) => {
         const [first] = i.changes
         const one = i.changes.length === 1
         const rules = [...new Set(i.changes.map((c) => c.rule))]
-        const [alone, many] = TITLES[first.rule]
+        const [alone, many] = titleOfChange(first)
         return {
-          id: i.id, module: { en: 'Products', fr: 'Produits' }, kind: first.rule, title: one ? both((l) => alone[l] + ' ' + first.name) : many,
-          agent: i.sign.agent?.name ?? i.sign.agent?.id ?? null, person: i.sign.person?.name ?? null, via: i.sign.via ?? null, session: i.sign.chat ?? null, reason: i.sign.reason ?? null,
+          id: i.id, module: first.module === undefined ? { en: 'Products', fr: 'Produits' } : same(first.module), kind: first.rule, title: one ? both((l) => alone[l] + ' ' + first.name) : many,
+          agent: i.sign.agent?.name ?? i.sign.agent?.id ?? null, person: i.sign.person?.name ?? access?.nameOf(i.sign.person?.id) ?? null, via: i.sign.via ?? null, session: i.sign.chat ?? null, reason: i.sign.reason ?? null,
           facts: i.changes.flatMap((c) => c.facts.map((f) => (one ? f : { ...f, label: both((l) => c.name + ', ' + f.label[l]) }))),
           why: both((l) => rules.map((r) => WHY[r](load().rules)[l]).join(' ')),
           at: i.at, expiresAt: i.until, turn: false,
         }
       }),
     }),
+    /** What was answered names records: once there are rights, it is an administrator's to read. */
+    remembers: ({ person }) => access === null || access.isAdmin(person),
     /** `{ id, decision: allowed | denied, by }`: approved, everything the request holds is made, or none of it. */
     decide ({ id, decision, by }) {
       const item = waiting().find((i) => i.id === id)
       if (item === undefined) return { ok: false, error: 'late' }
+      if (!mayAnswer(by, item)) return { ok: false, error: 'forbidden' }
       if (decision !== 'allowed') { drop(id); return { ok: true } }
       const t = service.byId(item.db)
       if (!t.ok || t.db.published === true) { drop(id); return { ok: false, error: 'changed' } }
       const sign = { ...item.sign, approval: item.id, approver: by }
       const r = t.db.together(() => {
         if (item.changes.some((c) => moved(t.db, c))) return no('changed', 'the row has changed since')
-        for (const c of item.changes) { const done = make(t.db, c, sign); if (!done.ok) return done }
+        for (const c of item.changes) { const done = make(t.db, c, sign, item.by ?? BY); if (!done.ok) return done }
         return { ok: true }
       })
       // answered once, whatever came of it: what the person was shown is no longer there to approve
@@ -294,7 +335,8 @@ export function makeHeld ({ service, file, now = () => Date.now(), seam = () => 
     },
     rules: {
       view: () => ({ ...load().rules }),
-      set (given) {
+      set (given, by) {
+        if (access !== null && !access.isAdmin(by)) throw new Error('only an administrator sets the rules')
         const next = normalizeRules({ ...load().rules, ...(isPlain(given) ? given : {}) })
         save({ ...load(), rules: next, items: waiting() })
         return { ...next }

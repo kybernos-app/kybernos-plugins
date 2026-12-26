@@ -133,6 +133,16 @@ test('Kaby changes a screen from a comment, and taking the comment back leaves w
   assert.match(lost.left_out, /^1 /)
 })
 
+test('the page of the rights is served by the same rule, with every script before the one that starts it', async () => {
+  const page = await get(SCREENS_ROUTE + 'rights.html?lang=fr')
+  assert.equal(page.status, 200)
+  assert.doesNotMatch(page.body, /<script>|\son[a-z]+=/)
+  const scripts = [...page.body.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
+  assert.deepEqual(scripts.slice(-2), ['rights.js', 'comment.js'])
+  for (const f of [...scripts, 'rights.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
+  assert.equal((await get(SCREENS_ROUTE + 'rights.html', {})).status, 401)
+})
+
 test('the routes are mounted once, and only with a store of layouts', () => {
   const w = world()
   const mounted = (layouts) => { const paths = []; mountRoutes({ register: (r) => { paths.push(r.path); return () => {} } }, makeApi({ service: w.service }), undefined, undefined, layouts); return paths }

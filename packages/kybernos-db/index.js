@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { makeApi } from './api.mjs'
 import { SECTION_NAME, SECTION_ORDER, renderBlock } from './agent/context.mjs'
 import { makeService } from './agent/service.mjs'
-import { approvalGate, tools as dbTools } from './agent/tools.mjs'
+import { NOT_HELD, approvalGate, tools as dbTools } from './agent/tools.mjs'
 import { makeSigner } from './agent/signer.mjs'
 import { businessOf, moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { joinThread, makeHeld } from './held.mjs'
@@ -34,13 +34,13 @@ import { almTools } from './agent/alm-tools.mjs'
 import { ALM, activeIn } from './modules/alm.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
 import { esignGate, esignTools } from './agent/esign-tools.mjs'
+import { isReserved, makeAccess } from './access/index.mjs'
 import { makeLinks } from './live/links.mjs'
 import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
 import { contactsDoor } from './modules/contacts.mjs'
 import { makeSharing } from './share/service.mjs'
-import { pagePerson } from './page-person.mjs'
-import { mountRoutes, projectReadHandler, projectChangeHandler, projectViewRoutes, ROUTE } from './routes.mjs'
+import { mountRightsRoutes, mountRoutes, projectReadHandler, projectChangeHandler, projectViewRoutes, ROUTE } from './routes.mjs'
 import { makeProjectAssign } from './modules/project-assign.mjs'
 import { makeProjectEdit } from './modules/project-edit.mjs'
 import { projectViewSession } from './modules/project-views.mjs'
@@ -140,15 +140,18 @@ export function shapeOf (service) {
 }
 
 /**
- * Publishes `{ version: 1, install, contacts, shape, read }` and answers what takes it off again. The service is reached when a call comes, never at boot. Since 2026-12-07 a template is installed as a
+ * Publishes `{ version: 1, install, contacts, shape, read, rights }` and answers what takes it off again. `shape` and `read` follow the rights of whoever asks (`rights`, access/index.mjs);
+ * `contacts` and `install` do not, and what offers them to a person or an agent asks `rights` first. The service is reached when a call comes, never at boot. Since 2026-12-07 a template is installed as a
  * MODULE of the business base (modules/host.mjs), with the same answer as before.
  */
-export function publishSeam (service, api) {
-  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }), contacts: contactsDoor(service), shape: () => shapeOf(service),
+export function publishSeam (service, api, access) {
+  const { service: seen, ...rights } = access === undefined ? { service } : { service: access.guardService(service), rights: access.seam }
+  const named = access === undefined ? (fn) => fn() : access.unnamed
+  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }), contacts: contactsDoor(service), shape: () => named(() => shapeOf(seen)), ...rights,
     // a copy of the person's setup that is taken back (kybernos-cloud, setup-store.mjs): the database it had brought is closed, then removed
     discard: (id) => (typeof service === 'function' ? service() : service).discard(id),
     // the reads of the Tables page, for the other modules of this host (the figures of the widgets a person keeps); nothing here writes
-    ...(api ? { read: Object.freeze({ state: () => api().state(), records: (q) => api().records(q) }) } : {}) })
+    ...(api ? { read: Object.freeze({ state: () => named(() => api().state()), records: (q) => named(() => api().records(q)) }) } : {}) })
   try { globalThis[SEAM] = seam } catch (e) { return () => {} }
   return () => { try { if (globalThis[SEAM] === seam) delete globalThis[SEAM] } catch (e) { /* already gone */ } }
 }
@@ -186,7 +189,7 @@ function agentCanUseDb (agent) {
 }
 
 /** Mounts the system prompt block for every agent; returns what to undo. Same two paths as kybernos-memory: a section per agent, the durable context as the last resort. */
-function mountPrompt (ctx, service) {
+function mountPrompt (ctx, snapshotFor) {
   const fibers = new WeakMap()
   let fallback = null
   let installed = 0
@@ -195,7 +198,7 @@ function mountPrompt (ctx, service) {
   const textFor = (agent) => () => {
     try {
       if (agent !== undefined && agentCanUseDb(agent) === false) return ''
-      return renderBlock(service.snapshot())
+      return renderBlock(snapshotFor(agent))
     } catch (e) { return '' }
   }
   const disposeFallback = () => {
@@ -307,10 +310,15 @@ export function apply (ctx, options = {}) {
       facade: (id, rawOf) => (holder.publisher === null ? null : holder.publisher.facade(id, rawOf)),
     }
     const service = deferred(lazyService(dbsDir(home), storePorts))
+    // Who may do what (access/). `service` is the host's own way in; `seen` is the apps as whoever asks may see them, and it is what the page and the agents' tools are given. Off until an
+    // administrator turns the rights on: both are then the same.
+    const access = makeAccess({ file: join(dirname(dbsDir(home)), 'rights.json'), signer: makeSigner({ get: (name) => ctx.get(name) }), ...options.accessPorts })
+    const seen = access.guardService(service)
+    let held = null
     const retraits = []
     const publisher = buildPublisher({ home, service, options, holder })
     tellWhenReady(options)
-    retraits.push(publishSeam(service, () => api))
+    retraits.push(publishSeam(service, () => api, access))
     // The apps the templates made before modules existed move into the business base once, a few seconds after start (owner decision 2026-12-07). A timer that never holds DSH open.
     if (options.migrate !== false) {
       const timer = setTimeout(() => { try { migrateTemplateApps({ service, log: say }) } catch (e) { say('migration not run: ' + why(e)) } }, Number.isFinite(options.migrateAfterMs) ? options.migrateAfterMs : 3000)
@@ -326,7 +334,7 @@ export function apply (ctx, options = {}) {
 
     // The routes of the Tables page (routes.mjs): every data route needs DSH's signed session.
     const remote = publisher === null ? undefined : { info: (id) => publisher.info(id), hosting: () => publisher.hostingState() }
-    const api = makeApi({ service, ports: { markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
+    const api = makeApi({ service: seen, ports: { hold: (...args) => (held === null ? NOT_HELD : held.call(...args)), markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
     // The usual Tables listener serves owner routes. Never offer it as a
     // member gateway. Only a trusted host can inject a separate registrar,
     // an explicit database and its administrator-managed policy file.
@@ -405,15 +413,15 @@ export function apply (ctx, options = {}) {
     } catch (e) { signatures = null; say('e-signature not available: ' + why(e)) }
     const fingerprintOf = (id) => { try { const r = service.byId(id); return r.ok ? r.db.fingerprint() : null } catch (e) { return null } }
     // What an agent may not change alone in the products waits for the person in the one « To approve » thread (held.mjs).
-    let held = null
-    try { held = makeHeld({ service, file: join(dirname(dbsDir(home)), 'approvals.json') }); retraits.push(joinThread({ ...held.source, who: pagePerson })) } catch (e) { say('changes that wait for a person not available: ' + why(e)) }
+    try { held = makeHeld({ service, access, file: join(dirname(dbsDir(home)), 'approvals.json') }); retraits.push(joinThread({ ...held.source, who: access.approver })) } catch (e) { say('changes that wait for a person not available: ' + why(e)) }
     // Comments on the screens of an app, sent to a chat and taken back (screen-comments.mjs).
-    const layouts = makeScreenLayouts({ service, file: join(dirname(dbsDir(home)), 'layouts.json') })
-    const comments = makeScreenComments({ service, layouts, file: join(dirname(dbsDir(home)), 'comments.json'), controller: () => ctx.get('sessionController'), waiting: () => (held === null ? [] : held.source.list().items) })
+    const layouts = makeScreenLayouts({ service: seen, file: join(dirname(dbsDir(home)), 'layouts.json') })
+    const comments = makeScreenComments({ service: seen, layouts, file: join(dirname(dbsDir(home)), 'comments.json'), controller: () => ctx.get('sessionController'), waiting: () => (held === null ? [] : held.source.list().items) })
     const mountWeb = (c) => {
       try {
-        const webServer = c.get('webServer')
-        if (webServer !== undefined) retraits.push(...mountRoutes(webServer, api, publisher === null ? undefined : publisher, comments, layouts))
+        const own = c.get('webServer')
+        const webServer = own === undefined ? undefined : access.guardServer(own, isReserved)
+        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
         if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }
@@ -431,11 +439,11 @@ export function apply (ctx, options = {}) {
         if (registry === undefined) return
         const signer = makeSigner({ get: (name) => ctx.get(name) })
         const hold = held === null ? undefined : held.call
-        const put = (tool) => { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
+        const put = (tool) => { const retrait = registry.register(access.guardTool(tool)); if (typeof retrait === 'function') retraits.push(retrait) }
         // the ALM tools cost words in every chat: they are there only once the base has the module
         let alm = false
-        const putAlm = () => { if (!alm) { alm = true; for (const tool of [...almTools(service, { signer }), layouts.tool()]) put(tool) } }
-        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)), added: putAlm }), ...stockTools(service, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
+        const putAlm = () => { if (!alm) { alm = true; for (const tool of [...almTools(seen, { signer }), layouts.tool()]) put(tool) } }
+        for (const tool of [...dbTools(seen, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(seen, { paths: pathsOf(dbsDir(home)), added: putAlm }), ...stockTools(seen, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
         const base = businessOf(service, pathsOf(dbsDir(home)))
         if (!base.err && activeIn(base.db, ALM)) putAlm()
       } catch (e) { say('tools not registered: ' + why(e)) }
@@ -446,11 +454,12 @@ export function apply (ctx, options = {}) {
     // The approval of a change of structure, of a write to a protected field and of reading one in clear: the engine asks the person before the tool runs.
     if (typeof ctx.on === 'function') {
       const retrait = ctx.on('tools/pre-execute', async (exec, next) => {
+        const gateOf = (fn) => access.asAgent(exec, fn)
         let gate = null
-        try { gate = approvalGate(service, exec) } catch (e) { gate = null }
-        if (gate === null) { try { gate = moduleGate(service, exec, pathsOf(dbsDir(home))) } catch (e) { gate = null } }
-        if (gate === null) { try { gate = linkGate(service, exec) } catch (e) { gate = null } }
-        if (gate === null && signatures !== null) { try { gate = esignGate(signatures, exec) } catch (e) { gate = null } }
+        try { gate = gateOf(() => approvalGate(seen, exec)) } catch (e) { gate = null }
+        if (gate === null) { try { gate = gateOf(() => moduleGate(seen, exec, pathsOf(dbsDir(home)))) } catch (e) { gate = null } }
+        if (gate === null) { try { gate = gateOf(() => linkGate(seen, exec)) } catch (e) { gate = null } }
+        if (gate === null && signatures !== null) { try { gate = gateOf(() => esignGate(signatures, exec)) } catch (e) { gate = null } }
         return gate === null ? next() : gate
       })
       if (typeof retrait === 'function') retraits.push(retrait)
@@ -458,7 +467,7 @@ export function apply (ctx, options = {}) {
       if (typeof heard === 'function') retraits.push(heard)
     }
 
-    try { retraits.push(mountPrompt(ctx, service)) } catch (e) { say('prompt block not mounted: ' + why(e)) }
+    try { retraits.push(mountPrompt(ctx, (agent) => access.asAgent({ agent }, () => seen.snapshot()))) } catch (e) { say('prompt block not mounted: ' + why(e)) }
 
     // The skill that says how to design a database is shipped here and seeded into <dsh home>/skills (a skill the user edited is never overwritten).
     try {

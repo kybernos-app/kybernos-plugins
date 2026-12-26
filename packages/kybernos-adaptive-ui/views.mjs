@@ -3,7 +3,7 @@
 import { join } from 'node:path'
 import { dshHome, writeGuard } from './session-guard.mjs'
 import { hostOK, literal, loadDefineTool, render } from './record-host.mjs'
-import { MAKE, makeTool, openWidgets, shapeNow, widgetsGuide, widgetsHandler, WIDGETS_ROUTE } from './widgets.mjs'
+import { MAKE, asAsked, makeTool, openWidgets, shapeNow, widgetsGuide, widgetsHandler, WIDGETS_ROUTE } from './widgets.mjs'
 import { APPS_ROUTE, MAKE_APP, appsGuide, appsHandler, makeAppTool, openApps } from './apps.mjs'
 import { KEPT_ROUTE, keptHandler } from './kept.mjs'
 import { FACES_ROUTE, facesHandler, openSnapshot, publishWidgets } from './snapshot.mjs'
@@ -156,7 +156,7 @@ export function mountViews (ctx, config) {
   else ctx.inject(['tools'], (c) => tools(c.get('tools')))
   const mount = (web) => {
     for (const [path, handler] of [[ROUTE, viewsHandler()], [WIDGETS_ROUTE, widgetsHandler({ widgets, views: allViews })], [KEPT_ROUTE, keptHandler()], [APPS_ROUTE, appsHandler({ apps })], [FACES_ROUTE, facesHandler({ kept: ownViews, offered: offeredViews })]]) {
-      const off = web.register({ kind: 'exact', path, handler })
+      const off = web.register({ kind: 'exact', path, handler: asAsked(handler) })
       if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + path)
     }
   }
