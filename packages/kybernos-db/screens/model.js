@@ -186,6 +186,10 @@ const SUPPLY_APPS = ['inventory', 'purchases', 'manufacturing', 'quality', 'main
   app('pos', 'Caisse', 'Point of Sale', 'store', '#c2255c', [pageS('Sell', 'Vendre', 'shopping-cart', 'sell'), ['till_sale'], pageS('My Day', 'Ma journée', 'gauge', 'tillday'), ['till_session'], reports([['till_sale', 'pay', 'Tickets by Payment', 'Tickets par règlement']])], [...STOCKED, 'contact', 'till_line', 'till_payment', 'till_cash', 'product_combo', 'product_promo'], ['till_sale', 'till_session'], ['t_go', 't_today', 't_basket', 't_yesterday', 't_last', 't_best']);
 }
 const APP = (id => ({ id, ...SCREEN_APPS[id] }))(Object.hasOwn(SCREEN_APPS, QS.get('app') || '') ? QS.get('app') : 'alm');
+if (APP.id === 'recruiting') CALC.job = [['apps', 'Applications', 'Candidatures', 'Int']];
+if (APP.id === 'events') CALC.event = [['taken', 'Seats taken', 'Places prises', 'Int']];
+if (APP.id === 'courses') CALC.course = [['people', 'People', 'Personnes', 'Int']];
+if (APP.id === 'project-work') CALC.project = [['done', 'Progress', 'Avancement', 'Percent']];
 const appTables = () => new Set([...APP.side.flatMap(x => x.length === 1 ? [x[0]] : x[3] === 'page' ? [] : x[3].map(k => Array.isArray(k) ? k[0] : k)), ...APP.tables]);
 /* where the host keeps what the home page shows: one per app, since several apps share a base */
 const HOME = APP.id === 'alm' ? 'home' : 'home:' + APP.id;
