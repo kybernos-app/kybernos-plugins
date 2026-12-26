@@ -193,15 +193,15 @@ try {
   await sleep(2500)
   for (const w of [1400, 640]) {
     await size(w, 900)
-    await click('.kb6-utab', 0)
-    const a = await ev(`({ title: document.querySelector('.kb6-title') && document.querySelector('.kb6-title').innerText, tabs: Math.round(document.querySelector('.kb6-utabs').getBoundingClientRect().top) })`)
-    await click('.kb6-utab', 1)
-    const b = await ev(`({ title: document.querySelector('.kb6-title') && document.querySelector('.kb6-title').innerText, tabs: Math.round(document.querySelector('.kb6-utabs').getBoundingClientRect().top) })`)
+    await click('[data-kb="teams-sections"] button', 0)
+    const a = await ev(`({ title: document.querySelector('.kb6-title') && document.querySelector('.kb6-title').innerText, tabs: Math.round(document.querySelector('[data-kb="teams-sections"]').getBoundingClientRect().top) })`)
+    await click('[data-kb="teams-sections"] button', 1)
+    const b = await ev(`({ title: document.querySelector('.kb6-title') && document.querySelector('.kb6-title').innerText, tabs: Math.round(document.querySelector('[data-kb="teams-sections"]').getBoundingClientRect().top) })`)
     check('switching Agent Teams → Marketplace at ' + w + ' px moves nothing (title « Agent Teams » on both, tab row at ' + a.tabs + ' px)', a.tabs === b.tabs && a.title === 'Agent Teams' && b.title === 'Agent Teams', { a, b })
     await shot('agent-teams-marketplace-' + w)
   }
   await size(1400, 900)
-  await click('.kb6-utab', 0)
+  await click('[data-kb="teams-sections"] button', 0)
 
   // ═══ Skills ═════════════════════════════════════════════════════════════════════════════════════════════════════
   console.log('skills')

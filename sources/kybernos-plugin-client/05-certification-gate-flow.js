@@ -1779,6 +1779,7 @@ html:not([data-kb-domain="dev"]) [class*="panelRow"]:has([data-forge-glyph]){dis
    sets the chat and the menu, and a smaller size gives a denser menu. The blocks of the shell around it are measured the same way (calc on --kb-u):
    the logo row was 60px for a 24px logo, the section header 36px, a workspace row 34px against 14px text. Touch screens keep their 44px targets. */
 body{--kb-u:var(--dsh-content-font-size,13px)}
+body{--kb-fs:clamp(13px,var(--dsh-content-font-size,15px),18px)}
 /* The engine draws its own 60px logo row after this file with the same weight, so the rule names the open sidebar (not the collapsed one, nor the Windows title bar, which size the row themselves). */
 html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > [class*="_logoRow"]{box-sizing:border-box;height:calc(var(--kb-u)*3.2);min-height:0;padding-block:0;margin-bottom:0;align-items:center}
 [class*="_regionArea"] [class*="_sectionHeader"]{height:calc(var(--kb-u)*2.4);margin-top:calc(var(--kb-u)*.35);margin-bottom:0}
@@ -2090,13 +2091,7 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 /* Skills page: the component (another bundle) draws the page's only title in its header row, like Connectors. */
 /* (28/09, audit) margin:0 — le h1 gardait la marge UA (17,4px) que le div
    de Livrables n'a pas : 15px d'écart de hauteur de titre entre pages. */
-.kb6-title{margin:0;font-size:22px;font-weight:640;color:var(--dsw-alias-label-primary);letter-spacing:-.012em;line-height:1.25}
-/* Onglets principaux SOULIGNÉS (maquettes « Kybers épuré » v2 + « Resources »,
-   29/09) : rangée à filet bas, actif souligné 2px — jamais des pilules. */
-.kb6-utabs{display:flex;gap:28px;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.kb6-utab{border:0;background:transparent;padding:0 0 12px;font-size:15px;font-weight:500;color:var(--dsw-alias-label-secondary);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
-.kb6-utab:hover{color:var(--dsw-alias-label-primary)}
-.kb6-utab.on{font-weight:600;color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-label-primary)}
+.kb6-title{margin:0;font-size:calc(var(--kb-fs)*22/15);font-weight:640;color:var(--dsw-alias-label-primary);letter-spacing:-.012em;line-height:1.25}
 /* (28/09, audit) Sous-titre unifié : même corps 13px que .kb8-sub /
    (le sous-titre des Automations vit maintenant dans son guide « ? ») — une seule taille de sous-titre par page. */
 .kb6-desc{margin-top:6px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:62ch}

@@ -1473,7 +1473,7 @@
               ? h(KbToolbar, { page: true, barScope: 'teams', state: tbTeamsView, onUpdate: onTeamsUpdate, searchPlaceholder: kbt('kbui.search.kyber'), sortOptions: [{ id: 'recent', label: kbt('kbui.sort.recent') }, { id: 'name', label: kbt('kbui.sort.az') }, { id: 'agents', label: kbt('kbui.sort.mostagents') }, { id: 'category', label: kbt('kbui.category') }], facets: { type: { label: kbt('kbui.category'), options: CHIPS.filter((c) => c !== 'All').map((c) => ({ id: c, label: c, count: teams.filter(({ k }) => { const ui = (k.ui !== null && k.ui !== undefined) ? k.ui : {}; return c === kbt('kbui.hosted') ? ui.hosted === true : (typeof ui.category === 'string' ? ui.category : '') === c }).length })) } }, total: teams.length, shown: shown.length, trailing: hubCreateBtn })
               : null)),
           (hubTab !== 'teams' && hubTab !== 'marketplace' ? h('div', { className: 'kb6-headacts' }, hubCreateBtn) : null)),
-        h('div', { className: 'kb6-utabs' }, hubTabs.map((t) => h('button', { type: 'button', key: t.id, className: 'kb6-utab' + (hubTab === t.id ? ' on' : ''), onClick: t.onClick }, t.label))),
+        h(KbTabsBar, { dataKb: 'teams-sections', value: hubTab, onChange: (id) => hubTabs.find((t) => t.id === id).onClick(), tabs: hubTabs }),
         (helpOpen === true ? helpPanel : null),
         (hubNotice !== '' ? h('div', { className: 'kb8-pills' }, h('span', { className: 'kb8-pill' }, hubNotice)) : null),
         (hubTab !== 'teams' && hubTab !== 'marketplace' ? null : hubTab === 'marketplace'

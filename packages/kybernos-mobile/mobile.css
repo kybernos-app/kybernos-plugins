@@ -1300,11 +1300,11 @@
     min-width: 44px !important;
     min-height: 44px !important;
   }
-  [data-slot="main"] :is(button.kb6-tb-vbtn, button.kb6-utab, button.kbtd-chip, button.kbtd-imp, button.kbld-btn, .kbs-pager button) {
+  [data-slot="main"] :is(button.kb6-tb-vbtn, button.kbtd-chip, button.kbtd-imp, button.kbld-btn, .kbs-pager button) {
     position: relative;
     min-height: 36px !important;
   }
-  [data-slot="main"] :is(button.kb6-tb-vbtn, button.kb6-utab, button.kbtd-chip, button.kbtd-imp, button.kbld-btn, .kbs-pager button)::before {
+  [data-slot="main"] :is(button.kb6-tb-vbtn, button.kbtd-chip, button.kbtd-imp, button.kbld-btn, .kbs-pager button)::before {
     content: "";
     position: absolute;
     top: 50%;
@@ -1317,16 +1317,6 @@
   [data-slot="main"] button.kb6-tb-vbtn {
     min-width: 0 !important;
     min-height: 0 !important;
-  }
-  /* the chosen tab of a page is a pill with room on both sides of its word */
-  [data-slot="main"] .kb6-utabs {
-    gap: 4px;
-  }
-  [data-slot="main"] button.kb6-utab {
-    min-width: 0 !important;
-    margin-bottom: 0;
-    padding: 6px 14px;
-    border-bottom-width: 0;
   }
   /* the font size's arrows keep the shell's 17 x 12 inside their 36 px field (at 44 x 44 they spilled over the lines around), each reaching further out on its own side */
   [data-shortcut-modal="settings"] div > span:first-child + span:last-child:has(> button:first-child:nth-last-child(2) > svg[data-icon*="chevron-up"]) > button {
@@ -1927,12 +1917,8 @@
     box-shadow: 0 6px 18px var(--kbmob-shadow) !important;
     border-color: transparent !important;
   }
-  .kb6-utabs, .kb6-utab, .kbpin_section {
+  .kbpin_section {
     border-color: transparent !important;
-  }
-  .kb6-utab.on {
-    background-color: var(--kbmob-card2) !important;
-    border-radius: 999px !important;
   }
   [data-shortcut-modal="settings"] {
     box-shadow: none !important;
@@ -2114,7 +2100,7 @@
   }
 
   /* TOUCH: a hit area of 44 px for the small controls of the pages (the glyph can stay small) */
-  .kbhp-btn, .kb6-helpbtn, .kbln-help-btn, .kbat-help, .kbcl-hl, .kb6-tb-ghost, .kb6-tb-vbtn, .kb6-utab, .kb8-chip, .kbsf-seg button, button.kb-seg, .kb7-subtabs button {
+  .kbhp-btn, .kb6-helpbtn, .kbln-help-btn, .kbat-help, .kbcl-hl, .kb6-tb-ghost, .kb6-tb-vbtn, .kb8-chip, .kbsf-seg button, button.kb-seg, .kb7-subtabs button {
     min-width: 44px !important;
     min-height: 44px !important;
   }

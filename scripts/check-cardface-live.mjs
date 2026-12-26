@@ -215,8 +215,8 @@ try {
   // ── the Marketplace ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   console.log('Marketplace')
   await clickText(page, 'Agent Teams')
-  await waitFor(page, `!!document.querySelector('.kb6-utabs')`, 15000).catch(() => null)
-  await ev(`(() => { const b = document.querySelectorAll('.kb6-utabs .kb6-utab')[1]; if (b) b.click() })()`)
+  await waitFor(page, `!!document.querySelector('[data-kb="teams-sections"]')`, 15000).catch(() => null)
+  await ev(`(() => { const b = document.querySelectorAll('[data-kb="teams-sections"] button')[1]; if (b) b.click() })()`)
   await waitFor(page, `!!document.querySelector('[data-kb="market-local-label"] ~ * [data-kb="market-card"], [data-kb="market-row"]')`, 15000).catch(() => null)
   await sleep(900)
   await viewToggle('cards')

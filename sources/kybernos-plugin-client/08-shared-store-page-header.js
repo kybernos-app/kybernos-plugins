@@ -1151,7 +1151,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         'aria-label': kbt('kbui.howitworks'),
         'aria-expanded': p.open === true ? 'true' : 'false',
         onClick: typeof p.onClick === 'function' ? p.onClick : (() => {}),
-      }, h('span', { className: 'kb6-helpq', 'aria-hidden': 'true' }, '?'))
+      }, h('span', { className: 'kb6-helpq', 'aria-hidden': 'true' }, Icon('info', 18)))
     }
     // The same pill for a page card of this bundle (help.json `pages`): the Suite draws it; nothing when the Suite is not there or the card is not (A5-19).
     // `lead` is the page's own description and `title` its name: the card shows the description first, and the page no longer draws it under its title.

@@ -1863,7 +1863,7 @@
   "kbui.market.cloud.done": " installed from kybernos.app — to complete: ",
   "kbui.search.kyber": "Search an AI Agent Team, a category, a goal…",
   "kbui.search.template": "Search a template, a category, a mission…",
-  "kbui.search.project": "Search a project by name or description…",
+  "kbui.search.project": "Search by name or description…",
   "kbui.search.task": "Search an automation…",
   "kbui.stop": "Stop",
   "kbui.synthesising": "Synthesising…",

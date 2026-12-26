@@ -118,7 +118,7 @@ ok('the look names only stable hooks: no hashed class of the engine, no [class*=
   assert.match(look, /\[data-kb-beta\]/, 'the BETA tag is parked by the hook the core plugin puts on it')
 })
 ok('a small control keeps a 44 px hit area (the glyph can stay small)', () => {
-  assert.match(look, /\.kbhp-btn, \.kb6-helpbtn, \.kbln-help-btn, \.kbat-help, \.kbcl-hl, \.kb6-tb-ghost, \.kb6-tb-vbtn, \.kb6-utab, \.kb8-chip, \.kbsf-seg button, button\.kb-seg, \.kb7-subtabs button \{\s*min-width: 44px !important;\s*min-height: 44px !important;/)
+  assert.match(look, /\.kbhp-btn, \.kb6-helpbtn, \.kbln-help-btn, \.kbat-help, \.kbcl-hl, \.kb6-tb-ghost, \.kb6-tb-vbtn, \.kb8-chip, \.kbsf-seg button, button\.kb-seg, \.kb7-subtabs button \{\s*min-width: 44px !important;\s*min-height: 44px !important;/)
   assert.match(look, /\[data-composer-card\] button:has\(svg\[data-icon\*="microphone"\]\),\s*\[data-composer-card\] button\[aria-haspopup\]:not\(\[data-kb="model-seat"\], \[aria-haspopup="listbox"\]\),\s*\[data-shortcut-modal="sidebar"\] button\[aria-label\] \{\s*min-width: 44px !important;\s*\}/, 'the microphone and the composer\'s popup chips (access mode...) reach 44 px wide')
 })
 ok('the home parks its chips (kept in the page for the engine\'s menus), the "+" sheet holds them', () => {

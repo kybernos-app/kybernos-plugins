@@ -141,7 +141,7 @@
         const none = machines !== null && (machines.connected !== true || (machines.failed !== true && list.length === 0))
         const canAdd = data !== null && machines !== null && list.length > 0
         return h('section', { className: 'kbprojectv2-stack kbenv', 'data-kb': 'project-environments' }, h('style', null, kbEnvStyles),
-          h('div', { className: 'kbprojectv2-line' },
+          h('div', { className: 'kbprojectv2-line kbwsh' },
             kbWsTitle(kbe('Environment', 'Environnement'), kbe('How a cloud computer works on this workspace: the code, the context, the network.', 'Comment un ordinateur cloud travaille sur cet espace : le code, le contexte, le réseau.')),
             envs.length > 0 ? kbWsAction('env-new', kbe('New environment', 'Nouvel environnement'), () => start(null), 'kb8-primary', 'plus', !canAdd || busy) : null),
           problem,

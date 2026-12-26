@@ -55,7 +55,7 @@ const drawerGo = async (label) => {
   return true
 }
 const marketTab = async () => {
-  const c = await ev(`(() => { const t = Array.from(document.querySelectorAll('.kb6-utab'))[1]; if (!t) return null; const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  const c = await ev(`(() => { const t = Array.from(document.querySelectorAll('[data-kb="teams-sections"] button'))[1]; if (!t) return null; const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
   if (c === null || c.__err) return false
   await press(c.x, c.y)
   await sleep(2500)
