@@ -268,7 +268,7 @@ For another app: its subject in `SUBJECTS` and `APP_SUBJECTS` (`core/business-ru
 | A refund asks for approval | on, `ask` | Kaby's write of an amount in `refund` waits. Kybernos pays nothing: a refund made in another tool is not seen here |
 | No answer without a source | on, `block`, agents | An answer written by Kaby in `answer` needs `answer_source`. That a source is given is checked, not that it is right; an answer written elsewhere is not seen |
 | Security report, angry customer | on, `act` | Once the box is ticked, by a person or by Kaby, the ticket goes to a person (`acting`, kind `person`) with a line « To do », once per ticket. Nothing here judges a tone |
-| Identity on the phone | on, `guide` | Read by the agents of this Kybernos, never enforced |
+| Identity on the phone | on, `guide` | Read by the agents of this Kybernos in their chats, never enforced; the voice of a call (`kybernos-call`) does not read it yet |
 | Follow up, call back | drafts | Do nothing until a person switches them on; then a task or a call is planned in the CRM |
 
 The whole refund counts each time it goes up, so one cut in small steps is still seen.
