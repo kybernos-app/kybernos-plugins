@@ -170,7 +170,7 @@ await ok('a circuit that cannot be read hides nobody else’s, and is said', asy
 
 await ok('a source that knows rights shows each person what is theirs to answer, and what was answered to whom it says', async () => {
   const w = world()
-  const item = { id: 'r1', module: { en: 'Issues', fr: 'Issues' }, kind: 'rights', title: { en: 'Delete: A', fr: 'Supprimer : A' }, facts: [] }
+  const item = { id: 'r1', module: { en: 'Issues', fr: 'Issues' }, kind: 'rights', title: { en: 'Delete: A', fr: 'Supprimer : A' }, person: 'Sam', facts: [] }
   const got = []
   const may = (v) => v === undefined || v.viewer.person?.name === 'Nora'
   w.extra.push({ name: 'products', list: (v) => ({ ok: true, items: may(v) ? [item] : [] }), remembers: ({ person }) => person?.name === 'Nora', decide: ({ by }) => { got.push(by.name); return { ok: true } }, rules: { view: () => ({}), set: (r, by) => { if (by?.name !== 'Nora') throw new Error('no') } } })
@@ -178,6 +178,7 @@ await ok('a source that knows rights shows each person what is theirs to answer,
   assert.deepEqual([await of('Nora'), await of('Sam')], [[1, 0], [0, 0]])
   await w.allow((await w.of('products'))[0], 'denied')
   assert.deepEqual([got, await of('Nora'), await of('Sam')], [['Nora'], [1, 1], [0, 0]])
+  assert.equal((await w.thread.list()).done.find((d) => d.source === 'products').person, 'Sam', 'who asked is remembered with the answer')
   assert.deepEqual([w.thread.setRules({ source: 'products', rules: {} }, { name: 'Sam' }).ok, w.thread.setRules({ source: 'products', rules: {} }, { name: 'Nora' }).ok], [false, true])
 })
 

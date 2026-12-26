@@ -1778,8 +1778,8 @@ window.__ModuleLoader__.load({
         { id: 'journal', label: { en: 'Journal', fr: 'Journal' }, tables: [LOG_TAB], any: true, order: 20 },
         { id: 'access', label: { en: 'Access', fr: 'Accès' }, tables: [LOG_TAB], any: true, order: 21 },
       ])
-      /** Whether the ALM has its own screens for this database (screens/, in a frame): it needs the module's tables, and an app published on the web keeps the Tables. */
-      const almScreens = (m, d) => m !== null && m.id === 'issues' && plain(d) && d.objects.some((o) => o.key === 'test_run') && d.objects.some((o) => o.key === 'bug') && pubOf(d) === null
+      /** Whether the ALM has its own screens for this database (screens/, in a frame): it needs the module, or its two main tables, and an app published on the web keeps the Tables. Somebody whose rights show only one table of it has the screens too. */
+      const almScreens = (m, d) => m !== null && m.id === 'issues' && plain(d) && ((Array.isArray(d.modules) && d.modules.some((x) => x.id === 'alm' && x.state === 'active') && d.objects.some((o) => m.tables.includes(o.key))) || (d.objects.some((o) => o.key === 'test_run') && d.objects.some((o) => o.key === 'bug'))) && pubOf(d) === null
       /** The address of those screens, on a record when one was asked for. */
       const almUrl = (d, object, record, lang) => BASE + '/screens/' + qs(Object.assign({ db: d, lang }, record ? { object, record } : {}))
       /** The members, their profiles and what these may do (screens/rights.html): one page for the whole Kybernos, whatever app is open. */

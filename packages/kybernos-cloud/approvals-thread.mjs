@@ -57,8 +57,8 @@ export function createApprovalsThread ({ sources, file, now = () => Date.now(), 
   }
   const note = (item, outcome, extra = {}) => {
     const aged = now() - DONE_DAYS * 86400000
-    done = [{ key: item.key, at: now(), source: item.source, module: item.module, kind: item.kind, title: item.title, agent: item.agent ?? null, outcome, ...extra }, ...readDone()]
-      .slice(0, DONE_MAX).map((d) => (d.at < aged ? { key: d.key, at: d.at, source: d.source, module: d.module, kind: d.kind, agent: d.agent, outcome: d.outcome, by: d.by } : d))
+    done = [{ key: item.key, at: now(), source: item.source, module: item.module, kind: item.kind, title: item.title, agent: item.agent ?? null, ...(item.person === undefined ? {} : { person: item.person }), outcome, ...extra }, ...readDone()]
+      .slice(0, DONE_MAX).map((d) => (d.at < aged ? { key: d.key, at: d.at, source: d.source, module: d.module, kind: d.kind, agent: d.agent, ...(d.person === undefined ? {} : { person: d.person }), outcome: d.outcome, by: d.by } : d))
     try {
       const to = file()
       mkdirSync(dirname(to), { recursive: true, mode: 0o700 })

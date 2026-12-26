@@ -84,7 +84,7 @@ async function cloud(method, path, body) { try { const r = await fetch('/kyberno
 let QSEEN = '';
 async function readRequests() {
   const r = await cloud('GET', '/approvals'); if (r.ok !== true) return false;
-  const row = (x, key, s) => mk(key, { title: say(x.title) || fe('Demande', 'Request'), who: [x.agent, x.person].map(say).filter(Boolean).join(fe(', pour ', ', for ')), status: st('request', 'status', s), by: say(x.by?.name) || (x.by ? fe('Un membre', 'A member') : ''), module: say(x.module), at: x.at ? agoL(x.at) : '', _c: x.at || T2, _m: x.at || T2, q: x });
+  const row = (x, key, s) => mk(key, { title: say(x.title) || fe('Demande', 'Request'), who: [x.agent, x.person].map(say).filter(Boolean).join(fe(', pour ', ', for ')), status: st('request', 'status', s), by: say(x.by?.name) || recOf('member', x.by?.id)?.title || (x.by?.id && x.by.id === YOU?.id ? YOU.name : '') || (x.by ? fe('Un membre', 'A member') : ''), module: say(x.module), at: x.at ? agoL(x.at) : '', _c: x.at || T2, _m: x.at || T2, q: x });
   const l = [...r.items.map(x => row({ ...x, by: null }, x.key, x.leavesAt ? 'leaving' : 'waiting')), ...r.done.map((x, i) => row(x, x.key + '@' + x.at + '.' + i, { approved: 'approved', denied: 'denied', expired: 'expired' }[x.outcome] || 'failed'))];
   const s = JSON.stringify(l.map(x => [x.name, x.status])); dk('request').rows = l; dk('request')._ix = null; const news = s !== QSEEN; QSEEN = s; return news;
 }
@@ -131,7 +131,7 @@ A.setc = a => {
     if (op === 'see' && v === 'no') OPSR.forEach(o => { g[o] = 'no'; }); else if (op !== 'see' && v !== 'no' && g.see === 'no') g.see = v === 'own' ? 'own' : 'yes'; });
   closePop(); S.dirty = true; draw(); $(`[data-a="cell:${CSS.escape(k)}|${op}|${w}"]`)?.focus({ preventScroll: true });
 };
-const legend = `<p class="lg2">${['yes', 'own', 'ask', 'no'].map(k => chip(RV[k])).join('')}<span>${fe('Les siens : créés par la personne ou qui la nomment. Avec accord : attend dans À valider.', 'Own: created by them, or naming them. Ask first: waits in To Approve.')}</span></p>`;
+const legend = `<p class="lg2">${['yes', 'own', 'mix', 'ask', 'no'].map(k => chip(RV[k])).join('')}<span>${fe('Les siens : créés par la personne ou qui la nomment. Avec accord : attend dans À valider.', 'Own: created by them, or naming them. Ask first: waits in To Approve.')}</span></p>`;
 const at = f => k => { const i = k.indexOf('/'); return f(k.slice(0, i), k.slice(i + 1)); };
 let FOR = '';
 function rightsBox() {
@@ -162,8 +162,14 @@ function requestBox(r) {
 
 /* ---------- on, off, and a first set of profiles ---------- */
 const waitingN = () => dk('request').rows.filter(r => r.status === st('request', 'status', 'waiting')).length;
+const ban = (t, a, l, dark) => `<div class="ban" role="status"><span>${t}</span>${a ? `<button class="bt ${dark ? 'dark' : 'soft'}" data-a="${a}">${l}</button>` : ''}</div>`;
 function banner() {
-  if (!YOU?.administrator) return ''; const b = (t, a, l, dark) => `<div class="ban" role="status"><span>${t}</span>${a ? `<button class="bt ${dark ? 'dark' : 'soft'}" data-a="${a}">${l}</button>` : ''}</div>`;
+  if (!YOU?.administrator) return '';
+  const alone = !SERVER && S.page === 'doc' && D().key === 'member' ? ban(fe('La liste des membres de ton espace ne peut pas être lue. Connecte-toi à ton compte Kybernos, puis recharge cette page. En attendant, tu vois seulement les personnes déjà réglées ici.', 'The members of your workspace cannot be read. Sign in to your Kybernos account, then reload this page. Until then, you only see the people already set here.')) : '';
+  return alone + state1();
+}
+function state1() {
+  const b = ban;
   if (BROKEN) return b(fe('<b>Le fichier des droits est abîmé.</b> Toi seul as accès tant qu’il n’est pas enregistré à nouveau.', '<b>The file of the rights is damaged.</b> Only you have access until it is saved again.'), 'turnon', fe('Enregistrer à nouveau', 'Save it again'), 1);
   if (!dk('role').rows.some(r => !LOCKED(r))) return b(fe('<b>Aucun droit n’est réglé.</b> Commence avec quatre profils prêts : Lecture seule, Équipe, Responsable, Assistant IA.', '<b>No right is set yet.</b> Start with four ready profiles: Read Only, Team, Manager, AI Assistant.'), 'starter', fe('Créer ces profils', 'Create these profiles'), 1);
   const news = SERVER && ON ? dk('member').rows.filter(r => r.ask && !r.own).length : 0;
@@ -195,7 +201,7 @@ A.addagent2 = async () => { const n = $('#agn').value.trim(), id = 'agent:' + n;
 const slugOf = (t, k) => { const b = flat(t).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || k, ids = new Set(dk(k).rows.map(r => r.name)); let s = /^[a-z]/.test(b) ? b : k + '-' + b; for (let n = 2; ids.has(s); n++) s = b.slice(0, 26) + '-' + n; return s; };
 /* what cannot be done here is not offered */
 function tidy() {
-  const m = $('#main'), k = S.page === 'doc' && D().key, off = l => l.forEach(q => $$(q, m).forEach(x => x.remove())); off(['[data-a=create]', '[data-a=print]', '.cs', 'aside .sm', '[data-a="view:dashboard"]']);
+  const m = $('#main'), k = S.page === 'doc' && D().key, off = l => l.forEach(q => $$(q, m).forEach(x => x.remove())); document.body.dataset.t = k || 'home'; off(['[data-a=create]', '[data-a=print]', '.cs', 'aside', '[data-a="view:dashboard"]']);
   if (k && k !== 'member') $$('.split', m).forEach(x => { x.outerHTML = `<button class="bt dark" data-a="add">${ic('plus')}<span>${T('Add')} ${h(S.dt)}</span></button>`; });
   const lw = $('.lw', m), b = banner(); if (b && S.page === 'home') $('.ho', m)?.insertAdjacentHTML('afterbegin', b); else if (b && k && k !== 'request' && lw) lw.insertAdjacentHTML('afterbegin', b);
   if (!k) return;
