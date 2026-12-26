@@ -6,7 +6,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { acceptProposal, appendAudit, discardProposal, isSensitive, listLearned, readLedger } from './learned.mjs'
+import { acceptProposal, appendAudit, discardProposal, isSensitive, kyDir, listLearned, readLedger } from './learned.mjs'
 import { frontmatterOfText, scriptFiles } from './team-skills.mjs'
 import { backTo, forget, idleSince, noteSource, observe, observeAll, readDesk, saveText, skillPage, usesOf, withDesk } from './skill-desk.mjs'
 import { checksOf, draftEdit, draftNew, readTurns, searchWords, tryOut } from './skill-kaby.mjs'
@@ -111,7 +111,9 @@ export function makeSkillApp (api, { now = () => Date.now(), model = () => db()?
   }
 
   // ── what the app lists ─────────────────────────────────────────────────────────────────────────────────────
-  const originOf = (e, desk, ledger) => (ledger.learned[e.name] !== undefined && e.writable ? 'learned' : e.teamVersion !== null && e.teamVersion !== undefined ? 'team' : e.catalogueHash ? 'verified' : desk.skills[e.name]?.from ? 'public' : e.writable ? 'mine' : 'shipped')
+  /** The skills Kybernos put on this computer itself (seed-skills.mjs of the bundles): they are in a folder the person may write, and they did not write them. */
+  const seededNow = () => { try { const s = JSON.parse(readFileSync(join(kyDir(api.dsh()), 'seeded-skills.json'), 'utf8')).skills; return new Set(s !== null && typeof s === 'object' ? Object.keys(s) : []) } catch (e) { return new Set() } }
+  const originOf = (e, desk, ledger, seeded) => (ledger.learned[e.name] !== undefined && e.writable ? 'learned' : e.teamVersion !== null && e.teamVersion !== undefined ? 'team' : e.catalogueHash ? 'verified' : desk.skills[e.name]?.from ? 'public' : e.writable && !seeded.has(e.name) ? 'mine' : 'shipped')
   const asksOf = (state) => state.asks.filter((a) => now() - a.at < APP_LIMITS.askDays * DAY)
   /** Does an installed skill lead to commands? Its text is read again only when the file moved. */
   const texts = new Map()
@@ -136,6 +138,7 @@ export function makeSkillApp (api, { now = () => Date.now(), model = () => db()?
     const entries = cat.skills.slice().sort((a, b) => Number(b.active) - Number(a.active)).filter((e) => !seen.has(e.name) && seen.add(e.name))
     const desk = observeAll(dsh, entries, now())
     const ledger = readLedger(dsh)
+    const seeded = seededNow()
     const out = {
       ok: true,
       skills: entries.map((e) => {
@@ -144,7 +147,7 @@ export function makeSkillApp (api, { now = () => Date.now(), model = () => db()?
         const used = usesOf(desk, ledger, e.name, now())
         return {
           name: e.name, title: s?.title ?? null, root: e.root, folder: e.folder ?? e.file, description: e.description, whenToUse: e.whenToUse, active: e.active, writable: e.writable, modifiedAt: e.modifiedAt,
-          origin: originOf(e, desk, ledger), source: s?.from?.source ?? null, ver: e.writable ? s?.versions.at(-1)?.n ?? 1 : null, ...used, idle: Math.max(0, Math.floor((now() - idleSince(desk, e.name, used.last)) / DAY)), runs: runsOf(e), cover: api.cover(e.name),
+          origin: originOf(e, desk, ledger, seeded), source: s?.from?.source ?? null, ver: e.writable ? s?.versions.at(-1)?.n ?? 1 : null, ...used, idle: Math.max(0, Math.floor((now() - idleSince(desk, e.name, used.last)) / DAY)), runs: runsOf(e), cover: api.cover(e.name),
           teamVersion: e.teamVersion ?? null, teamModified: e.teamModified === true, catalogueHash: e.catalogueHash ?? null,
           ...(l === undefined ? {} : { alone: l.by === 'kaby' && l.mode === 'auto' && l.reviewed !== true, score: Number.isFinite(l.score) ? l.score : null, shared: l.sharedAt !== null && l.sharedAt !== undefined, chats: l.uses }),
         }

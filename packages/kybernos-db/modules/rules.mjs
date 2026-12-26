@@ -75,7 +75,7 @@ const crmSeam = () => { try { const s = globalThis[Symbol.for('kybernos.crm')]; 
 
 const skillSeam = () => { try { const s = globalThis[Symbol.for('kybernos.skills')]; return s?.version === 1 ? s : null } catch (e) { return null } }
 /** Where a skill comes from, in words (the origins of kybernos-skills, skill-app.mjs). */
-const ORIGINS = { fr: { learned: 'Appris', mine: 'Écrit par toi', team: 'Équipe', verified: 'Vérifié par Kybernos', public: 'Public', shipped: 'Kybernos' }, en: { learned: 'Learned', mine: 'Written by you', team: 'Team', verified: 'Checked by Kybernos', public: 'Public', shipped: 'Kybernos' } }
+const ORIGINS = { fr: { learned: 'Appris', mine: 'À toi', team: 'Équipe', verified: 'Vérifié par Kybernos', public: 'Public', shipped: 'Kybernos' }, en: { learned: 'Learned', mine: 'Yours', team: 'Team', verified: 'Checked by Kybernos', public: 'Public', shipped: 'Kybernos' } }
 
 /**
  * `{ service, paths, file, access?, four?, crm?, ask?, now?, log? }`: `ask(prompt) → Promise<string|null>` is the model that reads a new sentence (`tell`); `file` keeps how far the journal was read; `four()` the settings kept before there were rules; `crm()` what the CRM offers:

@@ -161,7 +161,6 @@ function tryDraft() {
 if (HELP) {
   const idea0 = A.idea;
   Object.assign(A, {
-    chan: v => setF('type', v ? ['type', '=', v] : null),
     idea: a => { const i = a.lastIndexOf('|'), j = a.indexOf('/'), d = DT[a.slice(0, j)], id = a.slice(j + 1, i); if (!CHATS || d.key !== 'support_ticket' || S.dirty) return idea0(a); const x = ideasOf(d, rowOf(d, id)).find(y => y[0] === a.slice(i + 1)); if (!x) return; if (S.name !== id || S.dt !== d.name) go({ dt: d.name, name: id }); putDraft(id, x[5], x); },
     tkyes: () => guard(r => putDraft(r.name, hkt('J’ai vérifié, tu peux continuer.', 'I checked it, you can go on.'))),
     tkst: k => guard(r => { const d = D(), s = optOf(d, 'status', k), u = snap([d]), me = optOf(d, 'acting', 'person'); change(d, r, { status: s, ...(k === 'in_progress' && me ? { acting: me } : {}) }); draw(); toast(`${nameOfRow(d, r)}${hkt(' : ', ': ')}${s}`, u); }),

@@ -49,6 +49,22 @@ test('every button has its action', () => {
   assert.deepEqual([...named].filter((a) => !new RegExp('\\bA\\.' + a + '\\b|(?:^|[\\s{,])' + a + ': (?:async )?(?:\\(|[a-z_]+ =>|A\\.)|(?:^|[\\s{,])' + a + '\\(', 'm').test(all)), [])
 })
 
+test('every gesture drawn by a shared script has its action on this page too: the shelves of the catalogue once had theirs in the HelpDesk only', () => {
+  const all = scripts.map(src).join('\n')
+  const drawn = new Set([...all.matchAll(/data-a="([a-zA-Z0-9]+)[:"]/g)].map((m) => m[1]))
+  assert.ok(drawn.size > 100 && drawn.has('chan'), String(drawn.size))
+  assert.deepEqual([...drawn].filter((a) => !new RegExp('\\bA\\.' + a + '\\b\\s*(?:=|\\?)|(?:^|[\\s{,])' + a + '(?:: |\\([^)]*\\) ?\\{)', 'm').test(all)), [])
+  // the shelf is a field of the table, whatever its name
+  const calls = []
+  const chan = runInNewContext('(' + between(src('smart.js'), 'chan: v =>', ', flag:').slice('chan: '.length) + ')', { smart: () => ({ seg: ['src'] }), setF: (...a) => calls.push(a) })
+  chan('Équipe'); chan('')
+  assert.equal(JSON.stringify(calls), JSON.stringify([['src', ['src', '=', 'Équipe']], ['src', null]]))
+})
+
+test('the two buttons of the catalogue keep their name when they are drawn as icons', () => {
+  for (const a of ['kimp', 'kscout']) assert.match(src('skills.js'), new RegExp('data-a="' + a + '" title="\\$\\{\\w+\\}" aria-label="\\$\\{\\w+\\}"'))
+})
+
 test('it asks only for routes that kybernos-skills and kybernos-cloud serve', () => {
   const host = read('../kybernos-skills/index.js')
   const paths = new Set([...ours.matchAll(/HERE \+ '([a-z/-]+)'/g)].map((m) => m[1]))

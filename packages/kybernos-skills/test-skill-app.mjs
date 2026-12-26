@@ -104,6 +104,14 @@ try {
   }
   {
     const w = world()
+    w.put('own', md('own', 'd', 'b')); w.put('loader', md('loader', 'd', 'b'))
+    mkdirSync(join(w.dsh, 'kybernos'), { recursive: true })
+    writeFileSync(join(w.dsh, 'kybernos', 'seeded-skills.json'), JSON.stringify({ version: 1, skills: { loader: 'sha' } }))
+    assert.deepEqual(Object.fromEntries((await w.app.list()).skills.map((s) => [s.name, s.origin])), { own: 'mine', loader: 'shipped' })
+    ok('a skill Kybernos put on the computer itself is not said to be the person\'s')
+  }
+  {
+    const w = world()
     w.put('fixed', md('fixed', 'd', 'b'), w.shipped)
     const p = await w.app.page({ root: w.shipped, name: 'fixed' })
     assert.deepEqual([p.editable, p.versions], [false, []])
