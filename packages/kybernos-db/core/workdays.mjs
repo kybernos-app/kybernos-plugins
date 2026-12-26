@@ -51,7 +51,7 @@ export const countOf = (kind, staff) => (kind === 'cp' && (blank(staff?.leave_co
 export const COUNTERS = Object.freeze(['cp', 'rtt'])
 export const EARNED_A_MONTH = 2.5
 
-/** The French public holidays of a year: `[[date, name]]`. Easter is worked out (Meeus). */
+/** The French public holidays of a year: `[[date, { en, fr }]]`. Easter is worked out (Meeus). */
 export function frenchHolidays (year) {
   const a = year % 19, b = Math.floor(year / 100), c = year % 100
   const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30
@@ -59,8 +59,8 @@ export function frenchHolidays (year) {
   const m = Math.floor((a + 11 * h + 22 * l) / 451)
   const n = h + l - 7 * m + 114
   const easter = year + '-' + String(Math.floor(n / 31)).padStart(2, '0') + '-' + String(n % 31 + 1).padStart(2, '0')
-  return [[year + '-01-01', 'Jour de l’an'], [dayAfter(easter, 1), 'Lundi de Pâques'], [year + '-05-01', 'Fête du Travail'], [year + '-05-08', 'Victoire 1945'], [dayAfter(easter, 39), 'Ascension'], [dayAfter(easter, 50), 'Lundi de Pentecôte'],
-    [year + '-07-14', 'Fête nationale'], [year + '-08-15', 'Assomption'], [year + '-11-01', 'Toussaint'], [year + '-11-11', 'Armistice 1918'], [year + '-12-25', 'Noël']].sort((x, y) => (x[0] < y[0] ? -1 : 1))
+  return [[year + '-01-01', { en: 'New Year’s Day', fr: 'Jour de l’an' }], [dayAfter(easter, 1), { en: 'Easter Monday', fr: 'Lundi de Pâques' }], [year + '-05-01', { en: 'Labour Day', fr: 'Fête du Travail' }], [year + '-05-08', { en: 'Victory in Europe Day', fr: 'Victoire 1945' }], [dayAfter(easter, 39), { en: 'Ascension Day', fr: 'Ascension' }], [dayAfter(easter, 50), { en: 'Whit Monday', fr: 'Lundi de Pentecôte' }],
+    [year + '-07-14', { en: 'Bastille Day', fr: 'Fête nationale' }], [year + '-08-15', { en: 'Assumption Day', fr: 'Assomption' }], [year + '-11-01', { en: 'All Saints’ Day', fr: 'Toussaint' }], [year + '-11-11', { en: 'Armistice Day', fr: 'Armistice 1918' }], [year + '-12-25', { en: 'Christmas Day', fr: 'Noël' }]].sort((x, y) => (x[0] < y[0] ? -1 : 1))
 }
 
 /** Hours over the week: the first eight at 25 %, the others at 50 %. `base` is where they start. */

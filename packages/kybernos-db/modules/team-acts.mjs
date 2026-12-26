@@ -92,7 +92,7 @@ export const ACTS = Object.freeze({
     if (!Number.isInteger(a.year) || a.year < 2000 || a.year > 2100) refuse('invalid', 'give a year')
     const have = closedDays(db)
     const due = frenchHolidays(a.year).filter(([d]) => !have.has(d))
-    for (const [date, title] of due) w.add('closed_day', { title, date })
+    for (const [date, name] of due) w.add('closed_day', { title: say(db, name.en, name.fr), date })
     return { object: 'closed_day', added: due.length }
   } },
   /** What a contract is made of, and the request for signature it already has: for modules/contract-door.mjs. */
@@ -180,11 +180,12 @@ export const ACTS = Object.freeze({
 const GONE = ['Application erased', 'Candidature effacée']
 /** The first words of a work contract, for a person to finish: nothing here is legal advice. */
 function workText (db, { name, job, start, pay }) {
-  const lines = (en, fr) => say(db, en, fr).filter(Boolean).join('\n\n')
   const [sum, when] = [blank(pay) ? '' : String(pay), start.split('-').reverse().join('/')]
-  return lines(
-    ['Between the company and ' + name + '.', 'Job: ' + (job?.title ?? '') + '.', job?.terms ? 'Contract: ' + job.terms + '.' : '', job?.place ? 'Place of work: ' + job.place + '.' : '', 'From: ' + start + '.', sum && 'Gross pay a month: €' + sum + '.', 'To complete: collective agreement, trial period, working time.'],
-    ['Entre l’entreprise et ' + name + '.', 'Poste : ' + (job?.title ?? '') + '.', job?.terms ? 'Contrat : ' + job.terms + '.' : '', job?.place ? 'Lieu de travail : ' + job.place + '.' : '', 'À partir du ' + when + '.', sum && 'Salaire brut par mois : ' + sum + ' €.', 'À compléter : convention collective, période d’essai, durée du travail.'])
+  const lines = {
+    en: ['Between the company and ' + name + '.', 'Job: ' + (job?.title ?? '') + '.', job?.terms ? 'Contract: ' + job.terms + '.' : '', job?.place ? 'Place of work: ' + job.place + '.' : '', 'From: ' + start + '.', sum && 'Gross pay a month: €' + sum + '.', 'To complete: collective agreement, trial period, working time.'],
+    fr: ['Entre l’entreprise et ' + name + '.', 'Poste : ' + (job?.title ?? '') + '.', job?.terms ? 'Contrat : ' + job.terms + '.' : '', job?.place ? 'Lieu de travail : ' + job.place + '.' : '', 'À partir du ' + when + '.', sum && 'Salaire brut par mois : ' + sum + ' €.', 'À compléter : convention collective, période d’essai, durée du travail.'],
+  }
+  return say(db, lines.en, lines.fr).filter(Boolean).join('\n\n')
 }
 export const isAct = (op) => typeof op === 'string' && Object.hasOwn(ACTS, op)
 

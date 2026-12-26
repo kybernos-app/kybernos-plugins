@@ -18,6 +18,7 @@ export const LEAVE = 'leave'
 export const PAYROLL = 'payroll'
 
 export { blank, has, live, moduleOn, no, rowsOf, say }
+const GIVEN_BACK = { en: 'Given back: ', fr: 'Rendu : ' }
 /** The closed days of the company, when Leave is there. */
 export const closedDays = (db) => new Set(rowsOf(db, 'closed_day').map((r) => r.values.date))
 
@@ -158,7 +159,7 @@ function balanced (db, rec, was, by, sign) {
   for (const [k, days] of wanted) {
     if (Math.abs(days) < 0.001) continue
     const [staff, kind] = k.split(' ')
-    const r = db.create('leave_move', { title: days < 0 ? v.title : say(db, 'Given back: ', 'Rendu : ') + v.title, staff, kind, nature: 'taken', days: round2(days), date: v.date, time_off: rec.id }, by, following(sign))
+    const r = db.create('leave_move', { title: days < 0 ? v.title : say(db, GIVEN_BACK.en, GIVEN_BACK.fr) + v.title, staff, kind, nature: 'taken', days: round2(days), date: v.date, time_off: rec.id }, by, following(sign))
     if (!r.ok) return r
   }
   return null

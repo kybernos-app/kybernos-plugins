@@ -19,7 +19,7 @@ const amount = (re, en = 'Amount', fr = 'Montant') => ({ k: 'amount', unit: 'mon
 const LATE_M = { k: 'late', unit: 'day', re: /(en )?retard|late|overdue/, label: { en: 'Delay', fr: 'Retard' }, daily: true, say: { en: 'it is late by {a}', fr: 'le retard est {de}' } }
 const LATE_F = { k: 'islate', re: /(est |is )?(en retard|late|overdue)/, label: { en: 'late', fr: 'en retard' }, by: 'late', as: { k: 'late', op: '>=', v: 1 } }
 const PUBLISH = (fr, en, to = 'published') => ({ k: 'publish', re: /(est|soit|is|gets?|be) (publiee?s?|published)|publier\b|publi(e|ent) (un|une|l|le|la|les|cet|cette|ce|des)\b|publish(es|ing)?\b/, label: { en: 'published', fr: 'publié' }, does: true, to: ['status', [to]], when: { en, fr } })
-const DONE_F = (fr, en, whenFr, whenEn) => ({ k: 'finish', re: /(marks? ((a|the) )?(projects?|tasks?) as )?(est |soit |is |be |gets )?(termine\w*|finie?s?|finish(es|ed)?|complete[ds]?|done)\b/, label: { en, fr }, does: true, to: ['status', ['done']], when: { en: whenEn, fr: whenFr } })
+const DONE_F = (label, when) => ({ k: 'finish', re: /(marks? ((a|the) )?(projects?|tasks?) as )?(est |soit |is |be |gets )?(termine\w*|finie?s?|finish(es|ed)?|complete[ds]?|done)\b/, label, does: true, to: ['status', ['done']], when })
 const EMPTY_F = { k: 'empty', re: /(est |is )?vide\b|(sans|aucun) (texte|contenu)|(is )?empty|(without|no) (any )?(text|content)/, label: { en: 'without text', fr: 'sans texte' }, say: { en: 'it has no text', fr: 'il n’a pas de texte' } }
 
 export const WORK = Object.freeze({
@@ -88,13 +88,13 @@ export const WORK = Object.freeze({
       LATE_M,
       { ...amount(/montants?|depenses?|spending|amounts?/, 'Amount spent', 'Montant dépensé'), of: 'spent' },
     ],
-    f: [LATE_F, DONE_F('terminé', 'finished', 'Un projet est terminé', 'A project is finished')],
+    f: [LATE_F, DONE_F({ en: 'finished', fr: 'terminé' }, { en: 'A project is finished', fr: 'Un projet est terminé' })],
     n: ['status', 'health'],
   },
   project_task: {
     app: 'project-work', one: { en: 'a task', fr: 'une tâche' }, re: /taches?|tasks?/, due: 'due_date', open: ['status', ['todo', 'in_progress']],
     m: [LATE_M],
-    f: [LATE_F, DONE_F('terminée', 'finished', 'Une tâche est terminée', 'A task is finished')],
+    f: [LATE_F, DONE_F({ en: 'finished', fr: 'terminée' }, { en: 'A task is finished', fr: 'Une tâche est terminée' })],
     n: ['status'],
   },
   time_entry: {

@@ -311,14 +311,14 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
       }
       if (lines.every((l) => l.endsWith(' : '))) return no('required', x.values.questions[0].title)
       if (x.object === 'event') {
-        const en = m.site.lang === 'en'
-        if (live(t, 'event', b.form).values.status !== 'open') return no('closed', en ? 'The registration is closed.' : 'Les inscriptions sont fermées.')
+        const say = (fr, en) => (m.site.lang === 'en' ? en : fr)
+        if (live(t, 'event', b.form).values.status !== 'open') return no('closed', say('Les inscriptions sont fermées.', 'The registration is closed.'))
         const r = createRow(t.db, 'attendee', { title: text([].concat(given.q0)[0], 120), event: b.form, email, answers: lines.slice(2).filter((l) => !l.endsWith(' : ')).join('\n') }, 'person', sign)
-        if (!r.ok) return r.code === 'already' ? no('already', en ? 'This address is already registered.' : 'Cette adresse est déjà inscrite.') : refused(r)
+        if (!r.ok) return r.code === 'already' ? no('already', say('Cette adresse est déjà inscrite.', 'This address is already registered.')) : refused(r)
         const { status, code } = r.record.values
         const shown = code.replace(/(.{5})/, '$1-')
-        return { ok: true, code, said: status === 'wait' ? (en ? 'It is full: you are on the waiting list.' : 'C’est complet : tu es sur la liste d’attente.')
-          : status === 'unpaid' ? (en ? 'Your seat is kept until it is paid. Your ticket: ' : 'Ta place est gardée jusqu’au paiement. Ton billet : ') + shown : (en ? 'You are registered. Your ticket, to show at the door: ' : 'Tu es inscrit. Ton billet, à montrer à l’entrée : ') + shown }
+        return { ok: true, code, said: status === 'wait' ? say('C’est complet : tu es sur la liste d’attente.', 'It is full: you are on the waiting list.')
+          : status === 'unpaid' ? say('Ta place est gardée jusqu’au paiement. Ton billet : ', 'Your seat is kept until it is paid. Your ticket: ') + shown : say('Tu es inscrit. Ton billet, à montrer à l’entrée : ', 'You are registered. Your ticket, to show at the door: ') + shown }
       }
       return t.db.together(() => {
         let contact

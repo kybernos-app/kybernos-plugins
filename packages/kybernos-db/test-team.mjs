@@ -94,7 +94,7 @@ test('the days that count: Monday to Saturday until the day before they are back
   assert.equal(of({ from: '2027-02-01', until: '2027-02-05', closed: new Set(['2027-02-04']) }), 5)
   assert.equal(of({ from: '2027-02-01', period: 'am' }), 0.5)
   assert.equal(of({ from: '2027-02-05', until: '2027-02-01' }), 0)
-  assert.deepEqual(frenchHolidays(2027).filter(([, t]) => /Pâques|Ascension|Pentecôte/.test(t)).map(([d]) => d), ['2027-03-29', '2027-05-06', '2027-05-17'])
+  assert.deepEqual(frenchHolidays(2027).filter(([, t]) => /Pâques|Ascension|Pentecôte/.test(t.fr)).map(([d]) => d), ['2027-03-29', '2027-05-06', '2027-05-17'])
 })
 
 test('a balance follows an accepted time off, and every line of it stays', () => {
