@@ -193,6 +193,7 @@ export function makeViewOps (ctx) {
     front = null
     await toFront(v)
     refresh(v)
+    if (typeof v.attached === 'function') await v.attached(v) // a gesture is being shown (hands-ops-learn.mjs): it goes on in the new page
     await startCast(v)
   }
 
@@ -304,6 +305,8 @@ export function makeViewOps (ctx) {
     }
   }
   const sizeOf = (p) => ({ width: Math.round(num(p.width, 240, 2600, 900)), height: Math.round(num(p.height, 160, 2600, 700)), scale: num(p.scale, 1, 2, 1) })
+
+  ctx.viewInternals = { view: (id) => { const v = views.get(id); return live(v) ? v : null } } // what a lesson (hands-ops-learn.mjs) needs of the page it is shown in
 
   return {
     async viewList () {

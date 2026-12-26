@@ -15,6 +15,7 @@ import { originOfUrl } from './vault-checker.mjs'
 import { normalizeOrigin } from './vault-origin.mjs'
 import { paymentCard } from './vault-pay-text.mjs'
 import { AccessError, normalizeAccess, switchGrant } from './vault-access.mjs'
+import { learnedChanged } from './learned-tools.mjs'
 import { readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -47,6 +48,7 @@ const HTTP = {
   json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, wrong_kit: 409, no_vault: 404, damaged: 409, cannot_be_opened: 409,
   no_chrome: 503, crash_loop: 503, browser_unavailable: 503, chrome_failed: 503, profile_in_use: 409, no_window: 409, view_gone: 410, private_step: 409, nothing_typed: 409, several_password_fields: 409, no_username: 409, bad_url: 400,
   unknown_request: 404, expired: 410, replaced: 409, cancelled: 409, already_used: 409, card_changed: 409, cvv_required: 400, approval_needed: 409, not_approved: 409,
+  no_lesson: 409, right_needed: 400, held: 409, nothing_seen: 409, no_draft: 409, not_tried: 409, too_many: 409, missing_value: 400, bad_value: 400, over_limit: 400, switched_off: 409, needs_signin: 409, changed: 409, site_unreachable: 502, site_error: 502, uncertain: 504, no_field: 409, no_form: 409, origin_mismatch: 409,
   not_implemented: 501, not_available: 503, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
 }
 const FIELD_OF = { bad_access: 'access', too_many_grants: 'access', no_grant: 'access', bad_kit: 'kit', wrong_kit: 'kit', bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', bad_currency: 'currency', cvv_required: 'cvv', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
@@ -544,6 +546,35 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
   routes['/kybernos-vault/browser/view/act'] = route(['POST'], { body: true, limit: VIEW_LIMIT }, async ({ body }) => view('act', { id: checkView(body.id), acts: body.acts }))
 
   routes['/kybernos-vault/browser/view/close'] = route(['POST'], { body: true }, async ({ body }) => view('close', { id: checkView(body.id) }))
+
+  // ── the learned apps (hands-ops-learn.mjs): a gesture shown in the live view, read again, tried, kept. Everything here is the person's: the assistant has its own tools (learned-tools.mjs).
+  // `run` is a try from the app's sheet: a reading is done, a change of data only goes as far as the moment before it is sent.
+  const learn = (name, op, keys, { timeoutMs = 30_000, after = null, methods = ['POST'], more = {} } = {}) => {
+    routes['/kybernos-vault/learn/' + name] = route(methods, { body: methods[0] === 'POST', limit: 64 * 1024 }, async ({ body, query }) => {
+      const params = { ...pick(body ?? Object.fromEntries(query), keys), ...more }
+      const r = await asked(async () => (await hands()).call(op, params, { timeoutMs }))
+      if (after !== null) learnedChanged(after)
+      return r
+    })
+  }
+  learn('state', 'learnState', [], { methods: ['GET'] })
+  learn('apps', 'learnedList', [], { methods: ['GET'] })
+  learn('uses', 'learnedUses', ['app'], { methods: ['GET'] })
+  learn('look', 'learnLook', ['url'], { timeoutMs: 90_000 })
+  learn('start', 'learnStart', ['url', 'right', 'name', 'goal', 'width', 'height', 'scale', 'appId', 'actionId'], { timeoutMs: 60_000, after: { lesson: true } })
+  learn('record', 'learnRecord', ['on', 'goal'])
+  learn('held', 'learnHeld', ['keep'])
+  learn('fill', 'learnFill', ['entryId'], { timeoutMs: 90_000 })
+  learn('done', 'learnDone', [])
+  learn('pick', 'learnPick', ['index'])
+  learn('edit', 'learnEdit', ['name', 'description', 'fields', 'columns'])
+  learn('try', 'learnTry', ['values'], { timeoutMs: 75_000 })
+  learn('keep', 'learnKeep', [], { after: {} })
+  learn('stop', 'learnStop', [], { after: { lesson: false } })
+  learn('set', 'learnedSet', ['app', 'action', 'name', 'on', 'access', 'unattended', 'limits', 'restore'], { after: {} })
+  learn('remove', 'learnedRemove', ['app', 'action'], { after: {} })
+  learn('run', 'learnedRun', ['app', 'action', 'args'], { timeoutMs: 75_000, more: { by: 'try', trial: true } })
+  learn('repair', 'learnedRepair', ['app', 'action'], { timeoutMs: 75_000 })
 
   // ── payments (lot 5): the payment panel beside the chat ─────────────────────────────────────────────────────────────────────────────────────
   // The panel lists the requests that wait for the OWNER (summaries and their words: never the card number, the expiry or a code), approves one (with the code the owner typed, when none is saved)

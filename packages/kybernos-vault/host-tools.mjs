@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { MIN_LENGTH } from './vault-mask.mjs'
 import { createRuns, createVaultTools, NAMES } from './vault-tools.mjs'
 import { callerOf as cleanCaller } from './vault-access.mjs'
+import { createLearnedTools } from './learned-tools.mjs'
 
 export const MAX_MASK_CHARS = 400_000 // Hands reads one line of at most 1 MiB; past this the rest of a text is not shown (it is not checked, so it is not shown)
 const OMITTED = '\n[kybernos-vault: the rest of this result was not shown: it is too large to be checked for secrets]'
@@ -243,20 +244,23 @@ export function mountTools (ctx, seam, options = {}) {
     const chatOf = (exec) => chatRootOf(ctx, agentId(exec && exec.agent))
     const home = typeof options.home === 'string' ? options.home : dshHome()
     const callerOf = typeof options.callerOf === 'function' ? options.callerOf : createCallerResolver({ ctx, home, vias, unattended: (exec) => runs.isRun(chatOf(exec)) || automationRun(exec && exec.agent) })
+    const guards = {
+      callerOf: (exec) => { try { return callerOf(exec) } catch (e) { return cleanCaller({ via: 'door' }) } }, // unknown is never the owner's chat
+      isUnattended: (exec) => runs.isRun(chatOf(exec)) || automationRun(exec && exec.agent),
+      neverAsks: (exec) => { try { const a = ctx.get('approval'); return a !== undefined && a !== null && typeof a.effectivePolicy === 'function' && a.effectivePolicy(exec.agent.session) === 'never' } catch (e) { return false } }
+    }
     const vault = createVaultTools({
+      ...guards,
       hands: () => seam.hands(),
       browser: seam.browser ?? null,
       chatOf,
-      callerOf: (exec) => { try { return callerOf(exec) } catch (e) { return cleanCaller({ via: 'door' }) } }, // unknown is never the owner's chat
       teamName: (id) => teamNameOf(home, id),
-      isUnattended: (exec) => runs.isRun(chatOf(exec)) || automationRun(exec && exec.agent),
       // On a cloud computer the vault is the owner's own computer's (vault lot 2): kybernos-cloud carries the requests with the computer's token, which it never hands out.
       relay: onCloudComputer(options.env ?? process.env) ? cloudRelay() : null,
       feeds: options.feeds ?? null,
       requestHttpApproval: request => ctx.get('approval').request(request),
       requestBrowserApproval: request => ctx.get('approval').request(request),
       requestRunApproval: request => ctx.get('approval').request(request),
-      neverAsks: (exec) => { try { const a = ctx.get('approval'); return a !== undefined && a !== null && typeof a.effectivePolicy === 'function' && a.effectivePolicy(exec.agent.session) === 'never' } catch (e) { return false } },
       log: say
     })
     out.vault = vault
@@ -318,6 +322,16 @@ export function mountTools (ctx, seam, options = {}) {
             }
             out.tools = true
             say('tools registered: ' + [...NAMES].join(', '))
+            // The apps the person taught (learned-tools.mjs): their tools come and go with the list. Not on a cloud computer: the browser and its sessions are on the person's own.
+            if (!onCloudComputer(options.env ?? process.env)) {
+              const learned = createLearnedTools({
+                dir: seam.dir, hands: () => seam.hands(), ...guards, teamName: (id) => teamNameOf(home, id),
+                requestApproval: (request) => ctx.get('approval').request(request), chatName: chatOf, log: say,
+                register: (def) => registry.register(defineTool !== undefined ? defineTool(specDefinition(def)) : literalDefinition(def))
+              })
+              out.learned = learned
+              own(() => learned.stop(), 'tools of the learned apps')
+            }
           }).catch((e) => say('tools not registered: ' + why(e)))
         } catch (e) { say('tools not registered: ' + why(e)) }
       }

@@ -21,16 +21,17 @@ import { LONG_OPS as TOOL_LONG_OPS, TOOL_OPS, makeToolOps } from './hands-ops-to
 import { BROWSER_LONG_OPS, BROWSER_OPS, makeBrowserOps } from './hands-ops-browser.mjs'
 import { makePayOps, PAY_LONG_OPS, PAY_OPS } from './hands-ops-pay.mjs'
 import { makeViewOps, VIEW_OPS } from './hands-ops-view.mjs'
+import { LEARN_OPS, makeLearnOps } from './hands-ops-learn.mjs'
 
 /** The operations that wait for a website or a process: served beside the others (`serveStream`), never in front of them. */
-export const LONG_OPS = [...TOOL_LONG_OPS, ...BROWSER_LONG_OPS, ...PAY_LONG_OPS, ...VIEW_OPS]
+export const LONG_OPS = [...TOOL_LONG_OPS, ...BROWSER_LONG_OPS, ...PAY_LONG_OPS, ...VIEW_OPS, ...LEARN_OPS]
 
 export const MAX_LINE = 1024 * 1024
 
 /** What each profile may ask. `owner` is the host's own channel; `agent` is what a socket reachable from the model's side serves. */
 export const PROFILES = Object.freeze({
   // The data and tool operations belong to the owner channel only: the host holds that channel, never the `agent` socket.
-  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', 'kit', 'recover', ...DATA_OPS, ...TOOL_OPS, ...BROWSER_OPS, ...PAY_OPS, ...VIEW_OPS]),
+  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', 'kit', 'recover', ...DATA_OPS, ...TOOL_OPS, ...BROWSER_OPS, ...PAY_OPS, ...VIEW_OPS, ...LEARN_OPS]),
   agent: new Set(['status', 'list', 'activity', 'maskText', 'usesList', 'usesGet'])
 })
 
@@ -52,7 +53,7 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
     return vault
   }
   const reset = () => { vault = null; uses = null }
-  const ctx = { dir, now, icons, browser, vault: ensure, uses: async () => { await ensure(); return uses } }
+  const ctx = { dir, now, icons, browser, key: () => keyStore.getKey(), vault: ensure, uses: async () => { await ensure(); return uses } }
 
   const ops = {
     async status () {
@@ -109,7 +110,8 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
     ...makeToolOps(ctx),
     ...makeBrowserOps(ctx),
     ...makePayOps(ctx),
-    ...makeViewOps(ctx)
+    ...makeViewOps(ctx),
+    ...makeLearnOps(ctx, () => ops)
   }
 
   /** One request -> one response. Never throws; an error carries a code and a sentence, never a value. */
