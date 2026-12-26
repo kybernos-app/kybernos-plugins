@@ -104,3 +104,19 @@ test('an idea comes from the record: a message left without an answer first, a l
   assert.deepEqual(m.opened[0], [false, '', { contactId: 'c2', companyId: 'b', stage: 'Proposal', amount: 200 }])
   assert.deepEqual(m.ideasOf('deals', db.deals[2]).map((x) => x[0]), ['why'])
 })
+
+test('the CRM wears the theme as Products does: the same greys, the same surfaces from the colour behind the frame, told to the built-in CRM alone', () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
+  const vars = (t) => Object.fromEntries([...t.matchAll(/--([a-z0-9-]+):\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]))
+  const smart = read('../kybernos-db/screens/smart.css'), NAMES = { bg: 'side', surface: 'bg', 'surface-2': 'soft', 'surface-hover': 'soft2', border: 'line', 'border-strong': 'line2', ink: 'ink', 'ink-2': 'ink2', 'ink-3': 'ink3', accent: 'dark', 'accent-soft': 'tint', 'accent-text': 'tink', 'accent-ink': 'on' }
+  for (const [mine, theirs] of [['light', ':root{'], ['dark', ':root[data-theme=dark]{']]) {
+    const a = vars(html.match(new RegExp('\\nhtml\\.embed\\[data-theme=' + mine + '\\] \\{([^}]+)\\}'))[1]), i = smart.indexOf('\n' + theirs), b = vars(smart.slice(i, smart.indexOf('}', i)))
+    for (const [x, y] of Object.entries(NAMES)) assert.equal(a[x], b[y], mine + ' ' + x)
+  }
+  const pairs = (t) => Object.fromEntries([...t.match(/const SURFACES = \{([^}]+)\}/)[1].matchAll(/'?-{0,2}([a-z0-9-]+)'?: (\[[^\]]+\])/g)].map((m) => [m[1], m[2]]))
+  const mine = pairs(html), theirs = pairs(read('../kybernos-db/screens/comment.js'))
+  for (const k of Object.keys(mine)) assert.equal(mine[k], theirs[NAMES[k]], k)
+  const client = read('./client.js')
+  assert.match(client, /look: safeUrl === '\/kybernos\/apps\/crm' \? kbPinLook\(frame\) : undefined/)
+  assert.match(client, /if \(action === 'crm:font'\) \{[^]{0,160}if \(crmFrameRef\.current !== true\) \{ reply\(false, null, 'unknown_action'\); return \}/)
+})

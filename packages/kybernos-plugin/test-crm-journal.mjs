@@ -696,7 +696,7 @@ test('the wiring: index.js serves the journal routes with the query, the host br
   assert.match(clientSrc, /action === 'crm:undo'/)
   assert.match(clientSrc, /\/kybernos\/crm\/journal\/' \+ encodeURIComponent\(String\(payload\.id \|\| ''\)\) \+ '\/undo'/)
   const page = readFileSync(join(here, 'apps/crm/index.html'), 'utf8')
-  assert.match(page, /tile\('changes', 'undo'/)
+  assert.match(page, /tile\('changes', [^]{0,2000}data-go="changes"/)
   assert.match(page, /bridgeCall\('crm:journal'/)
   assert.match(page, /bridgeCall\('crm:undo'/)
   assert.match(page, /ui\.page === 'changes'/)

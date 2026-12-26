@@ -17609,6 +17609,17 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const KB_PIN_TOKENS = { bg: '--dsw-alias-bg-base', surface: '--dsw-alias-bg-layer-1', 'surface-2': '--dsw-alias-bg-layer-2', 'surface-hover': '--dsw-alias-bg-layer-3', border: '--dsw-alias-border-l1', 'border-strong': '--dsw-alias-border-l2', ink: '--dsw-alias-label-primary', 'ink-2': '--dsw-alias-label-secondary', 'ink-3': '--dsw-alias-label-secondary', accent: '--dsw-alias-brand-primary', 'accent-ink': '--dsw-alias-label-primary-foreground' }
     /** The colours of the theme chosen in Settings, under the names our own pages in a frame use (the CRM, the mock-ups). */
     const kbPinTokens = () => { const css = getComputedStyle(document.body); return Object.fromEntries(Object.entries(KB_PIN_TOKENS).map(([k, v]) => [k, css.getPropertyValue(v).trim()])) }
+    /** What the screens of kybernos-db read from the page around them (screens/comment.js: theme, applyDocPalette), told to the CRM: its frame has no origin of its own to read it with. */
+    const kbPinLook = (frame) => {
+      const css = getComputedStyle(document.body)
+      const v = (n) => css.getPropertyValue(n).trim()
+      let paint = ''
+      for (let el = frame; el !== null; el = el.parentElement) {
+        const c = getComputedStyle(el).backgroundColor
+        if (!/^(transparent|rgba\(.*, 0\))$/.test(c)) { paint = c; break }
+      }
+      return { paint, font: css.fontFamily, accent: v('--kybernos-accent') || v('--dsw-alias-brand-primary'), on: v('--kybernos-on-accent'), ink: v('--dsw-alias-label-primary'), 'ink-2': v('--dsw-alias-label-secondary'), 'ink-3': v('--dsw-alias-label-tertiary') }
+    }
     const KbPinnedAppView = () => {
       try {
         kbPinnedEnsureCss()
@@ -17639,7 +17650,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           const send = () => {
             const css = getComputedStyle(document.body)
             const color = css.getPropertyValue('--kb8-acc').trim()
-            frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true, tokens: isLocalRaw ? kbPinTokens() : undefined }, '*')
+            frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true, tokens: isLocalRaw ? kbPinTokens() : undefined, look: safeUrl === '/kybernos/apps/crm' ? kbPinLook(frame) : undefined }, '*')
           }
           const observer = new MutationObserver(send)
           for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme','data-kbth-brand'] })
@@ -17709,6 +17720,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 const text = String(payload.text || '').slice(0, 2000)
                 if (crmFrameRef.current !== true || text.trim() === '') { reply(false, null, 'unknown_action'); return }
                 reply(kbStartChatText(text) !== false, {}, 'unavailable')
+                return
+              }
+              if (action === 'crm:font') {
+                // the letters of Kybernos, as bytes: a frame without an origin may not load them itself
+                if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
+                Promise.all(['latin', 'latin-ext'].map((x) => fetch('/kybernos-theme/vendor/figtree/figtree-' + x + '-wght-normal.woff2', { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error('http_' + String(r.status)); return r.arrayBuffer() })))
+                  .then((files) => reply(true, { files }, null)).catch((err) => reply(false, null, String(err && err.message ? err.message : 'network_error')))
                 return
               }
               if (action === 'crm:prefs') {
@@ -17868,7 +17886,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               ? h('div', { style: { padding: '24px', opacity: 0.8, fontSize: '13.5px' } }, kbe('Could not load creation preview: ', 'Aperçu de la création impossible à charger : ') + loadErr)
               : localHtml === null
                 ? h('div', { style: { padding: '24px', opacity: 0.65, fontSize: '13.5px' } }, kbe('Loading preview…', 'Chargement de l’aperçu…'))
-                : h('div', { className: 'kb-pin-framewrap' }, h('iframe', {
+                : h('div', { className: 'kb-pin-framewrap' + (safeUrl === '/kybernos/apps/crm' ? ' kb-pin-card' : '') }, h('iframe', {
                   ref: frameRef,
                   key: app.id + ':' + String(reloadKey),
                   className: 'kb-pin-frame',

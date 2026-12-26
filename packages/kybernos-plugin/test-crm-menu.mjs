@@ -14,7 +14,7 @@ test('the menu is Dashboard, Contacts, Companies, Deals, Activities, Inbox, and 
 })
 
 test('the history of the CRM, with its syncs that the Journal does not hold, stays one press away on the dashboard', () => {
-  assert.match(crm, /tile\('changes', 'undo'/)
+  assert.match(crm, /tile\('changes', [^]{0,2000}data-go="changes"/)
   assert.match(crm, /ui\.page === 'changes'\) view\.innerHTML = renderChanges\(\)/)
 })
 

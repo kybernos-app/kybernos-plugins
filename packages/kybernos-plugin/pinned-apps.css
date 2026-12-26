@@ -80,6 +80,9 @@
 .kb-pin-frame{flex:1 1 auto;width:100%;height:100%;min-height:0;border:0;background:var(--dsw-alias-bg-base,#fff);display:block}
 /* The CRM's Dashboard page: a dashboard of kybernos-dashboards drawn over the rectangle the frame keeps for it (bridge action dash:show). */
 .kb-pin-framewrap{position:relative;flex:1 1 auto;min-height:0;display:flex}
+/* The CRM stands in the page as the other apps do (.kbtb-alm in kybernos-db). */
+.kb-pin-card{margin:12px 28px 16px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.2));border-radius:16px;overflow:hidden}
+.kb-pin-card .kb-pin-frame,.kb-pin-card .kb-pin-dash{background:var(--dsw-alias-bg-layer-1,#fff)}
 .kb-pin-dash{position:absolute;overflow:hidden;background:var(--dsw-alias-bg-base,#fff)}
 /* The project page: its tile is the picker's button, the picker a popup under it (the Details tab no longer draws an icon grid). */
 .kbpd-look{position:relative;flex:none}
@@ -97,6 +100,7 @@
   /* the bar is the title band of the phone, beside the menu button, as on the other pages */
   .kb-pin-canvas{height:calc(100dvh - 48px);padding-top:8px}
   .kb-pin-topbar{position:fixed;z-index:3;top:0;left:0;right:0;height:calc(56px + var(--kb-sat,env(safe-area-inset-top,0px)));min-height:0;gap:0;padding:var(--kb-sat,env(safe-area-inset-top,0px)) 8px 0 52px}
+  .kb-pin-card{margin:0;border:0;border-radius:0}
   .kb-pin-topbar-left{gap:4px}
   .kb-pin-topbar-title{font-size:16px}
   .kb-pin-topbar-right{gap:0}
