@@ -13134,6 +13134,7 @@ function boot(ctx) {
           sendJson(res, 500, { ok: false, error: 'internal error' })
         }
       }
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/deals', handler: kbCrmHandler }), 'kybernos: route crm deals')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/data', handler: kbCrmHandler }), 'kybernos: route crm data')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/sync-assets', handler: kbCrmHandler }), 'kybernos: route crm sync-assets')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/crm/samples', handler: kbCrmHandler }), 'kybernos: route crm samples')

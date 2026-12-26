@@ -91,6 +91,7 @@ export function sampleIds (data) {
   const contacts = untouched('contacts')
   for (const a of data.activities) if (!activities.has(a.id)) contacts.delete(a.contactId)
   const companies = untouched('companies')
+  for (const d of data.deals || []) { contacts.delete(d.contactId); companies.delete(d.companyId) }
   for (const c of data.contacts) if (!contacts.has(c.id)) companies.delete(c.companyId)
   for (const a of data.activities) if (!activities.has(a.id)) companies.delete(a.companyId)
   return { companies, contacts, activities }
@@ -205,6 +206,7 @@ export function writeCrmData (filePath, data, beforeRename) {
     ...(isPlain(data.link) ? { link: data.link } : {}),
     companies: Array.isArray(data.companies) ? data.companies : [],
     contacts: Array.isArray(data.contacts) ? data.contacts : [],
+    ...(data.deals?.length ? { deals: data.deals } : {}),
     activities: Array.isArray(data.activities) ? data.activities : []
   }, null, 2) + '\n'
   const tmp = filePath + '.tmp-' + process.pid + '-' + randomBytes(4).toString('hex')
@@ -301,7 +303,8 @@ export function readCrmData (filePath) {
     const companies = Array.isArray(parsed.companies) ? parsed.companies.map((c) => normalizeCompany(c)).filter(Boolean) : []
     const contacts = Array.isArray(parsed.contacts) ? parsed.contacts.map((c) => normalizeContact(c)).filter(Boolean) : []
     const activities = Array.isArray(parsed.activities) ? parsed.activities.map((a) => normalizeActivity(a)).filter(Boolean) : []
-    return withBase(filePath, { version: 1, ...(isPlainObj(parsed.link) ? { link: parsed.link } : {}), companies, contacts, activities })
+    return withBase(filePath, { version: 1, ...(isPlainObj(parsed.link) ? { link: parsed.link } : {}), companies, contacts, activities,
+      ...(Array.isArray(parsed.deals) ? { deals: parsed.deals.map(normalizeDeal).filter(Boolean) } : {}) })
   } catch (e) {
     try { renameSync(filePath, filePath.replace(/\.json$/i, '') + '.unreadable-' + Date.now() + '.json') } catch (e2) { /* read-only fs */ }
     return emptyCrm()
@@ -318,14 +321,14 @@ export function readCrmData (filePath) {
 
 export const CRM_JOURNAL_MAX_ENTRIES = 1000
 export const CRM_AUTHORS = Object.freeze(['kaby', 'person', 'sync', 'unknown'])
-const KIND_KEYS = Object.freeze({ company: 'companies', contact: 'contacts', activity: 'activities' })
-const NORMALIZERS = Object.freeze({ company: normalizeCompany, contact: normalizeContact, activity: normalizeActivity })
+const KIND_KEYS = Object.freeze({ company: 'companies', contact: 'contacts', activity: 'activities', deal: 'deals' })
+const NORMALIZERS = Object.freeze({ company: normalizeCompany, contact: normalizeContact, activity: normalizeActivity, deal: normalizeDeal })
 const SYNC_IDS_MAX = 200
 
 const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const stableJson = (v) => JSON.stringify(v, (k, val) => (isPlain(val) ? Object.fromEntries(Object.entries(val).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : val))
 const authorOf = (opts) => (isPlain(opts) && CRM_AUTHORS.includes(opts.author) ? opts.author : 'unknown')
-const snapshotCrm = (data) => structuredClone({ companies: data.companies, contacts: data.contacts, activities: data.activities })
+const snapshotCrm = (data) => structuredClone({ deals: data.deals || [], companies: data.companies, contacts: data.contacts, activities: data.activities })
 
 export function crmJournalPath (filePath) {
   return String(filePath).replace(/\.json$/i, '') + '.journal.jsonl'
@@ -337,7 +340,7 @@ function diffCrm (before, after) {
   for (const [kind, key] of Object.entries(KIND_KEYS)) {
     const prev = new Map(before[key].map((e, i) => [e.id, { e, i }]))
     const seen = new Set()
-    for (const e of after[key]) {
+    for (const e of after[key] || []) {
       seen.add(e.id)
       const p = prev.get(e.id)
       if (!p) changes.push({ kind, entityId: e.id, before: null, after: e })
@@ -353,10 +356,10 @@ const changedFields = (before, after) => Object.keys({ ...before, ...after }).fi
 
 function changeLabel (c) {
   const e = c.after || c.before
-  const subject = typeof e.name === 'string' && e.name ? e.name : (typeof e.body === 'string' && e.body ? e.body.slice(0, 40) : c.entityId)
+  const subject = c.kind === 'deal' ? e.title : typeof e.name === 'string' && e.name ? e.name : (typeof e.body === 'string' && e.body ? e.body.slice(0, 40) : c.entityId)
   let label = `${!c.before ? 'Created' : !c.after ? 'Deleted' : 'Updated'} ${c.kind} “${subject}”`
   if (c.before && c.after) {
-    const fields = changedFields(c.before, c.after)
+    const fields = changedFields(c.before, c.after).filter(k => k !== 'revision')
     if (fields.length > 0) label += ': ' + fields.slice(0, 4).join(', ') + (fields.length > 4 ? ', …' : '')
   }
   return label.slice(0, 160)
@@ -429,8 +432,8 @@ function commitCrm (filePath, snap, data, meta, opts) {
   // linked to the business base: its contacts and companies are written there first; a refusal stops the whole write
   if (isPlain(data.link) && changes.length > 0) {
     const door = baseDoor(); const by = { kaby: 'kaby', person: 'person' }[authorOf(opts)] || 'crm'
-    if (door !== null && changes.some((c) => c.kind !== 'activity')) pushToBase(door, changes, by)
-    if (door !== null && typeof data.link.activities === 'string' && isPlain(door.activities)) pushActivities(door, changes, by)
+    if (door !== null && changes.some((c) => c.kind === 'company' || c.kind === 'contact')) pushToBase(door, changes, by)
+    if (door !== null && typeof data.link.activities === 'string' && isPlain(door.activities) && changes.some((c) => c.kind === 'activity')) pushActivities(door, changes, by)
   }
   if (changes.length === 0) { writeCrmData(filePath, data); return null }
   const entry = { id: makeId('chg'), at: new Date().toISOString(), author: meta.author || authorOf(opts), op: meta.op }
@@ -483,12 +486,12 @@ export function listJournal (filePath, opts = {}) {
   return { ok: true, entries: page, total: matching.length, offset, limit, hasMore: offset + limit < matching.length, skipped }
 }
 
-const currentOf = (data, c) => data[KIND_KEYS[c.kind]].find((e) => e.id === c.entityId) || null
+const currentOf = (data, c) => (data[KIND_KEYS[c.kind]] || []).find((e) => e.id === c.entityId) || null
 const matchesAfter = (data, c) => stableJson(currentOf(data, c)) === stableJson(c.after)
 
 /** Puts `c.before` back (in place if the entity exists, at its old position if it was deleted, removed if the change created it). False if `before` is not a valid entity. */
 function restoreChange (data, c) {
-  const arr = data[KIND_KEYS[c.kind]]
+  const arr = (data[KIND_KEYS[c.kind]] ??= [])
   const pos = arr.findIndex((e) => e.id === c.entityId)
   if (c.before === null) { if (pos >= 0) arr.splice(pos, 1); return true }
   const entity = NORMALIZERS[c.kind]({ ...c.before, id: c.entityId }, c.entityId)
@@ -516,6 +519,8 @@ export function undoEntry (filePath, entryId, opts = {}) {
   const data = readCrmData(filePath)
   const snap = snapshotCrm(data)
   if (!matchesAfter(data, entry)) return { ok: false, error: 'changed_since', kind: entry.kind, entityId: entry.entityId, current: currentOf(data, entry) }
+  if (!entry.before && data.deals?.some(d => (entry.kind === 'contact' && d.contactId === entry.entityId) ||
+    (entry.kind === 'company' && d.companyId === entry.entityId))) return { ok: false, error: 'changed_since' }
   if (!restoreChange(data, entry)) return { ok: false, error: 'corrupt_entry' }
   const skipped = []
   for (const eff of entry.effects || []) {
@@ -611,6 +616,7 @@ export function deleteContact (filePath, id, opts) {
   const snap = snapshotCrm(data)
   const idx = data.contacts.findIndex((c) => c.id === cleanId)
   if (idx < 0) return { ok: false, error: 'not_found' }
+  if (data.deals?.some(d => d.contactId === data.contacts[idx].id)) return { ok: false, error: 'linked_deal' }
   const [removed] = data.contacts.splice(idx, 1)
   const entry = commitCrm(filePath, snap, data, { op: 'delete_contact', kind: 'contact', id: cleanId }, opts)
   return { ok: true, removed, data, changeId: entry ? entry.id : null }
@@ -700,17 +706,63 @@ export function upsertCompany (filePath, input, opts) {
   return { ok: true, created: true, matchedBy: null, changed: [], company: created, data, changeId: entry ? entry.id : null }
 }
 
+// A deal belongs to the CRM journal, not to the legacy estimate on a person.
+function normalizeDeal (raw) {
+  if (!isPlain(raw) || !ID_RE.test(raw.id || '') || !cleanStr(raw.title, 160) ||
+    !['Lead', 'Qualified', 'Proposal', 'Won', 'Lost'].includes(raw.stage) ||
+    !Number.isFinite(raw.amount) || raw.amount < 0 || raw.amount > 1e12 ||
+    !Number.isFinite(raw.odds) || raw.odds < 0 || raw.odds > 100) return null
+  return { id: raw.id, revision: raw.revision, title: cleanStr(raw.title, 160), stage: raw.stage,
+    amount: Math.round(raw.amount * 100) / 100, odds: raw.stage === 'Won' ? 100 : raw.stage === 'Lost' ? 0 : raw.odds,
+    contactId: raw.contactId || '', companyId: raw.companyId || '', notes: cleanStr(raw.notes, 4000) }
+}
+
+function linkedParty (data, item) {
+  const person = data.contacts.find(c => c.id === item.contactId)
+  if (item.contactId && !person) return false
+  if (!item.companyId && person) item.companyId = person.companyId || ''
+  return !item.companyId || data.companies.some(c => c.id === item.companyId)
+}
+
+function saveDeal (filePath, input, opts) {
+  if (!isPlain(input)) return { ok: false, error: 'invalid_deal' }
+  const data = readCrmData(filePath)
+  const snap = snapshotCrm(data)
+  const deals = (data.deals ??= [])
+  const index = deals.findIndex(d => d.id === input.id)
+  if (input.id && (index < 0 || deals[index].revision !== input.revision)) return { ok: false, error: 'changed_since' }
+  const deal = normalizeDeal({ ...input, id: input.id || makeId('deal'), revision: makeId('rev') })
+  if (!deal || !linkedParty(data, deal)) return { ok: false, error: 'invalid_deal' }
+  if (index < 0) deals.unshift(deal)
+  else deals[index] = deal
+  const entry = commitCrm(filePath, snap, data, { op: 'save_deal', kind: 'deal', id: deal.id }, opts)
+  return { ok: true, deal, data, changeId: entry.id }
+}
+
+// A planned call is an internal task, never an outbound call or a recent touch.
+const planned = a => Boolean(a?.source?.startsWith('plan_'))
+function validPlan (data, a) {
+  return a.type === 'task' && ['plan_task', 'plan_call', 'plan_followup', 'plan_meeting'].includes(a.source) &&
+    ['planned', 'done'].includes(a.status) && !a.unhandled && !a.assetEventId &&
+    Number.isFinite(Date.parse(a.time)) && new Date(a.time).toISOString() === a.time && linkedParty(data, a)
+}
+
 export function addActivity (filePath, input, opts) {
   const activity = normalizeActivity(input)
   if (!activity) return { ok: false, error: 'invalid_activity' }
   const data = readCrmData(filePath)
   const snap = snapshotCrm(data)
+  if (planned(activity)) {
+    if (!validPlan(data, activity) || input.id) return { ok: false, error: 'invalid_activity' }
+    activity.direction = 'Internal'
+    activity.createdAt = new Date().toISOString()
+  }
   if (!activity.companyId && activity.contactId) {
     const ct = data.contacts.find((c) => c.id === activity.contactId)
     if (ct && ct.companyId) activity.companyId = ct.companyId
   }
   data.activities.unshift(activity)
-  if (activity.contactId) {
+  if (!planned(activity) && activity.contactId) {
     const ct = data.contacts.find((c) => c.id === activity.contactId)
     if (ct) {
       ct.lastTouch = 'Just now'
@@ -731,6 +783,10 @@ export function updateActivity (filePath, id, patch, opts) {
   if (idx < 0) return { ok: false, error: 'not_found' }
   const merged = normalizeActivity({ ...data.activities[idx], ...patch, id: cleanId }, cleanId)
   if (!merged) return { ok: false, error: 'invalid_activity' }
+  if (planned(merged) !== planned(data.activities[idx]) || (planned(merged) &&
+    (!validPlan(data, merged) || Object.keys(patch).some(k => !['id', 'status', 'body', 'source', 'time', 'contactId', 'companyId'].includes(k))))) {
+    return { ok: false, error: 'invalid_activity' }
+  }
   data.activities[idx] = merged
   if (merged.contactId && patch.unhandled === false) {
     const stillUnhandled = data.activities.some((a) => a.contactId === merged.contactId && a.unhandled)
@@ -1057,6 +1113,7 @@ const UNDO_STATUS = Object.freeze({ invalid_id: 400, entry_not_found: 404, not_u
  *   DELETE /kybernos/crm/contacts/:id
  *   POST   /kybernos/crm/companies
  *   PATCH  /kybernos/crm/companies/:id
+ *   POST   /kybernos/crm/deals
  *   POST   /kybernos/crm/activities
  *   PATCH  /kybernos/crm/activities/:id
  *   GET    /kybernos/crm/journal           ?limit &offset &kind &entityId &author  (the change journal, newest first; `opts.query` carries them)
@@ -1073,7 +1130,7 @@ export function handleCrmRequest (filePath, method, pathname, body, opts) {
 /** What the page reads besides the records. */
 export function crmStatusOf (data) {
   const ids = sampleIds(data)
-  return { held: crmHeld(data), samples: { companies: [...ids.companies], contacts: [...ids.contacts], activities: [...ids.activities] } }
+  return { deals: data.deals || [], held: crmHeld(data), samples: { companies: [...ids.companies], contacts: [...ids.contacts], activities: [...ids.activities] } }
 }
 
 function answerCrm (filePath, method, pathname, body, opts) {
@@ -1137,6 +1194,12 @@ function answerCrm (filePath, method, pathname, body, opts) {
       return { status: 200, body: res }
     }
     return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+  }
+
+  if (path === '/kybernos/crm/deals') {
+    if (m !== 'POST') return { status: 405, body: { ok: false, error: 'method_not_allowed' } }
+    const res = saveDeal(filePath, body, opts)
+    return { status: res.ok ? 200 : res.error === 'changed_since' ? 409 : 400, body: res }
   }
 
   if (path === '/kybernos/crm/activities') {
