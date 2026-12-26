@@ -31,6 +31,12 @@ export const FOUR = Object.freeze({
   sale: { fr: 'Avant que Kaby mette un produit en vente, demander mon accord.', en: 'Before Kaby puts a product on sale, ask for my approval.', name: { fr: 'Mise en vente', en: 'Put on sale' }, cond: () => ({ f: 'sell' }) },
   remove: { fr: 'Avant que Kaby retire ou supprime un produit, demander mon accord.', en: 'Before Kaby takes off or deletes a product, ask for my approval.', name: { fr: 'Retrait d’un produit', en: 'Product taken off' }, cond: () => ({ f: 'gone' }) },
 })
+/** One of the four as this page's language says it, while nobody wrote it again: they are put in once, in the language of the base. */
+const fourSaid = ({ origin, title, phrase }, n, lang) => {
+  const t = Object.hasOwn(FOUR, origin ?? '') ? FOUR[origin] : undefined
+  const say = (l) => t[l].replace('{n}', String(n))
+  return { title: t !== undefined && Object.values(t.name).includes(title) ? t.name[lang] : title, phrase: t !== undefined && [say('en'), say('fr')].includes(phrase) ? say(lang) : phrase }
+}
 const BULK = 50
 const PAGE = 1000
 const DAY = 86400000
@@ -167,7 +173,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         if (c.f !== undefined) { const f = S.f.find((x) => x.k === c.f); return { i, label: f.label[lang].replace(/^./, (x) => x.toUpperCase()), does: f.does === true } }
         return { i, label: FIELD_NAMES[c.n][lang].replace(/^./, (x) => x.toUpperCase()), value: c.l ?? c.v }
       }),
-      near: near === undefined ? null : { id: near.id, title: near.values.title },
+      near: near === undefined ? null : { id: near.id, title: fourSaid(near.values, 0, lang).title },
       trial: said === null || missing.length > 0 || said.eff === 'guide' ? null : trial(db, said, lang, currency),
     }
   }
@@ -212,10 +218,11 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   // ── what the page asks ──────────────────────────────────────────────────────────────────────────────────
   const shape = (db, r, lang) => {
     const spec = parseSpec(r.values.spec) ?? emptySpec(r.values)
-    const read = { phrase: r.values.phrase ?? '', spec, unread: [] }
+    const said = fourSaid(r.values, spec.conds[0]?.v, lang)
+    const read = { phrase: said.phrase ?? '', spec, unread: [] }
     let pending = null
     try { pending = r.values.pending ? JSON.parse(r.values.pending) : null } catch (e) { pending = null }
-    return { id: r.id, title: r.values.title, status: r.values.status, origin: r.values.origin || null, card: card(db, { ...read, ...draftOf(r) }, lang, r.id), pending: pending === null ? null : card(db, pending, lang, r.id) }
+    return { id: r.id, title: said.title, status: r.values.status, origin: r.values.origin || null, card: card(db, { ...read, ...draftOf(r) }, lang, r.id), pending: pending === null ? null : card(db, pending, lang, r.id) }
   }
   const emptySpec = (v) => ({ on: Object.hasOwn(SUBJECTS, v.subject) ? v.subject : 'product', ev: 'save', conds: [], eff: '', who: 'all', act: '', kind: '' })
   /** A draft that is not complete yet keeps what was read of it beside its spec. */

@@ -91,6 +91,24 @@ try {
     w.rules.ensure()
     assert.equal(w.act('open').rules.length, 3, 'one a person took away stays away')
   })
+  await ok('the four are said in the language of the page, until a person writes one again', () => {
+    const w = world({ had: { price: 15, stock: 5, sale: true, remove: true } })
+    const at = (lang, origin) => { const r = w.act('list', { lang }).rules.find((x) => x.origin === origin); return [r.title, r.card.phrase] }
+    w.act('open')
+    assert.deepEqual(at('fr', 'price'), ['Grosse baisse de prix', 'Si Kaby baisse un prix de 15 % ou plus, demander mon accord.'])
+    assert.deepEqual(at('en', 'price'), ['Big price drop', 'If Kaby lowers a price by 15% or more, ask for my approval.'])
+    assert.deepEqual(at('fr', 'sale'), ['Mise en vente', 'Avant que Kaby mette un produit en vente, demander mon accord.'])
+    const { id } = w.act('list').rules.find((x) => x.origin === 'stock')
+    assert.equal(w.act('rename', { id, title: 'My stock' }).ok, true)
+    assert.equal(at('fr', 'stock')[0], 'My stock', 'the words of a person are never changed')
+  })
+  await ok('what a rule refuses names what it is about', () => {
+    for (const [text, on] of [['Empêcher une affaire si son montant dépasse 50 000 €', 'deal'], ['Block a company if its yearly revenue is under €1,000', 'company']]) {
+      const r = readRule(text, { app: 'crm' })
+      assert.deepEqual([r.spec.on, r.guessed], [on, false], text)
+    }
+    assert.equal(readRule('Si le montant dépasse 5 000 €, appeler le client', { app: 'crm' }).guessed, true, 'who is called is not what it is about')
+  })
   await ok('the switches of « To approve » and the rules are the same thing, both ways', async () => {
     const w = world()
     const r = w.held.source.rules

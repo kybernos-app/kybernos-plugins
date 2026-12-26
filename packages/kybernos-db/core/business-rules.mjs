@@ -199,11 +199,14 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
 
   const mine = APP_SUBJECTS[app] ?? APP_SUBJECTS.products
   // the subject is the thing named first: in « a company with fewer than 2 contacts » it is the company
-  const places = Object.keys(SUBJECTS).filter((s) => mine.includes(s)).map((s) => {
+  const placesIn = (t) => Object.keys(SUBJECTS).filter((s) => mine.includes(s)).map((s) => {
     const S = SUBJECTS[s]
     const hits = [...t.matchAll(new RegExp('\\b(' + S.re.source + ')\\b', 'g'))]
     return { s, score: hits.length + S.f.filter((y) => y.re.test(t)).length * 1.5 - mine.indexOf(s) * 0.01, first: hits[0]?.index ?? 1e9 }
   }).filter((p) => p.score > 0.9).sort((a, b) => a.first - b.first || b.score - a.score)
+  let places = placesIn(t)
+  // « Block a deal if its amount … »: what is refused or asked for is what it is about, said in the other half
+  if (places.length === 0 && (eff === 'block' || eff === 'ask')) places = placesIn(' ' + doing + ' ')
   const guessed = places.length === 0
   spec.on = places[0]?.s ?? (mine.includes(was) ? was : mine[0])
   if (eff === 'guide') return { phrase: q, spec, unread: [], guessed: false, search: false }
