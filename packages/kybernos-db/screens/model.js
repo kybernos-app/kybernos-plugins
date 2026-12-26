@@ -140,7 +140,7 @@ function sync() {
       return queue(async () => {
         const values = {}; vf(d).forEach(f => { if (!f.calc && !f.secret) { const v = outOf(f, real(now[f.n])); if (v !== null && !(Array.isArray(v) && !v.length)) values[f.k] = v; } });
         const x = await api('POST', '/write', { db: DB, object: d.key, op: 'create', values }); if (!x.ok) return refused(d, x);
-        renamed(d, r.name, x.record.id); draw();
+        renamed(d, r.name, x.record.id); filled(d, x.record); draw();
       });
     }
     const ch = vf(d).filter(f => !f.calc && !f.secret && !same(now[f.n], s.v[f.n])); if (!ch.length) return;
@@ -155,6 +155,12 @@ function renamed(d, a, b) {
   IDS.set(a, b); const s = SNAP.get(a); if (s) { SNAP.delete(a); SNAP.set(b, s); } if (GONE.delete(a)) GONE.add(b);
   const fix = r => Object.keys(r).forEach(k => { if (r[k] === a) r[k] = b; else if (Array.isArray(r[k]) && r[k].includes(a)) r[k] = r[k].map(x => x === a ? b : x); });
   Object.values(DT).forEach(x => x.rows.forEach(fix)); SNAP.forEach(x => fix(x.v)); if (S.name === a) S.name = b; if (S.draft) fix(S.draft); if (S.sel.delete(a)) S.sel.add(b);
+}
+
+/* what the host wrote by itself in a field left blank (the number of a ticket): shown at once, in the open record too, or the next save would blank it */
+function filled(d, rec) {
+  const row = d.rows.find(r => r.name === rec.id), s = SNAP.get(rec.id), none = v => v === '' || v === null || v === undefined; if (!row || !s || !rec.values) return;
+  vf(d).forEach(f => { const v = rec.values[f.k]; if (f.calc || f.secret || none(v) || Array.isArray(v) || !none(s.v[f.n])) return; s.v[f.n] = inOf(f, v); [row, S.draft?.name === rec.id && S.draft].forEach(o => { if (o && none(o[f.n])) o[f.n] = inOf(f, v); }); });
 }
 
 /* ---------- what somebody else changed: Kaby, another window, a person of the team ---------- */

@@ -226,3 +226,15 @@ test('a recording is only read from this server; elsewhere it is a link, or noth
   assert.match(html('https://files.example.org/a"b.mp3'), /rel="noopener noreferrer"/)
   assert.doesNotMatch(p.run(`PARTS.below.activity(BYKEY.activity, { ...rowOf(BYKEY.activity, '${ids.call}'), recording_url: '' })`), /data-a="hseek/, 'without a recording a time is not a button')
 })
+
+test('the number the host gives a new ticket shows at once, and saving again does not blank it', async () => {
+  const { db } = filled()
+  const p = page(db); await p.load()
+  p.run("var sent = []; api = async (m, u, b) => { sent.push(b); return { ok: true, record: { id: 'rec-9', values: { ...b.values, number: 9 } } } }; draw = () => {}")
+  p.run("S.dt = BYKEY.support_ticket.name; D().rows.push({ name: 'new-1', title: 'Warranty', _c: 1, _m: 1 }); S.name = 'new-1'; S.draft = { name: 'new-1', title: 'Warranty' }; sync()")
+  await p.run('LINE')
+  assert.deepEqual([...p.run("[rowOf(D(), 'rec-9').number, S.draft.number, sent.length]")], [9, 9, 1])
+  p.run("Object.assign(rowOf(D(), 'rec-9'), S.draft, { title: 'Warranty, again' }); sync()")
+  await p.run('LINE')
+  assert.deepEqual(JSON.parse(p.run('JSON.stringify(sent[1])')).values, { title: 'Warranty, again' })
+})
