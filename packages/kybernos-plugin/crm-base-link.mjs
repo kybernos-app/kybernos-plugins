@@ -27,11 +27,30 @@ const str = (v) => (typeof v === 'string' ? v : v === undefined || v === null ? 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 const one = (v) => (Array.isArray(v) ? v[0] : v)
 const crmIdOf = (rec) => (typeof rec.values.crm_ref === 'string' && rec.values.crm_ref !== '' ? rec.values.crm_ref : rec.id)
-const isCompany = (rec) => rec.values.kind === 'company'
+const isCompany = (rec) => rec.values.kind === CRM_DOCS.company.kind
 
 /** CRM field → base field, for a company and for a person; the value as the base takes it (an empty one as null). */
-const COMPANY_MAP = Object.freeze({ name: 'name', domain: 'website', industry: 'sector', workspaceLine: 'phone', size: 'company_size', location: 'city', arr: 'yearly_revenue' })
-const CONTACT_MAP = Object.freeze({ name: 'name', role: 'job_title', email: 'email', phone: 'phone', stage: 'crm_stage', dealValue: 'deal_value', agent: 'crm_agent', needsAction: 'needs_action', lastTouch: 'last_touch', source: 'crm_origin' })
+// Two projections, never two copies of a row. The discriminator is not editable.
+export const CRM_DOCS = Object.freeze({
+  company: Object.freeze({ object: 'contact', kind: 'company', title: 'name', display: 'Logo',
+    fields: Object.freeze({ name: 'name', domain: 'website', industry: 'sector', workspaceLine: 'phone', size: 'company_size', location: 'city', arr: 'yearly_revenue' }) }),
+  contact: Object.freeze({ object: 'contact', kind: 'person', title: 'name', display: 'Avatar',
+    relation: Object.freeze({ key: 'company', to: 'company', inverse: 'contacts' }),
+    fields: Object.freeze({ name: 'name', role: 'job_title', email: 'email', phone: 'phone', stage: 'crm_stage', dealValue: 'deal_value', agent: 'crm_agent', needsAction: 'needs_action', lastTouch: 'last_touch', source: 'crm_origin' }) })
+})
+
+function project (doc, row) {
+  const entity = { id: crmIdOf(row) }
+  for (const [key, field] of Object.entries(doc.fields)) {
+    const value = row.values[field]
+    if (key === 'source' && str(value) === '') continue
+    if (key === 'stage') entity[key] = STAGE_OF[value] || 'Lead'
+    else if (key === 'needsAction') entity[key] = value === true
+    else if (key === 'arr' || key === 'dealValue') entity[key] = num(value)
+    else entity[key] = str(value)
+  }
+  return entity
+}
 const toBase = (crmKey, value) => {
   if (crmKey === 'stage') return STAGES[value] || null
   if (crmKey === 'needsAction') return value === true
@@ -43,32 +62,22 @@ const toBase = (crmKey, value) => {
 /** The base's rows as the CRM's `{ companies, contacts }` (newest first, as the CRM adds them). */
 export function fromBase (records) {
   const rows = records.slice().reverse()
-  const crmIdByBase = new Map(records.map((r) => [r.id, crmIdOf(r)]))
-  const companies = rows.filter(isCompany).map((r) => {
-    const v = r.values
-    return { id: crmIdOf(r), name: str(v.name), domain: str(v.website), industry: str(v.sector), workspaceLine: str(v.phone), size: str(v.company_size), location: str(v.city), arr: num(v.yearly_revenue) }
-  })
-  const contacts = rows.filter((r) => !isCompany(r)).map((r) => {
-    const v = r.values
-    const company = one(v.company)
-    const ct = {
-      id: crmIdOf(r), name: str(v.name), role: str(v.job_title), companyId: company && crmIdByBase.has(company) ? crmIdByBase.get(company) : '',
-      email: str(v.email), phone: str(v.phone), stage: STAGE_OF[v.crm_stage] || 'Lead', dealValue: num(v.deal_value), agent: str(v.crm_agent),
-      needsAction: v.needs_action === true, lastTouch: str(v.last_touch),
-    }
-    if (str(v.crm_origin) !== '') ct.source = str(v.crm_origin)
-    return ct
+  const crmIdByBase = new Map(records.filter(isCompany).map((r) => [r.id, crmIdOf(r)]))
+  const companies = rows.filter(isCompany).map(r => project(CRM_DOCS.company, r))
+  const contacts = rows.filter(r => !isCompany(r)).map(r => {
+    const company = one(r.values[CRM_DOCS.contact.relation.key])
+    return { ...project(CRM_DOCS.contact, r), companyId: crmIdByBase.get(company) || '' }
   })
   return { companies, contacts }
 }
 
 /** The base values of a CRM entity, all of them (`keys` undefined) or only those CRM fields. `baseIdOf(crmCompanyId)` gives the base id of a company. */
 function valuesOf (kind, e, keys, baseIdOf) {
-  const map = kind === 'company' ? COMPANY_MAP : CONTACT_MAP
+  const map = CRM_DOCS[kind].fields
   const out = {}
   for (const k of Object.keys(map)) if (keys === undefined || keys.includes(k)) out[map[k]] = toBase(k, e[k])
-  if (kind === 'contact' && (keys === undefined || keys.includes('companyId'))) out.company = e.companyId ? (baseIdOf(e.companyId) || null) : null
-  if (keys === undefined) out.kind = kind === 'company' ? 'company' : 'person'
+  if (kind === 'contact' && (keys === undefined || keys.includes('companyId'))) out[CRM_DOCS.contact.relation.key] = e.companyId ? (baseIdOf(e.companyId) || null) : null
+  if (keys === undefined) out.kind = CRM_DOCS[kind].kind
   return out
 }
 
@@ -83,7 +92,11 @@ export function pushToBase (door, changes, by = 'crm') {
   const listed = door.list()
   if (!listed.ok) throw new Error('base_unavailable')
   const index = indexOf(listed.records)
-  const baseIdOf = (crmId) => { const r = index.get(crmId); return r ? r.id : undefined }
+  const baseIdOf = (crmId) => {
+    const row = index.get(crmId)
+    if (!row || !isCompany(row)) throw new Error('base_refused: Choose an existing company.')
+    return row.id
+  }
   const must = (r) => { if (!r.ok) throw new Error('base_refused: ' + str(r.message).slice(0, 160)); return r.record }
   const order = (c) => (c.kind === 'company' ? 0 : 1)
   for (const c of changes.filter((x) => x.kind === 'company' || x.kind === 'contact').sort((a, b) => order(a) - order(b))) {
