@@ -78,6 +78,8 @@ export function createLearnedTools ({ dir, hands, register, callerOf = () => nul
       running.add(exec)
       const lost = x.args.find((a) => args[a.name] === undefined || args[a.name] === null || args[a.name] === '')
       if (lost !== undefined) return refusalOf(app, x, { code: 'missing_value', message: 'A value is missing: ' + lost.label + '.' })
+      const over = x.args.find((a) => typeof a.max === 'number' && Number(args[a.name]) > a.max)
+      if (over !== undefined) return refusalOf(app, x, { code: 'over_limit', message: over.label + ' is over the limit the owner set (' + over.max + ').' })
       const version = x.version
       const card = cardOf(app, x, args, caller, teamName)
       let decision

@@ -62,6 +62,7 @@ during = () => { app.actions.order.version = 2; save() }
 ok('the action changed while the card was open', (await run('app_lumen_order', { article: 'A', quantite: 6 })).code === 'approval_invalidated' && calls.length === n); during = () => {}
 const seen = cards.length
 ok('a missing value is said before any card', (await run('app_lumen_order', { article: 'A' })).code === 'missing_value' && cards.length === seen)
+ok('and a value over the limit too', (await run('app_lumen_order', { article: 'A', quantite: 51 })).code === 'over_limit' && cards.length === seen && calls.length === n)
 
 console.log('what goes wrong, in words')
 const err = (code) => { answer = Object.assign(new Error('m'), { code }) }
