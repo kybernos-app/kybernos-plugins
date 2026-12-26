@@ -434,6 +434,8 @@
 .kb9m .banner.bad svg.i{color: var(--dsw-alias-state-error-primary);}
 .kb9m .banner svg.i{margin-top: 2px;}
 .kb9m .link{background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; color: var(--dsw-alias-link); cursor: pointer; padding: 0px;}
+.kb9m .link[data-kb="agent-overview-convs-all"]{color: var(--dsw-alias-label-primary); text-decoration: underline; text-underline-offset: 3px;}
+.kb9m .link[data-kb="agent-overview-convs-all"]:focus-visible{outline: 2px solid currentColor; outline-offset: 2px;}
 .kb9m .adv{margin-top: 4px;}
 .kb9m .adv > summary{list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); padding: 4px 0px;}
 .kb9m .adv > summary::-webkit-details-marker{display: none;}

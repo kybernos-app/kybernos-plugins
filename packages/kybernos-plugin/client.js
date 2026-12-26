@@ -37497,7 +37497,8 @@ html[data-kb-acc="engine"] body{--kb8-acc:var(--dsw-alias-state-business-primary
 [data-kb="newchat-visuals"],.kb8-nc>.kb8-nc-sel{display:none !important}
 html body [class*="scrollBody"]:has(.kb8-ncs){justify-content:flex-end !important;justify-content:safe flex-end !important}
 .kb8-ncs-head{display:flex;align-items:center;justify-content:flex-end;height:44px;padding:0 12px 0 16px}
-.kb8-ncs-head .all{display:inline-flex;align-items:center;min-height:44px;padding:0 4px 0 12px;border:0;background:none;font:inherit;font-size:16px;color:var(--kb8-acc);cursor:pointer}
+.kb8-ncs-head .all{display:inline-flex;align-items:center;min-height:44px;padding:0 4px 0 12px;border:0;border-radius:8px;background:none;font:inherit;font-size:16px;color:var(--dsw-alias-label-primary);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.kb8-ncs-head .all:focus-visible{outline:2px solid var(--kb8-acc);outline-offset:2px}
 .kb8-ncs-sl{display:flex;gap:10px;padding:0 16px 2px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:16px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
 .kb8-ncs-sl::-webkit-scrollbar{display:none}
 .kb8-ncs-gr{display:none}
@@ -37872,7 +37873,6 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
       ctx.effect(() => styles.insert(KBW_CSS), 'kybers: widget styles (tab + chip)');
       kbwAssurerSlash()
     }
-
 
     // ── Voix : dictée dans le composer
     // Le micro vit dans le DOCK DU COMPOSER — la surface de saisie native, à
