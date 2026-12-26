@@ -43,7 +43,10 @@ function docDisplay(kind, value, options = {}) {
 
 // Only trusted screen definitions can register a formatter. No stored expressions.
 function displayedCell(d, r, f) {
-  if (f.secret || f.n === d.status) return null;
+  if (f.secret) return null;
+  const own = PARTS.show?.(d, r, f);
+  if (own != null) return own;
+  if (f.n === d.status) return null;
   if (f.t === 'Percent') return docDisplay('Progress', r[f.n]);
   const display = d.displays?.[f.n];
   if (typeof display !== 'function' || !Object.hasOwn(d.displays, f.n)) return null;

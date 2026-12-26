@@ -40,7 +40,7 @@ function card(d, r, about = aboutOf(d, r)) {
   return `<article class="gc" data-a="${open}"><div class="gp">${u ? `<img src="${h(u)}" alt="" loading="lazy">` : `<i class="np">${ic(KIND_ICON[k] || d.icon, 28)}</i>`}${k ? `<span class="gk">${ic(KIND_ICON[k], 14)}${h(clock(r.seconds) || r.kind)}</span>` : ''}${snd ? soundBtn(snd, r[d.title]) : ''}</div><a href="#" data-a="${open}">${h(r[d.title])}</a><p>${badge(d, d.status && r[d.status])}<span>${h(about)}</span></p></article>`;
 }
 VIEWS.gallery = [crt('Galerie', 'Gallery View'), 'images'];
-MORE_VIEWS.gallery = { fits: d => LAY[d.key]?.view === 'gallery', body: () => { const l = rows().filter(r => !S.liked || r._like), n = S.gn || 60; return `<div class="gl">${l.slice(0, n).map(r => card(D(), r)).join('') || empty()}${l.length > n ? `<button class="bt soft gm" data-a="gmore">${crt('Afficher 60 de plus', 'Show 60 more')}</button>` : ''}</div>`; } };
+MORE_VIEWS.gallery = { fits: d => LAY[d.key]?.view === 'gallery', body: () => { const l = rows().filter(r => !S.liked || r._like), n = S.gn || 60; return `${PARTS.band ? band() : ''}<div class="gl">${l.slice(0, n).map(r => (PARTS.tile || card)(D(), r)).join('') || empty()}${l.length > n ? `<button class="bt soft gm" data-a="gmore">${crt('Afficher 60 de plus', 'Show 60 more')}</button>` : ''}</div>`; } };
 A.gmore = () => { S.gn = (S.gn || 60) + 60; draw(); };
 
 /* ---------- a project: its creations, then its assets ---------- */

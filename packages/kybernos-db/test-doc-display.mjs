@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 const source = name => readFileSync(new URL('./screens/'+name,import.meta.url),'utf8')
 const app = source('app.js')
-const {show,cell} = vm.runInNewContext([app.match(/^const h = .*$/m)[0],source('display.js'),app.match(/^function cell\(.*$/m)[0],'({show:docDisplay,cell})'].join('\n'))
+const {show,cell} = vm.runInNewContext(['const PARTS = {}',app.match(/^const h = .*$/m)[0],source('display.js'),app.match(/^function cell\(.*$/m)[0],'({show:docDisplay,cell})'].join('\n'))
 test('ALM percentages and CRM numeric displays share one renderer without altering the row',()=>{
   const row=Object.freeze({score:0}), f={n:'score'}, d={displays:{score:value=>({kind:'Progress',value})}}
   assert.equal(cell(d,row,f),cell({},row,{...f,t:'Percent'}))

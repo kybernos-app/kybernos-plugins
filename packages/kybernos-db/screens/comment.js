@@ -30,7 +30,7 @@ async function cRead() {
   const r = await api('GET', '/comments' + qs({})); if (!r.ok) return false; const s = JSON.stringify(r.comments), was = new Map(CM.map(c => [c.id, c.st])); if (s === cSeen) return true; cSeen = s;
   CM.splice(0, CM.length, ...r.comments.map(cIn)); ROWC = null;
   const news = CM.filter(c => was.get(c.id) === 'work' && c.st !== 'work' && c.st !== 'resolved'); if (news.length) { await watch(); await readLayout(); if (!typing()) draw(); if (!BR || small()) toast(news.at(-1).msgs.at(-1).text); }
-  if (BR) drawCm(); drawSide(); return true;
+  if (BR) drawCm(); PARTS.heard?.(); drawSide(); return true;
 }
 setInterval(() => { if (document.visibilityState !== 'hidden' && CM.some(c => c.st === 'work')) cRead(); }, 4000);
 /* one gesture, then the list as the host has it */

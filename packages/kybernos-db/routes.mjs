@@ -383,8 +383,9 @@ export function mountRightsRoutes (webServer, access) {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights', 'activity', 'knowledge', 'helpdesk', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights', 'activity', 'knowledge', 'helpdesk', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
+  'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'creative.css': ['creative.css', 'text/css; charset=utf-8'],
   'rights.html': ['rights.html', 'text/html; charset=utf-8'],
   'rights.css': ['rights.css', 'text/css; charset=utf-8'],
@@ -393,6 +394,9 @@ export const SCREEN_FILES = {
 }
 // (a recording is read from this server, then played from memory: `blob:` lets no other address in)
 const SCREEN_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+/** The app that shows a map also reads its tiles from OpenFreeMap, and MapLibre draws them in a worker it makes itself. No other app gets this. */
+const MAP_CSP = SCREEN_CSP.replace("worker-src 'self'", "worker-src 'self' blob:").replace("connect-src 'self'", "connect-src 'self' https://tiles.openfreemap.org").replace("img-src 'self' data:", "img-src 'self' data: blob:")
+const cspOf = (url) => (new URL(url, 'http://127.0.0.1').searchParams.get('app') === 'properties' ? MAP_CSP : SCREEN_CSP)
 /** Serves the page of the ALM: a GET with the person's session, shown only in a frame of this same origin. It may read this server and nothing else. */
 export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
   try {
@@ -406,7 +410,7 @@ export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
     if (name === null || !Object.hasOwn(SCREEN_FILES, name)) return refuse(res, 404, 'not found')
     const [file, type] = SCREEN_FILES[name]
     const bytes = readFileSync(join(dir, file))
-    res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache', 'content-length': String(bytes.length), 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': SCREEN_CSP })
+    res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache', 'content-length': String(bytes.length), 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': cspOf(req.url) })
     return res.end(method === 'HEAD' ? undefined : bytes)
   } catch (e) {
     return refuse(res, 500, 'failed')

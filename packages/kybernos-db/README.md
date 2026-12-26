@@ -141,6 +141,24 @@ does not name goes in « More ». The tables stay reachable in Apps, and an ALM 
 `quick[table]` replaces the quick filters, `below[table]` draws a block under the first section of a record. `only` in `SCREEN_APPS` keeps some rows of a table (`{ activity: ['type', ['call', …]] }`), and a
 `LAY` entry named `<app>:<table>` arranges a shared table for that app alone (`plain`: a list without grouping or other views; `noband`: no summary ring). The home of an app is kept under `home:<app>`.
 
+### Products, Sales and Real estate (since 2026-12-26)
+
+`products`, `sales` and `properties` are three such apps with `smart: true`: `smart.js` gives them another list (a search that turns a sentence into conditions in the page itself, criteria read from the
+records, a pin beside each one that keeps it on top, a total that follows the filter, a calendar), `dash.js` the small summaries Kaby proposes above it, `ideas.js` what Kaby proposes on a record. Without
+`smart`, the hooks of `PARTS` they use stay empty and `smart.css` is not loaded: the ALM, Knowledge and Creative Studio do not change. What each table adds is in `SMART[table]` (`commerce.js`, `estate.js`),
+what a home page adds in `PANELS`, drawn by blocks of type `panel`. Pins, total and summary are kept in the browser of each person.
+
+- **Ideas are requests, not results.** A price for a target margin and a reorder are worked out in the page and applied by a click. The others (market price, photos, variants, video, messages) open the text
+  Kaby will receive, which can be changed, and send it as a comment on the record (`screen-comments.mjs`): Kaby answers there. What waits for an approval is read from and answered to the « To approve » thread.
+- **Orders** (`modules/sales.json`, `modules/orders.mjs`): lines in `order_line`, the total worked out from them, the stock taken when the order is shipped and given back when it is not. Older orders without
+  lines keep the total that was typed.
+- **Real estate** (`modules/properties.json`): the map is MapLibre, served from here, with the ground of OpenFreeMap. It is the only outside address of the screens, allowed on this page alone (`MAP_CSP`,
+  `routes.mjs`); it receives the area looked at, never a record. Without a network the properties stand on a plain ground.
+- `PARTS.hold[table]` is asked before records change (button, status, board, several at once, save): an order that would leave without enough stock asks first.
+- `PARTS.moved` names the tables to read again when another one changes: a movement changes the stock of a product without a line about the product in the Journal.
+
+Tests: `test-commerce-screens.mjs`, `test-orders.mjs`.
+
 ## Knowledge: articles (`modules/knowledge.json`, `screens/knowledge.js`, since 2026-12-26)
 
 One table, `knowledge_article`: title, topic, status (draft, in review, published), who it is for (the team, or customers), and the text in Markdown, read as a page or written. The Markdown is escaped

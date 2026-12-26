@@ -5,7 +5,8 @@ const day = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFu
 const DT = {}, APPS = {}, PEOPLE = [], BYKEY = {};
 const QS = new URLSearchParams(location.search), DB = QS.get('db') || '', LANG = QS.get('lang') === 'fr' ? 'fr' : 'en';
 /* what an app draws its own way (see listBody in app.js) */
-const PARTS = { list: {}, quick: {}, top: {}, below: {}, page: {}, field: {}, after: [] };
+/* `hold[table](changes, go)`: asked before records change, [[record, values]]; true when a question is on screen, whose answer runs `go` */
+const PARTS = { moved: {}, hold: {}, list: {}, quick: {}, top: {}, below: {}, page: {}, tail: {}, field: {}, after: [], calc: [] };
 const kt = (fr, en) => LANG === 'fr' ? fr : en;
 const host = name => { try { const f = parent !== window && parent[name]; return typeof f === 'function' ? f : null; } catch { return null; } };
 async function api(method, path, body) {
@@ -46,7 +47,7 @@ const VERDICT = [['passed', 'Passed', 'Réussi', 'green'], ['failed', 'Failed', 
 /* fields worked out from the other tables, never written */
 const CALC = {
   test_run: [['progress', 'Played', 'Joués', 'Percent'], ['failed', 'Failed', 'Échecs', 'Int']],
-  test_case: [['verdict', 'Last Verdict', 'Dernier verdict', 'Select']],
+  test_case: [['verdict', 'Last Verdict', kt('Dernier verdict', 'Last Verdict'), 'Select', VERDICT]],
   test_scenario: [['cases', 'Cases', 'Cas', 'Int']],
   alm_version: [['bugs', 'Open Bugs', 'Bugs ouverts', 'Int']],
 };
@@ -58,12 +59,14 @@ function fieldOf(f) {
   const n = f.key === 'name' ? 'name_' : f.key, x = { n, k: f.key, l: f.label, t: f.type === 'relation' ? (f.many ? 'Links' : 'Link') : TYPE[f.type] || 'Data', req: f.required === true, ro: false };
   if (f.options) { const seen = new Set(); x.keys = {}; x.o = f.options.map(o => { let l = o.label; while (seen.has(l)) l += ' '; seen.add(l); x.keys[l] = o.key; return l; }); x.hues = Object.fromEntries(f.options.map((o, i) => [x.o[i], hue(o.color)])); } else x.o = f.to ? '@' + f.to : '';
   if (f.protection === 'secret') { x.ro = true; x.secret = true; }
+  if (f.type === 'money') { x.money = f.currency; x.dec = f.precision ?? 2; }
+  if (f.total) x.ro = true; // the sum of other records: the host works it out and refuses it typed
   return x;
 }
 /* one table as the screens want it; what the layout does not name goes in « More », so no field is ever out of reach */
 function tableOf(o) {
   const L = LAY[APP.id + ':' + o.key] || LAY[o.key] || {}, name = kt(L.fr, L.en) || o.label, only = APP.only?.[o.key], kept = f => L.hide?.includes(f.key), all = o.fields.filter(f => !kept(f) && !L.never?.includes(f.key)).map(f => fieldOf(f.key === only?.[0] ? { ...f, options: f.options.filter(x => only[1].includes(x.key)) } : f)), get = n => all.find(f => f.n === n), title = o.title === 'name' ? 'name_' : o.title;
-  (CALC[o.key] || []).forEach(([n, en, fr, t]) => { const f = { n: '%' + n, k: '', l: kt(fr, en), t, ro: true, calc: true, o: '' }; if (n === 'verdict') { f.o = VERDICT.map(v => kt(v[2], v[1])); f.keys = Object.fromEntries(VERDICT.map(v => [kt(v[2], v[1]), v[0]])); f.hues = Object.fromEntries(VERDICT.map(v => [kt(v[2], v[1]), hue(v[3])])); } all.push(f); });
+  (CALC[o.key] || []).forEach(([n, en, fr, t, opts]) => { const f = { n: '%' + n, k: '', l: kt(fr, en), t, ro: true, calc: true, o: '' }; if (opts) { f.o = opts.map(v => kt(v[2], v[1])); f.keys = Object.fromEntries(opts.map(v => [kt(v[2], v[1]), v[0]])); f.hues = Object.fromEntries(opts.map(v => [kt(v[2], v[1]), hue(v[3])])); } all.push(f); });
   const used = new Set(), out = [], put = cols => cols.forEach((c, i) => { if (i) out.push({ t: 'Column', n: 'col' + out.length }); c.forEach(n => { const f = get(n); if (f && !used.has(n)) { used.add(n); out.push(f); } }); });
   if (L.main) { put(L.main); L.secs.forEach(([en, open, cols]) => { if (!cols.flat().some(n => get(n) && !used.has(n))) return; out.push({ t: 'Section', l: T(en), fold: open ? 2 : 1, n: 'sec-' + en }); put(cols); }); }
   else { const short = all.filter(f => !['Text', 'Links', 'Files'].includes(f.t)), half = Math.ceil(short.length / 2); put([[title, ...short.slice(0, half).map(f => f.n)], short.slice(half).map(f => f.n)]); }
@@ -91,6 +94,13 @@ const SCREEN_APPS = {
   creative: { name: 'Creative Studio', icon: 'clapperboard', color: '#c2255c', tables: ['product'],
     side: [['project'], ['creation'], ['creative_asset'], ['creation_export'], ['campaign'], ['Reports', 'Rapports', 'notepad-text', [['creation', 'status', 'Creations by Status', 'Créations par état'], ['creation', 'project', 'Creations by Project', 'Créations par projet'], ['creative_asset', 'rights', 'Assets by Rights', 'Assets par droits']]]],
     home: () => { const pics = k => BYKEY[k] && { t: 'gallery', dt: BYKEY[k].name, l: BYKEY[k].plural, f: [], n: 4 }; return [stdNum('creation', ['to_approve'], kt('À approuver', 'To approve')), stdNum('creation', ['changes_requested'], kt('À modifier', 'Changes requested')), stdNum('creation', ['in_progress'], kt('En cours', 'In progress')), stdNum('creative_asset', ['to_check'], kt('Droits à vérifier', 'Rights to check')), pics('project'), pics('creation')].filter(Boolean); } },
+  /* `smart`: the list with a search that understands a sentence, criteria read from the data, a total that follows, and Kaby's proposals (smart.js, dash.js, ideas.js) */
+  products: { name: kt('Produits', 'Products'), icon: 'package', color: '#3364ea', smart: 1, tables: ['product_promo', 'product_combo', 'orders', 'order_line', 'contact'], side: [['product'], ['product_variant'], ['stock_move'], ['Reports', 'Rapports', 'notepad-text', [['product', 'category', 'Products by Category', 'Produits par catégorie'], ['product', '%level', 'Products by Stock Level', 'Produits par niveau de stock']]]],
+    home: () => [panelOf('selling'), panelOf('stock_value'), panelOf('low'), panelOf('out'), panelOf('asks'), panelOf('ideas'), panelOf('restock'), panelOf('best')] },
+  sales: { name: kt('Ventes', 'Sales'), icon: 'shopping-cart', color: '#0c8599', smart: 1, tables: ['order_line', 'product', 'product_variant', 'stock_move', 'contact'], side: [['orders'], ['product_promo'], ['Reports', 'Rapports', 'notepad-text', [['orders', 'source', 'Orders by Source', 'Commandes par origine'], ['orders', 'contact', 'Orders by Customer', 'Commandes par client']]]],
+    home: () => [panelOf('month'), panelOf('basket'), panelOf('new'), panelOf('late'), panelOf('asks'), panelOf('ideas'), panelOf('to_ship'), panelOf('weeks')] },
+  properties: { name: kt('Agence immobilière', 'Real estate agency'), icon: 'building-2', color: '#9c4221', smart: 1, tables: ['contact'], side: [['property'], ['sales'], ['lettings'], ['Reports', 'Rapports', 'notepad-text', [['property', 'district', 'Properties by District', 'Biens par quartier'], ['sales', 'source', 'Sales by Source', 'Ventes par origine']]]],
+    home: () => [panelOf('for_sale'), panelOf('to_let'), panelOf('open_sales'), panelOf('offers'), panelOf('ideas'), panelOf('next'), panelOf('mandates'), panelOf('viewings')] },
 };
 const APP = (id => ({ id, ...SCREEN_APPS[id] }))(Object.hasOwn(SCREEN_APPS, QS.get('app') || '') ? QS.get('app') : 'alm');
 const appTables = () => new Set([...APP.side.flatMap(x => x.length === 1 ? [x[0]] : x[3].map(k => Array.isArray(k) ? k[0] : k)), ...APP.tables]);
@@ -125,6 +135,7 @@ function calc() {
   if (BYKEY.test_run && res) { const m = by(res, 'run'); BYKEY.test_run.rows.forEach(r => { const l = m.get(r.name) || [], n = l.filter(x => ['passed', 'failed', 'blocked'].includes(key(x))).length; r['%progress'] = l.length ? Math.round(n / l.length * 100) : 0; r['%failed'] = l.filter(x => key(x) === 'failed').length; }); }
   if (BYKEY.test_case) { const d = BYKEY.test_case, f = fld(d, '%verdict'), m = by(res, 'case'), lab = k => f.o.find(l => f.keys[l] === k); d.rows.forEach(r => { const x = (m.get(r.name) || []).filter(q => ['passed', 'failed', 'blocked'].includes(key(q))).sort((a, b) => String(b.played_at || '').localeCompare(String(a.played_at || '')) || b._m - a._m)[0]; r['%verdict'] = lab(x ? key(x) : 'not_run'); }); }
   if (BYKEY.test_scenario && BYKEY.test_case) { const m = by(BYKEY.test_case, 'scenario'); BYKEY.test_scenario.rows.forEach(r => { r['%cases'] = (m.get(r.name) || []).length; }); }
+  PARTS.calc.forEach(fn => fn());
   if (BYKEY.alm_version && BYKEY.bug) { const b = BYKEY.bug, m = by(b, 'seen_in'); BYKEY.alm_version.rows.forEach(r => { r['%bugs'] = (m.get(r.name) || []).filter(x => !b.done.includes(x.status)).length; }); }
 }
 
@@ -132,7 +143,8 @@ function calc() {
 let LINE = Promise.resolve(), WAIT = 0;
 const real = v => Array.isArray(v) ? v.map(real) : IDS.get(v) ?? v;
 const same = (a, b) => Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a || []) === JSON.stringify(b || []) : (a ?? '') === (b ?? '');
-const queue = fn => { WAIT++; LINE = LINE.then(fn).catch(() => {}).finally(() => { WAIT--; }); };
+/* in the apps where the host changes other records after a write (a total, a stock), they are read again as soon as nothing waits */
+const queue = fn => { WAIT++; LINE = LINE.then(fn).catch(() => {}).finally(() => { WAIT--; if (!WAIT && APP.smart) setTimeout(watch, 40); }); };
 const why = r => r.error === 'waiting' ? kt('envoyé dans « À valider », rien ne change avant un accord', 'sent to “To Approve”, nothing changes before somebody approves') : r.error === 'forbidden' ? kt('tes droits ne le permettent pas', 'your rights do not allow it') : r.errors?.[0]?.message || r.message || kt('le serveur local ne répond pas', 'the local server does not answer');
 async function refused(d, r) { await loadTable(d); calc(); if (S.name && S.dt === d.name && !live()) Object.assign(S, { name: null, dirty: false }); draw(); toast(kt('Pas enregistré : ', 'Not saved: ') + why(r)); }
 function sync() {
@@ -144,12 +156,12 @@ function sync() {
       hit = true; SNAP.set(r.name, { d, v: now }); const back = GONE.delete(r.name);
       if (back) return queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'restore', id: real(r.name) }); if (!x.ok) await refused(d, x); });
       return queue(async () => {
-        const values = {}; held(d).forEach(f => { if (!f.secret) { const v = outOf(f, real(now[f.n])); if (v !== null && !(Array.isArray(v) && !v.length)) values[f.k] = v; } });
+        const values = {}; held(d).forEach(f => { if (!f.ro) { const v = outOf(f, real(now[f.n])); if (v !== null && !(Array.isArray(v) && !v.length)) values[f.k] = v; } });
         const x = await api('POST', '/write', { db: DB, object: d.key, op: 'create', values }); if (!x.ok) return refused(d, x);
         renamed(d, r.name, x.record.id); filled(d, x.record); draw();
       });
     }
-    const ch = held(d).filter(f => !f.secret && !same(now[f.n], s.v[f.n])); if (!ch.length) return;
+    const ch = held(d).filter(f => !f.ro && !same(now[f.n], s.v[f.n])); if (!ch.length) return;
     hit = true; s.v = now; const values = Object.fromEntries(ch.map(f => [f.k, f])), id = r.name;
     queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'update', id: real(id), values: Object.fromEntries(Object.entries(values).map(([k, f]) => [k, outOf(f, real(now[f.n]))])) }); if (!x.ok) await refused(d, x); });
   }));
@@ -175,7 +187,7 @@ async function watch() {
   if (document.visibilityState === 'hidden' || WAIT) return;
   const st = await api('GET', '/state'), db = st.ok && st.dbs.find(x => x.id === DB); if (!st.ok || !db) { if (!LOST) { LOST = true; toast(kt('Le serveur local ne répond plus.', 'The local server is not answering.')); } return; }
   LOST = false; if (db.fingerprint === FP || WAIT) return; const j = await api('GET', '/journal' + qs({ limit: 100 })); if (!j.ok || WAIT) return;
-  const news = j.entries.filter(e => e.seq > SEQ), far = news.length === j.entries.length && news.length > 0, touched = new Set(news.map(e => e.object)); SEQ = Math.max(SEQ, ...j.entries.map(e => e.seq));
+  const news = j.entries.filter(e => e.seq > SEQ), far = news.length === j.entries.length && news.length > 0, touched = new Set(news.flatMap(e => [e.object, ...PARTS.moved[e.object] || []])); SEQ = Math.max(SEQ, ...j.entries.map(e => e.seq));
   const list = Object.values(DT).filter(d => far || touched.has(d.key)); for (const d of list) await loadTable(d); if (WAIT) return;
   takeViews(db); FP = db.fingerprint; await readLayout(); calc(); if (!$('#dlg').open && !typing()) draw();
 }

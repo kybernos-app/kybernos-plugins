@@ -306,7 +306,7 @@ export function makeHeld ({ service, file, access = null, now = () => Date.now()
         const rules = [...new Set(i.changes.map((c) => c.rule))]
         const [alone, many] = titleOfChange(first)
         return {
-          id: i.id, module: first.module === undefined ? { en: 'Products', fr: 'Produits' } : same(first.module), kind: first.rule, title: one ? both((l) => alone[l] + ' ' + first.name) : many,
+          id: i.id, db: i.db, objects: i.objects ?? [PRODUCT], records: [...new Set(i.changes.flatMap((c) => [c.id, c.record]).filter((r) => typeof r === 'string'))], module: first.module === undefined ? { en: 'Products', fr: 'Produits' } : same(first.module), kind: first.rule, title: one ? both((l) => alone[l] + ' ' + first.name) : many,
           agent: i.sign.agent?.name ?? i.sign.agent?.id ?? null, person: i.sign.person?.name ?? access?.nameOf(i.sign.person?.id) ?? null, via: i.sign.via ?? null, session: i.sign.chat ?? null, reason: i.sign.reason ?? null,
           facts: i.changes.flatMap((c) => c.facts.map((f) => (one ? f : { ...f, label: both((l) => c.name + ', ' + f.label[l]) }))),
           why: both((l) => rules.map((r) => WHY[r](load().rules)[l]).join(' ')),

@@ -1,0 +1,118 @@
+// The screens of Products, Sales and Real estate (screens/smart.js, dash.js, commerce.js, ideas.js, estate.js): what they name exists, a sentence becomes the right filter,
+// the page of one app alone may ask for a map, and the other apps get none of it.
+//
+//   node packages/kybernos-db/test-commerce-screens.mjs
+
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { AUTHORITY, browserHeaders, installSession } from './lib-session-test.mjs'
+
+const home = mkdtempSync(join(tmpdir(), 'kb-commerce-screens-'))
+process.env.DSH_HOME = join(home, 'dsh')
+installSession(process.env.DSH_HOME)
+const { makeService } = await import('./agent/service.mjs')
+const { PROPERTIES, SALES } = await import('./modules/commerce.mjs')
+const { installShipped } = await import('./modules/shipped.mjs')
+const { pathsOf } = await import('./modules/host.mjs')
+const { SCREENS_ROUTE, screensHandler } = await import('./routes.mjs')
+const { cleanLayout } = await import('./screen-layouts.mjs')
+test.after(() => rmSync(home, { recursive: true, force: true }))
+
+const src = (f) => readFileSync(new URL('./screens/' + f, import.meta.url), 'utf8')
+const between = (s, a, b) => { const i = s.indexOf(a); const j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j) }
+const FILES = ['smart.js', 'dash.js', 'commerce.js', 'ideas.js', 'estate.js']
+const objectsOf = (id) => {
+  const service = makeService({ dir: join(home, id) })
+  const r = installShipped(service, { id, snapshots: pathsOf(service.dir).snapshots })
+  assert.equal(r.ok, true, JSON.stringify(r))
+  const objects = Object.fromEntries(service.byId(r.db).db.objects().map((o) => [o.key, o]))
+  service.close()
+  return objects
+}
+const csp = async (query) => {
+  const out = {}
+  await screensHandler()({ url: SCREENS_ROUTE + query, method: 'GET', headers: { host: AUTHORITY, ...browserHeaders() }, socket: { localPort: 3080 } }, { writeHead (s, h) { out.status = s; out.headers = h }, setHeader () {}, end () {} })
+  assert.equal(out.status, 200)
+  return out.headers['content-security-policy']
+}
+
+test('the screens name tables, fields and steps that the modules have', () => {
+  const CALC = {}; const PARTS = { moved: {} }
+  const read = (code) => { const LAY = {}; runInNewContext(code, { LAY, CALC, FR: {}, PARTS, Object, ckt: (fr, en) => en, ekt: (fr, en) => en }); return LAY }
+  const shop = read(between(src('commerce.js'), '  Object.assign(LAY', '\n}\n'))
+  const estate = read(between(src('estate.js'), "  const deal = {", '\n}\n'))
+  for (const [lay, objects] of [[shop, objectsOf(SALES)], [estate, objectsOf(PROPERTIES)]]) {
+    for (const [key, l] of Object.entries(lay)) {
+      assert.ok(objects[key], key)
+      const fields = objects[key].fields
+      const has = [...fields.map((f) => f.key), ...(CALC[key] ?? []).map(([k]) => '%' + k)]
+      const named = [...(l.main ?? []).flat(), ...(l.secs ?? []).flatMap((s) => s[2].flat()), ...(l.cols ?? []), ...(l.std ?? []), ...(l.status ? [l.status] : []), ...(l.by ? [l.by] : [])]
+      assert.deepEqual(named.filter((k) => !has.includes(k)), [], key)
+      if (l.done === undefined) continue
+      const status = l.status ?? 'status'
+      const states = status[0] === '%' ? CALC[key].find(([k]) => '%' + k === status)[4].map(([k]) => k) : fields.find((f) => f.key === status)?.options.map((o) => o.key) ?? []
+      assert.deepEqual([...l.done].filter((k) => !states.includes(k)), [], key)
+    }
+  }
+  const objects = objectsOf(SALES)
+  for (const [k, l] of Object.entries(PARTS.moved)) assert.deepEqual([k, ...l].filter((x) => !objects[x]), [], 'the tables read again after a movement')
+})
+
+test('each icon exists, each block of a home page is drawn, and the files load in order', () => {
+  const icons = runInNewContext(src('icons.js') + '; ICONS')
+  const code = FILES.map(src).join('\n')
+  const used = [...code.matchAll(/\bic\('([a-z0-9-]+)'|\bbtnS\((?:`[^`]*`|[^,]+), [a-z]?kt\([^)]*\), '[a-z]*', '([a-z0-9-]+)'|\['[a-z]+', '([a-z0-9-]+)', (?:[a-z]*kt\(|l \? [a-z]*kt|rent \? [a-z]*kt|m < 50)/g)].map((m) => m[1] ?? m[2] ?? m[3])
+  assert.ok(used.length > 40, String(used.length))
+  assert.deepEqual([...new Set(used)].filter((n) => !Object.hasOwn(icons, n)), [])
+
+  const apps = between(src('model.js'), 'const SCREEN_APPS', '\n};')
+  const blocks = [...apps.matchAll(/panelOf\('([a-z_]+)'\)/g)].map((m) => m[1])
+  assert.ok(blocks.length > 10)
+  assert.deepEqual([...new Set(blocks)].filter((k) => !new RegExp(`\\b${k}: (figure\\(|\\[)|PANELS\\.${k} = `).test(code)), [])
+
+  const html = src('index.html')
+  const at = [...FILES, 'comment.js'].map((f) => html.indexOf(`<script src="${f}"></script>`))
+  assert.deepEqual(at, [...at].sort((a, b) => a - b)); assert.ok(at[0] > 0)
+  assert.equal(html.includes('smart.css'), false, 'the other apps do not load this look')
+})
+
+test('only the page of Real estate may ask the map for its tiles', async () => {
+  for (const app of ['', '&app=products', '&app=sales', '&app=creative']) assert.doesNotMatch(await csp('?db=x' + app), /https?:/, app)
+  const map = await csp('?db=x&app=properties')
+  assert.match(map, /connect-src 'self' https:\/\/tiles\.openfreemap\.org;/)
+  assert.deepEqual(map.match(/https?:[^ ;]*/g), ['https://tiles.openfreemap.org'])
+  assert.doesNotMatch(map.match(/script-src[^;]*/)[0], /unsafe|https?:/)
+})
+
+test('a sentence becomes conditions, in French and in English', () => {
+  const smart = between(src('smart.js'), 'const EMPTY_W', '/* ---------- the row on top')
+  const F = (n, l, t, extra = {}) => ({ n, l, t, ...extra })
+  const D = { key: 'property', name: 'Property', plural: 'Properties', f: [F('kind', 'Kind', 'Select', { o: ['Maison', 'Appartement'] }), F('status', 'Status', 'Select', { o: ['À vendre', 'À louer'] }), F('price', 'Price', 'Int', { money: 'EUR' }), F('surface', 'Surface', 'Int'), F('rooms', 'Rooms', 'Int'), F('ordered', 'Ordered', 'Date')] }
+  const say = (q, LANG = 'fr') => {
+    const r = runInNewContext(smart + ';understand(q)', {
+      q, LANG, skt: (a, b) => (LANG === 'fr' ? a : b), D: () => D, vf: (d) => d.f, fld: (d, n) => d.f.find((f) => f.n === n), smart: () => ({ dates: { ordered: 'past' }, flags: [['late', 'Late', /en retard|\blate\b/, () => true, 1]] }),
+      flat: (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(),
+    })
+    return JSON.parse(JSON.stringify(r.f))
+  }
+  assert.deepEqual(say('maisons à vendre à moins de 500 000 €'), [['price', 'range', [null, 500000]], ['status', '=', 'À vendre'], ['kind', '=', 'Maison']])
+  assert.deepEqual(say('plus de 100 m²'), [['surface', 'range', [100, null]]])
+  assert.deepEqual(say('entre 20 et 40 €'), [['price', 'range', [20, 40, 1]]])
+  assert.deepEqual(say('4 pièces'), [['rooms', 'range', [4, 4, 1]]])
+  assert.deepEqual(say('en retard'), [['!late', 'flag', '']])
+  assert.deepEqual(say('février 2024'), [['ordered', 'range', ['2024-02-01', '2024-02-29', 1]]])
+  assert.deepEqual(say('under €1,500', 'en'), [['price', 'range', [null, 1500]]])
+  assert.deepEqual(say('jardin'), [['*', 'word', ['jardin']]])
+  assert.equal(say('remise de moins de 40 %').some(([n]) => n === 'price'), false, 'a share is not a price')
+})
+
+test('a block drawn by the app keeps its name in a layout, and only a plain name', () => {
+  const objects = Object.values(objectsOf(SALES))
+  const keep = (k) => JSON.stringify(cleanLayout(objects, 'home:sales', { blocks: [{ t: 'panel', l: 'Ideas', w: 2, k }] }) ?? {})
+  assert.match(keep('ideas'), /"panel"/)
+  assert.doesNotMatch(keep('<b>'), /panel/)
+})

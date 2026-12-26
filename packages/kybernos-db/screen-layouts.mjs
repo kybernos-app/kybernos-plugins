@@ -13,8 +13,8 @@ import { dirname } from 'node:path'
 import { isPlain, sameJson } from './core/index.mjs'
 
 export const LAYOUT_TOOL = 'app_screen_layout'
-export const VIEWS = Object.freeze(['list', 'report', 'dashboard', 'kanban', 'gallery'])
-export const BLOCKS = Object.freeze(['number', 'bars', 'donut', 'list', 'gallery', 'links', 'text'])
+export const VIEWS = Object.freeze(['list', 'report', 'dashboard', 'kanban', 'gallery', 'calendar', 'map'])
+export const BLOCKS = Object.freeze(['number', 'bars', 'donut', 'list', 'gallery', 'links', 'text', 'panel'])
 const OPS = ['=', '!=', 'like', '!like', 'set', '!set', '>', '<']
 const TEXT = (text) => [{ type: 'text', text }]
 const no = (error, message) => ({ ok: false, error, message })
@@ -22,7 +22,7 @@ const words = (v, max) => String(v ?? '').trim().slice(0, max)
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : [])
 
 /** The fields the screens work out from other tables; they are named like fields and never written. */
-const WORKED_OUT = { test_run: ['%progress', '%failed'], test_case: ['%verdict'], test_scenario: ['%cases'], alm_version: ['%bugs'] }
+const WORKED_OUT = { test_run: ['%progress', '%failed'], test_case: ['%verdict'], test_scenario: ['%cases'], alm_version: ['%bugs'], product: ['%level'], product_promo: ['%state'] }
 const fieldsOf = (obj) => new Set([...obj.fields.map((f) => (f.key === 'name' ? 'name_' : f.key)), ...(WORKED_OUT[obj.key] ?? [])])
 
 function blockOf (objects, b) {
@@ -31,6 +31,7 @@ function blockOf (objects, b) {
   if ([1, 2, 3, 4].includes(b.w)) out.w = b.w
   if (b.t === 'text') return { ...out, text: words(b.text, 600) }
   if (b.t === 'links') { const to = list(b.to, 30).filter((k) => objects.some((o) => o.key === k)); return to.length > 0 ? { ...out, to } : out }
+  if (b.t === 'panel') return typeof b.k === 'string' && /^[a-z][a-z_]{0,30}$/.test(b.k) ? { ...out, k: b.k } : null // a block the app itself draws (PANELS in screens/smart.js)
   const obj = objects.find((o) => o.key === b.dt)
   if (obj === undefined) return null
   const fields = fieldsOf(obj)
