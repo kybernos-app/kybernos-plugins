@@ -984,7 +984,7 @@ window.__ModuleLoader__.load({
         .kbtb *{box-sizing:border-box}
         .kbtb button{font:inherit}
         .kbtb :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-        .kbtb-scr{position:relative}.kbtb-scrchat{position:absolute;margin:1px;border-radius:0 0 15px 15px;overflow:hidden;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base)}.kbtb-scrchat.float{z-index:2;border-radius:0 0 18px 18px}.kbtb-scrchat.float .kas-root{position:static}.kbtb-scrchat.float .kas-menu{left:0;right:0;width:auto;min-width:0;max-width:none}
+        .kbtb-scr{position:relative}.kbtb-scrchat{position:absolute;margin:1px;border-radius:0 0 15px 15px;overflow:hidden;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base)}.kbtb-scrchat.float{z-index:2;border-radius:0 0 18px 18px}
         .kbtb-alm{display:block;width:100%;min-height:420px;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1)}
         .kbtb-main{container:kbtb-page / inline-size;display:flex;flex-direction:column;gap:14px;min-width:0}
         .kbtb .kb6-headrow .kb8-primary{gap:7px;transition:transform .14s cubic-bezier(.2,.8,.2,1),filter .14s}
