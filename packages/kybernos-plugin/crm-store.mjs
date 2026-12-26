@@ -1175,7 +1175,7 @@ export function handleCrmRequest (filePath, method, pathname, body, opts) {
   try { return answerCrm(filePath, method, pathname, body, opts) } catch (e) {
     // nothing was written: the page says why instead of pretending it is saved
     if (HELD_CODES.includes(e.code)) return { status: 409, body: { ok: false, error: e.code } }
-    if (e.code === 'rule' || e.code === 'waiting') return { status: 409, body: { ok: false, error: e.code, message: e.message, ...(e.rule ? { rule: { title: e.rule.title, phrase: e.rule.phrase } } : {}) } }
+    if (e.code === 'rule' || e.code === 'waiting') return { status: 409, body: { ok: false, error: e.code, message: e.message, ...(e.rule ? { rule: { id: e.rule.id, title: e.rule.title, phrase: e.rule.phrase } } : {}) } }
     throw e
   }
 }

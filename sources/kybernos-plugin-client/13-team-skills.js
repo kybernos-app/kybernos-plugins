@@ -1169,7 +1169,7 @@
                 if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
                 if (!/^[A-Za-z0-9_-]{8,40}$/.test(db) || !window.__KB_TABLES__) { setDashSlot(null); reply(false, null, 'unavailable'); return }
                 window.__KB_CRM_OPEN__ = (on, id) => { try { win.postMessage({ type: 'kb-crm-open', on: String(on), id: String(id) }, '*') } catch (e2) { /* frame closed */ } }
-                setDashSlot({ rules: '/kybernos-db/screens/?' + new URLSearchParams({ db, app: 'crm', lang: kbe('en', 'fr') }).toString(), x: n(r.x), y: n(r.y), w: n(r.w), h: n(r.h) })
+                setDashSlot({ rules: '/kybernos-db/screens/?' + new URLSearchParams({ db, app: 'crm', lang: kbe('en', 'fr'), ...(/^[A-Za-z0-9_-]{8,40}$/.test(String(payload.rule || '')) ? { rule: String(payload.rule) } : {}) }).toString(), x: n(r.x), y: n(r.y), w: n(r.w), h: n(r.h) })
                 reply(true, {}, null)
                 return
               }

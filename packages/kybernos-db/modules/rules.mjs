@@ -13,7 +13,7 @@
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { APP_SUBJECTS, FIELD_NAMES, KINDS, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
+import { APP_SUBJECTS, FIELD_NAMES, KINDS, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, knotOf, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
 import { isPlain, sameJson } from '../core/index.mjs'
 import { readAnswer, rulePrompt } from '../core/rule-model.mjs'
 import { findObject } from '../store/catalog.mjs'
@@ -45,6 +45,16 @@ export const HELPDESK_START = Object.freeze({
   followup: { fr: 'Si un client n’a pas répondu depuis au moins 3 jours, préparer une relance.', en: 'If a customer has not answered for at least 3 days, prepare a follow-up.', name: { fr: 'Relance sans réponse', en: 'Follow up without an answer' }, on: false },
   callback: { fr: 'Si un client attend une réponse depuis au moins 1 jour, le rappeler.', en: 'If a customer has been waiting for an answer for at least 1 day, call them back.', name: { fr: 'Rappel du client', en: 'Call the customer back' }, on: false },
 })
+/** One of the starting rules as this page's language says it, while nobody wrote it again: they are put in once, in the language of the base. What it does (`act`) follows too. */
+const startSaid = ({ origin, title, phrase }, n, lang) => {
+  const key = String(origin ?? '')
+  const t = Object.hasOwn(FOUR, key) ? FOUR[key] : key.startsWith('helpdesk-') && Object.hasOwn(HELPDESK_START, key.slice(9)) ? HELPDESK_START[key.slice(9)] : undefined
+  if (t === undefined) return { title, phrase }
+  const say = (l) => t[l].replace('{n}', String(n))
+  const own = ![say('en'), say('fr')].includes(phrase)
+  const act = own || say(lang) === phrase ? '' : readRule(say(lang), { app: Object.hasOwn(FOUR, key) ? 'products' : 'helpdesk' }).spec.act
+  return { title: Object.values(t.name).includes(title) ? t.name[lang] : title, phrase: own ? phrase : say(lang), ...(act ? { act } : {}) }
+}
 const BULK = 50
 const PAGE = 1000
 const DAY = 86400000
@@ -212,14 +222,14 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const S = SUBJECTS[spec.on]
     const near = said === null ? undefined : db.list(RULE).find((r) => r.id !== self && r.values.status !== 'paused' && parseSpec(r.values.spec) !== null && nearly(said, parseSpec(r.values.spec)))
     return {
-      phrase: read.phrase, spec, unread: read.unread ?? [], guessed: read.guessed === true, search: read.search === true, missing,
+      phrase: read.phrase, spec, unread: read.unread ?? [], guessed: read.guessed === true, search: read.search === true, missing, knot: knotOf(read.unread ?? []),
       name: nameRule(spec, read.phrase, lang, currency), when: whenOf(spec, lang), whens: passing(spec).length > 0 || isDaily(spec) ? null : { save: whenOf({ ...spec, ev: 'save' }, lang), create: whenOf({ ...spec, ev: 'create' }, lang) },
       lines: spec.conds.map((c, i) => {
         if (c.k !== undefined) { const m = S.m.find((x) => x.k === c.k); return { i, label: m.label[lang], op: c.op, v: c.v, unit: m.unit, moves: m.moves === true, text: amountOf(spec.on, c, lang, currency) } }
         if (c.f !== undefined) { const f = S.f.find((x) => x.k === c.f); return { i, label: f.label[lang].replace(/^./, (x) => x.toUpperCase()), does: f.does === true } }
         return { i, label: FIELD_NAMES[c.n][lang].replace(/^./, (x) => x.toUpperCase()), value: c.l ?? c.v }
       }),
-      near: near === undefined ? null : { id: near.id, title: near.values.title },
+      near: near === undefined ? null : { id: near.id, title: startSaid(near.values, 0, lang).title },
       trial: said === null || missing.length > 0 || said.eff === 'guide' ? null : trial(db, said, lang, currency),
     }
   }
@@ -267,10 +277,11 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   // ── what the page asks ──────────────────────────────────────────────────────────────────────────────────
   const shape = (db, r, lang) => {
     const spec = parseSpec(r.values.spec) ?? emptySpec(r.values)
-    const read = { phrase: r.values.phrase ?? '', spec, unread: [] }
+    const said = startSaid(r.values, spec.conds[0]?.v, lang)
+    const read = { phrase: said.phrase ?? '', spec: said.act === undefined ? spec : { ...spec, act: said.act }, unread: [] }
     let pending = null
     try { pending = r.values.pending ? JSON.parse(r.values.pending) : null } catch (e) { pending = null }
-    return { id: r.id, title: r.values.title, status: r.values.status, origin: r.values.origin || null, card: card(db, { ...read, ...draftOf(r) }, lang, r.id), pending: pending === null ? null : card(db, pending, lang, r.id) }
+    return { id: r.id, title: said.title, status: r.values.status, origin: r.values.origin || null, card: card(db, { ...read, ...draftOf(r) }, lang, r.id), pending: pending === null ? null : card(db, pending, lang, r.id) }
   }
   const emptySpec = (v) => ({ on: Object.hasOwn(SUBJECTS, v.subject) ? v.subject : 'product', ev: 'save', conds: [], eff: '', who: 'all', act: '', kind: '' })
   /** A draft that is not complete yet keeps what was read of it beside its spec. */
@@ -313,7 +324,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         if (v === 'act') { spec.act ||= lang === 'fr' ? 'me prévenir' : 'tell me'; spec.kind ||= 'task' } else { spec.act = ''; spec.kind = '' }
         spec.who = v === 'ask' || v === 'guide' ? 'agents' : 'all'
         break
-      case 'words': read.unread = []; break
+      // two cases are two rules: leaving one out is never one press away
+      case 'words': if (knotOf(read.unread) === 'or') return null; read.unread = []; break
       default: return null
     }
     read.guessed = false

@@ -468,6 +468,8 @@ img.pho{object-fit:cover}
 .bt:disabled{opacity:.45;pointer-events:none}
 .kcd .rr>div{grid-template-columns:64px minmax(0,1fr);min-height:48px;padding:7px 0}
 .rfs{display:flex;gap:4px;flex-wrap:wrap}
+/* the exchange takes 400px: what is left of the page keeps its title whole and its filters on one line */
+@media(min-width:761px) and (max-width:1180px){.kabying .hd [data-a=radd] span{display:none}.kabying .prow:has(.rfs){flex-wrap:wrap}.kabying .prow:has(.rfs) .lq{flex:1 0 100%;margin-left:0}.kabying .rfs button{white-space:nowrap}}
 .rfs button{height:36px;padding:0 11px;border-radius:10px;color:var(--ink3)}
 .rfs button:hover{background:var(--soft)}
 .rfs [aria-pressed=true]{background:var(--soft);color:var(--ink);font-weight:560}

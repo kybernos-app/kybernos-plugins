@@ -15,7 +15,7 @@ import { stockTools } from './agent/stock-tools.mjs'
 import { tools } from './agent/tools.mjs'
 import { makeApi } from './api.mjs'
 import { makeAskOnce } from './agent/ask-once.mjs'
-import { missingOf, readRule, sayRule } from './core/business-rules.mjs'
+import { knotOf, missingOf, readRule, sayRule } from './core/business-rules.mjs'
 import { readAnswer, rulePrompt } from './core/rule-model.mjs'
 import { joinThread, makeHeld } from './held.mjs'
 import { publishSeam } from './index.js'
@@ -72,6 +72,28 @@ try {
     assert.deepEqual(read('Empêcher un prix si la marge est sous 30 %', 'products'), ['product', 'block', [{ k: 'margin', op: '<', v: 30 }], '', []])
     assert.deepEqual(read('Il pleut', 'crm')[4].length > 0, true)
   })
+  await ok('an « or » between two cases keeps no case, and an exception is never lost in silence', () => {
+    const of = (text, app = 'crm') => { const r = readRule(text, { app }); return [r.spec.conds, knotOf(r.unread), missingOf(r).includes('words')] }
+    for (const text of ['Si une affaire dépasse 5 000 € ou chances sous 20 %, me prévenir', 'Si le montant dépasse 5 000 € ou si les chances sont sous 20 %, me prévenir', 'If a deal is over $5,000 or the odds are under 20%, tell me', 'Prévenir si une affaire dépasse 5 000 € ou que les chances sont sous 20 %', 'Si une affaire dépasse 5 000 €, me prévenir ou si les chances sont sous 20 %', 'Si une affaire a 3 contacts ou plus de 5 000 €, me prévenir']) assert.deepEqual(of(text), [[], 'or', true], text)
+    assert.equal(readRule('Quand une entreprise est créée ou si elle a moins de 2 contacts, me prévenir', { app: 'crm' }).spec.ev, 'save')
+    const amount = [{ k: 'amount', op: '>', v: 2000 }]
+    for (const text of ['Si une affaire dépasse 2 000 € sauf en août, me prévenir', 'Si une affaire dépasse 2 000 €, me prévenir sauf en août', 'If a deal is over €2,000, tell me except in August', 'Si une affaire dépasse 2 000 € sauf si les chances sont sous 20 %, me prévenir']) assert.deepEqual(of(text), [amount, 'except', true], text)
+    // « unless » turned round would be the opposite rule
+    for (const text of ['Block a deal unless its amount is over $500', 'Empêcher une affaire sauf si son montant est sous 500 €', 'Empêcher une affaire à moins que son montant dépasse 500 €']) assert.deepEqual(of(text), [[], 'except', true], text)
+    for (const [text, app, cond] of [['Si Kaby baisse un prix de 15 % ou plus, demander mon accord', 'products', { k: 'drop', op: '>=', v: 15 }], ['Avant que Kaby retire ou supprime un produit, demander mon accord', 'products', { f: 'gone' }], ['Before Kaby takes off or deletes a product, ask for my approval', 'products', { f: 'gone' }], ['Quand le stock est à moins de 8 pièces, me prévenir', 'products', { k: 'stock', op: '<', v: 8 }], ['Quand une affaire de 4 000 € ou plus est créée ou modifiée, me prévenir', 'crm', { k: 'amount', op: '>=', v: 4000 }], ['Si une affaire est supérieure ou égale à 5 000 €, me prévenir', 'crm', { k: 'amount', op: '>=', v: 5000 }], ['Dans le cas où une affaire dépasse 2 000 €, me prévenir', 'crm', amount[0]]]) assert.deepEqual(of(text, app), [[cond], '', false], text)
+  })
+  await ok('what one rule cannot say is not switched on by leaving words out', () => {
+    const w = world()
+    const read = (text) => w.act('read', { text }, 'crm').card
+    const or = read('If a deal is over €5,000 or the odds are under 20%, tell me')
+    assert.equal(or.knot, 'or')
+    assert.equal(w.act('tweak', { card: or, change: { part: 'words' } }, 'crm').ok, false)
+    assert.equal(w.act('create', { card: or, active: true }, 'crm').error, 'incomplete')
+    const but = read('If a deal is over €2,000 except in August, tell me')
+    assert.equal(w.act('create', { card: but, active: true }, 'crm').error, 'incomplete')
+    const without = w.act('tweak', { card: but, change: { part: 'words' } }, 'crm').card
+    assert.deepEqual([without.missing, /August/.test(without.phrase)], [[], false], 'the sentence then says what will really be done')
+  })
   await ok('what a rule says is read again as the same rule', () => {
     for (const [app, text] of [['crm', 'Si une affaire dépasse 5 000 €, programmer un appel'], ['products', 'Block a price if the margin is under 30%'], ['products', 'If Kaby lowers a price by 15% or more, ask for my approval']]) {
       const lang = /^Si /.test(text) ? 'fr' : 'en'
@@ -90,6 +112,24 @@ try {
     assert.equal(w.act('remove', { id: rows[0].id }).ok, true)
     w.rules.ensure()
     assert.equal(w.act('open').rules.length, 3, 'one a person took away stays away')
+  })
+  await ok('the four are said in the language of the page, until a person writes one again', () => {
+    const w = world({ had: { price: 15, stock: 5, sale: true, remove: true } })
+    const at = (lang, origin) => { const r = w.act('list', { lang }).rules.find((x) => x.origin === origin); return [r.title, r.card.phrase] }
+    w.act('open')
+    assert.deepEqual(at('fr', 'price'), ['Grosse baisse de prix', 'Si Kaby baisse un prix de 15 % ou plus, demander mon accord.'])
+    assert.deepEqual(at('en', 'price'), ['Big price drop', 'If Kaby lowers a price by 15% or more, ask for my approval.'])
+    assert.deepEqual(at('fr', 'sale'), ['Mise en vente', 'Avant que Kaby mette un produit en vente, demander mon accord.'])
+    const { id } = w.act('list').rules.find((x) => x.origin === 'stock')
+    assert.equal(w.act('rename', { id, title: 'My stock' }).ok, true)
+    assert.equal(at('fr', 'stock')[0], 'My stock', 'the words of a person are never changed')
+  })
+  await ok('what a rule refuses names what it is about', () => {
+    for (const [text, on] of [['Empêcher une affaire si son montant dépasse 50 000 €', 'deal'], ['Block a company if its yearly revenue is under €1,000', 'company']]) {
+      const r = readRule(text, { app: 'crm' })
+      assert.deepEqual([r.spec.on, r.guessed], [on, false], text)
+    }
+    assert.equal(readRule('Si le montant dépasse 5 000 €, appeler le client', { app: 'crm' }).guessed, true, 'who is called is not what it is about')
   })
   await ok('the switches of « To approve » and the rules are the same thing, both ways', async () => {
     const w = world()
@@ -272,6 +312,9 @@ try {
     const part = await tell('read', { text: text + ', sauf en août' })
     assert.deepEqual([part.by, part.card.missing], ['model', ['words']])
     assert.equal((await tell('create', { card: part.card, active: true })).error, 'incomplete')
+    answer = form
+    const mute = await tell('read', { text: 'Si une affaire dépasse 2 000 € sauf en août, me prévenir' })
+    assert.deepEqual([mute.by, mute.card.knot], ['grammar', 'except'], 'an exception the model dropped without a word')
     // a short answer the grammar understands costs nothing
     const n0 = asked.length
     assert.equal((await tell('read', { text: '3500', card: r.card })).card.spec.conds[0].v, 3500)

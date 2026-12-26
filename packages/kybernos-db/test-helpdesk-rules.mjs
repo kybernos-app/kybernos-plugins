@@ -271,3 +271,34 @@ test('Products first, its rules in the base before tickets had any: both keep th
   assert.deepEqual(rules.four(), { price: 20, stock: 10, sale: true, remove: true })
   assert.deepEqual(APP_SUBJECTS.products, ['product'])
 })
+
+test('the starting rules are said in the language of the page, until a person writes one again', () => {
+  for (const base of ['en', 'fr']) {
+    const w = world({ lang: base })
+    const at = (lang, key) => w.act('list', { lang }).rules.find((r) => r.origin === 'helpdesk-' + key)
+    for (const [key, t] of Object.entries(HELPDESK_START)) for (const lang of ['fr', 'en']) {
+      const r = at(lang, key)
+      assert.deepEqual([r.title, r.card.phrase, r.card.spec.act], [t.name[lang], t[lang], readRule(t[lang], { app: 'helpdesk' }).spec.act], base + ' base, ' + lang + ' page, ' + key)
+      assert.deepEqual([r.card.missing, r.card.spec.conds], [[], checkSpec(readRule(t[base], { app: 'helpdesk' }).spec).conds], key)
+    }
+    good(w.act('rename', { id: w.rule('angry').id, title: 'Mine' }))
+    good(w.act('edit', { id: w.rule('callback').id, text: 'If a customer has been waiting for an answer for at least 2 days, call them back' }))
+    for (const lang of ['fr', 'en']) {
+      assert.equal(at(lang, 'angry').title, 'Mine')
+      assert.equal(at(lang, 'callback').card.phrase, 'If a customer has been waiting for an answer for at least 2 days, call them back.', 'the words of a person are never changed')
+    }
+  }
+})
+
+test('« or » between two cases of a ticket keeps no case and cannot be switched on; an exception is said', () => {
+  const w = world()
+  const read = (text, lang) => good(w.act('read', { text, lang })).card
+  for (const [lang, text] of [['fr', 'Si un ticket est urgent ou si le client est en colère, le confier à une personne'], ['fr', 'Si un client est en colère ou signale un problème de sécurité, confier le ticket à une personne'], ['fr', 'Si Kaby rembourse plus de 50 € ou si le client est en colère, demander mon accord'], ['en', 'If a ticket is urgent or the customer is angry, hand it over to a person'], ['en', 'If Kaby refunds more than €50 or the customer is angry, ask for my approval']]) {
+    const card = read(text, lang)
+    assert.deepEqual([card.knot, card.spec.conds, card.missing], ['or', [], ['case', 'words']], text)
+    assert.equal(w.act('tweak', { card, change: { part: 'words' } }).ok, false, text)
+    assert.equal(w.act('create', { card, active: true }).error, 'incomplete', text)
+  }
+  for (const [lang, text] of [['fr', 'Si un ticket est urgent sauf le week-end, le confier à une personne'], ['en', 'If a ticket is urgent except at the weekend, hand it over to a person']]) assert.deepEqual([read(text, lang).knot, read(text, lang).missing], ['except', ['words']], text)
+  for (const [lang, text] of [['fr', 'Si Kaby rembourse 50 € ou plus, demander mon accord'], ['en', 'If Kaby refunds €50 or more, ask for my approval']]) assert.deepEqual([read(text, lang).knot, read(text, lang).spec.conds, read(text, lang).missing], ['', [{ k: 'refunded', op: '>=', v: 50 }], []], text)
+})

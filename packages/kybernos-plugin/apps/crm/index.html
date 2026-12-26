@@ -739,6 +739,7 @@ body { font-size: 15px; overflow: hidden; }
 }
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 16px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); font-size: 13px; color: var(--ink-2); }
 .notice > span { flex: 1 1 260px; }
+.rule-stop { margin: 4px 0 12px; overflow-wrap: anywhere; }
 .notice b { color: var(--ink); }
 .notice.warn { border-color: color-mix(in srgb, #b45309 45%, var(--border)); background: color-mix(in srgb, #b45309 8%, var(--surface)); }
 .badge.example { background: var(--surface-2); color: var(--ink-2); font-weight: 500; }
@@ -1183,7 +1184,7 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
     base_unreadable: 'Not saved: your business base cannot be read.'
   };
   // One write, asked to Kybernos before anything is shown as done: true once it is kept. A refusal says why, and the page shows the records as they really are.
-  async function save(action, payload) {
+  async function save(action, payload, form) {
     try {
       const res = await bridgeCall(action, payload);
       if (!takeData(res && res.data)) throw new Error('bad_json');
@@ -1193,17 +1194,33 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
       const code = String(e && e.message || '');
       if (SAVE_ERRORS[code]) held = code;
       const rule = code === 'rule' && e.data && e.data.rule;
+      if (rule && form) { showRefusal(form, rule); return false; }
       if (rule) { showToast(word('Not saved, your rule prevents it: ', 'Pas enregistré, ta règle l’empêche : ') + rule.phrase, 7000); return false; }
       showToast(code === 'changed_since' ? 'Deal updated elsewhere. Refresh before editing.' : SAVE_ERRORS[code] || 'Not saved. Try again in a moment.');
       return false;
     }
   }
   // A form is kept open, with what was typed, until its record is saved.
+  // A rule refused what this form holds: said where the person is, above the buttons, and what was typed stays
+  function showRefusal(form, rule) {
+    const box = document.createElement('div');
+    box.className = 'notice warn rule-stop wide';
+    box.setAttribute('role', 'alert');
+    box.innerHTML = `<span class="u"><b>${esc(word('A rule prevents it', 'Une règle l’empêche'))}</b><br>${esc(rule.phrase)}<br>${esc(word('Nothing was saved. Correct the form, or pause the rule.', 'Rien n’a été enregistré. Corrige le formulaire, ou mets la règle en pause.'))}</span>` +
+      (rule.id ? `<button type="button" class="btn btn-sm u">${esc(word('See the rule', 'Voir la règle'))}</button>` : '');
+    const see = box.querySelector('button');
+    if (see) see.onclick = () => { closeModal(); ui.ruleOpen = rule.id; goPage('rules', { keepRule: true }); };
+    const btn = form.querySelector('button[type=submit]');
+    const row = btn && btn.parentElement !== form ? btn.parentElement : btn;
+    form.insertBefore(box, row);
+    box.scrollIntoView({ block: 'nearest' });
+  }
   async function saveForm(form, action, payload, done) {
     const btn = form.querySelector('button[type=submit]');
     if (btn && btn.disabled) return;
     if (btn) btn.disabled = true;
-    const ok = await save(action, payload);
+    form.querySelector('.rule-stop')?.remove();
+    const ok = await save(action, payload, form);
     if (btn) btn.disabled = false;
     if (ok) done();
     else renderNotice();
@@ -1678,7 +1695,7 @@ html.embed[data-theme=dark] { --bg:#0f121b; --surface:#151925; --surface-2:#2128
     if (rules) {
       // the « Rules » page is the one every app has (kybernos-db/screens/rules.js), drawn by Kybernos over the slot
       if (bizState.db === null) { kabyDashShown = false; return; }
-      bridgeCall('rules:show', { db: bizState.db, rect: { x: r.left, y: r.top, w: r.width, h: r.height } })
+      bridgeCall('rules:show', { db: bizState.db, rule: ui.ruleOpen || '', rect: { x: r.left, y: r.top, w: r.width, h: r.height } })
         .catch(() => { kabyDashShown = false; slot.innerHTML = lempty('building', word('Rules open from Kybernos', 'Les règles s’ouvrent depuis Kybernos')); });
       return;
     }
@@ -3154,6 +3171,7 @@ function docDisplay(kind, value, options = {}) {
   function goPage(page, opts) {
     const o = opts || {};
     ui.page = page;
+    if (!o.keepRule) ui.ruleOpen = null;
     ui.recordType = null;
     ui.recordId = null;
     ui.editingContact = false;
