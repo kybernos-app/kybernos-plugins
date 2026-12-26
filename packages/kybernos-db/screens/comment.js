@@ -2,7 +2,7 @@
 let BR = null;
 const PICK = '.lt,.kb,.kb article,.hd,.pg,.rf,.rw,.pk .fw,.dn,.ld,.tm,aside,.bk,.bn,.lh>span,.lr>span,.lr>a,.seg,.sr,.grp,.fr .qf,[data-fd],.fs,.cs,.kb>section,.rp th:not(.n),.rp td:not(.n),.hd h1,.gh,.fr';
 const WHOLE = () => T('Whole page'), bHome = () => S.app + ' ' + T('home');
-const bCtx = () => S.page === 'home' ? bHome() : S.name ? S.dt + ' ' + T('form') : `${S.dt} ${VIEWS[S.view][0].replace(' ' + T('View'), '').toLowerCase()}`;
+const bCtx = () => S.page !== 'doc' ? bHome() : S.name ? S.dt + ' ' + T('form') : `${S.dt} ${VIEWS[S.view][0].replace(' ' + T('View'), '').toLowerCase()}`;
 function bName(el) {
   const d = D(), kids = el.parentElement ? [...el.parentElement.children] : [];
   for (const [q, n] of [['.dn', T('Progress ring')], ['.ld', T('Status figures')], ['.tm', T('Side figures')], ['.lt', T('Table')], ['.rw', T('Report')], ['.kb', T('Board')], ['.kb article', T('Card')], ['.pg,.rf', T('Page footer')], ['.hd', T('Header')], ['.fw', T('Record')], ['aside', T('Record details')]]) if (el.matches(q)) return n;
@@ -15,7 +15,7 @@ function bName(el) {
    The first words of a comment say where it was made, « [page › part] », so the person, Kaby and the other screens read the same place. */
 const CM = []; let cTab = 'open', cHot = 0, cMore = false, cRe = 0, cDraft = '';
 const CSTA = { draft: 'note', sent: 'work', applied: 'applied', question: 'question', declined: 'fail', resolved: 'resolved' };
-const cKey = () => S.page === 'home' ? 'home' : S.name ? S.dt + '#' + S.name : S.dt + '/' + S.view;
+const cKey = () => S.page !== 'doc' ? 'home' : S.name ? S.dt + '#' + S.name : S.dt + '/' + S.view;
 const cHere = c => c.key === cKey();
 const cOpen = () => CM.filter(c => c.st !== 'resolved');
 let ROWC = null;
@@ -107,7 +107,7 @@ A.cdel = id => cAct('delete', { id: cOf(id).cid });
 A.cask = id => { const c = cOf(id); return c.st === 'note' ? cAct('send', { ids: [c.cid] }) : A.creply(id); };
 /* what the host keeps of a place: the table, the record, the field when there is one */
 function cAt() {
-  const e = BR.el, d = D(); if (S.page === 'home') return { object: (BYKEY.bug || Object.values(BYKEY)[0]).key }; const at = { object: d.key }; if (S.name && S.name !== '*' && (!e || e.closest('.pk') || !S.peek)) at.record = real(S.name);
+  const e = BR.el, d = D(); if (S.page !== 'doc') return { object: (BYKEY.bug || Object.values(BYKEY)[0]).key }; const at = { object: d.key }; if (S.name && S.name !== '*' && (!e || e.closest('.pk') || !S.peek)) at.record = real(S.name);
   const k = [...(e?.parentElement?.children || [])].indexOf(e), n = e?.dataset.fd || (e?.matches('.lh>span,.lr>span,.lr>a') ? [null, d.title, ...lcols(d).map(f => f.n), d.ref][k] : ''), f = n && fld(d, n); if (f?.k) at.field = f.k; return at;
 }
 async function cTake(send) {
@@ -144,9 +144,11 @@ const toKey = b => { const o = { ...b }, d = DT[b.dt]; if (d) { o.dt = d.key; o.
 const fromKey = b => { const d = BYKEY[b.dt], o = { ...b }; if (d) { o.dt = d.name; o.f = (b.f || []).map(([n, op, v]) => { const f = fld(d, n); return [n, op, f?.keys ? f.o.find(l => f.keys[l] === v) || v : v]; }); } if (b.to) o.to = b.to.map(k => BYKEY[k]?.name).filter(Boolean); return cleanB(o); };
 const sideKey = l => l.map(e => ({ ...e, to: DT[e.to]?.key || e.to.replace(/^report:([^:]+):/, (_, n) => `report:${DT[n]?.key || n}:`) }));
 const sideName = l => l.map(e => ({ ...e, to: BYKEY[e.to]?.name || String(e.to).replace(/^report:([^:]+):/, (_, k) => `report:${BYKEY[k]?.name || k}:`) }));
+/* a menu arranged before the app had rules gets the entry at its end */
+const withRules = l => !APP.rules || l.some(e => e.to === 'rules') ? l : [...l, sideOf().at(-1)];
 let LAYSEEN = '';
 function takeLayouts(all) {
-  LAYSEEN = JSON.stringify(all); Object.keys(BOARDS).forEach(k => delete BOARDS[k]); const home = all[HOME]; APPS[APP.name].side = home?.side ? sideName(home.side) : JSON.parse(stdSide[APP.name]);
+  LAYSEEN = JSON.stringify(all); Object.keys(BOARDS).forEach(k => delete BOARDS[k]); const home = all[HOME]; APPS[APP.name].side = home?.side ? withRules(sideName(home.side)) : JSON.parse(stdSide[APP.name]);
   Object.entries(all).forEach(([k, x]) => { if (Array.isArray(x.blocks)) { const l = x.blocks.map(fromKey).filter(Boolean); if (l.length || !x.blocks.length) BOARDS[k === HOME ? 'home' : k] = l; } });
   Object.values(DT).forEach(d => { const x = all[d.key] || {}; d.grp = x.group !== undefined ? (fld(d, x.group) ? x.group : '') : d.grp0; d.off = Array.isArray(x.off) ? x.off.filter(v => VIEWS[v] && v !== 'list') : []; d.dview = VIEWS[x.view] && !d.off.includes(x.view) ? x.view : LAY[d.key]?.view || 'list'; d.quick = Array.isArray(x.quick) ? x.quick.filter(n => fld(d, n)) : null; vf(d).forEach(f => { f.std = d.quick ? d.quick.includes(f.n) : d.std0.includes(f.n); }); });
 }
@@ -226,13 +228,13 @@ async function start() {
   $('#main').innerHTML = `<div class="em" role="status"><p>${T('Loading…')}</p></div>`;
   const st = await api('GET', '/state'), db = st.ok && st.dbs.find(x => x.id === DB); if (!db) return sorry(st.ok ? T('This app is not on this computer any more.') : T('The local server is not answering.'));
   NAME = db.name; const labels = new Map(); const mine = appTables(); db.objects.forEach(o => { if (!mine.has(o.key)) return; const d = tableOf(o); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); DT[d.name] = BYKEY[d.key] = d; labels.set(o.key, d.name); });
-  Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = labels.get(f.o.slice(1)) || f.o; })); if (!Object.keys(DT).length) return sorry(T('There is no table for this app here yet.'));
+  Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = labels.get(f.o.slice(1)) || f.o; })); if (!Object.keys(DT).length && !APP.solo) return sorry(T('There is no table for this app here yet.'));
   document.title = APP.name; APPS[APP.name] = { icon: APP.icon, color: APP.color, side: sideOf() }; stdSide[APP.name] = JSON.stringify(APPS[APP.name].side);
   const m = memo(); (m.pins || []).forEach(x => PINS.add(x)); Object.assign(SAVED, m.saved); BSEEN = m.seen === true; MINI = m.mini === true; Object.assign(S, { fold: m.fold === true, per: m.per || 20, open: m.open || {} });
   const got = await Promise.all(Object.values(DT).map(loadTable)), bad = got.find(r => !r.ok); if (bad) return sorry(why(bad));
   FP = db.fingerprint; SEQ = await lastSeq(); takeViews(db); calc(); await readLayout(); await cRead();
   const at = m.at || {}, d = BYKEY[at.dt], to = BYKEY[QS.get('object')];
-  if (to && rowOf(to, QS.get('record'))) go({ dt: to.name, name: QS.get('record') }); else if (at.page === 'doc' && d) go({ dt: d.name, view: viewsOf(d).includes(at.view) ? at.view : 'list' }); else { S.dt = Object.keys(DT)[0]; go({ page: 'home' }); }
+  if (APP.solo) { document.body.classList.add('solo'); S.dt = Object.keys(DT)[0]; go({ page: APP.solo }); } else if (to && rowOf(to, QS.get('record'))) go({ dt: to.name, name: QS.get('record') }); else if (at.page === 'doc' && d) go({ dt: d.name, view: viewsOf(d).includes(at.view) ? at.view : 'list' }); else { S.dt = Object.keys(DT)[0]; go({ page: 'home' }); }
   setInterval(watch, 5000); document.addEventListener('visibilitychange', watch);
 }
 /* rights.html shows its own tables on this same engine (rights.js) */

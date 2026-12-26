@@ -95,13 +95,15 @@ const SCREEN_APPS = {
     side: [['project'], ['creation'], ['creative_asset'], ['creation_export'], ['campaign'], ['Reports', 'Rapports', 'notepad-text', [['creation', 'status', 'Creations by Status', 'Créations par état'], ['creation', 'project', 'Creations by Project', 'Créations par projet'], ['creative_asset', 'rights', 'Assets by Rights', 'Assets par droits']]]],
     home: () => { const pics = k => BYKEY[k] && { t: 'gallery', dt: BYKEY[k].name, l: BYKEY[k].plural, f: [], n: 4 }; return [stdNum('creation', ['to_approve'], kt('À approuver', 'To approve')), stdNum('creation', ['changes_requested'], kt('À modifier', 'Changes requested')), stdNum('creation', ['in_progress'], kt('En cours', 'In progress')), stdNum('creative_asset', ['to_check'], kt('Droits à vérifier', 'Rights to check')), pics('project'), pics('creation')].filter(Boolean); } },
   /* `smart`: the list with a search that understands a sentence, criteria read from the data, a total that follows, and Kaby's proposals (smart.js, dash.js, ideas.js) */
-  products: { name: kt('Produits', 'Products'), icon: 'package', color: '#3364ea', smart: 1, tables: ['product_promo', 'product_combo', 'orders', 'order_line', 'contact'], side: [['product'], ['product_variant'], ['stock_move'], ['Reports', 'Rapports', 'notepad-text', [['product', 'category', 'Products by Category', 'Produits par catégorie'], ['product', '%level', 'Products by Stock Level', 'Produits par niveau de stock']]]],
+  products: { name: kt('Produits', 'Products'), icon: 'package', color: '#3364ea', smart: 1, tables: ['product_promo', 'product_combo', 'orders', 'order_line', 'contact'], rules: ['product'], side: [['product'], ['product_variant'], ['stock_move'], ['Reports', 'Rapports', 'notepad-text', [['product', 'category', 'Products by Category', 'Produits par catégorie'], ['product', '%level', 'Products by Stock Level', 'Produits par niveau de stock']]]],
     home: () => [panelOf('selling'), panelOf('stock_value'), panelOf('low'), panelOf('out'), panelOf('asks'), panelOf('ideas'), panelOf('restock'), panelOf('best')] },
   sales: { name: kt('Ventes', 'Sales'), icon: 'shopping-cart', color: '#0c8599', smart: 1, tables: ['order_line', 'product', 'product_variant', 'stock_move', 'contact'], side: [['orders'], ['product_promo'], ['Reports', 'Rapports', 'notepad-text', [['orders', 'source', 'Orders by Source', 'Commandes par origine'], ['orders', 'contact', 'Orders by Customer', 'Commandes par client']]]],
     home: () => [panelOf('month'), panelOf('basket'), panelOf('new'), panelOf('late'), panelOf('asks'), panelOf('ideas'), panelOf('to_ship'), panelOf('weeks')] },
   properties: { name: kt('Agence immobilière', 'Real estate agency'), icon: 'building-2', color: '#9c4221', smart: 1, tables: ['contact'], side: [['property'], ['sales'], ['lettings'], ['Reports', 'Rapports', 'notepad-text', [['property', 'district', 'Properties by District', 'Biens par quartier'], ['sales', 'source', 'Sales by Source', 'Ventes par origine']]]],
     home: () => [panelOf('for_sale'), panelOf('to_let'), panelOf('open_sales'), panelOf('offers'), panelOf('ideas'), panelOf('next'), panelOf('mandates'), panelOf('viewings')] },
 };
+/* the rules of the CRM, drawn inside the CRM's own page (kybernos-plugin/apps/crm): `solo`, one page without a menu */
+SCREEN_APPS.crm = { name: 'CRM', icon: 'user', color: '#0b7285', smart: 1, solo: 'rules', rules: ['deal', 'company', 'contact'], tables: ['contact'], side: [], home: () => [] };
 const APP = (id => ({ id, ...SCREEN_APPS[id] }))(Object.hasOwn(SCREEN_APPS, QS.get('app') || '') ? QS.get('app') : 'alm');
 const appTables = () => new Set([...APP.side.flatMap(x => x.length === 1 ? [x[0]] : x[3].map(k => Array.isArray(k) ? k[0] : k)), ...APP.tables]);
 /* where the host keeps what the home page shows: one per app, since several apps share a base */
@@ -109,6 +111,7 @@ const HOME = APP.id === 'alm' ? 'home' : 'home:' + APP.id;
 function sideOf() {
   const e = [[kt('Accueil', 'Home'), 'house', 'home']], one = (k, sub) => { if (Array.isArray(k)) { const d = BYKEY[k[0]]; if (d && fld(d, k[1])) e.push([kt(k[3], k[2]), 'chart-line', `report:${d.name}:${k[1]}`, 1]); } else if (BYKEY[k]) e.push([BYKEY[k].plural, BYKEY[k].icon, BYKEY[k].name, sub]); };
   APP.side.forEach(x => { if (x.length === 1) return one(x[0]); if (!x[3].some(k => BYKEY[Array.isArray(k) ? k[0] : k])) return; e.push([kt(x[1], x[0]), x[2], 'section']); x[3].forEach(k => one(k, 1)); });
+  if (APP.rules) e.push([kt('Règles', 'Rules'), 'list-checks', 'rules']);
   return side(e);
 }
 
@@ -146,7 +149,12 @@ const same = (a, b) => Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a |
 /* in the apps where the host changes other records after a write (a total, a stock), they are read again as soon as nothing waits */
 const queue = fn => { WAIT++; LINE = LINE.then(fn).catch(() => {}).finally(() => { WAIT--; if (!WAIT && APP.smart) setTimeout(watch, 40); }); };
 const why = r => r.error === 'waiting' ? kt('envoyé dans « À valider », rien ne change avant un accord', 'sent to “To Approve”, nothing changes before somebody approves') : r.error === 'forbidden' ? kt('tes droits ne le permettent pas', 'your rights do not allow it') : r.errors?.[0]?.message || r.message || kt('le serveur local ne répond pas', 'the local server does not answer');
-async function refused(d, r) { await loadTable(d); calc(); if (S.name && S.dt === d.name && !live()) Object.assign(S, { name: null, dirty: false }); draw(); toast(kt('Pas enregistré : ', 'Not saved: ') + why(r)); }
+/* `at`: what was typed when a rule prevented it. It goes back on screen, not saved, so that nobody types it twice */
+async function refused(d, r, at) {
+  await loadTable(d); calc();
+  if (r.error === 'rule' && r.rule && PARTS.ruled) { if (at && S.dt === d.name && S.name === at.name) Object.assign(S, at.made ? { name: '*', peek: false, draft: { name: '*', ...at.now }, dirty: true } : live() ? { draft: { ...structuredClone(live()), ...at.now }, dirty: true } : { name: null, dirty: false }); else if (S.name && S.name !== '*' && !live()) S.name = null; draw(); return PARTS.ruled(r); }
+  if (S.name && S.dt === d.name && !live()) Object.assign(S, { name: null, dirty: false }); draw(); toast(kt('Pas enregistré : ', 'Not saved: ') + why(r));
+}
 function sync() {
   let hit = false; const seen = new Set();
   if (IDS.size) Object.values(DT).forEach(d => { if (d.rows.some(r => IDS.has(r.name))) d.rows = d.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, IDS.has(v) || Array.isArray(v) ? real(v) : v]))); });
@@ -157,13 +165,13 @@ function sync() {
       if (back) return queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'restore', id: real(r.name) }); if (!x.ok) await refused(d, x); });
       return queue(async () => {
         const values = {}; held(d).forEach(f => { if (!f.ro) { const v = outOf(f, real(now[f.n])); if (v !== null && !(Array.isArray(v) && !v.length)) values[f.k] = v; } });
-        const x = await api('POST', '/write', { db: DB, object: d.key, op: 'create', values }); if (!x.ok) return refused(d, x);
+        const x = await api('POST', '/write', { db: DB, object: d.key, op: 'create', values }); if (!x.ok) return refused(d, x, { name: r.name, now, made: true });
         renamed(d, r.name, x.record.id); filled(d, x.record); draw();
       });
     }
     const ch = held(d).filter(f => !f.ro && !same(now[f.n], s.v[f.n])); if (!ch.length) return;
     hit = true; s.v = now; const values = Object.fromEntries(ch.map(f => [f.k, f])), id = r.name;
-    queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'update', id: real(id), values: Object.fromEntries(Object.entries(values).map(([k, f]) => [k, outOf(f, real(now[f.n]))])) }); if (!x.ok) await refused(d, x); });
+    queue(async () => { const x = await api('POST', '/write', { db: DB, object: d.key, op: 'update', id: real(id), values: Object.fromEntries(Object.entries(values).map(([k, f]) => [k, outOf(f, real(now[f.n]))])) }); if (!x.ok) await refused(d, x, { name: S.name === id ? id : real(id), now }); });
   }));
   SNAP.forEach((s, id) => { if (seen.has(id)) return; hit = true; SNAP.delete(id); GONE.add(id); queue(async () => { const x = await api('POST', '/write', { db: DB, object: s.d.key, op: 'delete', id: real(id) }); if (!x.ok) await refused(s.d, x); }); });
   if (hit) calc();

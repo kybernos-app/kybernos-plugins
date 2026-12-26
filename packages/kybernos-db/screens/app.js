@@ -73,7 +73,7 @@ const go = (o, force) => {
 };
 A.discard = () => { A.close(); S.dirty = false; go(A._go, 1); };
 A.saveGo = () => { A.close(); if (A.save()) go(A._go, 1); };
-A.nav = t => { if (t === 'home') return go({ page: 'home' }); if (t.startsWith('report:')) { const [, dt, g] = t.split(':'); V[dt] = { ...vst(dt), flt: [] }; return go({ dt, view: 'report', group: g, rep: 1 }); } go({ dt: t, rep: 0 }); };
+A.nav = t => { if (t === 'home') return go({ page: 'home' }); if (PARTS.pages?.[t]) return go({ page: t }); if (t.startsWith('report:')) { const [, dt, g] = t.split(':'); V[dt] = { ...vst(dt), flt: [] }; return go({ dt, view: 'report', group: g, rep: 1 }); } go({ dt: t, rep: 0 }); };
 A.openRec = a => { const i = a.indexOf('/'); go({ dt: a.slice(0, i), name: a.slice(i + 1) }); };
 A.app = a => { S.app = a; go({ page: 'home' }); };
 A.apps = () => { const f = host('__KB_OPEN__'); f ? f({ view: 'applications' }) : toast(T('Applications opens from Kybernos')); };
@@ -94,7 +94,7 @@ function drawSide() {
     if (e.to === 'section') return `<button class="si" data-a="sec:${key}" aria-expanded="${!mini && !!S.open[key]}"${al(e.l)}>${ic(e.i)}<span>${h(e.l)}</span>${ic(S.open[key] ? 'chevron-down' : 'chevron-right')}</button>`;
     if (e.sub && mini) return '';
     if (e.sub && cur?.to === 'section' && !S.open[S.app + cur.id]) return '';
-    const on = S.page === 'home' ? e.to === 'home' : S.page === 'doc' && (S.rep && S.view === 'report' ? e.to === `report:${S.dt}:${S.group}` : e.to === S.dt);
+    const on = S.page !== 'doc' ? e.to === S.page : S.page === 'doc' && (S.rep && S.view === 'report' ? e.to === `report:${S.dt}:${S.group}` : e.to === S.dt);
     return `<button class="si${on ? ' on' : ''}${e.sub ? ' sub' : ''}" data-a="nav:${h(e.to)}"${on ? ' aria-current="page"' : ''}${al(e.l)}>${ic(e.i)}<span>${h(e.l)}</span></button>`; }).join('')}</nav>
     <div class="sf"><button class="swt" data-a="apps"${al(T('All apps'))}><i style="background:${a.color}">${ic('grid-2x2', 12)}</i><span>${T('All apps')}</span></button><button class="ib" data-a="sidefold" aria-expanded="${!mini}" aria-label="${mini ? T('Expand') : T('Collapse')} ${T('the sidebar (⌘B)')}">${ic(mini ? 'panel-left-open' : 'panel-left-close')}</button></div>`;
 }
@@ -341,7 +341,7 @@ function draw() {
   const f = document.activeElement, k = f?.dataset?.k, p = k && f.selectionStart, m = $('#main'), t = m.scrollTop, lt = $('.lw')?.scrollTop || 0; drawSide(); sync(); remember(); const pt = $('.pk')?.scrollTop || 0;
   if ((S.peek || APP.smart) && S.name && S.name !== '*' && !S.dirty) { const r = live(); if (r) S.draft = structuredClone(r); else { S.name = null; S.peek = false; } }
   const list = () => listHead() + `<div id="body" class="v-${S.view}">${viewBody()}</div>`;
-  const page = S.page === 'home' ? homeBody() : S.name && !S.peek ? formBody() : list() + (S.name ? `<section class="pk" aria-label="${h(S.dt)}">${formBody()}</section>` : '');
+  const page = S.page === 'home' ? homeBody() : S.page !== 'doc' ? PARTS.pages[S.page]() : S.name && !S.peek ? formBody() : list() + (S.name ? `<section class="pk" aria-label="${h(S.dt)}">${formBody()}</section>` : '');
   if (!KEEP.some(f => f(m, page))) m.innerHTML = page;
   if ($('.pk')) { $('.pk').scrollTop = pt; $$('.lr,article').forEach(x => x.dataset.a === `openRec:${S.dt}/${S.name}` && x.classList.add('cur')); }
   if (BR) { const c = bCtx(); if (BR.c !== c) { BR.t = ''; BR.c = c; } drawBr();  }
