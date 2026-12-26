@@ -5172,6 +5172,13 @@ window.__ModuleLoader__.load({
         }
       })
 
+      /** For the page a module takes the place of: `offered` is true when no app has it, put away or not; `add` puts it in the base; `open` opens it. */
+      const moduleSeam = Object.freeze({
+        offered: async (id) => { const tile = launcherTiles().find((t) => t.id === id); return tile !== undefined && await tile.ready() === false },
+        add: async (id) => { const r = await call('POST', '/module', { op: 'add', id, lang: kt('fr', 'en') }); return r.ok ? { ok: true } : { ok: false, message: errorText(r) } },
+        open: (id) => launcherTiles().find((t) => t.id === id).open(),
+      })
+
       // ── in the chat: the comments the host sent (screen-comments.mjs `compose`), as one card instead of the text written for Kaby ──────────────────────
       const CARD_ID = 'kb-app-comments'
       const CARD_SLOT = 'conversation.user.text.node'
@@ -5243,7 +5250,7 @@ window.__ModuleLoader__.load({
           // Creations lists the apps and the menu row steps aside while it does (the registry is waited for, as the menu's is).
           ctx.effect(declareIn('__KB_CREATIONS__', () => [creationSource()]), 'kybernos-db: Creations source')
           ctx.effect(declareIn('__KB_LAUNCHER__', launcherTiles), 'kybernos-db: Applications tiles')
-          ctx.effect(() => { const seam = Object.freeze({ v: 1, openRow: openRowOf }); window.__KB_TABLES__ = seam; return () => { if (window.__KB_TABLES__ === seam) delete window.__KB_TABLES__ } }, 'kybernos-db: a row opened from another page')
+          ctx.effect(() => { const seam = Object.freeze({ v: 1, openRow: openRowOf, modules: moduleSeam }); window.__KB_TABLES__ = seam; return () => { if (window.__KB_TABLES__ === seam) delete window.__KB_TABLES__ } }, 'kybernos-db: a row opened from another page')
         } catch (e) { console.warn('[kybernos-db] page not mounted:', e) }
       }
 
@@ -5251,7 +5258,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { rightsUrl, ownScreens, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { rightsUrl, ownScreens, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

@@ -335,7 +335,8 @@ export function apply (ctx, options = {}) {
 
     // The routes of the Tables page (routes.mjs): every data route needs DSH's signed session.
     const remote = publisher === null ? undefined : { info: (id) => publisher.info(id), hosting: () => publisher.hostingState() }
-    const api = makeApi({ service: seen, ports: { hold: (...args) => (held === null ? NOT_HELD : held.call(...args)), markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
+    let moduleAdded = () => {} // the tools of a module, once the tools are there
+    const api = makeApi({ service: seen, ports: { paths: pathsOf(dbsDir(home)), added: (id) => moduleAdded(id), hold: (...args) => (held === null ? NOT_HELD : held.call(...args)), markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
     // The usual Tables listener serves owner routes. Never offer it as a
     // member gateway. Only a trusted host can inject a separate registrar,
     // an explicit database and its administrator-managed policy file.
@@ -445,6 +446,7 @@ export function apply (ctx, options = {}) {
         const there = new Set()
         const once = (name, tools) => { if (!there.has(name)) { there.add(name); for (const tool of tools()) put(tool) } }
         const toolsFor = (id) => { once('layout', () => [layouts.tool()]); if (id === ALM || id === ALM_FIXES) once('alm', () => almTools(seen, { signer })) }
+        moduleAdded = toolsFor
         for (const tool of [...dbTools(seen, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(seen, { paths: pathsOf(dbsDir(home)), added: toolsFor }), ...stockTools(seen, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
         const base = businessOf(service, pathsOf(dbsDir(home)))
         if (!base.err) for (const id of OFFERED) if (activeIn(base.db, id)) toolsFor(id)
