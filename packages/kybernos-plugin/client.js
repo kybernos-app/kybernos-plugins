@@ -40680,6 +40680,15 @@ form[data-kb-live]>*:not(.kbrgt-seat){display:none!important}
           if (kbCurrentSessionId() === before && turns < 12) { setTimeout(open, 200); return }
           try { pane.openContent(KB_LS_KIND, { id: 'lesson' }, { key: 'lesson', destination: 'sidebar' }) } catch (e) { kbChatToast(kbe('The panel could not open. Open a chat, then start again.', 'Le volet n’a pas pu s’ouvrir. Ouvre un chat, puis recommence.'), 'warn', 6000); return }
           setTimeout(() => { for (const f of [...kbLsWake]) f() }, 0)
+          // Another plugin may open its own tab in a chat that was just made, and pass in front: the lesson comes back, unless the person touched something since.
+          let touched = false
+          const touch = () => { touched = true }
+          for (const n of ['pointerdown', 'keydown']) window.addEventListener(n, touch, { capture: true })
+          for (const ms of [400, 1000, 2000, 3500]) setTimeout(() => {
+            const seat = document.querySelector('.kbls')
+            if (!touched && seat !== null && seat.offsetParent === null) { try { pane.openContent(KB_LS_KIND, { id: 'lesson' }, { key: 'lesson', destination: 'sidebar' }) } catch (e) { /* the tab stays one click away */ } }
+            if (ms === 3500) for (const n of ['pointerdown', 'keydown']) window.removeEventListener(n, touch, { capture: true })
+          }, ms)
         }
         setTimeout(open, 200)
       }
