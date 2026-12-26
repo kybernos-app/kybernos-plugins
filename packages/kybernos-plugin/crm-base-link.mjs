@@ -97,7 +97,12 @@ export function pushToBase (door, changes, by = 'crm') {
     if (!row || !isCompany(row)) throw new Error('base_refused: Choose an existing company.')
     return row.id
   }
-  const must = (r) => { if (!r.ok) throw new Error('base_refused: ' + str(r.message).slice(0, 160)); return r.record }
+  const must = (r) => {
+    if (r.ok) return r.record
+    // a business rule stopped it, or it waits for the person: said as it is, not as a failure of the base
+    if (r.error === 'rule' || r.error === 'waiting') throw Object.assign(new Error(str(r.message)), { code: r.error, rule: r.rule })
+    throw new Error('base_refused: ' + str(r.message).slice(0, 160))
+  }
   const order = (c) => (c.kind === 'company' ? 0 : 1)
   for (const c of changes.filter((x) => x.kind === 'company' || x.kind === 'contact').sort((a, b) => order(a) - order(b))) {
     const there = index.get(c.entityId)

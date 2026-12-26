@@ -6,6 +6,9 @@
 //                                                             sale    a product put on sale
 //                                                             remove  a product or a variant put away or deleted
 //
+// Since the business rules (modules/rules.mjs), these four are rules like the others, kept as rows of the base (`origin` says which one) where a person reads, changes and pauses them; any
+// other rule that asks for an approval is held here too. A base without that table keeps them in this file, as before.
+//
 // Only an agent's writes are held: a person at the page, a feed or a shop's orders are not. A price already low because the same agent lowered it a little an hour ago is measured from
 // where it was (REACH_MS), so a big change cut into small ones is still a big change. A change that waits has written NOTHING; approved, it is made by the agent's own signature with the
 // person beside it, and only if the row still says what the person was shown. Unanswered, it runs out and nothing happens.
@@ -22,6 +25,7 @@ import { isPlain, sameJson } from './core/index.mjs'
 import { DEFAULT_VARIANT, MOVE, PRODUCT, PROMO, VARIANT, adjustStock, countStock, stockTables } from './modules/stock.mjs'
 import { LINE, ORDER, SALE, createRow, removeRow, restoreRow, updateRow } from './modules/orders.mjs'
 import { findObject } from './store/catalog.mjs'
+import { holdsNow, meets, passing } from './core/business-rules.mjs'
 
 export const DEFAULT_RULES = Object.freeze({ price: 20, stock: 10, sale: true, remove: true })
 export const HELD_MS = 3 * 86400000
@@ -139,6 +143,46 @@ function rightsOn (db, change, sign, by) {
   return typeof v === 'object' ? v : { asks: v === 'ask', objects: [change.object] }
 }
 
+// ── the rules of the base ────────────────────────────────────────────────────────────────────────────────────
+
+const NONE = Object.freeze({ price: null, stock: null, sale: false, remove: false })
+/** What each gesture of a sentence is called here. */
+const GESTURES = Object.freeze({ drop: 'price', gap: 'stock', sell: 'sale', gone: 'remove' })
+const hasRules = (db) => findObject(db.objects(), 'business_rule') !== undefined
+const gestureOf = (c) => GESTURES[c.k ?? c.f]
+
+/** The first rule of the base that makes this change wait, as `{ rule, id, phrase }`. A gesture is measured with what the agents already did in the day; the rest on the row once changed. */
+function askedBy (db, change, now, sign, by) {
+  const rules = db.businessRules().filter((r) => r.spec.eff === 'ask')
+  if (rules.length === 0) return null
+  let views = null
+  const after = () => {
+    if (views !== null) return views
+    const seq = db.journal({ newest: true, limit: 1 })[0]?.seq ?? 0
+    views = []
+    db.together(() => {
+      if (!make(db, change, sign, by).ok) return no('rehearsal', '')
+      for (const op of db.journal({ after: seq })) {
+        const rec = db.get(op.object, op.record)
+        const gone = op.kind === 'delete'
+        const was = op.kind === 'create' ? null : { ...rec, deleted: op.kind === 'restore' ? {} : null, values: { ...rec.values, ...op.prev } }
+        views.push(...db.ruleViews(op.object, op.kind, was, gone ? { ...rec, deleted: rec.deleted ?? {} } : rec, true))
+      }
+      return no('rehearsal', '')
+    })
+    return views
+  }
+  for (const r of rules) {
+    const moves = passing(r.spec)
+    const met = moves.length === 0
+      ? after().some((v) => v.on === r.spec.on && meets(r.spec, v))
+      : moves.every((c) => { const key = gestureOf(c); return ruleOf(db, change, { ...NONE, [key]: c.k === undefined ? true : c.op === '>' ? c.v + 1e-6 : c.v }, now) === key }) &&
+        (moves.length === r.spec.conds.length || after().some((v) => v.on === r.spec.on && holdsNow({ ...r.spec, conds: r.spec.conds.filter((c) => !moves.includes(c)) }, v.row)))
+    if (met) return { rule: moves.length === 0 ? 'rule' : gestureOf(moves[0]), id: r.id, phrase: r.phrase }
+  }
+  return null
+}
+
 // ── what the person is shown ─────────────────────────────────────────────────────────────────────────────────
 const both = (fn) => ({ en: fn('en'), fr: fn('fr') })
 const same = (text) => ({ en: text, fr: text })
@@ -203,7 +247,7 @@ const TITLES = {
 }
 const said = (text, n) => both((l) => text[l].replace('{n}', String(n)))
 /** Which words say it: those of the rule, or of the gesture itself when it waits because of somebody's rights. */
-const titleOfChange = (c) => TITLES[c.rule !== 'rights' ? c.rule : TITLES[c.op] === undefined ? 'stock' : c.op]
+const titleOfChange = (c) => TITLES[c.rule !== 'rights' && c.rule !== 'rule' ? c.rule : TITLES[c.op] === undefined ? 'stock' : c.op]
 const WHY = {
   rights: () => ({ en: 'their rights ask for an approval.', fr: 'leurs droits demandent un accord.' }),
   price: (r) => said({ en: 'a price goes down by {n}% or more.', fr: 'un prix baisse de {n} % ou plus.' }, r.price),
@@ -218,7 +262,7 @@ const WHY = {
  * `{ service, file, access?, now?, seam? }`: `file` keeps the rules and what waits. `seam()` is the register of the common thread; while no thread is there to ask in, a change a rule meets is
  * refused, with what to tell the person.
  */
-export function makeHeld ({ service, file, access = null, now = () => Date.now(), seam = () => globalThis[HOLD_SEAM] }) {
+export function makeHeld ({ service, file, access = null, now = () => Date.now(), seam = () => globalThis[HOLD_SEAM], rules = null, heard = () => {} }) {
   let kept = null
   const load = () => {
     if (kept !== null) return kept
@@ -251,15 +295,17 @@ export function makeHeld ({ service, file, access = null, now = () => Date.now()
         if (said !== null && said.ok === false) return { error: said.code, detail: said.message }
         if (theirs.published === true) return null
         const db = theirs.limited === true ? service.byId(theirs.info().id).db : theirs
-        const rule = (by === BY && stockTables(db) !== null ? ruleOf(db, change, load().rules, now()) : null) ?? (said?.asks ? 'rights' : null)
+        const own = by === BY && hasRules(db) ? askedBy(db, change, now(), { ...sign, reason: why }, by) : null
+        const rule = own?.rule ?? (by === BY && !hasRules(db) && stockTables(db) !== null ? ruleOf(db, change, load().rules, now()) : null) ?? (said?.asks ? 'rights' : null)
         if (rule === null) return null
         const r = rehearse(db, change, { ...sign, reason: why }, by)
         if (r === null || !r.ok) return r === null || rule !== 'rights' ? null : { error: r.code, detail: r.message } // it would be refused anyway: the ordinary way says why
         for (const o of said?.objects ?? [change.object ?? MOVE]) objects.add(o)
-        if (!thread()) return { error: 'needs_person', detail: rule === 'rights' ? 'this needs an approval, and there is nowhere to ask for it here' : 'only the person may do this (' + WHY[rule](load().rules).en.slice(0, -1) + '): ask them to do it on the Products screen' }
+        if (!thread()) return { error: 'needs_person', detail: rule === 'rights' ? 'this needs an approval, and there is nowhere to ask for it here' : 'only the person may do this (' + (own === null ? WHY[rule](load().rules).en.slice(0, -1) : 'their rule: ' + own.phrase) + '): ask them to do it on the ' + (stockTables(db) !== null && rule !== 'rule' ? 'Products' : 'app\'s') + ' screen' }
         const { stock, ...facts } = describe(db, change)
         if (rule === 'rights') facts.module = findObject(db.objects({ all: true }), change.object ?? MOVE).label
         const prev = change.op === 'update' ? Object.fromEntries(Object.keys(change.values).map((k) => [k, db.get(change.object, change.id).values[k] ?? null])) : undefined
+        if (own !== null) { facts.ruleId = own.id; facts.phrase = own.phrase; facts.module = facts.module ?? (stockTables(db) !== null && [PRODUCT, VARIANT, MOVE, PROMO].includes(change.object ?? MOVE) ? undefined : findObject(db.objects({ all: true }), change.object).label) }
         changes.push({ ...change, rule, ...facts, ...(prev === undefined ? {} : { prev }), ...(change.op === 'count' ? { stock } : {}) })
         return { held: true }
       },
@@ -275,6 +321,7 @@ export function makeHeld ({ service, file, access = null, now = () => Date.now()
           if (items.length >= HELD_MAX) return { waitingError: 'too many changes already wait for the person: nothing was asked' }
           item = { id: randomUUID(), db: db_, print, changes, by, objects: [...objects], sign: { ...sign, reason: why }, at: now(), until: now() + HELD_MS }
           try { save({ ...load(), items: [...items, item] }) } catch (e) { return { waitingError: 'the request could not be kept: nothing was changed' } }
+          try { heard(item) } catch (e) { /* what listens never breaks a request */ }
         }
         return { waiting: { id: item.id, changes: changes.length, until: new Date(item.until).toISOString() } }
       },
@@ -303,13 +350,13 @@ export function makeHeld ({ service, file, access = null, now = () => Date.now()
       items: waiting().filter((i) => viewer === undefined || mayAnswer(viewer.person, i)).map((i) => {
         const [first] = i.changes
         const one = i.changes.length === 1
-        const rules = [...new Set(i.changes.map((c) => c.rule))]
+        const why = [...new Map(i.changes.map((c) => [c.ruleId ?? c.rule, c])).values()].map((c) => (c.phrase === undefined ? WHY[c.rule](load().rules) : { en: 'your rule: “' + c.phrase + '”', fr: 'ta règle : « ' + c.phrase + ' »' }))
         const [alone, many] = titleOfChange(first)
         return {
           id: i.id, db: i.db, objects: i.objects ?? [PRODUCT], records: [...new Set(i.changes.flatMap((c) => [c.id, c.record]).filter((r) => typeof r === 'string'))], module: first.module === undefined ? { en: 'Products', fr: 'Produits' } : same(first.module), kind: first.rule, title: one ? both((l) => alone[l] + ' ' + first.name) : many,
           agent: i.sign.agent?.name ?? i.sign.agent?.id ?? null, person: i.sign.person?.name ?? access?.nameOf(i.sign.person?.id) ?? null, via: i.sign.via ?? null, session: i.sign.chat ?? null, reason: i.sign.reason ?? null,
           facts: i.changes.flatMap((c) => c.facts.map((f) => (one ? f : { ...f, label: both((l) => c.name + ', ' + f.label[l]) }))),
-          why: both((l) => rules.map((r) => WHY[r](load().rules)[l]).join(' ')),
+          why: both((l) => why.map((w) => w[l]).join(' ')), rules: [...new Set(i.changes.map((c) => c.ruleId).filter((x) => x !== undefined))],
           at: i.at, expiresAt: i.until, turn: false,
         }
       }),
@@ -335,16 +382,18 @@ export function makeHeld ({ service, file, access = null, now = () => Date.now()
       return r.ok ? { ok: true } : { ok: false, error: r.code === 'changed' ? 'changed' : 'refused' }
     },
     rules: {
-      view: () => ({ ...load().rules }),
+      view: () => ({ ...(rules?.four() ?? load().rules) }),
       set (given, by) {
         if (access !== null && !access.isAdmin(by)) throw new Error('only an administrator sets the rules')
-        const next = normalizeRules({ ...load().rules, ...(isPlain(given) ? given : {}) })
+        const next = normalizeRules({ ...(rules?.four() ?? load().rules), ...(isPlain(given) ? given : {}) })
+        rules?.setFour(next, by)
         save({ ...load(), rules: next, items: waiting() })
         return { ...next }
       },
     },
   }
-  return { call, source }
+  /** What this file keeps of the four, for the base that takes them over. */
+  return { call, source, kept: () => ({ ...load().rules }) }
 }
 
 /** The register of the common thread, made by whichever of the two bundles comes first; `open` is true while a thread is there to ask in. */

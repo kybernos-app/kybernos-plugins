@@ -56,7 +56,7 @@ export const LINKS_MAX = 50
 const OWNER_BY = 'person'
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const fail = (error, message, extra) => ({ ok: false, error, message, ...(extra || {}) })
-const fromStore = (r) => fail(r.code || 'failed', r.message || 'the engine refused it', Array.isArray(r.errors) ? { errors: r.errors.slice(0, 8) } : undefined)
+const fromStore = (r) => fail(r.code || 'failed', r.message || 'the engine refused it', Array.isArray(r.errors) ? { errors: r.errors.slice(0, 8) } : r.rule !== undefined ? { rule: r.rule } : undefined)
 const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
 
 /** Every row of every table of a db, deleted ones included: what an app weighs. */

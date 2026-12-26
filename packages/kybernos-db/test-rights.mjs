@@ -229,7 +229,7 @@ await ok('the structure, the views, the modules and the app belong to an adminis
 
 await ok('every call of the store is either thought about for a limited person, or not there', () => {
   const w = world()
-  const KEPT_OUT = ['file', 'backup', 'referenced', 'ruleAudit', 'hasRuleHistory', 'seal', 'verify', 'gc']
+  const KEPT_OUT = ['file', 'backup', 'referenced', 'ruleAudit', 'hasRuleHistory', 'seal', 'verify', 'gc', 'ruleViews', 'onRule']
   const view = w.access.asPage({ id: LEA }, () => w.seen.byId(w.id).db)
   assert.deepEqual(Object.keys(w.db).filter((k) => !(k in view)).sort(), KEPT_OUT.sort())
 })

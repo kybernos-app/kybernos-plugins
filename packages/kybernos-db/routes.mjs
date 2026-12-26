@@ -136,7 +136,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher, comments, layouts, tickets) => ({
+export const routeTable = (api, publisher, comments, layouts, tickets, rules) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
@@ -157,6 +157,7 @@ export const routeTable = (api, publisher, comments, layouts, tickets) => ({
     layouts: { method: 'GET', run: (q) => layouts.read(q) },
     layout: { method: 'POST', run: (b) => layouts.act(b) },
   } : {}),
+  ...(rules ? { rules: { method: 'POST', run: (b, req) => rules.act(b, pagePerson(req)) } } : {}),
   ...(tickets ? { 'ticket-chat': { method: 'POST', run: (b, req) => tickets.act(b, pagePerson(req)) } } : {}),
   ...(publisher ? {
     'publish-check': { method: 'GET', run: (q) => through(publisher, q, (id) => publisher.check(id)) },
@@ -383,7 +384,7 @@ export function mountRightsRoutes (webServer, access) {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'rules'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'creative.css': ['creative.css', 'text/css; charset=utf-8'],
@@ -418,9 +419,9 @@ export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
 }
 
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher, comments, layouts, tickets) {
+export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }

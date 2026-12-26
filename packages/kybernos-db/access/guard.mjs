@@ -11,6 +11,7 @@
 
 import { answerOf, isPlain } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
+import { RULE_TABLES } from '../modules/rule-check.mjs'
 
 const no = (code, message) => ({ ok: false, code, message })
 export const forbidden = (message = 'your rights do not allow this') => no('forbidden', message)
@@ -55,6 +56,7 @@ export function guardDb ({ db, rights, mine }) {
 
   /** `allow`, `ask`, or the refusal, for one write. */
   const verdict = (op, key, id, values) => {
+    if (RULE_TABLES.includes(key)) return forbidden('only an administrator writes the rules')
     const obj = objectOf(key)
     if (op === 'create') {
       const r = answerOf(rights(typeof key === 'string' ? key : ''), 'create', true)
@@ -156,7 +158,7 @@ export function guardDb ({ db, rights, mine }) {
     blobs: { get: (hash) => db.blobs.get(hash), has: (hash) => db.blobs.has(hash), stat: (hash) => db.blobs.stat(hash) },
     close () {},
   }
-  for (const name of ['info', 'fingerprint', 'profiles', 'modules', 'together']) if (typeof db[name] === 'function') out[name] = (...args) => db[name](...args)
+  for (const name of ['info', 'fingerprint', 'profiles', 'modules', 'together', 'businessRules']) if (typeof db[name] === 'function') out[name] = (...args) => db[name](...args)
   for (const name of ADMIN_CALLS) out[name] = () => forbidden('only an administrator changes this')
   if (db.published === true) out.published = true
   return out

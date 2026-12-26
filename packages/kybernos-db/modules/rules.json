@@ -1,0 +1,389 @@
+{
+  "id": "rules",
+  "version": "1.0.0",
+  "name": {
+    "en": "Business rules",
+    "fr": "Règles métier"
+  },
+  "description": {
+    "en": "What your apps must stop, ask you first, or do by themselves, each rule written in a sentence. No AI runs when a rule is applied.",
+    "fr": "Ce que tes apps doivent empêcher, te demander d’abord ou faire seules, chaque règle écrite en une phrase. Aucune IA ne tourne quand une règle s’applique."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "business_rule",
+      "label": {
+        "en": "Rules",
+        "fr": "Règles"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          },
+          "required": true
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "active",
+              "label": {
+                "en": "Active",
+                "fr": "Active"
+              },
+              "color": "green"
+            },
+            {
+              "key": "paused",
+              "label": {
+                "en": "Paused",
+                "fr": "En pause"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "effect",
+          "type": "choice",
+          "label": {
+            "en": "Effect",
+            "fr": "Effet"
+          },
+          "options": [
+            {
+              "key": "block",
+              "label": {
+                "en": "Block",
+                "fr": "Empêcher"
+              },
+              "color": "red"
+            },
+            {
+              "key": "ask",
+              "label": {
+                "en": "Ask for my approval",
+                "fr": "Demander mon accord"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "act",
+              "label": {
+                "en": "Act",
+                "fr": "Agir"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "guide",
+              "label": {
+                "en": "Guide Kaby",
+                "fr": "Guider Kaby"
+              },
+              "color": "purple"
+            }
+          ]
+        },
+        {
+          "key": "subject",
+          "type": "choice",
+          "label": {
+            "en": "About",
+            "fr": "Sur"
+          },
+          "options": [
+            {
+              "key": "product",
+              "label": {
+                "en": "Products",
+                "fr": "Produits"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "deal",
+              "label": {
+                "en": "Deals",
+                "fr": "Affaires"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "company",
+              "label": {
+                "en": "Companies",
+                "fr": "Entreprises"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "contact",
+              "label": {
+                "en": "Contacts",
+                "fr": "Contacts"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "who",
+          "type": "choice",
+          "label": {
+            "en": "For whom",
+            "fr": "Pour qui"
+          },
+          "options": [
+            {
+              "key": "all",
+              "label": {
+                "en": "Everybody",
+                "fr": "Tout le monde"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "agents",
+              "label": {
+                "en": "Kaby and the agents",
+                "fr": "Kaby et les agents"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "phrase",
+          "type": "longtext",
+          "label": {
+            "en": "Sentence",
+            "fr": "Phrase"
+          }
+        },
+        {
+          "key": "spec",
+          "type": "longtext",
+          "label": {
+            "en": "What is applied",
+            "fr": "Ce qui est appliqué"
+          }
+        },
+        {
+          "key": "pending",
+          "type": "longtext",
+          "label": {
+            "en": "Change not applied yet",
+            "fr": "Modification en attente"
+          }
+        },
+        {
+          "key": "since",
+          "type": "text",
+          "label": {
+            "en": "Active since",
+            "fr": "Active depuis"
+          }
+        },
+        {
+          "key": "origin",
+          "type": "text",
+          "label": {
+            "en": "Setting it stands for",
+            "fr": "Réglage repris"
+          }
+        }
+      ]
+    },
+    {
+      "key": "rule_run",
+      "label": {
+        "en": "Times a rule applied",
+        "fr": "Fois où une règle a servi"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "label": {
+            "en": "Record",
+            "fr": "Fiche"
+          },
+          "required": true
+        },
+        {
+          "key": "rule",
+          "type": "relation",
+          "label": {
+            "en": "Rule",
+            "fr": "Règle"
+          },
+          "to": "business_rule",
+          "inverse": {
+            "en": "Last times",
+            "fr": "Dernières fois"
+          }
+        },
+        {
+          "key": "outcome",
+          "type": "choice",
+          "label": {
+            "en": "Outcome",
+            "fr": "Résultat"
+          },
+          "options": [
+            {
+              "key": "todo",
+              "label": {
+                "en": "To do",
+                "fr": "À faire"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Fait"
+              },
+              "color": "green"
+            },
+            {
+              "key": "blocked",
+              "label": {
+                "en": "Blocked",
+                "fr": "Bloqué"
+              },
+              "color": "red"
+            },
+            {
+              "key": "asked",
+              "label": {
+                "en": "Asked for approval",
+                "fr": "Accord demandé"
+              },
+              "color": "blue"
+            }
+          ]
+        },
+        {
+          "key": "note",
+          "type": "text",
+          "label": {
+            "en": "What was done",
+            "fr": "Ce qui a été fait"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "text",
+          "label": {
+            "en": "Kind",
+            "fr": "Genre"
+          }
+        },
+        {
+          "key": "subject",
+          "type": "choice",
+          "label": {
+            "en": "About",
+            "fr": "Sur"
+          },
+          "options": [
+            {
+              "key": "product",
+              "label": {
+                "en": "Products",
+                "fr": "Produits"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "deal",
+              "label": {
+                "en": "Deals",
+                "fr": "Affaires"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "company",
+              "label": {
+                "en": "Companies",
+                "fr": "Entreprises"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "contact",
+              "label": {
+                "en": "Contacts",
+                "fr": "Contacts"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "record",
+          "type": "text",
+          "label": {
+            "en": "Record id",
+            "fr": "Identifiant de la fiche"
+          }
+        },
+        {
+          "key": "at",
+          "type": "text",
+          "label": {
+            "en": "When",
+            "fr": "Quand"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "business_rule",
+      "id": "rules-all",
+      "name": {
+        "en": "All rules",
+        "fr": "Toutes les règles"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "rule_run",
+      "id": "rules-runs",
+      "name": {
+        "en": "Last times",
+        "fr": "Dernières fois"
+      },
+      "kind": "table"
+    }
+  ]
+}
