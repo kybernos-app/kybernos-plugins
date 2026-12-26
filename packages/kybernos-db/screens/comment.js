@@ -157,10 +157,19 @@ async function saveLayout(n) {
 }
 
 /* ---------- start ---------- */
-/* light or dark, and the letters, as the app around has them */
+/* light or dark, the letters and the surface, as the app around has them: on a dark or tinted app, every surface here is worked out from the colour the app is painted with */
+/* percent towards white, or black when negative: on a dark app, on a light one */
+const SURFACES = { '--side': [-22, -3], '--soft': [8, -5], '--soft2': [15, -10], '--line': [10, -9], '--line2': [24, -17], '--card': [4, 40], '--grayb': [13, -8] };
+const paintedBehind = el => { for (; el; el = el.parentElement) { const c = parent.getComputedStyle(el).backgroundColor; if (!/^(transparent|rgba\(.*, 0\))$/.test(c)) return c; } return ''; };
 function theme() {
   const e = document.documentElement, alone = matchMedia('(prefers-color-scheme:dark)').matches;
-  try { const b = parent === window ? null : parent.document.body; e.dataset.theme = (b ? b.hasAttribute('data-ds-dark-theme') : alone) ? 'dark' : 'light'; if (b) e.style.setProperty('--font', parent.getComputedStyle(b).fontFamily); } catch { e.dataset.theme = alone ? 'dark' : 'light'; }
+  try {
+    const b = parent === window ? null : parent.document.body, dark = b ? b.hasAttribute('data-ds-dark-theme') : alone, bg = b ? paintedBehind(frameElement) : '';
+    e.dataset.theme = dark ? 'dark' : 'light'; if (b) e.style.setProperty('--font', parent.getComputedStyle(b).fontFamily);
+    const own = bg && (dark || bg !== 'rgb(255, 255, 255)'), put = (k, v) => own ? e.style.setProperty(k, v) : e.style.removeProperty(k); put('--bg', bg);
+    for (const [k, [d, l]] of Object.entries(SURFACES)) { const n = dark ? d : l; put(k, `color-mix(in srgb,${bg} ${100 - Math.abs(n)}%,${n < 0 ? '#000' : '#fff'})`); }
+    if (dark && own) { put('--ink', '#f3f3f3'); put('--ink2', '#cfcfcf'); put('--ink3', '#a6a6a6'); put('--ph', '#a0a0a0'); } else ['--ink', '--ink2', '--ink3', '--ph'].forEach(k => e.style.removeProperty(k));
+  } catch { e.dataset.theme = alone ? 'dark' : 'light'; }
 }
 A.retry = () => location.reload();
 const sorry = m => { $('#main').innerHTML = `<div class="em"><p>${h(m)}</p><button class="bt soft" data-a="retry">${T('Try again')}</button></div>`; };

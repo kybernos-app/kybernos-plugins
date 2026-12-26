@@ -75,6 +75,15 @@ test('every word of the interface that has a French text is used, and each scrip
   assert.deepEqual(Object.keys(fr).filter((w) => !said.has(w)), [])
 })
 
+test('the state classes the scripts put on <body> are inside the scope of the stylesheet', () => {
+  // `:where(.kbsc) .mini` never matches a body that holds both classes: the menu did not fold and the comment panel hid the page (2026-12-26)
+  const html = readFileSync(join(DIR, 'index.html'), 'utf8')
+  assert.match(html, /<html [^>]*class="kbsc"/)
+  assert.match(html, /<body>/)
+  const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
+  for (const c of ['mini', 'nav', 'brushing']) assert.ok(css.includes(':where(.kbsc) .' + c), c)
+})
+
 test('a layout keeps only what the app has, survives a restart, and an empty one is the standard screen', () => {
   const w = world()
   const objects = w.db.objects()
