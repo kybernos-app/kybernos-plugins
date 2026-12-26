@@ -31,7 +31,7 @@ const SAY = {
   offre_requise: fe('L’espace ouvert n’est pas un espace d’équipe.', 'The open workspace is not a team workspace.'), aucun_espace: fe('Aucun espace d’équipe n’est ouvert.', 'No team workspace is open.'), lecon_introuvable: fe('Cette leçon n’existe plus.', 'That lesson no longer exists.'),
   kyber_plein: fe('Cette équipe d’agents garde déjà 50 leçons : supprimes-en d’abord.', 'This agent team already holds 50 lessons: delete some first.'), memoire_desactivee: fe('La mémoire est éteinte dans les réglages.', 'Memory is switched off in the settings.'),
 };
-SAY.non_connecte = SAY['non connecte'];
+SAY.non_connecte = SAY['non connecte']; SAY.memoires_desactivees = SAY.memoire_desactivee; SAY.deja_annule = fe('C’est déjà annulé.', 'It was already undone.');
 const sayM = r => SAY[r.error] || fe('Ça n’a pas marché', 'It did not work') + (r.error ? ` (${r.error}).` : '.');
 async function ask(method, path, body) {
   try { const r = await fetch(path, { method, cache: 'no-store', credentials: 'same-origin', ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }), d = await r.json().catch(() => null); return d && typeof d.ok === 'boolean' ? d : { ok: false, error: 'network' }; } catch { return { ok: false, error: 'network' }; }
@@ -79,7 +79,7 @@ const need = (m, n) => { toast(m); $('#f_' + n)?.focus(); return false; };
 async function store(r) {
   const text = String(r.text).trim(), keep = +(r.keep || 0), nw = r.name === '*', at = placeOf(r);
   if (nw && at === 'team') { const x = await ask('POST', TEAM + '/add', { text, tags: tagsOf(r.tags), ...(r.kyber ? { kyber: r.kyber } : {}) }); return { ...x, id: x.ok && 'team:' + x.lesson.id, say: fe('Proposé à l’équipe : un administrateur répondra', 'Proposed to the team: an administrator will answer') }; }
-  if (nw && at === 'lesson') { const x = await ask('POST', LESSONS + '/add', { kyber: r.kyber, text, tags: tagsOf(r.tags) }), id = (x.lesson || x.item)?.id; return { ...x, id: x.ok && id && 'lesson:' + id }; }
+  if (nw && at === 'lesson') { const x = await ask('POST', LESSONS + '/add', { kyber: r.kyber, text, tags: tagsOf(r.tags) }), id = (x.lesson || x.item)?.id; return { ...x, id: x.ok && id && 'lesson:' + id, say: x.duplicate ? fe('Kaby le savait déjà', 'Kaby already knew that') : x.evicted?.length ? fe('Enregistré. Cette équipe d’agents était pleine : sa leçon la moins utilisée a été retirée.', 'Saved. This agent team was full: its least used lesson was removed.') : '' }; }
   if (nw) { const x = await ask('POST', NOTES + 'add', { content: text, kind: keyOf('kind', r.kind), pinned: r.pinned === true, source: 'taught', ...(keep > 0 ? { retentionDays: keep } : {}) }); return { ...x, id: x.ok && x.memory && 'note:' + x.memory.id, say: x.same ? fe('Kaby le savait déjà', 'Kaby already knew that') : '' }; }
   if (r.from === 'lesson') { const x = await ask('POST', LESSONS + '/update', { id: r.e.id, text, tags: tagsOf(r.tags) }), id = (x.lesson || x.item)?.id; return { ...x, id: id && 'lesson:' + id }; }
   const o = r.e, b = { id: o.id }; if (text !== o.content) b.content = text; if (r.pinned !== (o.pinned === true)) b.pinned = r.pinned === true; if (keep !== (o.retentionDays ?? 0)) b.retentionDays = keep; return ask('POST', NOTES + 'update', b);
