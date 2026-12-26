@@ -339,6 +339,12 @@ const finite = (s) => !/NaN|Infinity|undefined/.test(s)
     const list = plugin.slice(plugin.indexOf('const FILTER_FR = {'), plugin.indexOf('const filterWord'))
     const missing = [...words].filter((w) => !list.includes("'" + w + "': ") && !new RegExp('[ ,]' + w.replace(/\W/g, '\\$&') + ': ').test(list))
     ok('every name, description, title and line of a shipped preset has its French', words.size > 100 && missing.length === 0, missing)
+    const colFr = plugin.slice(plugin.indexOf('const FILTER_FR = {'), plugin.indexOf('const colWord'))
+    const cols = Object.entries(T.model.PROVIDERS).filter(([id]) => !id.startsWith('db.')).flatMap(([, p]) => (p.columns || []).map((c) => c.label))
+    const noFr = [...new Set(cols)].filter((w) => !colFr.includes("'" + w + "': ") && !new RegExp('[ ,]' + w.replace(/\W/g, '\\$&') + ': ').test(colFr))
+    ok('every column of our own sources has its French', cols.length > 100 && noFr.length === 0, noFr)
+    ok('a card gives its line the whole width, under the figure and its curve', plugin.includes("className: 'kbdb-kpi-h'") && plugin.includes('-webkit-line-clamp:2'))
+    ok('the values of our own sources are translated when drawn, those of the person\'s data are not', plugin.includes('const ownWord = (wd, field, type, v)') && plugin.includes('if (!wd || !wd.source || !OWN_SOURCE.test(wd.source.provider)) return String(v)'))
   }
   // Kaby's suggestions: a dashed block above « My dashboards », Add / Preview / Discard, the menu row pulses on the count
   ok('suggested dashboards: a dashed block above My dashboards, not in the list, not counted as hidden', plugin.indexOf("'data-kb': 'suggested-block'") > plugin.indexOf('h(UnreadableNotice,') && plugin.indexOf("'data-kb': 'suggested-block'") < plugin.indexOf("kt('Mes tableaux de bord'") && /const mine = items\.filter\(\(d\) => !d\.archived && d\.suggested !== true/.test(plugin) && /hiddenCount = items\.filter\(\(d\) => d\.hidden && !d\.archived && d\.suggested !== true\)/.test(plugin))

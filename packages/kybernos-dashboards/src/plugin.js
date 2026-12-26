@@ -237,14 +237,20 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-fport{fill:var(--kbdb-l1);stroke:var(--kbdb-t3);stroke-width:1.5}
 
 /* card */
-.kbdb-kpi{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex:1;min-height:0;overflow:hidden}
+.kbdb-kpi{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
+.kbdb-kpi-h{display:flex;align-items:center;gap:10px;min-width:0;flex:none}
+.kbdb-kpi-h .kbdb-kpi-v{flex:none;max-width:100%;white-space:nowrap}
+.kbdb-kpi-h .kbdb-kpi-v.t{flex:0 1 auto;min-width:0}
+.kbdb-kpi-g{flex:0 1 96px;min-width:0;margin-left:auto;display:flex;justify-content:flex-end;overflow:hidden}
+.kbdb-kpi-g svg{flex:none}
 .kbdb-kpi-v{font-size:28px;line-height:1.1;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi{align-items:flex-start}
 .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi-v{font-size:24px;line-height:1.05}
 .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi-s{margin-top:2px}
 .kbdb-grid .kbdb-w[data-type="card"] .kbdb-wb{margin-top:4px}
 .kbdb-grid .kbdb-w[data-type="card"] .kbdb-wf{margin-top:2px}
-.kbdb-kpi-s{display:flex;align-items:center;gap:6px;margin-top:4px;color:var(--kbdb-t2);font-size:12px;animation:kbdb-rise-text .5s var(--kbdb-ease) .35s both;animation-play-state:paused}
+.kbdb-kpi-s>span:last-child{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.kbdb-kpi-s .kbdb-dot{margin-top:.4em}
+.kbdb-kpi-s{display:flex;align-items:flex-start;gap:6px;margin-top:4px;line-height:1.2;color:var(--kbdb-t2);font-size:12px;animation:kbdb-rise-text .5s var(--kbdb-ease) .35s both;animation-play-state:paused}
 [data-inview] .kbdb-kpi-s{animation-play-state:running}
 .kbdb-kpi.warn .kbdb-kpi-v{color:var(--dsw-alias-state-warn-label,var(--kbdb-warn))}
 .kbdb-spark{flex:none;overflow:visible}
@@ -429,7 +435,6 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
   .kbdb-grid .kbdb-w,.kbdb-grid .kbdb-w[data-w="12"]{grid-column:span 12}
   .kbdb-grid .kbdb-w[data-type="card"]{grid-column:span 6}
   .kbdb-grid .kbdb-w[data-type="card"] .kbdb-wf{display:none}
-  .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi{align-items:flex-start}
   .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi-v{font-size:24px}
   .kbdb-grid .kbdb-w[data-type="approvals"]{grid-row:span 4}
   .kbdb-cal{grid-template-columns:repeat(7,minmax(96px,1fr));overflow-x:auto}
@@ -457,7 +462,6 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-pane .kbdb-grid .kbdb-w[data-type="card"]:not([data-h="2"]){min-height:calc(var(--h) * 50px)}
 .kbdb-pane .kbdb-grid .kbdb-w[data-type="card"] .kbdb-wh{min-height:22px}
 .kbdb-pane .kbdb-grid .kbdb-w[data-type="card"] .kbdb-wb{margin-top:2px}
-.kbdb-pane .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi{align-items:flex-start}
 .kbdb-pane .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi-v,.kbdb-pane .kbdb-w[data-strip="1"] .kbdb-kpi-v{font-size:26px;line-height:1.12}
 .kbdb-pane .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi-s,.kbdb-pane .kbdb-w[data-strip="1"] .kbdb-kpi-s{font-size:12px;margin-top:2px}
 /* charts keep a compact row step (50 px, a phone-like density), which the resize handle changes live */
@@ -1261,12 +1265,12 @@ function CardBody ({ wd, table, stale, inView, now }) {
   const shown = useCountUp(c.value, inView, 900)
   const v = Number.isInteger(c.value) ? Math.round(shown) : shown
   const text = (wd.format === 'money' ? money(v) : model.formatNumber(v, wd.format)) + (wd.unit ? ' ' + filterWord(wd.unit) : '')
-  const sparkHtml = useMemo(() => (c.spark ? paintSpark(c.spark, 96, 34) : ''), [c.spark])
+  const sparkHtml = useMemo(() => (c.spark ? paintSpark(c.spark, 96, 26) : ''), [c.spark])
   return h('div', { className: 'kbdb-kpi' + (c.st === 'warn' ? ' warn' : '') + (stale ? ' kbdb-stale' : '') },
-    h('div', { style: { minWidth: 0 } },
+    h('div', { className: 'kbdb-kpi-h' },
       h('div', { className: 'kbdb-kpi-v' + (c.label !== undefined ? ' t' : ''), 'data-kb': 'dashboards-value', title: c.label !== undefined ? c.label : undefined }, c.label !== undefined ? (c.label === '' ? '—' : c.label) : text),
-      c.sub !== '' ? h('div', { className: 'kbdb-kpi-s' }, h('span', { className: 'kbdb-dot' + (c.st === 'warn' ? ' warn' : (c.st === 'fail' ? ' err' : '')) }), c.sub) : null),
-    sparkHtml !== '' ? h('span', { dangerouslySetInnerHTML: { __html: sparkHtml } }) : null)
+      sparkHtml !== '' ? h('span', { className: 'kbdb-kpi-g', dangerouslySetInnerHTML: { __html: sparkHtml } }) : null),
+    c.sub !== '' ? h('div', { className: 'kbdb-kpi-s', title: c.sub }, h('span', { className: 'kbdb-dot' + (c.st === 'warn' ? ' warn' : (c.st === 'fail' ? ' err' : '')) }), h('span', null, c.sub)) : null)
 }
 
 /* ── charts ── */
@@ -1322,7 +1326,7 @@ function ChartBody ({ wd, table, stale, asTable }) {
       h('div', { className: 'kbdb-donut-ring', style: { flex: 'none', width: donutSize, height: donutSize }, dangerouslySetInnerHTML: { __html: w > 40 ? svg : '' } }),
       h('ul', { className: 'kbdb-donut-key' },
         data.labels.map((l, i) => h('li', { key: l.key, className: 'kbdb-legend', style: { margin: 0, flexWrap: 'nowrap', gap: 8 } },
-          h('span', { style: { '--i': i, minWidth: 0, flex: 1 }, title: l.label }, h('i', { className: l.tone !== undefined ? 'kbdb-tone-' + l.tone : 'kbdb-s' + (l.other ? 6 : ((i % 6) + 1)) }), h('span', { className: 'kbdb-donut-label' }, l.label)),
+          h('span', { style: { '--i': i, minWidth: 0, flex: 1 }, title: autoName(l.label) }, h('i', { className: l.tone !== undefined ? 'kbdb-tone-' + l.tone : 'kbdb-s' + (l.other ? 6 : ((i % 6) + 1)) }), h('span', { className: 'kbdb-donut-label' }, autoName(l.label))),
           h('span', { style: { color: 'var(--kbdb-t3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', flex: 'none' } }, total > 0 ? Math.round((data.totals[i] / total) * 100) + '%' : '')))))
   }
   return h('div', { style: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 } },
@@ -1410,7 +1414,7 @@ function TableBody ({ wd, table, stale, search, wide, compact }) {
   const rowKeys = useMemo(() => rowSignatures(rows), [rows])
   if (base.rows.length === 0) return h(Empty, null, kt('Aucune ligne.', 'No rows.'))
   const now = Date.now()
-  const show = (c, v) => (c.type === 'number' ? model.formatNumber(Number(v), c.format) : ((c.type === 'time' || c.type === 'date') ? fmtWhen(v, c.type, now) : String(v)))
+  const show = (c, v) => (c.type === 'number' ? model.formatNumber(Number(v), c.format) : ((c.type === 'time' || c.type === 'date') ? fmtWhen(v, c.type, now) : ownWord(wd, c.field, c.type, v)))
   // A board already searches its own rows above the table: its list view must not grow a second field (the person saw two).
   const searchable = search !== false && base.rows.length > 10
   // The column that names the row takes the room left by the narrow ones; the pane draws them in a fixed layout.
@@ -1420,7 +1424,7 @@ function TableBody ({ wd, table, stale, search, wide, compact }) {
     type: 'button', className: 'kbdb-sort' + (sort !== null && sort.field === c.field ? ' on' : ''), 'data-sort': c.field,
     title: kt('Trier : croissant, décroissant, ordre naturel', 'Sort: ascending, descending, natural order'),
     onClick: () => setSort((cur) => nextTableSort(cur, c.field)),
-  }, h('span', null, filterWord(c.label)), sort !== null && sort.field === c.field ? h('span', { className: 'kbdb-sarrow', 'aria-hidden': 'true' }, sort.dir === 'asc' ? '▲' : '▼') : null)
+  }, h('span', null, colWord(wd, c.label)), sort !== null && sort.field === c.field ? h('span', { className: 'kbdb-sarrow', 'aria-hidden': 'true' }, sort.dir === 'asc' ? '▲' : '▼') : null)
   const searchBar = searchable ? h('div', { className: 'kbdb-tsearch' },
     h('span', { className: 'kbdb-tin' }, Ic('search', 14),
       h('input', { type: 'search', value: q, placeholder: kt('Rechercher (réf, mot du titre…)…', 'Search (ref, word in the title…)'), 'aria-label': kt('Rechercher dans le tableau', 'Search this table'), onChange: (e) => setQ(e.target.value) }),
@@ -1442,7 +1446,7 @@ function TableBody ({ wd, table, stale, search, wide, compact }) {
             const title = d.columns[titleAt] ? show(d.columns[titleAt], row[titleAt].v) : ''
             const pic = pics.length > 0 ? cellInner(pics[0], row[at.get(pics[0].field)].v) : null
             const meta = d.columns.map((c, k) => (k === titleAt || c.type === 'files' || c.format === 'image' ? null : show(c, row[k].v))).filter((v) => v !== null && v !== '')
-            const labelled = d.columns.map((c, k) => (k === titleAt || c.type === 'files' || c.format === 'image' ? null : filterWord(c.label) + ' ' + show(c, row[k].v))).filter((v) => v !== null && v !== '')
+            const labelled = d.columns.map((c, k) => (k === titleAt || c.type === 'files' || c.format === 'image' ? null : colWord(wd, c.label) + ' ' + show(c, row[k].v))).filter((v) => v !== null && v !== '')
             return h('div', { key: rowKeys[i], className: 'kbdb-clrow', style: { '--i': Math.min(i, 14) } },
               h('span', { className: 'tx' }, h('b', { title }, title || '—'), meta.length > 0 ? h('span', { className: 'mt', title: labelled.join(' · ') }, meta.join(' · ')) : null),
               pic !== null && pic !== '' ? h('span', { className: 'kbdb-clthumb' }, pic) : null)
@@ -1454,7 +1458,7 @@ function TableBody ({ wd, table, stale, search, wide, compact }) {
       : h('div', { className: 'kbdb-dt' + (stale ? ' kbdb-stale' : '') },
     h('table', null,
       h('colgroup', null, d.columns.map((c) => h('col', { key: c.field, className: c.field === wideField ? 'wide' : '', 'data-type': c.type }))),
-      h('thead', null, h('tr', null, d.columns.map((c) => h('th', { key: c.field, className: c.type === 'number' ? 'n' : '', title: filterWord(c.label), 'aria-sort': sortState(c.field) }, sortButton(c))))),
+      h('thead', null, h('tr', null, d.columns.map((c) => h('th', { key: c.field, className: c.type === 'number' ? 'n' : '', title: colWord(wd, c.label), 'aria-sort': sortState(c.field) }, sortButton(c))))),
       h('tbody', null, rows.map((row, i) => h('tr', { key: rowKeys[i], style: { '--i': Math.min(i, 14) } }, row.map((cl, k) => {
         const c = d.columns[k]
         const pics = cellInner(c, cl.v)
@@ -1476,15 +1480,25 @@ function CalendarBody ({ wd, table, stale }) {
     const shown = d.events.slice(0, 4); const more = d.events.length - shown.length
     return h('div', { key: d.key, className: 'kbdb-day' + (d.today ? ' today' : ''), style: { '--i': i } },
       h('h4', null, dn[d.dow] + ' ', h('b', null, d.n)),
-      shown.map((e, k) => h('div', { key: k, className: 'kbdb-ev' + (e.state === 'failed' ? ' fail' : (e.state === 'upcoming' || e.state === 'paused' ? ' next' : '')), style: { '--i': i, '--e': k }, 'data-tip': '<b>' + esc(e.title) + '</b><span>' + esc(d.key + ' ' + e.time) + '</span>' + (e.detail ? '<span>' + esc(e.detail) + '</span>' : '') },
-        h('span', { className: dotClass(e.state) }), h('span', { className: 'tx' }, h('span', { className: 't' }, e.time), h('span', { className: 'nm' }, e.title)))),
+      shown.map((e, k) => h('div', { key: k, className: 'kbdb-ev' + (e.state === 'failed' ? ' fail' : (e.state === 'upcoming' || e.state === 'paused' ? ' next' : '')), style: { '--i': i, '--e': k }, 'data-tip': '<b>' + esc(autoName(e.title)) + '</b><span>' + esc(d.key + ' ' + e.time) + '</span>' + (e.detail ? '<span>' + esc(e.detail) + '</span>' : '') },
+        h('span', { className: dotClass(e.state) }), h('span', { className: 'tx' }, h('span', { className: 't' }, e.time), h('span', { className: 'nm' }, autoName(e.title))))),
       more > 0 ? h('div', { className: 'kbdb-more' }, '+' + more + ' ' + kt('autres', 'more')) : null)
   })))
 }
 
 /* ── list ── */
 const STATE_PILL = { done: 'ok', queued: 'wait', failed: 'bad', upcoming: '', paused: '', none: '' }
-const stateName = (st) => ({ done: kt('Fait', 'Done'), queued: kt('En attente', 'Waiting'), failed: kt('Échec', 'Failed'), upcoming: kt('À venir', 'Upcoming'), paused: kt('En pause', 'Paused') })[st] || st
+/** The two automations Kybernos makes by itself, by the name they are stored under (a renamed one keeps its name). */
+const autoName = (s) => (s === 'Tidy memory & lessons' ? kt('Ranger mémoire et leçons', s) : (s === 'Kaby’s weekly review' || s === "Kaby's weekly review") ? kt('Bilan de la semaine de Kaby', s) : s)
+/** A value of one of our own sources in the page's language; a table of the person's data keeps its values as written. */
+const OWN_SOURCE = /^(automations|teams|usage|agents|approvals|deliverables|kaby|skills|sessions|log)\./
+const ownWord = (wd, field, type, v) => {
+  if (!wd || !wd.source || !OWN_SOURCE.test(wd.source.provider)) return String(v)
+  if (type === 'state') return stateName(String(v))
+  if (field === 'active' || field === 'collision') return v === 'yes' ? kt('Oui', 'Yes') : (v === 'no' ? kt('Non', 'No') : String(v))
+  return autoName(String(v))
+}
+const stateName = (st) => ({ none: kt('Jamais lancée', 'Never run'),  done: kt('Fait', 'Done'), queued: kt('En attente', 'Waiting'), failed: kt('Échec', 'Failed'), upcoming: kt('À venir', 'Upcoming'), paused: kt('En pause', 'Paused') })[st] || st
 const hhmm = (v) => { const ms = Date.parse(v); return Number.isFinite(ms) ? parisTimeOf(ms) : '' }
 function ListBody ({ wd, table, stale, onOpenRow }) {
   const [chip, setChip] = useState('all')
@@ -1505,7 +1519,7 @@ function ListBody ({ wd, table, stale, onOpenRow }) {
       h('div', { key: i, className: 'kbdb-lrow', style: { '--i': Math.min(i, 12) } },
         wd.state ? h('span', { className: dotClass(r.state) }) : null,
         wd.logo ? h(AppLogo, { app: r.logo }) : null,
-        h('div', { className: 'tx' }, h('b', null, r.title), r.sub !== '' ? h('i', null, fmtWhen(r.sub, r.subType, now)) : null),
+        h('div', { className: 'tx' }, h('b', null, autoName(r.title)), r.sub !== '' ? h('i', null, fmtWhen(r.sub, r.subType, now)) : null),
         r.when !== '' ? h('span', { className: 'when' }, fmtWhen(r.when, r.whenType, now)) : null))))
   }
   // the journal look: time, channel icon, what was asked with its channel and apps, a state pill; a row opens the side panel
@@ -1515,7 +1529,7 @@ function ListBody ({ wd, table, stale, onOpenRow }) {
       h('span', { key: 't', className: 'tm', title: r.when !== '' ? fmtWhen(r.when, r.whenType, now) : undefined }, r.whenType === 'time' ? hhmm(r.when) : fmtWhen(r.when, r.whenType, now)),
       h('span', { key: 'c', className: 'kbdb-ic' }, Ic(CHANNEL_ICON[r.icon] || 'cloud', 14)),
       h('span', { key: 'x', style: { minWidth: 0 } },
-        h('span', { className: 'ti', title: r.title }, r.title || '—'),
+        h('span', { className: 'ti', title: autoName(r.title) }, autoName(r.title) || '—'),
         h('span', { className: 'su' }, sub, r.logos.length > 0 ? [h('span', { key: 'd', 'aria-hidden': 'true' }, '·')].concat(r.logos.map((a) => h(AppLogo, { key: a, app: a }))) : null)),
       wd.state ? h('span', { key: 'p', className: 'kbdb-spill ' + (STATE_PILL[r.state] || '') }, stateName(r.state)) : h('span', { key: 'p' }),
     ]
@@ -1568,7 +1582,7 @@ function RunsBody ({ wd, table, stale }) {
   if (rows.length === 0) return h(Empty, null, kt('Aucune exécution sur la période.', 'No run in this period.'))
   return h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) => h('div', { key: r.label, className: 'kbdb-au' },
     h('span', { className: 'kbdb-ic' + (r.failed > 0 ? ' terr' : '') }, Ic('auto', 14)),
-    h('span', { style: { minWidth: 0 } }, h('span', { className: 'nm', title: r.label }, r.label), h('span', { className: 'nx' }, kt('Dernière : ', 'Last: ') + fmtWhen(r.last, 'time', now))),
+    h('span', { style: { minWidth: 0 } }, h('span', { className: 'nm', title: autoName(r.label) }, autoName(r.label)), h('span', { className: 'nx' }, kt('Dernière : ', 'Last: ') + fmtWhen(r.last, 'time', now))),
     h('span', { className: 'kbdb-rdots', role: 'img', 'aria-label': r.runs.map(stateName).join(', ') }, r.runs.map((st, k) => h('i', { key: k, className: RUN_DOT[st] || '', title: stateName(st) }))))))
 }
 function TilesBody ({ wd, table, stale }) {
@@ -1698,7 +1712,7 @@ function KanbanBody ({ wd, table, stale, onPatch }) {
       h('h4', null, filterWord(c.title), h('span', { className: 'n' }, c.total)),
       h('div', { className: 'kbdb-kcards' },
         c.cards.map((k, ki) => h('div', { key: ki, className: 'kbdb-kcard', style: { '--i': Math.min(ki, 8) }, draggable: wd.manual === true, onDragStart: wd.manual ? () => { drag.current = { ci, ki } } : undefined, onDragEnd: () => { drag.current = null; setOver(-1) } },
-          k.title, k.sub !== '' ? h('i', null, fmtWhen(k.sub, k.subType, Date.now())) : null,
+          autoName(k.title), k.sub !== '' ? h('i', null, fmtWhen(k.sub, k.subType, Date.now())) : null,
           wd.manual ? h('button', { type: 'button', className: 'kbdb-ib', style: { width: 18, height: 18, float: 'right', marginTop: -2 }, 'aria-label': kt('Retirer la carte', 'Remove the card'), onClick: () => drop(ci, ki) }, Ic('x', 11)) : null)),
           wd.manual ? (adding === ci
           ? h('input', { autoFocus: true, className: 'kbdb-kcard', style: { width: '100%', font: 'inherit', color: 'inherit' }, placeholder: kt('Nouvelle carte', 'New card'), onKeyDown: (e) => { if (e.key === 'Enter') add(ci, e.target.value); else if (e.key === 'Escape') setAdding(-1) }, onBlur: (e) => add(ci, e.target.value) })
@@ -1724,7 +1738,7 @@ function BoardBody ({ wd, table, stale, compact }) {
     return out
   }, [safeTable, wd])
   const colOf = (id) => (safeTable.columns || []).find((c) => c.id === id)
-  const colLabel = (id) => { const c = colOf(id); return c ? filterWord(c.label) : id }
+  const colLabel = (id) => { const c = colOf(id); return c ? colWord(wd, c.label) : id }
   const colTypeOf = (id) => { const c = colOf(id); return c ? c.type : 'string' }
   const segBtn = (v, icon, label) => h('button', { key: v, type: 'button', className: view === v ? 'on' : '', 'aria-pressed': view === v, onClick: () => setView(v) }, Ic(icon, 13), label)
   const toolbar = h('div', { className: 'kbdb-btools' },
@@ -1735,7 +1749,7 @@ function BoardBody ({ wd, table, stale, compact }) {
     (wd.filterFields || []).map((f) => h('label', { key: f, className: 'kbdb-bsel' }, colLabel(f),
       h('select', { value: picks[f] || '', 'aria-label': colLabel(f), onChange: (e) => setPicks((p) => Object.assign({}, p, { [f]: e.target.value })) },
         h('option', { value: '' }, kt('Tous', 'All')),
-        (choices[f] || []).map((v) => h('option', { key: String(v), value: String(v) }, String(v)))))),
+        (choices[f] || []).map((v) => h('option', { key: String(v), value: String(v) }, ownWord(wd, f, colTypeOf(f), v)))))),
     h('div', { className: 'kbdb-tsearch' },
       h('span', { className: 'kbdb-tin' }, Ic('search', 14),
         h('input', { type: 'search', value: q, placeholder: kt('Rechercher (réf, mot du titre…)…', 'Search (ref, word in the title…)'), 'aria-label': kt('Rechercher dans le panneau', 'Search this board'), onChange: (e) => setQ(e.target.value) }),
@@ -1764,13 +1778,13 @@ function BoardBody ({ wd, table, stale, compact }) {
       const cards = mine.slice(0, wd.limit || 20)
       const cardKeys = rowSignatures(cards)
       return h('div', { key: String(c.value), className: 'kbdb-kcol' },
-        h('h4', null, c.label, h('span', { className: 'n' }, mine.length)),
+        h('h4', null, filterWord(c.label), h('span', { className: 'n' }, mine.length)),
         h('div', { className: 'kbdb-kcards' }, cards.map((r, i) => {
-          const dates = dateFields.map((f) => (r[f] === undefined || r[f] === null || r[f] === '' ? '' : colLabel(f) + ': ' + fmtWhen(r[f], colTypeOf(f), now))).filter(Boolean).join(' · ')
+          const dates = dateFields.map((f) => (r[f] === undefined || r[f] === null || r[f] === '' ? '' : colLabel(f) + kt(' : ', ': ') + fmtWhen(r[f], colTypeOf(f), now))).filter(Boolean).join(' · ')
           const thumb = thumbField ? thumbOf(r) : null
           return h('div', { key: cardKeys[i], className: 'kbdb-kcard', style: { '--i': Math.min(i, 8) } },
             thumb ? h('a', { href: thumb.src, target: '_blank', rel: 'noopener', title: thumb.label, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: thumb.src, label: thumb.label, large: true })) : null,
-            String(r[wd.label] === undefined || r[wd.label] === null ? '' : r[wd.label]),
+            r[wd.label] === undefined || r[wd.label] === null ? '' : ownWord(wd, wd.label, 'string', r[wd.label]),
             wd.sub && r[wd.sub] !== undefined && r[wd.sub] !== null && r[wd.sub] !== '' ? h('i', null, fmtWhen(r[wd.sub], colTypeOf(wd.sub), now)) : null,
             dates ? h('span', { className: 'kbdb-bdates' }, dates) : null)
         })))
@@ -1837,7 +1851,7 @@ function NoteBody ({ wd, onPatch }) {
           h('button', { type: 'button', 'aria-label': kt('Cocher', 'Toggle'), 'aria-pressed': c[1] === 1, onClick: () => setCheck(i, (row) => { row[1] = row[1] ? 0 : 1 }) }, c[1] ? Ic('check', 12) : null),
           h('span', { contentEditable: true, suppressContentEditableWarning: true, onKeyDown: enterLeaves, onPaste: pastePlain(true), onBlur: (e) => { const t = leaveBox(e.currentTarget, true); setCheck(i, (row) => { row[0] = t }) } }, c[0]))),
         h('button', { type: 'button', className: 'kbdb-addi', onClick: () => save({ check: wd.check.concat([[kt('Nouvel élément', 'New item'), 0]]) }) }, '+ ' + kt('Ajouter un élément', 'Add an item')))
-      : h('div', { className: 'kbdb-nbody', contentEditable: true, suppressContentEditableWarning: true, 'data-ph': kt('Écris ici', 'Write something'), onPaste: pastePlain(false), onBlur: (e) => save({ text: leaveBox(e.currentTarget, false) }) }, wd.text || ''))
+      : h('div', { className: 'kbdb-nbody', contentEditable: true, suppressContentEditableWarning: true, 'data-ph': kt('Écris ici', 'Write something'), onPaste: pastePlain(false), onBlur: (e) => save({ text: leaveBox(e.currentTarget, false) }) }, filterWord(wd.text || '')))
 }
 
 /* ── carousel ── */
@@ -2506,6 +2520,8 @@ function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch
 /* ── the grid: widgets, edit mode, the tooltip ── */
 // The words of the shipped presets' filters, in French when the page is (a dashboard the agent writes brings its own words).
 const FILTER_FR = {
+  'Write what matters here. Notes live in this dashboard.': 'Écris ici ce qui compte. Les notes restent dans ce tableau de bord.',
+  'Active': 'Active', 'Last run': 'Dernier résultat',
   Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram',
   Added: 'Ajouté le', Changed: 'Modifié le', 'Added at': 'Ajouté le', 'Changed at': 'Modifié le', Title: 'Titre',
   // the kaby-activity preset: its titles, lines and rules
@@ -2547,7 +2563,7 @@ const FILTER_FR = {
   '{v} roles in all': '{v} rôles en tout', 'The path of a piece of work': 'Le trajet d’un travail', '{v} teams': '{v} équipes', '{v} files': '{v} fichiers', '{v} learned': '{v} appris', '{v} scheduled': '{v} planifiées',
   'Where the runs happen': 'Où ont lieu les exécutions', 'What each project produced': 'Ce que chaque projet a produit', 'Token routes': 'Trajet des tokens',
   'Follow your tokens from provider to model to day, and see what the cache and the busiest sessions take.': 'Suis tes tokens du fournisseur au modèle puis au jour, et vois ce que prennent le cache et les sessions les plus actives.',
-  'Tokens, 30 days': 'Tokens, 30 jours', 'Providers': 'Fournisseurs', 'used in 30 days': 'utilisés en 30 jours', 'Served from cache': 'Servis par le cache', 'tokens you did not pay twice': 'tokens que tu n’as pas payés deux fois',
+  'Tokens, 30 days': 'Tokens, 30 jours', 'Providers': 'Fournisseurs', 'used in 30 days': 'utilisés en 30 jours', 'Served from cache': 'Servis par le cache', 'tokens you did not pay twice': 'tokens payés une seule fois',
   'Provider, model, day': 'Fournisseur, modèle, jour', 'Share by model': 'Part par modèle', 'Sessions that used the most': 'Sessions qui ont le plus consommé', 'Usage overview': 'Vue d’ensemble de l’usage',
   'Sessions, tokens, active days and your favourite model at a glance, with a heatmap of the days you worked.': 'Les sessions, les tokens, les jours actifs et ton modèle préféré en un coup d’œil, avec la carte des jours où tu as travaillé.',
   'that used tokens, 120 days': 'qui ont utilisé des tokens, 120 jours', 'Total tokens': 'Total des tokens', 'Active days': 'Jours actifs', 'days with at least one token': 'jours avec au moins un token',
@@ -2562,6 +2578,74 @@ const FILTER_FR = {
   'What was done on this computer and its cloud computers, by Kaby or in every chat: what waits for your yes, the tasks done by channel, the apps used, the automations, the teams and what the AI cost.': 'Ce qui a été fait sur cet ordinateur et ses ordinateurs cloud, par Kaby ou dans chaque chat : ce qui attend ton oui, les tâches faites par canal, les apps utilisées, les automatisations, les équipes et le coût de l’IA.',
 }
 const filterWord = (s) => (FILTER_FR[s] !== undefined ? kt(FILTER_FR[s], s) : s)
+/** The column names of our own sources, only read for them: a column of the person's data keeps its name. */
+const COL_FR = {
+  'Day': 'Jour',
+  'Provider': 'Fournisseur',
+  'Tokens': 'Tokens',
+  'Cache read tokens': 'Tokens lus dans le cache',
+  'Cache write tokens': 'Tokens écrits dans le cache',
+  'Session': 'Session',
+  'Last seen': 'Vue le',
+  'Share of all tokens (%)': 'Part des tokens (%)',
+  'Cost (USD, public price)': 'Coût (USD, prix public)',
+  'Priced (yes, no, plan, free)': 'Prix connu',
+  'First day measured': 'Premier jour mesuré',
+  'Automation': 'Automatisation',
+  'Automation id': 'Id de l’automatisation',
+  'Started': 'Début',
+  'Hour': 'Heure',
+  'State': 'État',
+  'Error': 'Erreur',
+  'Kaby': 'Kaby',
+  'Runs': 'Exécutions',
+  'Id': 'Id',
+  'Last run at': 'Dernière exécution',
+  'Runs kept': 'Exécutions gardées',
+  'Failed runs kept': 'Échecs gardés',
+  'At': 'Quand',
+  'AI Agent Team': 'Équipe d’agents IA',
+  'Category': 'Catégorie',
+  'Mission': 'Mission',
+  'Declared skills': 'Skills déclarés',
+  'Tools': 'Outils',
+  'Last activity': 'Dernière activité',
+  'Agent': 'Agent',
+  'Last event': 'Dernier évènement',
+  'Running': 'En cours',
+  'Quiet': 'Sans activité',
+  'Kind': 'Type',
+  'What': 'Quoi',
+  'Detail': 'Détail',
+  'App': 'App',
+  'To': 'À',
+  'When': 'Quand',
+  'Where': 'Où',
+  'Asked': 'Demande',
+  'Tools run': 'Outils lancés',
+  'Apps used': 'Apps utilisées',
+  'Refused': 'Refusées',
+  'Tool': 'Outil',
+  'Chat title': 'Titre du chat',
+  'Calls': 'Appels',
+  'Skill': 'Skill',
+  'Description': 'Description',
+  'Source': 'Source',
+  'Name used twice': 'Nom en double',
+  'Session id': 'Id de la session',
+  'Folder': 'Dossier',
+  'Team tasks': 'Tâches des équipes',
+  'Name': 'Nom',
+  'Project': 'Projet',
+  'Size (KB)': 'Taille (Ko)',
+  'Modified': 'Modifié le',
+  'Node': 'Point',
+  'Comes from': 'Vient de',
+  'Count': 'Nombre',
+  'Team': 'Équipe',
+  'Minutes a person would take (guess)': 'Minutes pour une personne (estimation)',
+}
+const colWord = (wd, s) => (FILTER_FR[s] === undefined && COL_FR[s] !== undefined && wd && wd.source && OWN_SOURCE.test(wd.source.provider) ? kt(COL_FR[s], s) : filterWord(s))
 /** The name of a dashboard: a second copy of a preset carries a number (« Usage and tokens 2 »), kept after the word. */
 const shippedName = (s) => { const m = /^(.+?)( \d+)$/.exec(String(s)); return m !== null && FILTER_FR[m[1]] !== undefined ? filterWord(m[1]) + m[2] : filterWord(s) }
 /** The choices made on a dashboard's filters, remembered per dashboard and per browser. */

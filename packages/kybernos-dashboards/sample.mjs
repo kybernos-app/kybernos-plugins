@@ -31,9 +31,9 @@ export function sampleParts (now, isFr) {
   const tasks = {
     ok: true,
     tasks: [
-      { id: 'invoices', name: kt('Relance des factures', 'Invoice reminders'), active: true, schedule: { kind: 'daily', time: '09:00' }, history: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ at: iso(now - d * DAY - 2 * HOUR), sessionId: 'session-inv-' + d, status: d === 3 ? 'failed' : 'completed', ...(d === 3 ? { error: kt('Gmail ne répondait pas', 'Gmail did not answer') } : {}) })) },
-      { id: 'reviews', name: kt('Réponses aux avis Google', 'Replies to Google reviews'), active: true, schedule: { kind: 'daily', time: '18:00' }, history: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ at: iso(now - d * DAY - 5 * HOUR), sessionId: 'session-rev-' + d, status: 'completed' })) },
-      { id: 'stock', name: kt('Point stock du lundi', 'Monday stock check'), active: true, schedule: { kind: 'weekly', day: 1, time: '08:00' }, history: [0, 7, 14].map((d) => ({ at: iso(now - d * DAY - 26 * HOUR), sessionId: 'session-stock-' + d, status: d === 0 ? 'failed' : 'completed' })) },
+      { id: 'invoices', name: kt('Relance des factures', 'Invoice reminders'), active: true, schedule: { kind: 'daily', time: '09:00' }, history: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ at: iso(now - d * DAY - 2 * HOUR), sessionId: 'session-inv-' + d, status: d === 3 ? 'failed' : 'done', ...(d === 3 ? { error: kt('Gmail ne répondait pas', 'Gmail did not answer') } : {}) })) },
+      { id: 'reviews', name: kt('Réponses aux avis Google', 'Replies to Google reviews'), active: true, schedule: { kind: 'daily', time: '18:00' }, history: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ at: iso(now - d * DAY - 5 * HOUR), sessionId: 'session-rev-' + d, status: 'done' })) },
+      { id: 'stock', name: kt('Point stock du lundi', 'Monday stock check'), active: true, schedule: { kind: 'weekly', day: 1, time: '08:00' }, history: [0, 7, 14].map((d) => ({ at: iso(now - d * DAY - 26 * HOUR), sessionId: 'session-stock-' + d, status: d === 0 ? 'failed' : 'done' })) },
     ],
   }
   const turns = {
