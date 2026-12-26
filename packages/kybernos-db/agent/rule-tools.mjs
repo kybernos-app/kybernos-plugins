@@ -15,7 +15,7 @@ export const ruleTool = (rules, signer) => ({
     type: 'object',
     additionalProperties: false,
     properties: {
-      app: { type: 'string', enum: Object.keys(APP_SUBJECTS), description: 'products, crm (deals, companies, contacts), helpdesk (tickets), sales (orders), properties (properties, sales, lettings), alm (bugs, test results), knowledge (articles), creative (creations, assets), or skills (what may be installed).' },
+      app: { type: 'string', enum: Object.keys(APP_SUBJECTS), description: 'products, crm (deals, companies, contacts), helpdesk (tickets), sales (orders), properties (properties, sales, lettings), alm (bugs, test results), knowledge (articles), creative (creations, assets), appointments (appointments), people (time off), or skills (what may be installed).' },
       phrase: { type: 'string', description: 'The rule in one sentence, in the language of the user: the case, a comma, what happens.' },
       lang: { type: 'string', enum: ['en', 'fr'], description: 'The language of the sentence.' },
     },

@@ -1782,6 +1782,8 @@ window.__ModuleLoader__.load({
         { id: 'knowledge', label: { en: 'Knowledge', fr: 'Connaissances' }, tables: ['knowledge_article'], adds: 'knowledge', screens: 'knowledge', whole: ['knowledge_article'], order: 15 },
         { id: 'notes', label: { en: 'Notes', fr: 'Notes' }, tables: ['note_board', 'note'], needs: ['note_board'], adds: 'notes', screens: 'notes', whole: ['note', 'note_board'], page: 'notes.html', order: 15 },
         { id: 'helpdesk', label: { en: 'HelpDesk', fr: 'HelpDesk' }, tables: ['support_ticket'], adds: 'helpdesk', screens: 'helpdesk', whole: ['support_ticket'], order: 16 },
+        { id: 'appointments', label: { en: 'Appointments', fr: 'Rendez-vous' }, tables: ['appointment', 'service'], adds: 'appointments', screens: 'appointments', whole: ['appointment', 'service', 'staff', 'time_off'], order: 16 },
+        { id: 'people', label: { en: 'People', fr: 'Équipe' }, tables: ['staff', 'time_off'], adds: 'people', screens: 'people', whole: ['staff', 'time_off'], order: 16 },
         { id: 'creative', label: { en: 'Creative Studio', fr: 'Creative Studio' }, tables: ['creation', 'creative_asset', 'creation_export', 'campaign'], needs: ['creation'], adds: 'creative', screens: 'creative', whole: ['creation', 'creative_asset'], over: 9, order: 16 },
         { id: 'memory', label: { en: 'Memory', fr: 'Mémoire' }, tables: [LOG_TAB], any: true, free: true, order: 17 },
         { id: 'skills', label: { en: 'Skills', fr: 'Skills' }, tables: [LOG_TAB], any: true, free: true, order: 18 },

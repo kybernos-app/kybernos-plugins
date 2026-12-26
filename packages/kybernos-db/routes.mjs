@@ -142,6 +142,7 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules) =>
   links: { method: 'GET', run: (q) => api.links(q) },
   write: { method: 'POST', run: (b, req) => { const forwarded = publisher ? publisher.forwardWrite(b) : null; return forwarded !== null ? forwarded : api.write(b, { via: 'page', person: pagePerson(req) }) } },
   products: { method: 'GET', run: (q) => api.products(q) },
+  slots: { method: 'GET', run: (q) => api.slots(q) },
   stock: { method: 'POST', run: (b, req) => api.stock(b, { via: 'page', person: pagePerson(req) }) },
   journal: { method: 'GET', run: (q) => api.journal(q) },
   undo: { method: 'POST', run: (b, req) => api.undo(b, { via: 'page', person: pagePerson(req) }) },
@@ -384,9 +385,10 @@ export function mountRightsRoutes (webServer, access) {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
+  'planning.css': ['planning.css', 'text/css; charset=utf-8'],
   'creative.css': ['creative.css', 'text/css; charset=utf-8'],
   'rights.html': ['rights.html', 'text/html; charset=utf-8'],
   'rights.css': ['rights.css', 'text/css; charset=utf-8'],

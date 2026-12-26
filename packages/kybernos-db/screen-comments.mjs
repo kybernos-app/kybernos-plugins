@@ -18,7 +18,8 @@ import { dirname } from 'node:path'
 import { isPlain, sameJson } from './core/index.mjs'
 import { MOVE, VARIANT, adjustStock } from './modules/stock.mjs'
 import { makeKeptChats } from './modules/kept-chat.mjs'
-import { SALE, changeRow, removeRow, restoreRow } from './modules/orders.mjs'
+import { changeRow, removeRow, restoreRow } from './modules/appointments.mjs'
+import { SALE } from './modules/orders.mjs'
 
 export const REPLY_TOOL = 'app_comment_reply'
 export const REPLIES = Object.freeze(['applied', 'question', 'declined'])

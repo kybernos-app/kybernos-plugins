@@ -29,7 +29,7 @@ import { rollbackModule, setModuleState } from './modules/engine.mjs'
 import { installShipped } from './modules/shipped.mjs'
 import { businessOf } from './agent/module-tools.mjs'
 import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts } from './modules/stock.mjs'
-import { changeRow, createRow, removeRow, restoreRow } from './modules/orders.mjs'
+import { changeRow, createRow, freeSlots, nowHere, removeRow, restoreRow } from './modules/appointments.mjs'
 
 /** The most records one answer holds, and what it holds when the caller does not say (a dashboard reads a whole sales file: 50,000 is what an import may load). A caller may ask for fewer with `limit`. */
 export const RECORDS_MAX = 50000
@@ -145,6 +145,8 @@ export function makeApi ({ service, ports = {} }) {
 
     /** The products with their variants, and what is worked out from them (modules/stock.mjs `readProducts`). */
     products (q) { const t = base(q); if (t.err) return t.err; const r = readProducts({ db: t.db, today: today() }); return r.ok ? { ...r, fingerprint: t.db.fingerprint() } : fromStore(r) },
+    /** The free times for a service (modules/appointments.mjs `freeSlots`): `{ db, service, staff?, from?, days? }`. */
+    slots (q) { const t = base(q); if (t.err) return t.err; const { service: of, staff, from, days } = t.a; const r = freeSlots(t.db, { service: of, staff, from, ...(days === undefined ? {} : { days: Number(days) }) }, nowHere()); return r.ok ? r : fromStore(r) },
     /** The stock counted or adjusted: `{ db, op: count|adjust, product | variant, quantity, reason?, document? }`. */
     stock: stockBy(by),
 
@@ -343,7 +345,7 @@ export function makeApi ({ service, ports = {} }) {
   /** A door that refuses everything: for an actor that is neither the owner nor a member. */
   const closedDoor = () => {
     const no = () => forbidden('not-allowed')
-    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, stock: no, records: no, links: no, upload: no, file: no, write: no, view: no }
+    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, slots: no, stock: no, records: no, links: no, upload: no, file: no, write: no, view: no }
   }
 
   /** The door of a team member: every call is asked of `can()`, from the profile the app holds for their role. */
@@ -394,6 +396,13 @@ export function makeApi ({ service, ports = {} }) {
         if (![PRODUCT, VARIANT].every((key) => may.object({ key }))) return forbidden('no-access')
         const r = readProducts({ db: t.db, today: today(), may })
         return r.ok ? { ...r, fingerprint: t.db.fingerprint() } : fromStore(r)
+      },
+      // the free times say who is busy, not with whom: whoever reads the appointments may have them
+      slots (q) {
+        const t = within({ ...(plain(q) ? q : {}), object: 'appointment' })
+        if (t.err) return t.err
+        const v = ask(t, 'record.read')
+        return v.effect === 'allow' ? owner.slots(q) : denied(v)
       },
       // a gesture on the stock adds a movement: whoever may add one may count and adjust
       stock (body, sign) {

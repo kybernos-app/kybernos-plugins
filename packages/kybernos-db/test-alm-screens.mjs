@@ -68,7 +68,7 @@ test('every word of the interface that has a French text is used, and each scrip
   const sections = [...lay.matchAll(/\['([^']+)', [01], \[\[/g)].map((m) => m[1])
   assert.ok(sections.length > 20)
   for (const w of sections) if (Object.hasOwn(fr, w)) said.add(w)
-  assert.deepEqual([...new Set(sections)].filter((w) => !Object.hasOwn(fr, w)).sort(), ['Bugs', 'Commits', 'Conditions', 'Dates', 'Description', 'Notes', 'Plans'], 'the same word in both languages')
+  assert.deepEqual([...new Set(sections)].filter((w) => !Object.hasOwn(fr, w)).sort(), ['Bugs', 'Commits', 'Conditions', 'Contact', 'Dates', 'Description', 'Notes', 'Plans'], 'the same word in both languages')
   if (code.includes("FR['stop words']")) said.add('stop words')
   assert.ok(said.size > 250)
   assert.deepEqual([...said].filter((w) => !Object.hasOwn(fr, w)), [])

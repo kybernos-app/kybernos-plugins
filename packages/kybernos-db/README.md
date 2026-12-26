@@ -193,6 +193,17 @@ edit or a sync there never erases these; a row deleted here and sent again by th
 - A base with an older version gets the fields that came since at the first opening, or with the rules (`modules/module-upgrade.mjs`, after a copy of the base).
 - The module sends nothing, calls nobody and refunds nothing. Real calls do not carry a timed transcript yet. Tests: `test-helpdesk.mjs`, `test-ticket-chat.mjs`.
 
+## People and Appointments (`modules/people.json`, `modules/appointments*`, `modules/hours.mjs`, `screens/planning.js`, since 2026-12-26)
+People holds the employees (`staff`) and their `time_off`, and stands alone. Appointments needs it, and adds the `service` offered and the `appointment` booked. The customer is a `contact` of the core.
+
+**The working week** is one text on the employee, a line per day: `mon 09:00-12:00, 14:00-18:00`. A day that is not there is a day off. `hours.mjs` also reads what people write (« lundi 9h à 12h ») and keeps one form. A time off is `asked`, `ok` or `no`; only an accepted one takes the time, for the whole day, the morning or the afternoon (they meet at 13:00).
+
+**Who is free is said by the host**, never by a page. `modules/appointments.mjs` wraps the gestures of `orders.mjs` (`createRow`, `changeRow`, `updateRow`, `removeRow`, `restoreRow`): the API, the tools, what waits for an approval and the comments all go through it. The refusals are `taken`, `time_off`, `hours`, `time`, `dates`, `no_staff`, and for Kaby alone `closed` and `not_theirs`: a person may book outside the hours, Kaby may not. A cancelled or missed appointment gives its time back. An appointment takes from its service the length and the price that are not said.
+`freeSlots` lists the free times: `GET /slots?db=&service=&staff=&from=&days=` for the pages, the tool `appointment_slots` for Kaby. Somebody whose rights hide a table gets the free times of what they may read.
+
+**The screens.** « Planning » is a view (`MORE_VIEWS`), next to List and Calendar, on the employees, the appointments and the time off: a day, a week or a month, one line per employee. A bar is dragged to another time or another employee, and comes back when the host refuses. Answering a time off lists the appointments it touches, with who can stand in; the messages to the customers go to Kaby's window as a draft (`kaby()`), nothing is sent.
+**Not here yet**: an outside calendar (Google, Outlook), a payment when booking (`pay` on the service and `payment` on the appointment only say it), the public booking page, a place shared by several customers.
+
 ## Creative Studio (`modules/creative*`, `screens/creative*`, since 2026-12-26)
 
 `creative.json` holds the creations of a project (video, image, audio, post) with their eight statuses, the assets the project shares between them, the exports and the campaigns. It extends the shared

@@ -1,4 +1,4 @@
-// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge and Creative Studio on real SQLite: what a sentence becomes, and each effect on real records.
+// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People and Appointments on real SQLite: what a sentence becomes, and each effect on real records.
 //
 //   node packages/kybernos-db/test-work-rules.mjs
 
@@ -25,7 +25,7 @@ const root = mkdtempSync(join(tmpdir(), 'kb-work-rules-'))
 test.after(() => rmSync(root, { recursive: true, force: true }))
 const NORA = { name: 'Nora' }
 const DAY = 86400000
-const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative']
+const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments']
 let n = 0
 const good = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const later = () => new Promise((r) => setTimeout(r, 12))
@@ -108,6 +108,16 @@ test('a rule that blocks stops the write, and lets the rest pass', () => {
   const page = good(w.add('knowledge_article', { title: 'Start', status: 'draft' })).record.id
   assert.equal(w.set('knowledge_article', page, { status: 'published' }).code, 'rule')
   good(w.set('knowledge_article', page, { status: 'published', body: 'Hello' }))
+
+  w.write('people', 'Refuse a time off of more than 5 days')
+  const who = good(w.add('staff', { title: 'Sarah' })).record.id
+  assert.equal(w.add('time_off', { title: 'Holiday', staff: who, date: '2027-02-01', until: '2027-02-07' }).code, 'rule')
+  good(w.add('time_off', { title: 'Holiday', staff: who, date: '2027-02-01', until: '2027-02-05', status: 'ok' }))
+
+  w.write('appointments', 'Block an appointment over 90 € without an employee')
+  const visit = { title: 'Lea', date: '2027-02-10', time: '10:00', price: 95 }
+  assert.equal(w.add('appointment', visit).code, 'rule')
+  good(w.add('appointment', { ...visit, price: 90 })); good(w.add('appointment', { ...visit, staff: who }))
 
   w.write('creative', 'Block a creation that is published with rights to check')
   const asset = good(w.add('creative_asset', { title: 'Song', rights: 'to_check' })).record.id

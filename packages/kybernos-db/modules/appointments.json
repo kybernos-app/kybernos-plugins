@@ -1,0 +1,505 @@
+{
+  "id": "appointments",
+  "version": "1.0.0",
+  "name": {
+    "en": "Appointments",
+    "fr": "Rendez-vous"
+  },
+  "description": {
+    "en": "The services that can be booked and the appointments, on the employees and their hours.",
+    "fr": "Les prestations à réserver et les rendez-vous, sur les employés et leurs horaires."
+  },
+  "requires": [
+    "core",
+    "people"
+  ],
+  "objects": [
+    {
+      "key": "service",
+      "label": {
+        "en": "Services",
+        "fr": "Prestations"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Service",
+            "fr": "Prestation"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "live",
+              "label": {
+                "en": "Offered",
+                "fr": "Proposée"
+              },
+              "color": "green"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "duration",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Duration (min)",
+            "fr": "Durée (min)"
+          }
+        },
+        {
+          "key": "buffer",
+          "type": "number",
+          "label": {
+            "en": "Break after (min)",
+            "fr": "Pause après (min)"
+          }
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Price",
+            "fr": "Prix"
+          }
+        },
+        {
+          "key": "pay",
+          "type": "choice",
+          "options": [
+            {
+              "key": "none",
+              "label": {
+                "en": "On site",
+                "fr": "Sur place"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "deposit",
+              "label": {
+                "en": "Deposit of 30%",
+                "fr": "Acompte de 30 %"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "full",
+              "label": {
+                "en": "Full price",
+                "fr": "Prix complet"
+              },
+              "color": "green"
+            }
+          ],
+          "label": {
+            "en": "Payment",
+            "fr": "Paiement"
+          }
+        },
+        {
+          "key": "cancel",
+          "type": "choice",
+          "options": [
+            {
+              "key": "h24",
+              "label": {
+                "en": "Up to 24 h before",
+                "fr": "Jusqu’à 24 h avant"
+              },
+              "color": "green"
+            },
+            {
+              "key": "h48",
+              "label": {
+                "en": "Up to 48 h before",
+                "fr": "Jusqu’à 48 h avant"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "never",
+              "label": {
+                "en": "Not free",
+                "fr": "Non"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Free cancellation",
+            "fr": "Annulation gratuite"
+          }
+        },
+        {
+          "key": "place",
+          "type": "choice",
+          "options": [
+            {
+              "key": "shop",
+              "label": {
+                "en": "At our place",
+                "fr": "Sur place"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "home",
+              "label": {
+                "en": "At the customer’s",
+                "fr": "Chez le client"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "video",
+              "label": {
+                "en": "Video call",
+                "fr": "En visio"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "phone",
+              "label": {
+                "en": "Phone call",
+                "fr": "Par téléphone"
+              },
+              "color": "amber"
+            }
+          ],
+          "label": {
+            "en": "Place",
+            "fr": "Lieu"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "many": true,
+          "inverse": {
+            "en": "Services",
+            "fr": "Prestations"
+          },
+          "label": {
+            "en": "Employees",
+            "fr": "Employés"
+          }
+        },
+        {
+          "key": "description",
+          "type": "longtext",
+          "label": {
+            "en": "Description",
+            "fr": "Description"
+          }
+        }
+      ]
+    },
+    {
+      "key": "appointment",
+      "label": {
+        "en": "Appointments",
+        "fr": "Rendez-vous"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Customer",
+            "fr": "Client"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "to": "contact",
+          "inverse": {
+            "en": "Appointments",
+            "fr": "Rendez-vous"
+          },
+          "label": {
+            "en": "Contact",
+            "fr": "Contact"
+          }
+        },
+        {
+          "key": "service",
+          "type": "relation",
+          "to": "service",
+          "inverse": {
+            "en": "Appointments",
+            "fr": "Rendez-vous"
+          },
+          "label": {
+            "en": "Service",
+            "fr": "Prestation"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "inverse": {
+            "en": "Appointments",
+            "fr": "Rendez-vous"
+          },
+          "label": {
+            "en": "With",
+            "fr": "Avec"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "pending",
+              "label": {
+                "en": "To confirm",
+                "fr": "À confirmer"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "confirmed",
+              "label": {
+                "en": "Confirmed",
+                "fr": "Confirmé"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Terminé"
+              },
+              "color": "green"
+            },
+            {
+              "key": "no_show",
+              "label": {
+                "en": "No-show",
+                "fr": "Pas venu"
+              },
+              "color": "red"
+            },
+            {
+              "key": "cancelled",
+              "label": {
+                "en": "Cancelled",
+                "fr": "Annulé"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "required": true,
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "time",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Time",
+            "fr": "Heure"
+          }
+        },
+        {
+          "key": "duration",
+          "type": "number",
+          "label": {
+            "en": "Duration (min)",
+            "fr": "Durée (min)"
+          }
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Price",
+            "fr": "Prix"
+          }
+        },
+        {
+          "key": "paid",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Paid",
+            "fr": "Déjà payé"
+          }
+        },
+        {
+          "key": "payment",
+          "type": "choice",
+          "options": [
+            {
+              "key": "due",
+              "label": {
+                "en": "To pay",
+                "fr": "À régler"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "deposit",
+              "label": {
+                "en": "Deposit paid",
+                "fr": "Acompte payé"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "paid",
+              "label": {
+                "en": "Paid",
+                "fr": "Payé"
+              },
+              "color": "green"
+            },
+            {
+              "key": "refund",
+              "label": {
+                "en": "To refund",
+                "fr": "À rembourser"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Payment",
+            "fr": "Paiement"
+          }
+        },
+        {
+          "key": "source",
+          "type": "choice",
+          "options": [
+            {
+              "key": "online",
+              "label": {
+                "en": "Online",
+                "fr": "En ligne"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "phone",
+              "label": {
+                "en": "Phone",
+                "fr": "Téléphone"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "desk",
+              "label": {
+                "en": "On site",
+                "fr": "Sur place"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "kaby",
+              "label": {
+                "en": "Kaby",
+                "fr": "Kaby"
+              },
+              "color": "purple"
+            }
+          ],
+          "label": {
+            "en": "Source",
+            "fr": "Origine"
+          }
+        },
+        {
+          "key": "email",
+          "type": "email",
+          "protection": "personal",
+          "label": {
+            "en": "E-mail",
+            "fr": "E-mail"
+          }
+        },
+        {
+          "key": "phone",
+          "type": "phone",
+          "protection": "personal",
+          "label": {
+            "en": "Phone",
+            "fr": "Téléphone"
+          }
+        },
+        {
+          "key": "address",
+          "type": "text",
+          "protection": "personal",
+          "label": {
+            "en": "Address",
+            "fr": "Adresse"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "protection": "personal",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "appointment",
+      "id": "appointments-1-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    }
+  ]
+}

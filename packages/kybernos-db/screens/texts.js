@@ -357,6 +357,7 @@ const FR = {
   'Add files from this device': 'Ajouter des fichiers de cet appareil',
   '(not available)': '(indisponible)',
   'Not saved:': 'Pas enregistré :',
+  Introduction: 'Présentation', Employees: 'Employés', Payment: 'Paiement',
   'Try again': 'Réessayer',
   'Loading…': 'Chargement…',
   'This app is not on this computer any more.': 'Cette app n’est plus sur cet ordinateur.',

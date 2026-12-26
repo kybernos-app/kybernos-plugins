@@ -40,6 +40,11 @@ const LAY = {
   /* the same tables as the CRM's, the way the HelpDesk calls them and lays them out: `<app>:<table>` */
   'helpdesk:activity': { en: 'Interaction', fr: 'Interaction', plural: ['Interactions', 'Interactions'], icon: 'message-circle', status: 'type', main: [['contact', 'agent_name'], ['outcome', 'ticket']], secs: [['Details', 0, [['title', 'type', 'subject', 'summary'], ['day', 'direction', 'duration', 'body']]]], cols: ['type', 'outcome', 'ticket', 'contact'], std: [], sort: 'happened_at' },
   'helpdesk:contact': { noband: 1, en: 'Customer', fr: 'Client', plural: ['Customers', 'Clients'], icon: 'user', main: [['name_', 'company'], ['email', 'phone', 'city']], secs: [], cols: ['company', 'email', 'phone', 'city'], std: ['name_', 'email', 'phone'] },
+  /* the week of an employee is written by the block of planning.js, not as a text */
+  staff: { en: 'Employee', fr: 'Employé', icon: 'user', alone: 1, hide: ['hours'], view: 'planning', main: [['title', 'role', 'status'], ['email', 'phone', 'since']], secs: [['Introduction', 0, [['bio'], ['photo']]]], cols: ['role', 'status', 'phone'], std: ['title', 'role'], done: ['active'], sort: 'title' },
+  time_off: { en: 'Time off', fr: 'Absence', icon: 'ban', main: [['title', 'staff', 'status'], ['date', 'until', 'period']], secs: [['Notes', 0, [['notes']]]], cols: ['staff', 'status', 'date', 'until'], std: ['staff', 'status'], done: ['ok'], by: 'staff', sort: 'date' },
+  service: { en: 'Service', fr: 'Prestation', icon: 'layers', main: [['title', 'price', 'pay', 'cancel'], ['duration', 'buffer', 'place', 'status']], secs: [['Employees', 1, [['staff']]], ['Description', 1, [['description']]]], cols: ['status', 'price', 'duration', 'pay'], std: ['title', 'status'], done: ['live'], sort: 'title' },
+  appointment: { en: 'Appointment', fr: 'Rendez-vous', icon: 'calendar-days', view: 'calendar', alone: 1, main: [['title', 'service', 'staff', 'status'], ['date', 'duration', 'time']], secs: [['Payment', 0, [['price', 'paid'], ['payment', 'source']]], ['Contact', 0, [['contact', 'email', 'phone'], ['address']]], ['Notes', 0, [['notes']]]], cols: ['status', 'date', 'time', 'service', 'staff'], std: ['title', 'status', 'staff'], done: ['done'], by: 'staff', sort: 'date' },
   project: { en: 'Project', fr: 'Projet', icon: 'folder-kanban' },
   project_task: { en: 'Task', fr: 'Tâche', icon: 'square-check-big' },
 };
@@ -102,6 +107,9 @@ const SCREEN_APPS = {
   properties: { name: kt('Agence immobilière', 'Real estate agency'), icon: 'building-2', color: '#9c4221', tables: ['contact'], rules: ['property', 'sales', 'lettings'], side: [['property'], ['sales'], ['lettings'], ['Reports', 'Rapports', 'notepad-text', [['property', 'district', 'Properties by District', 'Biens par quartier'], ['sales', 'source', 'Sales by Source', 'Ventes par origine']]]],
     home: () => [panelOf('for_sale'), panelOf('to_let'), panelOf('open_sales'), panelOf('offers'), panelOf('ideas'), panelOf('next'), panelOf('mandates'), panelOf('viewings')] },
 };
+SCREEN_APPS.people = { name: kt('Équipe', 'People'), icon: 'users', color: '#7b3fa0', rules: ['time_off'], tables: ['service', 'appointment'], side: [['staff'], ['time_off']], home: () => ['here', 'offasked', 'offnext'].map(panelOf) };
+SCREEN_APPS.appointments = { name: kt('Rendez-vous', 'Appointments'), icon: 'calendar-days', color: '#0b7f75', rules: ['appointment'], tables: ['contact'], side: [['appointment'], ['service'], ['staff'], ['time_off'], ['Reports', 'Rapports', 'notepad-text', [['appointment', 'service', 'Appointments by Service', 'Rendez-vous par prestation'], ['appointment', 'staff', 'Appointments by Employee', 'Rendez-vous par employé']]]],
+  home: () => ['ap7', 'apwait', 'apmonth', 'apmoney', 'apnext', 'offasked'].map(panelOf) };
 /* the skills are files, not tables: skills.js reads them, makes the side and the home */
 SCREEN_APPS.skills = { name: 'Skills', icon: 'sparkles', color: '#7048e8', rules: ['skill'], tables: [], side: [], home: () => [] };
 /* the page of notes.html (notes.js), which reads the tables a note can name when the base has them */
@@ -154,7 +162,9 @@ const real = v => Array.isArray(v) ? v.map(real) : IDS.get(v) ?? (PARTS.refs && 
 const same = (a, b) => Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a || []) === JSON.stringify(b || []) : (a ?? '') === (b ?? '');
 /* the host may change other records after a write (a total, a stock): they are read again as soon as nothing waits */
 const queue = fn => { WAIT++; LINE = LINE.then(fn).catch(() => {}).finally(() => { WAIT--; if (!WAIT) setTimeout(watch, 40); }); };
-const why = r => r.error === 'waiting' ? kt('envoyé dans « À valider », rien ne change avant un accord', 'sent to “To Approve”, nothing changes before somebody approves') : r.error === 'forbidden' ? kt('tes droits ne le permettent pas', 'your rights do not allow it') : r.errors?.[0]?.message || r.message || kt('le serveur local ne répond pas', 'the local server does not answer');
+/* the refusals of a module in the language of the page, by code: the host words them for the agents */
+const REFUSALS = {};
+const why = r => REFUSALS[r.error] || (r.error === 'waiting' ? kt('envoyé dans « À valider », rien ne change avant un accord', 'sent to “To Approve”, nothing changes before somebody approves') : r.error === 'forbidden' ? kt('tes droits ne le permettent pas', 'your rights do not allow it') : r.errors?.[0]?.message || r.message || kt('le serveur local ne répond pas', 'the local server does not answer'));
 /* `at`: what was typed when a rule prevented it. It goes back on screen, not saved, so that nobody types it twice */
 /* `again` makes the change one that is still to be sent. `PARTS.unsent(again)`: for an app that sends it once more by itself when the host gave no answer */
 async function refused(d, r, at, again) {

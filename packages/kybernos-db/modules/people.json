@@ -1,0 +1,256 @@
+{
+  "id": "people",
+  "version": "1.0.0",
+  "name": {
+    "en": "People",
+    "fr": "Équipe"
+  },
+  "description": {
+    "en": "The employees, their working hours and their time off.",
+    "fr": "Les employés, leurs horaires et leurs absences."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "staff",
+      "label": {
+        "en": "Employees",
+        "fr": "Employés"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "role",
+          "type": "text",
+          "label": {
+            "en": "Job",
+            "fr": "Métier"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "active",
+              "label": {
+                "en": "Working",
+                "fr": "En poste"
+              },
+              "color": "green"
+            },
+            {
+              "key": "left",
+              "label": {
+                "en": "Left",
+                "fr": "Parti"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "hours",
+          "type": "longtext",
+          "label": {
+            "en": "Working hours",
+            "fr": "Horaires"
+          }
+        },
+        {
+          "key": "email",
+          "type": "email",
+          "protection": "personal",
+          "label": {
+            "en": "E-mail",
+            "fr": "E-mail"
+          }
+        },
+        {
+          "key": "phone",
+          "type": "phone",
+          "protection": "personal",
+          "label": {
+            "en": "Phone",
+            "fr": "Téléphone"
+          }
+        },
+        {
+          "key": "since",
+          "type": "date",
+          "protection": "personal",
+          "label": {
+            "en": "Start date",
+            "fr": "Arrivée"
+          }
+        },
+        {
+          "key": "bio",
+          "type": "longtext",
+          "label": {
+            "en": "Introduction",
+            "fr": "Présentation"
+          }
+        },
+        {
+          "key": "photo",
+          "type": "attachment",
+          "label": {
+            "en": "Photo",
+            "fr": "Photo"
+          }
+        }
+      ]
+    },
+    {
+      "key": "time_off",
+      "label": {
+        "en": "Time off",
+        "fr": "Absences"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Reason",
+            "fr": "Motif"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "inverse": {
+            "en": "Time off",
+            "fr": "Absences"
+          },
+          "label": {
+            "en": "Employee",
+            "fr": "Employé"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "asked",
+              "label": {
+                "en": "Requested",
+                "fr": "Demandée"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "ok",
+              "label": {
+                "en": "Accepted",
+                "fr": "Acceptée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "no",
+              "label": {
+                "en": "Refused",
+                "fr": "Refusée"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "required": true,
+          "label": {
+            "en": "From",
+            "fr": "Du"
+          }
+        },
+        {
+          "key": "until",
+          "type": "date",
+          "label": {
+            "en": "To",
+            "fr": "Au"
+          }
+        },
+        {
+          "key": "period",
+          "type": "choice",
+          "options": [
+            {
+              "key": "day",
+              "label": {
+                "en": "All day",
+                "fr": "Toute la journée"
+              }
+            },
+            {
+              "key": "am",
+              "label": {
+                "en": "Morning",
+                "fr": "Le matin"
+              }
+            },
+            {
+              "key": "pm",
+              "label": {
+                "en": "Afternoon",
+                "fr": "L’après-midi"
+              }
+            }
+          ],
+          "label": {
+            "en": "Part of the day",
+            "fr": "Moment"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "protection": "personal",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "time_off",
+      "id": "people-1-off",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    }
+  ]
+}

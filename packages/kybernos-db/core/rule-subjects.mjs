@@ -1,4 +1,4 @@
-// What the rules of Sales, Real estate, ALM, Knowledge and Creative Studio can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
+// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People and Appointments can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
 // are made by `workRow` and `workTimes` below, so a subject is described in this one file. Pure.
 //
 //   m, f, n   as in business-rules.mjs. `say` is how a condition reads in a sentence ({a}: the measure, {de}: the same after « de »), `when` how a gesture does
@@ -55,6 +55,25 @@ export const WORK = Object.freeze({
     m: [LATE_M, amount(/loyers?|montants?|rents?|amounts?|locations?|lettings?/, 'Rent', 'Loyer')],
     f: [LATE_F], n: ['stage', 'source', 'priority'],
   },
+  appointment: {
+    app: 'appointments', one: { en: 'an appointment', fr: 'un rendez-vous' }, re: /rendez.vous|rdv|appointments?|bookings?|reservations?/, contact: true,
+    m: [{ ...amount(/prix|prices?|montants?|amounts?|rendez.vous|rdv|appointments?/, 'Price', 'Prix'), of: 'price' }],
+    f: [
+      { k: 'cancel', re: /(est |soit |is |be )?(annul\w+|cancel\w*)/, label: { en: 'cancelled', fr: 'annulé' }, does: true, to: ['status', ['cancelled']], when: { en: 'An appointment is cancelled', fr: 'Un rendez-vous est annulé' } },
+      { k: 'noshow', re: /((un |le |a |the )?(clients?|customers?) )?((n est |est )?pas (venue?|presente?)|ne (vient|vienn\w+|se presente) pas|(does not|did not|doesn t|didn t) (come|show up)|no.shows?)/, label: { en: 'no-show', fr: 'client pas venu' }, does: true, to: ['status', ['no_show']], when: { en: 'A customer does not come', fr: 'Un client ne vient pas' } },
+      { k: 'nostaff', re: /(sans|aucun) (employe|personne)|(without|no) (an? )?(employee|staff)/, label: { en: 'without an employee', fr: 'sans employé' }, say: { en: 'nobody is given to it', fr: 'personne ne le prend' } },
+    ],
+    n: ['status', 'source', 'payment'],
+  },
+  time_off: {
+    app: 'people', one: { en: 'a time off', fr: 'une absence' }, re: /absences?|conges?|vacances|time off|holidays?|leaves?/,
+    m: [{ k: 'length', unit: 'day', re: /dur\w+|lasts?|length|absences?|conges?|time off|holidays?|leaves?/, label: { en: 'Length', fr: 'Durée' }, say: { en: 'it lasts {a}', fr: 'la durée est {de}' } }],
+    f: [
+      { k: 'accept', re: /(est |soit |is |be )?accept\w*/, label: { en: 'accepted', fr: 'acceptée' }, does: true, to: ['status', ['ok']], when: { en: 'A time off is accepted', fr: 'Une absence est acceptée' } },
+      { k: 'refuse', re: /(est|soit|is|be|kaby) (refus\w+|declin\w+)/, label: { en: 'refused', fr: 'refusée' }, does: true, to: ['status', ['no']], when: { en: 'A time off is refused', fr: 'Une absence est refusée' } },
+    ],
+    n: ['status'],
+  },
   bug: {
     app: 'alm', one: { en: 'a bug', fr: 'un bug' }, re: /bugs?|anomalies?|defauts?|defects?/, open: ['status', ['open', 'in_fix', 'reopened']],
     m: [{ k: 'age', unit: 'day', re: /(est |reste |is |has been |stays )?(ouverte?|open|unresolved)( depuis| for)?|depuis/, label: { en: 'Age of the open bug', fr: 'Âge du bug ouvert' }, daily: true, say: { en: 'it is still open {a} after it was created', fr: 'il est encore ouvert {a} après sa création' } }],
@@ -97,7 +116,7 @@ export const WORK = Object.freeze({
 export const isWork = (object) => Object.hasOwn(WORK, object)
 
 const FLAGS = {
-  noaddress: (v) => blank(v.address), notracking: (v) => blank(v.tracking), nophoto: (v) => blank(v.photo), noenergy: (v) => blank(v.energy), nofix: (v) => blank(v.fix), failed: (v) => v.verdict === 'failed', noproof: (v) => blank(v.evidence),
+  noaddress: (v) => blank(v.address), nostaff: (v) => blank(v.staff), notracking: (v) => blank(v.tracking), nophoto: (v) => blank(v.photo), noenergy: (v) => blank(v.energy), nofix: (v) => blank(v.fix), failed: (v) => v.verdict === 'failed', noproof: (v) => blank(v.evidence),
   nobug: (v) => blank(v.bugs), empty: (v) => blank(v.body), nolicence: (v) => blank(v.licence),
   norights: (v, get) => (Array.isArray(v.assets) ? v.assets : [v.assets]).some((id) => { const a = blank(id) ? null : get('creative_asset', id); return isPlain(a) && a.deleted === null && a.values.rights === 'to_check' }),
 }
@@ -107,7 +126,8 @@ export function workRow (object, v, get) {
   return {
     ...Object.fromEntries(S.n.map((n) => [n, v[n] ?? ''])),
     ...Object.fromEntries(S.f.filter((y) => FLAGS[y.k] !== undefined).map((y) => [y.k, FLAGS[y.k](v, get)])),
-    ...(object === 'property' ? { price: num(v.price) } : S.m.some((y) => y.k === 'amount') ? { amount: num(v.value) } : {}),
+    ...(object === 'property' ? { price: num(v.price) } : S.m.some((y) => y.k === 'amount') ? { amount: num(v[S.m.find((y) => y.k === 'amount').of ?? 'value']) } : {}),
+    ...(object === 'time_off' && !blank(v.date) ? { length: Math.round((Date.parse(v.until || v.date) - Date.parse(v.date)) / DAY) + 1 } : {}),
   }
 }
 /** The gestures of a write: the choices it has just reached. `was` is null for a new record. */
