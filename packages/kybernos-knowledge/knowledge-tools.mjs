@@ -7,6 +7,7 @@
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { ARTICLES, articleCollection, publishedArticles } from './articles.mjs'
 
 export const TOOL_SEARCH = 'knowledge_search'
 export const TOOL_LIST = 'knowledge_list'
@@ -50,15 +51,15 @@ export const specDefinition = (o) => ({
 export function buildKnowledgeTools (store) {
   const searchSpec = {
     name: TOOL_SEARCH,
-    description: 'Search the local Kybernos knowledge base (indexed workspace Markdown, text, CSV, DOCX, and PDF documents) and return citable passages.',
+    description: 'Search the Kybernos knowledge base (the published articles of the Knowledge app, and indexed folders of Markdown, text, CSV, DOCX and PDF documents) and return citable passages. An article written for the team only is never quoted to a customer.',
     parameters: {
       query: { type: 'string', description: 'Search query (keywords or phrase).' },
-      collection: { type: 'string', description: 'Optional collection ID or name to restrict the search.' },
-      frontDeskOnly: { type: 'boolean', description: 'When true, search only collections shared with Front Desk.' },
+      collection: { type: 'string', description: 'Optional collection ID or name to restrict the search; "articles" for the articles alone.' },
+      frontDeskOnly: { type: 'boolean', description: 'When true, search only what may be told to customers: articles written for them and collections shared with Front Desk.' },
       limit: { type: 'number', description: 'Maximum passages to return (1-10, default 6).' }
     },
     required: ['query'],
-    execute: async (args = {}) => {
+    execute: async (args = {}, exec) => {
       const q = typeof args.query === 'string' ? args.query.trim() : ''
       if (q === '') return { ok: false, error: 'query-required', results: [] }
       const limit = Math.max(1, Math.min(10, Number(args.limit) || 6))
@@ -66,13 +67,14 @@ export function buildKnowledgeTools (store) {
         query: q,
         collection: typeof args.collection === 'string' ? args.collection : '',
         frontDeskOnly: args.frontDeskOnly === true,
-        limit
+        limit,
+        also: articleCollection(publishedArticles({ exec: { ...exec, name: TOOL_SEARCH }, customers: args.frontDeskOnly === true }))
       })
     },
     render: (_args, value) => {
       if (!value || value.ok === false) return 'Knowledge search error: ' + String((value && value.error) || 'unknown')
       if (!Array.isArray(value.results) || value.results.length === 0) {
-        return 'No matching passages found in the local knowledge base for "' + String(value.query || '') + '".'
+        return 'No matching passages found in the knowledge base for "' + String(value.query || '') + '".'
       }
       const lines = ['Knowledge base hits (' + value.results.length + ' of ' + value.totalHits + '):']
       for (let i = 0; i < value.results.length; i += 1) {
@@ -86,15 +88,17 @@ export function buildKnowledgeTools (store) {
 
   const listSpec = {
     name: TOOL_LIST,
-    description: 'List indexed local knowledge collections and, optionally, the documents inside a given collection.',
+    description: 'List the indexed knowledge collections and the published articles, or the documents inside a given collection ("articles" for the articles).',
     parameters: {
       collection: { type: 'string', description: 'Optional collection ID or name to inspect its indexed documents.' }
     },
     required: [],
-    execute: async (args = {}) => {
+    execute: async (args = {}, exec) => {
       const col = typeof args.collection === 'string' ? args.collection.trim() : ''
+      const articles = publishedArticles({ exec: { ...exec, name: TOOL_LIST } })
+      if (col.toLowerCase() === ARTICLES) return { ok: true, articles: articles.map(({ title, audience }) => ({ title, audience })) }
       if (col !== '') return store.listDocuments(col)
-      return { ok: true, collections: store.listCollections() }
+      return { ok: true, collections: store.listCollections(), articleCount: articles.length }
     },
     render: (_args, value) => {
       if (!value || value.ok === false) return 'Knowledge list error: ' + String((value && value.error) || 'unknown')
@@ -103,11 +107,14 @@ export function buildKnowledgeTools (store) {
         if (value.documents.length === 0) return header + '\n(no supported documents indexed)'
         return [header, ...value.documents.slice(0, 40).map((d) => '- ' + d.relPath + ' (' + d.format + ', ' + d.chunks + ' chunks)')].join('\n')
       }
+      if (Array.isArray(value.articles)) return value.articles.length === 0 ? 'No published article.' : value.articles.map((a) => '- ' + a.title + ' (' + (a.audience === 'customers' ? 'for customers' : 'team only') + ')').join('\n')
       const cols = Array.isArray(value.collections) ? value.collections : []
-      if (cols.length === 0) return 'No local knowledge collections are configured yet.'
+      const written = value.articleCount > 0 ? 'Published articles: ' + value.articleCount + ' (collection "articles").' : ''
+      if (cols.length === 0) return written || 'No local knowledge collections are configured yet.'
       return [
         'Local knowledge collections (' + cols.length + '):',
-        ...cols.map((c) => '- ' + c.id + ' ("' + c.name + '"): ' + c.docCount + ' docs, ' + c.chunkCount + ' chunks' + (c.includeFrontDesk ? ' [front-desk]' : '') + ' · wiki: ' + c.wikiPath)
+        ...cols.map((c) => '- ' + c.id + ' ("' + c.name + '"): ' + c.docCount + ' docs, ' + c.chunkCount + ' chunks' + (c.includeFrontDesk ? ' [front-desk]' : '') + ' · wiki: ' + c.wikiPath),
+        ...(written ? [written] : [])
       ].join('\n')
     }
   }

@@ -8,6 +8,7 @@ Local-first document knowledge base and auto-maintained Markdown wiki for DSH.
 - **Incremental local index**: skips unchanged files via `(mtime, size)` and SHA-256 checks, prunes deleted files, and skips symlinks, hidden folders, and secret files (`.env*`, `*.key`, `*.pem`, `.credentials*`).
 - **BM25 lexical search**: accent- and case-insensitive search with title, section heading, and phrase boosting; masks secret-looking tokens in snippets and returns exact citations (`[Collection] path#section (locator)`).
 - **Auto-maintained Markdown wiki**: writes `<DSH_HOME>/kybernos/knowledge/wiki/<collection>/index.md` and per-document outline pages under `pages/`.
+- **Articles of the Knowledge app** (`articles.mjs`): `knowledge_search` and `knowledge_list` also give the published articles of `kybernos-db`, read through its seam with the rights of the agent who asks. A draft is never given, and the front desk only gets the articles written for customers.
 - **Agent & Front Desk exposure**:
   - Registers `knowledge_search` and `knowledge_list` on DSH's `tools` service.
   - Injects a concise Kaby `systemPrompt.context` brief only when at least one collection is indexed.

@@ -22,9 +22,14 @@ import { AUTHORITY, SESSION_SECRET, browserHeaders, installSession } from './lib
 import { ensureBusiness } from './modules/engine.mjs'
 import { pathsOf } from './modules/host.mjs'
 import { installProducts } from './modules/products.mjs'
+import { installShipped } from './modules/shipped.mjs'
 import { PERSON_HEADER, pageSeat } from './page-person.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { crmClosedTo, guardedCrmTool } from '../kybernos-plugin/crm-store.mjs'
+import { publishedArticles } from '../kybernos-knowledge/articles.mjs'
+import { renderBrief } from '../kybernos-knowledge/knowledge-brief.mjs'
+import { createKnowledgeStore } from '../kybernos-knowledge/knowledge-store.mjs'
+import { buildKnowledgeTools } from '../kybernos-knowledge/knowledge-tools.mjs'
 
 let count = 0
 const ok = async (label, fn) => { await fn(); count++; console.log('ok  ', label) }
@@ -500,6 +505,59 @@ await ok('a role and a profile keep the words that describe them', () => {
   assert.deepEqual([r.policy.roles[0].description, 'description' in r.policy.profiles[0]], ['Answers customers', false])
   p.roles[0].description = 'x'.repeat(161)
   assert.equal(normalizePolicy(p).errors[0].path, 'roles.0.description')
+})
+
+await ok('every change of the rights is kept: who, when, and what, for an administrator alone', () => {
+  const w = world(null)
+  const save = (policy) => { const { revision } = w.access.view({ id: OWNER }); const r = w.access.save({ id: OWNER }, { policy, revision }); assert.equal(r.ok, true, JSON.stringify(r)); return r }
+  const first = policyFor(w.id, { on: false })
+  save(first)
+  assert.equal(w.access.history({ id: OWNER }, {}).entries.length, 1)
+  const next = structuredClone(first)
+  next.on = true
+  next.roles[0].grants[1].edit = 'ask'
+  next.people[0].profiles = ['sales-team']
+  next.people.pop()
+  next.agents.named.push({ id: 'Writer', profiles: ['ai'] })
+  save(next)
+  save(next)
+  const { entries, next: more } = w.access.history({ id: OWNER }, {})
+  assert.deepEqual([entries.length, more], [2, null], 'a save that changes nothing leaves no line')
+  assert.deepEqual([entries[0].who.owner, entries[0].who.id, Math.abs(Date.now() - entries[0].at) < 5000], [true, OWNER, true])
+  assert.deepEqual(entries[0].changes, [
+    { what: 'rights', op: 'on' },
+    { what: 'role', id: 'support', name: 'Support', op: 'changed', fields: [{ field: 'grant', db: w.id, object: 'customer', right: 'edit', was: 'no', now: 'ask' }] },
+    { what: 'person', id: NORA, name: 'Nora', op: 'changed', fields: [{ field: 'profiles', was: ['support-team'], now: ['sales-team'] }] },
+    { what: 'person', id: LEA, name: 'Léa', op: 'removed', fields: [{ field: 'profiles', was: ['manager'], now: [] }] },
+    { what: 'agent', id: 'Writer', name: 'Writer', op: 'added', fields: [{ field: 'profiles', was: [], now: ['ai'] }] },
+  ])
+  assert.deepEqual([w.access.history({ id: NORA }, {}).error, w.access.history({}, {}).error], ['forbidden', 'forbidden'])
+  const one = w.access.history({ id: OWNER }, { limit: '1' })
+  assert.deepEqual([one.entries.length, w.access.history({ id: OWNER }, { limit: '1', before: one.next }).entries[0].changes.length > 1], [1, true])
+})
+await ok('Knowledge: a shipped module anybody asks for by name, and its articles follow the rights', () => {
+  const w = world(null)
+  const paths = pathsOf(w.service.dir)
+  const put = () => installShipped(w.service, { id: 'knowledge', lang: 'fr', snapshots: paths.snapshots })
+  assert.deepEqual([put().installed, put().installed, installShipped(w.service, { id: 'nope' }).code], [['knowledge'], [], 'unknown_module'])
+  const article = (title, status, audience, body) => assert.equal(w.db.create('knowledge_article', { title, status, audience, body }, 'person').ok, true)
+  article('Refund a customer', 'published', 'team', '# Refund\n\nWithin 30 days. Above 50 euros ask a manager.')
+  article('Opening hours', 'published', 'customers', 'Open from nine to six.')
+  article('Refund policy to come', 'draft', 'team', 'Refund: not decided.')
+  const off = publishSeam(w.service, () => w.api, w.access)
+  try {
+    const [search, list] = buildKnowledgeTools({ search: createKnowledgeStore({ dir: join(root, 'k' + (n++)) }).search, listCollections: () => [], listDocuments: () => ({ ok: false }) })
+    return (async () => {
+      const found = async (args) => (await search.execute(args, {})).results.map((r) => r.title)
+      assert.deepEqual([await found({ query: 'refund' }), await found({ query: 'refund', frontDeskOnly: true }), await found({ query: 'open nine', frontDeskOnly: true })], [['Refund a customer'], [], ['Opening hours']], 'a draft is never found, nor what is for the team when a customer asks')
+      assert.match(search.render({}, await search.execute({ query: 'manager' }, {})), /\[Articles\] Refund a customer/)
+      assert.deepEqual([(await list.execute({}, {})).articleCount, (await list.execute({ collection: 'articles' }, {})).articles.length], [2, 2])
+      assert.match(renderBrief(() => [], () => publishedArticles().length), /2 published articles/)
+      // the profile of the agents does not name the table: it finds nothing there
+      assert.equal(w.access.save({ id: OWNER }, { policy: policyFor(w.id), revision: 'none' }).ok, true)
+      assert.deepEqual([await found({ query: 'refund' }), publishedArticles().length], [[], 0])
+    })().finally(off)
+  } catch (e) { off(); throw e }
 })
 
 rmSync(root, { recursive: true, force: true })

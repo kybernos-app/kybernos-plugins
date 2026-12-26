@@ -31,7 +31,8 @@ import { makeScreenComments } from './screen-comments.mjs'
 import { makeScreenLayouts } from './screen-layouts.mjs'
 import { stockTools } from './agent/stock-tools.mjs'
 import { almTools } from './agent/alm-tools.mjs'
-import { ALM, activeIn } from './modules/alm.mjs'
+import { ALM, ALM_FIXES, activeIn } from './modules/alm.mjs'
+import { OFFERED } from './modules/shipped.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
 import { esignGate, esignTools } from './agent/esign-tools.mjs'
 import { isReserved, makeAccess } from './access/index.mjs'
@@ -440,12 +441,13 @@ export function apply (ctx, options = {}) {
         const signer = makeSigner({ get: (name) => ctx.get(name) })
         const hold = held === null ? undefined : held.call
         const put = (tool) => { const retrait = registry.register(access.guardTool(tool)); if (typeof retrait === 'function') retraits.push(retrait) }
-        // the ALM tools cost words in every chat: they are there only once the base has the module
-        let alm = false
-        const putAlm = () => { if (!alm) { alm = true; for (const tool of [...almTools(seen, { signer }), layouts.tool()]) put(tool) } }
-        for (const tool of [...dbTools(seen, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(seen, { paths: pathsOf(dbsDir(home)), added: putAlm }), ...stockTools(seen, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
+        // these tools cost words in every chat: they are there only once the base has a module they serve
+        const there = new Set()
+        const once = (name, tools) => { if (!there.has(name)) { there.add(name); for (const tool of tools()) put(tool) } }
+        const toolsFor = (id) => { once('layout', () => [layouts.tool()]); if (id === ALM || id === ALM_FIXES) once('alm', () => almTools(seen, { signer })) }
+        for (const tool of [...dbTools(seen, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(seen, { paths: pathsOf(dbsDir(home)), added: toolsFor }), ...stockTools(seen, { signer, hold }), comments.tool(signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
         const base = businessOf(service, pathsOf(dbsDir(home)))
-        if (!base.err && activeIn(base.db, ALM)) putAlm()
+        if (!base.err) for (const id of OFFERED) if (activeIn(base.db, id)) toolsFor(id)
       } catch (e) { say('tools not registered: ' + why(e)) }
     }
     if (ctx.get('tools') !== undefined) mountTools(ctx)

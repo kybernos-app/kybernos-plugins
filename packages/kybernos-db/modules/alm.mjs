@@ -20,8 +20,8 @@ import { validateModule } from './spec.mjs'
 
 export const ALM = 'alm'
 export const ALM_FIXES = 'alm-fixes'
-/** The shipped modules a person can ask for by name (agent/module-tools.mjs). */
-export const OFFERED = Object.freeze([ALM, ALM_FIXES])
+/** The two parts of the ALM, in the order they are put in the base. */
+export const ALM_MODULES = Object.freeze([ALM, ALM_FIXES])
 export const VERDICTS = Object.freeze(['passed', 'failed', 'blocked'])
 export const CAMPAIGN_STATES = Object.freeze(['in_progress', 'fixed', 'to_verify', 'released', 'stopped'])
 const HOLD_HOURS = 2
@@ -39,7 +39,7 @@ export const activeIn = (db, id) => db.modules().some((m) => m.id === id && m.st
 
 /** Puts `alm` (and `alm-fixes` when asked for by that id) in the business base, with the modules it needs: `{ ok: true, db, installed: [ids] }`. Asked again, it changes nothing. */
 export function installAlm (service, { id = ALM, lang = 'en', by = 'person', snapshots }) {
-  if (!OFFERED.includes(id)) return no('unknown_module', 'no shipped module "' + String(id) + '"')
+  if (!ALM_MODULES.includes(id)) return no('unknown_module', 'no shipped module "' + String(id) + '"')
   const p = projectsDoor(service).link({ lang, by })
   if (!p.ok) return no(p.error, p.message)
   const db = service.byId(p.db).db
@@ -48,7 +48,7 @@ export function installAlm (service, { id = ALM, lang = 'en', by = 'person', sna
     const t = projectTasksDoor(service).link({ by })
     if (!t.ok) return no(t.error, t.message)
   }
-  for (const want of id === ALM ? [ALM] : OFFERED) {
+  for (const want of id === ALM ? [ALM] : ALM_MODULES) {
     if (activeIn(db, want)) continue
     const known = db.modules().some((m) => m.id === want)
     const v = validateModule(almManifest(want), known ? [] : db.objects({ all: true }), { lang: languageOfDb(db) })

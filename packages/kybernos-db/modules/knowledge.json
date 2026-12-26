@@ -1,0 +1,176 @@
+{
+  "id": "knowledge",
+  "version": "1.0.0",
+  "name": {
+    "en": "Knowledge",
+    "fr": "Connaissances"
+  },
+  "description": {
+    "en": "The articles your company keeps: how things are done, for the team or for the customers. Kaby reads the published ones.",
+    "fr": "Les articles que ton entreprise garde : comment faire les choses, pour l’équipe ou pour les clients. Kaby lit ceux qui sont publiés."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "knowledge_article",
+      "label": {
+        "en": "Articles",
+        "fr": "Articles"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Title",
+            "fr": "Titre"
+          }
+        },
+        {
+          "key": "topic",
+          "type": "choice",
+          "label": {
+            "en": "Topic",
+            "fr": "Sujet"
+          },
+          "options": [
+            {
+              "key": "getting_started",
+              "label": {
+                "en": "Getting started",
+                "fr": "Premiers pas"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "how_to",
+              "label": {
+                "en": "How-to",
+                "fr": "Mode d’emploi"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "troubleshooting",
+              "label": {
+                "en": "Troubleshooting",
+                "fr": "Dépannage"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "billing",
+              "label": {
+                "en": "Billing",
+                "fr": "Facturation"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "policy",
+              "label": {
+                "en": "Policy",
+                "fr": "Règle interne"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "in_review",
+              "label": {
+                "en": "In review",
+                "fr": "En relecture"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "published",
+              "label": {
+                "en": "Published",
+                "fr": "Publié"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "audience",
+          "type": "choice",
+          "label": {
+            "en": "Audience",
+            "fr": "Pour qui"
+          },
+          "options": [
+            {
+              "key": "team",
+              "label": {
+                "en": "Team",
+                "fr": "Équipe"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "customers",
+              "label": {
+                "en": "Customers",
+                "fr": "Clients"
+              },
+              "color": "blue"
+            }
+          ]
+        },
+        {
+          "key": "body",
+          "type": "longtext",
+          "label": {
+            "en": "Article",
+            "fr": "Article"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "knowledge_article",
+      "id": "knowledge-all",
+      "name": {
+        "en": "All articles",
+        "fr": "Tous les articles"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "knowledge_article",
+      "id": "knowledge-by-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    }
+  ]
+}

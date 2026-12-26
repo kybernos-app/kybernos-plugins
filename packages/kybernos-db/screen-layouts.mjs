@@ -1,7 +1,7 @@
 // What a screen of an app shows and in which order, for the apps that have the screens of screens/ (the ALM): the blocks of the home page and of a dashboard, the quick filters, the
 // grouping, the view a table opens on, the sidebar. The columns of a list are not here: they are those of the table's first view, which every screen shares.
 //
-//   screen     'home', or the key of a table
+//   screen     'home' (the ALM's), 'home:<app>' for another app of the same base, or the key of a table
 //   value      { blocks?, side? } for the home page, { blocks?, quick?, group?, view?, off? } for a table; anything else is left out, and what is not said is the standard screen
 //   by         who wrote it last: an agent's change goes back with the comment that asked for it (screen-comments.mjs), a person's never does
 //
@@ -43,10 +43,13 @@ function blockOf (objects, b) {
   return out
 }
 
+/** The home page of the ALM, or that of another app of the same base. */
+const HOME = /^home(?::[a-z][a-z0-9-]{0,31})?$/
+
 /** The value of a screen with only what this app has, or null when there is no such screen. */
 export function cleanLayout (objects, screen, value) {
   const obj = objects.find((o) => o.key === screen)
-  if ((obj === undefined && screen !== 'home') || !isPlain(value)) return null
+  if ((obj === undefined && !HOME.test(screen)) || !isPlain(value)) return null
   const out = {}
   if (Array.isArray(value.blocks)) out.blocks = list(value.blocks, 24).map((b) => blockOf(objects, b)).filter((b) => b !== null)
   if (obj === undefined) {
@@ -105,13 +108,13 @@ export function makeScreenLayouts ({ service, file }) {
 
   const tool = () => ({
     name: LAYOUT_TOOL,
-    description: 'Reads or changes what a screen of the ALM app shows: the blocks of its home page and of a table\'s dashboard, the quick filters, the grouping, the view a table opens on. Not for the columns of a list (they are those of the table\'s first view) nor for the fields. Call it without `set` first: it answers with the screen as it is and the tables and fields that can be named.',
+    description: 'Reads or changes what a screen of the ALM app, or of another app with the same screens (Knowledge), shows: the blocks of its home page and of a table\'s dashboard, the quick filters, the grouping, the view a table opens on. Not for the columns of a list (they are those of the table\'s first view) nor for the fields. Call it without `set` first: it answers with the screen as it is and the tables and fields that can be named.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         database: { type: 'string', description: 'The id of the database.' },
-        screen: { type: 'string', description: '"home", or the key of a table such as "bug".' },
+        screen: { type: 'string', description: '"home" (ALM) or "home:<app>" such as "home:knowledge", or the key of a table such as "bug".' },
         set: {
           type: 'object',
           additionalProperties: false,
@@ -137,7 +140,7 @@ export function makeScreenLayouts ({ service, file }) {
       const t = open(a.database)
       if (t.err) return t.err
       const objects = t.db.objects()
-      if (a.screen !== 'home' && !objects.some((o) => o.key === a.screen)) return no('invalid', 'no such screen')
+      if (!HOME.test(a.screen) && !objects.some((o) => o.key === a.screen)) return no('invalid', 'no such screen')
       const cur = stamped(a.database)[a.screen]?.value ?? {}
       if (a.standard === true || isPlain(a.set)) {
         const r = save(a.database, a.screen, a.standard === true ? {} : { ...cur, ...a.set }, 'agent')
@@ -146,7 +149,7 @@ export function makeScreenLayouts ({ service, file }) {
         const lost = Array.isArray(a.set?.blocks) ? a.set.blocks.length - (now.blocks?.length ?? 0) : 0
         return { ok: true, screen: a.screen, layout: now, ...(lost > 0 ? { left_out: lost + ' block(s) name a table or a field that is not there' } : {}) }
       }
-      const shown = a.screen === 'home' ? objects : objects.filter((o) => o.key === a.screen)
+      const shown = HOME.test(a.screen) ? objects : objects.filter((o) => o.key === a.screen)
       return { ok: true, screen: a.screen, layout: cur, standard: Object.keys(cur).length === 0, tables: shown.map((o) => ({ key: o.key, label: o.label, fields: o.fields.map((f) => ({ key: f.key, label: f.label, type: f.type, ...(f.options ? { options: f.options.map((x) => x.key) } : {}) })), worked_out: WORKED_OUT[o.key] ?? [] })) }
     },
   })

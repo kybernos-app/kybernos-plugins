@@ -391,7 +391,6 @@ const FR = {
   'Loading…': 'Chargement…',
   'This app is not on this computer any more.': 'Cette app n’est plus sur cet ordinateur.',
   'The local server is not answering.': 'Le serveur local ne répond pas.',
-  'This app has no ALM tables.': 'Cette app n’a pas de tables ALM.',
   'Environment': 'Environnement',
   'Evidence': 'Preuve',
   'Test cases': 'Cas de test',
@@ -404,6 +403,9 @@ const FR = {
   'Benefit': 'Bénéfice',
   'Proposal': 'Proposition',
   'Work': 'Travail',
+  'There is no table for this app here yet.': 'Il n’y a pas encore de table pour cette app ici.',
+  'Write': 'Écrire',
+  'Write the article here. A heading starts with #, a list with a dash.': 'Écris l’article ici. Un titre commence par #, une liste par un tiret.',
   /* the small words a search in plain words passes over */
   'stop words': 'toutes toute tous tout les le la des de du un une et qui sont est en dans avec moi montre affiche liste cherche trouve ayant statut contenant contient par pour au aux d l',
 };

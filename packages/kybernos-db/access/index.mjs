@@ -15,6 +15,7 @@ import { EVERYTHING, NOTHING, agentProfiles, agentRights, emptyPolicy, isAdminis
 import { accountPerson, makeSigner } from '../agent/signer.mjs'
 import { pagePerson, pageSeat } from '../page-person.mjs'
 import { forbidden, guardDb } from './guard.mjs'
+import { changesBetween, openRightsLog } from './log.mjs'
 import { openPolicy } from './policy.mjs'
 
 export { openPolicy } from './policy.mjs'
@@ -24,6 +25,7 @@ const quiet = (fn) => { try { return fn() } catch (e) { return undefined } }
 
 export function makeAccess ({ file, account = accountPerson, seat = (req) => pageSeat(req, account), signer = makeSigner({ person: account }) }) {
   const store = openPolicy(file)
+  const log = openRightsLog(file.replace(/\.json$/, '') + '-log.jsonl')
   const context = new AsyncLocalStorage()
 
   /** `{ kind: 'person', id?, name?, owner, admin, profiles }`; `where` is what pageSeat says. */
@@ -183,6 +185,11 @@ export function makeAccess ({ file, account = accountPerson, seat = (req) => pag
       const me = personOf(policy, seat(req))
       return { ok: true, on: state !== 'off', broken: state === 'broken', me: { id: me.id ?? null, name: me.name ?? null, administrator: me.admin }, ...(me.admin ? { policy, revision } : {}) }
     },
+    /** Every change of the rights (log.mjs), for an administrator. */
+    history (req, q) {
+      const where = seat(req)
+      return where !== null && personOf(store.read().policy, where).admin ? log.read(q) : { ok: false, ...FORBIDDEN }
+    },
     /** The whole policy, written by an administrator at the page. Turning the rights on takes the owner: they are the one it cannot lock out. */
     save (req, body) {
       const where = seat(req)
@@ -192,7 +199,8 @@ export function makeAccess ({ file, account = accountPerson, seat = (req) => pag
       const next = isPlain(body.policy) ? normalizePolicy(body.policy) : { ok: false, errors: [] }
       if (next.ok && next.policy.on && next.policy.agents.default.length === 0) return { ok: false, error: 'invalid', message: 'say which profile the AI agents have before turning the rights on' }
       const r = store.save(body.policy, body.revision)
-      return r.ok ? { ok: true, on: r.state !== 'off', policy: r.policy, revision: r.revision } : { ok: false, error: r.code, message: r.message, ...(r.errors ? { errors: r.errors.slice(0, 8) } : {}) }
+      const logged = !r.ok || log.add({ id: where.person?.id ?? null, name: personOf(policy, where).name ?? null, owner: where.owner }, changesBetween(policy, r.policy))
+      return r.ok ? { ok: true, ...(logged ? {} : { unlogged: true }), on: r.state !== 'off', policy: r.policy, revision: r.revision } : { ok: false, error: r.code, message: r.message, ...(r.errors ? { errors: r.errors.slice(0, 8) } : {}) }
     },
   }
 }

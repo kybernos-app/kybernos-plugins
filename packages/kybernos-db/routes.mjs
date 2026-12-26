@@ -372,6 +372,7 @@ export const vendorHandler = (file, type, dir = VENDOR_DIR) => async (req, res) 
 export function mountRightsRoutes (webServer, access) {
   return [
     ['rights', { method: 'GET', run: (q, req) => access.view(req) }],
+    ['rights-log', { method: 'GET', run: (q, req) => access.history(req, q) }],
     ['rights-save', { method: 'POST', bodyMax: 2 * 1024 * 1024, run: (b, req) => access.save(req, b) }],
   ].map(([name, route]) => webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })).filter((off) => typeof off === 'function')
 }
@@ -379,7 +380,7 @@ export function mountRightsRoutes (webServer, access) {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'rights', 'activity', 'knowledge'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'rights.html': ['rights.html', 'text/html; charset=utf-8'],
   'rights.css': ['rights.css', 'text/css; charset=utf-8'],

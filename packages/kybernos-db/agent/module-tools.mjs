@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { isUlid } from '../core/index.mjs'
 import { writeSample } from '../instantiate.mjs'
 import { dryRun, installModule, languageOfDb, readBusiness, rollbackModule, setModuleState } from '../modules/engine.mjs'
-import { OFFERED, almManifest, installAlm } from '../modules/alm.mjs'
+import { OFFERED, installShipped, shippedManifest } from '../modules/shipped.mjs'
 import { MODULE_ID, validateModule } from '../modules/spec.mjs'
 
 export const MODULE_NAMES = ['module_list', 'module_turn', 'module_draft', 'module_apply', 'module_rollback']
@@ -67,7 +67,7 @@ export function moduleTools (service, ports = {}) {
 
   const turnTool = {
     name: 'module_turn',
-    description: 'Turns a module of the business base on or off. Off puts its tables away (archived: hidden, nothing deleted) and turns off the modules that need it; on brings them back, or adds a shipped module the base does not have yet (alm: versions, test runs and bugs of a project; alm-fixes: fix campaigns and deliveries). The core never turns off. The person approves a card.',
+    description: 'Turns a module of the business base on or off. Off puts its tables away (archived: hidden, nothing deleted) and turns off the modules that need it; on brings them back, or adds a shipped module the base does not have yet (alm: versions, test runs and bugs of a project; alm-fixes: fix campaigns and deliveries; knowledge: articles for the team or the customers). The core never turns off. The person approves a card.',
     parameters: { type: 'object', additionalProperties: false, properties: { id: { type: 'string', description: 'The module id (module_list).' }, on: { type: 'boolean' } }, required: ['id', 'on'] },
     output: {
       schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
@@ -77,8 +77,8 @@ export function moduleTools (service, ports = {}) {
       const a = plain(args) ? args : {}
       const t = businessOf(service, paths)
       if (a.on === true && OFFERED.includes(a.id) && (!t.err || t.err.error === 'no_business')) {
-        const r = installAlm(service, { id: a.id, by: BY, snapshots: paths.snapshots })
-        if (r.ok && typeof ports.added === 'function') ports.added()
+        const r = installShipped(service, { id: a.id, by: BY, snapshots: paths.snapshots })
+        if (r.ok && typeof ports.added === 'function') ports.added(a.id)
         return r.ok ? { ok: true, module: a.id, state: 'active', installed: r.installed } : problem(r.code, r.message)
       }
       if (t.err) return t.err
@@ -203,7 +203,7 @@ export function moduleGate (service, exec, paths) {
   const t = businessOf(service, paths)
   let words = null
   if (exec.name === 'module_turn' && a.on === true && OFFERED.includes(a.id) && (t.err ? t.err.error === 'no_business' : !t.db.modules().some((m) => m.id === a.id))) {
-    const m = almManifest(a.id)
+    const m = shippedManifest(a.id)
     const { en, fr } = CARD.apply(m.name.en, m.name.fr, m.objects.map((o) => o.label.fr).join(', '))
     return { kind: 'ask', reason: en, displayReason: { en, fr } }
   }

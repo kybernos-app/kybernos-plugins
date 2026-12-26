@@ -456,7 +456,8 @@ export function createKnowledgeStore ({ dir, now = Date.now }) {
     }
   }
 
-  function search ({ query, collection = '', frontDeskOnly = false, limit = 6 } = {}) {
+  /** `also`: more documents to search with the folders, `{ col, docs }`, already read (articles.mjs). */
+  function search ({ query, collection = '', frontDeskOnly = false, limit = 6, also = null } = {}) {
     const rawQuery = str(query).trim()
     const terms = Array.from(new Set(tokenize(rawQuery, { keepStopwords: false })))
     const fallbackTerms = terms.length > 0 ? terms : Array.from(new Set(tokenize(rawQuery, { keepStopwords: true })))
@@ -470,12 +471,14 @@ export function createKnowledgeStore ({ dir, now = Date.now }) {
       targetCols = hit ? targetCols.filter((c) => c.id === hit.id) : []
     }
 
+    const sources = targetCols.map((col) => ({ col, docs: readIndex(col.id).docs }))
+    if (also !== null && ['', also.col.id].includes(str(collection).trim().toLowerCase())) sources.push(also)
+
     const candidates = []
     const df = Object.create(null)
     let totalLen = 0
-    for (const col of targetCols) {
-      const idx = readIndex(col.id)
-      for (const doc of idx.docs) {
+    for (const { col, docs } of sources) {
+      for (const doc of docs) {
         for (const ch of doc.chunks) {
           totalLen += ch.len || 1
           candidates.push({ col, doc, ch })

@@ -4,6 +4,8 @@ const MIN = 6e4, NOW = Date.now(), DAY = 1440;
 const day = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const DT = {}, APPS = {}, PEOPLE = [], BYKEY = {};
 const QS = new URLSearchParams(location.search), DB = QS.get('db') || '', LANG = QS.get('lang') === 'fr' ? 'fr' : 'en';
+/* what an app draws its own way (see listBody in app.js) */
+const PARTS = { list: {}, top: {}, field: {}, after: [] };
 const kt = (fr, en) => LANG === 'fr' ? fr : en;
 const host = name => { try { const f = parent !== window && parent[name]; return typeof f === 'function' ? f : null; } catch { return null; } };
 async function api(method, path, body) {
@@ -31,6 +33,7 @@ const LAY = {
   improvement: { en: 'Improvement', fr: 'Amélioration', icon: 'lightbulb', main: [['title', 'project', 'area'], ['status', 'effort', 'risk']], secs: [['Benefit', 1, [['benefit']]], ['Notes', 0, [['notes']]]], cols: ['status', 'area', 'effort', 'risk'], std: ['title', 'status', 'area'], done: ['done'], by: 'area' },
   case_proposal: { en: 'Case Proposal', fr: 'Proposition de cas', icon: 'message-square-plus', main: [['title', 'case'], ['status', 'kind']], secs: [['Proposal', 1, [['proposed'], ['rationale']]], ['Notes', 0, [['notes']]]], cols: ['status', 'kind', 'case'], std: ['title', 'status'], done: ['approved', 'rejected', 'integrated'] },
   handoff: { en: 'Handoff', fr: 'Relais', icon: 'arrow-right-left', main: [['title'], ['status', 'date']], secs: [['Work', 1, [['done', 'remaining'], ['next', 'constraints']]], ['Evidence', 0, [['evidence']]]], cols: ['status', 'date'], std: ['title', 'status'], done: ['done'] },
+  knowledge_article: { en: 'Article', fr: 'Article', icon: 'book-open', main: [['title', 'topic'], ['status', 'audience']], secs: [['', 1, [['body']]]], cols: ['topic', 'status', 'audience'], std: ['title', 'topic', 'status'], done: ['published'], by: 'topic' },
   project: { en: 'Project', fr: 'Projet', icon: 'folder-kanban' },
   project_task: { en: 'Task', fr: 'Tâche', icon: 'square-check-big' },
 };
@@ -70,10 +73,21 @@ function tableOf(o) {
   return d;
 }
 const side = a => a.map(([l, i, to, sub], n) => ({ id: 'e' + n, l, i, to, sub: !!sub, off: false }));
+/* the apps that have these screens: `?app=` says which one is shown. `side` is the menu, by table key; `tables` those the page reads when they are more than the menu names; `home()` the blocks of a home page
+   nobody arranged, when they are not simply those of the tables */
 const ALM_SIDE = [['test_run'], ['bug'], ['Tests', 'Tests', 'clipboard-list', ['test_plan', 'test_scenario', 'test_case', 'test_result']], ['Fixes', 'Correctifs', 'wrench', ['fix_campaign', 'worktree']], ['Releases', 'Versions', 'package', ['alm_version', 'milestone', 'delivery']], ['Follow-up', 'Suivi', 'inbox', ['improvement', 'case_proposal', 'handoff']], ['project'], ['Reports', 'Rapports', 'notepad-text', [['bug', 'severity', 'Bugs by Severity', 'Bugs par gravité'], ['test_case', '%verdict', 'Cases by Verdict', 'Cas par verdict'], ['bug', 'seen_in', 'Bugs by Version', 'Bugs par version']]]];
+const SCREEN_APPS = {
+  alm: { name: 'ALM', icon: 'flask-conical', color: 'var(--dsw-alias-state-success-primary,#2f9e44)', side: ALM_SIDE, tables: ['project', 'project_task'] },
+  knowledge: { name: kt('Connaissances', 'Knowledge'), icon: 'book-open', color: '#0b7285', side: [['knowledge_article']], tables: [],
+    home: () => { const k = 'knowledge_article'; return [stdNum(k, ['published'], kt('Articles publiés', 'Published Articles')), stdNum(k, ['in_review'], kt('En relecture', 'In Review')), stdNum(k, ['draft'], kt('Brouillons', 'Drafts')), { t: 'list', dt: BYKEY[k].name, l: kt('Modifiés récemment', 'Recently Updated'), f: [], w: 4, n: 8 }]; } },
+};
+const APP = (id => ({ id, ...SCREEN_APPS[id] }))(Object.hasOwn(SCREEN_APPS, QS.get('app') || '') ? QS.get('app') : 'alm');
+const appTables = () => new Set([...APP.side.flatMap(x => x.length === 1 ? [x[0]] : x[3].map(k => Array.isArray(k) ? k[0] : k)), ...APP.tables]);
+/* where the host keeps what the home page shows: one per app, since several apps share a base */
+const HOME = APP.id === 'alm' ? 'home' : 'home:' + APP.id;
 function sideOf() {
   const e = [[kt('Accueil', 'Home'), 'house', 'home']], one = (k, sub) => { if (Array.isArray(k)) { const d = BYKEY[k[0]]; if (d && fld(d, k[1])) e.push([kt(k[3], k[2]), 'chart-line', `report:${d.name}:${k[1]}`, 1]); } else if (BYKEY[k]) e.push([BYKEY[k].plural, BYKEY[k].icon, BYKEY[k].name, sub]); };
-  ALM_SIDE.forEach(x => { if (x.length === 1) return one(x[0]); if (!x[3].some(k => BYKEY[Array.isArray(k) ? k[0] : k])) return; e.push([kt(x[1], x[0]), x[2], 'section']); x[3].forEach(k => one(k, 1)); });
+  APP.side.forEach(x => { if (x.length === 1) return one(x[0]); if (!x[3].some(k => BYKEY[Array.isArray(k) ? k[0] : k])) return; e.push([kt(x[1], x[0]), x[2], 'section']); x[3].forEach(k => one(k, 1)); });
   return side(e);
 }
 
@@ -160,7 +174,7 @@ async function saveCols(d) {
 }
 
 /* ---------- what each person arranges for themselves stays in this browser ---------- */
-const LS = 'kb-screens:' + DB;
+const LS = 'kb-screens:' + DB + (APP.id === 'alm' ? '' : ':' + APP.id);
 const memo = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } };
 let MEMO = '';
 function remember() {

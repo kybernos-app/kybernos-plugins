@@ -146,14 +146,14 @@ const sideKey = l => l.map(e => ({ ...e, to: DT[e.to]?.key || e.to.replace(/^rep
 const sideName = l => l.map(e => ({ ...e, to: BYKEY[e.to]?.name || String(e.to).replace(/^report:([^:]+):/, (_, k) => `report:${BYKEY[k]?.name || k}:`) }));
 let LAYSEEN = '';
 function takeLayouts(all) {
-  LAYSEEN = JSON.stringify(all); Object.keys(BOARDS).forEach(k => delete BOARDS[k]); APPS.ALM.side = all.home?.side ? sideName(all.home.side) : JSON.parse(stdSide.ALM);
-  Object.entries(all).forEach(([k, x]) => { if (Array.isArray(x.blocks)) { const l = x.blocks.map(fromKey).filter(Boolean); if (l.length || !x.blocks.length) BOARDS[k] = l; } });
+  LAYSEEN = JSON.stringify(all); Object.keys(BOARDS).forEach(k => delete BOARDS[k]); const home = all[HOME]; APPS[APP.name].side = home?.side ? sideName(home.side) : JSON.parse(stdSide[APP.name]);
+  Object.entries(all).forEach(([k, x]) => { if (Array.isArray(x.blocks)) { const l = x.blocks.map(fromKey).filter(Boolean); if (l.length || !x.blocks.length) BOARDS[k === HOME ? 'home' : k] = l; } });
   Object.values(DT).forEach(d => { const x = all[d.key] || {}; d.grp = x.group !== undefined ? (fld(d, x.group) ? x.group : '') : d.grp0; d.off = Array.isArray(x.off) ? x.off.filter(v => VIEWS[v] && v !== 'list') : []; d.dview = VIEWS[x.view] && !d.off.includes(x.view) ? x.view : 'list'; d.quick = Array.isArray(x.quick) ? x.quick.filter(n => fld(d, n)) : null; vf(d).forEach(f => { f.std = d.quick ? d.quick.includes(f.n) : d.std0.includes(f.n); }); });
 }
 async function readLayout() { const r = await api('GET', '/layouts' + qs({})); if (r.ok && JSON.stringify(r.layouts) !== LAYSEEN) takeLayouts(r.layouts); return r.ok; }
 async function saveLayout(n) {
-  const k = DT[n]?.key || n, d = BYKEY[k], v = d ? { group: d.grp, view: d.dview, off: d.off, ...(d.quick ? { quick: d.quick } : {}) } : JSON.stringify(APPS.ALM.side) === stdSide.ALM ? {} : { side: sideKey(APPS.ALM.side) };
-  if (BOARDS[k]) v.blocks = BOARDS[k].map(toKey); const r = await api('POST', '/layout', { db: DB, screen: k, value: v }); if (r.ok) LAYSEEN = JSON.stringify(r.layouts); else toast(T('Not saved:') + ' ' + why(r));
+  const k = DT[n]?.key || n, d = BYKEY[k], v = d ? { group: d.grp, view: d.dview, off: d.off, ...(d.quick ? { quick: d.quick } : {}) } : JSON.stringify(APPS[APP.name].side) === stdSide[APP.name] ? {} : { side: sideKey(APPS[APP.name].side) };
+  if (BOARDS[k]) v.blocks = BOARDS[k].map(toKey); const r = await api('POST', '/layout', { db: DB, screen: k === 'home' ? HOME : k, value: v }); if (r.ok) LAYSEEN = JSON.stringify(r.layouts); else toast(T('Not saved:') + ' ' + why(r));
 }
 
 /* ---------- start ---------- */
@@ -225,9 +225,9 @@ async function start() {
   document.documentElement.lang = LANG; watchDocTheme();
   $('#main').innerHTML = `<div class="em" role="status"><p>${T('Loading…')}</p></div>`;
   const st = await api('GET', '/state'), db = st.ok && st.dbs.find(x => x.id === DB); if (!db) return sorry(st.ok ? T('This app is not on this computer any more.') : T('The local server is not answering.'));
-  NAME = db.name; const labels = new Map(); db.objects.forEach(o => { if (!LAY[o.key]) return; const d = tableOf(o); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); DT[d.name] = BYKEY[d.key] = d; labels.set(o.key, d.name); });
-  Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = labels.get(f.o.slice(1)) || f.o; })); if (!Object.keys(DT).length) return sorry(T('This app has no ALM tables.'));
-  APPS.ALM = { icon: 'flask-conical', color: 'var(--dsw-alias-state-success-primary,#2f9e44)', side: sideOf() }; stdSide.ALM = JSON.stringify(APPS.ALM.side);
+  NAME = db.name; const labels = new Map(); const mine = appTables(); db.objects.forEach(o => { if (!mine.has(o.key)) return; const d = tableOf(o); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); DT[d.name] = BYKEY[d.key] = d; labels.set(o.key, d.name); });
+  Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = labels.get(f.o.slice(1)) || f.o; })); if (!Object.keys(DT).length) return sorry(T('There is no table for this app here yet.'));
+  document.title = APP.name; APPS[APP.name] = { icon: APP.icon, color: APP.color, side: sideOf() }; stdSide[APP.name] = JSON.stringify(APPS[APP.name].side);
   const m = memo(); (m.pins || []).forEach(x => PINS.add(x)); Object.assign(SAVED, m.saved); BSEEN = m.seen === true; MINI = m.mini === true; Object.assign(S, { fold: m.fold === true, per: m.per || 20, open: m.open || {} });
   const got = await Promise.all(Object.values(DT).map(loadTable)), bad = got.find(r => !r.ok); if (bad) return sorry(why(bad));
   FP = db.fingerprint; SEQ = await lastSeq(); takeViews(db); calc(); await readLayout(); await cRead();

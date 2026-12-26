@@ -1,6 +1,6 @@
 /* kybernos-db screens: the rights (access/), on the same engine as the ALM: members, role profiles, roles, and what waits for an approval. rights.html loads it before comment.js, which
    starts the page through KB_START. Nothing here is a table of an app: the first three are one policy, read from `/rights` and written whole by `/rights-save`; the requests are those of the
-   « To approve » thread (kybernos-cloud/approvals-thread.mjs), answered through its own routes. The members come from the workspace, read only. */
+   « To approve » thread (kybernos-cloud/approvals-thread.mjs), answered through its own routes. activity.js adds the log of what was done. The members come from the workspace, read only. */
 const fe = (fr, en) => LANG === 'fr' ? fr : en;
 Object.assign(ICONS, {
   'shield-check': '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" />',
@@ -135,7 +135,7 @@ const legend = `<p class="lg2">${['yes', 'own', 'mix', 'ask', 'no'].map(k => chi
 const at = f => k => { const i = k.indexOf('/'); return f(k.slice(0, i), k.slice(i + 1)); };
 let FOR = '';
 function rightsBox() {
-  const r = S.draft, k = D().key; if (k === 'request') return requestBox(r);
+  const r = S.draft, k = D().key; if (k === 'request') return requestBox(r); if (k === 'activity') return activityBox(r);
   const wrap = (t, b, x = '') => `<section class="fs rx"><div class="rh"><h3>${t}</h3><span class="sp"></span>${x}</div>${b}</section>`, may = l => fe(`Ce que ${l} peut faire`, `What ${l} may do`);
   const links = (dt, l, none) => `<p class="nt">${l.length ? fe('Utilisé par : ', 'Used by: ') + l.map(x => `<button class="lk" data-a="openRec:${h(DT[dt].name)}/${h(x.name)}">${h(x.title)}</button>`).join(', ') : none}</p>`;
   if (!DBS.length) return wrap(fe('Droits', 'Rights'), `<p class="nt">${fe('Il n’y a pas encore de table à régler.', 'There is no table to set yet.')}</p>`);
@@ -203,11 +203,12 @@ const slugOf = (t, k) => { const b = flat(t).replace(/[^a-z0-9]+/g, '-').replace
 function tidy() {
   const m = $('#main'), k = S.page === 'doc' && D().key, off = l => l.forEach(q => $$(q, m).forEach(x => x.remove())); document.body.dataset.t = k || 'home'; off(['[data-a=create]', '[data-a=print]', '.cs', 'aside', '[data-a="view:dashboard"]']);
   if (k && k !== 'member') $$('.split', m).forEach(x => { x.outerHTML = `<button class="bt dark" data-a="add">${ic('plus')}<span>${T('Add')} ${h(S.dt)}</span></button>`; });
-  const lw = $('.lw', m), b = banner(); if (b && S.page === 'home') $('.ho', m)?.insertAdjacentHTML('afterbegin', b); else if (b && k && k !== 'request' && lw) lw.insertAdjacentHTML('afterbegin', b);
+  const lw = $('.lw', m), b = banner(); if (b && S.page === 'home') $('.ho', m)?.insertAdjacentHTML('afterbegin', b); else if (b && k && k !== 'request' && k !== 'activity' && lw) lw.insertAdjacentHTML('afterbegin', b);
   if (!k) return;
-  const add = $$('[data-a=add]', m); if (k === 'request') add.forEach(x => (x.closest('.split') || x).remove()); else if (k === 'member') add.forEach(x => { (x.closest('.split') || x).outerHTML = `<button class="bt dark" data-a="invite">${ic('user-plus')}<span>${fe('Inviter', 'Invite')}</span></button>`; });
-  if (!S.name) return;
-  const r = S.draft, f = $('.fb', m), dis = (q, on) => $$(q, f).forEach(x => { x.disabled = on; }), lock = k === 'request' || LOCKED(r) || !!r.own;
+  if (k === 'activity') { $('.lt', m)?.insertAdjacentHTML('afterend', activityFoot()); off(['.lh .cb input', '.lr .cb input']); }
+  const add = $$('[data-a=add]', m); if (k === 'request' || k === 'activity') add.forEach(x => (x.closest('.split') || x).remove()); else if (k === 'member') add.forEach(x => { (x.closest('.split') || x).outerHTML = `<button class="bt dark" data-a="invite">${ic('user-plus')}<span>${fe('Inviter', 'Invite')}</span></button>`; });
+  if (!S.name) return; if (k === 'activity' && !S.draft.why) off(['.fd[data-fd=why]']);
+  const r = S.draft, f = $('.fb', m), dis = (q, on) => $$(q, f).forEach(x => { x.disabled = on; }), lock = k === 'request' || k === 'activity' || LOCKED(r) || !!r.own;
   if (k === 'member') { dis('#f_email,#f_status,#f_kind', true); if (isAgent(r)) dis('#f_title', true); $('[data-a=rename]', m)?.remove(); }
   if (lock) { dis('.fs:not(.rx) input,.fs:not(.rx) select,.fs:not(.rx) textarea', true); off(['[data-a=save]', '[data-a=rename]', '.fd [data-a^="addrow:"]', '.fd [data-a^="unlink:"]', '[data-a=moreF]']); }
   if (k === 'member' && r.name.startsWith('agent:') === false) off(['[data-a=moreF]']);
@@ -218,26 +219,27 @@ window.KB_START = async () => {
   $('#main').innerHTML = `<div class="em" role="status"><p>${T('Loading…')}</p></div>`;
   sync = () => {}; watch = async () => {}; aboutRow = async () => {}; saveLayout = async () => {}; saveCols = async () => {}; cRead = async () => true; const band0 = band; band = () => D().key === 'request' ? band0() : ''; bulk = v => { S.sel.clear(); draw(); if (v) toast(fe('Ouvre la fiche pour la changer', 'Open the record to change it')); };
   const form0 = formBody; formBody = () => { const s = form0(), b = rightsBox(), i = s.lastIndexOf('<section class="cs">'); return i < 0 ? s.replace(/<\/div>\s*<\/div>\s*$/, () => b + '</div></div>') : s.slice(0, i) + b + s.slice(i); };
-  const draw0 = draw; draw = () => { draw0(); tidy(); };
+  const draw0 = draw; draw = () => { const log = S.page === 'doc' && D().key === 'activity'; if (log) layActivity(); draw0(); tidy(); if (log && !ACT.src && !ACT.busy) readActivity().then(() => draw()); };
+  A.refresh = async () => { if (D().key === 'activity') await readActivity(true); else await readRequests(); draw(); };
   stdBoard = () => [{ t: 'number', dt: NM.request, l: fe('Demandes en attente', 'Requests waiting'), f: [['status', '=', st('request', 'status', 'waiting')]], w: 2 }, { t: 'number', dt: NM.member, l: fe('Membres et agents', 'Members and agents'), f: [], w: 2 }, { t: 'links', l: T('Shortcuts') }];
   A.brush = () => {}; A.dset = A.editSide = A.quick = A.cols = A.imp = A.dup = () => toast(fe('Cette page garde sa forme', 'This page keeps its shape'));
   A.moreF = (_, el) => pop(el, mi('', T('Delete'), 'del1'), { w: 203, right: 1, cls: 'more' }); A.more = (_, el) => pop(el, D().key === 'member' ? mi('bot', fe('Un agent avec ses propres droits', 'An agent with its own rights'), 'addagent') : mi('', T('Export'), 'exp'), { w: 290, right: 1, cls: 'more' });
   A.appmenu = (_, el) => { el.classList.add('up'); pop(el, mi('grid-2x2', T('All apps'), 'apps'), { w: 230 }); }; if (typeof TIPS === 'object') Object.assign(TIPS, { invite: fe('Ouvrir l’invitation d’un membre', 'Open the invitation of a member'), more: '', moreF: '' });
   A.save = () => {
-    const d = D(), r = S.draft, nw = r.name === '*', k = d.key; if (k === 'request' || LOCKED(r)) return false; const miss = vf(d).filter(f => f.req && !String(r[f.n] || '').trim()); if (miss.length) { toast(T('Missing:') + ' ' + miss.map(f => f.l).join(', ')); $('#f_' + miss[0].n)?.focus(); return false; }
+    const d = D(), r = S.draft, nw = r.name === '*', k = d.key; if (k === 'request' || k === 'activity' || LOCKED(r)) return false; const miss = vf(d).filter(f => f.req && !String(r[f.n] || '').trim()); if (miss.length) { toast(T('Missing:') + ' ' + miss.map(f => f.l).join(', ')); $('#f_' + miss[0].n)?.focus(); return false; }
     r.title = r.title.trim().slice(0, k === 'member' ? 80 : 60); if (nw) { const n = slugOf(r.title, k); d.rows.push({ ...mk(n, {}), ...r, name: n, ...(k === 'role' ? { g: r.g || {} } : { roles: r.roles || [] }) }); S.name = n; } else { const i = d.rows.findIndex(q => q.name === S.name); d.rows[i] = structuredClone(r); } d._ix = null;
     S.dirty = false; S.draft = structuredClone(rowOf(d, S.name)); const n = S.name; push().then(ok => { if (!ok) { if (S.name === n && !recOf(k, n)) S.name = null; draw(); return; } if (S.name === n && !S.dirty) S.draft = structuredClone(recOf(k, n)); draw(); toast(T('Saved')); }); draw(); return true;
   };
   A.rename2 = () => { const v = $('#rn').value.trim(); if (!v) return; S.draft.title = v; A.close(); A.save(); };
   A.del2 = async () => { const k = D().key, n = S.name; A.close(); dk(k).rows = dk(k).rows.filter(r => r.name !== n); if (k === 'role') dk('profile').rows.forEach(p => { p.roles = p.roles.filter(x => x !== n); }); if (k === 'profile') dk('member').rows.forEach(m => { m.profiles = m.profiles.filter(x => x !== n); }); S.dirty = false; go({ dt: S.dt, keep: 1 }, 1); if (await push()) { draw(); toast(fe('Supprimé', 'Deleted')); } };
-  SPEC.forEach(o => { const d = tableOf({ ...o, views: [] }); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); d.off = ['dashboard', 'kanban', 'report']; d.sort0 = 'title'; DT[d.name] = BYKEY[d.key] = d; V[d.name] = { flt: [], sort: o.key === 'request' ? 'creation' : 'title', dir: o.key === 'request' ? -1 : 1, approx: {} }; });
-  Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = BYKEY[f.o.slice(1)].name; })); ['request', 'member'].forEach(k => { const f = fld(dk(k), 'status'); f.calc = f.ro = true; });
+  SPEC.forEach(o => { const d = tableOf({ ...o, views: [] }); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); d.off = ['dashboard', 'kanban', 'report']; d.sort0 = 'title'; DT[d.name] = BYKEY[d.key] = d; V[d.name] = { flt: [], sort: ['request', 'activity'].includes(o.key) ? 'creation' : 'title', dir: ['request', 'activity'].includes(o.key) ? -1 : 1, approx: {} }; });
+  Object.values(DT).forEach(d => vf(d).forEach(f => { if (typeof f.o === 'string' && f.o[0] === '@') f.o = BYKEY[f.o.slice(1)].name; })); ['request', 'member', 'activity'].forEach(k => { const f = fld(dk(k), dk(k).status); f.calc = f.ro = true; });
   const app = fe('Accès', 'Access'), m = memo(); S.app = app; (m.pins || []).forEach(x => PINS.add(x)); MINI = m.mini === true;
   try { CORE = await import('/kybernos-db/core/index.mjs'); } catch { return sorry(T('The local server is not answering.')); }
   const [state, mem] = await Promise.all([api('GET', '/state'), cloud('GET', '/members')]); if (!state.ok) return sorry(T('The local server is not answering.')); DBS = state.dbs; if (mem.ok === true) { SERVER = mem.members.filter(x => x.status === 'active'); WS = mem.workspace_id; }
   const r = await readRights(); if (!r.ok) return sorry(why(r)); const adm = !!r.policy; await readRequests();
-  APPS[app] = { icon: 'shield-check', color: '#364fc7', side: side([[fe('Accueil', 'Home'), 'house', 'home'], ...(adm ? [[fe('Membres', 'Members'), 'users', NM.member], [fe('Profils de rôle', 'Role Profiles'), 'id-card', NM.profile], [fe('Rôles', 'Roles'), 'key-round', NM.role]] : []), [NM.request, 'hourglass', NM.request]]) };
+  APPS[app] = { icon: 'shield-check', color: '#364fc7', side: side([[fe('Accueil', 'Home'), 'house', 'home'], ...(adm ? [[fe('Membres', 'Members'), 'users', NM.member], [fe('Profils de rôle', 'Role Profiles'), 'id-card', NM.profile], [fe('Rôles', 'Roles'), 'key-round', NM.role]] : []), [NM.request, 'hourglass', NM.request], [NM.activity, 'scroll-text', NM.activity]]) };
   if (!adm) SPEC.slice(0, 3).forEach(o => { dk(o.key).rows = []; }); S.dt = NM.request; const d = BYKEY[QS.get('object')] || (m.at?.page === 'doc' && BYKEY[m.at.dt]); if (!adm) stdBoard = () => [{ t: 'number', dt: NM.request, l: fe('Demandes en attente', 'Requests waiting'), f: [['status', '=', st('request', 'status', 'waiting')]], w: 2 }];
-  go(d && (adm || d.key === 'request') ? { dt: d.name, view: 'list' } : { page: 'home' });
-  setInterval(async () => { if (document.visibilityState !== 'hidden' && !S.dirty && !BUSY && await readRequests() && !typing()) { if (S.name && !live()) S.name = null; draw(); } }, 10000);
+  go(d && (adm || ['request', 'activity'].includes(d.key)) ? { dt: d.name, view: 'list' } : { page: 'home' });
+  setInterval(async () => { if (document.visibilityState === 'hidden' || S.dirty || BUSY) return; const news = await readRequests(), log = S.page === 'doc' && D().key === 'activity' && await readActivity(); if ((news || log) && !typing()) { if (S.name && !live()) S.name = null; draw(); } }, 10000);
 };

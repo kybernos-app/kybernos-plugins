@@ -241,19 +241,20 @@ await okAsync('a module of the Applications page opens alone on the app that hol
   try {
     const tile = (id) => T.launcherTiles().find((t) => t.id === id)
     const sel = () => JSON.parse(store['kybernos.db.selection'])
+    const alm = { id: 'issues', screens: 'alm', whole: ['test_run', 'bug'], tables: ['bug', 'test_run'] }
     const almDb = { id: 'a1', objects: [{ key: 'test_run' }, { key: 'bug' }] }
-    assert.equal(T.almScreens({ id: 'issues' }, almDb), true)
-    assert.deepEqual([T.almScreens(null, almDb), T.almScreens({ id: 'sales' }, almDb), T.almScreens({ id: 'issues' }, { objects: [{ key: 'bug' }] }), T.almScreens({ id: 'issues' }, { ...almDb, published: { url: 'https://x.test' } })], [false, false, false, false], 'an older bug base, another module and a published app keep the Tables')
+    assert.equal(T.ownScreens(alm, almDb), true)
+    assert.deepEqual([T.ownScreens(null, almDb), T.ownScreens({ id: 'sales', tables: ['orders'] }, almDb), T.ownScreens(alm, { objects: [{ key: 'bug' }] }), T.ownScreens(alm, { ...almDb, published: { url: 'https://x.test' } })], [false, false, false, false], 'an older bug base, another module and a published app keep the Tables')
     // the rights may leave only one table of the module to somebody: they have the same screens
     const part = { id: 'a1', modules: [{ id: 'alm', state: 'active' }], objects: [{ key: 'bug' }] }
-    assert.deepEqual([part, { ...part, modules: [{ id: 'alm', state: 'off' }] }, { ...part, objects: [{ key: 'contact' }] }].map((d) => T.almScreens({ id: 'issues', tables: ['bug', 'test_run'] }, d)), [true, false, false])
+    assert.deepEqual([part, { ...part, modules: [{ id: 'alm', state: 'off' }] }, { ...part, objects: [{ key: 'contact' }] }].map((d) => T.ownScreens(alm, d)), [true, false, false])
     // a tile whose artwork the core does not have is refused without a word (kbTileOf)
     const art = /const kbLauncherArt = \{\n([\s\S]*?)\n    \}/.exec(readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8'))[1]
     for (const t of T.launcherTiles()) assert.ok(new RegExp('^ {6}' + t.art + ": '.svg ", 'm').test(art), 'no artwork for the tile ' + t.id)
-    assert.equal(T.almUrl('a1', 'bug', 'r&1', 'fr'), '/kybernos-db/screens/?db=a1&lang=fr&object=bug&record=r%261')
-    assert.equal(T.almUrl('a1', 'bug', '', 'en'), '/kybernos-db/screens/?db=a1&lang=en')
-    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'journal', 'access'])
-    assert.equal(T.rightsUrl('fr'), '/kybernos-db/screens/rights.html?lang=fr')
+    assert.equal(T.screensUrl('alm', 'a1', 'bug', 'r&1', 'fr'), '/kybernos-db/screens/?db=a1&lang=fr&app=alm&object=bug&record=r%261')
+    assert.equal(T.screensUrl('knowledge', 'a1', 'knowledge_article', '', 'en'), '/kybernos-db/screens/?db=a1&lang=en&app=knowledge')
+    assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'knowledge', 'journal', 'access'])
+    assert.deepEqual([T.rightsUrl('fr'), T.rightsUrl('en', 'activity')], ['/kybernos-db/screens/rights.html?lang=fr', '/kybernos-db/screens/rights.html?lang=en&object=activity'])
     await tile('issues').open()
     assert.deepEqual(sel(), { db: 'qa', object: 'bug', views: {}, solo: 'issues' })
     await tile('properties').open()

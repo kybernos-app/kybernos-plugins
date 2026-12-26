@@ -133,6 +133,18 @@ does not name goes in « More ». The tables stay reachable in Apps, and an ALM 
 - **Worked out, never written**: the share played and the failures of a run, the last verdict of a case, the cases of a scenario, the open bugs of a version.
 - The code is in English; `T('…')` finds the French in `texts.js` (`test-alm-screens.mjs` fails on a word without one).
 
+### Another app on the same screens
+
+`screens/?app=<id>` draws any app declared in `SCREEN_APPS` (`model.js`): its name, icon, tables, menu and home blocks; `LAY` arranges its tables. The tile is an entry of `MODULES` in `client.js`
+(`screens`, `whole`, `adds`), the module is a JSON file named in `OFFERED` (`modules/shipped.mjs`), a script of its own goes in `index.html` and in `SCREEN_FILES`. Such a script hooks in through `PARTS`:
+`list[table]` draws the list itself, `top[table]` a block above the fields of a record, `field['table.field']` one field, `after` runs once the page is drawn. The home of an app is kept under `home:<app>`.
+
+## Knowledge: articles (`modules/knowledge.json`, `screens/knowledge.js`, since 2026-12-26)
+
+One table, `knowledge_article`: title, topic, status (draft, in review, published), who it is for (the team, or customers), and the text in Markdown, read as a page or written. The Markdown is escaped
+first: an article cannot bring HTML or a script. Kaby finds the published ones with `knowledge_search` (`kybernos-knowledge/articles.mjs`), within the rights of the agent who asks; what is for the team is
+never returned to the front desk. Tests: `test-rights.mjs`, `test-client.mjs`.
+
 ## Products and their stock (`modules/products*`, `modules/stock.mjs`, since 2026-12-22)
 
 The `products` module: `product`, `product_variant`, `stock_move`, `product_promo`, `product_combo` (`modules/products.json`). **The stock is the sum of its movements**: it is stored nowhere, so nothing can
@@ -207,6 +219,15 @@ administrators until a profile is given to them. Everybody listed is written in 
 **These rights are about the apps, not a wall between people who share one Kybernos.** Whoever opens it has its terminal and its files, and so do its agents: the databases are files there. For data
 somebody must not reach, each person needs a Kybernos of their own. Not covered either: the database viewer (it opens files), somebody who can open this Kybernos and is not listed but talks to an agent,
 and the web app of a published app, which has its own profiles (`core/profiles.mjs`).
+
+## The activity log (`screens/activity.js`, `access/log.mjs`, since 2026-12-26)
+
+One list, on the Access page and behind the Activity Log tile, of what people and agents did. Nothing is copied into it: it reads the journal of each app (`GET /journal`), the approvals that were answered,
+the calls to models, connections and web searches of `kybernos-log` (grouped by chat, day and thing), and the changes of the rights. A change of a row can be undone there, by the same rule as in its app.
+
+- `rights-log.jsonl` holds the changes of the rights: who, when, and each grant before and after. `GET /rights-log` is an administrator's. If a line cannot be written the save still holds and answers `unlogged: true`.
+- Somebody limited sees the records of the apps they may see, and neither the changes of the rights nor the approvals of others. The routes of `kybernos-log` follow no rights yet.
+- Signing in is not recorded here: the account keeps it.
 
 ## Comments on the screens (`screen-comments.mjs`, since 2026-12-22)
 

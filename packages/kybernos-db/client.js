@@ -1767,23 +1767,25 @@ window.__ModuleLoader__.load({
       const MOD_TAB = '@modules'
       /** The Journal tab: every change of the app's rows, whoever made it. */
       const LOG_TAB = '@journal'
-      // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the Journal); `shop`: it needs the Products
+      // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the activity log); `shop`: it needs the Products
       // module; `names`: what a table is called there; `adds`: the shipped module Kaby turns on when no app has it. Inventory shows the goods of the products as « Stock ».
+      // `screens`: the app of screens/ that shows it, in a frame, when its module is in the base (or when the database has every table of `whole`).
       const MODULES = Object.freeze([
         { id: 'products', label: { en: 'Products', fr: 'Produits' }, tables: ['product', 'product_variant'], shop: true, order: 10 },
         { id: 'sales', label: { en: 'Sales', fr: 'Ventes' }, tables: ['orders', 'product_promo'], order: 11 },
         { id: 'inventory', label: { en: 'Inventory', fr: 'Inventaire' }, tables: ['product', 'stock_move'], names: { product: { en: 'Stock', fr: 'Stock' } }, shop: true, order: 12 },
         { id: 'properties', label: { en: 'Real estate agency', fr: 'Agence immobilière' }, tables: ['property', 'lettings', 'sales'], needs: ['property'], order: 13 },
-        { id: 'issues', label: { en: 'ALM', fr: 'ALM' }, tables: ['test_run', 'bug', 'test_case', 'test_scenario', 'test_plan', 'test_result', 'milestone', 'alm_version', 'fix_campaign', 'worktree', 'delivery', 'improvement', 'case_proposal', 'handoff', 'issue', 'ticket'], needs: ['test_run', 'bug', 'issue', 'ticket'], adds: 'alm-fixes', order: 14 },
-        { id: 'journal', label: { en: 'Journal', fr: 'Journal' }, tables: [LOG_TAB], any: true, order: 20 },
+        { id: 'issues', label: { en: 'ALM', fr: 'ALM' }, tables: ['test_run', 'bug', 'test_case', 'test_scenario', 'test_plan', 'test_result', 'milestone', 'alm_version', 'fix_campaign', 'worktree', 'delivery', 'improvement', 'case_proposal', 'handoff', 'issue', 'ticket'], needs: ['test_run', 'bug', 'issue', 'ticket'], adds: 'alm-fixes', screens: 'alm', whole: ['test_run', 'bug'], order: 14 },
+        { id: 'knowledge', label: { en: 'Knowledge', fr: 'Connaissances' }, tables: ['knowledge_article'], adds: 'knowledge', screens: 'knowledge', whole: ['knowledge_article'], order: 15 },
+        { id: 'journal', label: { en: 'Activity Log', fr: 'Journal d’activité' }, tables: [LOG_TAB], any: true, order: 20 },
         { id: 'access', label: { en: 'Access', fr: 'Accès' }, tables: [LOG_TAB], any: true, order: 21 },
       ])
-      /** Whether the ALM has its own screens for this database (screens/, in a frame): it needs the module, or its two main tables, and an app published on the web keeps the Tables. Somebody whose rights show only one table of it has the screens too. */
-      const almScreens = (m, d) => m !== null && m.id === 'issues' && plain(d) && ((Array.isArray(d.modules) && d.modules.some((x) => x.id === 'alm' && x.state === 'active') && d.objects.some((o) => m.tables.includes(o.key))) || (d.objects.some((o) => o.key === 'test_run') && d.objects.some((o) => o.key === 'bug'))) && pubOf(d) === null
+      /** Whether this module has its own screens for this database (screens/, in a frame). An app published on the web keeps the Tables. Somebody whose rights show only one table of it has the screens too. */
+      const ownScreens = (m, d) => m !== null && typeof m.screens === 'string' && plain(d) && ((Array.isArray(d.modules) && d.modules.some((x) => x.id === m.screens && x.state === 'active') && d.objects.some((o) => m.tables.includes(o.key))) || m.whole.every((k) => d.objects.some((o) => o.key === k))) && pubOf(d) === null
       /** The address of those screens, on a record when one was asked for. */
-      const almUrl = (d, object, record, lang) => BASE + '/screens/' + qs(Object.assign({ db: d, lang }, record ? { object, record } : {}))
+      const screensUrl = (app, d, object, record, lang) => BASE + '/screens/' + qs(Object.assign({ db: d, lang, app }, record ? { object, record } : {}))
       /** The members, their profiles and what these may do (screens/rights.html): one page for the whole Kybernos, whatever app is open. */
-      const rightsUrl = (lang) => BASE + '/screens/rights.html' + qs({ lang })
+      const rightsUrl = (lang, object) => BASE + '/screens/rights.html' + qs(Object.assign({ lang }, object ? { object } : {}))
       /** The table a module opens on in this database. */
       const firstOf = (m, d) => m.tables.find((k) => k === LOG_TAB || d.objects.some((o) => o.key === k)) || ''
       /** Whether this database holds what the module shows. */
@@ -5025,17 +5027,18 @@ window.__ModuleLoader__.load({
             screen === 'gallery' ? data.unreadable.map((u) => h('div', { key: 'u' + u.id, className: 'kbtb-banner warn', role: 'alert', 'data-kb': 'tables-unreadable' }, svg('alert', 16), h('span', { className: 'sp' }, h('b', null, u.name + ' : '), errorText(u)))) : [],
             data.stale ? [h('div', { key: 'stale', className: 'kbtb-banner', role: 'status', 'data-kb': 'tables-stale' }, svg('alert', 16), h('span', { className: 'sp' }, kt('Le serveur local ne répond plus : ce que tu vois peut dater de quelques secondes.', 'The local server is not answering: what you see may be a few seconds old.')))] : [])
 
-          // the ALM has its own screens: they take the whole page
-          if (!loading && !failed && screen === 'app' && almScreens(solo, db)) {
-            return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': 'alm', ref: wrapRef },
+          // a module with its own screens: they take the whole page
+          if (!loading && !failed && screen === 'app' && ownScreens(solo, db)) {
+            return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': solo.screens, ref: wrapRef },
               h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
-              h(AlmFrame, { key: db.id + (drawer !== null ? drawer.id : ''), url: almUrl(db.id, obj !== null ? obj.key : '', drawer !== null ? drawer.id : '', kt('fr', 'en')) }))
+              h(ScreenFrame, { key: solo.id + db.id + (drawer !== null ? drawer.id : ''), title: solo.label[kt('fr', 'en')], url: screensUrl(solo.screens, db.id, obj !== null ? obj.key : '', drawer !== null ? drawer.id : '', kt('fr', 'en')) }))
           }
 
-          if (!loading && !failed && screen === 'app' && solo !== null && solo.id === 'access') {
+          // the rights and the activity log are two doors to one page, for the whole Kybernos (the Journal tab of an app stays with its app)
+          if (!loading && !failed && screen === 'app' && solo !== null && (solo.id === 'access' || solo.id === 'journal')) {
             return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': 'access', ref: wrapRef },
               h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
-              h(AlmFrame, { key: 'access', url: rightsUrl(kt('fr', 'en')), title: kt('Accès', 'Access') }))
+              h(ScreenFrame, { key: solo.id, url: rightsUrl(kt('fr', 'en'), solo.id === 'journal' ? 'activity' : ''), title: solo.label[kt('fr', 'en')] }))
           }
 
           const inTable = screen === 'app' && ready && !loading && !failed
@@ -5060,8 +5063,8 @@ window.__ModuleLoader__.load({
             inTable && editing !== '' && p.all.some((r) => r.id === editing) ? h(AddForm, { key: editing, p, rec: p.all.find((r) => r.id === editing), label: kt('Modifier', 'Edit'), onClose: () => setEditing('') }) : null,
             toast !== null ? h('div', { className: 'kbtb-toast', role: 'status', 'data-kb': 'tables-toast', key: toast.id }, svg('check', 15), h('span', null, toast.text), toast.action ? h('button', { type: 'button', className: 'kbtb-tact', 'data-kb': 'tables-toast-action', onClick: () => { const run = toast.action.run; setToast(null); run() } }, toast.action.label) : null) : null)
         }
-        /** The screens of the ALM, from the top of the page to the bottom of the window. They read the theme and open a chat through this window (same origin). */
-        const AlmFrame = ({ url, title = 'ALM' }) => {
+        /** The screens of an app, from the top of the page to the bottom of the window. They read the theme and open a chat through this window (same origin). */
+        const ScreenFrame = ({ url, title = 'ALM' }) => {
           const ref = useRef(null)
           const [tall, setTall] = useState(0)
           useEffect(() => {
@@ -5073,7 +5076,7 @@ window.__ModuleLoader__.load({
           return h('iframe', { ref, className: 'kbtb-alm', 'data-kb': 'alm-screens', src: url, title, allow: 'clipboard-write', style: tall > 0 ? { height: tall } : { height: 'calc(100vh - 90px)' } })
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
-        Page.parts = { AlmFrame, KabyParts, ProductsScreen, ProductCard, ProductLog, StockForm, PriceForm, NewProduct, ComboContent, TypeForm, JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, ViewSwitch, Narrow, AddForm, AppHead, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
+        Page.parts = { ScreenFrame, KabyParts, ProductsScreen, ProductCard, ProductLog, StockForm, PriceForm, NewProduct, ComboContent, TypeForm, JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, ViewSwitch, Narrow, AddForm, AppHead, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
         return Page
       }
 
@@ -5246,7 +5249,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { rightsUrl, almScreens, almUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { rightsUrl, ownScreens, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

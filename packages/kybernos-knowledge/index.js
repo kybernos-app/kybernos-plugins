@@ -6,6 +6,7 @@
 import { join } from 'node:path'
 import { dshHome } from './session-guard.mjs'
 import { createKnowledgeStore } from './knowledge-store.mjs'
+import { publishedArticles } from './articles.mjs'
 import { renderBrief } from './knowledge-brief.mjs'
 import { registerKnowledgeTools } from './knowledge-tools.mjs'
 import { mountRoutes, publishKnowledgeSeam } from './knowledge-host.mjs'
@@ -32,7 +33,7 @@ export function apply (ctx) {
           try {
             const sp = typeof scope.get === 'function' ? scope.get('systemPrompt') : scope.systemPrompt
             if (sp && typeof sp.context === 'function') {
-              sp.context({ name: 'kybernos:knowledge', order: 9150, text: () => renderBrief(() => store.listCollections()) })
+              sp.context({ name: 'kybernos:knowledge', order: 9150, text: () => renderBrief(() => store.listCollections(), () => publishedArticles().length) })
             }
           } catch (e) { say('prompt brief not registered: ' + why(e)) }
         })
