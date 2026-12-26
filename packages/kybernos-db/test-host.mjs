@@ -44,7 +44,7 @@ function fakeCtx ({ tools = true, agents = null, systemPrompt = false } = {}) {
     get: (service) => services[service],
     inject: (names, fn) => {
       if (names.includes('tools') && !tools) { pending.push(fn); return { dispose () {} } }
-      const scope = { tools: services.tools, systemPrompt: { context: (c) => contexts.push(c), section: (s) => sections.push(s) } }
+      const scope = { tools: services.tools, systemPrompt: { context: (c) => { if (c.name === SECTION_NAME) contexts.push(c) }, section: (s) => sections.push(s) } }
       fn(scope)
       return { dispose () {} }
     },

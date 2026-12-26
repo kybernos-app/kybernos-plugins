@@ -26,7 +26,7 @@ import { can, fieldAccess, grantOf, grantUpdates, isGroup, profileOf, queryRecor
 import { findObject } from './store/catalog.mjs'
 import { planUndo, readHistory } from './history.mjs'
 import { rollbackModule, setModuleState } from './modules/engine.mjs'
-import { MOVE, PRODUCT, VARIANT, adjustStock, countStock, createRow, removeRow, restoreRow, readProducts } from './modules/stock.mjs'
+import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, createRow, removeRow, restoreRow, readProducts } from './modules/stock.mjs'
 
 /** The most records one answer holds, and what it holds when the caller does not say (a dashboard reads a whole sales file: 50,000 is what an import may load). A caller may ask for fewer with `limit`. */
 export const RECORDS_MAX = 50000
@@ -298,6 +298,7 @@ export function makeApi ({ service, ports = {} }) {
       if (db.published === true) return fail('published', PUBLISHED_MESSAGE)
       if (!['create', 'update', 'delete', 'restore'].includes(a.op)) return fail('invalid', 'op is create, update, delete or restore')
       const values = plain(a.values) ? a.values : {}
+      if (obj.key === TICKET && CHAT_FIELD in values) return fail('forbidden', 'the chat of a ticket is chosen by the host')
       const make = () => {
         switch (a.op) {
           case 'create': return createRow(db, obj.key, values, by, sign)

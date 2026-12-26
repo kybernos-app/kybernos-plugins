@@ -40,6 +40,7 @@ import { makeLinks } from './live/links.mjs'
 import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
 import { contactsDoor } from './modules/contacts.mjs'
+import { makeTicketChat, mountTicketContext } from './modules/ticket-chat.mjs'
 import { makeSharing } from './share/service.mjs'
 import { mountRightsRoutes, mountRoutes, projectReadHandler, projectChangeHandler, projectViewRoutes, ROUTE } from './routes.mjs'
 import { makeProjectAssign } from './modules/project-assign.mjs'
@@ -418,11 +419,14 @@ export function apply (ctx, options = {}) {
     // Comments on the screens of an app, sent to a chat and taken back (screen-comments.mjs).
     const layouts = makeScreenLayouts({ service: seen, file: join(dirname(dbsDir(home)), 'layouts.json') })
     const comments = makeScreenComments({ service: seen, layouts, file: join(dirname(dbsDir(home)), 'comments.json'), controller: () => ctx.get('sessionController'), waiting: () => (held === null ? [] : held.source.list().items) })
+    // The chat of a ticket is a session of DSH, one per ticket (modules/ticket-chat.mjs).
+    const tickets = makeTicketChat({ service, seen, folder: join(dirname(dbsDir(home)), 'helpdesk'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [] })
+    mountTicketContext(ctx, tickets, access.asAgent, say)
     const mountWeb = (c) => {
       try {
         const own = c.get('webServer')
         const webServer = own === undefined ? undefined : access.guardServer(own, isReserved)
-        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts))
+        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
         if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }

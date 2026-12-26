@@ -6,7 +6,7 @@
 //
 // A budget is a plain number beside its own currency code, because a money field of the store has one currency for every record: an empty currency stays empty, none is assumed.
 // The limits of the progress and the currency (project-rules.mjs) are asked by the store on every create and update, so a page, the agent and this door get the same refusal.
-// A base with an older version of the module is upgraded by `link` only (projects-upgrade.mjs), never by a read or by the write of a project.
+// A base with an older version of the module is upgraded by `link` only (module-upgrade.mjs), never by a read or by the write of a project.
 
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -15,7 +15,7 @@ import { isPlain, isUlid } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { ensureBusiness, installModule, languageOfDb, readBusiness } from './engine.mjs'
 import { pathsOf } from './host.mjs'
-import { upgradeProjects } from './projects-upgrade.mjs'
+import { upgradeModule } from './module-upgrade.mjs'
 import { validateModule } from './spec.mjs'
 
 export const PROJECTS_MODULE = 'projects'
@@ -87,7 +87,7 @@ export function projectsDoor (service, options = {}) {
     const list = typeof base.db.modules === 'function' ? base.db.modules() : []
     const there = list.find((m) => m.id === manifest.id)
     if (there !== undefined && there.state === 'active') {
-      const u = upgradeProjects({ db: base.db, manifest, snapshots: paths().snapshots(base.id), by })
+      const u = upgradeModule({ db: base.db, manifest, snapshots: paths().snapshots(base.id), by })
       if (!u.ok) return fail(u.code, u.message, u.fields === undefined ? {} : { fields: u.fields })
       return { ok: true, db: base.id, installed: false, ...(u.upgraded === null ? {} : { upgraded: u.upgraded, snapshot: u.snapshot }) }
     }

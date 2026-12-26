@@ -5,7 +5,7 @@ const day = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFu
 const DT = {}, APPS = {}, PEOPLE = [], BYKEY = {};
 const QS = new URLSearchParams(location.search), DB = QS.get('db') || '', LANG = QS.get('lang') === 'fr' ? 'fr' : 'en';
 /* what an app draws its own way (see listBody in app.js) */
-const PARTS = { list: {}, quick: {}, top: {}, below: {}, field: {}, after: [] };
+const PARTS = { list: {}, quick: {}, top: {}, below: {}, page: {}, field: {}, after: [] };
 const kt = (fr, en) => LANG === 'fr' ? fr : en;
 const host = name => { try { const f = parent !== window && parent[name]; return typeof f === 'function' ? f : null; } catch { return null; } };
 async function api(method, path, body) {
@@ -34,7 +34,7 @@ const LAY = {
   case_proposal: { en: 'Case Proposal', fr: 'Proposition de cas', icon: 'message-square-plus', main: [['title', 'case'], ['status', 'kind']], secs: [['Proposal', 1, [['proposed'], ['rationale']]], ['Notes', 0, [['notes']]]], cols: ['status', 'kind', 'case'], std: ['title', 'status'], done: ['approved', 'rejected', 'integrated'] },
   handoff: { en: 'Handoff', fr: 'Relais', icon: 'arrow-right-left', main: [['title'], ['status', 'date']], secs: [['Work', 1, [['done', 'remaining'], ['next', 'constraints']]], ['Evidence', 0, [['evidence']]]], cols: ['status', 'date'], std: ['title', 'status'], done: ['done'] },
   knowledge_article: { en: 'Article', fr: 'Article', icon: 'book-open', main: [['title', 'topic'], ['status', 'audience']], secs: [['', 1, [['body']]]], cols: ['topic', 'status', 'audience'], std: ['title', 'topic', 'status'], done: ['published'], by: 'topic' },
-  support_ticket: { en: 'Ticket', fr: 'Ticket', icon: 'inbox', ref: 'number', main: [['title', 'contact', 'request_type'], ['status', 'priority', 'acting']], secs: [['Resolution', 0, [['resolution']]]], cols: ['status', 'priority', 'acting', 'contact'], std: ['title', 'status', 'acting'], done: ['solved', 'closed'], by: 'request_type' },
+  support_ticket: { en: 'Ticket', fr: 'Ticket', icon: 'inbox', ref: 'number', hide: ['chat_session'], main: [['title', 'contact', 'request_type'], ['status', 'priority', 'acting']], secs: [['Resolution', 0, [['resolution']]]], cols: ['status', 'priority', 'acting', 'contact'], std: ['title', 'status', 'acting'], done: ['solved', 'closed'], by: 'request_type' },
   /* the same tables as the CRM's, the way the HelpDesk calls them and lays them out: `<app>:<table>` */
   'helpdesk:activity': { en: 'Interaction', fr: 'Interaction', plural: ['Interactions', 'Interactions'], icon: 'message-circle', status: 'type', plain: 1, main: [['contact', 'agent_name'], ['outcome', 'ticket']], secs: [['Details', 0, [['title', 'type', 'subject', 'summary'], ['day', 'direction', 'duration', 'body']]]], cols: ['type', 'outcome', 'ticket', 'contact'], std: [], sort: 'happened_at' },
   'helpdesk:contact': { noband: 1, en: 'Customer', fr: 'Client', plural: ['Customers', 'Clients'], icon: 'user', main: [['name_', 'company'], ['email', 'phone', 'city']], secs: [], cols: ['company', 'email', 'phone', 'city'], std: ['name_', 'email', 'phone'] },
@@ -61,7 +61,7 @@ function fieldOf(f) {
 }
 /* one table as the screens want it; what the layout does not name goes in « More », so no field is ever out of reach */
 function tableOf(o) {
-  const L = LAY[APP.id + ':' + o.key] || LAY[o.key] || {}, name = kt(L.fr, L.en) || o.label, only = APP.only?.[o.key], all = o.fields.map(f => fieldOf(f.key === only?.[0] ? { ...f, options: f.options.filter(x => only[1].includes(x.key)) } : f)), get = n => all.find(f => f.n === n), title = o.title === 'name' ? 'name_' : o.title;
+  const L = LAY[APP.id + ':' + o.key] || LAY[o.key] || {}, name = kt(L.fr, L.en) || o.label, only = APP.only?.[o.key], all = o.fields.filter(f => !L.hide?.includes(f.key)).map(f => fieldOf(f.key === only?.[0] ? { ...f, options: f.options.filter(x => only[1].includes(x.key)) } : f)), get = n => all.find(f => f.n === n), title = o.title === 'name' ? 'name_' : o.title;
   (CALC[o.key] || []).forEach(([n, en, fr, t]) => { const f = { n: '%' + n, k: '', l: kt(fr, en), t, ro: true, calc: true, o: '' }; if (n === 'verdict') { f.o = VERDICT.map(v => kt(v[2], v[1])); f.keys = Object.fromEntries(VERDICT.map(v => [kt(v[2], v[1]), v[0]])); f.hues = Object.fromEntries(VERDICT.map(v => [kt(v[2], v[1]), hue(v[3])])); } all.push(f); });
   const used = new Set(), out = [], put = cols => cols.forEach((c, i) => { if (i) out.push({ t: 'Column', n: 'col' + out.length }); c.forEach(n => { const f = get(n); if (f && !used.has(n)) { used.add(n); out.push(f); } }); });
   if (L.main) { put(L.main); L.secs.forEach(([en, open, cols]) => { if (!cols.flat().some(n => get(n) && !used.has(n))) return; out.push({ t: 'Section', l: T(en), fold: open ? 2 : 1, n: 'sec-' + en }); put(cols); }); }

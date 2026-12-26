@@ -157,7 +157,15 @@ edit or a sync there never erases these; a row deleted here and sent again by th
   `Caller:` / `Assistant:` text of today's calls is shown, with no times.
 - The player only loads `/kybernos/crm/recording/<id>`; an `https` address is a link, anything else is refused. No recording is said in words.
 - A ticket with no number gets the next one (`createRow`); deleted ones count, so a number is never used twice.
-- The module sends nothing, calls nobody and refunds nothing. Real calls do not carry a timed transcript yet. Tests: `test-helpdesk.mjs`.
+- A ticket opens on its chat: one real DSH session per ticket (`modules/ticket-chat.mjs`), kept in the field `chat_session`. It is made the first time a person opens the chat, never by a list, and reopened
+  afterwards; deleted or archived, the page says so and offers a new one. The core draws it (`chat.Chat` given to the business pages, the native conversation and its Journal) over the room the page reserves:
+  the page posts `kbScreenChat` to its parent, and nothing of the chat is written again here. It is put away while a menu or a dialog is open.
+- Nothing runs until the person sends a message or presses « Ask Kaby to handle it ». Each turn, the system prompt carries the ticket, its customer and the last twelve exchanges, framed as data written by
+  strangers; transcripts, addresses and phone numbers are left out, and read with `records_get` when the person agrees. The session's title is `Ticket #N`, with no customer name.
+- `POST /kybernos-db/ticket-chat` `{ db, id, op: open | new | ask }` asks for the right to change the ticket, and the page write refuses `chat_session`. This guards the ticket's own door only: DSH's list of chats
+  is the same for everybody on one DSH.
+- A base with version 1.0.0 gets the field at the first opening (`modules/module-upgrade.mjs`, after a copy of the base).
+- The module sends nothing, calls nobody and refunds nothing. Real calls do not carry a timed transcript yet. Tests: `test-helpdesk.mjs`, `test-ticket-chat.mjs`.
 
 ## Products and their stock (`modules/products*`, `modules/stock.mjs`, since 2026-12-22)
 

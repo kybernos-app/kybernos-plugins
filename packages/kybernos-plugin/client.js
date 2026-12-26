@@ -35636,6 +35636,38 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // <kb-business-ui>
     // The page of a declared row: the page is the plugin's, mounted on the keyed child slot (subscription only,
     // no assumption on load order; an empty slot says so). The rows themselves are drawn by SalesMenu, with the others.
+    // The real conversation of a session, for a page that keeps room for one (a ticket): held while it is shown, let go after. `view`: 'chat' or 'journal'.
+    const KbBusinessChat = (p) => {
+      const pair = React.useState(null)
+      const ref = pair[0]
+      const setRef = pair[1]
+      React.useEffect(() => {
+        let held = null
+        let taking = false
+        let off = null
+        const hold = () => {
+          // taking it changes the list, which calls this again
+          if (held !== null || taking) return
+          try {
+            // a session made a moment ago reaches this list a little later
+            if (sessionsSvc.list.getSnapshot().byId[p.sessionId] === undefined) return
+            taking = true
+            held = sessionsSvc.retain(p.sessionId, { source: 'sidebarChat', facets: { conversation: true } })
+            setRef(held)
+          } catch (e) { setRef(false) }
+        }
+        try { off = sessionsSvc.list.subscribe(hold) } catch (e) { off = null }
+        hold()
+        const late = setTimeout(() => { if (held === null) setRef(false) }, 15000)
+        return () => { clearTimeout(late); try { if (typeof off === 'function') off() } catch (e) { /* already cleaned */ } if (held !== null) held.release() }
+      }, [p.sessionId])
+      if (ref === null || ref === false) return h('p', { role: 'status', className: 'kbg-empty' }, kbe(ref === null ? 'Opening the chat…' : 'This chat could not be opened.', ref === null ? 'Ouverture du chat…' : 'Ce chat n’a pas pu être ouvert.'))
+      return h('div', { 'data-sidebar-chat': '', 'data-kb': 'business-chat', style: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } },
+        h('style', null, '[data-kb="business-chat"] :is([data-kb="ncs"],[data-kb="newchat"]){display:none!important}'
+          // on a phone DSH pins the composer to the screen: `contain` makes it pin to the room the page gives the chat
+          + '@media(max-width:767px){[data-kb="business-chat"]{contain:layout}}'),
+        h(p.runtime.SessionProvider, { session: ref }, p.runtime.renderSlot('main.kybernos-project-chat', { view: p.view })))
+    }
     const KbBusinessMount = (props) => {
       const pair = React.useState(0)
       const setTick = pair[1]
@@ -35648,7 +35680,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       let entries = []
       try { entries = slots.entriesOfSlot('main.kybernos-business') || [] } catch (e) { entries = [] }
       const mine = entries.filter((e) => e !== null && e !== undefined && e.options !== null && e.options !== undefined && e.options.key === props.id)[0]
-      if (mine !== undefined && mine.component !== null && mine.component !== undefined) return h(mine.component, { key: props.id, sessionId: typeof props.sessionId === 'string' ? props.sessionId : null, toolbar: props.toolbar === undefined ? null : props.toolbar })
+      if (mine !== undefined && mine.component !== null && mine.component !== undefined) return h(mine.component, { key: props.id, sessionId: typeof props.sessionId === 'string' ? props.sessionId : null, toolbar: props.toolbar === undefined ? null : props.toolbar, chat: { Chat: KbBusinessChat, runtime: { SessionProvider: props.SessionProvider, renderSlot: props.renderSlot } } })
       return h('p', { className: 'kbg-empty' }, kbt('kbui.business.off'))
     }
     // The product's own search/filter bar and its state hook go to every business page: it draws the bar in the header row (search, favourites, the view switch,
@@ -36841,8 +36873,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     ctx.effect(() => slots.register({ name: 'main', key: 'kybers', children: { 'main.kybernos-skills': { kind: 'single', scope: 'root' }, 'main.kybernos-dashboards': { kind: 'single', scope: 'root' }, 'main.kybernos-kyber': { kind: 'single', scope: 'root' }, 'main.kybernos-business': { kind: 'keyed', scope: 'root' }, 'main.kybernos-project-chat': { kind: 'single', scope: 'session' } } }, KybersMain), 'kybers: gallery main panel');
     // Use the native embedded session view, including its input, attachments and voice slots.
     const ProjectChatViews = (p) => p.renderSlot('conversation.session', { view: 'chat' })
+    const ProjectJournalViews = (p) => p.renderSlot('conversation.session', { view: 'workflows-v2' }) // WV2_TYPE, the Journal tab
     const ProjectChatContent = (p) => {
-      return p.renderFactorySlot('conversation.content', { variant: 'embedded', hero: false, phase: 'active', onWorkspaceSelected: (id, adopt) => uiWorkspaceSvc.openWorkspace(id, adopt) }, { slots: { views: ProjectChatViews } })
+      return p.renderFactorySlot('conversation.content', { variant: 'embedded', hero: false, phase: 'active', onWorkspaceSelected: (id, adopt) => uiWorkspaceSvc.openWorkspace(id, adopt) }, { slots: { views: p.view === 'journal' ? ProjectJournalViews : ProjectChatViews } })
     }
     ctx.effect(() => slots.inject('main.kybernos-project-chat', () => slots.register({ name: 'main.kybernos-project-chat' }, ProjectChatContent)), 'kybers: project conversation')
     // ── Conversation tabs absorbed by Crew v2 (26/09) and then by the Journal tab (29/09)

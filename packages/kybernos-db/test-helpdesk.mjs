@@ -143,10 +143,10 @@ test('a chat keeps its kind through the CRM, which makes none itself, and the He
 // ── the screens ──
 const DIR = fileURLToPath(new URL('./screens/', import.meta.url))
 const HTML = '<img src=x onerror=alert(1)>'
-function page (db, lang = 'en') {
+function page (db, lang = 'en', more = '') {
   const el = new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : k === Symbol.iterator ? [][Symbol.iterator] : el), set: () => true, apply: () => el })
   const document = { addEventListener () {}, querySelector: () => el, querySelectorAll: () => [], body: el, documentElement: el, activeElement: null }
-  const box = vm.createContext({ document, location: { search: '?db=x&app=helpdesk&lang=' + lang }, URL, URLSearchParams, addEventListener () {}, matchMedia: () => el, localStorage: { getItem: () => null }, parent: null, innerWidth: 1200, setTimeout: () => 0, structuredClone, console, queueMicrotask })
+  const box = vm.createContext({ document, location: { search: '?db=x&app=helpdesk&lang=' + lang + more }, URL, URLSearchParams, addEventListener () {}, matchMedia: () => el, localStorage: { getItem: () => null }, parent: null, innerWidth: 1200, setTimeout: () => 0, structuredClone, console, queueMicrotask })
   box.window = box
   const run = (code) => vm.runInContext(code, box)
   for (const f of ['icons', 'model', 'texts', 'display', 'app', 'search', 'board', 'knowledge', 'helpdesk']) run(readFileSync(join(DIR, f + '.js'), 'utf8'))
@@ -196,7 +196,7 @@ test('one list holds the calls, e-mails and chats and nothing else, with a filte
 test('nothing a stranger says or writes becomes a tag, and only a real action is shown as one', async () => {
   const { db, ids, ticket } = filled()
   const p = page(db); await p.load()
-  const record = (t, id) => p.run(`S.dt = BYKEY.${t}.name; S.name = '${id}'; S.draft = structuredClone(rowOf(D(), S.name)); PARTS.${t === 'activity' ? 'top.activity(D(), S.draft) + PARTS.' : ''}below.${t}(D(), S.draft)`)
+  const record = (t, id) => p.run(`S.dt = BYKEY.${t}.name; S.name = '${id}'; S.draft = structuredClone(rowOf(D(), S.name)); ${t === 'activity' ? 'PARTS.top.activity(D(), S.draft) + PARTS.below.activity(D(), S.draft)' : "TK.tab = 'talks'; PARTS.page.support_ticket(D(), S.draft).body"}`)
   for (const html of [record('activity', ids.call), record('activity', ids.email), record('activity', ids.chat), record('support_ticket', ticket), p.run('S.dt = BYKEY.activity.name; S.name = null; listBody()')]) assert.doesNotMatch(html, /<img|onerror=[^&]*>/)
   const call = record('activity', ids.call)
   assert.match(call, /data-a="hseek:1"/)
@@ -237,4 +237,29 @@ test('the number the host gives a new ticket shows at once, and saving again doe
   p.run("Object.assign(rowOf(D(), 'rec-9'), S.draft, { title: 'Warranty, again' }); sync()")
   await p.run('LINE')
   assert.deepEqual(JSON.parse(p.run('JSON.stringify(sent[1])')).values, { title: 'Warranty, again' })
+})
+
+test('a ticket opens on its chat, asked of the host once and only then; an interaction leads to it', async () => {
+  const { db, ids, ticket } = filled()
+  const p = page(db, 'en', '&chat=1'); await p.load()
+  p.run(`var sent = [], told = [], answer = { ok: true, session: 'ses-1', made: true }; api = async (m, u, b) => { sent.push(b); return answer }; parent = { postMessage: (m) => told.push(m.kbScreenChat) }; location.origin = 'http://here'; requestAnimationFrame = () => {}; sync = () => {}; remember = () => {}; drawSide = () => {}; aboutRow = () => {}
+    S.page = 'doc'; S.dt = BYKEY.activity.name; S.view = 'list'; S.name = null; draw()`)
+  assert.equal(p.run('sent.length'), 0, 'a list asks for no chat')
+  assert.match(p.run(`PARTS.top.activity(BYKEY.activity, rowOf(BYKEY.activity, '${ids.call}'))`), new RegExp('data-a="tchat:' + ticket))
+  assert.doesNotMatch(p.run(`PARTS.top.activity(BYKEY.activity, rowOf(BYKEY.activity, '${ids.chat}'))`), /tchat/, 'no ticket, no chat')
+  p.run(`TK.tab = 'record'; go({ dt: BYKEY.support_ticket.name, name: '${ticket}' })`)
+  assert.equal(p.run('sent.length'), 0, 'nor does the record')
+  const show = () => p.run('PARTS.page.support_ticket(D(), S.draft)')
+  assert.deepEqual([...show().bar.matchAll(/data-a="tktab:(\w+)"/g)].map((m) => m[1]), ['chat', 'journal', 'talks', 'record'])
+  assert.doesNotMatch(p.run('formBody()'), /chat_session|Kaby chat/)
+  p.run("A.tktab('chat')"); assert.match(show().body, /Opening the chat/)
+  await p.run('new Promise(r => queueMicrotask(() => queueMicrotask(r)))'); await new Promise((r) => setTimeout(r, 5))
+  assert.deepEqual(JSON.parse(p.run('JSON.stringify(sent)')), [{ db: 'x', id: ticket, op: 'open', lang: 'en' }])
+  assert.match(show().body, /id="hck"/)
+  assert.equal(p.run('told.at(-1).session'), 'ses-1')
+  p.run("answer = { ok: true, session: null, gone: 'deleted' }; A.tknew()"); await new Promise((r) => setTimeout(r, 5))
+  assert.match(show().body, /was deleted.*data-a="tknew"/)
+  p.run("TK.st = ''; answer = { ok: false, error: 'forbidden' }; draw()"); await new Promise((r) => setTimeout(r, 5))
+  assert.match(show().body, /your rights do not allow it/)
+  assert.doesNotMatch(page(db).run('String(CHATS)'), /true/, 'outside Kybernos there is no chat to show')
 })

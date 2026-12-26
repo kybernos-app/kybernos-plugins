@@ -19,7 +19,8 @@ export const PROMO = 'product_promo'
 export const COMBO = 'product_combo'
 export const DEFAULT_VARIANT = 'Standard'
 export const REASON_MAX = 500
-const TICKET = 'support_ticket' // of the HelpDesk module
+export const TICKET = 'support_ticket' // of the HelpDesk module
+export const CHAT_FIELD = 'chat_session' // the chat of a ticket, written by ticket-chat.mjs alone
 
 const no = (code, message, extra) => ({ ok: false, code, message, ...extra })
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
