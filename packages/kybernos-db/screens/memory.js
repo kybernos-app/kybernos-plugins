@@ -27,7 +27,7 @@ const SAY = {
   network: fe('Cette partie ne répond pas.', 'This part is not answering.'), reseau: fe('Le serveur Kybernos est injoignable.', 'The Kybernos server cannot be reached.'),
   doublon: fe('Ton équipe a déjà cette leçon, en attente ou approuvée.', 'Your team already has that lesson, waiting or approved.'), equipe_pleine: fe('Ton équipe a déjà 200 leçons approuvées, le maximum.', 'Your team already has 200 approved lessons, the most it can hold.'),
   trop_de_propositions: fe('Tu as déjà 20 propositions en attente.', 'You already have 20 proposals waiting.'), admin_requis: fe('Seul un propriétaire ou un administrateur de l’équipe peut faire ça.', 'Only an owner or an administrator of the team can do that.'),
-  deja_decidee: fe('Quelqu’un a déjà répondu.', 'Somebody already answered.'), partage_desactive: fe('Le partage avec ton équipe est éteint, dans Réglages › Mémoire et leçons.', 'Sharing with your team is off, in Settings › Memory & Lessons.'),
+  deja_decidee: fe('Quelqu’un a déjà répondu.', 'Somebody already answered.'), partage_desactive: fe('Le partage avec ton équipe est éteint, dans Réglages › Mémoire & Leçons.', 'Sharing with your team is off, in Settings › Memory & Lessons.'),
   offre_requise: fe('L’espace ouvert n’est pas un espace d’équipe.', 'The open workspace is not a team workspace.'), aucun_espace: fe('Aucun espace d’équipe n’est ouvert.', 'No team workspace is open.'), lecon_introuvable: fe('Cette leçon n’existe plus.', 'That lesson no longer exists.'),
   kyber_plein: fe('Cette équipe d’agents garde déjà 50 leçons : supprimes-en d’abord.', 'This agent team already holds 50 lessons: delete some first.'), memoire_desactivee: fe('La mémoire est éteinte dans les réglages.', 'Memory is switched off in the settings.'),
 };
