@@ -426,10 +426,19 @@ function syncSummary (changes, counts) {
  * `{ op, kind, id }` for the entity the operation is about (other changed entities become `effects`), plus `undoOf` / `label` for an
  * undo, or `{ op, kind: 'sync', counts, label, author }` for the one summary entry of a sync run. Nothing changed: no entry.
  */
+/** The business rules about the deals, which only live here (kybernos-db/modules/rules.mjs), or null without that bundle. */
+const dealRules = () => { try { return globalThis[Symbol.for('kybernos.db')]?.rules ?? null } catch (e) { return null } }
+
 function commitCrm (filePath, snap, data, meta, opts) {
   const changes = diffCrm(snap, data)
   const held = changes.length > 0 ? crmHeld(data) : null
   if (held !== null) throw new CrmHeldError(held)
+  if (meta.kind !== 'sync') {
+    for (const c of changes) {
+      const stop = c.kind === 'deal' && c.after !== null ? dealRules()?.check(c.before, c.after, authorOf(opts)) ?? null : null
+      if (stop !== null) throw Object.assign(new Error(stop.message), { code: 'rule', rule: stop.rule })
+    }
+  }
   // linked to the business base: its contacts and companies are written there first; a refusal stops the whole write
   if (isPlain(data.link) && changes.length > 0) {
     const door = baseDoor(); const by = { kaby: 'kaby', person: 'person' }[authorOf(opts)] || 'crm'
@@ -736,9 +745,50 @@ function saveDeal (filePath, input, opts) {
   if (!deal || !linkedParty(data, deal)) return { ok: false, error: 'invalid_deal' }
   if (index < 0) deals.unshift(deal)
   else deals[index] = deal
+  const was = index < 0 ? null : snap.deals.find((d) => d.id === deal.id) ?? null
   const entry = commitCrm(filePath, snap, data, { op: 'save_deal', kind: 'deal', id: deal.id }, opts)
-  return { ok: true, deal, data, changeId: entry.id }
+  // what the rules do with it (a call planned) is done once it is kept, and never undoes it
+  let acted = 0
+  try { acted = dealRules()?.saved(was, deal, authorOf(opts)) ?? 0 } catch (e) { acted = 0 }
+  return { ok: true, deal, data: acted > 0 ? readCrmData(filePath) : data, changeId: entry.id, ...(acted > 0 ? { acted } : {}) }
 }
+
+/** Nine in the morning of the next working day, on this computer. */
+function nextMorning (now) {
+  const d = new Date(now)
+  d.setHours(9, 0, 0, 0)
+  do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6)
+  return d.toISOString()
+}
+/** What the CRM offers to the business rules: its deals with the last time something happened around them, and a planned task, which is internal: nothing is sent and nobody is called. */
+export const crmDoor = (filePath, now = Date.now) => Object.freeze({
+  version: 1,
+  deals () {
+    const data = readCrmData(filePath)
+    const moved = new Map()
+    for (const e of readJournalFile(filePath).entries) if (e.kind === 'deal') moved.set(e.entityId, e.at)
+    const later = (a, b) => (a !== undefined && (b === undefined || Date.parse(a) >= Date.parse(b)) ? a : b)
+    return (data.deals || []).map((d) => {
+      let touched = moved.get(d.id)
+      for (const a of data.activities) {
+        const about = d.contactId ? a.contactId === d.contactId : d.companyId !== '' && a.companyId === d.companyId
+        if (about && !(planned(a) && a.status !== 'done') && Number.isFinite(Date.parse(a.createdAt))) touched = later(a.createdAt, touched)
+      }
+      return { id: d.id, title: d.title, stage: d.stage, amount: d.amount, odds: d.odds, contactId: d.contactId, companyId: d.companyId, touched: touched ?? null }
+    })
+  },
+  /** `contact` and `company` are rows of the business base, `contactId` and `companyId` records of the CRM. */
+  plan ({ kind, title, about, contactId, companyId, contact, company }) {
+    const door = contact || company ? baseDoor() : null
+    const rows = door === null ? [] : door.list().records ?? []
+    const crmId = (id) => { const r = rows.find((x) => x.id === id); return r === undefined ? '' : r.values.crm_ref || r.id }
+    return addActivity(filePath, {
+      type: 'task', source: { call: 'plan_call', message: 'plan_followup' }[kind] || 'plan_task', status: 'planned', time: nextMorning(now()),
+      body: String(title) + (about ? ' (' + String(about) + ')' : ''), contactId: contactId || crmId(contact), companyId: companyId || crmId(company)
+    }, { author: 'unknown' })
+  }
+})
+
 
 // A planned call is an internal task, never an outbound call or a recent touch.
 const planned = a => Boolean(a?.source?.startsWith('plan_'))
@@ -1125,6 +1175,7 @@ export function handleCrmRequest (filePath, method, pathname, body, opts) {
   try { return answerCrm(filePath, method, pathname, body, opts) } catch (e) {
     // nothing was written: the page says why instead of pretending it is saved
     if (HELD_CODES.includes(e.code)) return { status: 409, body: { ok: false, error: e.code } }
+    if (e.code === 'rule' || e.code === 'waiting') return { status: 409, body: { ok: false, error: e.code, message: e.message, ...(e.rule ? { rule: { title: e.rule.title, phrase: e.rule.phrase } } : {}) } }
     throw e
   }
 }
@@ -1273,6 +1324,8 @@ export function crmToolDefinitions (filePath) {
     execute: async (args) => {
       try { return await def.execute(args) } catch (e) {
         if (HELD_CODES.includes(e.code)) return { ok: false, error: e.code, text: HELD_WORDS[e.code] }
+        if (e.code === 'rule') return { ok: false, error: e.code, text: 'Nothing was saved. ' + e.message + ' Tell the user; only they change or pause their rules.' }
+        if (e.code === 'waiting') return { ok: false, error: e.code, text: 'Not saved yet: the change waits for the person in « To approve ». Tell them, and do not try again.' }
         throw e
       }
     }
@@ -1531,6 +1584,8 @@ export function registerCrmTools (ctx, filePath, guard) {
   const run = typeof guard === 'function'
     ? guard
     : (_name, fn) => { try { fn() } catch (e) { /* never stop DSH from starting */ } }
+
+  run('crm-door', () => { globalThis[Symbol.for('kybernos.crm')] = crmDoor(filePath) })
 
   run('crm-tools', () => {
     ctx.inject(['tools'], (scope) => {

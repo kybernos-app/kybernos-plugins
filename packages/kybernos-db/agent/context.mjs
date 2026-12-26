@@ -21,13 +21,15 @@ const fieldText = (f) => {
 }
 
 /** `snapshot` is `service.snapshot()`: `[{ id, name, objects }]`. Returns the text of the block, or '' when there is nothing to say. */
-export function renderBlock (snapshot) {
+export function renderBlock (snapshot, guide = []) {
   if (!Array.isArray(snapshot) || snapshot.length === 0) return ''
   const lines = [
     'Databases on this computer (the person’s own tables). Read and write them only with the db_* and records_* tools, never with SQL or files. '
       + 'Protected fields come back masked and secret ones not at all; a change of structure or a write to a protected field is approved by the person. '
       + 'The business base is built from modules (core, shop, real estate…): to add, turn off or take back a whole part of it, use module_list, module_turn, module_draft then module_apply, module_rollback rather than table by table. Tests, bugs and versions of a project are the `alm` module: run and fix them with the alm_* tools, and reserve work (alm_claim) before starting it.',
   ]
+  // the person's own words (modules/rules.mjs, « guide »): said before the tables, so that a long list never cuts them
+  if (guide.length > 0) lines.push('Instructions the person wrote for you in the rules of their apps; follow them:', ...guide.map((g) => '  - ' + g))
   for (const db of snapshot) {
     lines.push('Database “' + db.name + '” (db ' + db.id + ')' + (db.published === true ? ', published as a web app (add and change rows with records_*; its structure and views cannot change until the person unpublishes it)' : '') + ':')
     if (db.objects.length === 0) lines.push('  no object yet')

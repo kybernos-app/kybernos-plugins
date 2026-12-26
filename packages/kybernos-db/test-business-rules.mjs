@@ -1,0 +1,246 @@
+// kybernos-db — the business rules: a sentence read without any AI (core/business-rules.mjs), then on real SQLite what a rule prevents whoever writes, what waits for the person, what is
+// done once a record is written, the four settings of « To approve », and the deals of the CRM's own file.
+//
+//   node packages/kybernos-db/test-business-rules.mjs
+
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { crmDoor, crmToolDefinitions, handleCrmRequest, listJournal, readCrmData } from '../kybernos-plugin/crm-store.mjs'
+import { renderBlock } from './agent/context.mjs'
+import { ruleTool } from './agent/rule-tools.mjs'
+import { makeService } from './agent/service.mjs'
+import { stockTools } from './agent/stock-tools.mjs'
+import { tools } from './agent/tools.mjs'
+import { makeApi } from './api.mjs'
+import { missingOf, readRule, sayRule } from './core/business-rules.mjs'
+import { joinThread, makeHeld } from './held.mjs'
+import { publishSeam } from './index.js'
+import { ensureBusiness, readBusiness } from './modules/engine.mjs'
+import { installTemplateModule, pathsOf } from './modules/host.mjs'
+import { installProducts } from './modules/products.mjs'
+import { makeRules } from './modules/rules.mjs'
+import { createRow } from './modules/stock.mjs'
+
+let count = 0
+const ok = async (label, fn) => { await fn(); count++; console.log('ok  ', label) }
+const root = mkdtempSync(join(tmpdir(), 'kb-db-rules-'))
+const NORA = { name: 'Nora' }
+let n = 0
+
+const world = ({ had = null, crm = null } = {}) => {
+  const home = join(root, 'h' + (n++))
+  const service = makeService({ dir: join(home, 'kybernos-db', 'dbs') })
+  const paths = pathsOf(service.dir)
+  const b = ensureBusiness({ service, file: paths.business, lang: 'en' })
+  assert.equal(installProducts({ db: b.db, trial: paths.trial, snapshots: paths.snapshots(b.id) }).ok, true)
+  const clock = { at: Date.now() }
+  const now = () => clock.at
+  let held = null
+  const make = () => makeRules({ service, paths, file: join(home, 'rules.json'), four: () => had ?? held?.kept() ?? null, crm: () => crm, now })
+  const rules = make()
+  held = makeHeld({ service, file: join(home, 'approvals.json'), now, seam: () => ({ open: true }), rules, heard: rules.waiting })
+  assert.equal(rules.ensure().ok, true)
+  const signer = () => ({ via: 'chat', agent: { id: 'main' }, person: NORA, chat: 'ses-1', batch: 'b' + (n++) })
+  const T = Object.fromEntries([...tools(service, { signer, hold: held.call, importsDir: home }), ...stockTools(service, { signer, hold: held.call }), ruleTool(rules, signer)].map((t) => [t.name, t]))
+  const api = makeApi({ service })
+  const page = (values, id, object = 'product') => api.write({ object, op: id === undefined ? 'create' : 'update', ...(id === undefined ? {} : { id }), values }, { via: 'page' })
+  const act = (op, more = {}, app = 'products', lang = 'en') => rules.act({ op, app, lang, ...more }, NORA)
+  /** A sentence of a person, at once active. */
+  const rule = (text, app, lang) => {
+    const read = act('read', { text }, app, lang)
+    assert.equal(read.ok, true, JSON.stringify(read))
+    const made = act('create', { card: read.card, active: true }, app, lang)
+    assert.equal(made.ok, true, JSON.stringify([made, read.card]))
+    clock.at += 5
+    return made.rule
+  }
+  const runs = (app) => act('list', {}, app).runs
+  return { home, service, db: b.db, clock, rules, make, held, T, api, page, act, rule, runs, waiting: () => held.source.list().items }
+}
+/** The clock of the journal is the real one: a rule switched on a few milliseconds ago must be older than what follows. */
+const later = () => new Promise((r) => setTimeout(r, 12))
+
+try {
+  await ok('a sentence is read without any AI, in French and in English', () => {
+    const read = (text, app = 'crm') => { const r = readRule(text, { app }); return [r.spec.on, r.spec.eff, r.spec.conds, r.spec.kind, missingOf(r)] }
+    assert.deepEqual(read('Deal de plus de 2 000 € → programmer un appel téléphonique'), ['deal', 'act', [{ k: 'amount', op: '>', v: 2000 }], 'call', []])
+    assert.deepEqual(read('If a deal is over $2,000, schedule a call'), ['deal', 'act', [{ k: 'amount', op: '>', v: 2000 }], 'call', []])
+    assert.deepEqual(read('Empêcher un prix si la marge est sous 30 %', 'products'), ['product', 'block', [{ k: 'margin', op: '<', v: 30 }], '', []])
+    assert.deepEqual(read('Il pleut', 'crm')[4].length > 0, true)
+  })
+  await ok('what a rule says is read again as the same rule', () => {
+    for (const [app, text] of [['crm', 'Si une affaire dépasse 5 000 €, programmer un appel'], ['products', 'Block a price if the margin is under 30%'], ['products', 'If Kaby lowers a price by 15% or more, ask for my approval']]) {
+      const lang = /^Si /.test(text) ? 'fr' : 'en'
+      const a = readRule(text, { app }).spec
+      assert.deepEqual(readRule(sayRule(a, lang, 'EUR'), { app }).spec, a, text)
+    }
+  })
+
+  await ok('the four settings of « To approve » become four rules, once, with the values they had', () => {
+    const w = world({ had: { price: 35, stock: null, sale: true, remove: true } })
+    const rows = w.act('open').rules
+    assert.deepEqual(rows.map((r) => [r.origin, r.status]), [['price', 'active'], ['stock', 'paused'], ['sale', 'active'], ['remove', 'active']])
+    assert.deepEqual(w.rules.four(), { price: 35, stock: null, sale: true, remove: true })
+    w.rules.ensure()
+    assert.equal(w.act('open').rules.length, 4)
+    assert.equal(w.act('remove', { id: rows[0].id }).ok, true)
+    w.rules.ensure()
+    assert.equal(w.act('open').rules.length, 3, 'one a person took away stays away')
+  })
+  await ok('the switches of « To approve » and the rules are the same thing, both ways', async () => {
+    const w = world()
+    const r = w.held.source.rules
+    assert.deepEqual(r.view(), { price: 20, stock: 10, sale: true, remove: true })
+    r.set({ price: 50 }, NORA)
+    assert.match(w.act('list').rules.find((x) => x.origin === 'price').card.phrase, /50%/)
+    const sale = w.act('list').rules.find((x) => x.origin === 'sale')
+    assert.equal(w.act('pause', { id: sale.id }).ok, true)
+    assert.equal(r.view().sale, false)
+    const mug = createRow(w.db, 'product', { title: 'Mug', status: 'live', price: 20 }, 'person').record
+    const cut = await w.T.records_update.execute({ object: 'product', updates: [{ id: mug.id, values: { price: 12 } }] })
+    assert.deepEqual([cut.ok, cut.updated.length], [true, 1], '40% is under the 50 asked')
+  })
+
+  await ok('« block » holds for a person, for Kaby and for several records at once; nothing is written and it is noted', async () => {
+    const w = world()
+    w.rule('Block a price if the margin is under 30%')
+    const good = w.page({ title: 'Mug', status: 'live', price: 24, cost: 10, vat: 20 })
+    assert.equal(good.ok, true, JSON.stringify(good))
+    const id = good.record.id
+    const no = w.page({ price: 15 }, id)
+    assert.deepEqual([no.ok, no.rule?.phrase !== undefined], [false, true], JSON.stringify(no))
+    assert.match(no.message, /margin/i)
+    const kaby = await w.T.records_update.execute({ object: 'product', updates: [{ id, values: { price: 14 } }] })
+    assert.equal(kaby.updated?.length ?? 0, 0)
+    assert.equal(w.waiting().length, 0, 'what a rule prevents is not asked')
+    assert.equal(w.db.get('product', id).values.price, 24)
+    assert.equal(w.page({ title: 'Mug, blue' }, id).ok, true, 'the rest goes on')
+    const [run] = w.runs()
+    assert.deepEqual([run.outcome, run.on, run.record, run.title.startsWith('Mug')], ['blocked', 'product', id, true])
+  })
+  await ok('a record that was already wrong can still be put right, or changed elsewhere', () => {
+    const w = world()
+    const old = createRow(w.db, 'product', { title: 'Old', status: 'live', price: 12, cost: 10, vat: 20 }, 'person').record
+    w.rule('Block a price if the margin is under 30%')
+    assert.equal(w.page({ title: 'Old one' }, old.id).ok, true)
+    assert.equal(w.page({ price: 30 }, old.id).ok, true)
+  })
+
+  await ok('« ask »: Kaby’s change waits with the words of the rule, a person’s goes through', async () => {
+    const w = world()
+    const rule = w.rule('If Kaby lowers a price by 5% or more, ask for my approval')
+    const mug = createRow(w.db, 'product', { title: 'Mug', status: 'live', price: 20 }, 'person').record
+    const r = await w.T.records_update.execute({ object: 'product', updates: [{ id: mug.id, values: { price: 18 } }] })
+    assert.deepEqual([r.updated.length, r.waiting?.changes], [0, 1], JSON.stringify(r))
+    const [item] = w.waiting()
+    assert.match(item.why.en, /your rule: “If Kaby lowers a price by 5%/)
+    assert.deepEqual(item.rules, [rule.id])
+    assert.equal(w.runs()[0].outcome, 'asked')
+    assert.equal(w.page({ price: 10 }, mug.id).ok, true)
+  })
+
+  await ok('« act »: done once per record, only for what is written after it was switched on, and never twice after a restart', async () => {
+    const w = world()
+    w.rules.tick()
+    createRow(w.db, 'product', { title: 'Before', status: 'live', price: 20, stock: 2 }, 'person')
+    await later()
+    w.clock.at = Date.now()
+    w.rule('If the stock of a product is under 5, order more')
+    await later()
+    const p = w.page({ title: 'Mug', status: 'live', price: 20, stock: 3 }).record
+    w.clock.at = Date.now() + 1000
+    assert.equal(w.rules.tick(), 1)
+    assert.equal(w.rules.tick(), 0)
+    assert.equal(w.page({ price: 21 }, p.id).ok, true)
+    assert.equal(w.rules.tick(), 0, 'once per record')
+    assert.equal(w.make().tick(), 0, 'after a restart')
+    const [run] = w.runs()
+    assert.deepEqual([run.outcome, run.title.includes('Mug') || run.note.includes('Mug'), run.record], ['todo', true, p.id])
+    assert.equal(w.act('done', { id: run.id }).ok, true)
+    assert.equal(w.runs()[0].outcome, 'done')
+  })
+  await ok('a file imported makes no rule act', async () => {
+    const w = world()
+    w.rules.tick()
+    w.rule('If the price of a product is under 5 €, tell me')
+    await later()
+    const sign = { via: 'page', batch: 'import-1' }
+    for (let i = 0; i < 60; i++) { const r = w.db.create('product', { title: 'P' + i, status: 'live', price: 1 }, 'person', sign); assert.equal(r.ok, true, JSON.stringify(r)) }
+    w.clock.at = Date.now() + 1000
+    assert.equal(w.rules.tick(), 0)
+  })
+
+  await ok('a rule that is on keeps its words until the change is switched on', () => {
+    const w = world()
+    const r = w.rule('Block a price if the margin is under 30%')
+    const e = w.act('edit', { id: r.id, change: { part: 'v', i: 0, value: 50 } })
+    assert.equal(e.ok, true, JSON.stringify(e))
+    assert.deepEqual([e.rule.card.spec.conds[0].v, e.rule.pending.spec.conds[0].v], [30, 50])
+    assert.equal(w.page({ title: 'A', status: 'live', price: 20, cost: 10, vat: 0 }).ok, true, '50% is over 30')
+    assert.equal(w.act('activate', { id: r.id }).rule.pending, null)
+    assert.equal(w.page({ title: 'B', status: 'live', price: 20, cost: 11, vat: 0 }).ok, false)
+    w.act('pause', { id: r.id })
+    assert.equal(w.page({ title: 'C', status: 'live', price: 20, cost: 11, vat: 0 }).ok, true)
+    assert.equal(w.act('remove', { id: r.id }).ok, true)
+  })
+
+  await ok('Kaby writes a draft and nothing more', async () => {
+    const w = world()
+    const d = await w.T.rule_draft.execute({ app: 'products', phrase: 'Block a price if the margin is under 40%', lang: 'en' })
+    assert.equal(d.ok, true, JSON.stringify(d))
+    const row = w.act('list').rules.find((r) => r.title === d.title)
+    assert.equal(row.status, 'draft')
+    assert.match(w.T.rule_draft.output.render({}, d)[0].text, /does nothing yet/)
+    const on = await w.T.records_update.execute({ object: 'business_rule', updates: [{ id: row.id, values: { status: 'active' } }] })
+    assert.equal(w.db.get('business_rule', row.id).values.status, 'draft', JSON.stringify(on))
+    const price = w.act('list').rules.find((r) => r.origin === 'price')
+    await w.T.records_update.execute({ object: 'business_rule', updates: [{ id: price.id, values: { status: 'paused' } }] })
+    assert.equal(w.db.get('business_rule', price.id).values.status, 'active')
+    const bad = await w.T.rule_draft.execute({ app: 'products', phrase: 'It rains', lang: 'en' })
+    assert.equal(bad.ok, false)
+    assert.match(w.T.rule_draft.output.render({}, bad)[0].text, /^No draft/)
+  })
+  await ok('« guide » is read by Kaby with the tables', () => {
+    const w = world()
+    w.rule('Never share our costs with a customer')
+    assert.deepEqual(w.rules.guide(), ['Never share our costs with a customer'])
+    assert.match(renderBlock([{ id: 'x', name: 'X', objects: [] }], w.rules.guide()), /Never share our costs/)
+  })
+
+  // ── the CRM ────────────────────────────────────────────────────────────────────────────────────────────
+  await ok('the CRM: a deal over 2,000 € plans one call; a rule can stop a deal; companies and contacts follow', async () => {
+    const w = world({ crm: undefined })
+    const file = join(w.home, 'crm-data.json')
+    const door = crmDoor(file)
+    const rules = makeRules({ service: w.service, paths: pathsOf(w.service.dir), file: join(w.home, 'rules.json'), crm: () => door })
+    const off = publishSeam(w.service, undefined, undefined, rules.deals, w.held.call)
+    try {
+      const act = (op, more) => rules.act({ op, app: 'crm', lang: 'fr', ...more }, NORA)
+      readCrmData(file)
+      const rule = (text) => { const { card } = act('read', { text }); const r = act('create', { card, active: true }); assert.equal(r.ok, true, JSON.stringify([r, card])); return r.rule }
+      const post = (deal, author = 'person') => handleCrmRequest(file, 'POST', '/kybernos/crm/deals', deal, { author })
+      rule('Si une affaire dépasse 2 000 €, programmer un appel téléphonique')
+      const made = handleCrmRequest(file, 'POST', '/kybernos/crm/companies', { name: 'Banque du Port' }, { author: 'person' })
+      assert.equal(made.status, 200, JSON.stringify(made.body).slice(0, 300))
+      const company = readCrmData(file).companies[0]
+      const small = post({ title: 'Petit', amount: 2000, stage: 'Lead', odds: 20, companyId: company.id })
+      assert.equal(small.status, 200, JSON.stringify(small.body).slice(0, 300))
+      const calls = () => readCrmData(file).activities.filter((a) => a.source === 'plan_call')
+      assert.equal(calls().length, 0, 'strictly over')
+      const big = post({ title: 'Grand', amount: 2500, stage: 'Lead', odds: 20, companyId: company.id })
+      assert.equal(calls().length, 1)
+      assert.equal(post({ ...big.body.deal, amount: 9000 }).status, 200)
+      assert.equal(calls().length, 1, 'once per deal')
+      rule('Empêcher une affaire si son montant dépasse 50 000 €')
+      const stop = post({ title: 'Énorme', amount: 60000, stage: 'Lead', odds: 20, companyId: company.id })
+      assert.deepEqual([stop.status, stop.body.error], [409, 'rule'], JSON.stringify(stop.body))
+      assert.match(stop.body.message, /50/)
+      assert.equal(readCrmData(file).deals.some((d) => d.title === 'Énorme'), false)
+      assert.equal(act('list').runs[0].outcome, 'blocked')
+      assert.equal(listJournal(file, {}).entries?.some?.((e) => /Énorme/.test(JSON.stringify(e))) ?? false, false)
+    } finally { off() }
+  })
+  console.log(`\n${count} checks passed`)
+} finally { rmSync(root, { recursive: true, force: true }) }

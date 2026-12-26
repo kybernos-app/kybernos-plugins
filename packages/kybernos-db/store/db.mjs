@@ -27,6 +27,7 @@ import { BUSY_MS, enterWal, sqliteOf } from './sqlite.mjs'
 import { makeUlid } from './ulid.mjs'
 import { PROJECT_RULES } from '../modules/project-rules.mjs'
 import { evaluateRules } from '../core/rules.mjs'
+import { HOST_WRITERS, RULE, RULE_TABLES, activeRules, guardRule, ruled, stopped, stopping, viewsOf as ruleViewsOf } from '../modules/rule-check.mjs'
 
 /** The rules shipped modules put on the fields of their own tables: `{ module, source, versions, object, fields: { key: (value) => null | { code, message } } }`. */
 const MODULE_RULES = [PROJECT_RULES]
@@ -78,6 +79,14 @@ function makeDb (handle, file, ports) {
   const write = (fn) => {
     live()
     if (depth > 0) return fn()
+    const out = begun(fn)
+    // told once the transaction is over, so that what is noted of it does not go away with it
+    if (out?.code === 'rule' && out.rule !== undefined) told(out.rule)
+    return out
+  }
+  const told = (rule) => { try { ruleHeard?.(rule) } catch (e) { /* what listens never breaks a write */ } }
+  let ruleHeard = null
+  const begun = (fn) => {
     handle.exec('BEGIN IMMEDIATE')
     depth = 1
     try {
@@ -106,7 +115,7 @@ function makeDb (handle, file, ports) {
         if (r.ok === false) throw Object.assign(new Error(r.message), { refusal: r })
         return r
       })
-    } catch (e) { if (e.refusal !== undefined && depth === 0) return e.refusal; throw e }
+    } catch (e) { if (e.refusal !== undefined && depth === 0) { if (e.refusal.code === 'rule' && e.refusal.rule !== undefined) told(e.refusal.rule); return e.refusal } throw e }
   }
 
   const toRecord = (obj, row) => {
@@ -170,6 +179,38 @@ function makeDb (handle, file, ports) {
   }
   const signOf = (row) => normalizeSign({ ...row, agent: { id: row.agent, name: row.agent_name }, person: { id: row.person, name: row.person_name }, approver: { id: row.approver, name: row.approver_name } })
 
+  /** The business rules switched on (modules/rule-check.mjs), read from their table; `[]` in a base without them. */
+  let ruleRows = { key: '', rules: [] }
+  const businessRules = () => {
+    const obj = objOf(RULE)
+    if (obj === undefined || obj.archived !== undefined || !['status', 'spec', 'phrase'].every((k) => obj.fields.some((f) => f.key === k))) return []
+    const t = q(tableName(RULE))
+    const { n, m } = prepare(`SELECT count(*) AS n, total(rev) || '/' || ifnull(max(modified_at), '') AS m FROM ${t}`).get()
+    const key = n + '/' + m
+    if (ruleRows.key !== key) ruleRows = { key, rules: activeRules(prepare(`SELECT * FROM ${t} WHERE deleted_at IS NULL AND "status" = 'active' ORDER BY id`).all().map((row) => toRecord(obj, row))) }
+    return ruleRows.rules
+  }
+  /** How the rules look at the base. */
+  const ruleRead = {
+    get: (key, id) => { const o = objOf(key); return o === undefined || !isUlid(id) ? null : readRecord(o, id) },
+    count: (id) => { const o = objOf('contact'); const f = o?.fields.find((x) => x.key === 'company'); if (f === undefined) return 0
+      return Number(prepare(`SELECT count(*) AS n FROM ${q(tableName('contact'))} WHERE deleted_at IS NULL AND ` + (f.many ? 'EXISTS (SELECT 1 FROM json_each("company") WHERE value = ?)' : '"company" = ?')).get(id).n) },
+  }
+  /** What a write changes as the rules see it: asked before it is made, or once it is (`settled`). */
+  const ruleViews = (object, kind, before, after, settled) => (ruled(object) ? ruleViewsOf(ruleRead, { object, kind, before, after }, settled) : [])
+  const businessRefusal = (obj, before, after, op) => {
+    if (RULE_TABLES.includes(obj.key)) { const why = guardRule(obj.key, before, after, op.by); return why === null ? null : refuse('rule_locked', why) }
+    if (!ruled(obj.key) || HOST_WRITERS.includes(op.by)) return null
+    const rules = businessRules().filter((r) => r.spec.eff === 'block')
+    if (rules.length === 0) return null
+    const views = ruleViews(obj.key, op.kind, before, after)
+    const rule = stopping(rules, views, op.by)
+    if (rule === null) return null
+    const { message, extra } = stopped(rule)
+    const at = views.find((v) => v.on === rule.spec.on)
+    return refuse('rule', message, { rule: { ...extra.rule, on: rule.spec.on, record: before === null && obj.key !== 'stock_move' && at.id === op.record ? null : at.id, name: at.title, by: op.by } })
+  }
+
   /**
    * Applies a finished operation (it has its id, author and time): the way to replay what another device did. Applying the same operation twice does nothing.
    * `sign`, here and in the writes below, is who really acted (core/sign.mjs): optional, given by the host only, and never a reason to refuse.
@@ -193,6 +234,8 @@ function makeDb (handle, file, ports) {
       if (!check.ok || !result.ok || check.effects.length) return refuse('rule', 'A record rule prevents this change.')
       audit = result.effects
     }
+    const held = businessRefusal(obj, before, r.record, op)
+    if (held !== null) return held
     if (r.record !== before) persist(obj, r.record, op)
     prepare('INSERT INTO ops (id, kind, object, record, set_json, prev_json, actor, at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
       op.id, op.kind, op.object, op.record, op.set === undefined ? null : JSON.stringify(op.set), op.prev === undefined ? null : JSON.stringify(op.prev), op.by, op.at, 'engine')
@@ -853,7 +896,7 @@ function makeDb (handle, file, ports) {
     ruleAudit,
     hasRuleHistory,
     addObject,
-    together,
+    together, businessRules, ruleViews, onRule: (fn) => { ruleHeard = fn },
     archiveObject: (key, by) => setArchived(key, by, true),
     restoreObject: (key, by) => setArchived(key, by, false),
     deleteObject,

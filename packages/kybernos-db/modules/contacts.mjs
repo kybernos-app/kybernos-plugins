@@ -24,7 +24,7 @@ export const crmManifest = () => JSON.parse(readFileSync(join(HERE, 'crm.json'),
 export const activitiesManifest = () => JSON.parse(readFileSync(join(HERE, 'crm-activities.json'), 'utf8'))
 
 /** `{ list, create, update, remove, link, activities }` over the business base's contacts, `activities` being the same calls over the CRM's timeline. `service` is the dbs service (deferred is fine). */
-export function contactsDoor (service) {
+export function contactsDoor (service, { hold } = {}) {
   const paths = () => pathsOf(service.dir)
   /** The business base if it exists and has the CRM module on, else null: reading never makes a base. */
   const linked = (id = CRM_MODULE) => {
@@ -44,11 +44,21 @@ export function contactsDoor (service) {
     if (r.db.info().archived !== null) return 'archived'
     return linked() === null ? 'off' : 'on'
   }
-  const write = (fn, id) => {
+  const write = (fn, id, change, by) => {
     const b = linked(id)
     if (b === null) return fail('not_linked', 'the business base has no CRM module')
+    // what Kaby does with the CRM's own tools meets the rules that ask for an approval like the rest (held.mjs)
+    if (by === 'kaby' && change !== undefined && typeof hold === 'function') {
+      const held = hold(b.db, { via: 'chat', agent: { name: 'Kaby' } }, undefined, 'agent')
+      const kept = held.take({ object: 'contact', ...change })
+      if (kept !== null) {
+        if (kept.held !== true) return fail(kept.error, kept.detail)
+        const end = held.close()
+        return fail('waiting', end.waiting === undefined ? end.waitingError : 'nothing is saved yet: the change waits for the person in « To approve »')
+      }
+    }
     const r = fn(b.db)
-    return r.ok ? { ok: true, record: shape(r.record) } : fail(r.code || 'failed', r.message || 'the base refused it')
+    return r.ok ? { ok: true, record: shape(r.record) } : { ...fail(r.code || 'failed', r.message || 'the base refused it'), ...(r.rule === undefined ? {} : { rule: r.rule }) }
   }
   /** Puts a shipped module in the base (a copy of the base is kept first), or answers that it is there: `{ ok, db, installed }`. */
   const put = (base, manifest, by) => {
@@ -105,8 +115,8 @@ export function contactsDoor (service) {
       if (obj === undefined) return fail('not_linked', 'the business base has no contacts table')
       return { ok: true, db: b.id, fields: obj.fields.map((f) => ({ key: f.key, type: f.type, many: f.many === true })), records: b.db.list('contact', {}).map(shape) }
     },
-    create: (values, by = 'crm') => write((db) => db.create('contact', values, by)),
-    update: (id, values, by = 'crm') => write((db) => db.update('contact', id, values, by)),
-    remove: (id, by = 'crm') => write((db) => db.remove('contact', id, by)),
+    create: (values, by = 'crm') => write((db) => db.create('contact', values, by), undefined, { op: 'create', values }, by),
+    update: (id, values, by = 'crm') => write((db) => db.update('contact', id, values, by), undefined, { op: 'update', id, values }, by),
+    remove: (id, by = 'crm') => write((db) => db.remove('contact', id, by), undefined, { op: 'delete', id }, by),
   })
 }

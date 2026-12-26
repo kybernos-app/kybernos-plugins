@@ -1,0 +1,493 @@
+// The business rules on the host: put in the business base, read from a sentence, tried on the records that are there, switched on by a person, and carried out.
+//
+//   block  asked by the store before each write (rule-check.mjs, store/db.mjs)
+//   ask    asked of an agent's writes by held.mjs, which keeps the change until a person answers in « To approve »
+//   guide  read by the agents with the list of the tables (`guide`)
+//   act    done here, AFTER the write, from the journal: whoever wrote, whatever the way in, a rule plays once per record, and only for what is written after it was switched on.
+//          A call or a follow-up of the CRM becomes a planned task there; anything else a line « to do » in `rule_run`. NOTHING goes out from here: a message is only ever prepared, and sent
+//          by a person, or by Kaby through « To approve ».
+//
+// What was brought in by a synchronisation, or more than BULK changes made by one call (a file imported), makes no rule act.
+//
+// The deals live in the CRM's own file (kybernos-plugin/crm-store.mjs): the two meet on `globalThis`, `kybernos.crm` for what the CRM offers, `kybernos.db`.rules for what is asked here.
+
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { APP_SUBJECTS, FIELD_NAMES, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
+import { isPlain, sameJson } from '../core/index.mjs'
+import { findObject } from '../store/catalog.mjs'
+import { activeIn, almManifest } from './alm.mjs'
+import { installModule, languageOfDb, readBusiness } from './engine.mjs'
+import { HOST_WRITERS, RULE, RUN, companyRow, contactRow, dealRow, productRow, stopped, stopping } from './rule-check.mjs'
+import { validateModule } from './spec.mjs'
+
+export const RULES_MODULE = 'rules'
+export const RULES_BY = 'rules'
+/** The four settings of « To approve » that were there before the rules (held.mjs), as sentences. */
+export const FOUR = Object.freeze({
+  price: { fr: 'Si Kaby baisse un prix de {n} % ou plus, demander mon accord.', en: 'If Kaby lowers a price by {n}% or more, ask for my approval.', name: { fr: 'Grosse baisse de prix', en: 'Big price drop' }, cond: (n) => ({ k: 'drop', op: '>=', v: n }) },
+  stock: { fr: 'Si Kaby corrige le stock de {n} pièces ou plus, demander mon accord.', en: 'If Kaby corrects the stock by {n} units or more, ask for my approval.', name: { fr: 'Gros écart de stock', en: 'Big stock gap' }, cond: (n) => ({ k: 'gap', op: '>=', v: n }) },
+  sale: { fr: 'Avant que Kaby mette un produit en vente, demander mon accord.', en: 'Before Kaby puts a product on sale, ask for my approval.', name: { fr: 'Mise en vente', en: 'Put on sale' }, cond: () => ({ f: 'sell' }) },
+  remove: { fr: 'Avant que Kaby retire ou supprime un produit, demander mon accord.', en: 'Before Kaby takes off or deletes a product, ask for my approval.', name: { fr: 'Retrait d’un produit', en: 'Product taken off' }, cond: () => ({ f: 'gone' }) },
+})
+const BULK = 50
+const PAGE = 1000
+const DAY = 86400000
+const RUNS_SHOWN = 200
+const STAGES = { fr: { Lead: 'Prospect', Qualified: 'Qualifiée', Proposal: 'Proposition', Won: 'Gagnée', Lost: 'Perdue' }, en: { Lead: 'Lead', Qualified: 'Qualified', Proposal: 'Proposal', Won: 'Won', Lost: 'Lost' } }
+
+const no = (error, message, extra) => ({ ok: false, error, message, ...extra })
+const langOf = (v) => (v === 'fr' ? 'fr' : 'en')
+const crmSeam = () => { try { const s = globalThis[Symbol.for('kybernos.crm')]; return s?.version === 1 ? s : null } catch (e) { return null } }
+
+/**
+ * `{ service, paths, file, access?, four?, crm?, now?, log? }`: `file` keeps how far the journal was read; `four()` the settings kept before there were rules; `crm()` what the CRM offers:
+ * `{ deals() → [{ id, title, amount, odds, stage, contactId, companyId, touched }], plan({ kind, title, body, contactId, companyId, contact, company }) → { ok } }`.
+ */
+export function makeRules ({ service, paths, file, access = null, four = () => null, crm = crmSeam, now = () => Date.now(), log = () => {} }) {
+  /** The business base while its rules are on, else null. Never makes one. */
+  const base = () => {
+    const known = readBusiness(paths.business)
+    const r = typeof known.db === 'string' ? service.byId(known.db) : { ok: false }
+    if (!r.ok || r.db.info().archived !== null) return null
+    return { db: r.db, id: known.db }
+  }
+  const on = () => { const b = base(); return b !== null && findObject(b.db.objects(), RULE) !== undefined && findObject(b.db.objects(), RUN) !== undefined ? b : null }
+  const mayWrite = (person) => access === null || access.isAdmin(person)
+  const currencyOf = (db) => findObject(db.objects(), 'product')?.fields.find((f) => f.key === 'price')?.currency ?? 'EUR'
+
+  // ── putting them in ─────────────────────────────────────────────────────────────────────────────────────
+  const rowOf = (spec, phrase, more) => ({ title: more.title, status: more.status, effect: spec.eff, subject: spec.on, who: spec.who, phrase, spec: JSON.stringify(spec), pending: null, since: more.since ?? null, ...(more.origin === undefined ? {} : { origin: more.origin }) })
+  const fourRow = (key, value, lang) => {
+    const t = FOUR[key]
+    const spec = checkSpec({ on: 'product', eff: 'ask', conds: [t.cond(value)] })
+    return rowOf(spec, t[lang].replace('{n}', String(value)), { title: t.name[lang], status: 'active', since: new Date(now()).toISOString(), origin: key })
+  }
+  const DEFAULTS = { price: 20, stock: 10 }
+  /** The four, as rows: one that asked nothing is there, paused, so that it can be put back. */
+  const seed = (db, by) => {
+    const had = four() ?? { price: 20, stock: 10, sale: true, remove: true }
+    const lang = langOf(languageOfDb(db))
+    for (const key of Object.keys(FOUR)) {
+      if (db.list(RULE, { deleted: 'all' }).some((r) => r.values.origin === key)) continue
+      const off = had[key] === null || had[key] === false
+      const r = db.create(RULE, { ...fourRow(key, typeof had[key] === 'number' ? had[key] : DEFAULTS[key], lang), ...(off ? { status: 'paused' } : {}) }, by)
+      if (!r.ok) return r
+    }
+    return { ok: true }
+  }
+  /**
+   * Puts the module in the business base when it has the products or the CRM: `{ ok, db, installed }`, or null when there is nothing to put it in. One turned off by a person stays off.
+   */
+  function ensure (by = 'kybernos') {
+    const b = base()
+    if (b === null || b.db.published === true) return null
+    const { db } = b
+    if (!activeIn(db, 'products') && !activeIn(db, 'crm')) return null
+    const known = db.modules().find((m) => m.id === RULES_MODULE)
+    if (known !== undefined && known.state !== 'active') return no('off', 'the rules are turned off')
+    let installed = false
+    if (known === undefined) {
+      const v = validateModule(almManifest(RULES_MODULE), db.objects({ all: true }), { lang: languageOfDb(db) })
+      if (!v.ok) return no('invalid', String(v.errors[0] || 'the rules do not fit this base'))
+      const r = installModule({ db, module: v.resolved, source: 'shipped', by, snapshots: paths.snapshots(b.id) })
+      if (!r.ok) return no(r.code || 'failed', r.message)
+      installed = true
+    }
+    if (activeIn(db, 'products')) { const s = db.together(() => seed(db, by)); if (!s.ok) return no(s.code, s.message) }
+    if (installed) log('the business rules are in the business base')
+    listen(db)
+    return { ok: true, db: b.id, installed }
+  }
+
+  // ── the list of the times they applied ──────────────────────────────────────────────────────────────────
+  const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t }
+  const note = (db, { rule, on: subject, record, name, outcome, text, kind }) => db.create(RUN, { title: clip(name, 120) || '-', rule, outcome, note: clip(text, 200), kind: kind ?? '', subject, record: record ?? null, at: new Date(now()).toISOString() }, RULES_BY)
+  let heard = null
+  let last = { key: '', at: 0 }
+  /** Each refusal of the store is noted once: a file of a thousand bad lines is one line here, not a thousand. */
+  function listen (db) {
+    if (heard === db) return
+    heard = db
+    db.onRule((r) => {
+      const key = r.id + '/' + r.record
+      if (last.key === key && now() - last.at < 60000) return
+      last = { key, at: now() }
+      const by = r.by === 'agent' || r.by === 'kaby' ? 'Kaby' : ''
+      note(db, { rule: r.id, on: r.on, record: r.record, name: r.name, outcome: 'blocked', text: by })
+    })
+  }
+  /** An agent's change waits because of a rule (held.mjs). */
+  const waiting = (item) => {
+    const b = on()
+    if (b === null || item.db !== b.id) return
+    for (const c of item.changes) if (c.ruleId !== undefined) note(b.db, { rule: c.ruleId, on: b.db.get(RULE, c.ruleId)?.values.subject ?? 'product', record: c.record ?? c.id, name: c.name, outcome: 'asked', text: (c.facts ?? []).slice(0, 1).map((f) => [f.was?.fr ?? '', f.now?.fr ?? ''].filter(Boolean).join(' → ')).join('') })
+  }
+
+  // ── what a rule looks at ────────────────────────────────────────────────────────────────────────────────
+  const dealsNow = () => { try { return crm()?.deals?.() ?? [] } catch (e) { return [] } }
+  const quiet = (d) => { const t = Date.parse(d.touched ?? ''); return ['Won', 'Lost'].includes(d.stage) || !Number.isFinite(t) ? undefined : Math.floor((now() - t) / DAY) }
+  const viewDeal = (d) => dealRow({ ...d, silent: quiet(d) })
+  /** Every record a subject has now: `[{ id, title, row }]`. */
+  function recordsOf (db, subject) {
+    if (subject === 'deal') return dealsNow().map((d) => ({ id: d.id, title: d.title, row: viewDeal(d), extra: d }))
+    if (subject === 'product') return findObject(db.objects(), 'product') === undefined ? [] : db.list('product').filter((r) => r.values.status !== 'archived').map((r) => ({ id: r.id, title: r.values.title, row: productRow(r.values) }))
+    if (findObject(db.objects(), 'contact') === undefined) return []
+    const all = db.list('contact')
+    const at = (r) => (Array.isArray(r.values.company) ? r.values.company[0] : r.values.company)
+    const people = new Map()
+    for (const r of all) if (r.values.kind !== 'company' && at(r)) people.set(at(r), (people.get(at(r)) ?? 0) + 1)
+    if (subject === 'company') return all.filter((r) => r.values.kind === 'company').map((r) => ({ id: r.id, title: r.values.name, row: companyRow(r.values, people.get(r.id) ?? 0) }))
+    const by = new Map(all.map((r) => [r.id, r]))
+    return all.filter((r) => r.values.kind !== 'company').map((r) => ({ id: r.id, title: r.values.name, row: contactRow(r.values, by.get(at(r))?.values) }))
+  }
+  /** The choices the sentences may name, in the words of the base. */
+  function wordsOf (db, lang) {
+    const options = (object, field) => findObject(db.objects(), object)?.fields.find((f) => f.key === field)?.options?.map((o) => ({ key: o.key, label: o.label })) ?? []
+    const stage = Object.entries(STAGES[lang]).flatMap(([key, label]) => [{ key, label }, ...(label === key ? [] : [{ key, label: key }])])
+    return { product: { category: options('product', 'category').filter((o) => o.key !== 'other') }, deal: { stage }, contact: { stage: options('contact', 'crm_stage') } }
+  }
+
+  // ── a card of what was understood ───────────────────────────────────────────────────────────────────────
+  /** What the agents cannot do anyway: a rule that asks before it would never serve. */
+  const uselessAsk = (spec) => spec.eff === 'ask' && spec.on === 'deal'
+  function card (db, read, lang, self) {
+    const currency = currencyOf(db)
+    const { spec } = read
+    const missing = [...missingOf(read), ...(uselessAsk(spec) ? ['ask'] : [])]
+    const said = checkSpec(spec)
+    const S = SUBJECTS[spec.on]
+    const near = said === null ? undefined : db.list(RULE).find((r) => r.id !== self && r.values.status !== 'paused' && parseSpec(r.values.spec) !== null && nearly(said, parseSpec(r.values.spec)))
+    return {
+      phrase: read.phrase, spec, unread: read.unread ?? [], guessed: read.guessed === true, search: read.search === true, missing,
+      name: nameRule(spec, read.phrase, lang, currency), when: whenOf(spec, lang),
+      lines: spec.conds.map((c, i) => {
+        if (c.k !== undefined) { const m = S.m.find((x) => x.k === c.k); return { i, label: m.label[lang], op: c.op, v: c.v, unit: m.unit, moves: m.moves === true, text: amountOf(spec.on, c, lang, currency) } }
+        if (c.f !== undefined) { const f = S.f.find((x) => x.k === c.f); return { i, label: f.label[lang].replace(/^./, (x) => x.toUpperCase()), does: f.does === true } }
+        return { i, label: FIELD_NAMES[c.n][lang].replace(/^./, (x) => x.toUpperCase()), value: c.l ?? c.v }
+      }),
+      near: near === undefined ? null : { id: near.id, title: near.values.title },
+      trial: said === null || missing.length > 0 || said.eff === 'guide' ? null : trial(db, said, lang, currency),
+    }
+  }
+  /** What it would have met: the records it holds for today, or for a gesture what the journal says of the last 30 days. */
+  function trial (db, spec, lang, currency) {
+    if (passing(spec).length === 0) {
+      const all = recordsOf(db, spec.on)
+      const me = spec.conds.find((c) => c.k !== undefined)
+      const hits = spec.conds.length === 0 ? [] : all.filter((r) => holdsNow(spec, r.row))
+      return { past: false, of: all.length, n: hits.length, records: hits.slice(0, 5).map((r) => ({ id: r.id, on: spec.on, title: r.title, text: me === undefined ? '' : SUBJECTS[spec.on].m.find((m) => m.k === me.k).label[lang] + (lang === 'fr' ? ' : ' : ': ') + amountOf(spec.on, { k: me.k, v: Math.round(r.row[me.k] * 100) / 100 }, lang, currency) })) }
+    }
+    const since = now() - 30 * DAY
+    const hits = []
+    let of = 0
+    for (const op of db.journal({ newest: true, limit: 5000 })) {
+      if (Date.parse(op.at) < since) break
+      if (!['product', 'product_variant', 'product_promo', 'stock_move'].includes(op.object) || (spec.who === 'agents' && op.by !== 'agent')) continue
+      for (const v of viewsAt(db, op)) {
+        if (v.did.length === 0 && !(v.moved.drop > 0) && !(v.moved.gap > 0)) continue
+        of += 1
+        if (meets({ ...spec, eff: 'act' }, v)) hits.push({ id: v.id, on: 'product', title: v.title, text: saidOf(v, lang, currency), at: op.at, by: op.by === 'agent' ? 'kaby' : 'person' })
+      }
+    }
+    return { past: true, of, n: hits.length, records: hits.slice(0, 5) }
+  }
+  const saidOf = (v, lang, currency) => {
+    const cash = (n) => amountOf('product', { k: 'price', v: n }, lang, currency)
+    if (v.moved.drop > 0) return lang === 'fr' ? cash(v.was.price) + ' à ' + cash(v.row.price) : cash(v.was.price) + ' to ' + cash(v.row.price)
+    if (v.moved.gap > 0) return amountOf('product', { k: 'gap', v: v.moved.gap }, lang, currency)
+    return v.did.includes('sell') ? (lang === 'fr' ? 'Mis en vente' : 'Put on sale') : lang === 'fr' ? 'Retiré' : 'Taken off'
+  }
+  /** One line of the journal as the rules see it: the row of then for the fields it wrote, of today for the others. */
+  const viewsAt = (db, op) => {
+    const obj = findObject(db.objects(), op.object)
+    const rec = obj === undefined ? null : db.get(op.object, op.record)
+    if (rec === null) return []
+    const after = { ...rec, deleted: op.kind === 'delete' ? {} : null, values: { ...rec.values, ...op.set } }
+    const before = op.kind === 'create' ? null : { ...rec, deleted: op.kind === 'restore' ? {} : null, values: { ...rec.values, ...op.set, ...op.prev } }
+    return db.ruleViews(op.object, op.kind, before, op.kind === 'delete' ? { ...rec, deleted: {} } : after, true)
+  }
+
+  // ── what the page asks ──────────────────────────────────────────────────────────────────────────────────
+  const shape = (db, r, lang) => {
+    const spec = parseSpec(r.values.spec) ?? emptySpec(r.values)
+    const read = { phrase: r.values.phrase ?? '', spec, unread: [] }
+    let pending = null
+    try { pending = r.values.pending ? JSON.parse(r.values.pending) : null } catch (e) { pending = null }
+    return { id: r.id, title: r.values.title, status: r.values.status, origin: r.values.origin || null, card: card(db, { ...read, ...draftOf(r) }, lang, r.id), pending: pending === null ? null : card(db, pending, lang, r.id) }
+  }
+  const emptySpec = (v) => ({ on: Object.hasOwn(SUBJECTS, v.subject) ? v.subject : 'product', ev: 'save', conds: [], eff: '', who: 'all', act: '', kind: '' })
+  /** A draft that is not complete yet keeps what was read of it beside its spec. */
+  const draftOf = (r) => { if (r.values.status !== 'draft') return {}; try { const d = JSON.parse(r.values.spec); return isPlain(d) && isPlain(d.spec) ? { spec: d.spec, unread: d.unread ?? [], search: d.search === true } : {} } catch (e) { return {} } }
+
+  /** What a page sends back of a card: only what can be read again is kept. */
+  function given (b) {
+    const s = isPlain(b.spec) ? b.spec : {}
+    if (typeof b.phrase !== 'string' || !Object.hasOwn(SUBJECTS, s.on) || !Array.isArray(s.conds) || s.conds.length > 6) return null
+    const spec = { on: s.on, ev: s.ev === 'create' ? 'create' : 'save', conds: s.conds.filter(isPlain), eff: ['block', 'ask', 'act', 'guide'].includes(s.eff) ? s.eff : '', who: s.who === 'agents' ? 'agents' : 'all', act: clip(s.act, 200), kind: ['call', 'message', 'task'].includes(s.kind) ? s.kind : '' }
+    // each condition on its own: a page never sends one the reader could not have made
+    if (spec.conds.some((c) => checkSpec({ on: spec.on, eff: 'act', act: 'x', conds: [c] }) === null)) return null
+    return { phrase: clip(b.phrase, PHRASE_MAX), spec, unread: Array.isArray(b.unread) ? b.unread.filter((w) => typeof w === 'string').slice(0, 20) : [], guessed: b.guessed === true, search: b.search === true }
+  }
+  /** One line of a card changed by hand; the sentence then says what will really be done. */
+  function tweak (db, read, change, lang) {
+    const { spec } = read
+    const v = change.value
+    const c = spec.conds[change.i]
+    switch (change.part) {
+      case 'v': if (c?.k === undefined || !Number.isFinite(v) || v < 0) return null; c.v = v; break
+      case 'op': if (c?.k === undefined || !['>', '>=', '<'].includes(v)) return null; c.op = v; break
+      case 'drop': if (c === undefined) return null; spec.conds.splice(change.i, 1); break
+      case 'ev': spec.ev = v === 'create' ? 'create' : 'save'; break
+      case 'who': spec.who = v === 'agents' ? 'agents' : 'all'; break
+      case 'act': spec.act = clip(v, 200) || (lang === 'fr' ? 'me prévenir' : 'tell me'); spec.kind = readRule((lang === 'fr' ? 'Si cela arrive, ' : 'If it happens, ') + spec.act, {}).spec.kind || 'task'; read.search = readRule((lang === 'fr' ? 'Si cela arrive, ' : 'If it happens, ') + spec.act, {}).search; break
+      case 'eff':
+        if (!['block', 'ask', 'act', 'guide'].includes(v)) return null
+        spec.eff = v; read.search = false
+        if (v === 'act') { spec.act ||= lang === 'fr' ? 'me prévenir' : 'tell me'; spec.kind ||= 'task' } else { spec.act = ''; spec.kind = '' }
+        spec.who = v === 'ask' || v === 'guide' ? 'agents' : 'all'
+        break
+      case 'words': read.unread = []; break
+      default: return null
+    }
+    read.guessed = false
+    if (spec.eff !== '' && spec.eff !== 'guide' && (spec.conds.length > 0 || spec.ev === 'create')) read.phrase = sayRule(spec, lang, currencyOf(db))
+    return read
+  }
+
+  function list (db, app, lang) {
+    const mine = APP_SUBJECTS[app]
+    const runs = db.list(RUN).reverse()
+    const since = now() - 30 * DAY
+    const count = new Map()
+    for (const r of runs) if (Date.parse(r.values.at ?? '') >= since) count.set(r.values.rule, (count.get(r.values.rule) ?? 0) + 1)
+    const rules = db.list(RULE).filter((r) => mine.includes(r.values.subject)).map((r) => ({ ...shape(db, r, lang), runs: count.get(r.id) ?? 0 }))
+    const ids = new Set(rules.map((r) => r.id))
+    return { ok: true, db: db.info().id, rules, runs: runs.filter((r) => ids.has(r.values.rule)).slice(0, RUNS_SHOWN).map((r) => ({ id: r.id, rule: r.values.rule, title: r.values.title, outcome: r.values.outcome, note: r.values.note ?? '', kind: r.values.kind ?? '', on: r.values.subject, record: r.values.record ?? null, at: r.values.at })) }
+  }
+
+  /** What a person does: `{ op, app, lang, … }`. `person` signs what is written. */
+  function act (body, person) {
+    const b = isPlain(body) ? body : {}
+    const lang = langOf(b.lang)
+    if (!Object.hasOwn(APP_SUBJECTS, b.app)) return no('invalid', 'app is ' + Object.keys(APP_SUBJECTS).join(' or '))
+    if (!mayWrite(person)) return no('forbidden', 'only an administrator writes the rules')
+    if (b.op === 'open') { const e = ensure(); if (e !== null && !e.ok) return e }
+    const t = on()
+    if (t === null) return no('no_rules', 'the rules are not there yet')
+    const { db } = t
+    const sign = { via: 'page', person }
+    const words = { app: b.app, words: wordsOf(db, lang), was: isPlain(b.spec) ? b.spec.on : undefined }
+    const find = () => { const r = typeof b.id === 'string' ? db.get(RULE, b.id) : null; return r === null || r.deleted !== null || !APP_SUBJECTS[b.app].includes(r.values.subject) ? null : r }
+    const gone = no('missing', 'this rule is not there any more')
+    const wrote = (r) => (r.ok ? { ok: true, rule: shape(db, r.record, lang) } : no(r.code, r.message))
+    const change = (r, values) => wrote(db.update(RULE, r.id, values, 'person', sign))
+    const readOne = (r) => { const s = parseSpec(r.values.spec); return { phrase: r.values.phrase ?? '', spec: s ?? emptySpec(r.values), unread: [], ...draftOf(r) } }
+    /** A draft as it is kept: its spec when it is whole, else what was read of it. */
+    const kept = (read) => { const s = checkSpec(read.spec); return s !== null && missingOf(read).length === 0 ? JSON.stringify(s) : JSON.stringify({ spec: read.spec, unread: read.unread, search: read.search === true }) }
+    const draftRow = (read, title) => ({ title: clip(title ?? nameRule(read.spec, read.phrase, lang, currencyOf(db)), 80) || (lang === 'fr' ? 'Règle' : 'Rule'), status: 'draft', effect: read.spec.eff || null, subject: read.spec.on, who: read.spec.who, phrase: read.phrase, spec: kept(read) })
+    const ready = (read) => missingOf(read).length === 0 && !uselessAsk(read.spec)
+    const startNow = () => new Date(now()).toISOString()
+    const ops = {
+      open: () => list(db, b.app, lang),
+      list: () => list(db, b.app, lang),
+      /** A sentence, or an answer to what was missing of the one in talk (`b.card`). */
+      read () {
+        const text = clip(b.text, PHRASE_MAX)
+        if (text === '') return no('invalid', 'write a sentence')
+        const had = isPlain(b.card) ? given(b.card) : null
+        const n = readRule(text, { ...words, was: had?.spec.on })
+        const alone = text.split(' ').length < 7
+        const number = /(\d[\d \u00a0\u202f]*(?:[.,]\d+)?)/.exec(text)?.[1]
+        const at = had === null ? -1 : had.spec.conds.findIndex((c) => c.k !== undefined)
+        if (had !== null && alone && number !== undefined && at >= 0 && n.spec.eff === '') { const r = tweak(db, had, { part: 'v', i: at, value: parseFloat(number.replace(/[ \u00a0\u202f]/g, '').replace(',', '.')) }, lang); if (r !== null) return { ok: true, card: card(db, r, lang), did: 'number' } }
+        if (had !== null && had.spec.eff === '' && n.spec.eff !== '' && n.spec.conds.length === 0) { had.spec.eff = n.spec.eff; Object.assign(had.spec, { act: n.spec.act, kind: n.spec.kind, who: n.spec.who }); had.phrase = sayRule(had.spec, lang, currencyOf(db)); return { ok: true, card: card(db, had, lang), did: 'effect' } }
+        if (had !== null && had.spec.eff !== '' && had.spec.conds.length === 0 && n.spec.conds.length > 0 && n.spec.eff === '') { Object.assign(had.spec, { conds: n.spec.conds, on: n.spec.on, ev: n.spec.ev }); had.unread = n.unread; had.phrase = sayRule(had.spec, lang, currencyOf(db)); return { ok: true, card: card(db, had, lang), did: 'case' } }
+        return { ok: true, card: card(db, n, lang), did: n.spec.eff === '' && n.spec.conds.length === 0 ? 'nothing' : 'read' }
+      },
+      tweak () { const had = given(isPlain(b.card) ? b.card : {}); const r = had === null || !isPlain(b.change) ? null : tweak(db, had, b.change, lang); return r === null ? no('invalid', 'this cannot be changed that way') : { ok: true, card: card(db, r, lang) } },
+      /** A new rule, a draft or at once active. */
+      create () {
+        const read = given(isPlain(b.card) ? b.card : {})
+        if (read === null) return no('invalid', 'nothing was understood yet')
+        if (b.active === true && !ready(read)) return no('incomplete', 'something is still missing')
+        const row = draftRow(read)
+        return wrote(db.create(RULE, b.active === true ? { ...row, status: 'active', since: startNow() } : row, 'person', sign))
+      },
+      /** A sentence written again, or one line changed: at once for a draft, kept aside for a rule that is or was on. */
+      edit () {
+        const r = find()
+        if (r === null) return gone
+        const from = r.values.pending ? given(JSON.parse(r.values.pending)) ?? readOne(r) : readOne(r)
+        const next = typeof b.text === 'string' ? readRule(b.text, { ...words, was: r.values.subject }) : isPlain(b.change) ? tweak(db, structuredClone(from), b.change, lang) : null
+        if (next === null || next.phrase.trim() === '') return no('invalid', 'this cannot be changed that way')
+        if (r.values.status === 'draft') { const { title, status, ...row } = draftRow(next); return change(r, row) }
+        const same = sameJson(checkSpec(next.spec), parseSpec(r.values.spec)) && next.unread.length === 0
+        return change(r, { pending: same ? null : JSON.stringify({ phrase: next.phrase, spec: next.spec, unread: next.unread, guessed: next.guessed === true, search: next.search === true }) })
+      },
+      discard () { const r = find(); return r === null ? gone : change(r, { pending: null }) },
+      activate () {
+        const r = find()
+        if (r === null) return gone
+        const read = r.values.pending ? given(JSON.parse(r.values.pending)) : readOne(r)
+        if (read === null || !ready(read)) return no('incomplete', 'something is still missing')
+        const { title, status, ...row } = draftRow(read)
+        return change(r, { ...row, pending: null, status: 'active', since: startNow() })
+      },
+      pause () { const r = find(); return r === null ? gone : r.values.status !== 'active' ? no('invalid', 'it is not on') : change(r, { status: 'paused' }) },
+      resume () { const r = find(); return r === null ? gone : r.values.status !== 'paused' ? no('invalid', 'it is not paused') : change(r, { status: 'active', since: startNow() }) },
+      rename () { const r = find(); const title = clip(b.title, 80); return r === null ? gone : title === '' ? no('invalid', 'write a name') : change(r, { title }) },
+      remove () { const r = find(); if (r === null) return gone; const d = db.remove(RULE, r.id, 'person', sign); return d.ok ? { ok: true } : no(d.code, d.message) },
+      restore () { const d = typeof b.id === 'string' ? db.restore(RULE, b.id, 'person', sign) : no('missing', ''); return d.ok ? { ok: true } : no(d.code ?? 'missing', d.message) },
+      /** A line « to do » is done, or put back. */
+      done () { const r = typeof b.id === 'string' ? db.get(RUN, b.id) : null; if (r === null || !['todo', 'done'].includes(r.values.outcome)) return gone; const d = db.update(RUN, r.id, { outcome: b.undo === true ? 'todo' : 'done' }, 'person', sign); return d.ok ? { ok: true } : no(d.code, d.message) },
+    }
+    return Object.hasOwn(ops, b.op) ? ops[b.op]() : no('invalid', 'unknown op')
+  }
+
+  /** What an agent may do: a draft, that a person reads and switches on. */
+  function draft ({ app, phrase, lang }, sign) {
+    if (!Object.hasOwn(APP_SUBJECTS, app)) return no('invalid', 'app is ' + Object.keys(APP_SUBJECTS).join(' or '))
+    const t = on()
+    if (t === null) return no('no_rules', 'the rules are there once the Products or CRM app is open')
+    const l = langOf(lang)
+    const read = readRule(phrase, { app, words: wordsOf(t.db, l) })
+    const c = card(t.db, read, l)
+    if (c.missing.length > 0) return no('not_understood', 'say it again more simply', { missing: c.missing, unread: c.unread })
+    const spec = checkSpec(read.spec)
+    const r = t.db.create(RULE, rowOf(spec, read.phrase, { title: clip(c.name, 80), status: 'draft' }), 'agent', sign)
+    return r.ok ? { ok: true, id: r.record.id, title: r.record.values.title, says: sayRule(spec, l, currencyOf(t.db)), meets: c.trial === null ? null : c.trial.n } : no(r.code, r.message)
+  }
+
+  // ── carried out ─────────────────────────────────────────────────────────────────────────────────────────
+  let place = null
+  const load = () => {
+    if (place !== null) return place
+    try { place = JSON.parse(readFileSync(file, 'utf8')) } catch (e) { place = {} }
+    if (!isPlain(place)) place = {}
+    return place
+  }
+  const keep = (next) => { place = next; mkdirSync(dirname(file), { recursive: true, mode: 0o700 }); writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 }); renameSync(file + '.tmp', file) }
+  const played = (db, rule, record) => db.list(RUN).some((r) => r.values.rule === rule && r.values.record === record && ['todo', 'done'].includes(r.values.outcome))
+
+  /** One rule carried out for one record: a planned task in the CRM when it is about somebody there, else a line to do. */
+  function perform (db, rule, { on: subject, id, title, contactId, companyId }) {
+    if (played(db, rule.id, id)) return false
+    const door = subject === 'product' ? null : crm()
+    let outcome = 'todo'
+    if (door !== null && typeof door.plan === 'function') {
+      let r = null
+      try { r = door.plan({ kind: rule.spec.kind, title: clip(rule.spec.act.replace(/^./, (c) => c.toUpperCase()), 200), about: title, contactId, companyId, ...(subject === 'contact' ? { contact: id } : subject === 'company' ? { company: id } : {}) }) } catch (e) { r = null }
+      if (r?.ok === true) outcome = 'done'
+    }
+    const n = note(db, { rule: rule.id, on: subject, record: id, name: title, outcome, text: rule.spec.act, kind: rule.spec.kind })
+    return n.ok
+  }
+  const acting = (db) => db.businessRules().filter((r) => r.spec.eff === 'act')
+
+  /** Reads what the journal says since last time and carries out the rules it makes true. Called often; the first call only notes where the journal stands. */
+  function tick () {
+    const t = on()
+    if (t === null || t.db.published === true) return 0
+    const { db } = t
+    listen(db)
+    const head = db.journal({ newest: true, limit: 1 })[0]?.seq ?? 0
+    const st = load()
+    if (st.db !== t.id || !Number.isInteger(st.seq) || st.seq > head) { keep({ db: t.id, seq: head, day: st.day ?? '' }); return 0 }
+    let n = 0
+    if (head > st.seq) {
+      const rules = acting(db).filter((r) => !isDaily(r.spec))
+      const ops = []
+      for (let after = st.seq; rules.length > 0;) { const page = db.journal({ after, limit: PAGE }); ops.push(...page); if (page.length < PAGE) break; after = page.at(-1).seq }
+      // noted first: a rule that would fail is not tried for ever
+      keep({ ...st, seq: head })
+      const sizes = new Map()
+      for (const op of ops) if (op.sign?.batch !== undefined) sizes.set(op.sign.batch, (sizes.get(op.sign.batch) ?? 0) + 1)
+      for (const op of ops) {
+        if (HOST_WRITERS.includes(op.by) || op.source === 'sql' || (sizes.get(op.sign?.batch) ?? 0) > BULK) continue
+        const mine = rules.filter((r) => op.at >= r.since)
+        if (mine.length === 0) continue
+        for (const v of viewsAt(db, op)) for (const r of mine) if (r.spec.on === v.on && (r.spec.who === 'all' || op.by === 'agent' || op.by === 'kaby') && meets(r.spec, v) && perform(db, r, v)) n += 1
+      }
+    }
+    return n + daily(db)
+  }
+  /** The rules about time that passes, once an hour at most: they play when the limit is reached AFTER they were switched on. */
+  let lastDaily = 0
+  function daily (db) {
+    if (now() - lastDaily < 3600000) return 0
+    lastDaily = now()
+    let n = 0
+    for (const r of acting(db).filter((x) => isDaily(x.spec))) {
+      const c = r.spec.conds.find((x) => x.k === 'silent')
+      for (const d of dealsNow()) {
+        const reached = Date.parse(d.touched ?? '') + (c.op === '>' ? c.v + 1 : c.v) * DAY
+        if (holdsNow(r.spec, viewDeal(d)) && reached >= Date.parse(r.since) && perform(db, r, { on: 'deal', id: d.id, title: d.title, contactId: d.contactId, companyId: d.companyId })) n += 1
+      }
+    }
+    return n
+  }
+
+  /** What the CRM asks about its deals, which are not rows of the base. */
+  const deals = Object.freeze({
+    /** The rule that stops this change, as `{ message, rule }`, or null. */
+    check (before, after, by) {
+      const t = on()
+      if (t === null) return null
+      const v = dealView(before, after)
+      const rule = stopping(t.db.businessRules(), [v], by)
+      if (rule === null) return null
+      note(t.db, { rule: rule.id, on: 'deal', record: before === null ? null : after.id, name: after.title, outcome: 'blocked', text: by === 'kaby' ? 'Kaby' : '' })
+      const s = stopped(rule)
+      return { message: s.message, rule: s.extra.rule }
+    },
+    /** A deal was written: what follows from it. */
+    saved (before, after, by) {
+      const t = on()
+      if (t === null) return 0
+      const v = dealView(before, after)
+      return acting(t.db).filter((r) => r.spec.on === 'deal' && !isDaily(r.spec) && (r.spec.who === 'all' || by === 'kaby') && meets(r.spec, v)).filter((r) => perform(t.db, r, { on: 'deal', id: after.id, title: after.title, contactId: after.contactId, companyId: after.companyId })).length
+    },
+  })
+  const dealView = (before, after) => ({ on: 'deal', id: after.id, title: after.title, row: viewDeal(after), was: before === null ? null : viewDeal(before), moved: {}, did: [], made: before === null })
+
+  /** The words the agents read: the active « guide » rules, short. */
+  function guide () {
+    const t = on()
+    if (t === null) return []
+    return t.db.businessRules().filter((r) => r.spec.eff === 'guide').map((r) => clip(r.phrase, 240)).slice(0, 20)
+  }
+  /** The four settings of « To approve », from the rows that stand for them; null while there are none. */
+  const fourNow = () => {
+    const t = on()
+    if (t === null || findObject(t.db.objects(), 'product') === undefined) return null
+    const out = { price: null, stock: null, sale: false, remove: false }
+    for (const r of t.db.businessRules()) if (r.spec.eff === 'ask' && r.spec.conds.length === 1) {
+      const [c] = r.spec.conds
+      const key = { drop: 'price', gap: 'stock', sell: 'sale', gone: 'remove' }[c.k ?? c.f]
+      if (key !== undefined) out[key] = c.k === undefined ? true : out[key] === null ? c.v : Math.min(out[key], c.v)
+    }
+    return out
+  }
+  /** Set from « To approve »: every rule that asks the same thing follows, so that a switch turned off there is really off. */
+  function setFour (next, person) {
+    const t = on()
+    if (t === null) return
+    const { db } = t
+    const was = fourNow()
+    const lang = langOf(languageOfDb(db))
+    for (const key of Object.keys(FOUR)) {
+      if (was === null || sameJson(was[key], next[key])) continue
+      const off = next[key] === null || next[key] === false
+      const sign = { via: 'page', person }
+      const like = db.businessRules().filter((r) => r.spec.eff === 'ask' && r.spec.conds.length === 1 && { drop: 'price', gap: 'stock', sell: 'sale', gone: 'remove' }[r.spec.conds[0].k ?? r.spec.conds[0].f] === key)
+      for (const r of like) if (off || r.origin !== key) db.update(RULE, r.id, { status: 'paused' }, 'person', sign)
+      if (off) continue
+      const row = db.list(RULE).find((r) => r.values.origin === key)
+      const values = { ...fourRow(key, typeof next[key] === 'number' ? next[key] : 0, lang), pending: null }
+      if (row === undefined) db.create(RULE, values, 'person', sign); else { const { title, ...rest } = values; db.update(RULE, row.id, rest, 'person', sign) }
+    }
+  }
+
+  return { ensure, act, draft, tick, guide, deals, waiting, four: fourNow, setFour, base: on }
+}
