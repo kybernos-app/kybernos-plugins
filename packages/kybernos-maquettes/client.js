@@ -1470,6 +1470,36 @@ window.__ModuleLoader__.load({
         const ORIGINAL_KEY = 'kybernos.preview.original'
         const appDark = () => { try { return document.body.hasAttribute('data-ds-dark-theme') } catch (x) { return false } }
         const original = () => { try { return window.localStorage.getItem(ORIGINAL_KEY) === '1' } catch (x) { return false } }
+        // The opaque frame can request only these resolved colours, never arbitrary host styles.
+        const watchPalette = (frame, editing) => {
+          let active = false, previous = '', observer
+          const send = () => {
+            if (!active || !frame.current?.contentWindow) return
+            const colors = {}
+            if (!editing && !original()) {
+              const style = window.getComputedStyle(frame.current)
+              for (const key of ['bg-layer-1', 'brand-primary', 'label-primary', 'label-secondary', 'label-tertiary']) {
+                const color = style.getPropertyValue('--dsw-alias-' + key).trim()
+                if (/^(?:#[a-f\d]{6}|rgb\([\d ,.]+\))$/i.test(color) && color.length < 48) colors[key] = color
+              }
+            }
+            const stamp = JSON.stringify(colors)
+            if (stamp === previous) return
+            previous = stamp
+            frame.current.contentWindow.postMessage({ type: 'ky-palette', colors }, '*')
+          }
+          const request = ev => {
+            if (!ev.source || ev.source !== frame.current?.contentWindow || ev.data?.type !== 'ky-palette-request') return
+            active = true; previous = ''; send()
+          }
+          window.addEventListener('message', request)
+          window.addEventListener('kbmq-colours', send)
+          observer = new MutationObserver(send)
+          for (let node = frame.current; node; node = node.parentElement) observer.observe(node, { attributes: true })
+          observer.observe(document.head, { subtree: true, childList: true, characterData: true, attributes: true })
+          frame.current?.contentWindow?.postMessage({ type: 'ky-palette-ready' }, '*')
+          return () => { observer.disconnect(); window.removeEventListener('message', request); window.removeEventListener('kbmq-colours', send) }
+        }
         const setOriginal = (on) => { try { window.localStorage.setItem(ORIGINAL_KEY, on ? '1' : '0'); window.dispatchEvent(new Event('kbmq-colours')) } catch (x) { /* no storage */ } }
         const useDarkPages = () => {
           const now = () => appDark() && !original()
@@ -1756,6 +1786,7 @@ window.__ModuleLoader__.load({
           useEffect(() => { if (path === '') return undefined; previews.set(e, { docked: true }); return () => previews.set(e, { docked: false }) }, [e])
           // Dark like the app, unless the person asked for the original colours; while they edit, the page shows its real ones.
           const dark = useDarkPages() && !st.edit
+          useEffect(() => frame.current ? watchPalette(frame, st.edit) : undefined, [frameKey, st.edit, view?.url])
           useEffect(() => { push({ type: 'ky-dark', on: dark }) }, [dark, frameKey])
           if (path === '') return h('div', { className: 'kbmq-pv-wait', 'data-kb': 'preview-wait' }, kt('Ouverture…', 'Opening…'))
           if (error !== '') return h('div', { className: 'kbmq-pv-wait', role: 'alert', 'data-kb': 'preview-error' }, error)

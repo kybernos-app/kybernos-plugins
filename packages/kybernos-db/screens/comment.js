@@ -171,10 +171,58 @@ function theme() {
     if (dark && own) { put('--ink', '#f3f3f3'); put('--ink2', '#cfcfcf'); put('--ink3', '#a6a6a6'); put('--ph', '#a0a0a0'); } else ['--ink', '--ink2', '--ink3', '--ph'].forEach(k => e.style.removeProperty(k));
   } catch { e.dataset.theme = alone ? 'dark' : 'light'; }
 }
+// A palette is data, never a stylesheet. The frame keeps its own semantic status colours.
+function applyDocPalette(colors) {
+  const root = document.documentElement, dark = root.dataset.theme === 'dark';
+  const set = (key, value) => value ? root.style.setProperty(key, value) : root.style.removeProperty(key);
+  const accent = colors['brand-primary'];
+  set('--dark', accent); set('--bar', accent);
+  set('--tint', accent && 'color-mix(in srgb,var(--dark) 14%,var(--bg))');
+  set('--tink', accent && 'color-mix(in srgb,var(--dark) 55%,var(--ink))');
+  let on = colors.on;
+  if (accent && !on) {
+    const probe = document.createElement('span'); probe.style.color = accent; document.body.append(probe);
+    const channels = getComputedStyle(probe).color.match(/[0-9.]+/g); probe.remove();
+    if (channels?.length === 3) {
+      const [r,g,b] = channels.map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+      on = .2126*r + .7152*g + .0722*b > .179 ? '#000' : '#fff';
+    }
+  }
+  set('--on', accent && on);
+  for (const [k,name] of [['--ink','primary'],['--ink2','secondary'],['--ink3','tertiary']]) set(k, colors['label-' + name]);
+  const bg = colors['bg-layer-1'];
+  if (bg) {
+    set('--bg', bg);
+    for (const [k, pair] of Object.entries(SURFACES)) {
+      const n = pair[dark ? 0 : 1];
+      set(k, `color-mix(in srgb,${bg} ${100-Math.abs(n)}%,${n<0?'#000':'#fff'})`);
+    }
+  }
+}
+function watchDocTheme() {
+  const refresh = () => {
+    theme();
+    if (!frameElement) return;
+    const css = parent.getComputedStyle(frameElement), colors = {};
+    for (const key of ['brand-primary','label-primary','label-secondary','label-tertiary']) {
+      const value = css.getPropertyValue('--dsw-alias-' + key).trim();
+      if (CSS.supports('color', value)) colors[key] = value;
+    }
+    colors['brand-primary'] = css.getPropertyValue('--kybernos-accent').trim() || colors['brand-primary'];
+    colors.on = css.getPropertyValue('--kybernos-on-accent').trim();
+    applyDocPalette(colors);
+  };
+  refresh();
+  matchMedia('(prefers-color-scheme:dark)').addEventListener('change', refresh);
+  if (!frameElement) return;
+  const observer = new MutationObserver(refresh);
+  for (let node=frameElement; node; node=node.parentElement) observer.observe(node,{attributes:true});
+  observer.observe(parent.document.head,{subtree:true,childList:true,attributes:true,characterData:true});
+}
 A.retry = () => location.reload();
 const sorry = m => { $('#main').innerHTML = `<div class="em"><p>${h(m)}</p><button class="bt soft" data-a="retry">${T('Try again')}</button></div>`; };
 async function start() {
-  document.documentElement.lang = LANG; theme(); if (parent !== window) { const o = new MutationObserver(theme); try { [parent.document.documentElement, parent.document.body].forEach(e => o.observe(e, { attributes: true })); } catch { /* opened alone */ } } matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
+  document.documentElement.lang = LANG; watchDocTheme();
   $('#main').innerHTML = `<div class="em" role="status"><p>${T('Loading…')}</p></div>`;
   const st = await api('GET', '/state'), db = st.ok && st.dbs.find(x => x.id === DB); if (!db) return sorry(st.ok ? T('This app is not on this computer any more.') : T('The local server is not answering.'));
   NAME = db.name; const labels = new Map(); db.objects.forEach(o => { if (!LAY[o.key]) return; const d = tableOf(o); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); DT[d.name] = BYKEY[d.key] = d; labels.set(o.key, d.name); });
