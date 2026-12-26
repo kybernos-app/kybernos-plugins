@@ -118,5 +118,10 @@ test('the CRM wears the theme as Products does: the same greys, the same surface
   for (const k of Object.keys(mine)) assert.equal(mine[k], theirs[NAMES[k]], k)
   const client = read('./client.js')
   assert.match(client, /look: safeUrl === '\/kybernos\/apps\/crm' \? kbPinLook\(frame\) : undefined/)
+  // the class of its frame is its own: `.kb-pin-card` is the small card of a project, which lifts and darkens under the pointer
+  const css = read('./pinned-apps.css')
+  assert.match(client, /safeUrl === '\/kybernos\/apps\/crm' \? ' kb-pin-stand' : ''/)
+  assert.equal((css.match(/^\.kb-pin-stand\{/gm) || []).length, 1)
+  assert.equal((css.match(/^\s*\.kb-pin-card\{/gm) || []).length, 1)
   assert.match(client, /if \(action === 'crm:font'\) \{[^]{0,160}if \(crmFrameRef\.current !== true\) \{ reply\(false, null, 'unknown_action'\); return \}/)
 })

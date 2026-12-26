@@ -1358,7 +1358,7 @@
               ? h('div', { style: { padding: '24px', opacity: 0.8, fontSize: '13.5px' } }, kbe('Could not load creation preview: ', 'Aperçu de la création impossible à charger : ') + loadErr)
               : localHtml === null
                 ? h('div', { style: { padding: '24px', opacity: 0.65, fontSize: '13.5px' } }, kbe('Loading preview…', 'Chargement de l’aperçu…'))
-                : h('div', { className: 'kb-pin-framewrap' + (safeUrl === '/kybernos/apps/crm' ? ' kb-pin-card' : '') }, h('iframe', {
+                : h('div', { className: 'kb-pin-framewrap' + (safeUrl === '/kybernos/apps/crm' ? ' kb-pin-stand' : '') }, h('iframe', {
                   ref: frameRef,
                   key: app.id + ':' + String(reloadKey),
                   className: 'kb-pin-frame',
