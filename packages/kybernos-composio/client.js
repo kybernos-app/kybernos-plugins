@@ -1560,46 +1560,46 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
 .kbcp-fitem .kbcp-good{color:var(--dsw-alias-state-success-primary,#22c55e)}
 .kbcp-fitem .kbcp-badl{color:var(--dsw-alias-state-error-primary,#f25a5a)}
 .kbcp-fitem .kbcp-warnl{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
-.kbln-tile{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font-weight:700}
-.kbln-tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbln-ways{display:flex;flex-direction:column;gap:8px}
-.kbln-way{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:11px 13px;border:1px solid rgba(128,128,128,.25);border-radius:12px;font-size:13px}
-.kbln-way svg{margin-top:1px}
-.kbln-way b{font-weight:600}
-.kbln-way p{grid-column:2;margin:0;color:var(--dsw-alias-label-secondary);line-height:1.5}
-.kbln-way.go{border-color:var(--dsw-alias-state-success-primary,#22c55e)}
-.kbln-way.warn{border-color:var(--dsw-alias-state-warn-primary,#f59e0b)}
-.kbln-way.no{color:var(--dsw-alias-label-secondary)}
-.kbln-quote{margin:0;padding:9px 13px;border-radius:10px;background:rgba(128,128,128,.1);color:var(--dsw-alias-label-secondary);font-size:12.5px;line-height:1.5}
-.kbln-quote a{display:block;margin-top:4px;color:var(--dsw-alias-label-primary)}
-.kbln-check{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.5;cursor:pointer}
-.kbln-check input{margin:3px 0 0;width:15px;height:15px;flex:none}
-.kbln-end{justify-content:flex-end;align-items:center}
-.kbln-link{align-self:flex-start;padding:0;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
-.kbln-tabs{display:flex;gap:18px;margin:0 0 12px;border-bottom:1px solid rgba(128,128,128,.25);overflow-x:auto}
-.kbln-tabs button{padding:0 0 9px;border:0;border-bottom:2px solid transparent;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
-.kbln-tabs button[aria-selected="true"]{border-color:currentColor;color:var(--dsw-alias-label-primary);font-weight:600}
-.kbln-act{display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(128,128,128,.18)}
-.kbln-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0;font-size:13px}
-.kbln-row>div:first-child{flex:1 1 220px;min-width:0}
-.kbln-row b{font-weight:600}
-.kbln-row p{margin:3px 0 0;color:var(--dsw-alias-label-secondary);line-height:1.5;overflow-wrap:anywhere}
-.kbln-kind{margin-left:8px;font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbln-num.kb7-finput{width:130px}
-.kbln-when{text-align:right}
-.kbln-when small{display:block;color:var(--dsw-alias-label-secondary)}
-.kbln-try{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px;border-radius:12px;background:rgba(128,128,128,.08)}
-.kbln-try label,.kbln-try .kbln-scroll{width:100%}
-.kbln-act .kbcp-note{opacity:1}
-.kbln-act .kbcp-note p{margin:0}
-@media (max-width:560px){.kbln-act>.kbln-row>div:first-child{flex-basis:100%}.kbln-act>.kbln-row>.kbcp-switch{margin-left:auto}}
-.kbln-cmp{margin:6px 0;padding:0;list-style:none}
-.kbln-cmp .lost{color:var(--dsw-alias-state-error-primary)}
-.kbln-scroll{overflow:auto}
-.kbln-scroll table{width:100%;border-collapse:collapse;font-size:12.5px}
-.kbln-scroll th,.kbln-scroll td{padding:6px 10px 6px 0;border-bottom:1px solid rgba(128,128,128,.2);text-align:left;white-space:nowrap}
-.kbln-scroll th{font-weight:500;color:var(--dsw-alias-label-secondary)}
-.kbln-text{margin:0;max-height:200px;overflow:auto;white-space:pre-wrap;font:inherit;font-size:12.5px}
+.kbla-tile{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font-weight:700}
+.kbla-tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.kbla-ways{display:flex;flex-direction:column;gap:8px}
+.kbla-way{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:11px 13px;border:1px solid rgba(128,128,128,.25);border-radius:12px;font-size:13px}
+.kbla-way svg{margin-top:1px}
+.kbla-way b{font-weight:600}
+.kbla-way p{grid-column:2;margin:0;color:var(--dsw-alias-label-secondary);line-height:1.5}
+.kbla-way.go{border-color:var(--dsw-alias-state-success-primary,#22c55e)}
+.kbla-way.warn{border-color:var(--dsw-alias-state-warn-primary,#f59e0b)}
+.kbla-way.no{color:var(--dsw-alias-label-secondary)}
+.kbla-quote{margin:0;padding:9px 13px;border-radius:10px;background:rgba(128,128,128,.1);color:var(--dsw-alias-label-secondary);font-size:12.5px;line-height:1.5}
+.kbla-quote a{display:block;margin-top:4px;color:var(--dsw-alias-label-primary)}
+.kbla-check{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.5;cursor:pointer}
+.kbla-check input{margin:3px 0 0;width:15px;height:15px;flex:none}
+.kbla-end{justify-content:flex-end;align-items:center}
+.kbla-link{align-self:flex-start;padding:0;border:0;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.kbla-tabs{display:flex;gap:18px;margin:0 0 12px;border-bottom:1px solid rgba(128,128,128,.25);overflow-x:auto}
+.kbla-tabs button{padding:0 0 9px;border:0;border-bottom:2px solid transparent;background:none;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+.kbla-tabs button[aria-selected="true"]{border-color:currentColor;color:var(--dsw-alias-label-primary);font-weight:600}
+.kbla-act{display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(128,128,128,.18)}
+.kbla-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0;font-size:13px}
+.kbla-row>div:first-child{flex:1 1 220px;min-width:0}
+.kbla-row b{font-weight:600}
+.kbla-row p{margin:3px 0 0;color:var(--dsw-alias-label-secondary);line-height:1.5;overflow-wrap:anywhere}
+.kbla-kind{margin-left:8px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.kbla-num.kb7-finput{width:130px}
+.kbla-when{text-align:right}
+.kbla-when small{display:block;color:var(--dsw-alias-label-secondary)}
+.kbla-try{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px;border-radius:12px;background:rgba(128,128,128,.08)}
+.kbla-try label,.kbla-try .kbla-scroll{width:100%}
+.kbla-act .kbcp-note{opacity:1}
+.kbla-act .kbcp-note p{margin:0}
+@media (max-width:560px){.kbla-act>.kbla-row>div:first-child{flex-basis:100%}.kbla-act>.kbla-row>.kbcp-switch{margin-left:auto}}
+.kbla-cmp{margin:6px 0;padding:0;list-style:none}
+.kbla-cmp .lost{color:var(--dsw-alias-state-error-primary)}
+.kbla-scroll{overflow:auto}
+.kbla-scroll table{width:100%;border-collapse:collapse;font-size:12.5px}
+.kbla-scroll th,.kbla-scroll td{padding:6px 10px 6px 0;border-bottom:1px solid rgba(128,128,128,.2);text-align:left;white-space:nowrap}
+.kbla-scroll th{font-weight:500;color:var(--dsw-alias-label-secondary)}
+.kbla-text{margin:0;max-height:200px;overflow:auto;white-space:pre-wrap;font:inherit;font-size:12.5px}
 .kbcp-help2{font-size:11.5px;opacity:.65;line-height:1.45}
 .kbcp-toast{font-size:12.5px;color:var(--dsw-alias-state-success-primary,#22c55e)}
 /* ── resource cards in the chat (fenced kybernos-carte block) ──────────── */
@@ -2145,7 +2145,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
     /** The app of the catalogue this address belongs to: the name of the site is its slug (www.notion.so is « notion »). */
     const kbLnKnown = (url, apps) => { const p = new URL(url).hostname.split('.'); const site = p.length > 1 ? p[p.length - 2] : ''; return site.length < 3 ? undefined : apps.find((a) => a.s === site) }
     const kbLnTeach = (detail) => window.dispatchEvent(new CustomEvent('kb-learn-app', { detail: detail }))
-    const kbLnTile = (name, size) => h('span', { className: 'kbln-tile', 'aria-hidden': 'true', style: { width: size, height: size, fontSize: Math.round(size * 0.42) } }, String(name || '?').charAt(0).toUpperCase())
+    const kbLnTile = (name, size) => h('span', { className: 'kbla-tile', 'aria-hidden': 'true', style: { width: size, height: size, fontSize: Math.round(size * 0.42) } }, String(name || '?').charAt(0).toUpperCase())
     const kbLnChanged = (a) => a.actions.some((x) => x.state === 'changed')
     const kbLnDate = (at) => { try { return new Date(at).toLocaleString(kbt('kb.cp.ln.locale'), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) } catch (e) { return '' } }
 
@@ -2175,24 +2175,24 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       }
       const risk = seen !== null && known === undefined && seen.terms.forbids === true
       const go = () => { props.onClose(); kbLnTeach({ url: seen.url, right: risk ? 'risk' : 'own', name: seen.title || undefined }) }
-      const way = (cls, icon, title, text) => h('div', { className: 'kbln-way ' + cls }, Icon(icon, 16), h('b', null, title), h('p', null, text))
+      const way = (cls, icon, title, text) => h('div', { className: 'kbla-way ' + cls }, Icon(icon, 16), h('b', null, title), h('p', null, text))
       const btn = (label, onClick, primary, more) => h('button', Object.assign({ type: 'button', className: 'kbcp-btn' + (primary ? ' primary' : ''), onClick: onClick }, more), label)
       let body = null
-      if (native) body = [h('div', { key: 'n', className: 'kbln-ways' }, way('go', 'check', kbt('kb.cp.ln.native.t'), kbt('kb.cp.ln.native.d'))),
-        h('div', { key: 'a', className: 'kb7-actions kbln-end' }, btn(kbt('kb.cp.ln.native.go'), () => { props.onClose(); window.dispatchEvent(new CustomEvent('kb-open-chat-text', { detail: { text: kbt('kb.cp.ln.native.text') } })) }, true))]
-      else if (known !== undefined) body = [h('div', { key: 'n', className: 'kbln-ways' }, way('go', 'check', kbt('kb.cp.ln.known.t').replace('{app}', known.n), kbt('kb.cp.ln.known.d'))),
-        h('div', { key: 'a', className: 'kb7-actions kbln-end' }, btn(kbt('kb.cp.needConnect').replace('{app}', known.n), () => { props.onClose(); props.openApp(known) }, true, { 'data-kb': 'learn-known' }))]
+      if (native) body = [h('div', { key: 'n', className: 'kbla-ways' }, way('go', 'check', kbt('kb.cp.ln.native.t'), kbt('kb.cp.ln.native.d'))),
+        h('div', { key: 'a', className: 'kb7-actions kbla-end' }, btn(kbt('kb.cp.ln.native.go'), () => { props.onClose(); window.dispatchEvent(new CustomEvent('kb-open-chat-text', { detail: { text: kbt('kb.cp.ln.native.text') } })) }, true))]
+      else if (known !== undefined) body = [h('div', { key: 'n', className: 'kbla-ways' }, way('go', 'check', kbt('kb.cp.ln.known.t').replace('{app}', known.n), kbt('kb.cp.ln.known.d'))),
+        h('div', { key: 'a', className: 'kb7-actions kbla-end' }, btn(kbt('kb.cp.needConnect').replace('{app}', known.n), () => { props.onClose(); props.openApp(known) }, true, { 'data-kb': 'learn-known' }))]
       else if (seen !== null) body = [
-        h('div', { key: 'w', className: 'kbln-ways', 'data-kb': 'learn-ways' },
+        h('div', { key: 'w', className: 'kbla-ways', 'data-kb': 'learn-ways' },
           seen.api ? way('go', 'check', kbt('kb.cp.ln.api.t'), kbt('kb.cp.ln.api.yes')) : way('no', 'x', kbt('kb.cp.ln.api.t'), kbt('kb.cp.ln.api.no')),
           way('', 'info', kbt('kb.cp.ln.file.t'), kbt('kb.cp.ln.file.d')),
           risk ? way('warn', 'info', kbt('kb.cp.ln.show.t'), kbt('kb.cp.ln.show.risk')) : way(seen.api ? '' : 'go', 'eye', kbt('kb.cp.ln.show.t'), kbt(seen.terms.found ? 'kb.cp.ln.show.fine' : 'kb.cp.ln.show.unknown'))),
-        risk ? h('blockquote', { key: 'q', className: 'kbln-quote' }, seen.terms.quote, h('a', { href: seen.terms.url, target: '_blank', rel: 'noreferrer' }, kbt('kb.cp.ln.terms'))) : null,
-        h('label', { key: 'c', className: 'kbln-check' }, h('input', { type: 'checkbox', checked: ok, 'data-kb': 'learn-right', onChange: (e) => setOk(e.target.checked) }), h('span', null, kbt(risk ? 'kb.cp.ln.right.risk' : 'kb.cp.ln.right.own'))),
-        h('div', { key: 'a', className: 'kb7-actions kbln-end' },
+        risk ? h('blockquote', { key: 'q', className: 'kbla-quote' }, seen.terms.quote, h('a', { href: seen.terms.url, target: '_blank', rel: 'noreferrer' }, kbt('kb.cp.ln.terms'))) : null,
+        h('label', { key: 'c', className: 'kbla-check' }, h('input', { type: 'checkbox', checked: ok, 'data-kb': 'learn-right', onChange: (e) => setOk(e.target.checked) }), h('span', null, kbt(risk ? 'kb.cp.ln.right.risk' : 'kb.cp.ln.right.own'))),
+        h('div', { key: 'a', className: 'kb7-actions kbla-end' },
           seen.api ? btn(kbt('kb.cp.ln.api.go'), () => { props.onClose(); props.openApi(seen.api) }, false) : null,
           btn(kbt('kb.cp.ln.go'), go, true, { disabled: !ok, 'data-kb': 'learn-go' }))]
-      else body = [h('div', { key: 'h', className: 'kbcp-help2' }, kbt('kb.cp.ln.first')), h('button', { key: 'b', type: 'button', className: 'kbln-link', onClick: () => { setNative(true); setErr(null) } }, kbt('kb.cp.ln.native'))]
+      else body = [h('div', { key: 'h', className: 'kbcp-help2' }, kbt('kb.cp.ln.first')), h('button', { key: 'b', type: 'button', className: 'kbla-link', onClick: () => { setNative(true); setErr(null) } }, kbt('kb.cp.ln.native'))]
       return h('div', { className: 'kb7-overlay', onClick: props.onClose },
         h('div', { className: 'kb7-modal', style: { maxWidth: 560 }, role: 'dialog', 'aria-modal': 'true', 'aria-label': kbt('kb.cp.ln.title'), 'data-kb': 'learn-modal', onClick: (e) => e.stopPropagation(), onKeyDown: (e) => { if (e.key === 'Escape') props.onClose() } },
           h('div', { className: 'kb7-mhead' },
@@ -2215,7 +2215,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       return h('button', { type: 'button', className: 'kb7-card', 'data-kb': 'learned-card', onClick: props.open },
         h('div', { className: 'kb7-lr' }, kbLnTile(a.name, 42), h('div', { style: { minWidth: 0 } }, h('div', { className: 'kb7-name' }, a.name), h('div', { className: 'kb7-cat' }, a.host))),
         h('div', { className: 'kb7-desc' }, changed ? kbt('kb.cp.ln.card.changed') : a.actions.filter((x) => x.on).map((x) => x.name).join(', ') || kbt('kb.cp.ln.card.none')),
-        h('div', { className: 'kb7-foot' }, h('span', { className: 'kb7-pill' + (changed ? ' pend' : '') }, kbt(changed ? 'kb.cp.ln.review' : 'kb.cp.connected')), h('span', { className: 'kbln-tag' }, Icon('eye', 13), kbt('kb.cp.ln.tag'))))
+        h('div', { className: 'kb7-foot' }, h('span', { className: 'kb7-pill' + (changed ? ' pend' : '') }, kbt(changed ? 'kb.cp.ln.review' : 'kb.cp.connected')), h('span', { className: 'kbla-tag' }, Icon('eye', 13), kbt('kb.cp.ln.tag'))))
     }
 
     /** The answer of a try. */
@@ -2223,10 +2223,10 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const r = props.result
       if (r.dry === true) return h('div', { className: 'kbcp-note ok', role: 'status' }, kbt('kb.cp.ln.dry'))
       if (r.file) return h('div', { className: 'kbcp-note ok', role: 'status' }, kbt('kb.cp.ln.filegot') + r.file.name)
-      if (Array.isArray(r.rows) !== true) return h('pre', { className: 'kbln-text' }, r.text || kbt('kb.cp.ln.empty'))
+      if (Array.isArray(r.rows) !== true) return h('pre', { className: 'kbla-text' }, r.text || kbt('kb.cp.ln.empty'))
       if (r.rows.length === 0) return h('div', { className: 'kbcp-note', role: 'status' }, kbt('kb.cp.ln.empty'))
       const cols = Object.keys(r.rows[0]).slice(0, 8)
-      return h('div', { className: 'kbln-scroll' }, h('table', null, h('thead', null, h('tr', null, cols.map((c) => h('th', { key: c }, c)))),
+      return h('div', { className: 'kbla-scroll' }, h('table', null, h('thead', null, h('tr', null, cols.map((c) => h('th', { key: c }, c)))),
         h('tbody', null, r.rows.slice(0, 8).map((x, i) => h('tr', { key: i }, cols.map((c) => h('td', { key: c }, x[c] === null || x[c] === undefined ? '' : String(x[c]))))))))
     }
 
@@ -2275,27 +2275,27 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const keepRepair = async () => { const r = await call('keep', {}); if (r.ok === true) { repairing.current = false; props.changed(r.app); setRep(null) } }
       const btn = (label, onClick, primary, more) => h('button', Object.assign({ type: 'button', className: 'kbcp-btn' + (primary ? ' primary' : ''), onClick: onClick }, more), label)
       const sw = (on, label, onClick) => h('button', { type: 'button', className: 'kbcp-switch', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': label, onClick: onClick })
-      const row = (key, title, text, right, extra) => h('div', { className: 'kbln-row', key: key }, h('div', null, h('b', null, title), extra || null, text ? h('p', null, text) : null), right)
+      const row = (key, title, text, right, extra) => h('div', { className: 'kbla-row', key: key }, h('div', null, h('b', null, title), extra || null, text ? h('p', null, text) : null), right)
       const field = (id, f, values, on) => h('label', { key: id }, h('span', { className: 'kb7-flabel' }, f.label), h('input', { className: 'kb7-finput', type: f.type === 'number' ? 'number' : 'text', step: 'any', value: values[id] || '', placeholder: f.like ? kbt('kb.cp.ln.like') + f.like.replace('YYYY', kbt('kb.cp.ln.like.y')).replace('DD', kbt('kb.cp.ln.like.d')) : undefined, onChange: (e) => on(e.target.value) }))
-      const actionRow = (x) => h('div', { key: x.id, className: 'kbln-act', 'data-kb': 'learned-action' },
+      const actionRow = (x) => h('div', { key: x.id, className: 'kbla-act', 'data-kb': 'learned-action' },
         row('r', x.name, x.description, [
           x.state === 'screen' ? null : h('button', { key: 't', type: 'button', className: 'kbcp-btn', 'data-kb': 'learned-try', onClick: () => setTryOf(tryOf !== null && tryOf.action === x.id ? null : { action: x.id, args: {}, busy: false, result: null }) }, kbt('kb.cp.ln.try')),
           h('button', { key: 's', type: 'button', className: 'kbcp-btn', onClick: () => show(x) }, kbt('kb.cp.ln.reshow')),
           h(React.Fragment, { key: 'w' }, sw(x.on, x.name, () => set({ action: x.id, on: !x.on })))],
-        h('span', { className: 'kbln-kind' }, kbt(x.write ? 'kb.cp.ln.write' : 'kb.cp.ln.read'))),
+        h('span', { className: 'kbla-kind' }, kbt(x.write ? 'kb.cp.ln.write' : 'kb.cp.ln.read'))),
         x.state === 'screen' ? h('p', { className: 'kbcp-help2' }, kbt('kb.cp.ln.screen')) : null,
         x.state === 'changed' && rep === null ? h('div', { className: 'kbcp-note warn', 'data-kb': 'learned-changed' }, kbt('kb.cp.ln.changed').replace('{date}', kbLnDate(x.stateAt)),
           h('div', { className: 'kb7-actions' }, x.write ? null : btn(kbt('kb.cp.ln.relearn'), () => repair(x), true, { 'data-kb': 'learned-repair' }), btn(kbt('kb.cp.ln.showself'), () => show(x), x.write))) : null,
         rep !== null && rep.action === x.id ? h('div', { className: 'kbcp-note', role: 'status', 'data-kb': 'learned-repairing' },
           rep.busy ? kbt('kb.cp.ln.relearning') : rep.failed ? h(React.Fragment, null, kbt('kb.cp.ln.notfound'), h('div', { className: 'kb7-actions' }, btn(kbt('kb.cp.ln.showself'), () => show(x), true), btn(kbt('kb.cp.close'), () => setRep(null)))) : h(React.Fragment, null,
             h('p', null, kbt('kb.cp.ln.found')),
-            rep.draft.compare ? h('ul', { className: 'kbln-cmp' }, [['same', rep.draft.compare.same], ['added', rep.draft.compare.added], ['lost', rep.draft.compare.lost]].filter((c) => c[1].length > 0).map((c) => h('li', { key: c[0], className: c[0] }, kbt('kb.cp.ln.cmp.' + c[0]), c[1].join(', ')))) : null,
-            rep.result === null ? h('form', { className: 'kbln-try', onSubmit: (e) => { e.preventDefault(); tryRepair() } },
+            rep.draft.compare ? h('ul', { className: 'kbla-cmp' }, [['same', rep.draft.compare.same], ['added', rep.draft.compare.added], ['lost', rep.draft.compare.lost]].filter((c) => c[1].length > 0).map((c) => h('li', { key: c[0], className: c[0] }, kbt('kb.cp.ln.cmp.' + c[0]), c[1].join(', ')))) : null,
+            rep.result === null ? h('form', { className: 'kbla-try', onSubmit: (e) => { e.preventDefault(); tryRepair() } },
               rep.draft.fields.filter((f) => f.free).map((f) => field(f.id, f, rep.values, (v) => setRep((c) => Object.assign({}, c, { values: Object.assign({}, c.values, { [f.id]: v }) })))),
               h('button', { type: 'submit', className: 'kbcp-btn primary', disabled: rep.trying === true, 'data-kb': 'learned-retry' }, kbt(rep.trying ? 'kb.cp.ln.trying' : 'kb.cp.ln.try'))) : h(LearnResult, { result: rep.result }),
             h('div', { className: 'kb7-actions' }, rep.result !== null ? btn(kbt('kb.cp.ln.usenew'), keepRepair, true, { 'data-kb': 'learned-usenew' }) : null, btn(kbt('kb.cp.ln.showself'), () => show(x)), btn(kbt('kb.cp.form.cancel'), () => { repairing.current = false; kbLnCall('stop', {}); setRep(null) })))) : null,
-        x.hasPrevious === true && x.state === 'ok' ? h('button', { type: 'button', className: 'kbln-link', onClick: () => set({ action: x.id, restore: true }) }, kbt('kb.cp.ln.restore')) : null,
-        tryOf !== null && tryOf.action === x.id ? h('form', { className: 'kbln-try', onSubmit: (e) => { e.preventDefault(); attempt() } },
+        x.hasPrevious === true && x.state === 'ok' ? h('button', { type: 'button', className: 'kbla-link', onClick: () => set({ action: x.id, restore: true }) }, kbt('kb.cp.ln.restore')) : null,
+        tryOf !== null && tryOf.action === x.id ? h('form', { className: 'kbla-try', onSubmit: (e) => { e.preventDefault(); attempt() } },
           x.args.map((g) => field(g.name, g, tryOf.args, (v) => setTryOf((c) => Object.assign({}, c, { args: Object.assign({}, c.args, { [g.name]: v }) })))),
           h('button', { type: 'submit', className: 'kbcp-btn primary', disabled: tryOf.busy, 'data-kb': 'learned-run' }, kbt(tryOf.busy ? 'kb.cp.ln.trying' : x.write ? 'kb.cp.ln.trydry' : 'kb.cp.ln.try')),
           tryOf.result ? h(LearnResult, { result: tryOf.result }) : null) : null)
@@ -2304,18 +2304,18 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const access = Array.isArray(a.access) ? a.access : []
       const grant = (g) => { const n = access.indexOf(g) >= 0 ? access.filter((y) => y !== g) : access.concat([g]); if (n.length > 0) set({ access: n }); else setErr(kbt('kb.cp.ln.acc.one')) }
       const allTeams = teams.concat(access.filter((g) => g.indexOf('team:') === 0 && teams.every((t) => 'team:' + t.id !== g)).map((g) => ({ id: g.slice(5), name: g.slice(5) })))
-      const body = tab === 'actions' ? [a.actions.map(actionRow), h('div', { key: 'm', className: 'kb7-actions kbln-end' }, btn(kbt('kb.cp.ln.more'), () => show(), true, { 'data-kb': 'learned-more' }))]
+      const body = tab === 'actions' ? [a.actions.map(actionRow), h('div', { key: 'm', className: 'kb7-actions kbla-end' }, btn(kbt('kb.cp.ln.more'), () => show(), true, { 'data-kb': 'learned-more' }))]
         : tab === 'rules' ? [
-          row('w', kbt('kb.cp.ln.rule.write'), kbt(writes.length > 0 ? 'kb.cp.ln.rule.writed' : 'kb.cp.ln.rule.writenone'), h('span', { className: 'kbln-kind' }, kbt('kb.cp.ln.rule.always'))),
-          numbers.map((n) => row(n.x.id + n.g.name, kbt('kb.cp.ln.rule.max').replace('{arg}', n.g.label), n.x.name, h('input', { className: 'kb7-finput kbln-num', type: 'number', placeholder: kbt('kb.cp.ln.rule.nolimit'), 'aria-label': kbt('kb.cp.ln.rule.max').replace('{arg}', n.g.label), defaultValue: n.g.max === undefined || n.g.max === null ? '' : n.g.max, onBlur: (e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (n.g.max === undefined ? null : n.g.max)) set({ action: n.x.id, limits: { [n.g.name]: v } }) } }))),
+          row('w', kbt('kb.cp.ln.rule.write'), kbt(writes.length > 0 ? 'kb.cp.ln.rule.writed' : 'kb.cp.ln.rule.writenone'), h('span', { className: 'kbla-kind' }, kbt('kb.cp.ln.rule.always'))),
+          numbers.map((n) => row(n.x.id + n.g.name, kbt('kb.cp.ln.rule.max').replace('{arg}', n.g.label), n.x.name, h('input', { className: 'kb7-finput kbla-num', type: 'number', placeholder: kbt('kb.cp.ln.rule.nolimit'), 'aria-label': kbt('kb.cp.ln.rule.max').replace('{arg}', n.g.label), defaultValue: n.g.max === undefined || n.g.max === null ? '' : n.g.max, onBlur: (e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== (n.g.max === undefined ? null : n.g.max)) set({ action: n.x.id, limits: { [n.g.name]: v } }) } }))),
           row('u', kbt('kb.cp.ln.rule.auto'), kbt('kb.cp.ln.rule.autod'), sw(a.unattended, kbt('kb.cp.ln.rule.auto'), () => set({ unattended: !a.unattended })))]
-          : tab === 'uses' ? (uses === null ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.loading')) : uses.length === 0 ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.ln.uses.none')) : uses.map((u, i) => row(i, u.name, u.by === 'try' ? kbt('kb.cp.ln.uses.try') : u.by, h('span', { className: 'kbln-when' }, u.result === 'ok' ? kbt('kb.cp.ln.uses.ok') : u.code ? kbLnErr(u.code) : kbt('kb.cp.ln.uses.ko'), h('small', null, kbLnDate(u.at))))))
+          : tab === 'uses' ? (uses === null ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.loading')) : uses.length === 0 ? h('div', { className: 'kbcp-help2' }, kbt('kb.cp.ln.uses.none')) : uses.map((u, i) => row(i, u.name, u.by === 'try' ? kbt('kb.cp.ln.uses.try') : u.by, h('span', { className: 'kbla-when' }, u.result === 'ok' ? kbt('kb.cp.ln.uses.ok') : u.code ? kbLnErr(u.code) : kbt('kb.cp.ln.uses.ko'), h('small', null, kbLnDate(u.at))))))
             : [
               row('c', kbt('kb.cp.ln.acc.chats'), null, sw(access.indexOf('chats') >= 0, kbt('kb.cp.ln.acc.chats'), () => grant('chats'))),
               allTeams.map((t) => row(t.id, kbt('kb.cp.ln.acc.team') + t.name, null, sw(access.indexOf('team:' + t.id) >= 0, t.name, () => grant('team:' + t.id)))),
               row('s', kbt('kb.cp.ln.acc.conn'), kbt('kb.cp.ln.acc.connd')),
               row('r', kbt('kb.cp.ln.acc.right'), kbt(a.right.kind === 'risk' ? 'kb.cp.ln.acc.risk' : 'kb.cp.ln.acc.own').replace('{date}', kbLnDate(a.right.at))),
-              h('div', { key: 'd', className: 'kb7-actions kbln-end' }, del ? h('span', { className: 'kbcp-help2', style: { flex: 1 } }, kbt('kb.cp.ln.delsure')) : null,
+              h('div', { key: 'd', className: 'kb7-actions kbla-end' }, del ? h('span', { className: 'kbcp-help2', style: { flex: 1 } }, kbt('kb.cp.ln.delsure')) : null,
                 del ? btn(kbt('kb.cp.form.cancel'), () => setDel(false)) : null,
                 btn(kbt(del ? 'kb.cp.ln.delyes' : 'kb.cp.ln.del'), async () => { if (!del) { setDel(true); return } const r = await call('remove', { app: a.id }); if (r.ok === true) { props.onClose(); props.reload() } }, del, { 'data-kb': 'learned-remove' }))]
       return h('div', { className: 'kb7-overlay', onClick: props.onClose },
@@ -2323,7 +2323,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
           h('div', { className: 'kb7-mhead' }, kbLnTile(a.name, 44),
             h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { className: 'kb7-mname' }, a.name), h('div', { className: 'kb7-mcat' }, a.host)),
             h('button', { type: 'button', className: 'kbcp-btn', autoFocus: true, onClick: props.onClose, 'aria-label': kbt('kb.cp.close') }, Icon('x', 14))),
-          h('div', { className: 'kbln-tabs', role: 'tablist' }, ['actions', 'rules', 'uses', 'access'].map((t) => h('button', { key: t, type: 'button', role: 'tab', 'aria-selected': tab === t ? 'true' : 'false', 'data-kb': 'learned-tab-' + t, onClick: () => { setTab(t); setErr(null) } }, kbt('kb.cp.ln.tab.' + t)))),
+          h('div', { className: 'kbla-tabs', role: 'tablist' }, ['actions', 'rules', 'uses', 'access'].map((t) => h('button', { key: t, type: 'button', role: 'tab', 'aria-selected': tab === t ? 'true' : 'false', 'data-kb': 'learned-tab-' + t, onClick: () => { setTab(t); setErr(null) } }, kbt('kb.cp.ln.tab.' + t)))),
           h('div', { className: 'kb7-form' }, err !== null ? h('div', { className: 'kbcp-note bad', role: 'alert' }, err) : null, body)))
     }
 

@@ -118,7 +118,7 @@ try {
   // The window asks for https; this site of ours is on this computer, so its address is given whole.
   await page.fill('#kbcp-ln-url', site.base + '/'); await kb('learn-look').click()
   await kb('learn-ways').waitFor()
-  ok('the terms forbid it: the risk is told, with the sentence, and nothing is blocked', /robot/.test(await page.locator('.kbln-quote').innerText()) && await kb('learn-go').isDisabled())
+  ok('the terms forbid it: the risk is told, with the sentence, and nothing is blocked', /robot/.test(await page.locator('.kbla-quote').innerText()) && await kb('learn-go').isDisabled())
   await kb('learn-right').check(); await shot('2-risque')
   await kb('learn-go').click()
 
@@ -168,18 +168,18 @@ try {
   await page.evaluate(() => window.SHOW('apps')); await kb('subtab-yours').click(); await kb('learned-card').waitFor(); await shot('9-carte')
   await kb('learned-card').click(); await kb('learned-sheet').waitFor()
   ok('two actions, one that changes data', await kb('learned-action').count() === 2 && /Écriture/.test(await kb('learned-sheet').innerText()))
-  await kb('learned-try').first().click(); await page.locator('.kbln-try input').fill('2026-12'); await kb('learned-run').click(); await page.locator('.kbln-scroll td').first().waitFor(); await shot('10-fiche')
+  await kb('learned-try').first().click(); await page.locator('.kbla-try input').fill('2026-12'); await kb('learned-run').click(); await page.locator('.kbla-scroll td').first().waitFor(); await shot('10-fiche')
   for (const [t, n] of [['rules', '11-regles'], ['uses', '12-utilisations'], ['access', '13-acces']]) { await kb('learned-tab-' + t).click(); await sleep(400); await shot(n) }
   await kb('learned-tab-rules').click()
-  await page.locator('.kbln-row .kbcp-switch').first().click(); await sleep(400)
+  await page.locator('.kbla-row .kbcp-switch').first().click(); await sleep(400)
   ok('the form of a value is told, not the value', (await hands.call('learnedList')).apps[0].actions[0].args[0].like === 'YYYY-MM')
   ok('a rule is saved', (await hands.call('learnedList')).apps[0].unattended === false)
 
   console.log('the site changes')
   site.version = 2
   await kb('learned-tab-actions').click(); await kb('learned-try').first().click(); if (await kb('learned-run').count() === 0) await kb('learned-try').first().click()
-  await page.locator('.kbln-try input').fill('2026-12'); await kb('learned-run').click(); await kb('learned-changed').waitFor(); await shot('14-a-revoir')
-  await kb('learned-repair').click(); await kb('learned-retry').waitFor({ timeout: 20_000 }); await page.locator('.kbln-try input').last().fill('2026-12'); await kb('learned-retry').click(); await kb('learned-usenew').waitFor(); await shot('15-reparer')
+  await page.locator('.kbla-try input').fill('2026-12'); await kb('learned-run').click(); await kb('learned-changed').waitFor(); await shot('14-a-revoir')
+  await kb('learned-repair').click(); await kb('learned-retry').waitFor({ timeout: 20_000 }); await page.locator('.kbla-try input').last().fill('2026-12'); await kb('learned-retry').click(); await kb('learned-usenew').waitFor(); await shot('15-reparer')
   await kb('learned-usenew').click(); await sleep(600)
   ok('learned again, the version before is kept', await page.getByText('Revenir à la version d’avant').count() === 1)
   await page.setViewportSize({ width: 390, height: 844 }); await sleep(200); await shot('16-telephone')
