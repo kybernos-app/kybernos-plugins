@@ -28,6 +28,7 @@ import { makeSigner } from './agent/signer.mjs'
 import { businessOf, moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { joinThread, makeHeld } from './held.mjs'
 import { makeRules } from './modules/rules.mjs'
+import { makeAskOnce } from './agent/ask-once.mjs'
 import { ruleTool } from './agent/rule-tools.mjs'
 import { makeScreenComments } from './screen-comments.mjs'
 import { makeScreenLayouts } from './screen-layouts.mjs'
@@ -321,7 +322,7 @@ export function apply (ctx, options = {}) {
     let held = null
     const retraits = []
     // The business rules (modules/rules.mjs): what the store refuses, what waits for the person, what is done once a record is written.
-    const rules = makeRules({ service, access, paths: pathsOf(dbsDir(home)), file: join(dirname(dbsDir(home)), 'rules.json'), four: () => held?.kept() ?? null, log: say })
+    const rules = makeRules({ service, access, paths: pathsOf(dbsDir(home)), file: join(dirname(dbsDir(home)), 'rules.json'), four: () => held?.kept() ?? null, ask: makeAskOnce({ get: (name) => ctx.get(name), purpose: 'kybernos-rule-read' }), log: say })
     const publisher = buildPublisher({ home, service, options, holder })
     tellWhenReady(options)
     retraits.push(publishSeam(service, () => api, access, rules.deals, (...args) => (held === null ? NOT_HELD : held.call(...args))))

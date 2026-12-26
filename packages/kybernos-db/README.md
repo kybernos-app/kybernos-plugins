@@ -245,7 +245,7 @@ A person at the page, a feed and a shop's orders are not held. Not covered: an a
 
 ## Business rules (`core/business-rules.mjs`, `modules/rule*`, `screens/rules.js`, since 2026-12-26)
 
-A person writes a rule as a sentence on the « Rules » page of an app (Products, CRM): the reader (a small grammar, French and English, no model) shows what it understood and which records it concerns today, then the person switches it on. A word it did not read is said, and the rule stays a draft.
+A person writes a rule as a sentence on the « Rules » page of an app (Products, CRM): the person's current model reads it once (`core/rule-model.mjs`, `agent/ask-once.mjs`: only the sentence and the names of the fields and choices are sent, no record), the answer is checked line by line, and a small grammar (French and English) reads it instead when no model gives an answer that holds. No model takes part once the rule is on. The page shows what was understood and which records it concerns today, then the person switches it on. A word it did not read is said, and the rule stays a draft.
 
 - Four effects. `block`: the write is refused, whoever makes it (person, agent, import), inside the write itself (`store/db.mjs`, and `commitCrm` for deals). `ask`: an agent's write waits in « To approve » (`held.mjs`). `act`: after the write, once per record, a call, a message or a task is prepared; nothing leaves Kybernos by itself, and a synchronisation or a call that changes more than 50 records (a file imported) sets off no action. `guide`: words agents read in their context; nothing enforces them.
 - A rule plays when a change MAKES its conditions true, never on what was already there. `> 2000` is strict.

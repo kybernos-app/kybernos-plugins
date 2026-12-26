@@ -157,7 +157,7 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules) =>
     layouts: { method: 'GET', run: (q) => layouts.read(q) },
     layout: { method: 'POST', run: (b) => layouts.act(b) },
   } : {}),
-  ...(rules ? { rules: { method: 'POST', run: (b, req) => rules.act(b, pagePerson(req)) } } : {}),
+  ...(rules ? { rules: { method: 'POST', run: (b, req) => rules.tell(b, pagePerson(req)) } } : {}),
   ...(tickets ? { 'ticket-chat': { method: 'POST', run: (b, req) => tickets.act(b, pagePerson(req)) } } : {}),
   ...(publisher ? {
     'publish-check': { method: 'GET', run: (q) => through(publisher, q, (id) => publisher.check(id)) },

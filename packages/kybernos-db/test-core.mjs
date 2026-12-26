@@ -131,7 +131,7 @@ ok('the core touches no disk, no network and no clock', () => {
   for (const f of readdirSync(here + 'core')) {
     const code = readFileSync(here + 'core/' + f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
     for (const re of banned) assert.ok(!re.test(code), f + ' uses ' + re)
-    for (const m of code.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)) assert.match(m[1], /^\.\/[a-z]+\.mjs$/, f + ' imports ' + m[1])
+    for (const m of code.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)) assert.match(m[1], /^\.\/[a-z-]+\.mjs$/, f + ' imports ' + m[1])
   }
 })
 

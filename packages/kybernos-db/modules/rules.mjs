@@ -15,6 +15,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { APP_SUBJECTS, FIELD_NAMES, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
 import { isPlain, sameJson } from '../core/index.mjs'
+import { readAnswer, rulePrompt } from '../core/rule-model.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { activeIn, almManifest } from './alm.mjs'
 import { installModule, languageOfDb, readBusiness } from './engine.mjs'
@@ -41,10 +42,10 @@ const langOf = (v) => (v === 'fr' ? 'fr' : 'en')
 const crmSeam = () => { try { const s = globalThis[Symbol.for('kybernos.crm')]; return s?.version === 1 ? s : null } catch (e) { return null } }
 
 /**
- * `{ service, paths, file, access?, four?, crm?, now?, log? }`: `file` keeps how far the journal was read; `four()` the settings kept before there were rules; `crm()` what the CRM offers:
+ * `{ service, paths, file, access?, four?, crm?, ask?, now?, log? }`: `ask(prompt) → Promise<string|null>` is the model that reads a new sentence (`tell`); `file` keeps how far the journal was read; `four()` the settings kept before there were rules; `crm()` what the CRM offers:
  * `{ deals() → [{ id, title, amount, odds, stage, contactId, companyId, touched }], plan({ kind, title, body, contactId, companyId, contact, company }) → { ok } }`.
  */
-export function makeRules ({ service, paths, file, access = null, four = () => null, crm = crmSeam, now = () => Date.now(), log = () => {} }) {
+export function makeRules ({ service, paths, file, access = null, four = () => null, crm = crmSeam, ask = null, now = () => Date.now(), log = () => {} }) {
   /** The business base while its rules are on, else null. Never makes one. */
   const base = () => {
     const known = readBusiness(paths.business)
@@ -277,8 +278,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     return { ok: true, db: db.info().id, rules, runs: runs.filter((r) => ids.has(r.values.rule)).slice(0, RUNS_SHOWN).map((r) => ({ id: r.id, rule: r.values.rule, title: r.values.title, outcome: r.values.outcome, note: r.values.note ?? '', kind: r.values.kind ?? '', on: r.values.subject, record: r.values.record ?? null, at: r.values.at })) }
   }
 
-  /** What a person does: `{ op, app, lang, … }`. `person` signs what is written. */
-  function act (body, person) {
+  /** What a person does: `{ op, app, lang, … }`. `person` signs what is written. `heard`: the sentence as a model read it (`tell`), else the grammar reads it. */
+  function act (body, person, heard = null) {
     const b = isPlain(body) ? body : {}
     const lang = langOf(b.lang)
     if (!Object.hasOwn(APP_SUBJECTS, b.app)) return no('invalid', 'app is ' + Object.keys(APP_SUBJECTS).join(' or '))
@@ -306,6 +307,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       read () {
         const text = clip(b.text, PHRASE_MAX)
         if (text === '') return no('invalid', 'write a sentence')
+        if (heard !== null) return { ok: true, card: card(db, heard, lang), did: heard.spec.eff === '' && heard.spec.conds.length === 0 ? 'nothing' : 'read' }
         const had = isPlain(b.card) ? given(b.card) : null
         const n = readRule(text, { ...words, was: had?.spec.on })
         const alone = text.split(' ').length < 7
@@ -330,7 +332,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         const r = find()
         if (r === null) return gone
         const from = r.values.pending ? given(JSON.parse(r.values.pending)) ?? readOne(r) : readOne(r)
-        const next = typeof b.text === 'string' ? readRule(b.text, { ...words, was: r.values.subject }) : isPlain(b.change) ? tweak(db, structuredClone(from), b.change, lang) : null
+        const next = typeof b.text === 'string' ? heard ?? readRule(b.text, { ...words, was: r.values.subject }) : isPlain(b.change) ? tweak(db, structuredClone(from), b.change, lang) : null
         if (next === null || next.phrase.trim() === '') return no('invalid', 'this cannot be changed that way')
         if (r.values.status === 'draft') { const { title, status, ...row } = draftRow(next); return change(r, row) }
         const same = sameJson(checkSpec(next.spec), parseSpec(r.values.spec)) && next.unread.length === 0
@@ -354,6 +356,28 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       done () { const r = typeof b.id === 'string' ? db.get(RUN, b.id) : null; if (r === null || !['todo', 'done'].includes(r.values.outcome)) return gone; const d = db.update(RUN, r.id, { outcome: b.undo === true ? 'todo' : 'done' }, 'person', sign); return d.ok ? { ok: true } : no(d.code, d.message) },
     }
     return Object.hasOwn(ops, b.op) ? ops[b.op]() : no('invalid', 'unknown op')
+  }
+
+  /**
+   * `act`, where a new sentence is first read by the person's model, once. `by` says who read it: 'model', or 'grammar' when no model gave an answer that holds. An answer in a few words (« 35 »,
+   * « tell me ») to a sentence in talk stays with the grammar, unless it makes nothing of it: the model then reads both together.
+   */
+  async function tell (body, person) {
+    const b = isPlain(body) ? body : {}
+    if (ask === null || typeof b.text !== 'string' || !['read', 'edit'].includes(b.op) || !Object.hasOwn(APP_SUBJECTS, b.app) || !mayWrite(person)) return act(body, person)
+    const t = on()
+    let text = clip(b.text, PHRASE_MAX)
+    if (t === null || text === '') return act(body, person)
+    if (b.op === 'read' && isPlain(b.card) && text.split(' ').length < 7) {
+      const r = act(body, person)
+      if (!r.ok || (r.did !== 'nothing' && r.card.missing.length === 0)) return r
+      text = clip(clip(b.card.phrase, PHRASE_MAX) + ' ' + text, PHRASE_MAX)
+    }
+    const about = { app: b.app, words: wordsOf(t.db, langOf(b.lang)) }
+    let heard = null
+    try { heard = readAnswer(await ask(rulePrompt(text, about)), text, about) } catch (e) { log('a rule was read without a model: ' + String(e?.message ?? e).slice(0, 120)) }
+    const r = act(body, person, heard)
+    return r.ok ? { ...r, by: heard === null ? 'grammar' : 'model' } : r
   }
 
   /** What an agent may do: a draft, that a person reads and switches on. */
@@ -500,5 +524,5 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     }
   }
 
-  return { ensure, act, draft, tick, guide, deals, waiting, four: fourNow, setFour, base: on }
+  return { ensure, act, tell, draft, tick, guide, deals, waiting, four: fourNow, setFour, base: on }
 }
