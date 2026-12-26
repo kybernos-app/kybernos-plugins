@@ -7,6 +7,8 @@
 //   POST /kybernos-db/view                          { db, object, op: save | remove, view?, id? }
 //   POST /kybernos-db/app                           { db, object?, op: archive | restore | delete, confirm? }: put an app or one of its tables away, bring it back, or delete it for good (archived only, name typed back)
 //   GET  /kybernos-db/impact?db=&object=            what deleting that app or table would take (tables, rows, links cut, files)
+//   GET  /kybernos-db/till?db=&archive=               whether each ticket of the till is still the one that was paid; with archive=1, everything a control asks for
+//   GET  /kybernos-db/cards                           the readers of the company and the payments no ticket holds; POST /kybernos-db/card { op, … }: a gesture on them (pay/cards.mjs)
 //   POST /kybernos-db/upload?db=&object=&field=&name=&type=   the bytes of one file (application/octet-stream, 25 MB at most): { ok, file } to write into the field
 //   GET  /kybernos-db/file?db=&object=&id=&field=&hash=   a file a row holds: a picture is shown, anything else is handed over as a download (type from the bytes, closed CSP)
 //   GET  /kybernos-db/publish-check?db=             the facts of the Publish card for an app, the person's cloud computers (read now, never on a state read), and whether it can be published (remote/publisher.mjs)

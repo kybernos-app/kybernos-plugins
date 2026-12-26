@@ -153,7 +153,7 @@ test('the till takes a card payment once, for its amount, and gives its archive'
   const service = makeService({ dir: join(root, 'dbs'), home: join(root, 'home') })
   const on = good(installShipped(service, { id: 'pos', lang: 'en', snapshots: pathsOf(service.dir).snapshots }))
   const db = service.byId(on.db).db
-  const table = routeTable(makeApi({ service, ports: { cards } }), undefined, undefined, undefined, undefined, undefined, undefined, cards)
+  const table = routeTable(makeApi({ service, ports: { cards } }), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, cards)
   const supply = (op, more) => table.supply.run({ db: on.db, op, ...more })
   const product = good(createRow(db, 'product', { title: 'Mug', product_type: 'goods', status: 'live', price: 24, vat: 20 }, 'person')).record.id
   good(await supply('till_open', { fund: 50 }))

@@ -245,6 +245,24 @@ Three modules that stand alone: `site_page` (real HTML, CSS and JavaScript), `fo
 
 **Not here yet**: receiving answers, bookings and orders from the Internet, payment online, pages with an account, a domain of one's own, one's own Cloudflare or Vercel. Test: `test-site.mjs`.
 
+## Purchases, Inventory, Manufacturing, Quality, Maintenance and the till (`modules/{supply,inventory,purchases,manufacturing,quality,maintenance,pos}.json`, `core/{supply,schedule,till}.mjs`, `pay/`, since 2026-12-26)
+
+Six modules, each usable alone. `supply.json` is what they share (locations, lots, what the lines of a movement say) and has no tile of its own.
+
+**The stock is the sum of the movements**, by location and by lot (`core/supply.mjs`). Nobody types a quantity: it is counted or adjusted, with a reason. A lot that is blocked, on hold, out of date or still drying is neither sold nor used; the one that expires first leaves first.
+
+**A state that moves goods is changed by its gesture only** (`modules/supply-acts.mjs`, `POST /kybernos-db/supply { db, op, … }`): send and receive an order, declare what was made, record a check, sell, close the day. A gesture is one transaction, and answers a code when it refuses; the screens say it in words (`REFUSALS` in `screens/supply.js`). Kaby has the same gestures (`agent/supply-tools.mjs`), under the same rights, approvals and business rules.
+
+**The schedule is worked out, not stored** (`core/schedule.mjs`): one step at a time on each machine, within its hours, after its components are there and around breakdowns. Moving a step only fixes the earliest time it may start.
+
+**A bill of materials in three dimensions** (`screens/view3d.js`): each component shows its own GLB file (`3D File` of a product), or a simple shape while it has none. STEP is not read.
+
+**A paid ticket never changes.** It is refunded by another one. Each ticket carries a mark made from its content and from the mark before it: `GET /kybernos-db/till` reads them all again, and gives the archive with `archive=1`. The closes of a month and of a year are the sums of the closed days. This is not the certificate that the French law asks of the publisher of a till: until Kybernos gives it, no real sale.
+
+**Cards** (`pay/cards.mjs`, `GET /kybernos-db/cards`, `POST /kybernos-db/card`): one connection to Stripe and one list of readers for the whole company, in `cards.json` (mode 0600) beside the bases. The reader is driven by the server of Stripe, so no page holds a library or sees a card. A payment is written down before it is sent, and one whose answer was lost is looked at before anything is tried again. The till, and later an invoice, name the payment (`payments[].card`): the host checks that it went through, for this very amount, and uses it once. Only a test key is accepted (`live: false`).
+
+**Not here yet**: the invoice of a supplier (it belongs to invoicing), a phone that takes the card itself (it needs the mobile app and the authorization of Apple), a receipt printer other than the one of the computer. Tests: `test-supply.mjs`, `test-cards.mjs` (against `lib-stripe-test.mjs`, a Stripe in memory).
+
 ## Creative Studio (`modules/creative*`, `screens/creative*`, since 2026-12-26)
 
 `creative.json` holds the creations of a project (video, image, audio, post) with their eight statuses, the assets the project shares between them, the exports and the campaigns. It extends the shared
