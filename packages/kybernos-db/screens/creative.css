@@ -69,3 +69,6 @@
 @container(max-width:900px){.pe,.se{grid-template-columns:minmax(0,1fr) 260px}}
 @container(max-width:680px){.pe,.se{display:block;overflow:auto}.pl{position:sticky;top:0;z-index:3;background:var(--bg)}.pst{height:42dvh;flex:none;padding:6px 10px}.pp1{border:0;border-top:1px solid var(--line);overflow:visible;padding:0 14px 24px}.rul,.tr1{grid-template-columns:52px minmax(0,1fr)}.ov{left:52px}.tl1>button span{display:none}.tl1>button:first-child{width:36px;justify-content:center;padding:0}.trs{margin:4px 10px 0}.pbar{padding:8px 10px;flex-wrap:wrap}.tnow{min-width:0;font-size:13.5px}.pbar .sp{display:none}}
 @media(max-width:560px){:where(.kbsc) .wdg .shd [data-a=mkexp] span{display:none}}
+/* the head of a creation in a window of middle width: « Save » stays whole and the title is read first; the arrows leave as they do on a phone */
+@media(max-width:900px){#main:has(#eds) .hd.fm :is([data-a^="step:"],h1>button,h1>i){display:none}}
+@media(max-width:800px){#main:has(#eds) .hd.fm [data-a=create]{display:none}}
