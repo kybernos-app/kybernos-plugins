@@ -20,7 +20,7 @@ one rule:
 | 2 | **Framing** | one agent (triage) | the finding | `docs/handoff/chantier/<slug>/chantier.md` | the definition of done is **a command**, not an intention |
 | 3 | **Batch** | kyber `dev-team` | the sheet | disjoint branches, worktrees | explicit GO; one batch = one proof; never two batches on one hot file |
 | 4 | **Implementation** | `doer` agents in a worktree | the batch | a diff that touches that batch only | `garde-depot`, `test-lifecycle-engine`, no engine patch (AGENTS.md §1) |
-| 5 | **Proof** | `tester`, `checker`, then the gate | the diff | `node scripts/run-all-tests.mjs` at 0 red + captures looked at | a capture nobody opened is not a proof; "it should work" is refused |
+| 5 | **Proof** | `tester`, `checker`, then the gate | the diff | `node scripts/run-all-tests.mjs --dev` at 0 red + captures looked at | a capture nobody opened is not a proof; "it should work" is refused |
 | 6 | **Feedback** | the owner | the delivery | `feedback.md` (verbatim + outcome) and, for a bug, one "Recette" line | every line has an outcome: `fixed`, `to decide`, `refused` |
 
 Stage 6 is a **finding**: the loop closes on itself, it does not stop.
@@ -41,7 +41,7 @@ They are in the repository; the strategy does not reinvent them, it **plugs them
 
 1. `node scripts/garde-depot.mjs` — no media, no personal path in git.
 2. `node scripts/test-lifecycle-engine.mjs` and `test-paquet.mjs` — a bundle that stops DSH from booting is refused.
-3. `node scripts/run-all-tests.mjs` — everything CI runs, four files at a time, under two minutes. **0 red before a merge into `dev`.**
+3. `node scripts/run-all-tests.mjs --dev` — impacted tests or full fallback; use `--shared` for the integrated batch (see local-test-capacity.md). **0 red before a merge into `dev`.**
 4. `kybernos-sessions/garde.mjs` — isolate a chantier, and claim a hot file before writing it.
 5. Rules 8, 9, 11 and 12 of `AGENTS.md` — a branch does not outlive its merge by a day; `dev` has two copies; start from `dev` in a worktree; CI minutes are a budget.
 

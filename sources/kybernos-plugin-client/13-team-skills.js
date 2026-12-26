@@ -1211,6 +1211,9 @@
                 url = '/kybernos/crm/samples'; method = 'DELETE'
               } else if (action === 'crm:restoreBase') {
                 url = '/kybernos/crm/restore-base'; method = 'POST'; body = {}
+              } else if (action === 'crm:saveDeal') {
+                if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
+                url = '/kybernos/crm/deals'; method = 'POST'; body = payload
               } else if (action === 'crm:saveContact') {
                 if (payload.id && payload._isNew !== true) {
                   url = '/kybernos/crm/contacts/' + encodeURIComponent(String(payload.id)); method = 'PATCH'; body = payload

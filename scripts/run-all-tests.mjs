@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Every test of the repo, in one command: the gate to pass BEFORE a merge into `dev` (AGENTS.md).
+// --dev: impacted components before merging. --shared: full integration batch.
 //
 //   node scripts/run-all-tests.mjs [--jobs N] [--timeout 240] [--only <text>] [--list] [--verbose] [--no-cache]
 //
@@ -143,10 +143,10 @@ export function runOne (job, timeoutMs, temp) {
 }
 
 /** The whole run: `{ total, red: [{ rel, code, tail }], flaky: [rel], skips: Map(line → n), seconds, cached }`. */
-export async function runAll ({ root = REPO, jobs = defaultJobs(), timeoutMs = 240000, only = '', cache = true, onDone = () => {} } = {}) {
+export async function runAll ({ root = REPO, jobs = defaultJobs(), timeoutMs = 240000, only = '', selection, cache = true, onDone = () => {} } = {}) {
   const started = Date.now()
-  const list = discover(root).filter((j) => only === '' || j.rel.includes(only))
-  const useCache = cache && only === ''
+  const list = selection ?? discover(root).filter((j) => only === '' || j.rel.includes(only))
+  const useCache = cache && only === '' && !selection
   const fp = useCache ? fingerprint(root) : null
   const green = useCache ? (readCache(root, fp) || {}) : {}
   let cached = 0
@@ -196,18 +196,37 @@ if (isMain) {
   const arg = (name, dflt) => { const i = process.argv.indexOf('--' + name); return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : dflt }
   const flag = (name) => process.argv.includes('--' + name)
   const only = arg('only', '')
+  const dev = flag('dev'), shared = flag('shared')
+  const { snapshot, planDev, batchReceipt } = await import('./impact-plan.mjs')
+  if ((dev || shared) && process.argv.slice(2).some(a => ![dev ? '--dev' : '--shared', '--list', '--verbose'].includes(a))) throw Error('Gate modes do not accept filters or overrides')
+  const before = dev || shared ? snapshot(REPO, dev) : null
+  const all = discover(REPO)
+  const plan = dev ? planDev(REPO, before, all) : { jobs: all.filter(x => !only || x.rel.includes(only)), full: !only, reason: 'requested' }
+  if (!plan.jobs.length) throw Error('No matching tests; refusing an empty verdict')
+  const check = () => {
+    if (before && JSON.stringify(before) !== JSON.stringify(snapshot(REPO, dev))) throw Error('Candidate or dev moved; revalidate before merging')
+  }
+  if (before) console.error(`[tests] ${before.head} ${plan.full ? 'full' : 'impact'} ${plan.jobs.length}/${all.length}: ${plan.reason}`)
   if (flag('list')) {
-    for (const j of discover(REPO).filter((x) => only === '' || x.rel.includes(only))) console.log(j.rel)
+    for (const j of plan.jobs) console.log(j.rel)
     process.exit(0)
   }
   if (!existsSync(join(REPO, 'packages'))) { console.error('not run: no packages/ folder next to scripts/'); process.exit(3) }
   const verbose = flag('verbose')
   const { withCapacity } = await import('./local-capacity.mjs')
   const requested = Number(arg('jobs', String(defaultJobs())))
-  const res = await withCapacity(!only || requested > 1, requested, jobs => {
+  const receipt = before && plan.full ? batchReceipt(REPO, before.head, all.length) : null
+  const res = await withCapacity(!only || requested > 1, requested, async jobs => {
+    check()
+    const joined = receipt?.joined()
+    if (joined) {
+      console.log(`[tests] joined full run for ${before.head}: ${all.length} files, 0 RED, ${joined.skips} skip categories`)
+      return null
+    }
     process.env.KB_TEST_OWNER = String(process.pid)
     let nextNotice = Date.now() + 30000
-    return runAll({
+    const result = await runAll({
+      selection: before ? plan.jobs : undefined,
       jobs, timeoutMs: Number(arg('timeout', '240')) * 1000, only, cache: !flag('no-cache'),
       onDone: (job, r, done, total) => {
         if (verbose) console.log((r.ok ? '  ✓ ' : '  ✗ ') + job.rel + '  (' + (r.ms / 1000).toFixed(1) + ' s)')
@@ -217,7 +236,11 @@ if (isMain) {
         }
       }
     })
+    check()
+    receipt?.record(result)
+    return result
   })
+  if (!res) process.exit(0)
   console.log('\n' + res.total + ' test files in ' + res.seconds + ' s: ' + (res.total - res.red.length) + ' green, ' + res.red.length + ' RED' + (res.flaky.length > 0 ? ', ' + res.flaky.length + ' flaky (red in the parallel run, green alone)' : '') + (res.cached > 0 ? ', ' + res.cached + ' replayed from cache (same tree, --no-cache to force)' : ''))
   for (const rel of res.flaky) {
     console.log('  flaky  ' + rel)

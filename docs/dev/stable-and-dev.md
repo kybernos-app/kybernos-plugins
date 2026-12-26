@@ -31,8 +31,7 @@ Without `--apply` nothing is written. With it, the command:
 
 1. refuses while a chat is running (`--force` goes on), and asks again just before touching the app;
 2. clones the commit (default: `dev`) into `~/.kybernos-stable/versions/<commit>`;
-3. runs the tests of that clone, and stops there if one is red (`--no-gate` skips them; a clone that passed is not
-   tested again);
+3. runs the full suite without cache and the three repository checks on that clone for every promotion, even after staging. A failure stops the switch; `--no-gate` is refused;
 4. saves the profile and copies your data to `~/.kybernos-stable/backups/<stamp>` (on macOS an APFS clone: instant, no
    space taken until files change; readable by you only, since it holds your keys);
 5. points `current` at the clone and the profile at `current`;

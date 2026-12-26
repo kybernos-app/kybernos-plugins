@@ -1,3 +1,13 @@
+function docIdentity(kind, value, options, h) {
+  const person = kind === 'Avatar', size = person ? (options.record ? 64 : options.compact ? 36 : 44) : (options.inline ? 22 : options.record ? 36 : options.compact ? 25 : 32);
+  const style = `display:inline-grid;place-items:center;vertical-align:middle;flex:none;width:${size}px;height:${size}px;object-fit:cover;border-radius:${person?'50%':'27%'};margin-right:8px;background:var(--tint);color:var(--tink);font-size:12px`;
+  if (person && typeof options.photo === 'string' && options.photo.length <= 350000 && /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/]+=*$/i.test(options.photo)) return `<img class="personPhoto" alt="" style="${style}" src="${options.photo}">`;
+  const initials = String(value ?? '').trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toUpperCase();
+  const path = options.path;
+  const icon = !person && typeof path === 'string' && path.length <= 1024 && /^M[MLHVZCQSTA0-9., +\-]+$/i.test(path);
+  return `<span aria-hidden="true" style="${style}">${icon ? `<svg class="orgMark" width="85%" height="85%" viewBox="0 0 32 32" fill="currentColor"><path d="${path}"/></svg>` : h(initials || '?')}</span>`;
+}
+
 // Presentation only. Callers supply values, never markup or a path into another record.
 function docDisplay(kind, value, options = {}) {
   const missing = '—';
@@ -5,15 +15,7 @@ function docDisplay(kind, value, options = {}) {
   const v = number(value);
   switch (kind) {
     case 'Avatar':
-    case 'Logo': {
-      const person = kind === 'Avatar', size = person ? (options.record ? 64 : options.compact ? 36 : 44) : (options.inline ? 22 : options.record ? 36 : options.compact ? 25 : 32);
-      const style = `display:inline-grid;place-items:center;vertical-align:middle;flex:none;width:${size}px;height:${size}px;object-fit:cover;border-radius:${person?'50%':'27%'};margin-right:8px;background:var(--tint);color:var(--tink);font-size:12px`;
-      if (person && typeof options.photo === 'string' && options.photo.length <= 350000 && /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/]+=*$/i.test(options.photo)) return `<img class="personPhoto" alt="" style="${style}" src="${options.photo}">`;
-      const initials = String(value ?? '').trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toUpperCase();
-      const path = options.path;
-      const icon = !person && typeof path === 'string' && path.length <= 1024 && /^M[MLHVZCQSTA0-9., +\-]+$/i.test(path);
-      return `<span aria-hidden="true" style="${style}">${icon ? `<svg class="orgMark" width="85%" height="85%" viewBox="0 0 32 32" fill="currentColor"><path d="${path}"/></svg>` : h(initials || '?')}</span>`;
-    }
+    case 'Logo': return docIdentity(kind, value, options, h);
     case 'Temperature': {
       const tone = {hot:'red',warm:'orange',cold:'blue'};
       return value && Object.hasOwn(tone, options.level) ? `<span class="bd ${tone[options.level]}">${h(value)}</span>` : h(value || missing);

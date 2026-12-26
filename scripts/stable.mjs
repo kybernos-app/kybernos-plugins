@@ -8,7 +8,7 @@
 //   node scripts/stable.mjs pulse             build (if needed) and start the menu-bar widget of the app you use (also done by promote and rollback)
 //
 // `promote` and `rollback` only describe what they would do until `--apply` is added.
-// Options: --apply, --no-gate (skip the tests of the new version), --force (although a chat is running), --port <n> (default 3080).
+// Options: --apply, --force (although a chat is running), --port <n> (default 3080).
 //
 // Layout, outside the repository (`KB_STABLE_ROOT`, default `~/.kybernos-stable`):
 //   versions/<commit>/   one clone per promoted version, never edited
@@ -111,7 +111,7 @@ const gate = (dir) => {
   for (const script of ['run-all-tests', 'garde-depot', 'test-lifecycle-engine', 'test-paquet']) {
     say('  testing: ' + script + '…')
     const out = openSync(log, 'a')
-    const r = spawnSync('node', [join('scripts', script + '.mjs')], { cwd: dir, env, stdio: ['ignore', out, out] })
+    const r = spawnSync('node', [join('scripts', script + '.mjs'), ...(script === 'run-all-tests' ? ['--no-cache'] : [])], { cwd: dir, env, stdio: ['ignore', out, out] })
     closeSync(out)
     if (r.status !== 0) return { ok: false, log }
   }
@@ -232,7 +232,7 @@ const status = () => {
 
 const validateClone = (dir, sha) => {
   const tested = join(dir, '.kb-tested')
-  if (existsSync(tested)) return
+  if (git(dir, 'rev-parse', '--short=12', 'HEAD') !== sha || git(dir, 'status', '--porcelain', '--untracked-files=no')) stop('The candidate changed before testing.')
   const g = gate(dir)
   if (!g.ok) stop('The tests of ' + sha + ' fail (' + g.log + '). Nothing was changed.')
   if (git(dir, 'rev-parse', '--short=12', 'HEAD') !== sha || git(dir, 'status', '--porcelain', '--untracked-files=no')) stop('The candidate changed during testing.')
@@ -263,6 +263,7 @@ const freshEditors = async (dir) => {
 }
 
 const promote = async () => {
+  if (flag('--no-gate')) stop('Stable promotion requires the full test suite.')
   const tree = sourceTree()
   const sha = git(tree, 'rev-parse', '--short=12', (words[1] || 'dev') + '^{commit}')
   const s = state()
@@ -285,7 +286,7 @@ const promote = async () => {
 
   refuseWhileBusy('Nothing was changed')
   const dir = prepare(tree, sha)
-  if (!flag('--no-gate')) validateClone(dir, sha)
+  validateClone(dir, sha)
   // Asked again: the tests take minutes, long enough for a chat to have started.
   refuseWhileBusy('The version is ready and the app was not touched: run this again when they are done')
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)

@@ -192,7 +192,7 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   assert.equal(fait.res.state, 'done'); assert.equal(fait.res.why, null); assert.equal(fait.res.code, 0)
   assert.equal(fait.res.startedAt, 77); assert.equal(fait.res.from, 'aaa'); assert.equal(fait.res.to, 'bbb', 'what the start wrote is kept')
   assert.ok(typeof fait.res.finishedAt === 'number' && fait.res.finishedAt >= 77)
-  assert.deepEqual(JSON.parse(readFileSync(join(fait.rt, 'argv.json'), 'utf8')), ['promote', '--apply', '--no-gate', '--port', '3080'], 'never --force: a chat that runs is never cut from a button')
+  assert.deepEqual(JSON.parse(readFileSync(join(fait.rt, 'argv.json'), 'utf8')), ['promote', '--apply', '--port', '3080'], 'never --force: a chat that runs is never cut from a button')
   assert.match(fait.log, /bbb is running/)
   assert.equal(statSync(join(fait.rt, 'app-promote.log')).mode & 0o077, 0, 'the log is the owner\'s alone')
   const pinned = join(bac, 'pinned')
@@ -226,7 +226,7 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   const absent = join(bac, 'run-missing'); put(join(absent, 'app-promote.json'), JSON.stringify({ state: 'running', startedAt: 1 }))
   spawnSync(process.execPath, [join(ici, 'stable-promote-run.mjs'), absent, join(bac, 'does-not-exist.mjs'), '3080'], { encoding: 'utf8' })
   assert.equal(JSON.parse(readFileSync(join(absent, 'app-promote.json'), 'utf8')).state, 'failed', 'a stable.mjs that is not there is a failed run, not a stuck « running »')
-  ok('the runner plays stable.mjs (promote --apply --no-gate, never --force), keeps what the start wrote, and tells done / restart needed / busy / failed')
+  ok('the runner plays stable.mjs (promote --apply with tests, never --force), keeps what the start wrote, and tells done / restart needed / busy / failed')
 }
 
 // ── the wiring ───────────────────────────────────────────────────────────────────────────────────────────────────
