@@ -44,3 +44,24 @@ What it is used for: the signing page (`esign/page/`) shows the document to sign
 What it is used for: the host stamps the signatures and adds the certificate (`esign/pdf.mjs`). It is read when a request is made or signed, never when DSH starts, and never served to a browser.
 
 To update either: replace the files from a newer tarball, recompute the hashes, run `test-vendor.mjs` and `test-signing.mjs`, and look at the signing page (`node scripts/preview-signing-page.mjs`).
+
+## three.js 0.187.0 — MIT License
+
+- file: `vendor/three-kit.min.mjs`, a bundle of the parts the drawings use: the renderer and its shapes, `examples/jsm/environments/RoomEnvironment.js` and `examples/jsm/loaders/GLTFLoader.js` (with the two utilities it imports)
+- licence text: `vendor/THREE-LICENSE` (the package's own `LICENSE`)
+- source: the npm tarball https://registry.npmjs.org/three/-/three-0.187.0.tgz, taken from the official registry only
+- tarball integrity (npm): `sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==`
+- made with esbuild 0.28.2, `esbuild kit.js --bundle --minify --format=esm --legal-comments=inline --outfile=three-kit.min.mjs`, where `kit.js` holds these three lines:
+
+```js
+export { ACESFilmicToneMapping, Box3, BoxGeometry, CatmullRomCurve3, Color, CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Plane, PMREMGenerator, Raycaster, Scene, Shape, SphereGeometry, SRGBColorSpace, TextureLoader, TubeGeometry, Vector2, Vector3, WebGLRenderer } from 'three'
+export { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+export { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+```
+
+- sha256 of the files:
+  - `three-kit.min.mjs` `4dc2bf19b25e44863270c22754389022f032584953dc03d083f59014d58387d6`
+  - `THREE-LICENSE` `8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc`
+- copyright: © 2010-2026 three.js authors
+
+What it is used for: Manufacturing (`screens/view3d.js`) shows a bill of materials with its components apart, and the plan of the workshop. The page loads it the first time a drawing is shown. It makes no request of its own: a component is read from the 3D file its product holds, on this host, and the page's policy lets no other address in.

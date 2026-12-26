@@ -5,7 +5,7 @@
 //
 // They are two tools because they are two different things to say, and because writing the figure itself is refused everywhere: the stock is the sum of its movements.
 
-import { DEFAULT_VARIANT, PRODUCT, VARIANT, adjustStock, countStock } from '../modules/stock.mjs'
+import { DEFAULT_VARIANT, PRODUCT, VARIANT, adjustStock, countStock } from '../modules/supply.mjs'
 import { makeSigner } from './signer.mjs'
 import { NOT_HELD, WAITING } from './tools.mjs'
 
@@ -22,6 +22,8 @@ const LINE = (quantity) => ({
     variant: { type: 'string', description: 'The record id of the variant, when the product has several.' },
     quantity: { type: 'number', description: quantity },
     document: { type: 'string', description: 'The number of the paper it comes from, if there is one.' },
+    warehouse: { type: 'string', description: 'The record id of the location, when the product is in several.' },
+    lot: { type: 'string', description: 'The record id of the lot, when it has several.' },
   },
 })
 
@@ -45,7 +47,7 @@ export function stockTools (service, ports = {}) {
     output: {
       schema: { type: 'object', properties: { ok: { type: 'boolean' }, done: { type: 'array' }, failed: { type: 'array' } }, required: ['ok'] },
       render: (args, v) => [{ type: 'text', text: v.done === undefined ? 'Stock not changed: ' + v.error + (v.detail ? ' — ' + v.detail : '')
-        : [...v.done.map((d) => d.name + ': ' + (d.before ?? 'not counted yet') + ' → ' + d.after), ...v.failed.map((f) => 'line ' + (f.index + 1) + ' refused: ' + f.detail + (f.variants ? ' (' + f.variants.map((x) => x.title + ' = ' + x.id).join(', ') + ')' : ''))].join('\n') + WAITING(v) }],
+        : [...v.done.map((d) => d.name + ': ' + (d.before ?? 'not counted yet') + ' → ' + d.after), ...v.failed.map((f) => 'line ' + (f.index + 1) + ' refused: ' + f.detail + (f.variants ? ' (' + f.variants.map((x) => x.title + ' = ' + x.id).join(', ') + ')' : '') + (f.cells ? ' ' + JSON.stringify(f.cells) : ''))].join('\n') + WAITING(v) }],
     },
     async execute (args, exec) {
       const a = plain(args) ? args : {}
@@ -63,7 +65,7 @@ export function stockTools (service, ports = {}) {
         if (kept !== null) { if (!kept.held) failed.push({ index, ...kept }); continue }
         const r = act(t.db, { ...(plain(line) ? line : {}), reason: a.reason }, BY, sign)
         if (r.ok) done.push({ variant: r.variant, name: named(t.db, r.variant), before: r.before, after: r.after })
-        else failed.push({ index, error: r.code, detail: r.message, ...(r.variants ? { variants: r.variants } : {}) })
+        else failed.push({ index, error: r.code, detail: r.message, ...(r.variants ? { variants: r.variants } : {}), ...(r.cells ? { cells: r.cells } : {}) })
       }
       return { ok: failed.length === 0, done, failed, ...held.close() }
     },

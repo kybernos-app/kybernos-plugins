@@ -259,6 +259,86 @@
               "color": "green"
             },
             {
+              "key": "purchase_order",
+              "label": {
+                "en": "Purchase order",
+                "fr": "Commande d’achat"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "stock_lot",
+              "label": {
+                "en": "Lot",
+                "fr": "Lot"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "stock_count",
+              "label": {
+                "en": "Stock count",
+                "fr": "Inventaire"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "production",
+              "label": {
+                "en": "Work order",
+                "fr": "Fabrication"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "production_run",
+              "label": {
+                "en": "Declaration",
+                "fr": "Déclaration"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "quality_check",
+              "label": {
+                "en": "Check",
+                "fr": "Contrôle"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "quality_issue",
+              "label": {
+                "en": "Issue",
+                "fr": "Défaut"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "care_job",
+              "label": {
+                "en": "Repair or care",
+                "fr": "Intervention"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "till_sale",
+              "label": {
+                "en": "Ticket",
+                "fr": "Ticket de caisse"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "till_session",
+              "label": {
+                "en": "Day of the till",
+                "fr": "Journée de caisse"
+              },
+              "color": "gray"
+            },
+            {
               "key": "appointment",
               "label": {
                 "en": "Appointments",
@@ -275,12 +355,172 @@
               "color": "amber"
             },
             {
+              "key": "project",
+              "label": {
+                "en": "Projects",
+                "fr": "Projets"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "project_task",
+              "label": {
+                "en": "Tasks",
+                "fr": "Tâches"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "time_entry",
+              "label": {
+                "en": "Time entries",
+                "fr": "Temps passés"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "pay_item",
+              "label": {
+                "en": "Payroll lines",
+                "fr": "Lignes de paie"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "contract",
+              "label": {
+                "en": "Contracts",
+                "fr": "Contrats"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "candidate",
+              "label": {
+                "en": "Applications",
+                "fr": "Candidatures"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "channel",
+              "label": {
+                "en": "Channels",
+                "fr": "Canaux"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "meeting",
+              "label": {
+                "en": "Calls",
+                "fr": "Appels"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "resource",
+              "label": {
+                "en": "Resources",
+                "fr": "Ressources"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "vehicle_event",
+              "label": {
+                "en": "Vehicles",
+                "fr": "Véhicules"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "event",
+              "label": {
+                "en": "Events",
+                "fr": "Évènements"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "attendee",
+              "label": {
+                "en": "Registrations",
+                "fr": "Inscriptions"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "enrolment",
+              "label": {
+                "en": "Course enrolments",
+                "fr": "Inscriptions aux cours"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "course",
+              "label": {
+                "en": "Courses",
+                "fr": "Cours"
+              },
+              "color": "purple"
+            },
+            {
               "key": "skill",
               "label": {
                 "en": "Skills",
                 "fr": "Skills"
               },
               "color": "purple"
+            },
+            {
+              "key": "invoice",
+              "label": {
+                "en": "Invoice",
+                "fr": "Facture"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "supplier_invoice",
+              "label": {
+                "en": "Invoice to pay",
+                "fr": "Facture à payer"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "expense",
+              "label": {
+                "en": "Expense",
+                "fr": "Dépense"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "payment",
+              "label": {
+                "en": "Payment",
+                "fr": "Paiement"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "bank_line",
+              "label": {
+                "en": "Transaction",
+                "fr": "Opération"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "period",
+              "label": {
+                "en": "Month",
+                "fr": "Mois"
+              },
+              "color": "gray"
             }
           ]
         },
@@ -593,6 +833,86 @@
               "color": "green"
             },
             {
+              "key": "purchase_order",
+              "label": {
+                "en": "Purchase order",
+                "fr": "Commande d’achat"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "stock_lot",
+              "label": {
+                "en": "Lot",
+                "fr": "Lot"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "stock_count",
+              "label": {
+                "en": "Stock count",
+                "fr": "Inventaire"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "production",
+              "label": {
+                "en": "Work order",
+                "fr": "Fabrication"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "production_run",
+              "label": {
+                "en": "Declaration",
+                "fr": "Déclaration"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "quality_check",
+              "label": {
+                "en": "Check",
+                "fr": "Contrôle"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "quality_issue",
+              "label": {
+                "en": "Issue",
+                "fr": "Défaut"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "care_job",
+              "label": {
+                "en": "Repair or care",
+                "fr": "Intervention"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "till_sale",
+              "label": {
+                "en": "Ticket",
+                "fr": "Ticket de caisse"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "till_session",
+              "label": {
+                "en": "Day of the till",
+                "fr": "Journée de caisse"
+              },
+              "color": "gray"
+            },
+            {
               "key": "appointment",
               "label": {
                 "en": "Appointments",
@@ -609,12 +929,172 @@
               "color": "amber"
             },
             {
+              "key": "project",
+              "label": {
+                "en": "Projects",
+                "fr": "Projets"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "project_task",
+              "label": {
+                "en": "Tasks",
+                "fr": "Tâches"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "time_entry",
+              "label": {
+                "en": "Time entries",
+                "fr": "Temps passés"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "pay_item",
+              "label": {
+                "en": "Payroll lines",
+                "fr": "Lignes de paie"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "contract",
+              "label": {
+                "en": "Contracts",
+                "fr": "Contrats"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "candidate",
+              "label": {
+                "en": "Applications",
+                "fr": "Candidatures"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "channel",
+              "label": {
+                "en": "Channels",
+                "fr": "Canaux"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "meeting",
+              "label": {
+                "en": "Calls",
+                "fr": "Appels"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "resource",
+              "label": {
+                "en": "Resources",
+                "fr": "Ressources"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "vehicle_event",
+              "label": {
+                "en": "Vehicles",
+                "fr": "Véhicules"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "event",
+              "label": {
+                "en": "Events",
+                "fr": "Évènements"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "attendee",
+              "label": {
+                "en": "Registrations",
+                "fr": "Inscriptions"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "enrolment",
+              "label": {
+                "en": "Course enrolments",
+                "fr": "Inscriptions aux cours"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "course",
+              "label": {
+                "en": "Courses",
+                "fr": "Cours"
+              },
+              "color": "purple"
+            },
+            {
               "key": "skill",
               "label": {
                 "en": "Skills",
                 "fr": "Skills"
               },
               "color": "purple"
+            },
+            {
+              "key": "invoice",
+              "label": {
+                "en": "Invoice",
+                "fr": "Facture"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "supplier_invoice",
+              "label": {
+                "en": "Invoice to pay",
+                "fr": "Facture à payer"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "expense",
+              "label": {
+                "en": "Expense",
+                "fr": "Dépense"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "payment",
+              "label": {
+                "en": "Payment",
+                "fr": "Paiement"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "bank_line",
+              "label": {
+                "en": "Transaction",
+                "fr": "Opération"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "period",
+              "label": {
+                "en": "Month",
+                "fr": "Mois"
+              },
+              "color": "gray"
             }
           ]
         },

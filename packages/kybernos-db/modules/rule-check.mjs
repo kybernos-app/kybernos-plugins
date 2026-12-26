@@ -1,7 +1,7 @@
 // The business rules asked of one write (core/business-rules.mjs says what a rule is). The store asks here before it writes, so a rule that blocks holds for everybody: the page, the agents, a
 // file imported, a feed. No import of the store: it loads this file.
 //
-// `read` is how the base is looked at: { get(object, id), rules(), count(company), talks(ticket) }. A write is { object, kind, before, after }, two records (`null` for one that was not there).
+// `read` is how the base is looked at: { get(object, id), rules(), count(company), talks(ticket), rows(object) }. A write is { object, kind, before, after }, two records (`null` for one that was not there).
 
 import { isWorkMail, marginOf, meets, parseSpec } from '../core/business-rules.mjs'
 import { WORK, isWork, workContact, workGestures, workRow } from '../core/rule-subjects.mjs'
@@ -45,6 +45,8 @@ export const ticketRow = (v, talks = []) => ({
   channel: [...talks].sort((a, b) => (timeOf(a) || 0) - (timeOf(b) || 0)).at(-1)?.type ?? '',
 })
 
+/** Movements that are the work itself, not somebody putting the stock right. */
+const EXPECTED_MOVES = Object.freeze(['opening', 'sale', 'receipt', 'use', 'make', 'back'])
 const fall = (from, to) => (typeof from === 'number' && typeof to === 'number' && from > 0 && to < from ? (from - to) / from * 100 : 0)
 const view = (on, id, title, row, was, more = {}) => ({ on, id, title: String(title ?? ''), row, was, moved: {}, did: [], made: false, ...more })
 
@@ -73,13 +75,15 @@ export function viewsOf (read, { object, kind, before, after }, settled = false)
   if (object === 'stock_move') {
     if (kind !== 'create' || now === null) return []
     const { quantity, variant, product, kind: why } = now.values
+    // from one place to another, there is as much as before
+    if (why === 'transfer') return []
     const parent = read.get('product', product ?? (blank(variant) ? undefined : read.get('product_variant', variant)?.values.product))
     if (!alive(parent) || typeof quantity !== 'number') return []
     const had = num(parent.values.stock)
     // the first count of a product says a quantity where there was none: that is not a gap
     const first = settled ? had === quantity : blank(variant) ? had === undefined : blank(read.get('product_variant', variant)?.values.stock)
     const [from, to] = settled ? [(had ?? 0) - quantity, had] : [had, (had ?? 0) + quantity]
-    return [view('product', parent.id, parent.values.title, productRow(parent.values, { stock: to }), productRow(parent.values, { stock: from }), { moved: { gap: first || why === 'sale' || why === 'opening' ? 0 : Math.abs(quantity) } })]
+    return [view('product', parent.id, parent.values.title, productRow(parent.values, { stock: to }), productRow(parent.values, { stock: from }), { moved: { gap: first || EXPECTED_MOVES.includes(why) ? 0 : Math.abs(quantity) } })]
   }
   if (object === 'contact') {
     const rec = now ?? was
@@ -110,7 +114,8 @@ export function viewsOf (read, { object, kind, before, after }, settled = false)
   if (isWork(object)) {
     if (now === null) return []
     const [v, w] = [now.values, was?.values ?? null]
-    return [view(object, id, v.title, workRow(object, v, read.get), w === null ? null : workRow(object, w, read.get), { made: kind === 'create', did: workGestures(object, v, w), moved: object === 'property' && w !== null ? { lowered: fall(w.price, v.price) } : {}, contact: workContact(object, v) })]
+    const all = (key) => (read.rows?.(key) ?? []).filter((r) => r.id !== id).map((r) => r.values)
+    return [view(object, id, v.title, workRow(object, v, read.get, all), w === null ? null : workRow(object, w, read.get, all), { made: kind === 'create', did: workGestures(object, v, w), moved: object === 'property' && w !== null ? { lowered: fall(w.price, v.price) } : {}, contact: workContact(object, v) })]
   }
   if (object === 'activity') {
     // an exchange linked to a ticket, or taken off it, can change the channel of the ticket

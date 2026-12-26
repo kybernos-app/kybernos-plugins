@@ -1,0 +1,361 @@
+{
+  "id": "calls",
+  "version": "1.0.0",
+  "name": {
+    "en": "Calls",
+    "fr": "Appels"
+  },
+  "description": {
+    "en": "A call with a goal: what must come out of it, what Kaby may not promise, and the report afterwards.",
+    "fr": "Un appel avec un objectif : ce qu’il doit en sortir, ce que Kaby ne peut pas promettre, et le rapport ensuite."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "meeting",
+      "label": {
+        "en": "Calls",
+        "fr": "Appels"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Call",
+            "fr": "Appel"
+          }
+        },
+        {
+          "key": "channel",
+          "type": "choice",
+          "options": [
+            {
+              "key": "video",
+              "label": {
+                "en": "Video",
+                "fr": "Visio"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "audio",
+              "label": {
+                "en": "Voice",
+                "fr": "Audio"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "phone",
+              "label": {
+                "en": "Phone",
+                "fr": "Téléphone"
+              },
+              "color": "blue"
+            }
+          ],
+          "label": {
+            "en": "How",
+            "fr": "Comment"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "options": [
+            {
+              "key": "supplier",
+              "label": {
+                "en": "Supplier",
+                "fr": "Fournisseur"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "lead",
+              "label": {
+                "en": "New customer",
+                "fr": "Nouveau client"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "client",
+              "label": {
+                "en": "Customer",
+                "fr": "Client"
+              },
+              "color": "green"
+            },
+            {
+              "key": "recruit",
+              "label": {
+                "en": "Applicant",
+                "fr": "Candidat"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "support",
+              "label": {
+                "en": "Support",
+                "fr": "Support"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "team",
+              "label": {
+                "en": "The team",
+                "fr": "L’équipe"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "With",
+            "fr": "Avec qui"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "planned",
+              "label": {
+                "en": "Planned",
+                "fr": "Programmé"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "live",
+              "label": {
+                "en": "Under way",
+                "fr": "En cours"
+              },
+              "color": "red"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Over",
+                "fr": "Terminé"
+              },
+              "color": "green"
+            },
+            {
+              "key": "missed",
+              "label": {
+                "en": "Nobody came",
+                "fr": "Invité absent"
+              },
+              "color": "amber"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "guest",
+          "type": "text",
+          "label": {
+            "en": "Guest",
+            "fr": "Invité"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "to": "contact",
+          "inverse": {
+            "en": "Calls",
+            "fr": "Appels"
+          },
+          "label": {
+            "en": "Contact",
+            "fr": "Contact"
+          }
+        },
+        {
+          "key": "email",
+          "type": "email",
+          "protection": "personal",
+          "label": {
+            "en": "E-mail",
+            "fr": "E-mail"
+          }
+        },
+        {
+          "key": "phone",
+          "type": "phone",
+          "protection": "personal",
+          "label": {
+            "en": "Phone",
+            "fr": "Téléphone"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "time",
+          "type": "text",
+          "label": {
+            "en": "Time",
+            "fr": "Heure"
+          }
+        },
+        {
+          "key": "minutes",
+          "type": "number",
+          "label": {
+            "en": "At most (minutes)",
+            "fr": "Durée au plus (min)"
+          }
+        },
+        {
+          "key": "goal",
+          "type": "longtext",
+          "label": {
+            "en": "Goal",
+            "fr": "Objectif"
+          }
+        },
+        {
+          "key": "points",
+          "type": "longtext",
+          "label": {
+            "en": "What to obtain, one per line",
+            "fr": "Points à obtenir, un par ligne"
+          }
+        },
+        {
+          "key": "limits",
+          "type": "longtext",
+          "label": {
+            "en": "What Kaby may not promise",
+            "fr": "Limites de Kaby"
+          }
+        },
+        {
+          "key": "report_as",
+          "type": "longtext",
+          "label": {
+            "en": "The report wanted",
+            "fr": "Rapport attendu"
+          }
+        },
+        {
+          "key": "result",
+          "type": "choice",
+          "options": [
+            {
+              "key": "yes",
+              "label": {
+                "en": "Reached",
+                "fr": "Atteint"
+              },
+              "color": "green"
+            },
+            {
+              "key": "part",
+              "label": {
+                "en": "Partly",
+                "fr": "En partie"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "no",
+              "label": {
+                "en": "Not reached",
+                "fr": "Pas atteint"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Goal reached",
+            "fr": "Objectif atteint"
+          }
+        },
+        {
+          "key": "report",
+          "type": "longtext",
+          "label": {
+            "en": "Report",
+            "fr": "Rapport"
+          }
+        },
+        {
+          "key": "found",
+          "type": "longtext",
+          "label": {
+            "en": "What was obtained",
+            "fr": "Ce qui a été obtenu"
+          }
+        },
+        {
+          "key": "link",
+          "type": "url",
+          "label": {
+            "en": "Meeting link",
+            "fr": "Lien de la visio"
+          }
+        },
+        {
+          "key": "chat_session",
+          "type": "text",
+          "label": {
+            "en": "Chat",
+            "fr": "Chat"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "meeting",
+      "id": "calls-1-days",
+      "name": {
+        "en": "By day",
+        "fr": "Par jour"
+      },
+      "kind": "calendar",
+      "date": "date"
+    },
+    {
+      "object": "meeting",
+      "id": "calls-2-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    }
+  ]
+}

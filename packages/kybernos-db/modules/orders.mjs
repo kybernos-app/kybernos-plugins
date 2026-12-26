@@ -7,10 +7,10 @@
 // The movements of an order are compared with its lines after each change, and only the difference is written: saying twice that an order left takes nothing twice. Only goods whose stock was
 // counted at least once move; the choices of a combo are not known, so a combo moves nothing.
 //
-// These are the ways in for whoever writes rows of any table: the same calls as stock.mjs, with the orders kept right in the same transaction.
+// These are the ways in for whoever writes rows of any table: the same calls as supply.mjs (and stock.mjs under it), with the orders kept right in the same transaction.
 
 import { findObject } from '../store/catalog.mjs'
-import * as stock from './stock.mjs'
+import * as stock from './supply.mjs'
 
 export const ORDER = 'orders'
 export const LINE = 'order_line'
@@ -107,11 +107,12 @@ function settle (db, id, by, sign, { emptied = false, leaves = false } = {}) {
   const due = leaves ? { ok: true, out: new Map() } : leaving(db, order, lines)
   if (!due.ok) return due
   const gone = new Map()
-  for (const m of pointing(db, id, stock.MOVE)) gone.set(m.values.variant, round((gone.get(m.values.variant) ?? 0) - m.values.quantity))
+  const moves = pointing(db, id, stock.MOVE)
+  for (const m of moves) gone.set(m.values.variant, round((gone.get(m.values.variant) ?? 0) - m.values.quantity))
   for (const variant of new Set([...due.out.keys(), ...gone.keys()])) {
     const quantity = round((gone.get(variant) ?? 0) - (due.out.get(variant) ?? 0))
     if (quantity === 0) continue
-    const r = db.create(stock.MOVE, { reason: order.values.title, kind: SALE, quantity, variant, product: db.get(stock.VARIANT, variant).values.product, order: id, document: order.values.title }, by, sign)
+    const r = stock.moveForOrder(db, { reason: order.values.title, kind: SALE, quantity, variant, product: db.get(stock.VARIANT, variant).values.product, order: id, document: order.values.title }, moves.filter((m) => m.values.variant === variant), by, sign)
     if (!r.ok) return r
   }
   return { ok: true }
@@ -141,7 +142,7 @@ export function createRow (db, object, values, by, sign) {
 
 /** One change of a row by somebody at a screen, or by an agent: `db.update`, with the orders kept right. */
 export function changeRow (db, object, id, changes, by, sign) {
-  if (watched(db, object) === null || !plain(changes)) return db.update(object, id, changes, by, sign)
+  if (watched(db, object) === null || !plain(changes)) return stock.changeRow(db, object, id, changes, by, sign)
   return kept(db, object, id, by, sign, () => {
     const was = object === LINE ? db.get(LINE, id) : null
     if (was === null) return db.update(object, id, changes, by, sign)

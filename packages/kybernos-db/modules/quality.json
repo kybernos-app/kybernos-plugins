@@ -1,0 +1,558 @@
+{
+  "id": "quality",
+  "version": "1.0.0",
+  "name": {
+    "en": "Quality",
+    "fr": "Qualité"
+  },
+  "description": {
+    "en": "What to check, when, and what happens when it fails: the lot is held until somebody decides.",
+    "fr": "Quoi contrôler, quand, et ce qui se passe si c’est raté : le lot attend que quelqu’un décide."
+  },
+  "requires": [
+    "core",
+    "products",
+    "supply"
+  ],
+  "objects": [
+    {
+      "key": "quality_point",
+      "label": {
+        "en": "Control points",
+        "fr": "Points de contrôle"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Check",
+            "fr": "Contrôle"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Control points",
+            "fr": "Points de contrôle"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Control points",
+            "fr": "Points de contrôle"
+          }
+        },
+        {
+          "key": "moment",
+          "type": "choice",
+          "label": {
+            "en": "When",
+            "fr": "Quand"
+          },
+          "options": [
+            {
+              "key": "receipt",
+              "label": {
+                "en": "At receipt",
+                "fr": "À la réception"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "run",
+              "label": {
+                "en": "At each declaration",
+                "fr": "À chaque déclaration"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "free",
+              "label": {
+                "en": "On request",
+                "fr": "À la demande"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "type",
+          "type": "choice",
+          "label": {
+            "en": "Type",
+            "fr": "Type"
+          },
+          "options": [
+            {
+              "key": "yes",
+              "label": {
+                "en": "Yes or no",
+                "fr": "Oui ou non"
+              }
+            },
+            {
+              "key": "measure",
+              "label": {
+                "en": "Measure",
+                "fr": "Mesure"
+              }
+            },
+            {
+              "key": "photo",
+              "label": {
+                "en": "Photo",
+                "fr": "Photo"
+              }
+            }
+          ]
+        },
+        {
+          "key": "min",
+          "type": "number",
+          "label": {
+            "en": "At least",
+            "fr": "Au moins"
+          }
+        },
+        {
+          "key": "max",
+          "type": "number",
+          "label": {
+            "en": "At most",
+            "fr": "Au plus"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "text",
+          "label": {
+            "en": "Unit",
+            "fr": "Unité"
+          }
+        },
+        {
+          "key": "block",
+          "type": "checkbox",
+          "label": {
+            "en": "Holds the lot until it passes",
+            "fr": "Bloque le lot tant qu’il n’est pas réussi"
+          }
+        },
+        {
+          "key": "how",
+          "type": "longtext",
+          "label": {
+            "en": "How to do it",
+            "fr": "Comment faire"
+          }
+        }
+      ]
+    },
+    {
+      "key": "quality_check",
+      "label": {
+        "en": "Checks",
+        "fr": "Contrôles"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Check",
+            "fr": "Contrôle"
+          }
+        },
+        {
+          "key": "point",
+          "type": "relation",
+          "label": {
+            "en": "Point",
+            "fr": "Point"
+          },
+          "to": "quality_point",
+          "inverse": {
+            "en": "Checks",
+            "fr": "Contrôles"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Checks",
+            "fr": "Contrôles"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Checks",
+            "fr": "Contrôles"
+          }
+        },
+        {
+          "key": "lot",
+          "type": "relation",
+          "label": {
+            "en": "Lot",
+            "fr": "Lot"
+          },
+          "to": "stock_lot",
+          "inverse": {
+            "en": "Checks",
+            "fr": "Contrôles"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "Result",
+            "fr": "Résultat"
+          },
+          "options": [
+            {
+              "key": "todo",
+              "label": {
+                "en": "To do",
+                "fr": "À faire"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "ok",
+              "label": {
+                "en": "Passed",
+                "fr": "Réussi"
+              },
+              "color": "green"
+            },
+            {
+              "key": "ko",
+              "label": {
+                "en": "Failed",
+                "fr": "Raté"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "value",
+          "type": "number",
+          "label": {
+            "en": "Measured",
+            "fr": "Mesuré"
+          }
+        },
+        {
+          "key": "photo",
+          "type": "attachment",
+          "label": {
+            "en": "Photo",
+            "fr": "Photo"
+          }
+        },
+        {
+          "key": "document",
+          "type": "text",
+          "label": {
+            "en": "Document",
+            "fr": "Pièce"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "by_name",
+          "type": "text",
+          "label": {
+            "en": "By",
+            "fr": "Par"
+          }
+        }
+      ]
+    },
+    {
+      "key": "quality_issue",
+      "label": {
+        "en": "Problems",
+        "fr": "Problèmes"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Problem",
+            "fr": "Problème"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Problems",
+            "fr": "Problèmes"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Problems",
+            "fr": "Problèmes"
+          }
+        },
+        {
+          "key": "lot",
+          "type": "relation",
+          "label": {
+            "en": "Lot",
+            "fr": "Lot"
+          },
+          "to": "stock_lot",
+          "inverse": {
+            "en": "Problems",
+            "fr": "Problèmes"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "label": {
+            "en": "Supplier",
+            "fr": "Fournisseur"
+          },
+          "to": "contact",
+          "inverse": {
+            "en": "Problems",
+            "fr": "Problèmes"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "open",
+              "label": {
+                "en": "To decide",
+                "fr": "À décider"
+              },
+              "color": "red"
+            },
+            {
+              "key": "doing",
+              "label": {
+                "en": "In progress",
+                "fr": "En cours"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Settled",
+                "fr": "Réglé"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "decision",
+          "type": "choice",
+          "label": {
+            "en": "Decision",
+            "fr": "Décision"
+          },
+          "options": [
+            {
+              "key": "keep",
+              "label": {
+                "en": "Keep",
+                "fr": "Garder"
+              }
+            },
+            {
+              "key": "fix",
+              "label": {
+                "en": "Rework",
+                "fr": "Retoucher"
+              }
+            },
+            {
+              "key": "scrap",
+              "label": {
+                "en": "Throw away",
+                "fr": "Jeter"
+              }
+            },
+            {
+              "key": "back",
+              "label": {
+                "en": "Send back",
+                "fr": "Renvoyer"
+              }
+            }
+          ]
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "cause",
+          "type": "longtext",
+          "label": {
+            "en": "Cause",
+            "fr": "Cause"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "quality_point",
+      "id": "quality-point-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "quality_check",
+      "id": "quality-check-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "quality_check",
+      "id": "quality-check-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "quality_issue",
+      "id": "quality-issue-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    }
+  ],
+  "profiles": [
+    {
+      "id": "member",
+      "label": {
+        "en": "Team member",
+        "fr": "Membre de l’équipe"
+      },
+      "grants": [
+        {
+          "object": "quality_point",
+          "do": [
+            "read"
+          ]
+        },
+        {
+          "object": "quality_check",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        {
+          "object": "quality_issue",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        }
+      ]
+    }
+  ]
+}

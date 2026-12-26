@@ -80,22 +80,26 @@ PARTS.tail.activity = (d, r) => {
 /* ---------- the ticket: the chat of Kaby about it, its journal, everything exchanged, and the record ----------
    The chat is DSH's own, drawn by the window around this frame over the room kept for it (`#hck`): `tkFollow` says where that is, and that it must hide under whatever opens on top. */
 const CHATS = QS.get('chat') === '1';
-const TK = { tab: 'chat', id: '', st: '', sid: '', busy: false, on: false, said: '' };
+/* the tables whose records have a chat, and the tab each opens on: a ticket has its own route, a channel and a call share one (talks.js) */
+const CHAT_OF = { support_ticket: 'chat' };
+const TK = { key: 'support_ticket', tab: 'chat', id: '', st: '', sid: '', busy: false, on: false, said: '' };
 const tkReal = n => !!n && n !== '*' && !/^new-/.test(n);
-const tkIs = () => S.page === 'doc' && S.dt === BYKEY.support_ticket?.name && tkReal(S.name);
+const tkKey = () => S.page === 'doc' ? Object.keys(CHAT_OF).find(k => BYKEY[k] && S.dt === BYKEY[k].name) : undefined, tkIs = () => !!tkKey() && tkReal(S.name);
+/* the page of another record has just opened: its chat is not known yet, and another table starts on its own tab */
+const tkAt = (key, id) => { if (!tkReal(id) || TK.id === id) return; if (TK.key !== key || CHAT_OF[key] !== 'chat') TK.tab = CHAT_OF[key]; Object.assign(TK, { key, id, st: '', sid: '' }); };
 async function tkAct(op) {
-  const id = S.name; if (TK.busy) return; Object.assign(TK, { id, busy: true });
-  const x = await api('POST', '/ticket-chat', { db: DB, id, op, lang: LANG }); TK.busy = false;
-  if (S.name !== id) return void draw();
+  const id = S.name; if (TK.busy) return null; Object.assign(TK, { id, busy: true });
+  const x = tkKey() === 'support_ticket' ? await api('POST', '/ticket-chat', { db: DB, id, op, lang: LANG }) : await api('POST', '/record-chat', { db: DB, object: tkKey(), id: real(id), op, lang: LANG }); TK.busy = false;
+  if (S.name !== id) { draw(); return null; }
   const said = x.error === 'no_chat' ? T('The chats cannot be reached right now.') : why(x);
   if (!x.ok) TK.st === 'on' ? toast(said) : Object.assign(TK, { st: 'bad', why: said });
   else if (x.session) { Object.assign(TK, { st: 'on', sid: x.session }); if (x.asked) { TK.tab = 'chat'; toast(T('Kaby is on it')); } } else Object.assign(TK, { st: 'gone', gone: x.gone });
-  draw();
+  draw(); return x;
 }
 A.tktab = t => { TK.tab = t; draw(); };
 A.tkask = () => { if (!TK.busy) { const p = tkAct('ask'); draw(); return p; } };
 A.tknew = () => tkAct('new'); A.tkopen = () => { TK.st = ''; draw(); };
-A.tchat = id => { TK.tab = 'chat'; go({ dt: BYKEY.support_ticket.name, name: id }); };
+A.tchat = id => { tkAt('support_ticket', id); TK.tab = 'chat'; go({ dt: BYKEY.support_ticket.name, name: id }); };
 const tkTalks = r => (BYKEY.activity?.rows || []).filter(x => x.ticket === r.name).sort((x, y) => HD.at(x) - HD.at(y));
 function talksHtml(l) {
   const a = BYKEY.activity;
@@ -104,12 +108,12 @@ function talksHtml(l) {
 function chatHtml() {
   if (TK.st === 'on') return '<div class="hck" id="hck"></div>';
   const say = (p, act, l) => `<div class="hck none"><p role="status">${p}</p>${act ? `<button class="bt soft" data-a="${act}">${l}</button>` : ''}</div>`;
-  if (TK.st === 'gone') return say(TK.gone === 'archived' ? T('The chat of this ticket was archived.') : T('The chat of this ticket was deleted.'), 'tknew', T('Start a new chat'));
+  if (TK.st === 'gone') return say(TK.gone === 'archived' ? T('This chat was archived.') : T('This chat was deleted.'), 'tknew', T('Start a new chat'));
   return TK.st === 'bad' ? say(h(TK.why), 'tkopen', T('Try again')) : say(T('Opening the chat…'));
 }
 PARTS.tail.support_ticket = (d, r) => ideasSect(d, r);
 PARTS.page.support_ticket = (d, r) => {
-  if (tkReal(r.name) && TK.id !== r.name) Object.assign(TK, { id: r.name, st: '', sid: '' });
+  tkAt('support_ticket', r.name);
   const l = tkTalks(r), tabs = [...(CHATS ? [['chat', T('Chat')], ['journal', T('Journal')]] : []), ['talks', T('Interactions'), l.length], ['record', T('Record')]], cur = (tabs.find(t => t[0] === TK.tab) || tabs[0])[0];
   const bar = `<div class="htb"><div class="tabs" role="tablist">${tabs.map(([k, t, n]) => `<button role="tab" data-a="tktab:${k}" data-k="tk${k}" aria-selected="${k === cur}">${t}${n ? ` <small>${n}</small>` : ''}</button>`).join('')}</div>${CHATS ? `<button class="bt soft" data-a="tkask" data-k="tkask" aria-label="${T('Ask Kaby to handle it')}"${TK.busy ? ' disabled' : ''}>${ic('kaby-comment')}<span>${T('Ask Kaby to handle it')}</span></button>` : ''}</div>`;
   return { bar: ticketHead(d, r) + bar, body: cur === 'record' ? '' : cur === 'talks' ? `<div class="hkb">${talksHtml(l)}</div>` : (cur === 'chat' ? ideasLine(d, r) : '') + chatHtml() };

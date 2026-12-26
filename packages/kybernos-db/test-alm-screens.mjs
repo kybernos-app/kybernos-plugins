@@ -62,7 +62,7 @@ test('every word of the interface that has a French text is used, and each scrip
   for (const f of files) new vm.Script(src(f), { filename: f })
   const fr = vm.runInNewContext("const LANG = 'fr'; " + src('texts.js') + '; FR')
   const code = files.filter((f) => f !== 'texts.js').map(src).join('\n')
-  const said = new Set([...code.matchAll(/\bT\('((?:[^'\\]|\\.)*)'\)/g)].map((m) => m[1].replace(/\\(.)/g, '$1')))
+  const said = new Set([...code.matchAll(/(?<![.\w])T\('((?:[^'\\]|\\.)*)'\)/g)].map((m) => m[1].replace(/\\(.)/g, '$1')))
   // the titles of the sections of a record are in LAY, and the small words of the search are read as they are
   const lay = code.slice(code.indexOf('const LAY = {'), code.indexOf('const VERDICT'))
   const sections = [...lay.matchAll(/\['([^']+)', [01], \[\[/g)].map((m) => m[1])

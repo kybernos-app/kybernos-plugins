@@ -1,0 +1,689 @@
+{
+  "id": "finance",
+  "version": "1.0.0",
+  "name": {
+    "en": "Money",
+    "fr": "Argent"
+  },
+  "description": {
+    "en": "Your company, the VAT rates and the payments. Invoicing, Expenses, Bank and VAT share them.",
+    "fr": "Ta société, les taux de TVA et les paiements. Facturation, Dépenses, Banque et TVA les partagent."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "own_company",
+      "label": {
+        "en": "My company",
+        "fr": "Ma société"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "form",
+          "type": "text",
+          "label": {
+            "en": "Legal form and capital",
+            "fr": "Forme et capital"
+          }
+        },
+        {
+          "key": "address",
+          "type": "longtext",
+          "label": {
+            "en": "Address",
+            "fr": "Adresse"
+          }
+        },
+        {
+          "key": "siren",
+          "type": "text",
+          "label": {
+            "en": "Company number",
+            "fr": "SIREN"
+          }
+        },
+        {
+          "key": "vat_number",
+          "type": "text",
+          "label": {
+            "en": "VAT number",
+            "fr": "N° de TVA"
+          }
+        },
+        {
+          "key": "email",
+          "type": "email",
+          "label": {
+            "en": "Email",
+            "fr": "E-mail"
+          }
+        },
+        {
+          "key": "iban",
+          "type": "text",
+          "label": {
+            "en": "IBAN shown on invoices",
+            "fr": "IBAN sur les factures"
+          }
+        },
+        {
+          "key": "regime",
+          "type": "choice",
+          "label": {
+            "en": "VAT is due",
+            "fr": "La TVA est due"
+          },
+          "options": [
+            {
+              "key": "cash",
+              "label": {
+                "en": "When the customer pays",
+                "fr": "Quand le client paie"
+              }
+            },
+            {
+              "key": "debit",
+              "label": {
+                "en": "On the date of the invoice",
+                "fr": "À la date de la facture"
+              }
+            },
+            {
+              "key": "none",
+              "label": {
+                "en": "No VAT",
+                "fr": "Pas de TVA"
+              }
+            }
+          ]
+        },
+        {
+          "key": "nature",
+          "type": "choice",
+          "label": {
+            "en": "We sell",
+            "fr": "On vend"
+          },
+          "options": [
+            {
+              "key": "services",
+              "label": {
+                "en": "Services",
+                "fr": "Des services"
+              }
+            },
+            {
+              "key": "goods",
+              "label": {
+                "en": "Goods",
+                "fr": "Des biens"
+              }
+            },
+            {
+              "key": "both",
+              "label": {
+                "en": "Both",
+                "fr": "Les deux"
+              }
+            }
+          ]
+        },
+        {
+          "key": "days",
+          "type": "number",
+          "label": {
+            "en": "Customers pay within (days)",
+            "fr": "Les clients paient sous (jours)"
+          }
+        },
+        {
+          "key": "invoice_prefix",
+          "type": "text",
+          "label": {
+            "en": "Invoice numbers",
+            "fr": "Numéros des factures"
+          }
+        },
+        {
+          "key": "invoice_first",
+          "type": "number",
+          "label": {
+            "en": "First invoice number",
+            "fr": "Première facture"
+          }
+        },
+        {
+          "key": "deposit_prefix",
+          "type": "text",
+          "label": {
+            "en": "Deposit invoice numbers",
+            "fr": "Numéros des acomptes"
+          }
+        },
+        {
+          "key": "deposit_first",
+          "type": "number",
+          "label": {
+            "en": "First deposit invoice number",
+            "fr": "Premier acompte"
+          }
+        },
+        {
+          "key": "credit_prefix",
+          "type": "text",
+          "label": {
+            "en": "Credit note numbers",
+            "fr": "Numéros des avoirs"
+          }
+        },
+        {
+          "key": "credit_first",
+          "type": "number",
+          "label": {
+            "en": "First credit note number",
+            "fr": "Premier avoir"
+          }
+        },
+        {
+          "key": "penalty",
+          "type": "longtext",
+          "label": {
+            "en": "Late payment terms",
+            "fr": "En cas de retard"
+          }
+        },
+        {
+          "key": "foot",
+          "type": "text",
+          "label": {
+            "en": "Last words of the invoice",
+            "fr": "Mot de la fin"
+          }
+        },
+        {
+          "key": "color",
+          "type": "text",
+          "label": {
+            "en": "Colour of the invoice",
+            "fr": "Couleur de la facture"
+          }
+        },
+        {
+          "key": "logo",
+          "type": "attachment",
+          "label": {
+            "en": "Logo",
+            "fr": "Logo"
+          }
+        },
+        {
+          "key": "accountant",
+          "type": "email",
+          "label": {
+            "en": "Email of the accountant",
+            "fr": "E-mail du comptable"
+          }
+        }
+      ]
+    },
+    {
+      "key": "tax",
+      "label": {
+        "en": "VAT rates",
+        "fr": "Taux de TVA"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "rate",
+          "type": "number",
+          "label": {
+            "en": "Rate (%)",
+            "fr": "Taux (%)"
+          }
+        },
+        {
+          "key": "scope",
+          "type": "choice",
+          "label": {
+            "en": "Used for",
+            "fr": "Sert à"
+          },
+          "options": [
+            {
+              "key": "both",
+              "label": {
+                "en": "Sales and purchases",
+                "fr": "Ventes et achats"
+              }
+            },
+            {
+              "key": "sale",
+              "label": {
+                "en": "Sales",
+                "fr": "Ventes"
+              }
+            },
+            {
+              "key": "purchase",
+              "label": {
+                "en": "Purchases",
+                "fr": "Achats"
+              }
+            }
+          ]
+        },
+        {
+          "key": "usual",
+          "type": "checkbox",
+          "label": {
+            "en": "Proposed first",
+            "fr": "Proposé d’abord"
+          }
+        },
+        {
+          "key": "note",
+          "type": "text",
+          "label": {
+            "en": "Words on the invoice",
+            "fr": "Mention sur la facture"
+          }
+        }
+      ]
+    },
+    {
+      "key": "payment",
+      "label": {
+        "en": "Payments",
+        "fr": "Paiements"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Reference",
+            "fr": "Référence"
+          }
+        },
+        {
+          "key": "direction",
+          "type": "choice",
+          "label": {
+            "en": "Direction",
+            "fr": "Sens"
+          },
+          "options": [
+            {
+              "key": "in",
+              "label": {
+                "en": "Received",
+                "fr": "Reçu"
+              },
+              "color": "green"
+            },
+            {
+              "key": "out",
+              "label": {
+                "en": "Paid",
+                "fr": "Payé"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "label": {
+            "en": "With",
+            "fr": "Avec"
+          },
+          "to": "contact",
+          "inverse": {
+            "en": "Payments",
+            "fr": "Paiements"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "label": {
+            "en": "Amount",
+            "fr": "Montant"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "method",
+          "type": "choice",
+          "label": {
+            "en": "Means",
+            "fr": "Moyen"
+          },
+          "options": [
+            {
+              "key": "transfer",
+              "label": {
+                "en": "Transfer",
+                "fr": "Virement"
+              }
+            },
+            {
+              "key": "card",
+              "label": {
+                "en": "Card",
+                "fr": "Carte"
+              }
+            },
+            {
+              "key": "in_person",
+              "label": {
+                "en": "Card, in person",
+                "fr": "Carte, sur place"
+              }
+            },
+            {
+              "key": "online",
+              "label": {
+                "en": "Online",
+                "fr": "En ligne"
+              }
+            },
+            {
+              "key": "direct_debit",
+              "label": {
+                "en": "Direct debit",
+                "fr": "Prélèvement"
+              }
+            },
+            {
+              "key": "check",
+              "label": {
+                "en": "Cheque",
+                "fr": "Chèque"
+              }
+            },
+            {
+              "key": "cash",
+              "label": {
+                "en": "Cash",
+                "fr": "Espèces"
+              }
+            }
+          ]
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "pending",
+              "label": {
+                "en": "Not seen at the bank",
+                "fr": "Pas vu en banque"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "cleared",
+              "label": {
+                "en": "Seen at the bank",
+                "fr": "Vu en banque"
+              },
+              "color": "green"
+            },
+            {
+              "key": "failed",
+              "label": {
+                "en": "Rejected",
+                "fr": "Rejeté"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "ref",
+          "type": "text",
+          "label": {
+            "en": "Reference of the provider",
+            "fr": "Référence du prestataire"
+          }
+        },
+        {
+          "key": "till",
+          "type": "text",
+          "label": {
+            "en": "Day of the till",
+            "fr": "Journée de caisse"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "payment_part",
+      "label": {
+        "en": "What payments pay",
+        "fr": "Répartition des paiements"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "payment",
+          "type": "relation",
+          "label": {
+            "en": "Payment",
+            "fr": "Paiement"
+          },
+          "to": "payment",
+          "inverse": {
+            "en": "What it pays",
+            "fr": "Ce qu’il paie"
+          }
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "label": {
+            "en": "Amount",
+            "fr": "Montant"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "contact",
+      "fields": [
+        {
+          "key": "siren",
+          "type": "text",
+          "label": {
+            "en": "Company number",
+            "fr": "SIREN"
+          }
+        },
+        {
+          "key": "vat_number",
+          "type": "text",
+          "label": {
+            "en": "VAT number",
+            "fr": "N° de TVA"
+          }
+        },
+        {
+          "key": "address",
+          "type": "longtext",
+          "label": {
+            "en": "Billing address",
+            "fr": "Adresse de facturation"
+          },
+          "protection": "personal"
+        },
+        {
+          "key": "e_address",
+          "type": "text",
+          "label": {
+            "en": "E-invoicing address",
+            "fr": "Adresse de facturation électronique"
+          }
+        },
+        {
+          "key": "country",
+          "type": "choice",
+          "label": {
+            "en": "Billed in",
+            "fr": "Facturé en"
+          },
+          "options": [
+            {
+              "key": "fr",
+              "label": {
+                "en": "France",
+                "fr": "France"
+              }
+            },
+            {
+              "key": "eu",
+              "label": {
+                "en": "Another EU country",
+                "fr": "Un autre pays de l’UE"
+              }
+            },
+            {
+              "key": "world",
+              "label": {
+                "en": "Outside the EU",
+                "fr": "Hors de l’UE"
+              }
+            }
+          ]
+        },
+        {
+          "key": "pay_within",
+          "type": "choice",
+          "label": {
+            "en": "Pays",
+            "fr": "Paie"
+          },
+          "options": [
+            {
+              "key": "now",
+              "label": {
+                "en": "On receipt",
+                "fr": "À réception"
+              }
+            },
+            {
+              "key": "d15",
+              "label": {
+                "en": "Within 15 days",
+                "fr": "Sous 15 jours"
+              }
+            },
+            {
+              "key": "d30",
+              "label": {
+                "en": "Within 30 days",
+                "fr": "Sous 30 jours"
+              }
+            },
+            {
+              "key": "d45",
+              "label": {
+                "en": "Within 45 days",
+                "fr": "Sous 45 jours"
+              }
+            },
+            {
+              "key": "d60",
+              "label": {
+                "en": "Within 60 days",
+                "fr": "Sous 60 jours"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "payment",
+      "id": "payment-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "payment",
+      "id": "payment-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "date"
+    }
+  ]
+}

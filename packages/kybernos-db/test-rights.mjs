@@ -382,7 +382,7 @@ await ok('two requests at once keep their own rights', async () => {
 })
 
 await ok('the routes that are an administrator’s, and those that are not', () => {
-  for (const p of ['app', 'module', 'publish', 'live', 'live-secret', 'esign/send', 'esign/list']) assert.equal(isReserved('/kybernos-db/' + p), true, p)
+  for (const p of ['app', 'module', 'publish', 'live', 'live-secret', 'contract', 'esign/send', 'esign/list']) assert.equal(isReserved('/kybernos-db/' + p), true, p)
   for (const p of ['state', 'records', 'write', 'upload', 'file', 'view', 'rights', 'stream', 'esign/owner.mjs', 'core']) assert.equal(isReserved('/kybernos-db/' + p), false, p)
 })
 

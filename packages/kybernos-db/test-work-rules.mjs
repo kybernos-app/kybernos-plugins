@@ -1,4 +1,4 @@
-// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog and Shop on real SQLite: what a sentence becomes, and each effect on real records.
+// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Shop, Projects, Time, Leave, Payroll and the modules of the office on real SQLite: what a sentence becomes, and each effect on real records.
 //
 //   node packages/kybernos-db/test-work-rules.mjs
 
@@ -12,6 +12,8 @@ import { tools } from './agent/tools.mjs'
 import { APP_SUBJECTS, SUBJECTS, checkSpec, missingOf, readRule, sayRule } from './core/business-rules.mjs'
 import { rulePrompt } from './core/rule-model.mjs'
 import { WORK } from './core/rule-subjects.mjs'
+import { moneyTools } from './agent/finance-tools.mjs'
+import { supplyTools } from './agent/supply-tools.mjs'
 import { makeHeld } from './held.mjs'
 import { almManifest } from './modules/alm.mjs'
 import { ensureBusiness, installModule } from './modules/engine.mjs'
@@ -19,13 +21,15 @@ import { pathsOf } from './modules/host.mjs'
 import { makeRules } from './modules/rules.mjs'
 import { installShipped } from './modules/shipped.mjs'
 import { validateModule } from './modules/spec.mjs'
-import { createRow, updateRow } from './modules/stock.mjs'
+import { createRow, updateRow } from './modules/appointments.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'kb-work-rules-'))
 test.after(() => rmSync(root, { recursive: true, force: true }))
 const NORA = { name: 'Nora' }
 const DAY = 86400000
-const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms', 'shop']
+const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms', 'shop', 'inventory', 'purchases', 'manufacturing', 'quality', 'maintenance', 'pos', 'invoicing', 'expenses', 'bank', 'books', 'project-work', 'time', 'leave', 'payroll', 'contracts', 'recruiting', 'discussions', 'calls', 'resources', 'fleet', 'events', 'courses']
+/** Every module whose tables these apps have rules on: the projects and their tasks are modules of their own. */
+const MODULES = [...APPS, 'supply', 'finance', 'projects', 'project-tasks']
 let n = 0
 const good = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const later = () => new Promise((r) => setTimeout(r, 12))
@@ -54,7 +58,7 @@ function world ({ lang = 'en', apps = APPS, before = () => {} } = {}) {
 }
 
 test('every subject is a table of its app, with its fields, and the module that keeps the rules knows it', () => {
-  const tables = Object.fromEntries(APPS.flatMap((id) => JSON.parse(readFileSync(new URL('./modules/' + id + '.json', import.meta.url), 'utf8')).objects).map((o) => [o.key, o.fields.map((f) => f.key)]))
+  const tables = Object.fromEntries(MODULES.flatMap((id) => JSON.parse(readFileSync(new URL('./modules/' + id + '.json', import.meta.url), 'utf8')).objects).map((o) => [o.key, o.fields.map((f) => f.key)]))
   for (const [on, S] of Object.entries(WORK)) {
     assert.ok(APP_SUBJECTS[S.app].includes(on) && tables[on], on)
     for (const f of [...S.n, ...S.f.filter((y) => y.to).map((y) => y.to[0]), ...(S.due ? [S.due] : []), ...(S.open ? [S.open[0]] : [])]) assert.ok(tables[on].includes(f), on + '.' + f)
@@ -67,7 +71,7 @@ test('the examples the pages propose are read whole, in both languages, and mean
   const at = src.indexOf('const REX = {')
   const REX = new Function('const rkt = (fr, en) => [fr, en]; ' + src.slice(at, src.indexOf('\n};', at) + 3) + ' return REX')()
   const words = { fr: {}, en: {} }
-  for (const id of APPS) for (const o of JSON.parse(readFileSync(new URL('./modules/' + id + '.json', import.meta.url), 'utf8')).objects) if (SUBJECTS[o.key]) for (const l of ['fr', 'en']) words[l][o.key] = Object.fromEntries(SUBJECTS[o.key].n.map((k) => [k, (o.fields.find((f) => f.key === k)?.options ?? []).map((x) => ({ key: x.key, label: x.label[l] }))]))
+  for (const id of MODULES) for (const o of JSON.parse(readFileSync(new URL('./modules/' + id + '.json', import.meta.url), 'utf8')).objects) if (SUBJECTS[o.key]) for (const l of ['fr', 'en']) words[l][o.key] = Object.fromEntries(SUBJECTS[o.key].n.map((k) => [k, (o.fields.find((f) => f.key === k)?.options ?? []).map((x) => ({ key: x.key, label: x.label[l] }))]))
   for (const app of APPS) {
     assert.equal(REX[app].length, 3, app)
     for (const [pair] of REX[app]) {
@@ -124,6 +128,21 @@ test('a rule that blocks stops the write, and lets the rest pass', () => {
   const film = good(w.add('creation', { title: 'Film', status: 'approved', assets: [asset] })).record.id
   assert.equal(w.set('creation', film, { status: 'published' }).code, 'rule')
   good(w.set('creative_asset', asset, { rights: 'owned' })); good(w.set('creation', film, { status: 'published' }))
+})
+
+test('a rule on the team counts who is already off, and hours are confirmed with their project', () => {
+  const w = world()
+  w.write('leave', 'Block a time off if 2 employees are already off that day')
+  const [a, b, c] = ['Ana', 'Ben', 'Cleo'].map((title) => good(w.add('staff', { title, hours: 'mon 09:00-17:00\ntue 09:00-17:00' })).record.id)
+  const off = (staff, date, until, status = 'ok') => w.add('time_off', { title: 'Holiday', staff, date, until, status, period: 'day' })
+  good(off(a, '2027-03-01', '2027-03-02')); good(off(b, '2027-03-02', '2027-03-03'))
+  assert.equal(off(c, '2027-03-01', '2027-03-05').code, 'rule', 'Tuesday already has two')
+  good(off(c, '2027-03-03', '2027-03-05')) // Wednesday has one
+  w.write('time', 'Block hours that are confirmed without a project')
+  const t = good(w.add('time_entry', { title: 'Quote', staff: a, date: '2027-01-04', hours: 2 })).record.id
+  assert.equal(w.set('time_entry', t, { status: 'sent' }).code, 'rule')
+  const p = good(w.add('project', { title: 'Kitchen', budget: 100, spent: 95 })).record.id
+  good(w.set('time_entry', t, { project: p, status: 'sent' }))
 })
 
 test('a rule that acts plays once per record, for what comes after it, and a customer is followed up in the CRM', async () => {
@@ -187,4 +206,68 @@ test('an app without the CRM or the products gets its rules too, and an older ba
     assert.deepEqual(choices(w).sort(), Object.keys(SUBJECTS).sort())
     w.write('knowledge', 'Empêcher de publier un article sans texte')
   }
+})
+
+test('Purchases, stock, workshop and till: Kaby waits for the gesture a rule asks about, the till blocks a discount, a journal line counts', async () => {
+  const w = world()
+  w.write('purchases', 'If Kaby sends an order over €500, ask for my approval')
+  w.write('pos', 'Block a ticket with a discount of more than 20%')
+  w.write('quality', 'Before Kaby releases a lot, ask for my approval')
+  w.write('manufacturing', 'When more than 5% of the pieces are thrown away, tell me')
+  w.write('products', 'If Kaby corrects a stock by 10 units or more, ask for my approval')
+  await later()
+  const who = good(w.add('contact', { name: 'Wax & Co', kind: 'company' })).record.id
+  const product = good(w.add('product', { title: 'Candle', status: 'live', product_type: 'goods', price: 10, vat: 20 })).record.id
+  const variant = w.db.list('product_variant')[0].id
+  const order = (quantity) => { const id = good(w.add('purchase_order', { title: '', contact: who })).record.id; const line = good(w.add('purchase_line', { title: '', order: id, product, quantity, price: 6 })).record.id; return { id, line } }
+  const signer = () => ({ via: 'chat', agent: { id: 'main' }, person: NORA, chat: 'ses-1', batch: 'b' + (n++) })
+  const kaby = supplyTools({ resolve: () => ({ ok: true, db: w.db }) }, { signer, hold: w.held.call })[1].execute
+  const [small, big] = [order(10), order(100)]
+  assert.equal((await kaby({ op: 'order_send', about: { id: small.id } })).ok, true)
+  assert.equal((await kaby({ op: 'order_send', about: { id: big.id } })).error, 'waiting')
+  assert.equal(w.db.get('purchase_order', big.id).values.status, 'draft')
+  const [item] = w.held.source.list().items
+  assert.equal(item.title.fr, 'Envoyer la commande au fournisseur : PO-0002')
+  assert.deepEqual(w.held.source.decide({ id: item.id, decision: 'allowed', by: NORA }), { ok: true })
+  assert.equal(w.db.get('purchase_order', big.id).values.status, 'ordered')
+  // a receipt is the work itself, not a correction of the stock; and a request whose record moved since is not made
+  assert.equal((await kaby({ op: 'order_receive', about: { id: big.id, lines: [{ line: big.line, accepted: 60 }] } })).ok, true)
+  const { act: go } = await import('./modules/supply-acts.mjs')
+  good(go(w.db, { op: 'till_open', fund: 0 }, 'person', {}))
+  assert.equal(go(w.db, { op: 'till_sell', items: [{ variant, quantity: 1, cut: 30 }], payments: [{ method: 'cash', amount: 7 }] }, 'person', {}).code, 'rule')
+  assert.equal(w.db.list('till_sale').length, 0)
+  good(go(w.db, { op: 'till_sell', items: [{ variant, quantity: 1, cut: 20 }], payments: [{ method: 'cash', amount: 8 }] }, 'person', {}))
+  const bom = good(w.add('bom', { title: 'Candle', product, quantity: 1 })).record.id
+  const wax = good(w.add('product', { title: 'Wax', status: 'live', product_type: 'goods' })).record.id
+  good(w.add('bom_line', { title: '', bom, product: wax, quantity: 1 })); good(go(w.db, { op: 'bom_live', id: bom }, 'person', {}))
+  const work = good(go(w.db, { op: 'make', items: [{ variant, quantity: 20 }] }, 'person', {})).id
+  good(go(w.db, { op: 'declare', id: work, good: 10, short: true }, 'person', {})); good(go(w.db, { op: 'declare', id: work, good: 9, scrap: 1, short: true }, 'person', {}))
+  w.rules.tick()
+  assert.deepEqual(w.runs('manufacturing').map((r) => r.on), ['production_run'])
+})
+
+test('Invoicing, expenses, bank and VAT: Kaby waits above an amount, an expense without its receipt is refused, a late invoice counts', async () => {
+  const w = world()
+  w.write('invoicing', 'Avant que Kaby valide une facture de plus de 1 000 €, demander mon accord')
+  w.write('expenses', 'Empêcher de valider une dépense sans reçu')
+  w.write('invoicing', 'Quand une facture a plus de 10 jours de retard, me prévenir')
+  w.write('books', 'Before Kaby closes a month, ask for my approval')
+  w.write('bank', 'Quand une opération attend depuis plus de 5 jours, me prévenir')
+  await later()
+  good(w.add('own_company', { title: 'Rivage', address: '12 quai Imaginaire' }))
+  const contact = good(w.add('contact', { name: 'North Workshop', kind: 'company', address: '14 rue des Essais' })).record.id
+  const draft = (price) => { const id = good(w.add('invoice', { title: '', contact })).record.id; good(w.add('invoice_line', { title: 'Advice', invoice: id, quantity: 1, price })); return id }
+  const signer = () => ({ via: 'chat', agent: { id: 'main' }, person: NORA, chat: 'ses-1', batch: 'b' + (n++) })
+  const kaby = moneyTools({ resolve: () => ({ ok: true, db: w.db }) }, { signer, hold: w.held.call })[1].execute
+  const [small, big] = [draft(100), draft(2000)]
+  assert.equal((await kaby({ op: 'invoice_issue', about: { id: small } })).ok, true)
+  assert.equal((await kaby({ op: 'invoice_issue', about: { id: big } })).error, 'waiting')
+  const [item] = w.held.source.list().items
+  assert.match(item.title.fr, /^Valider la facture/)
+  assert.deepEqual(w.held.source.decide({ id: item.id, decision: 'allowed', by: NORA }), { ok: true })
+  assert.equal(w.db.get('invoice', big).values.status, 'sent')
+  const { act: go } = await import('./modules/acts.mjs')
+  const e = good(w.add('expense', { title: 'Taxi', amount: 20, vat: 0, date: '2026-01-05', category: 'travel', paid_with: 'company' })).record.id
+  assert.equal(go(w.db, { op: 'expense_ok', id: e, anyway: true }, 'person', {}).code, 'rule')
+  assert.deepEqual((await kaby({ op: 'expense_ok', about: { id: e } })).error, 'invalid')
 })

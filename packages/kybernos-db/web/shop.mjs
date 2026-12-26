@@ -8,7 +8,7 @@
 
 import { createRow } from '../modules/appointments.mjs'
 import { LINE, ORDER } from '../modules/orders.mjs'
-import { DEFAULT_VARIANT, PRODUCT, PROMO, VARIANT, promoOn, readProducts } from '../modules/stock.mjs'
+import { DEFAULT_VARIANT, PLACE, PRODUCT, PROMO, VARIANT, promoOn, readProducts, readSupply, watched } from '../modules/supply.mjs'
 
 export const DELIVERY = 'shop_delivery'
 export const CART_MAX = 50
@@ -38,12 +38,14 @@ export function priceOf (values, variant, day) {
 
 /**
  * The stock is read where a till reads it (`readProducts`), never summed here. What the orders not sent yet hold is taken off it, in this one place: a line without a variant is about the only one of
- * its product. A service has no stock; a combo is sold out when one of its choices has nothing left.
+ * its product. A service has no stock; a combo is sold out when one of its choices has nothing left. With places and lots (supply.json) the engine says what is free: it already takes off the orders
+ * and the workshop's needs, and leaves out what is on the way, refused, held or past its date.
  */
 export function leftOf (db, day) {
   const read = readProducts({ db, today: day })
   const products = new Map((read.ok ? read.products : []).map((p) => [p.id, p]))
   const only = (id) => { const l = products.get(id)?.variants ?? []; return l.length === 1 ? l[0].id : id }
+  const goods = watched(db, PLACE) ? readSupply(db, day) : null
   const held = new Map()
   const open = new Set(rows(db, ORDER).filter((o) => HOLDING.includes(o.values.stage ?? 'new')).map((o) => o.id))
   for (const { values: l } of rows(db, LINE)) if (open.has(l.order)) { const at = l.variant || only(l.product); held.set(at, (held.get(at) ?? 0) + (l.quantity ?? 1)) }
@@ -53,7 +55,7 @@ export function leftOf (db, day) {
     if (p.type !== 'goods') return p.state === 'out' ? 0 : null
     const at = variant || only(product)
     const stock = (p.variants.find((v) => v.id === at) ?? p).stock
-    return blank(stock) ? null : Math.max(0, Math.floor(stock - (held.get(at) ?? 0)))
+    return blank(stock) ? null : Math.max(0, Math.floor(goods !== null && goods.variantOf(at) !== undefined ? goods.free(at) : stock - (held.get(at) ?? 0)))
   }
 }
 

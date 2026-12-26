@@ -7,7 +7,7 @@ import { isPlain } from './text.mjs'
 
 /** The fields compared with a word when the table has no list of choices for them. */
 const FREE = ['sector', 'city']
-const UNITS = { money: 'an amount of money', '%': 'a percentage', unit: 'a number of units', day: 'a number of days', contact: 'a number of contacts', install: 'a number of installs' }
+const UNITS = { money: 'an amount of money', '%': 'a percentage', unit: 'a number of units', day: 'a number of days', contact: 'a number of contacts', install: 'a number of installs', hour: 'a number of hours', person: 'a number of employees' }
 /** A number said in words: the figure is not in the sentence, the person reads it on the card. */
 const SAID = /\b(deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingts?|trente|quarante|cinquante|soixante|cents?|mille|million|moitie|tiers|quart|semaines?|mois|two|three|four|five|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|hundred|thousand|half|third|quarter|weeks?|months?)\b/
 const line = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()

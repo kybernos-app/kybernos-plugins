@@ -1,0 +1,688 @@
+{
+  "id": "pos",
+  "version": "1.0.0",
+  "name": {
+    "en": "Point of Sale",
+    "fr": "Caisse"
+  },
+  "description": {
+    "en": "Sell at the counter: scan, take the money, give back. A paid ticket never changes, and the stock follows.",
+    "fr": "Vendre au comptoir : scanner, encaisser, rembourser. Un ticket payé ne change jamais, et le stock suit."
+  },
+  "requires": [
+    "core",
+    "products",
+    "supply"
+  ],
+  "objects": [
+    {
+      "key": "till_session",
+      "label": {
+        "en": "Till days",
+        "fr": "Journées de caisse"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Day",
+            "fr": "Journée"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "open",
+              "label": {
+                "en": "Open",
+                "fr": "Ouverte"
+              },
+              "color": "green"
+            },
+            {
+              "key": "closed",
+              "label": {
+                "en": "Closed",
+                "fr": "Fermée"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "warehouse",
+          "type": "relation",
+          "label": {
+            "en": "Sells from",
+            "fr": "Vend le stock de"
+          },
+          "to": "warehouse",
+          "inverse": {
+            "en": "Till days",
+            "fr": "Journées de caisse"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "by_name",
+          "type": "text",
+          "label": {
+            "en": "Opened by",
+            "fr": "Ouverte par"
+          }
+        },
+        {
+          "key": "fund",
+          "type": "money",
+          "label": {
+            "en": "Cash at opening",
+            "fr": "Fonds de caisse"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "value",
+          "type": "money",
+          "label": {
+            "en": "Sales",
+            "fr": "Ventes"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "expected",
+          "type": "money",
+          "label": {
+            "en": "Cash expected",
+            "fr": "Espèces attendues"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "counted",
+          "type": "money",
+          "label": {
+            "en": "Cash counted",
+            "fr": "Espèces comptées"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "gap",
+          "type": "money",
+          "label": {
+            "en": "Difference",
+            "fr": "Écart"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "why",
+          "type": "text",
+          "label": {
+            "en": "Why the difference",
+            "fr": "Motif de l’écart"
+          }
+        },
+        {
+          "key": "forever",
+          "type": "money",
+          "label": {
+            "en": "Total since the start",
+            "fr": "Total depuis le début"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "mark",
+          "type": "text",
+          "label": {
+            "en": "Seal",
+            "fr": "Empreinte"
+          }
+        }
+      ]
+    },
+    {
+      "key": "till_sale",
+      "label": {
+        "en": "Tickets",
+        "fr": "Tickets"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Number",
+            "fr": "Numéro"
+          }
+        },
+        {
+          "key": "number",
+          "type": "number",
+          "label": {
+            "en": "Rank",
+            "fr": "Rang"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {
+            "en": "Type",
+            "fr": "Type"
+          },
+          "options": [
+            {
+              "key": "sale",
+              "label": {
+                "en": "Sale",
+                "fr": "Vente"
+              },
+              "color": "green"
+            },
+            {
+              "key": "refund",
+              "label": {
+                "en": "Refund",
+                "fr": "Remboursement"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "session",
+          "type": "relation",
+          "label": {
+            "en": "Day",
+            "fr": "Journée"
+          },
+          "to": "till_session",
+          "inverse": {
+            "en": "Tickets",
+            "fr": "Tickets"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "time",
+          "type": "text",
+          "label": {
+            "en": "Time",
+            "fr": "Heure"
+          }
+        },
+        {
+          "key": "by_name",
+          "type": "text",
+          "label": {
+            "en": "Sold by",
+            "fr": "Vendeur"
+          }
+        },
+        {
+          "key": "value",
+          "type": "money",
+          "label": {
+            "en": "Total",
+            "fr": "Total TTC"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "vat",
+          "type": "money",
+          "label": {
+            "en": "Of which VAT",
+            "fr": "Dont TVA"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "pay",
+          "type": "choice",
+          "label": {
+            "en": "Paid by",
+            "fr": "Payé en"
+          },
+          "options": [
+            {
+              "key": "cash",
+              "label": {
+                "en": "Cash",
+                "fr": "Espèces"
+              }
+            },
+            {
+              "key": "card",
+              "label": {
+                "en": "Card",
+                "fr": "Carte"
+              }
+            },
+            {
+              "key": "split",
+              "label": {
+                "en": "Several",
+                "fr": "Plusieurs"
+              }
+            },
+            {
+              "key": "other",
+              "label": {
+                "en": "Other",
+                "fr": "Autre"
+              }
+            }
+          ]
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "label": {
+            "en": "Customer",
+            "fr": "Client"
+          },
+          "to": "contact",
+          "inverse": {
+            "en": "Tickets",
+            "fr": "Tickets"
+          }
+        },
+        {
+          "key": "origin",
+          "type": "relation",
+          "label": {
+            "en": "First ticket",
+            "fr": "Ticket d’origine"
+          },
+          "to": "till_sale",
+          "inverse": {
+            "en": "Refunds",
+            "fr": "Remboursements"
+          }
+        },
+        {
+          "key": "cut",
+          "type": "number",
+          "label": {
+            "en": "Highest discount (%)",
+            "fr": "Plus forte remise (%)"
+          }
+        },
+        {
+          "key": "mark",
+          "type": "text",
+          "label": {
+            "en": "Seal",
+            "fr": "Empreinte"
+          }
+        }
+      ]
+    },
+    {
+      "key": "till_line",
+      "label": {
+        "en": "Ticket lines",
+        "fr": "Lignes de ticket"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Item",
+            "fr": "Article"
+          }
+        },
+        {
+          "key": "sale",
+          "type": "relation",
+          "label": {
+            "en": "Ticket",
+            "fr": "Ticket"
+          },
+          "to": "till_sale",
+          "inverse": {
+            "en": "Lines",
+            "fr": "Lignes"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Tickets",
+            "fr": "Tickets"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Tickets",
+            "fr": "Tickets"
+          }
+        },
+        {
+          "key": "lot",
+          "type": "relation",
+          "label": {
+            "en": "Lot",
+            "fr": "Lot"
+          },
+          "to": "stock_lot",
+          "inverse": {
+            "en": "Tickets",
+            "fr": "Tickets"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "key": "price",
+          "type": "money",
+          "label": {
+            "en": "Price",
+            "fr": "Prix"
+          },
+          "currency": "EUR",
+          "precision": 4
+        },
+        {
+          "key": "cut",
+          "type": "number",
+          "label": {
+            "en": "Discount (%)",
+            "fr": "Remise (%)"
+          }
+        },
+        {
+          "key": "vat",
+          "type": "number",
+          "label": {
+            "en": "VAT (%)",
+            "fr": "TVA (%)"
+          }
+        },
+        {
+          "key": "total",
+          "type": "money",
+          "label": {
+            "en": "Total",
+            "fr": "Total TTC"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "of",
+          "type": "relation",
+          "label": {
+            "en": "Refunded line",
+            "fr": "Ligne remboursée"
+          },
+          "to": "till_line",
+          "inverse": {
+            "en": "Refunds",
+            "fr": "Remboursements"
+          }
+        }
+      ]
+    },
+    {
+      "key": "till_payment",
+      "label": {
+        "en": "Payments",
+        "fr": "Paiements"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Payment",
+            "fr": "Paiement"
+          }
+        },
+        {
+          "key": "sale",
+          "type": "relation",
+          "label": {
+            "en": "Ticket",
+            "fr": "Ticket"
+          },
+          "to": "till_sale",
+          "inverse": {
+            "en": "Payments",
+            "fr": "Paiements"
+          }
+        },
+        {
+          "key": "method",
+          "type": "choice",
+          "label": {
+            "en": "Means",
+            "fr": "Moyen"
+          },
+          "options": [
+            {
+              "key": "cash",
+              "label": {
+                "en": "Cash",
+                "fr": "Espèces"
+              },
+              "color": "green"
+            },
+            {
+              "key": "card",
+              "label": {
+                "en": "Card",
+                "fr": "Carte"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "other",
+              "label": {
+                "en": "Other",
+                "fr": "Autre"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "label": {
+            "en": "Amount",
+            "fr": "Montant"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "given",
+          "type": "money",
+          "label": {
+            "en": "Given",
+            "fr": "Reçu"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "ref",
+          "type": "text",
+          "label": {
+            "en": "Reference of the terminal",
+            "fr": "Référence du terminal"
+          }
+        }
+      ]
+    },
+    {
+      "key": "till_cash",
+      "label": {
+        "en": "Cash in and out",
+        "fr": "Entrées et sorties d’espèces"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Reason",
+            "fr": "Motif"
+          }
+        },
+        {
+          "key": "session",
+          "type": "relation",
+          "label": {
+            "en": "Day",
+            "fr": "Journée"
+          },
+          "to": "till_session",
+          "inverse": {
+            "en": "Cash in and out",
+            "fr": "Entrées et sorties d’espèces"
+          }
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "label": {
+            "en": "Amount",
+            "fr": "Montant"
+          },
+          "currency": "EUR"
+        },
+        {
+          "key": "by_name",
+          "type": "text",
+          "label": {
+            "en": "By",
+            "fr": "Par"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "till_session",
+      "id": "till-session-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "till_sale",
+      "id": "till-sale-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ],
+  "profiles": [
+    {
+      "id": "member",
+      "label": {
+        "en": "Team member",
+        "fr": "Membre de l’équipe"
+      },
+      "grants": [
+        {
+          "object": "till_session",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        {
+          "object": "till_sale",
+          "do": [
+            "read",
+            "create"
+          ]
+        },
+        {
+          "object": "till_line",
+          "do": [
+            "read",
+            "create"
+          ]
+        },
+        {
+          "object": "till_payment",
+          "do": [
+            "read",
+            "create"
+          ]
+        },
+        {
+          "object": "till_cash",
+          "do": [
+            "read",
+            "create"
+          ]
+        }
+      ]
+    }
+  ]
+}

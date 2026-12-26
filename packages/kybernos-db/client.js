@@ -985,7 +985,7 @@ window.__ModuleLoader__.load({
         .kbtb *{box-sizing:border-box}
         .kbtb button{font:inherit}
         .kbtb :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-        .kbtb-scr{position:relative}.kbtb-scrchat{position:absolute;margin:1px;border-radius:0 0 15px 15px;overflow:hidden;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base)}.kbtb-scrchat.float{z-index:2;border-radius:0 0 18px 18px}
+        .kbtb-scr{position:relative}.kbtb-scrchat{position:absolute;margin:1px;border-radius:0 0 15px 15px;overflow:hidden;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base)}.kbtb-scrchat.float{z-index:2;border-radius:0 0 18px 18px}.kbtb-scrsign{position:absolute;inset:0;z-index:3;margin:1px;border-radius:15px;overflow:auto;padding:16px;box-sizing:border-box;background:var(--dsw-alias-bg-base)}
         .kbtb-alm{display:block;width:100%;min-height:420px;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1)}
         .kbtb-main{container:kbtb-page / inline-size;display:flex;flex-direction:column;gap:14px;min-width:0}
         .kbtb .kb6-headrow .kb8-primary{gap:7px;transition:transform .14s cubic-bezier(.2,.8,.2,1),filter .14s}
@@ -1772,12 +1772,22 @@ window.__ModuleLoader__.load({
       // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the activity log); `shop`: it needs the Products
       // module; `names`: what a table is called there; `adds`: the shipped module Kaby turns on when no app has it. Inventory shows the goods of the products as « Stock ».
       // `over`: the card of the page this module opens from once a base has it, instead of a tile of its own (9: Creative Studio, else the video editor alone).
+      // `own`: its tables belong to other modules too, so only a base where its own module is on has it.
       // `page`: the file of screens/ that holds it, when it is not the shared one.
       // `screens`: the app of screens/ that shows it, in a frame, when its module is in the base (or when the database has every table of `whole`).
       const MODULES = Object.freeze([
         { id: 'products', label: { en: 'Products', fr: 'Produits' }, tables: ['product', 'product_variant'], shop: true, adds: 'products', screens: 'products', whole: ['product', 'product_variant', 'stock_move'], order: 10 },
         { id: 'sales', label: { en: 'Sales', fr: 'Ventes' }, tables: ['orders', 'product_promo'], adds: 'sales', screens: 'sales', whole: ['orders', 'order_line'], order: 11 },
-        { id: 'inventory', label: { en: 'Inventory', fr: 'Inventaire' }, tables: ['product', 'stock_move'], names: { product: { en: 'Stock', fr: 'Stock' } }, shop: true, order: 12 },
+        { id: 'inventory', label: { en: 'Inventory', fr: 'Stock' }, tables: ['product', 'stock_move'], names: { product: { en: 'Stock', fr: 'Stock' } }, needs: ['stock_transfer'], adds: 'inventory', screens: 'inventory', whole: ['stock_transfer', 'stock_count', 'product', 'stock_move'], order: 12 },
+        { id: 'purchases', label: { en: 'Purchases', fr: 'Achats' }, tables: ['purchase_order', 'receipt'], adds: 'purchases', screens: 'purchases', whole: ['purchase_order', 'purchase_line', 'receipt'], order: 12 },
+        { id: 'manufacturing', label: { en: 'Manufacturing', fr: 'Fabrication' }, tables: ['production', 'bom'], adds: 'manufacturing', screens: 'manufacturing', whole: ['production', 'production_step', 'bom'], order: 12 },
+        { id: 'quality', label: { en: 'Quality', fr: 'Qualité' }, tables: ['quality_check', 'quality_point', 'quality_issue'], adds: 'quality', screens: 'quality', whole: ['quality_check', 'quality_point', 'quality_issue'], order: 12 },
+        { id: 'maintenance', label: { en: 'Maintenance', fr: 'Maintenance' }, tables: ['equipment', 'care_job'], adds: 'maintenance', screens: 'maintenance', whole: ['equipment', 'care_plan', 'care_job'], order: 12 },
+        { id: 'pos', label: { en: 'Point of Sale', fr: 'Caisse' }, tables: ['till_sale', 'till_session'], adds: 'pos', screens: 'pos', whole: ['till_sale', 'till_line', 'till_payment', 'till_session', 'product'], order: 12 },
+        { id: 'invoicing', label: { en: 'Invoicing', fr: 'Facturation' }, tables: ['invoice', 'supplier_invoice', 'subscription'], adds: 'invoicing', screens: 'invoicing', whole: ['invoice', 'invoice_line', 'supplier_invoice', 'subscription'], order: 12 },
+        { id: 'expenses', label: { en: 'Expenses', fr: 'Dépenses' }, tables: ['expense'], adds: 'expenses', screens: 'expenses', whole: ['expense'], order: 12 },
+        { id: 'bank', label: { en: 'Bank', fr: 'Banque' }, tables: ['bank_line', 'bank_account'], adds: 'bank', screens: 'bank', whole: ['bank_line', 'bank_account'], order: 12 },
+        { id: 'books', label: { en: 'VAT and accountant', fr: 'TVA et comptable' }, tables: ['period'], adds: 'books', screens: 'books', whole: ['period'], order: 12 },
         { id: 'properties', label: { en: 'Real estate agency', fr: 'Agence immobilière' }, tables: ['property', 'lettings', 'sales'], needs: ['property'], adds: 'properties', screens: 'properties', whole: ['property', 'sales', 'lettings'], order: 13 },
         { id: 'issues', label: { en: 'ALM', fr: 'ALM' }, tables: ['test_run', 'bug', 'test_case', 'test_scenario', 'test_plan', 'test_result', 'milestone', 'alm_version', 'fix_campaign', 'worktree', 'delivery', 'improvement', 'case_proposal', 'handoff', 'issue', 'ticket'], needs: ['test_run', 'bug', 'issue', 'ticket'], adds: 'alm-fixes', screens: 'alm', whole: ['test_run', 'bug'], order: 14 },
         { id: 'knowledge', label: { en: 'Knowledge', fr: 'Connaissances' }, tables: ['knowledge_article'], adds: 'knowledge', screens: 'knowledge', whole: ['knowledge_article'], order: 15 },
@@ -1789,6 +1799,18 @@ window.__ModuleLoader__.load({
         { id: 'forms', label: { en: 'Forms', fr: 'Formulaires' }, tables: ['form', 'form_answer'], adds: 'forms', screens: 'forms', whole: ['form', 'form_question', 'form_answer'], order: 16 },
         { id: 'blog', label: { en: 'Blog', fr: 'Blog' }, tables: ['blog_post'], adds: 'blog', screens: 'blog', whole: ['blog_post'], order: 16 },
         { id: 'shop', label: { en: 'Online shop', fr: 'Boutique' }, tables: ['shop_delivery'], adds: 'shop', screens: 'shop', whole: ['shop_delivery', 'product', 'orders'], order: 16 },
+        { id: 'projects', label: { en: 'Projects', fr: 'Projets' }, tables: ['project', 'project_task'], own: true, adds: 'project-work', screens: 'project-work', whole: ['project', 'project_task', 'staff'], order: 16 },
+        { id: 'time', label: { en: 'Time', fr: 'Temps' }, tables: ['time_entry'], adds: 'time', screens: 'time', whole: ['time_entry', 'staff'], order: 16 },
+        { id: 'leave', label: { en: 'Time off', fr: 'Congés' }, tables: ['leave_move', 'closed_day', 'time_off'], needs: ['leave_move'], adds: 'leave', screens: 'leave', whole: ['leave_move', 'time_off', 'staff'], order: 16 },
+        { id: 'payroll', label: { en: 'Payroll', fr: 'Paie' }, tables: ['pay_item', 'pay_run', 'pay_code'], needs: ['pay_item'], adds: 'payroll', screens: 'payroll', whole: ['pay_item', 'pay_run', 'staff'], order: 16 },
+        { id: 'contracts', label: { en: 'Contracts', fr: 'Contrats' }, tables: ['contract'], needs: ['contract'], adds: 'contracts', screens: 'contracts', whole: ['contract', 'staff'], order: 16 },
+        { id: 'recruiting', label: { en: 'Recruiting', fr: 'Recrutement' }, tables: ['candidate', 'job'], needs: ['candidate'], adds: 'recruiting', screens: 'recruiting', whole: ['job', 'candidate'], order: 16 },
+        { id: 'fleet', label: { en: 'Fleet', fr: 'Flotte' }, tables: ['vehicle', 'vehicle_event', 'vehicle_driver'], adds: 'fleet', screens: 'fleet', whole: ['vehicle', 'vehicle_event'], order: 16 },
+        { id: 'resources', label: { en: 'Resources', fr: 'Ressources' }, tables: ['resource', 'resource_event'], adds: 'resources', screens: 'resources', whole: ['resource', 'resource_event'], order: 16 },
+        { id: 'events', label: { en: 'Events', fr: 'Évènements' }, tables: ['event', 'attendee'], adds: 'events', screens: 'events', whole: ['event', 'attendee'], order: 16 },
+        { id: 'courses', label: { en: 'Courses', fr: 'Cours' }, tables: ['course', 'lesson', 'quiz_question', 'enrolment'], needs: ['course'], adds: 'courses', screens: 'courses', whole: ['course', 'lesson', 'enrolment'], order: 16 },
+        { id: 'discussions', label: { en: 'Discussions', fr: 'Discussions' }, tables: ['channel', 'decision'], needs: ['channel'], adds: 'discussions', screens: 'discussions', whole: ['channel', 'decision'], order: 16 },
+        { id: 'calls', label: { en: 'Calls', fr: 'Appels' }, tables: ['meeting'], adds: 'calls', screens: 'calls', whole: ['meeting'], order: 16 },
         { id: 'creative', label: { en: 'Creative Studio', fr: 'Creative Studio' }, tables: ['creation', 'creative_asset', 'creation_export', 'campaign'], needs: ['creation'], adds: 'creative', screens: 'creative', whole: ['creation', 'creative_asset'], over: 9, order: 16 },
         { id: 'memory', label: { en: 'Memory', fr: 'Mémoire' }, tables: [LOG_TAB], any: true, free: true, order: 17 },
         { id: 'skills', label: { en: 'Skills', fr: 'Skills' }, tables: [LOG_TAB], any: true, free: true, order: 18 },
@@ -1810,7 +1832,7 @@ window.__ModuleLoader__.load({
       /** The table a module opens on in this database. */
       const firstOf = (m, d) => m.tables.find((k) => k === LOG_TAB || d.objects.some((o) => o.key === k)) || ''
       /** Whether this database holds what the module shows. */
-      const holds = (m, d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects) && d.objects.length > 0 && (m.any === true || (m.shop === true ? d.objects.some(isShop) : d.objects.some((o) => (m.needs || m.tables).includes(o.key))))
+      const holds = (m, d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects) && d.objects.length > 0 && (m.any === true || (m.own === true ? Array.isArray(d.modules) && d.modules.some((x) => x.id === m.screens && x.state === 'active') : m.shop === true ? d.objects.some(isShop) : d.objects.some((o) => (m.needs || m.tables).includes(o.key))))
       /** The way to the CRM when this app's contacts are the CRM's (one list, one screen: the CRM), else null: its Contacts tab then opens the CRM. */
       const crmOf = (d) => {
         if (!plain(d) || !Array.isArray(d.modules) || !d.modules.some((m) => m.id === 'crm' && m.state === 'active')) return null
@@ -5111,10 +5133,29 @@ window.__ModuleLoader__.load({
             window.addEventListener('message', hear)
             return () => window.removeEventListener('message', hear)
           }, [])
-          const frame = h('iframe', { ref, className: 'kbtb-alm', 'data-kb': 'alm-screens', src: url, title, allow: 'clipboard-write', style: tall > 0 ? { height: tall } : { height: 'calc(100vh - 90px)' } })
-          if (chat === null) return frame
+          // what a screen asks of the page around it: a document to sign (the e-signature's own screen comes over the frame, and says so when it closes) and a call (kybernos-call)
+          const [signing, setSigning] = useState(null)
+          useEffect(() => {
+            const hear = (e) => {
+              if (ref.current === null || e.source !== ref.current.contentWindow || e.origin !== window.location.origin || !plain(e.data)) return
+              if (plain(e.data.kbScreenSign) && typeof e.data.kbScreenSign.request === 'string') setSigning(e.data.kbScreenSign.request)
+              if (!plain(e.data.kbScreenCall) || typeof e.data.kbScreenCall.session !== 'string') return
+              const { session, mode } = e.data.kbScreenCall
+              let gone = true
+              try {
+                const line = window.__KB_CALL__
+                if (line && mode === 'listen' && typeof line.openMeeting === 'function') { line.openMeeting(session); gone = false } else if (line && mode !== 'listen' && typeof line.open === 'function') { line.open({ sessionId: session, agent: 'kaby', name: 'Kaby', mode: mode === 'video' ? 'video' : 'voice' }); gone = false }
+              } catch (x) { /* said below */ }
+              if (gone) e.source.postMessage({ kbScreenNoCall: true }, window.location.origin)
+            }
+            window.addEventListener('message', hear)
+            return () => window.removeEventListener('message', hear)
+          }, [])
+          const signed = () => { setSigning(null); try { ref.current.contentWindow.postMessage({ kbScreenSigned: true }, window.location.origin) } catch (e) { /* the frame is gone */ } }
+          const frame = h('iframe', { ref, className: 'kbtb-alm', 'data-kb': 'alm-screens', src: url, title, allow: 'clipboard-write; camera', style: tall > 0 ? { height: tall } : { height: 'calc(100vh - 90px)' } })
           return h('div', { className: 'kbtb-scr' }, frame,
-            ['page', 'kaby'].map((at) => { const room = rooms[at]; return room === null ? null : h('section', { key: at, className: 'kbtb-scrchat' + (at === 'kaby' ? ' float' : ''), 'data-kb': at === 'kaby' ? 'kaby-chat' : 'screen-chat', 'data-view': room.view, 'aria-label': kt('Chat avec Kaby', 'Chat with Kaby'), style: { left: room.x, top: room.y, width: room.w, height: room.h, visibility: room.show === true ? 'visible' : 'hidden' } },
+            signing === null ? null : h('section', { className: 'kbtb-scrsign', 'data-kb': 'screen-sign', 'aria-label': kt('Signature', 'Signature') }, h(SignaturesView, { key: signing, p: { db: { fingerprint: '' }, related: {}, refresh: () => {}, say: () => {}, setPlainTable: signed, start: signing, leave: signed } })),
+            chat === null ? null : ['page', 'kaby'].map((at) => { const room = rooms[at]; return room === null ? null : h('section', { key: at, className: 'kbtb-scrchat' + (at === 'kaby' ? ' float' : ''), 'data-kb': at === 'kaby' ? 'kaby-chat' : 'screen-chat', 'data-view': room.view, 'aria-label': kt('Chat avec Kaby', 'Chat with Kaby'), style: { left: room.x, top: room.y, width: room.w, height: room.h, visibility: room.show === true ? 'visible' : 'hidden' } },
               h(chat.Chat, { key: room.session, sessionId: room.session, view: room.view, runtime: chat.runtime })) }))
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)

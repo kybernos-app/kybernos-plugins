@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { buildUpdate, isUlid } from '../core/index.mjs'
 import { ensureBusiness, installModule, languageOfDb, readBusiness } from './engine.mjs'
 import { pathsOf } from './host.mjs'
+import { contractSigned } from './office-rows.mjs'
 import { validateModule } from './spec.mjs'
 
 export const SIGNATURES_MODULE = 'signatures'
@@ -169,6 +170,7 @@ export function signaturesDoor (service) {
       if (!built.ok) return fail('invalid', 'the mirror update does not fit: ' + ((built.errors[0] && built.errors[0].message) || ''))
       if (built.op === null) return { ok: true, applied: false }
       const r = b.db.apply(built.op) // idempotent on eventId; the ops row is the receipt, written with the update in one transaction (store/db.mjs)
+      if (r.ok && changes.status === 'completed') contractSigned(b.db, recordId, String(stamp).slice(0, 10))
       return r.ok ? { ok: true, applied: r.applied, ...(unattached === undefined ? {} : { unattached }) } : fail(r.code || 'failed', r.message || 'the base refused the mirror update')
     },
   })

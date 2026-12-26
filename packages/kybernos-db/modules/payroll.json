@@ -1,0 +1,504 @@
+{
+  "id": "payroll",
+  "version": "1.0.0",
+  "name": {
+    "en": "Payroll",
+    "fr": "Paie"
+  },
+  "description": {
+    "en": "What the payroll office needs each month: gathered, checked, sent. No payslip is worked out here.",
+    "fr": "Ce dont le cabinet de paie a besoin chaque mois : réuni, vérifié, envoyé. Aucun bulletin n’est calculé ici."
+  },
+  "requires": [
+    "core",
+    "people"
+  ],
+  "objects": [
+    {
+      "key": "pay_run",
+      "label": {
+        "en": "Months",
+        "fr": "Mois de paie"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Month",
+            "fr": "Mois"
+          }
+        },
+        {
+          "key": "month",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Month (2027-01)",
+            "fr": "Mois (2027-01)"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "open",
+              "label": {
+                "en": "Being prepared",
+                "fr": "En préparation"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "ok",
+              "label": {
+                "en": "Approved",
+                "fr": "Validé"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "sent",
+              "label": {
+                "en": "Sent",
+                "fr": "Envoyé"
+              },
+              "color": "green"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "version",
+          "type": "number",
+          "label": {
+            "en": "Version",
+            "fr": "Version"
+          }
+        },
+        {
+          "key": "sent_on",
+          "type": "date",
+          "label": {
+            "en": "Sent on",
+            "fr": "Envoyé le"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "pay_item",
+      "label": {
+        "en": "Pay items",
+        "fr": "Éléments de paie"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Item",
+            "fr": "Élément"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "required": true,
+          "inverse": {
+            "en": "Pay items",
+            "fr": "Éléments de paie"
+          },
+          "label": {
+            "en": "Employee",
+            "fr": "Employé"
+          }
+        },
+        {
+          "key": "run",
+          "type": "relation",
+          "to": "pay_run",
+          "inverse": {
+            "en": "Pay items",
+            "fr": "Éléments de paie"
+          },
+          "label": {
+            "en": "Month",
+            "fr": "Mois"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "required": true,
+          "options": [
+            {
+              "key": "ot25",
+              "label": {
+                "en": "Overtime at 25%",
+                "fr": "Heures sup. à 25 %"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "ot50",
+              "label": {
+                "en": "Overtime at 50%",
+                "fr": "Heures sup. à 50 %"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "cp",
+              "label": {
+                "en": "Paid leave",
+                "fr": "Congés payés"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "rtt",
+              "label": {
+                "en": "Extra days off",
+                "fr": "RTT"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "sick",
+              "label": {
+                "en": "Sick leave",
+                "fr": "Arrêt de travail"
+              },
+              "color": "red"
+            },
+            {
+              "key": "family",
+              "label": {
+                "en": "Family event",
+                "fr": "Évènement familial"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "unpaid",
+              "label": {
+                "en": "Unpaid",
+                "fr": "Sans solde"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "meal",
+              "label": {
+                "en": "Meal vouchers",
+                "fr": "Titres-restaurant"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "bonus",
+              "label": {
+                "en": "Bonus",
+                "fr": "Prime"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "refund",
+              "label": {
+                "en": "Costs to refund",
+                "fr": "Frais à rembourser"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Nature",
+            "fr": "Nature"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "choice",
+          "options": [
+            {
+              "key": "hours",
+              "label": {
+                "en": "hours",
+                "fr": "heures"
+              }
+            },
+            {
+              "key": "days",
+              "label": {
+                "en": "days",
+                "fr": "jours"
+              }
+            },
+            {
+              "key": "pieces",
+              "label": {
+                "en": "pieces",
+                "fr": "titres"
+              }
+            }
+          ],
+          "label": {
+            "en": "Unit",
+            "fr": "Unité"
+          }
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "currency": "EUR",
+          "protection": "personal",
+          "label": {
+            "en": "Amount",
+            "fr": "Montant"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "ready",
+              "label": {
+                "en": "Ready",
+                "fr": "Prêt"
+              },
+              "color": "green"
+            },
+            {
+              "key": "check",
+              "label": {
+                "en": "To check",
+                "fr": "À vérifier"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "out",
+              "label": {
+                "en": "Left out",
+                "fr": "Écarté"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "origin",
+          "type": "choice",
+          "options": [
+            {
+              "key": "typed",
+              "label": {
+                "en": "Typed in",
+                "fr": "Saisi à la main"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "time",
+              "label": {
+                "en": "Time",
+                "fr": "Temps"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "leave",
+              "label": {
+                "en": "Leave",
+                "fr": "Congés"
+              },
+              "color": "teal"
+            }
+          ],
+          "label": {
+            "en": "Comes from",
+            "fr": "Vient de"
+          }
+        }
+      ]
+    },
+    {
+      "key": "pay_code",
+      "label": {
+        "en": "Payroll codes",
+        "fr": "Codes du logiciel"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Code",
+            "fr": "Code"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "required": true,
+          "options": [
+            {
+              "key": "ot25",
+              "label": {
+                "en": "Overtime at 25%",
+                "fr": "Heures sup. à 25 %"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "ot50",
+              "label": {
+                "en": "Overtime at 50%",
+                "fr": "Heures sup. à 50 %"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "cp",
+              "label": {
+                "en": "Paid leave",
+                "fr": "Congés payés"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "rtt",
+              "label": {
+                "en": "Extra days off",
+                "fr": "RTT"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "sick",
+              "label": {
+                "en": "Sick leave",
+                "fr": "Arrêt de travail"
+              },
+              "color": "red"
+            },
+            {
+              "key": "family",
+              "label": {
+                "en": "Family event",
+                "fr": "Évènement familial"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "unpaid",
+              "label": {
+                "en": "Unpaid",
+                "fr": "Sans solde"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "meal",
+              "label": {
+                "en": "Meal vouchers",
+                "fr": "Titres-restaurant"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "bonus",
+              "label": {
+                "en": "Bonus",
+                "fr": "Prime"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "refund",
+              "label": {
+                "en": "Costs to refund",
+                "fr": "Frais à rembourser"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Nature",
+            "fr": "Nature"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "staff",
+      "fields": [
+        {
+          "key": "payref",
+          "type": "text",
+          "protection": "personal",
+          "label": {
+            "en": "Payroll number",
+            "fr": "Matricule de paie"
+          }
+        },
+        {
+          "key": "week_base",
+          "type": "number",
+          "label": {
+            "en": "Overtime starts after (h a week)",
+            "fr": "Heures sup. au-delà de (h par semaine)"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "pay_item",
+      "id": "payroll-1-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    }
+  ]
+}

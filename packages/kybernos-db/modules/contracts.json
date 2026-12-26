@@ -1,0 +1,329 @@
+{
+  "id": "contracts",
+  "version": "1.0.0",
+  "name": {
+    "en": "Contracts",
+    "fr": "Contrats"
+  },
+  "description": {
+    "en": "Your contracts: the last day to act before each one renews, the letter to end it, and the signature.",
+    "fr": "Tes contrats : le dernier jour pour agir avant chaque renouvellement, la lettre pour en sortir, et la signature."
+  },
+  "requires": [
+    "core",
+    "people",
+    "signatures"
+  ],
+  "objects": [
+    {
+      "key": "contract",
+      "label": {
+        "en": "Contracts",
+        "fr": "Contrats"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Contract",
+            "fr": "Contrat"
+          }
+        },
+        {
+          "key": "party",
+          "type": "text",
+          "label": {
+            "en": "With",
+            "fr": "Avec"
+          }
+        },
+        {
+          "key": "contact",
+          "type": "relation",
+          "to": "contact",
+          "inverse": {
+            "en": "Contracts",
+            "fr": "Contrats"
+          },
+          "label": {
+            "en": "Contact",
+            "fr": "Contact"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "options": [
+            {
+              "key": "supplier",
+              "label": {
+                "en": "Supplier",
+                "fr": "Fournisseur"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "client",
+              "label": {
+                "en": "Customer",
+                "fr": "Client"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "lease",
+              "label": {
+                "en": "Lease",
+                "fr": "Bail"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "work",
+              "label": {
+                "en": "Employment",
+                "fr": "Contrat de travail"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "insurance",
+              "label": {
+                "en": "Insurance",
+                "fr": "Assurance"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Kind",
+            "fr": "Type"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "tosign",
+              "label": {
+                "en": "To sign",
+                "fr": "À signer"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "active",
+              "label": {
+                "en": "Active",
+                "fr": "Actif"
+              },
+              "color": "green"
+            },
+            {
+              "key": "ending",
+              "label": {
+                "en": "Being ended",
+                "fr": "Résiliation en cours"
+              },
+              "color": "red"
+            },
+            {
+              "key": "ended",
+              "label": {
+                "en": "Ended",
+                "fr": "Terminé"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "start",
+          "type": "date",
+          "label": {
+            "en": "Start",
+            "fr": "Début"
+          }
+        },
+        {
+          "key": "end",
+          "type": "date",
+          "label": {
+            "en": "End",
+            "fr": "Fin"
+          }
+        },
+        {
+          "key": "notice",
+          "type": "number",
+          "label": {
+            "en": "Notice (days)",
+            "fr": "Préavis (jours)"
+          }
+        },
+        {
+          "key": "renew",
+          "type": "choice",
+          "options": [
+            {
+              "key": "auto",
+              "label": {
+                "en": "Renews by itself",
+                "fr": "Se renouvelle tout seul"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "stop",
+              "label": {
+                "en": "Stops",
+                "fr": "S’arrête"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "open",
+              "label": {
+                "en": "No end date",
+                "fr": "Sans date de fin"
+              },
+              "color": "blue"
+            }
+          ],
+          "label": {
+            "en": "At the end",
+            "fr": "À la fin"
+          }
+        },
+        {
+          "key": "renew_months",
+          "type": "number",
+          "label": {
+            "en": "Renewed for (months)",
+            "fr": "Renouvelé pour (mois)"
+          }
+        },
+        {
+          "key": "act_by",
+          "type": "date",
+          "label": {
+            "en": "Last day to act",
+            "fr": "Dernier jour pour agir"
+          }
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Amount a month",
+            "fr": "Montant par mois"
+          }
+        },
+        {
+          "key": "owner",
+          "type": "relation",
+          "to": "staff",
+          "inverse": {
+            "en": "Contracts",
+            "fr": "Contrats"
+          },
+          "label": {
+            "en": "In charge",
+            "fr": "Responsable"
+          }
+        },
+        {
+          "key": "signed_on",
+          "type": "date",
+          "label": {
+            "en": "Signed on",
+            "fr": "Signé le"
+          }
+        },
+        {
+          "key": "body",
+          "type": "longtext",
+          "label": {
+            "en": "Text",
+            "fr": "Texte"
+          }
+        },
+        {
+          "key": "document",
+          "type": "attachment",
+          "label": {
+            "en": "Document",
+            "fr": "Document"
+          }
+        },
+        {
+          "key": "proof",
+          "type": "attachment",
+          "label": {
+            "en": "Proof that the letter was sent",
+            "fr": "Preuve d’envoi de la lettre"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "signature_requests",
+      "fields": [
+        {
+          "key": "contract",
+          "type": "relation",
+          "to": "contract",
+          "inverse": {
+            "en": "Signatures",
+            "fr": "Signatures"
+          },
+          "label": {
+            "en": "Contract",
+            "fr": "Contrat"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "contract",
+      "id": "contracts-1-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    },
+    {
+      "object": "contract",
+      "id": "contracts-2-act",
+      "name": {
+        "en": "Last days to act",
+        "fr": "Derniers jours pour agir"
+      },
+      "kind": "calendar",
+      "date": "act_by"
+    }
+  ]
+}

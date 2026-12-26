@@ -1,0 +1,362 @@
+{
+  "id": "expenses",
+  "version": "1.0.0",
+  "name": {
+    "en": "Expenses",
+    "fr": "Dépenses"
+  },
+  "description": {
+    "en": "Drop a receipt, Kaby reads it, you approve. What people paid themselves is paid back.",
+    "fr": "Dépose un reçu, Kaby le lit, tu valides. Ce que chacun a avancé lui est remboursé."
+  },
+  "requires": [
+    "core",
+    "finance"
+  ],
+  "objects": [
+    {
+      "key": "expense",
+      "label": {
+        "en": "Expenses",
+        "fr": "Dépenses"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Shop",
+            "fr": "Marchand"
+          }
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "label": {
+            "en": "Amount with tax",
+            "fr": "Montant TTC"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "vat",
+          "type": "money",
+          "label": {
+            "en": "VAT to recover",
+            "fr": "TVA récupérable"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "category",
+          "type": "choice",
+          "label": {
+            "en": "Category",
+            "fr": "Catégorie"
+          },
+          "options": [
+            {
+              "key": "goods",
+              "label": {
+                "en": "Goods",
+                "fr": "Marchandises"
+              }
+            },
+            {
+              "key": "works",
+              "label": {
+                "en": "Subcontracting",
+                "fr": "Sous-traitance"
+              }
+            },
+            {
+              "key": "rent",
+              "label": {
+                "en": "Rent",
+                "fr": "Loyer"
+              }
+            },
+            {
+              "key": "tools",
+              "label": {
+                "en": "Software",
+                "fr": "Logiciels"
+              }
+            },
+            {
+              "key": "supplies",
+              "label": {
+                "en": "Supplies",
+                "fr": "Fournitures"
+              }
+            },
+            {
+              "key": "meals",
+              "label": {
+                "en": "Meals",
+                "fr": "Repas"
+              }
+            },
+            {
+              "key": "travel",
+              "label": {
+                "en": "Travel",
+                "fr": "Déplacement"
+              }
+            },
+            {
+              "key": "lodging",
+              "label": {
+                "en": "Hotel",
+                "fr": "Hôtel"
+              }
+            },
+            {
+              "key": "phone",
+              "label": {
+                "en": "Phone and Internet",
+                "fr": "Téléphone et Internet"
+              }
+            },
+            {
+              "key": "insurance",
+              "label": {
+                "en": "Insurance",
+                "fr": "Assurance"
+              }
+            },
+            {
+              "key": "fees",
+              "label": {
+                "en": "Fees",
+                "fr": "Honoraires"
+              }
+            },
+            {
+              "key": "bank",
+              "label": {
+                "en": "Bank",
+                "fr": "Banque"
+              }
+            },
+            {
+              "key": "other",
+              "label": {
+                "en": "Other",
+                "fr": "Autre"
+              }
+            }
+          ]
+        },
+        {
+          "key": "who",
+          "type": "text",
+          "label": {
+            "en": "Spent by",
+            "fr": "Engagée par"
+          }
+        },
+        {
+          "key": "paid_with",
+          "type": "choice",
+          "label": {
+            "en": "Paid with",
+            "fr": "Payée avec"
+          },
+          "options": [
+            {
+              "key": "own",
+              "label": {
+                "en": "Their own money",
+                "fr": "Son argent"
+              }
+            },
+            {
+              "key": "company",
+              "label": {
+                "en": "The company’s money",
+                "fr": "L’argent de la société"
+              }
+            }
+          ]
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "incomplete",
+              "label": {
+                "en": "Receipt missing",
+                "fr": "Sans reçu"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "todo",
+              "label": {
+                "en": "To approve",
+                "fr": "À valider"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "repay",
+              "label": {
+                "en": "To pay back",
+                "fr": "À rembourser"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "repaid",
+              "label": {
+                "en": "Paid back",
+                "fr": "Remboursée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "ok",
+              "label": {
+                "en": "Approved",
+                "fr": "Validée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "refused",
+              "label": {
+                "en": "Refused",
+                "fr": "Refusée"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "receipt",
+          "type": "attachment",
+          "label": {
+            "en": "Receipt",
+            "fr": "Reçu"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Reason",
+            "fr": "Motif"
+          }
+        },
+        {
+          "key": "rebill",
+          "type": "relation",
+          "label": {
+            "en": "Bill to",
+            "fr": "À refacturer à"
+          },
+          "to": "contact",
+          "inverse": {
+            "en": "Expenses to bill",
+            "fr": "Dépenses à refacturer"
+          }
+        },
+        {
+          "key": "billed",
+          "type": "text",
+          "label": {
+            "en": "Billed on",
+            "fr": "Refacturée sur"
+          }
+        },
+        {
+          "key": "why",
+          "type": "text",
+          "label": {
+            "en": "Why it was refused",
+            "fr": "Pourquoi elle est refusée"
+          }
+        },
+        {
+          "key": "doubt",
+          "type": "text",
+          "label": {
+            "en": "To check",
+            "fr": "À vérifier"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "payment_part",
+      "fields": [
+        {
+          "key": "expense",
+          "type": "relation",
+          "label": {
+            "en": "Expense",
+            "fr": "Dépense"
+          },
+          "to": "expense",
+          "inverse": {
+            "en": "Payments",
+            "fr": "Paiements"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "expense",
+      "id": "expense-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "expense",
+      "id": "expense-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "expense",
+      "id": "expense-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "date"
+    }
+  ]
+}

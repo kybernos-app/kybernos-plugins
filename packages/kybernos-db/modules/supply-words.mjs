@@ -1,0 +1,43 @@
+// What each gesture of supply-acts.mjs is called, in the approvals and in the tool of Kaby, with what it is given.
+//
+//   ACT_WORDS[op] = { en, fr, args }     `args` in one line, for the agent
+
+const w = (en, fr, args) => Object.freeze({ en, fr, args })
+export const ACT_WORDS = Object.freeze({
+  order_ask: w('Ask for a price:', 'Demander un prix :', 'id'),
+  order_compare: w('Ask other suppliers for their price:', 'Demander leur prix à d’autres fournisseurs :', 'id, contacts [contact id]'),
+  order_send: w('Send the order to the supplier:', 'Envoyer la commande au fournisseur :', 'id'),
+  order_receive: w('Receive the order:', 'Réceptionner la commande :', 'id, slip?, place?, lines [{ line, accepted, refused?, why?, lot?, expires? }]'),
+  order_return: w('Return goods of the order:', 'Renvoyer des articles de la commande :', 'id, line, quantity, why?, again (true: others are expected in their place)'),
+  order_drop: w('Stop expecting the rest of the order:', 'Ne plus attendre le reste de la commande :', 'id, line?'),
+  order_close: w('Close the order:', 'Clore la commande :', 'id'),
+  order_cancel: w('Cancel the order:', 'Annuler la commande :', 'id'),
+  order_reopen: w('Open the order again:', 'Rouvrir la commande :', 'id'),
+  buy: w('Prepare orders for suppliers:', 'Préparer des commandes aux fournisseurs :', 'items [{ variant, quantity, contact? }], note?'),
+  transfer_new: w('Prepare a transfer:', 'Préparer un transfert :', 'from?, dest, items [{ variant, quantity, lot? }]'),
+  transfer_send: w('Send the transfer:', 'Envoyer le transfert :', 'id'),
+  transfer_receive: w('Receive the transfer:', 'Réceptionner le transfert :', 'id, lines? [{ line, got }]'),
+  count_new: w('Start a stock count:', 'Commencer un inventaire :', 'warehouse?, blind?, variants?'),
+  count_apply: w('Apply the stock count:', 'Appliquer l’inventaire :', 'id, partial?'),
+  lot_recall: w('Recall the lot and all that was made with it:', 'Rappeler le lot et tout ce qui en est fait :', 'id, why?'),
+  bom_version: w('Make a new version of the bill of materials:', 'Créer une nouvelle version de la nomenclature :', 'id'),
+  bom_live: w('Use the bill of materials:', 'Utiliser la nomenclature :', 'id'),
+  make: w('Make work orders:', 'Créer des ordres de fabrication :', 'items [{ variant, quantity, due?, source? }], confirm?'),
+  work_state: w('Move the work order:', 'Faire avancer l’ordre de fabrication :', 'id, status (draft, ready, doing, done, cancelled)'),
+  declare: w('Declare what was made:', 'Déclarer la production :', 'id, good, scrap?, why?, lot?, expires?, short? (only when the person says that the missing component was really used)'),
+  undo_run: w('Take a declaration back:', 'Annuler une déclaration :', 'id (production_run), why?'),
+  step: w('Run a step:', 'Pointer une étape :', 'id (production_step), do (start, pause, end)'),
+  check_new: w('Plan a check:', 'Prévoir un contrôle :', 'point, lot?'),
+  check_result: w('Write the result of a check:', 'Noter le résultat du contrôle :', 'id, passed (yes/no or photo check) or value (measure)'),
+  check_again: w('Check again:', 'Contrôler à nouveau :', 'id'),
+  issue_decide: w('Decide about the issue:', 'Décider pour le défaut :', 'id, decision (keep, fix, scrap, back), cause?'),
+  issue_done: w('Settle the issue:', 'Régler le défaut :', 'id'),
+  breakdown: w('Report a breakdown:', 'Signaler une panne :', 'equipment, title'),
+  repaired: w('It runs again:', 'Remettre en marche :', 'id (care_job), cost?, notes?'),
+  care_done: w('A planned care is done:', 'Entretien fait :', 'plan or id (care_job), cost?, notes?'),
+  till_open: w('Open the till:', 'Ouvrir la caisse :', ''),
+  till_sell: w('Sell at the till:', 'Encaisser à la caisse :', ''),
+  till_refund: w('Refund at the till:', 'Rembourser à la caisse :', ''),
+  till_cash: w('Move cash of the till:', 'Entrée ou sortie d’espèces :', ''),
+  till_close: w('Close the till:', 'Fermer la caisse :', ''),
+})

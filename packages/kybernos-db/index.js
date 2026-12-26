@@ -29,6 +29,7 @@ import { businessOf, moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { joinThread, makeHeld } from './held.mjs'
 import { makeRules } from './modules/rules.mjs'
 import { makeSite } from './web/register.mjs'
+import { makeCards } from './pay/cards.mjs'
 import { makeAskOnce } from './agent/ask-once.mjs'
 import { ruleTool } from './agent/rule-tools.mjs'
 import { makeScreenComments } from './screen-comments.mjs'
@@ -36,8 +37,15 @@ import { makeScreenLayouts } from './screen-layouts.mjs'
 import { stockTools } from './agent/stock-tools.mjs'
 import { almTools } from './agent/alm-tools.mjs'
 import { ALM, ALM_FIXES, activeIn } from './modules/alm.mjs'
-import { APPOINTMENTS, OFFERED } from './modules/shipped.mjs'
+import { APPOINTMENTS, GOODS, MONEY, OFFERED } from './modules/shipped.mjs'
+import { makeContractDoor } from './modules/contract-door.mjs'
+import { COURSES } from './modules/meet-rows.mjs'
+import { LEAVE, PAYROLL } from './modules/team-rows.mjs'
+import { teamTool } from './agent/team-tools.mjs'
 import { slotTool } from './agent/slot-tool.mjs'
+import { makeDocuments } from './agent/documents.mjs'
+import { moneyTools } from './agent/finance-tools.mjs'
+import { supplyTools } from './agent/supply-tools.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
 import { esignGate, esignTools } from './agent/esign-tools.mjs'
 import { isReserved, makeAccess } from './access/index.mjs'
@@ -45,6 +53,7 @@ import { makeLinks } from './live/links.mjs'
 import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
 import { contactsDoor } from './modules/contacts.mjs'
+import { RECORD_CONTEXT, makeRecordChat } from './modules/record-chat.mjs'
 import { makeTicketChat, mountChatContext, mountTicketContext } from './modules/ticket-chat.mjs'
 import { makeSharing } from './share/service.mjs'
 import { mountRightsRoutes, mountRoutes, projectReadHandler, projectChangeHandler, projectViewRoutes, ROUTE } from './routes.mjs'
@@ -62,6 +71,7 @@ import { envHosting, unavailableHosting } from './remote/hosting.mjs'
 import { makePublisher } from './remote/publisher.mjs'
 import { REGISTRY_FILE, openPublishedRegistry } from './remote/registry.mjs'
 import { DB_TEMPLATE_POINT } from './template.mjs'
+import { makeServices } from './connect/service.mjs'
 import { makeLive } from './live/service.mjs'
 import { mountLiveRoutes } from './live/routes.mjs'
 import { makeSignatures } from './esign/index.mjs'
@@ -325,6 +335,8 @@ export function apply (ctx, options = {}) {
     const retraits = []
     // The business rules (modules/rules.mjs): what the store refuses, what waits for the person, what is done once a record is written.
     const rules = makeRules({ service, access, paths: pathsOf(dbsDir(home)), file: join(dirname(dbsDir(home)), 'rules.json'), four: () => held?.kept() ?? null, ask: makeAskOnce({ get: (name) => ctx.get(name), purpose: 'kybernos-rule-read' }), log: say })
+    // Receipts and invoices, read once whether they are dropped on the page or sent in a chat (agent/documents.mjs).
+    const documents = makeDocuments({ service: seen, ask: makeAskOnce({ get: (name) => ctx.get(name), purpose: 'kybernos-document-read', ms: 40000 }), files: () => ctx.get('attachments'), ...options.documentPorts })
     const publisher = buildPublisher({ home, service, options, holder })
     tellWhenReady(options)
     retraits.push(publishSeam(service, () => api, access, { ...rules.deals, skills: rules.skills }, (...args) => (held === null ? NOT_HELD : held.call(...args)), {
@@ -346,7 +358,8 @@ export function apply (ctx, options = {}) {
     // The routes of the Tables page (routes.mjs): every data route needs DSH's signed session.
     const remote = publisher === null ? undefined : { info: (id) => publisher.info(id), hosting: () => publisher.hostingState() }
     let moduleAdded = () => {} // the tools of a module, once the tools are there
-    const api = makeApi({ service: seen, ports: { paths: pathsOf(dbsDir(home)), added: (id) => moduleAdded(id), hold: (...args) => (held === null ? NOT_HELD : held.call(...args)), markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
+    const cards = makeCards({ file: join(dirname(dbsDir(home)), 'cards.json') })
+    const api = makeApi({ service: seen, ports: { cards, paths: pathsOf(dbsDir(home)), added: (id) => moduleAdded(id), hold: (...args) => (held === null ? NOT_HELD : held.call(...args)), markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
     // The usual Tables listener serves owner routes. Never offer it as a
     // member gateway. Only a trusted host can inject a separate registrar,
     // an explicit database and its administrator-managed policy file.
@@ -411,6 +424,14 @@ export function apply (ctx, options = {}) {
       if (timer !== undefined && timer !== null && typeof timer.unref === 'function') timer.unref()
       retraits.push(() => clearInterval(timer))
     } catch (e) { live = null; say('live orders not available: ' + why(e)) }
+    // The e-invoicing platform and the card payments (connect/): asked on a click, and what they answered looked at again from time to time.
+    let services = null
+    try {
+      services = makeServices({ service, cards, ...options.servicePorts })
+      const timer = setInterval(() => { services.tick().catch((e) => say('the invoicing services could not be looked at: ' + why(e))) }, Number.isFinite(options.servicesEveryMs) ? options.servicesEveryMs : 600000)
+      if (typeof timer.unref === 'function') timer.unref()
+      retraits.push(() => clearInterval(timer))
+    } catch (e) { services = null; say('invoicing services not available: ' + why(e)) }
     // Native e-signature (esign/): the evidence store is the truth, the business `signature_requests` table its mirror, kept in step by an outbox. Opened lazily on the
     // first request or delivery; a failure to build it leaves every other route in place and never stops DSH from starting.
     let signatures = null
@@ -434,12 +455,15 @@ export function apply (ctx, options = {}) {
     // The chat of a ticket is a session of DSH, one per ticket (modules/ticket-chat.mjs).
     const tickets = makeTicketChat({ service, seen, folder: join(dirname(dbsDir(home)), 'helpdesk'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [] })
     mountTicketContext(ctx, tickets, access.asAgent, say)
+    // So is the chat of a channel or of a call (modules/record-chat.mjs).
+    const talks = makeRecordChat({ service, seen, folder: join(dirname(dbsDir(home)), 'discussions'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [] })
+    mountChatContext(ctx, { name: RECORD_CONTEXT, chat: talks, asAgent: access.asAgent, log: say })
     mountChatContext(ctx, { name: 'kybernos:app-chat', chat: comments, asAgent: access.asAgent, log: say })
     const mountWeb = (c) => {
       try {
         const own = c.get('webServer')
         const webServer = own === undefined ? undefined : access.guardServer(own, isReserved)
-        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site))
+        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site, makeContractDoor({ api, service, signatures }), talks, cards, documents, services ?? undefined))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
         if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }
@@ -468,7 +492,7 @@ export function apply (ctx, options = {}) {
         // these tools cost words in every chat: they are there only once the base has a module they serve
         const there = new Set()
         const once = (name, tools) => { if (!there.has(name)) { there.add(name); for (const tool of tools()) put(tool) } }
-        const toolsFor = (id) => { once('layout', () => [layouts.tool()]); if (id === ALM || id === ALM_FIXES) once('alm', () => almTools(seen, { signer })); if (id === APPOINTMENTS) once('slots', () => [slotTool(seen)]) }
+        const toolsFor = (id) => { once('layout', () => [layouts.tool()]); if (id === ALM || id === ALM_FIXES) once('alm', () => almTools(seen, { signer })); if (id === APPOINTMENTS) once('slots', () => [slotTool(seen)]); if (GOODS.includes(id)) once('supply', () => supplyTools(seen, { signer, hold })); if (MONEY.includes(id)) once('money', () => moneyTools(seen, { signer, hold, documents })); if (id === LEAVE || id === PAYROLL || id === COURSES) once('team', () => [teamTool(seen, { signer })]) }
         moduleAdded = toolsFor
         for (const tool of [...dbTools(seen, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(seen, { paths: pathsOf(dbsDir(home)), added: toolsFor }), ...stockTools(seen, { signer, hold }), comments.tool(signer), ruleTool(rules, signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
         const base = businessOf(service, pathsOf(dbsDir(home)))

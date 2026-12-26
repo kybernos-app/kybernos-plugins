@@ -22,7 +22,7 @@ import { PROFILE_LIMITS, isPlain, normalizeField, normalizeProfiles, normalizeVi
 import { findObject, normalizeObject } from '../store/catalog.mjs'
 import { checkPair, languagesOf, pick } from '../template.mjs'
 
-export const MODULE_LIMITS = Object.freeze({ objects: 8, fields: 40, views: 24, extends: 8, requires: 8, options: 30 })
+export const MODULE_LIMITS = Object.freeze({ objects: 8, fields: 40, views: 24, extends: 8, requires: 8, options: 100 })
 export const MODULE_ID = /^[a-z][a-z0-9-]{1,31}$/
 const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/
 const FIELD_KEY = /^[a-z][a-z0-9_]{0,39}$/

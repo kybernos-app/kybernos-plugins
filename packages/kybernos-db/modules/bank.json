@@ -1,0 +1,322 @@
+{
+  "id": "bank",
+  "version": "1.0.0",
+  "name": {
+    "en": "Bank",
+    "fr": "Banque"
+  },
+  "description": {
+    "en": "Your bank transactions, linked to the invoices, purchases and expenses they pay.",
+    "fr": "Tes opérations bancaires, reliées aux factures, aux achats et aux notes de frais qu’elles paient."
+  },
+  "requires": [
+    "core",
+    "finance"
+  ],
+  "objects": [
+    {
+      "key": "bank_account",
+      "label": {
+        "en": "Accounts",
+        "fr": "Comptes"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Account",
+            "fr": "Compte"
+          }
+        },
+        {
+          "key": "iban",
+          "type": "text",
+          "label": {
+            "en": "IBAN",
+            "fr": "IBAN"
+          },
+          "protection": "sensitive"
+        },
+        {
+          "key": "how",
+          "type": "choice",
+          "label": {
+            "en": "Transactions come",
+            "fr": "Arrivée des opérations"
+          },
+          "options": [
+            {
+              "key": "import",
+              "label": {
+                "en": "From a statement",
+                "fr": "Par relevé importé"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "live",
+              "label": {
+                "en": "By themselves",
+                "fr": "Toutes seules"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "balance",
+          "type": "money",
+          "label": {
+            "en": "Balance",
+            "fr": "Solde"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "seen",
+          "type": "date",
+          "label": {
+            "en": "Up to date on",
+            "fr": "À jour au"
+          }
+        }
+      ]
+    },
+    {
+      "key": "bank_line",
+      "label": {
+        "en": "Transactions",
+        "fr": "Opérations"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Label",
+            "fr": "Libellé"
+          }
+        },
+        {
+          "key": "account",
+          "type": "relation",
+          "label": {
+            "en": "Account",
+            "fr": "Compte"
+          },
+          "to": "bank_account",
+          "inverse": {
+            "en": "Transactions",
+            "fr": "Opérations"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "amount",
+          "type": "money",
+          "label": {
+            "en": "Amount",
+            "fr": "Montant"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "todo",
+              "label": {
+                "en": "To match",
+                "fr": "À rapprocher"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Matched",
+                "fr": "Rapprochée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "aside",
+              "label": {
+                "en": "Set aside",
+                "fr": "Mise de côté"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "payments",
+          "type": "relation",
+          "label": {
+            "en": "Payments",
+            "fr": "Paiements"
+          },
+          "many": true,
+          "to": "payment",
+          "inverse": {
+            "en": "Transactions",
+            "fr": "Opérations"
+          }
+        },
+        {
+          "key": "note",
+          "type": "text",
+          "label": {
+            "en": "Matched with",
+            "fr": "Rapprochée avec"
+          }
+        },
+        {
+          "key": "fee",
+          "type": "money",
+          "label": {
+            "en": "Fees kept by the provider",
+            "fr": "Frais retenus"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "category",
+          "type": "choice",
+          "label": {
+            "en": "Without a document",
+            "fr": "Sans pièce"
+          },
+          "options": [
+            {
+              "key": "bank",
+              "label": {
+                "en": "Bank fees",
+                "fr": "Frais de banque"
+              }
+            },
+            {
+              "key": "taxes",
+              "label": {
+                "en": "Taxes and social charges",
+                "fr": "Impôts et cotisations"
+              }
+            },
+            {
+              "key": "wages",
+              "label": {
+                "en": "Wages",
+                "fr": "Salaires"
+              }
+            },
+            {
+              "key": "own",
+              "label": {
+                "en": "Between my accounts",
+                "fr": "Entre mes comptes"
+              }
+            },
+            {
+              "key": "capital",
+              "label": {
+                "en": "Money from the owners",
+                "fr": "Apport des associés"
+              }
+            },
+            {
+              "key": "refund",
+              "label": {
+                "en": "Refund",
+                "fr": "Remboursement"
+              }
+            },
+            {
+              "key": "income",
+              "label": {
+                "en": "Other income",
+                "fr": "Autre recette"
+              }
+            },
+            {
+              "key": "other",
+              "label": {
+                "en": "Other purchase",
+                "fr": "Autre achat"
+              }
+            }
+          ]
+        },
+        {
+          "key": "key",
+          "type": "text",
+          "label": {
+            "en": "Reference of the bank",
+            "fr": "Référence de la banque"
+          }
+        },
+        {
+          "key": "made",
+          "type": "text",
+          "label": {
+            "en": "Payments made by the match",
+            "fr": "Paiements créés par le rapprochement"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [],
+  "views": [
+    {
+      "object": "bank_line",
+      "id": "bank-line-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "bank_line",
+      "id": "bank-line-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "bank_account",
+      "id": "bank-account-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ]
+}

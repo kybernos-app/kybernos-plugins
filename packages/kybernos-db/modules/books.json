@@ -1,0 +1,122 @@
+{
+  "id": "books",
+  "version": "1.0.0",
+  "name": {
+    "en": "VAT and accountant",
+    "fr": "TVA et comptable"
+  },
+  "description": {
+    "en": "The VAT of the month, what is missing, and the file for your accountant.",
+    "fr": "La TVA du mois, ce qui manque, et le dossier pour ton comptable."
+  },
+  "requires": [
+    "core",
+    "finance"
+  ],
+  "objects": [
+    {
+      "key": "period",
+      "label": {
+        "en": "Months",
+        "fr": "Mois"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Month",
+            "fr": "Mois"
+          }
+        },
+        {
+          "key": "month",
+          "type": "date",
+          "label": {
+            "en": "First day",
+            "fr": "Premier jour"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "open",
+              "label": {
+                "en": "Open",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "closed",
+              "label": {
+                "en": "Closed",
+                "fr": "Clôturé"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "collected",
+          "type": "money",
+          "label": {
+            "en": "VAT collected",
+            "fr": "TVA collectée"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "deductible",
+          "type": "money",
+          "label": {
+            "en": "VAT to recover",
+            "fr": "TVA déductible"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "due",
+          "type": "money",
+          "label": {
+            "en": "VAT to pay",
+            "fr": "TVA à payer"
+          },
+          "precision": 2,
+          "currency": "EUR"
+        },
+        {
+          "key": "sent",
+          "type": "date",
+          "label": {
+            "en": "Given to the accountant on",
+            "fr": "Remis au comptable le"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [],
+  "views": [
+    {
+      "object": "period",
+      "id": "period-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    }
+  ]
+}

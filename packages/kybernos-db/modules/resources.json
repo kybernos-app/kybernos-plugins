@@ -1,0 +1,383 @@
+{
+  "id": "resources",
+  "version": "1.0.0",
+  "name": {
+    "en": "Resources",
+    "fr": "Ressources"
+  },
+  "description": {
+    "en": "Machines, cameras, sensors and doors your agents may use: what each one is, what Kaby may do with it, and what happened.",
+    "fr": "Machines, caméras, capteurs et portails que tes agents peuvent utiliser : ce que chacun est, ce que Kaby peut en faire, et ce qui s’est passé."
+  },
+  "requires": [
+    "core"
+  ],
+  "objects": [
+    {
+      "key": "resource",
+      "label": {
+        "en": "Resources",
+        "fr": "Ressources"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "family",
+          "type": "choice",
+          "options": [
+            {
+              "key": "compute",
+              "label": {
+                "en": "Computing",
+                "fr": "Calcul"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "device",
+              "label": {
+                "en": "Device",
+                "fr": "Appareil"
+              },
+              "color": "teal"
+            }
+          ],
+          "label": {
+            "en": "Family",
+            "fr": "Famille"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "options": [
+            {
+              "key": "server",
+              "label": {
+                "en": "Computer or server",
+                "fr": "Ordinateur ou serveur"
+              }
+            },
+            {
+              "key": "gpu",
+              "label": {
+                "en": "Graphics card",
+                "fr": "Carte graphique"
+              }
+            },
+            {
+              "key": "camera",
+              "label": {
+                "en": "Camera",
+                "fr": "Caméra"
+              }
+            },
+            {
+              "key": "sensor",
+              "label": {
+                "en": "Sensor",
+                "fr": "Capteur"
+              }
+            },
+            {
+              "key": "door",
+              "label": {
+                "en": "Door or gate",
+                "fr": "Porte ou portail"
+              }
+            },
+            {
+              "key": "printer",
+              "label": {
+                "en": "Printer",
+                "fr": "Imprimante"
+              }
+            },
+            {
+              "key": "other",
+              "label": {
+                "en": "Other",
+                "fr": "Autre"
+              }
+            }
+          ],
+          "label": {
+            "en": "Kind",
+            "fr": "Type"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "on",
+              "label": {
+                "en": "On",
+                "fr": "Allumée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "off",
+              "label": {
+                "en": "Off",
+                "fr": "Éteinte"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "lost",
+              "label": {
+                "en": "Not answering",
+                "fr": "Ne répond plus"
+              },
+              "color": "red"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "place",
+          "type": "text",
+          "label": {
+            "en": "Place",
+            "fr": "Lieu"
+          }
+        },
+        {
+          "key": "link",
+          "type": "text",
+          "label": {
+            "en": "Connected through",
+            "fr": "Branchée par"
+          }
+        },
+        {
+          "key": "leave",
+          "type": "choice",
+          "options": [
+            {
+              "key": "look",
+              "label": {
+                "en": "Look only",
+                "fr": "Regarder seulement"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "ask",
+              "label": {
+                "en": "Act after asking",
+                "fr": "Agir après accord"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "free",
+              "label": {
+                "en": "Act alone",
+                "fr": "Agir seul"
+              },
+              "color": "green"
+            }
+          ],
+          "label": {
+            "en": "Kaby may",
+            "fr": "Kaby peut"
+          }
+        },
+        {
+          "key": "order",
+          "type": "longtext",
+          "label": {
+            "en": "What Kaby does with it",
+            "fr": "Consigne pour Kaby"
+          }
+        },
+        {
+          "key": "cost",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Cost an hour",
+            "fr": "Coût par heure"
+          }
+        },
+        {
+          "key": "seen",
+          "type": "date",
+          "label": {
+            "en": "Last seen on",
+            "fr": "Vue le"
+          }
+        },
+        {
+          "key": "photo",
+          "type": "attachment",
+          "label": {
+            "en": "Photo",
+            "fr": "Photo"
+          }
+        }
+      ]
+    },
+    {
+      "key": "resource_event",
+      "label": {
+        "en": "What happened",
+        "fr": "Ce qui s’est passé"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Event",
+            "fr": "Évènement"
+          }
+        },
+        {
+          "key": "resource",
+          "type": "relation",
+          "to": "resource",
+          "inverse": {
+            "en": "What happened",
+            "fr": "Ce qui s’est passé"
+          },
+          "label": {
+            "en": "Resource",
+            "fr": "Ressource"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "options": [
+            {
+              "key": "seen",
+              "label": {
+                "en": "Seen",
+                "fr": "Vu"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "alert",
+              "label": {
+                "en": "Alert",
+                "fr": "Alerte"
+              },
+              "color": "red"
+            },
+            {
+              "key": "use",
+              "label": {
+                "en": "Used",
+                "fr": "Utilisée"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "cost",
+              "label": {
+                "en": "Paid",
+                "fr": "Payé"
+              },
+              "color": "amber"
+            }
+          ],
+          "label": {
+            "en": "Kind",
+            "fr": "Type"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Day",
+            "fr": "Jour"
+          }
+        },
+        {
+          "key": "time",
+          "type": "text",
+          "label": {
+            "en": "At",
+            "fr": "À"
+          }
+        },
+        {
+          "key": "hours",
+          "type": "number",
+          "label": {
+            "en": "Hours",
+            "fr": "Heures"
+          }
+        },
+        {
+          "key": "cost",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Cost",
+            "fr": "Coût"
+          }
+        },
+        {
+          "key": "file",
+          "type": "attachment",
+          "label": {
+            "en": "Picture or file",
+            "fr": "Image ou fichier"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "resource",
+      "id": "resources-1-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    },
+    {
+      "object": "resource_event",
+      "id": "resources-2-days",
+      "name": {
+        "en": "By day",
+        "fr": "Par jour"
+      },
+      "kind": "calendar",
+      "date": "date"
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "id": "time",
+  "version": "1.0.0",
+  "name": {
+    "en": "Time",
+    "fr": "Temps"
+  },
+  "description": {
+    "en": "The hours of each employee, by project, one sheet per week, confirmed then approved.",
+    "fr": "Les heures de chaque employé, par projet, une feuille par semaine, confirmée puis validée."
+  },
+  "requires": [
+    "core",
+    "people",
+    "projects",
+    "project-tasks"
+  ],
+  "objects": [
+    {
+      "key": "time_entry",
+      "label": {
+        "en": "Time",
+        "fr": "Temps"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Work",
+            "fr": "Travail"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "required": true,
+          "inverse": {
+            "en": "Time",
+            "fr": "Temps"
+          },
+          "label": {
+            "en": "Employee",
+            "fr": "Employé"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "required": true,
+          "label": {
+            "en": "Day",
+            "fr": "Jour"
+          }
+        },
+        {
+          "key": "hours",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Hours",
+            "fr": "Heures"
+          }
+        },
+        {
+          "key": "project",
+          "type": "relation",
+          "to": "project",
+          "inverse": {
+            "en": "Time",
+            "fr": "Temps"
+          },
+          "label": {
+            "en": "Project",
+            "fr": "Projet"
+          }
+        },
+        {
+          "key": "task",
+          "type": "relation",
+          "to": "project_task",
+          "inverse": {
+            "en": "Time",
+            "fr": "Temps"
+          },
+          "label": {
+            "en": "Task",
+            "fr": "Tâche"
+          }
+        },
+        {
+          "key": "billable",
+          "type": "checkbox",
+          "label": {
+            "en": "To invoice",
+            "fr": "À facturer"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "sent",
+              "label": {
+                "en": "Confirmed",
+                "fr": "Confirmé"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "ok",
+              "label": {
+                "en": "Approved",
+                "fr": "Validé"
+              },
+              "color": "green"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "time_entry",
+      "id": "time-1-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    },
+    {
+      "object": "time_entry",
+      "id": "time-2-days",
+      "name": {
+        "en": "By day",
+        "fr": "Par jour"
+      },
+      "kind": "calendar",
+      "date": "date"
+    }
+  ]
+}

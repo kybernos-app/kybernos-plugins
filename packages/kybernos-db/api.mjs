@@ -18,6 +18,7 @@
 //   write({ db, object, op, id?, values? })   op: create | update | delete | restore
 //   upload({ db, object, field, name, type, bytes })   stores a file for an attachment field and gives the value to write (the file waits, unheld, until a row holds it)
 //   file({ db, object, id, field, hash })     one file a row holds, with its bytes
+//   till({ db, archive? })              whether each ticket of the till is still the one that was paid (modules/supply-acts.mjs)
 //   products({ db })                     the products with their variants, the price of today, the margin and the state of the stock (modules/stock.mjs)
 //   stock({ db, op, product | variant, quantity, reason?, document? })   op: count | adjust; a movement is added, nothing is overwritten
 //   view({ db, object, op, view?, id? })      op: save | remove
@@ -28,7 +29,11 @@ import { planUndo, readHistory } from './history.mjs'
 import { rollbackModule, setModuleState } from './modules/engine.mjs'
 import { installShipped, planShipped } from './modules/shipped.mjs'
 import { businessOf } from './agent/module-tools.mjs'
-import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts } from './modules/stock.mjs'
+import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts, watched } from './modules/supply.mjs'
+import { ACTS, act, isAct } from './modules/acts.mjs'
+import { checkTill, tillArchive } from './modules/supply-acts.mjs'
+import { hasTalk } from './modules/record-chat.mjs'
+import { ACTS as TEAM_ACTS, act as teamAct, isAct as isTeamAct } from './modules/team-acts.mjs'
 import { changeRow, createRow, freeSlots, nowHere, removeRow, restoreRow } from './modules/appointments.mjs'
 
 /** The most records one answer holds, and what it holds when the caller does not say (a dashboard reads a whole sales file: 50,000 is what an import may load). A caller may ask for fewer with `limit`. */
@@ -129,13 +134,41 @@ export function makeApi ({ service, ports = {} }) {
     const t = base(body)
     if (t.err) return t.err
     if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
-    const { op, product, variant, quantity, reason, document } = t.a
-    const act = { count: countStock, adjust: adjustStock }[op]
-    if (act === undefined) return fail('invalid', 'op is count or adjust')
-    const about = { product, variant, document }
-    const r = within(t.db, { op, about, quantity }, by, sign, reason, () => act(t.db, { ...about, quantity, reason }, by, { ...sign, reason }))
+    const { op, product, variant, quantity, reason, document, warehouse, lot } = t.a
+    const go = { count: countStock, adjust: adjustStock }[op]
+    if (go === undefined) return fail('invalid', 'op is count or adjust')
+    const about = { product, variant, document, ...(warehouse === undefined ? {} : { warehouse }), ...(lot === undefined ? {} : { lot }) }
+    const r = within(t.db, { op, about, quantity }, by, sign, reason, () => go(t.db, { ...about, quantity, reason }, by, { ...sign, reason }))
     if (r.error !== undefined) return r
-    return r.ok ? { ok: true, move: shape(r.move), variant: r.variant, before: r.before, after: r.after } : { ...fromStore(r), ...(r.variants === undefined ? {} : { variants: r.variants }) }
+    return r.ok ? { ok: true, move: shape(r.move), variant: r.variant, before: r.before, after: r.after } : { ...fromStore(r), ...(r.variants === undefined ? {} : { variants: r.variants }), ...(r.cells === undefined ? {} : { cells: r.cells }) }
+  }
+  /** One gesture of the goods or of the money: it changes several rows (modules/acts.mjs). */
+  const supplyBy = (by) => (body, sign) => {
+    const t = base(body)
+    if (t.err) return t.err
+    if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
+    const { db: _, reason, ...about } = t.a
+    if (!isAct(about.op)) return fail('invalid', 'no such gesture')
+    // a payment taken on a reader counts only when it went through, for this very amount, and once (pay/cards.mjs)
+    const taken = []
+    if (about.op === 'till_sell' && Array.isArray(about.payments)) {
+      for (const p of about.payments.filter((x) => plain(x) && x.card !== undefined)) { const c = ports.cards?.paid(p.card, p.amount) ?? fail('card_not_paid', 'no reader is connected'); if (!c.ok || taken.includes(p.card)) return c.ok ? fail('card_used', 'the same card payment is there twice') : c; taken.push(p.card) }
+      about.payments = about.payments.map((p) => (!plain(p) ? p : p.card === undefined ? { ...p, ref: /^pi_/.test(p.ref) ? null : p.ref } : { method: 'card', amount: p.amount, ref: ports.cards.paid(p.card, p.amount).ref }))
+    }
+    // the same for an invoice; what a test account says is never noted on a real one
+    if (about.op === 'pay' && about.card !== undefined) {
+      if (ports.cards?.read().mode === 'test') return fail('test_card', 'this payment was made with a test account: it is not noted')
+      const c = ports.cards?.paid(about.card, about.amount) ?? fail('card_not_paid', 'no reader is connected')
+      if (!c.ok) return c
+      taken.push(about.card)
+      Object.assign(about, { method: 'in_person', ref: c.ref })
+      delete about.card
+    }
+    const r = within(t.db, { op: 'supply', object: ACTS[about.op].object, about }, by, sign, reason, () => act(t.db, about, by, { ...sign, reason }))
+    if (r.ok) for (const id of taken) ports.cards.used(id, r.title ?? r.id)
+    if (r.ok || r.error !== undefined) return r
+    const { ok, code, message, ...more } = r
+    return { ...fromStore(r), ...more }
   }
 
   /** The owner's door, writing as `by`. */
@@ -147,8 +180,31 @@ export function makeApi ({ service, ports = {} }) {
     products (q) { const t = base(q); if (t.err) return t.err; const r = readProducts({ db: t.db, today: today() }); return r.ok ? { ...r, fingerprint: t.db.fingerprint() } : fromStore(r) },
     /** The free times for a service (modules/appointments.mjs `freeSlots`): `{ db, service, staff?, from?, days? }`. */
     slots (q) { const t = base(q); if (t.err) return t.err; const { service: of, staff, from, days } = t.a; const r = freeSlots(t.db, { service: of, staff, from, ...(days === undefined ? {} : { days: Number(days) }) }, nowHere()); return r.ok ? r : fromStore(r) },
+    /** The tickets read again one after the other: `{ db, archive? }`, `archive` for everything a control asks for (modules/supply-acts.mjs `checkTill`). */
+    till (q) {
+      const t = base(q)
+      if (t.err) return t.err
+      if (!watched(t.db, 'till_sale')) return fail('no_module', 'the till is not on in this app')
+      // somebody who does not see every ticket whole would find a chain that looks broken
+      if (t.db.limited === true && !['till_sale', 'till_line', 'till_payment', 'till_session'].every((k) => t.db.rights(k).see.every((n) => n > 0))) return fail('forbidden', 'you may not do that here', { reason: 'no-access' })
+      const { ok, ...found } = checkTill(t.db)
+      return { ok: true, sound: ok, ...found, ...(t.a.archive === undefined ? {} : { archive: tillArchive(t.db) }) }
+    },
     /** The stock counted or adjusted: `{ db, op: count|adjust, product | variant, quantity, reason?, document? }`. */
     stock: stockBy(by),
+    /** A gesture of the team modules that writes several rows: `{ db, op, … }` (modules/team-acts.mjs). */
+    team (body, sign) {
+      const t = base(body)
+      if (t.err) return t.err
+      if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
+      const { db: _, ...about } = t.a
+      const r = teamAct(t.db, about, by, sign)
+      if (r.ok) return r
+      const { ok, code, message, ...more } = r
+      return { ...fromStore(r), ...more }
+    },
+    /** A gesture that changes several rows: `{ db, op, … }`. */
+    supply: supplyBy(by),
 
     state () {
       const dbs = []
@@ -324,7 +380,7 @@ export function makeApi ({ service, ports = {} }) {
       if (db.published === true) return fail('published', PUBLISHED_MESSAGE)
       if (!['create', 'update', 'delete', 'restore'].includes(a.op)) return fail('invalid', 'op is create, update, delete or restore')
       const values = plain(a.values) ? a.values : {}
-      if (obj.key === TICKET && CHAT_FIELD in values) return fail('forbidden', 'the chat of a ticket is chosen by the host')
+      if ((obj.key === TICKET || hasTalk(obj.key)) && CHAT_FIELD in values) return fail('forbidden', 'the chat of a record is chosen by the host')
       const make = () => {
         switch (a.op) {
           case 'create': return createRow(db, obj.key, values, by, sign)
@@ -353,7 +409,7 @@ export function makeApi ({ service, ports = {} }) {
   /** A door that refuses everything: for an actor that is neither the owner nor a member. */
   const closedDoor = () => {
     const no = () => forbidden('not-allowed')
-    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, slots: no, stock: no, records: no, links: no, upload: no, file: no, write: no, view: no }
+    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, slots: no, till: no, stock: no, supply: no, team: no, records: no, links: no, upload: no, file: no, write: no, view: no }
   }
 
   /** The door of a team member: every call is asked of `can()`, from the profile the app holds for their role. */
@@ -412,6 +468,12 @@ export function makeApi ({ service, ports = {} }) {
         const v = ask(t, 'record.read')
         return v.effect === 'allow' ? owner.slots(q) : denied(v)
       },
+      till (q) {
+        const t = within({ ...(plain(q) ? q : {}), object: 'till_sale' })
+        if (t.err) return t.err
+        const v = ask(t, 'record.read')
+        return v.effect === 'allow' ? owner.till(q) : denied(v)
+      },
       // a gesture on the stock adds a movement: whoever may add one may count and adjust
       stock (body, sign) {
         const t = within({ ...(plain(body) ? body : {}), object: MOVE })
@@ -420,6 +482,24 @@ export function makeApi ({ service, ports = {} }) {
         if (v.effect !== 'allow') return denied(v)
         const r = owner.stock(body, sign)
         return r.ok ? { ...r, move: { ...r.move, values: values(t.who.profile, t.obj, r.move) } } : r
+      },
+
+      // a gesture asks for the right on the table it is about
+      team (body, sign) {
+        const { op } = plain(body) ? body : {}
+        if (!isTeamAct(op)) return fail('invalid', 'no such gesture')
+        const t = within({ ...body, object: TEAM_ACTS[op].object })
+        if (t.err) return t.err
+        const v = ask(t, 'record.' + TEAM_ACTS[op].right)
+        return v.effect === 'allow' ? owner.team(body, sign) : denied(v)
+      },
+      supply (body, sign) {
+        const { op } = plain(body) ? body : {}
+        if (!isAct(op)) return fail('invalid', 'no such gesture')
+        const t = within({ ...body, object: ACTS[op].object })
+        if (t.err) return t.err
+        const v = ask(t, 'record.' + ACTS[op].right)
+        return v.effect === 'allow' ? owner.supply(body, sign) : denied(v)
       },
 
       state () {

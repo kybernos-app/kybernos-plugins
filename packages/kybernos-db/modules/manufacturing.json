@@ -1,0 +1,933 @@
+{
+  "id": "manufacturing",
+  "version": "1.0.0",
+  "name": {
+    "en": "Manufacturing",
+    "fr": "Fabrication"
+  },
+  "description": {
+    "en": "Bills of materials, work orders, a schedule that knows your machines and your parts, and what each piece really costs.",
+    "fr": "Nomenclatures, ordres de fabrication, un planning qui connaît tes machines et tes pièces, et le vrai coût de chaque pièce."
+  },
+  "requires": [
+    "core",
+    "products",
+    "supply",
+    "workshop"
+  ],
+  "objects": [
+    {
+      "key": "bom",
+      "label": {
+        "en": "Bills of materials",
+        "fr": "Nomenclatures"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Name",
+            "fr": "Nom"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "required": true,
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Bills of materials",
+            "fr": "Nomenclatures"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Bills of materials",
+            "fr": "Nomenclatures"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "Quantity per batch",
+            "fr": "Quantité par fournée"
+          }
+        },
+        {
+          "key": "version",
+          "type": "number",
+          "label": {
+            "en": "Version",
+            "fr": "Version"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "live",
+              "label": {
+                "en": "Active",
+                "fr": "Active"
+              },
+              "color": "green"
+            },
+            {
+              "key": "old",
+              "label": {
+                "en": "Old",
+                "fr": "Ancienne"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "rest",
+          "type": "number",
+          "label": {
+            "en": "Rest (days)",
+            "fr": "Repos (jours)"
+          }
+        },
+        {
+          "key": "keeps",
+          "type": "number",
+          "label": {
+            "en": "Keeps for (days)",
+            "fr": "Se garde (jours)"
+          }
+        },
+        {
+          "key": "note",
+          "type": "longtext",
+          "label": {
+            "en": "Note",
+            "fr": "Note"
+          }
+        }
+      ]
+    },
+    {
+      "key": "bom_line",
+      "label": {
+        "en": "Components",
+        "fr": "Composants"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Component",
+            "fr": "Composant"
+          }
+        },
+        {
+          "key": "bom",
+          "type": "relation",
+          "label": {
+            "en": "Bill of materials",
+            "fr": "Nomenclature"
+          },
+          "to": "bom",
+          "inverse": {
+            "en": "Components",
+            "fr": "Composants"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Used in",
+            "fr": "Sert dans"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Used in",
+            "fr": "Sert dans"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        },
+        {
+          "key": "loss",
+          "type": "number",
+          "label": {
+            "en": "Loss (%)",
+            "fr": "Perte (%)"
+          }
+        },
+        {
+          "key": "fixed",
+          "type": "checkbox",
+          "label": {
+            "en": "Per batch, not per piece",
+            "fr": "Par fournée, pas par pièce"
+          }
+        },
+        {
+          "key": "spot",
+          "type": "text",
+          "label": {
+            "en": "Place in the drawing",
+            "fr": "Place sur le dessin"
+          }
+        }
+      ]
+    },
+    {
+      "key": "bom_step",
+      "label": {
+        "en": "Steps of the bills",
+        "fr": "Étapes des nomenclatures"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Step",
+            "fr": "Étape"
+          }
+        },
+        {
+          "key": "bom",
+          "type": "relation",
+          "label": {
+            "en": "Bill of materials",
+            "fr": "Nomenclature"
+          },
+          "to": "bom",
+          "inverse": {
+            "en": "Steps",
+            "fr": "Étapes"
+          }
+        },
+        {
+          "key": "center",
+          "type": "relation",
+          "label": {
+            "en": "Work center",
+            "fr": "Poste"
+          },
+          "to": "work_center",
+          "inverse": {
+            "en": "Steps of the bills",
+            "fr": "Étapes des nomenclatures"
+          }
+        },
+        {
+          "key": "rank",
+          "type": "number",
+          "label": {
+            "en": "Order",
+            "fr": "Ordre"
+          }
+        },
+        {
+          "key": "setup",
+          "type": "number",
+          "label": {
+            "en": "Setup (min)",
+            "fr": "Préparation (min)"
+          }
+        },
+        {
+          "key": "minutes",
+          "type": "number",
+          "label": {
+            "en": "Time per piece (min)",
+            "fr": "Durée par pièce (min)"
+          }
+        },
+        {
+          "key": "how",
+          "type": "longtext",
+          "label": {
+            "en": "Instructions",
+            "fr": "Consigne"
+          }
+        }
+      ]
+    },
+    {
+      "key": "production",
+      "label": {
+        "en": "Work orders",
+        "fr": "Fabrications"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Number",
+            "fr": "Numéro"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "required": true,
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Work orders",
+            "fr": "Fabrications"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Work orders",
+            "fr": "Fabrications"
+          }
+        },
+        {
+          "key": "bom",
+          "type": "relation",
+          "label": {
+            "en": "Bill of materials",
+            "fr": "Nomenclature"
+          },
+          "to": "bom",
+          "inverse": {
+            "en": "Work orders",
+            "fr": "Fabrications"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "To make",
+            "fr": "À faire"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "draft",
+              "label": {
+                "en": "Draft",
+                "fr": "Brouillon"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "ready",
+              "label": {
+                "en": "Confirmed",
+                "fr": "Confirmée"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "doing",
+              "label": {
+                "en": "In progress",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Finished",
+                "fr": "Terminée"
+              },
+              "color": "green"
+            },
+            {
+              "key": "cancelled",
+              "label": {
+                "en": "Cancelled",
+                "fr": "Annulée"
+              },
+              "color": "red"
+            }
+          ]
+        },
+        {
+          "key": "start",
+          "type": "date",
+          "label": {
+            "en": "Start",
+            "fr": "Début"
+          }
+        },
+        {
+          "key": "due",
+          "type": "date",
+          "label": {
+            "en": "Due on",
+            "fr": "Pour le"
+          }
+        },
+        {
+          "key": "rank",
+          "type": "number",
+          "label": {
+            "en": "Priority",
+            "fr": "Priorité"
+          }
+        },
+        {
+          "key": "source",
+          "type": "text",
+          "label": {
+            "en": "For",
+            "fr": "Pour"
+          }
+        },
+        {
+          "key": "note",
+          "type": "longtext",
+          "label": {
+            "en": "Note",
+            "fr": "Note"
+          }
+        }
+      ]
+    },
+    {
+      "key": "production_step",
+      "label": {
+        "en": "Work order steps",
+        "fr": "Étapes"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Step",
+            "fr": "Étape"
+          }
+        },
+        {
+          "key": "production",
+          "type": "relation",
+          "label": {
+            "en": "Work order",
+            "fr": "Fabrication"
+          },
+          "to": "production",
+          "inverse": {
+            "en": "Steps",
+            "fr": "Étapes"
+          }
+        },
+        {
+          "key": "center",
+          "type": "relation",
+          "label": {
+            "en": "Work center",
+            "fr": "Poste"
+          },
+          "to": "work_center",
+          "inverse": {
+            "en": "Work",
+            "fr": "Travail"
+          }
+        },
+        {
+          "key": "rank",
+          "type": "number",
+          "label": {
+            "en": "Order",
+            "fr": "Ordre"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "label": {
+            "en": "State",
+            "fr": "État"
+          },
+          "options": [
+            {
+              "key": "todo",
+              "label": {
+                "en": "To do",
+                "fr": "À faire"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "doing",
+              "label": {
+                "en": "In progress",
+                "fr": "En cours"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "paused",
+              "label": {
+                "en": "Paused",
+                "fr": "En pause"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Faite"
+              },
+              "color": "green"
+            }
+          ]
+        },
+        {
+          "key": "plan",
+          "type": "number",
+          "label": {
+            "en": "Planned (min)",
+            "fr": "Prévu (min)"
+          }
+        },
+        {
+          "key": "spent",
+          "type": "number",
+          "label": {
+            "en": "Spent (min)",
+            "fr": "Passé (min)"
+          }
+        },
+        {
+          "key": "since",
+          "type": "text",
+          "label": {
+            "en": "Started at",
+            "fr": "Démarrée à"
+          }
+        },
+        {
+          "key": "pin",
+          "type": "date",
+          "label": {
+            "en": "Not before",
+            "fr": "Pas avant le"
+          }
+        },
+        {
+          "key": "pin_time",
+          "type": "text",
+          "label": {
+            "en": "At the earliest at",
+            "fr": "Pas avant (heure)"
+          }
+        },
+        {
+          "key": "how",
+          "type": "longtext",
+          "label": {
+            "en": "Instructions",
+            "fr": "Consigne"
+          }
+        }
+      ]
+    },
+    {
+      "key": "production_run",
+      "label": {
+        "en": "Declarations",
+        "fr": "Déclarations"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Declaration",
+            "fr": "Déclaration"
+          }
+        },
+        {
+          "key": "production",
+          "type": "relation",
+          "label": {
+            "en": "Work order",
+            "fr": "Fabrication"
+          },
+          "to": "production",
+          "inverse": {
+            "en": "Declarations",
+            "fr": "Déclarations"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "label": {
+            "en": "Type",
+            "fr": "Type"
+          },
+          "options": [
+            {
+              "key": "make",
+              "label": {
+                "en": "Made",
+                "fr": "Fabriqué"
+              },
+              "color": "green"
+            },
+            {
+              "key": "undo",
+              "label": {
+                "en": "Undone",
+                "fr": "Annulé"
+              },
+              "color": "amber"
+            }
+          ]
+        },
+        {
+          "key": "of",
+          "type": "relation",
+          "label": {
+            "en": "Undoes",
+            "fr": "Annule"
+          },
+          "to": "production_run",
+          "inverse": {
+            "en": "Undone by",
+            "fr": "Annulée par"
+          }
+        },
+        {
+          "key": "good",
+          "type": "number",
+          "label": {
+            "en": "Good",
+            "fr": "Bonnes"
+          }
+        },
+        {
+          "key": "scrap",
+          "type": "number",
+          "label": {
+            "en": "Scrapped",
+            "fr": "Jetées"
+          }
+        },
+        {
+          "key": "loss",
+          "type": "number",
+          "label": {
+            "en": "Scrapped (%)",
+            "fr": "Jetées (%)"
+          }
+        },
+        {
+          "key": "why",
+          "type": "text",
+          "label": {
+            "en": "Why",
+            "fr": "Motif"
+          }
+        },
+        {
+          "key": "lot",
+          "type": "relation",
+          "label": {
+            "en": "Lot",
+            "fr": "Lot"
+          },
+          "to": "stock_lot",
+          "inverse": {
+            "en": "Made by",
+            "fr": "Fabriqué par"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "money",
+          "label": {
+            "en": "Cost of a piece",
+            "fr": "Coût d’une pièce"
+          },
+          "currency": "EUR",
+          "precision": 4
+        }
+      ]
+    },
+    {
+      "key": "run_use",
+      "label": {
+        "en": "Used",
+        "fr": "Consommé"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Component",
+            "fr": "Composant"
+          }
+        },
+        {
+          "key": "run",
+          "type": "relation",
+          "label": {
+            "en": "Declaration",
+            "fr": "Déclaration"
+          },
+          "to": "production_run",
+          "inverse": {
+            "en": "Used",
+            "fr": "Consommé"
+          }
+        },
+        {
+          "key": "product",
+          "type": "relation",
+          "label": {
+            "en": "Product",
+            "fr": "Produit"
+          },
+          "to": "product",
+          "inverse": {
+            "en": "Used by",
+            "fr": "Consommé par"
+          }
+        },
+        {
+          "key": "variant",
+          "type": "relation",
+          "label": {
+            "en": "Variant",
+            "fr": "Variante"
+          },
+          "to": "product_variant",
+          "inverse": {
+            "en": "Used by",
+            "fr": "Consommé par"
+          }
+        },
+        {
+          "key": "lot",
+          "type": "relation",
+          "label": {
+            "en": "Lot",
+            "fr": "Lot"
+          },
+          "to": "stock_lot",
+          "inverse": {
+            "en": "Used by",
+            "fr": "Consommé par"
+          }
+        },
+        {
+          "key": "quantity",
+          "type": "number",
+          "label": {
+            "en": "Quantity",
+            "fr": "Quantité"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "bom",
+      "id": "bom-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "production",
+      "id": "production-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    },
+    {
+      "object": "production",
+      "id": "production-list",
+      "name": {
+        "en": "List",
+        "fr": "Liste"
+      },
+      "kind": "table",
+      "fav": true
+    },
+    {
+      "object": "production",
+      "id": "production-calendar",
+      "name": {
+        "en": "Calendar",
+        "fr": "Calendrier"
+      },
+      "kind": "calendar",
+      "date": "due"
+    },
+    {
+      "object": "production_step",
+      "id": "production-step-board",
+      "name": {
+        "en": "Board",
+        "fr": "Tableau"
+      },
+      "kind": "board",
+      "by": "status",
+      "fav": true
+    }
+  ],
+  "profiles": [
+    {
+      "id": "member",
+      "label": {
+        "en": "Team member",
+        "fr": "Membre de l’équipe"
+      },
+      "grants": [
+        {
+          "object": "bom",
+          "do": [
+            "read"
+          ]
+        },
+        {
+          "object": "bom_line",
+          "do": [
+            "read"
+          ]
+        },
+        {
+          "object": "bom_step",
+          "do": [
+            "read"
+          ]
+        },
+        {
+          "object": "production",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        {
+          "object": "production_step",
+          "do": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        {
+          "object": "production_run",
+          "do": [
+            "read",
+            "create"
+          ]
+        },
+        {
+          "object": "run_use",
+          "do": [
+            "read",
+            "create"
+          ]
+        }
+      ]
+    }
+  ]
+}

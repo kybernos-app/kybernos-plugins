@@ -7,6 +7,8 @@
 //   POST /kybernos-db/view                          { db, object, op: save | remove, view?, id? }
 //   POST /kybernos-db/app                           { db, object?, op: archive | restore | delete, confirm? }: put an app or one of its tables away, bring it back, or delete it for good (archived only, name typed back)
 //   GET  /kybernos-db/impact?db=&object=            what deleting that app or table would take (tables, rows, links cut, files)
+//   GET  /kybernos-db/till?db=&archive=               whether each ticket of the till is still the one that was paid; with archive=1, everything a control asks for
+//   GET  /kybernos-db/cards                           the readers of the company and the payments no ticket holds; POST /kybernos-db/card { op, … }: a gesture on them (pay/cards.mjs)
 //   POST /kybernos-db/upload?db=&object=&field=&name=&type=   the bytes of one file (application/octet-stream, 25 MB at most): { ok, file } to write into the field
 //   GET  /kybernos-db/file?db=&object=&id=&field=&hash=   a file a row holds: a picture is shown, anything else is handed over as a download (type from the bytes, closed CSP)
 //   GET  /kybernos-db/publish-check?db=             the facts of the Publish card for an app, the person's cloud computers (read now, never on a state read), and whether it can be published (remote/publisher.mjs)
@@ -14,12 +16,15 @@
 //   POST /kybernos-db/unpublish                     { db } brings the app back to this computer; { db, forget: true, confirm: <name> } keeps the local copy and forgets the hosted one
 //   POST /kybernos-db/open-web                      { db } -> { url }: the one-time link that signs the owner in to the web app (ten minutes, once); the page opens it in a new tab
 //   POST /kybernos-db/refresh                       { db } brings the read-only copy up to date with the web app now
+//   POST /kybernos-db/team {db, op, …}             a gesture of the team modules that writes several rows: a month of pay, the days earned (modules/team-acts.mjs)
+//   POST /kybernos-db/contract {db, op, id, …}     a contract made into a PDF and prepared for signature, or the letter that ends it (modules/contract-door.mjs)
 //   GET  /kybernos-db/pages?db=                     the pages of a published app that are online, for everybody or for the team, each with its recipe and its address
 //   POST /kybernos-db/page                          { db, page, recipe } puts a page online for everybody, or replaces it; { db, page, recipe: null } takes it off
 //   GET  /kybernos-db/core/<file>.mjs               the pure rules of core/, so the browser runs the very code the agent runs
 //   GET  /kybernos-db/layouts?db=                   what the screens of an app show, when it is not the standard screen (screen-layouts.mjs)
 //   POST /kybernos-db/layout                        { db, screen, value }: one of them, whole; an empty value is the standard screen again
 //   POST /kybernos-db/ticket-chat                   { db, id, op: open | new | ask, lang? }: the DSH session of a ticket, made the first time (modules/ticket-chat.mjs); only `ask` runs Kaby
+//   POST /kybernos-db/record-chat {db, object, id, op: open | new | report}  the DSH session of a channel or of a call (modules/record-chat.mjs); only `report` runs Kaby
 //   GET  /kybernos-db/site?db=                      what of an app is published, and the state of each record (web/register.mjs)
 //   POST /kybernos-db/site-act                      { db, op, ... }: publish, schedule, take off, the name of the site, the files for Kaby
 //   GET  /kybernos-db/site-view?db=&path= | &object=&id=&edit=   one page of the site, whole, for a frame without origin
@@ -140,7 +145,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher, comments, layouts, tickets, rules, site) => ({
+export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
@@ -148,6 +153,9 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules, si
   products: { method: 'GET', run: (q) => api.products(q) },
   slots: { method: 'GET', run: (q) => api.slots(q) },
   stock: { method: 'POST', run: (b, req) => api.stock(b, { via: 'page', person: pagePerson(req) }) },
+  team: { method: 'POST', run: (b, req) => api.team(b, { via: 'page', person: pagePerson(req) }) },
+  supply: { method: 'POST', run: (b, req) => api.supply(b, { via: 'page', person: pagePerson(req) }) },
+  till: { method: 'GET', run: (q) => api.till(q) },
   journal: { method: 'GET', run: (q) => api.journal(q) },
   undo: { method: 'POST', run: (b, req) => api.undo(b, { via: 'page', person: pagePerson(req) }) },
   view: { method: 'POST', run: (b) => api.view(b) },
@@ -163,10 +171,19 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules, si
     layout: { method: 'POST', run: (b) => layouts.act(b) },
   } : {}),
   ...(rules ? { rules: { method: 'POST', run: (b, req) => rules.tell(b, pagePerson(req)) } } : {}),
+  ...(documents ? { scan: { method: 'POST', run: (b) => documents.scan(b) } } : {}),
+  // the e-invoicing platform and the card payments (connect/service.mjs), for an administrator (access/index.mjs)
+  ...(services ? { services: { method: 'POST', run: (b, req) => services.run(b, { via: 'page', person: pagePerson(req) }) } } : {}),
   ...(site ? {
     site: { method: 'GET', run: (q) => site.read(q) },
     'site-act': { method: 'POST', run: (b, req) => site.act(b, { via: 'page', person: pagePerson(req) }) },
     'site-visit': { method: 'POST', run: (b, req) => site.visit(b, { via: 'page', person: pagePerson(req) }) },
+  } : {}),
+  ...(contracts ? { contract: { method: 'POST', run: (b, req) => contracts.act(b, { via: 'page', person: pagePerson(req) }) } } : {}),
+  ...(talks ? { 'record-chat': { method: 'POST', run: (b, req) => talks.act(b, pagePerson(req)) } } : {}),
+  ...(cards ? {
+    cards: { method: 'GET', run: () => cards.read() },
+    card: { method: 'POST', run: (b) => cards.act(b) },
   } : {}),
   ...(tickets ? { 'ticket-chat': { method: 'POST', run: (b, req) => tickets.act(b, pagePerson(req)) } } : {}),
   ...(publisher ? {
@@ -361,6 +378,8 @@ export const VENDOR_ROUTES = {
   // the owner's side of the e-signature (esign/page/owner.mjs) shows the document where the signers' places are put
   'vendor/pdf.min.mjs': ['pdf.min.mjs', 'text/javascript; charset=utf-8'],
   'vendor/pdf.worker.min.mjs': ['pdf.worker.min.mjs', 'text/javascript; charset=utf-8'],
+  // the drawings in three dimensions of Manufacturing (screens/view3d.js)
+  'vendor/three-kit.min.mjs': ['three-kit.min.mjs', 'text/javascript; charset=utf-8'],
 }
 /**
  * Serves one file of vendor/ (GET and HEAD). It carries the same guards as the data routes (this listener's Host, DSH's signed session: the page's own <script> and <link> send
@@ -415,12 +434,15 @@ export const siteHandler = (site) => async (req, res) => {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'publish', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'qr', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'talks', 'publish', 'supply', 'goods', 'making', 'view3d', 'plant', 'care', 'till', 'money', 'money-invoice', 'money-services', 'money-expense', 'money-bank', 'money-books', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'planning.css': ['planning.css', 'text/css; charset=utf-8'],
+  'team.css': ['team.css', 'text/css; charset=utf-8'],
   'publish.css': ['publish.css', 'text/css; charset=utf-8'],
   'creative.css': ['creative.css', 'text/css; charset=utf-8'],
+  'supply.css': ['supply.css', 'text/css; charset=utf-8'],
+  'money.css': ['money.css', 'text/css; charset=utf-8'],
   'rights.html': ['rights.html', 'text/html; charset=utf-8'],
   'rights.css': ['rights.css', 'text/css; charset=utf-8'],
   'memory.html': ['memory.html', 'text/html; charset=utf-8'],
@@ -434,7 +456,10 @@ export const SCREEN_FILES = {
 const SCREEN_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 /** The app that shows a map also reads its tiles from OpenFreeMap, and MapLibre draws them in a worker it makes itself. No other app gets this. */
 const MAP_CSP = SCREEN_CSP.replace("worker-src 'self'", "worker-src 'self' blob:").replace("connect-src 'self'", "connect-src 'self' https://tiles.openfreemap.org").replace("img-src 'self' data:", "img-src 'self' data: blob:")
-const cspOf = (url) => (new URL(url, 'http://127.0.0.1').searchParams.get('app') === 'properties' ? MAP_CSP : SCREEN_CSP)
+/** The textures of a 3D file are read from the file itself, which the page holds in memory. */
+const MODEL_CSP = SCREEN_CSP.replace("connect-src 'self'", "connect-src 'self' blob:").replace("img-src 'self' data:", "img-src 'self' data: blob:")
+const APP_CSP = new Map([['properties', MAP_CSP], ['manufacturing', MODEL_CSP]])
+const cspOf = (url) => APP_CSP.get(new URL(url, 'http://127.0.0.1').searchParams.get('app')) ?? SCREEN_CSP
 /** Serves the page of the ALM: a GET with the person's session, shown only in a frame of this same origin. It may read this server and nothing else. */
 export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
   try {
@@ -456,9 +481,9 @@ export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
 }
 
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site) {
+export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }

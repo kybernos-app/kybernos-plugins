@@ -206,6 +206,31 @@ People holds the employees (`staff`) and their `time_off`, and stands alone. App
 **The screens.** « Planning » is a view (`MORE_VIEWS`), next to List and Calendar, on the employees, the appointments and the time off: a day, a week or a month, one line per employee. A bar is dragged to another time or another employee, and comes back when the host refuses. Answering a time off lists the appointments it touches, with who can stand in; the messages to the customers go to Kaby's window as a draft (`kaby()`), nothing is sent.
 **Not here yet**: an outside calendar (Google, Outlook), a payment when booking (`pay` on the service and `payment` on the appointment only say it), a place shared by several customers.
 
+## Projects, Time, Time off and Payroll (`modules/{project-work,time,leave,payroll}.json`, `modules/team-rows.mjs`, `screens/{projects,hours,leave,payroll}.js`, since 2026-12-26)
+Four modules, each usable alone: only Payroll reads the others, and it works without them. Projects builds on the `project` and `project_task` tables that were there; the other three on the employees of People.
+
+**One place says what may be written.** `modules/team-rows.mjs` wraps the gestures of `appointments.mjs`, so the API, the tools, the approvals and the comments all go through it. Hours: 24 a day at most, none on a day off, none changed once approved. Time off: the days are counted by the host (`core/workdays.mjs`: from the first day missed to the return, closed days left out), and an accepted one writes its line in the balance; taken back, the line is given back. A balance is never typed: it is the sum of its lines. A closed month of payroll does not change; opened again, it is a new version.
+**What only a person does** (`person_only` for an agent): finish a task that was given to Kaby, approve hours, answer a time off, correct a balance, approve a month.
+**The gestures that write many rows** are in `modules/team-acts.mjs`, behind `POST /kybernos-db/team` and the tool `team_do`: `pay_gather`, `pay_file`, `leave_earn`, `closed_year`.
+
+**Payroll works out no wage.** It gathers approved overtime (above the week of the employee, a week belonging to the month it ends in), accepted time off, bonuses and expenses, lists what the payroll software would refuse, and writes a CSV file. The slip, the contributions and the net stay with the payroll office.
+**The screens** add pages to a module (`SCREEN_APPS.<id>.pages`, drawn by `PARTS.pages`): the week, the balances, the month. The tasks have a schedule view, where a bar is dragged to other days. A task is given to Kaby in the one conversation there is (`kaby()`), and comes back as « review ».
+**Rules**: subjects `project`, `project_task`, `time_entry`, `pay_item`, and `time_off` with one more measure, how many people are already away.
+**Not here yet**: the hours of an agent, the leave of a collective agreement (the count and the days a month are settings of the employee), a direct sending to payroll software. Tests: `test-team.mjs`, `test-work-rules.mjs`.
+
+## Contracts, Recruiting, Fleet, Resources, Events, Courses, Discussions and Calls (`modules/{office,meet}-rows.mjs`, `modules/team-acts.mjs`, since 2026-12-26)
+Eight modules, each usable alone but Discussions, which builds on projects. Their tables are `modules/<id>.json`, their screens `screens/<id>.js` (`talks.js` for the last two).
+
+**The rules are in the host.** `office-rows.mjs` and `meet-rows.mjs` say what a row may become, `team-acts.mjs` holds the gestures that touch several rows (`POST /kybernos-db/team`): a ticket let in once, a quiz marked, an application erased, a resource booked without two bookings at once. An agent changes no contract in force, chooses or refuses no applicant, passes no course and sets no call with somebody by itself.
+
+**Contracts and the e-signature.** `contract-door.mjs` makes the document and the request; the person signs in the e-signature's own screen, opened over the frame (`kbScreenSign`). The link works on this computer and no e-mail leaves.
+
+**Events** publish like the other tables of `web/`. A ticket is a random code drawn as a QR code (`screens/qr.js`): no name in it. The camera needs a browser with `BarcodeDetector`; the code can always be typed.
+
+**Channels and calls have the chat of Kybernos** (`record-chat.mjs`, `POST /kybernos-db/record-chat`): one session per record, its id on the record, the record told to the agent as data. When Kaby answers in a channel is an instruction given to the agent, not a filter. A call is opened by the page around the screens (`kbScreenCall`, `kybernos-call`): it joins the person and Kaby; in a meeting held elsewhere Kaby only listens.
+
+Not here: a room a guest can enter by a link, a number dialled, a payment online, the devices themselves, the recording of a call. The journal keeps the old values of an application that was erased.
+
 ## Website, Forms, Blog, Shop, and what an app publishes (`modules/{website,forms,blog,shop}.json`, `web/`, `screens/publish.*`, since 2026-12-26)
 Three modules that stand alone: `site_page` (real HTML, CSS and JavaScript), `form` with its `form_question` and the `form_answer` received, `blog_post` (Markdown). With `service` and `staff` they are the tables of `WEB` (`web/site.mjs`): the fields a visitor may see, the ones a person may hide, the address. A field that is not in that list, or that is protected, never leaves.
 
@@ -219,6 +244,24 @@ Three modules that stand alone: `site_page` (real HTML, CSS and JavaScript), `fo
 **The shop copies no table.** `shop.json` needs Products and Sales, and adds the box « Sold online » on a product (`online`), the ways to receive an order (`shop_delivery`) and the one a customer chose (`orders.delivery`). A product is in the shop when it is active and the box is on; the whole shop is published in one go. `web/shop.mjs` works the cart out on the host: the page only sends which product, which variant and how many. The price is the one of the published copy, or of the promotion that runs that day; what is left is the stock less what the orders not sent yet hold, read at that moment. An order is written like any other, with its lines and its customer, at the step « New »: nothing is paid online. A page without origin keeps nothing, so the frame around it holds the cart while the visit is open. In the files for the Internet the shop is a window: one page of products and prices, without a cart.
 
 **Not here yet**: receiving answers, bookings and orders from the Internet, payment online, pages with an account, a domain of one's own, one's own Cloudflare or Vercel. Test: `test-site.mjs`.
+
+## Purchases, Inventory, Manufacturing, Quality, Maintenance and the till (`modules/{supply,inventory,purchases,manufacturing,quality,maintenance,pos}.json`, `core/{supply,schedule,till}.mjs`, `pay/`, since 2026-12-26)
+
+Six modules, each usable alone. `supply.json` is what they share (locations, lots, what the lines of a movement say) and has no tile of its own.
+
+**The stock is the sum of the movements**, by location and by lot (`core/supply.mjs`). Nobody types a quantity: it is counted or adjusted, with a reason. A lot that is blocked, on hold, out of date or still drying is neither sold nor used; the one that expires first leaves first.
+
+**A state that moves goods is changed by its gesture only** (`modules/supply-acts.mjs`, `POST /kybernos-db/supply { db, op, … }`): send and receive an order, declare what was made, record a check, sell, close the day. A gesture is one transaction, and answers a code when it refuses; the screens say it in words (`REFUSALS` in `screens/supply.js`). Kaby has the same gestures (`agent/supply-tools.mjs`), under the same rights, approvals and business rules.
+
+**The schedule is worked out, not stored** (`core/schedule.mjs`): one step at a time on each machine, within its hours, after its components are there and around breakdowns. Moving a step only fixes the earliest time it may start.
+
+**A bill of materials in three dimensions** (`screens/view3d.js`): each component shows its own GLB file (`3D File` of a product), or a simple shape while it has none. STEP is not read.
+
+**A paid ticket never changes.** It is refunded by another one. Each ticket carries a mark made from its content and from the mark before it: `GET /kybernos-db/till` reads them all again, and gives the archive with `archive=1`. The closes of a month and of a year are the sums of the closed days. This is not the certificate that the French law asks of the publisher of a till: until Kybernos gives it, no real sale.
+
+**Cards** (`pay/cards.mjs`, `GET /kybernos-db/cards`, `POST /kybernos-db/card`): one connection to Stripe and one list of readers for the whole company, in `cards.json` (mode 0600) beside the bases. The reader is driven by the server of Stripe, so no page holds a library or sees a card. A payment is written down before it is sent, and one whose answer was lost is looked at before anything is tried again. The till, and later an invoice, name the payment (`payments[].card`): the host checks that it went through, for this very amount, and uses it once. Only a test key is accepted (`live: false`).
+
+**Not here yet**: the invoice of a supplier (it belongs to invoicing), a phone that takes the card itself (it needs the mobile app and the authorization of Apple), a receipt printer other than the one of the computer. Tests: `test-supply.mjs`, `test-cards.mjs` (against `lib-stripe-test.mjs`, a Stripe in memory).
 
 ## Creative Studio (`modules/creative*`, `screens/creative*`, since 2026-12-26)
 
@@ -269,6 +312,24 @@ table: the CRM uses it for what is linked to a contact.
 The **Products screen** (`client.js`, `ProductsScreen` and `ProductCard`) replaces the plain table of `product` once the module is on; « Full table » brings the plain one back. Cards or list, two groups of filters and more in the
 standard bar, what runs low said on top. In a product: count, adjust (a reason is asked), price and status, and one history that holds its price changes and its stock movements (`journal` with `linked`). The last movement of a
 variant is taken back by an opposite movement. Prices are brought to the cents of their currency when the module goes in: the shop theme had them in whole euros, which rounded 19.90 to 20.
+
+## Invoicing, Expenses, Bank, VAT and accountant (`modules/{finance,invoicing,expenses,bank,books}.json`, `modules/finance*.mjs`, `core/{money,books,statement,document}.mjs`, `connect/`, `screens/money*`, since 2026-12-26)
+
+- Four apps, each usable alone, over one base module without a tile (`finance`: the company, the VAT rates, the payments and what each of them pays). Customers and suppliers are the contacts.
+- **One sum, two readers.** `core/money.mjs` and `core/books.mjs` say what an invoice is worth, what is left on it, what a transaction pays and what a month owes. The page shows what they say, the host writes what they
+  say. Totals, states and numbers are refused to an ordinary write (`GUARDED`): a gesture gives them (`modules/finance-acts.mjs`, `POST /supply`), all of its rows or none.
+- **A validated invoice never changes.** It takes its number then, keeps what it said of both companies (`frozen`), and is corrected by a credit note. A closed month refuses every write dated in it.
+- **Matching is a view** of the transactions (`match`), not a page. It is worked out; Kaby is only asked for what nothing explains. Statements: CSV, OFX, CAMT.053, QIF (`core/statement.mjs`); the same line never comes in twice.
+- **A document fills the form in** (`agent/documents.mjs`): the words of the PDF, or of the picture when a reader is on, are read by the model of the person, or by rules without one. What somebody typed is never replaced, a
+  doubt is shown, and it always waits for a person. `document_add` is the same reader from a chat. The agent cannot approve an expense nor an invoice to pay.
+- **The accountant** gets the entries as a FEC file or a CSV. It is a proposal: there is no full accounting here, and the VAT is an estimate.
+- **Billit and Stripe** (`connect/`, `POST /kybernos-db/services`, an administrator's route). Keys in `services.json` (0600), never in an answer. Filing an invoice, declaring a payment and making a link happen on a click of a
+  person; no tool of the agent does it. Every ten minutes, in live mode only, the answers are read again: `network`, card payments noted once by their reference, invoices of suppliers in « to check ». In test mode nothing is
+  written on an invoice. A cut call is asked again without doing it twice (idempotency keys, then a look at what is there).
+- Not here: a connection to a bank, a transfer, the declaration of sales to private persons and abroad (e-reporting), credit notes received through the platform, an invoice in another currency paid by card in that currency, more than
+  one company in an app. `connect/` was only tried against pretend services (`test-services.mjs`), never with a real account.
+
+**One Stripe account for the company.** The account connected in Point of Sale (`pay/cards.mjs`) also serves the payment links, unless a key was given in Invoicing. An invoice can be paid on a reader: the page asks `POST /kybernos-db/card`, then `pay` with `card`, and the host checks with `ports.cards.paid` that this amount went through, once. What a test account says is never noted on an invoice.
 
 ## What an agent may not do alone (`held.mjs`, since 2026-12-22)
 

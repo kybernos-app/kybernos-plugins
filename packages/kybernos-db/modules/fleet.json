@@ -1,0 +1,445 @@
+{
+  "id": "fleet",
+  "version": "1.0.0",
+  "name": {
+    "en": "Fleet",
+    "fr": "Flotte"
+  },
+  "description": {
+    "en": "Vehicles, who drives them and since when, what is due, the fines and what it all costs.",
+    "fr": "Les véhicules, qui les conduit et depuis quand, ce qui est à faire, les amendes et ce que tout cela coûte."
+  },
+  "requires": [
+    "core",
+    "people"
+  ],
+  "objects": [
+    {
+      "key": "vehicle",
+      "label": {
+        "en": "Vehicles",
+        "fr": "Véhicules"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Vehicle",
+            "fr": "Véhicule"
+          }
+        },
+        {
+          "key": "plate",
+          "type": "text",
+          "label": {
+            "en": "Plate",
+            "fr": "Plaque"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "options": [
+            {
+              "key": "van",
+              "label": {
+                "en": "Van",
+                "fr": "Utilitaire"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "car",
+              "label": {
+                "en": "Car",
+                "fr": "Voiture"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "moto",
+              "label": {
+                "en": "Two wheels",
+                "fr": "Deux-roues"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "truck",
+              "label": {
+                "en": "Lorry",
+                "fr": "Poids lourd"
+              },
+              "color": "amber"
+            }
+          ],
+          "label": {
+            "en": "Kind",
+            "fr": "Genre"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "on",
+              "label": {
+                "en": "In use",
+                "fr": "En service"
+              },
+              "color": "green"
+            },
+            {
+              "key": "stopped",
+              "label": {
+                "en": "Off the road",
+                "fr": "Immobilisé"
+              },
+              "color": "red"
+            },
+            {
+              "key": "out",
+              "label": {
+                "en": "Gone",
+                "fr": "Sorti"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "driver",
+          "type": "relation",
+          "to": "staff",
+          "inverse": {
+            "en": "Vehicles",
+            "fr": "Véhicules"
+          },
+          "label": {
+            "en": "Driver",
+            "fr": "Conducteur"
+          }
+        },
+        {
+          "key": "km",
+          "type": "number",
+          "label": {
+            "en": "Kilometres",
+            "fr": "Kilomètres"
+          }
+        },
+        {
+          "key": "first",
+          "type": "date",
+          "label": {
+            "en": "First registered",
+            "fr": "Première mise en circulation"
+          }
+        },
+        {
+          "key": "cost",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Cost a month",
+            "fr": "Coût par mois"
+          }
+        },
+        {
+          "key": "photo",
+          "type": "attachment",
+          "label": {
+            "en": "Photo",
+            "fr": "Photo"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "vehicle_event",
+      "label": {
+        "en": "Follow-up",
+        "fr": "Suivi"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Subject",
+            "fr": "Sujet"
+          }
+        },
+        {
+          "key": "vehicle",
+          "type": "relation",
+          "to": "vehicle",
+          "inverse": {
+            "en": "Follow-up",
+            "fr": "Suivi"
+          },
+          "label": {
+            "en": "Vehicle",
+            "fr": "Véhicule"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "options": [
+            {
+              "key": "ct",
+              "label": {
+                "en": "Roadworthiness test",
+                "fr": "Contrôle technique"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "service",
+              "label": {
+                "en": "Service",
+                "fr": "Entretien"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "repair",
+              "label": {
+                "en": "Repair",
+                "fr": "Réparation"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "insurance",
+              "label": {
+                "en": "Insurance",
+                "fr": "Assurance"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "fine",
+              "label": {
+                "en": "Fine",
+                "fr": "Amende"
+              },
+              "color": "red"
+            },
+            {
+              "key": "claim",
+              "label": {
+                "en": "Accident",
+                "fr": "Sinistre"
+              },
+              "color": "purple"
+            }
+          ],
+          "label": {
+            "en": "Kind",
+            "fr": "Type"
+          }
+        },
+        {
+          "key": "status",
+          "type": "choice",
+          "options": [
+            {
+              "key": "todo",
+              "label": {
+                "en": "To do",
+                "fr": "À faire"
+              },
+              "color": "amber"
+            },
+            {
+              "key": "booked",
+              "label": {
+                "en": "Booked",
+                "fr": "Rendez-vous pris"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "done",
+              "label": {
+                "en": "Done",
+                "fr": "Fait"
+              },
+              "color": "green"
+            }
+          ],
+          "label": {
+            "en": "Status",
+            "fr": "État"
+          }
+        },
+        {
+          "key": "due_date",
+          "type": "date",
+          "label": {
+            "en": "By",
+            "fr": "Au plus tard le"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "label": {
+            "en": "Happened on",
+            "fr": "Arrivé le"
+          }
+        },
+        {
+          "key": "time",
+          "type": "text",
+          "label": {
+            "en": "At",
+            "fr": "À"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "inverse": {
+            "en": "Fines and accidents",
+            "fr": "Amendes et sinistres"
+          },
+          "label": {
+            "en": "Who was driving",
+            "fr": "Qui conduisait"
+          }
+        },
+        {
+          "key": "cost",
+          "type": "money",
+          "currency": "EUR",
+          "label": {
+            "en": "Cost",
+            "fr": "Coût"
+          }
+        },
+        {
+          "key": "file",
+          "type": "attachment",
+          "label": {
+            "en": "Document",
+            "fr": "Document"
+          }
+        },
+        {
+          "key": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes",
+            "fr": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "vehicle_driver",
+      "label": {
+        "en": "Drivers",
+        "fr": "Conducteurs"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Driver",
+            "fr": "Conducteur"
+          }
+        },
+        {
+          "key": "vehicle",
+          "type": "relation",
+          "to": "vehicle",
+          "inverse": {
+            "en": "Drivers",
+            "fr": "Conducteurs"
+          },
+          "label": {
+            "en": "Vehicle",
+            "fr": "Véhicule"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "required": true,
+          "inverse": {
+            "en": "Vehicles driven",
+            "fr": "Véhicules conduits"
+          },
+          "label": {
+            "en": "Employee",
+            "fr": "Employé"
+          }
+        },
+        {
+          "key": "from",
+          "type": "text",
+          "label": {
+            "en": "From",
+            "fr": "Depuis"
+          }
+        },
+        {
+          "key": "until",
+          "type": "text",
+          "label": {
+            "en": "Until",
+            "fr": "Jusqu’à"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "vehicle_event",
+      "id": "fleet-1-status",
+      "name": {
+        "en": "By status",
+        "fr": "Par état"
+      },
+      "kind": "board",
+      "by": "status"
+    },
+    {
+      "object": "vehicle_event",
+      "id": "fleet-2-due",
+      "name": {
+        "en": "What is due",
+        "fr": "Échéances"
+      },
+      "kind": "calendar",
+      "date": "due_date"
+    }
+  ]
+}

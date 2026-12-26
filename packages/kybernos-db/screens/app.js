@@ -69,7 +69,7 @@ const go = (o, force) => {
   remember(); const { full, keep: kp, ...q } = o, was = S.dt, same = S.page === 'doc' && q.dt === S.dt && (!S.name || S.peek), pk = same && !!q.name && !full && !LAY[DT[q.dt].key]?.page && !oneOf(DT[q.dt]), open = S.peek && S.name;
   if (!(same && (pk || kp))) { Object.assign(S, { group: '', pg: 0, q: '', find: false, liked: false }); S.sel = new Set(); }
   Object.assign(S, { name: null, page: 'doc', draft: null, dirty: false, peek: pk }, q);
-    if (S.page === 'doc') { const vs = viewsOf(D()); if (o.view && !vs.includes(o.view)) o.view = S.view = vs[0]; if (!o.view && !(same && (pk || kp)) && (!S.name || S.dt !== was)) S.view = D().dview; }
+    if (S.page === 'doc') { const vs = viewsOf(D()); if (o.view && !vs.includes(o.view)) o.view = S.view = vs[0]; if (!o.view && !(same && (pk || kp)) && (!S.name || S.dt !== was)) S.view = firstView(D()); }
   if (S.name) S.draft = S.name === '*' ? { name: '*', ...(o.pre || {}) } : structuredClone(rowOf(D(), S.name) || null); if (S.page === 'doc' && S.name && !S.draft) { S.name = null; S.peek = false; }
   if (S.name === '*') { vf(D()).forEach(f => { if (f.t === 'Select' && (f.req || f.n === D().status) && !f.calc) S.draft[f.n] ||= f.o[0]; }); S.dirty = true; } if (S.name && S.name !== '*') aboutRow();
   document.body.classList.remove('nav'); closePop(); draw(); if (pk) { if (!open) $('.pk').classList.add('new'); $('.pk').scrollTop = 0; } else if (!kp) $('#main').scrollTop = 0;
@@ -140,6 +140,8 @@ const VIEWS = { list: [T('List View'), 'list'], report: [T('Report View'), 'tabl
 /* what one app adds to these screens (creative.js): a view of a list, by name, and what stands at the top of a record of a table */
 const MORE_VIEWS = {}, KEEP = [];
 const viewsOf = d => Object.keys(VIEWS).filter(k => !d.off.includes(k) && (MORE_VIEWS[k] ? MORE_VIEWS[k].fits(d) : k === 'kanban' ? vf(d).some(f => f.t === 'Select' && !f.calc) : k === 'dashboard' ? vf(d).some(f => ['Select', 'Link'].includes(f.t)) : true));
+/* the view a table opens on: the one of its layout when this app draws it (an employee's schedule is not drawn in Payroll), else the list */
+const firstView = d => viewsOf(d).includes(d.dview) ? d.dview : 'list';
 const grpF = d => S.view === 'report' ? S.group : S.view === 'kanban' ? (S.kan[S.dt] || (fld(d, d.status)?.calc ? '' : d.status) || vf(d).find(f => f.t === 'Select' && !f.calc)?.n) : d.grp;
 const burger = `<button class="ib burger" data-a="menu" aria-label="${T('Menu')}">${ic('menu')}</button>`;
 function listHead() {
@@ -188,7 +190,7 @@ A.byv = v => { const s = vst(), n = D().by; s.flt = [...s.flt.filter(f => f[0] !
 A.tab = t => { S.tab = t; draw(); };
 A.stf = o => { const s = vst(), n = D().status, on = s.flt.some(f => f[0] === n && f[2] === o); s.flt = s.flt.filter(f => f[0] !== n); if (!on) s.flt.push([n, '=', o]); S.pg = 0; draw(); };
 /* the status is changed by a click on it, on the record as in the list */
-const stBtn = (d, r) => { const f = d.status && fld(d, d.status); return !f || f.ro || r.name === '*' ? badge(d, d.status && r[d.status]) : `<span class="bs ${d.colors[r[f.n]] || 'gray'}">${h(r[f.n] || T('Not Set'))}${ic('chevron-down', 12)}<select data-sh="${h(f.n)}" aria-label="${h(f.l)}">${r[f.n] ? '' : '<option selected></option>'}${f.o.map(o => `<option${o === r[f.n] ? ' selected' : ''}>${h(o)}</option>`).join('')}</select></span>`; };
+const stBtn = (d, r) => { const f = d.status && fld(d, d.status); return !f || f.ro || f.fix || r.name === '*' ? badge(d, d.status && r[d.status]) : `<span class="bs ${d.colors[r[f.n]] || 'gray'}">${h(r[f.n] || T('Not Set'))}${ic('chevron-down', 12)}<select data-sh="${h(f.n)}" aria-label="${h(f.l)}">${r[f.n] ? '' : '<option selected></option>'}${f.o.map(o => `<option${o === r[f.n] ? ' selected' : ''}>${h(o)}</option>`).join('')}</select></span>`; };
 const pager = (n, per, pages) => `<div class="pg"><select data-c="per" aria-label="${T('Rows per page')}">${[20, 50, 100].map(x => `<option${x === per ? ' selected' : ''}>${x}</option>`).join('')}</select><span>${T('per page')}</span><span class="sp"></span>${PARTS.total?.() ?? `<span>${n} ${T('result')}${n === 1 ? '' : 's'}</span>`}<span class="sp"></span><button class="ib soft" data-a="pgo:-1" aria-label="${T('Previous page')}"${S.pg ? '' : ' disabled'}>${ic('chevron-left')}</button><span>${S.pg + 1} ${T('of')} ${pages}</span><button class="ib soft" data-a="pgo:1" aria-label="${T('Next page')}"${S.pg < pages - 1 ? '' : ' disabled'}>${ic('chevron-right')}</button></div>`;
 /* what an app draws its own way, by table, each in a file of its own: `list(d, rows)` in place of the lines of the list, `top(d, record)` above the fields of a record, `below(d, record)` under the first of them, `field` for one field,
    `after()` once the page is drawn */
@@ -246,6 +248,8 @@ const conns = dn => Object.values(DT).flatMap(d => vf(d).filter(f => ['Link', 'L
 const linked = (c, n) => DT[c[0]].rows.filter(r => [].concat(r[c[1]] || []).includes(n)).length;
 function field(d, f, r) {
   const own = PARTS.field[d.key + '.' + f.k]?.(d, f, r); if (own != null) return own;
+  /* what only a gesture of the app writes, or what is worked out: read, never typed */
+  if (f.fix) return r.name === '*' ? '' : `<div class="fd"><span class="lb">${h(f.l)}</span><div class="cv">${cell(d, r, f) || '–'}</div></div>`;
   const v = r[f.n], id = 'f_' + f.n, a = `id="${id}" data-e="${f.n}" data-k="e${f.n}"${f.ro ? ' readonly' : ''}`; let c;
   if (f.t === 'Select' && !f.calc) c = `<span class="qf sel w"><select ${a}>${f.req || f.n === d.status ? '' : '<option></option>'}${f.o.map(o => `<option${o === v ? ' selected' : ''}>${h(o)}</option>`).join('')}</select>${ic('chevrons-up-down', 14)}</span>`;
   else if (f.t === 'Link') c = `<span class="qf w"><input ${a} data-link="${h(f.o)}" value="${h(v ? titleOf(f.o, v) : '')}" autocomplete="off">${v && DT[f.o] ? `<button class="go" data-a="openRec:${h(f.o)}/${h(v)}" aria-label="${T('Open')} ${h(titleOf(f.o, v))}">${ic('chevron-right', 14)}</button>` : ''}</span>`;
@@ -300,7 +304,7 @@ async function addToRow(l) { for (const f of l) { const x = await api('POST', '/
 A.likeF = () => { live()._like ^= 1; S.draft._like ^= 1; draw(); };
 A.rename = () => S.dirty ? toast(T('Save the record first')) : dlg(T('Rename'), `<label class="fd"><span>${h(fld(D(), D().title).l)}</span><input class="in" id="rn" value="${h(S.draft[D().title])}"></label>`, `<button class="bt dark" data-a="rename2">${T('Rename')}</button>`, 'sm');
 A.rename2 = () => { const v = $('#rn').value.trim(); if (!v) return; S.draft[D().title] = v; live()[D().title] = v; A.close(); draw(); };
-A.dup = () => { const { name, _c, _m, _by, _mby, _like, ...o } = structuredClone(S.draft); vf(D()).forEach(f => { if (f.ro || f.t === 'Files') delete o[f.n]; }); if (D().ref) delete o[D().ref]; S.dirty = false; go({ dt: S.dt, name: '*', pre: o }); };
+A.dup = () => { const { name, _c, _m, _by, _mby, _like, ...o } = structuredClone(S.draft); vf(D()).forEach(f => { if (f.ro || f.fix || f.t === 'Files') delete o[f.n]; }); if (D().ref) delete o[D().ref]; S.dirty = false; go({ dt: S.dt, name: '*', pre: o }); };
 A.del1 = () => dlg(T('Delete'), `<p>${T('Delete')} ${h(nameOfRow(D(), S.draft))}?</p>`, `<button class="bt soft" data-a="close">${T('Cancel')}</button><button class="bt dark" data-a="del2">${T('Delete')}</button>`, 'sm');
 A.del2 = () => { const u = snap(), n = S.name, nm = nameOfRow(D(), S.draft); A.close(); D().rows = D().rows.filter(r => r.name !== n); S.dirty = false; go({ dt: S.dt, keep: 1 }); toast(nm + ' ' + T('deleted'), u); };
 A.print = () => { const d = D(), r = S.draft; dlg(T('Print Preview'), `<div class="pp"><h1>${h(r[d.title])}</h1><p>${h(S.dt)}${idOf(d, r) ? ' · ' + h(idOf(d, r)) : ''}</p><table class="tb">${vf(d).filter(f => f.n !== d.title && txt(d, r, f.n)).map(f => `<tr><td>${h(f.l)}</td><td>${h(txt(d, r, f.n))}</td></tr>`).join('')}</table></div>`); };

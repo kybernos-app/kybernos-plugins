@@ -55,3 +55,13 @@ export const addDays = (text, n) => {
   const base = dayNumber(text)
   return base === null ? null : fromDayNumber(base + n)
 }
+
+/** A day text moved by `n` months, kept inside the month it lands in (31 January + 1 month = the last day of February), or `null` when the text is not a day. */
+export const addMonths = (text, n) => {
+  const m = dayNumber(text) === null ? null : DAY.exec(text)
+  if (m === null) return null
+  const at = Number(m[1]) * 12 + Number(m[2]) - 1 + n
+  const first = daysFromCivil(Math.floor(at / 12), (at % 12) + 1, 1)
+  const next = daysFromCivil(Math.floor((at + 1) / 12), ((at + 1) % 12) + 1, 1)
+  return fromDayNumber(Math.min(first + Number(m[3]) - 1, next - 1))
+}
