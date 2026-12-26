@@ -13,7 +13,7 @@
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { APP_SUBJECTS, FIELD_NAMES, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
+import { APP_SUBJECTS, FIELD_NAMES, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, knotOf, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
 import { isPlain, sameJson } from '../core/index.mjs'
 import { readAnswer, rulePrompt } from '../core/rule-model.mjs'
 import { findObject } from '../store/catalog.mjs'
@@ -166,7 +166,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const S = SUBJECTS[spec.on]
     const near = said === null ? undefined : db.list(RULE).find((r) => r.id !== self && r.values.status !== 'paused' && parseSpec(r.values.spec) !== null && nearly(said, parseSpec(r.values.spec)))
     return {
-      phrase: read.phrase, spec, unread: read.unread ?? [], guessed: read.guessed === true, search: read.search === true, missing,
+      phrase: read.phrase, spec, unread: read.unread ?? [], guessed: read.guessed === true, search: read.search === true, missing, knot: knotOf(read.unread ?? []),
       name: nameRule(spec, read.phrase, lang, currency), when: whenOf(spec, lang), whens: passing(spec).length > 0 || isDaily(spec) ? null : { save: whenOf({ ...spec, ev: 'save' }, lang), create: whenOf({ ...spec, ev: 'create' }, lang) },
       lines: spec.conds.map((c, i) => {
         if (c.k !== undefined) { const m = S.m.find((x) => x.k === c.k); return { i, label: m.label[lang], op: c.op, v: c.v, unit: m.unit, moves: m.moves === true, text: amountOf(spec.on, c, lang, currency) } }
@@ -265,7 +265,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         if (v === 'act') { spec.act ||= lang === 'fr' ? 'me prévenir' : 'tell me'; spec.kind ||= 'task' } else { spec.act = ''; spec.kind = '' }
         spec.who = v === 'ask' || v === 'guide' ? 'agents' : 'all'
         break
-      case 'words': read.unread = []; break
+      // two cases are two rules: leaving one out is never one press away
+      case 'words': if (knotOf(read.unread) === 'or') return null; read.unread = []; break
       default: return null
     }
     read.guessed = false

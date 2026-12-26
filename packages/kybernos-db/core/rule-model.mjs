@@ -2,7 +2,7 @@
 // every line is checked here, and an answer with anything unknown in it is dropped whole (null), so that the small grammar (`readRule`) reads the sentence instead. Once a rule is on, no model
 // takes any part in it.
 
-import { APP_SUBJECTS, EFFECTS, FIELD_NAMES, KINDS, SUBJECTS, checkSpec, flat, readRule } from './business-rules.mjs'
+import { APP_SUBJECTS, EFFECTS, FIELD_NAMES, KINDS, SUBJECTS, checkSpec, flat, knotOf, readRule } from './business-rules.mjs'
 import { isPlain } from './text.mjs'
 
 /** The fields compared with a word when the table has no list of choices for them. */
@@ -84,5 +84,8 @@ export function readAnswer (raw, text, { app, words = {} }) {
   if (j.eff === 'act' && act === '') return null
   const spec = { on: j.on, ev: j.ev === 'create' ? 'create' : 'save', conds, eff: j.eff, who: j.eff === 'ask' || j.eff === 'guide' || j.who === 'agents' ? 'agents' : 'all', act, kind: j.eff === 'act' ? (KINDS.includes(j.kind) ? j.kind : 'task') : '' }
   const unread = j.eff === 'guide' || !Array.isArray(j.unread) ? [] : j.unread.map((w) => line(typeof w === 'string' ? w : '').slice(0, 80)).filter((w) => w !== '').slice(0, 20)
-  return { phrase: readRule(text, { app, words }).phrase, spec, unread, guessed: false, search: j.eff === 'act' && j.search === true }
+  const own = readRule(text, { app, words })
+  // an « or » or an exception that the model did not say it left out: its answer is another rule than the one asked for
+  if (j.eff !== 'guide' && unread.length === 0 && knotOf(own.unread) !== '') return null
+  return { phrase: own.phrase, spec, unread, guessed: false, search: j.eff === 'act' && j.search === true }
 }

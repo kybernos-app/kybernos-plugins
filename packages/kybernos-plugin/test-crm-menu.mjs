@@ -28,3 +28,11 @@ test('a row of another module is asked of Kybernos, for the built-in CRM only', 
   assert.match(read('../kybernos-db/client.js'), /window\.__KB_TABLES__ = seam/)
   assert.doesNotMatch(client, /action === 'db:(write|upload)'/, 'the CRM no longer writes the rows of the other modules')
 })
+
+test('a deal a rule refuses says so in the open form, and leads to the rule', () => {
+  assert.match(crm, /if \(rule && form\) \{ showRefusal\(form, rule\); return false; \}/)
+  assert.match(crm, /const ok = await save\(action, payload, form\)/)
+  assert.match(crm, /bridgeCall\('rules:show', \{ db: bizState\.db, rule: ui\.ruleOpen \|\| ''/)
+  assert.match(read('./crm-store.mjs'), /rule: \{ id: e\.rule\.id, title: e\.rule\.title, phrase: e\.rule\.phrase \}/)
+  assert.match(read('../kybernos-db/screens/rules.js'), /id: QS\.get\('rule'\)/)
+})

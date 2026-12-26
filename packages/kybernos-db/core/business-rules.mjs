@@ -80,6 +80,7 @@ export const APP_SUBJECTS = Object.freeze({ products: ['product'], crm: ['deal',
 
 /** Lower case, no accent, no apostrophe: what every comparison of words is made on. The length never changes, so a place found in it is a place in the sentence. */
 export const flat = (s) => Array.from(String(s ?? '').normalize('NFC')).map((c) => { const x = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /[’'\u00a0\u202f]/.test(c) ? ' ' : x.length === c.length ? x : c }).join('')
+const clipped = (s) => (s.length > 200 ? s.slice(0, 199) + '…' : s)
 const upper = (s) => (s === '' ? s : s[0].toUpperCase() + s.slice(1))
 const measureOf = (on, k) => SUBJECTS[on].m.find((x) => x.k === k)
 const stateOf = (on, k) => SUBJECTS[on].f.find((x) => x.k === k)
@@ -159,7 +160,7 @@ const OPENING = /^(si|quand|lorsqu\w*|lorsque|des qu?|des que|apres|avant|chaque
 const MIDDLE = / (si|quand|lorsqu\w*|lorsque|des que?|avant|apres|en cas|if|when|whenever|once|before|after|unless) /
 const KIND_WORDS = [['call', /appel\w*|telephon\w*|rappel(er|le\w*)\b|\bcall\w*|phone/], ['message', /messages?|e-?mails?|relanc\w+|ecri\w+|follow.?up|write/], ['task', /taches?|rappel\w*|previen\w*|prevenir|alert\w*|avert\w*|contacts?|demand\w+|reassort|rachet\w+|tasks?|remind\w*|notify|tell|warn|ask|commande[rz]?|recommander|acheter|(re)?order|restock|buy|verifi\w+|check|corrig\w+|fix/]]
 const SEARCHING = /linkedin|logo|recherch\w+|cherch\w+|look up|search/
-const OPERATORS = [['>=', /au moins|minimum|a partir d\w*|ou plus|atteint|at least|\bor more|reaches/], ['<', /moins d\w*|sous|inferieur\w*( a)?|en dessous d\w*|descend\w*( a)?|<|less than|fewer than|under|below/], ['>', /plus d\w*|depass\w+|superieur\w*( a)?|au dessus d\w*|>|depuis|more than|over|above|exceeds?|\bfor\b/]]
+const OPERATORS = [['>=', /superieur\w* ou egal\w*( a)?|egal\w* ou superieur\w*( a)?|greater than or equal to|au moins|minimum|a partir d\w*|ou plus|atteint|at least|\bor more|reaches/], ['<', /moins d\w*|sous|inferieur\w*( a)?|en dessous d\w*|descend\w*( a)?|<|less than|fewer than|under|below/], ['>', /plus d\w*|depass\w+|superieur\w*( a)?|au dessus d\w*|>|depuis|more than|over|above|exceeds?|\bfor\b/]]
 const UNITS = [['money', /^(k?€|k|euros?|\$|dollars?)/], ['%', /^(%|pour|percent|per cent)/], ['unit', /^(piece|unit)/], ['day', /^(jour|day)/], ['contact', /^(contact|people)/]]
 const FILLER = /^(si|quand|lorsqu?e?|des|que|qui|apres|avant|tout|toute|tous|toutes|chaque|fois|pour|les?|la|une?|son|sa|ses|mes|mon|ma|est|sont|sera|etre|avoir|ont|dans|avec|sur|par|aux|passe|passent|devient|arrive|recu|recoit|renseigne\w*|type|genre|kaby|agents?|user|utilisateur|quelqu|ajoute\w*|modifie\w*|change\w*|cas|depuis|mettre|mise?|met|vente|plus|moins|demande\w*|adresse|donne\w*|veut|veux|nouveau|nouvelle|compte\w*|ecart|ils?|elles?|d|the|an?|is|are|has|have|its?|his|her|their|with|without|when|if|once|whenever|before|after|every|each|time|somebody|someone|becomes?|goes|gets?|falls?|than|for|from|by|of|to|in|on|new|added?|changed?|created?|puts?|sale|euros?|le|du|de|au|et|and|or|ou|any|secteur|sector|ville|city|categorie|category|etape|stage|etat|status)$/
 
@@ -170,12 +171,51 @@ export function effectOf (action, whole) {
   return SEARCHING.test(action) || KIND_WORDS.some((x) => x[1].test(action)) ? 'act' : ''
 }
 
+// ── what one rule cannot say: « or » between two cases, and an exception ─────────────────────────────────────
+// All the conditions of a rule hold together, so half of an « or » is another rule than the one asked for, and so is a rule without its exception. Neither is ever read in part in silence.
+
+/** One thing said twice: [what is before « or », what is after]. « created or changed », « takes off or deletes », « greater than or equal to », « Kaby or an agent ». */
+const CHANGES = 'cree|modifi|change|ajout|creat|edit|updat|add|mis a jour'
+const LEAVES = 'retir|supprim|archiv|enlev|remov|delet|tak\\w+ (?:off|away)'
+const SAME = [[CHANGES, CHANGES], [LEAVES, LEAVES], ['superieur|inferieur|egal|attein|equal|greater|less|reach|than', 'egal|superieur|inferieur|depass|equal|greater|less|exceed'], ['kaby|agents?', 'kaby|agents?']]
+  .map(([a, b]) => [new RegExp('\\b(?:' + a + ')\\w*(?: \\w+){0,3} $'), new RegExp('^ (?:(?:un|une|le|la|les|des|l|a|an|the|est|is) )*(?:' + b + ')')])
+/** « 15 % or more »: part of the number, unless another number follows (« or more than 3 contacts »). */
+const BOUND = /^ (?:plus|moins|davantage|more|less|fewer|higher|lower|above|below|over|under|au[ -]dessus|en[ -]dessous|au[ -]dela)\b(?! (?:(?:de|d|des|que|than|the|a) )*[€$]?\d)/
+/** Does an « or » join two cases? */
+export function joinsCases (text) {
+  const own = Array.from(String(text ?? '').normalize('NFC'))
+  const n = flat(own.join(''))
+  return [...n.matchAll(/\b(?:ou|or)\b/g)].some((g) => {
+    const before = n.slice(0, g.index)
+    const after = n.slice(g.index + 2)
+    // « où », and gold in French
+    if (/ù/i.test(own[g.index + 1]) || (g[0] === 'or' && /\b(?:en|d|l) $/.test(before))) return false
+    return !BOUND.test(after) && !SAME.some(([a, b]) => a.test(before) && b.test(after))
+  })
+}
+const EXCEPT = /\b(?:sauf|excepte\w*|hormis|a l exception|a moins qu(?:e|\b)|mais pas|except|unless|apart from|but not)\b/
+/** The sentence without its exception, and the exception: up to the next comma, or the end. */
+function exceptionOf (q) {
+  const n = flat(q)
+  const from = n.search(EXCEPT)
+  if (from < 0) return { rest: q, except: '' }
+  const len = n.slice(from).search(/,(?!\d)|->|→/)
+  const to = len < 0 ? q.length : from + len
+  const head = q.slice(0, from).replace(/[ ,]+$/, '')
+  return { rest: (head + (head === '' ? q.slice(to).replace(/^[ ,]+/, '') : q.slice(to))).trim(), except: q.slice(from, to).trim() }
+}
+/** What of `unread` one rule cannot say: 'or' (write two rules), 'except', or ''. */
+export const knotOf = (unread) => (unread.some(joinsCases) ? 'or' : unread.some((w) => EXCEPT.test(flat(w))) ? 'except' : '')
+
 /**
  * Reads a sentence: `{ phrase, spec, unread, guessed, search }`. `spec` may be incomplete (`missingOf` says what lacks). `app` says what it is most likely about, `words` the choices of the
  * tables: `{ product: { category: [{ key, label }] } }`; `was` the subject already in talk.
  */
 export function readRule (text, { app = 'products', words = {}, was } = {}) {
-  const q = String(text ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').replace(/[.!]+$/, '').slice(0, PHRASE_MAX)
+  const whole = String(text ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').replace(/[.!]+$/, '').slice(0, PHRASE_MAX)
+  // words the agents read may say anything; a rule that is enforced may not
+  const guiding = effectOf(flat(whole), flat(whole)) === 'guide'
+  const { rest: q, except } = guiding ? { rest: whole, except: '' } : exceptionOf(whole)
   const n = flat(q)
   const full = [0, n.length]
   let cond = full
@@ -209,7 +249,12 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
   if (places.length === 0 && (eff === 'block' || eff === 'ask')) places = placesIn(' ' + doing + ' ')
   const guessed = places.length === 0
   spec.on = places[0]?.s ?? (mine.includes(was) ? was : mine[0])
-  if (eff === 'guide') return { phrase: q, spec, unread: [], guessed: false, search: false }
+  if (eff !== 'guide' && (joinsCases(q.slice(...cond)) || /\b(?:ou|or) (?:si|s il|quand|lorsqu\w*|if|when)\b/.test(doing))) {
+    const said = (cond === full ? q : q.slice(...cond)).trim()
+    if (/\b(?:ou|or) (?:si|s il|quand|lorsqu\w*|if|when)\b/.test(doing)) spec.act = eff === 'act' ? spec.act.replace(/,? (?:ou|or) (?:si|s['’ ]il|quand|lorsqu\S*|if|when)\b.*$/i, '') : ''
+    return { phrase: upper(whole) + '.', spec, unread: [clipped(joinsCases(said) ? said : q), ...(except === '' ? [] : [clipped(except)])], guessed: false, search: false }
+  }
+  if (eff === 'guide') return { phrase: whole, spec, unread: [], guessed: false, search: false }
   const S = SUBJECTS[spec.on]
   const eat = (re) => { t = t.replace(re, ' ') }
   if (/\bcree\w*\b|\bnouve(au|lle)\b|\bcreated\b|\bnew\b/.test(t)) {
@@ -221,7 +266,7 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
   // 2,000 as English writes it
   t = t.replace(/(\d),(?=\d{3}(\D|$))/g, '$1')
   const N = /[€$]? ?(\d[\d ]*(?:[.,]\d+)?) ?(k€|k\b|€|\$|euros?|dollars?|%|pour cent|per ?cent|pieces?|unites?|units?|jours?|days?|contacts?|people)?(?=[ ,;.]|$)/
-  for (const seg of t.split(/ (?:et|ou que|and) (?!plus|moins|more|less)/)) {
+  for (const seg of t.split(/ (?:et|and) (?!plus|moins|more|less)/)) {
     const g = seg.match(N)
     if (!g) continue
     const said = /^ ?[€$]/.test(g[0]) ? '€' : g[2] ?? ''
@@ -261,7 +306,8 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
   t = t.replace(new RegExp('\\b(' + S.re.source + ')\\b', 'g'), ' ')
   const unread = cond === full && action === full && eff !== '' ? [] : t.split(/[^a-z0-9-]+/).filter((w) => w.length > 2 && !FILLER.test(w))
   // nothing was said of when: the sentence was one piece, and all of it may be the action
-  return { phrase: upper(q) + (q === '' ? '' : '.'), spec, unread, guessed, search: eff === 'act' && SEARCHING.test(doing) }
+  if (except !== '') unread.push(clipped(except))
+  return { phrase: upper(whole) + (whole === '' ? '' : '.'), spec, unread, guessed, search: eff === 'act' && SEARCHING.test(doing) }
 }
 
 /** What keeps a sentence from being a rule: some of `effect`, `case`, `words`, `search` (nothing here can look something up outside yet). */
