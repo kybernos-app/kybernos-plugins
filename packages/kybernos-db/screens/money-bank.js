@@ -98,7 +98,7 @@ if (MAPP) {
   /* ---------- the other way round: a document finds its transaction ---------- */
   ['invoice', 'supplier_invoice', 'expense'].forEach(k => { const was = PARTS.below[k]; PARTS.below[k] = (d, r) => {
     const a = was?.(d, r) || ''; if (!BYKEY.bank_line || !recs('bank_line').some(x => stL(x) === 'todo')) return a; const c = [1, -1].flatMap(s => M().candidates(s).filter(x => x.k === k && x.id === r.name).map(x => [x, s]))[0]; if (!c) return a;
-    const l = M().T('bank_line').filter(x => x.status === 'todo' && Math.sign(x.amount) === c[1] && !closed1(x)).map(x => [x, near(x, c[0])]).filter(x => x[1]).sort((p, q) => q[1] - p[1]).slice(0, 3); if (!l.length) return a;
+    const l = rowsT('bank_line').filter(x => x.status === 'todo' && Math.sign(x.amount) === c[1] && !closed1(x)).map(x => [x, near(x, c[0])]).filter(x => x[1]).sort((p, q) => q[1] - p[1]).slice(0, 3); if (!l.length) return a;
     return a + sect(mkt('En banque, peut-être', 'At the bank, maybe'), `<div class="ufl">${l.map(([x]) => `<div class="uf"><span>${h(x.title)}<small>${h(dates(x.date))}</small></span>${sum1(x.amount)}${btn(`mbdo:${k}|${r.name}|${x.id}|${c[0].left}`, mkt('C’est elle', 'That’s the one'))}</div>`).join('')}</div>`);
   }; });
   A.mbdo = async a => { const [k, id, l, left] = a.split('|'), x = lineR(l); await linked1(l, { parts: [{ k, id, amount: r2(Math.min(Math.abs(x.amount), +left)) }] }, mkt('Rapprochée avec la banque', 'Matched with the bank')); };
