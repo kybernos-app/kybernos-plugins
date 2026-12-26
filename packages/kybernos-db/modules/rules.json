@@ -275,6 +275,38 @@
               "color": "amber"
             },
             {
+              "key": "project",
+              "label": {
+                "en": "Projects",
+                "fr": "Projets"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "project_task",
+              "label": {
+                "en": "Tasks",
+                "fr": "Tâches"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "time_entry",
+              "label": {
+                "en": "Time entries",
+                "fr": "Temps passés"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "pay_item",
+              "label": {
+                "en": "Payroll lines",
+                "fr": "Lignes de paie"
+              },
+              "color": "purple"
+            },
+            {
               "key": "skill",
               "label": {
                 "en": "Skills",
@@ -607,6 +639,38 @@
                 "fr": "Absences"
               },
               "color": "amber"
+            },
+            {
+              "key": "project",
+              "label": {
+                "en": "Projects",
+                "fr": "Projets"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "project_task",
+              "label": {
+                "en": "Tasks",
+                "fr": "Tâches"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "time_entry",
+              "label": {
+                "en": "Time entries",
+                "fr": "Temps passés"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "pay_item",
+              "label": {
+                "en": "Payroll lines",
+                "fr": "Lignes de paie"
+              },
+              "color": "purple"
             },
             {
               "key": "skill",

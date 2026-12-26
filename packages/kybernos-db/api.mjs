@@ -29,6 +29,7 @@ import { rollbackModule, setModuleState } from './modules/engine.mjs'
 import { installShipped, planShipped } from './modules/shipped.mjs'
 import { businessOf } from './agent/module-tools.mjs'
 import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts } from './modules/stock.mjs'
+import { ACTS as TEAM_ACTS, act as teamAct, isAct as isTeamAct } from './modules/team-acts.mjs'
 import { changeRow, createRow, freeSlots, nowHere, removeRow, restoreRow } from './modules/appointments.mjs'
 
 /** The most records one answer holds, and what it holds when the caller does not say (a dashboard reads a whole sales file: 50,000 is what an import may load). A caller may ask for fewer with `limit`. */
@@ -149,6 +150,17 @@ export function makeApi ({ service, ports = {} }) {
     slots (q) { const t = base(q); if (t.err) return t.err; const { service: of, staff, from, days } = t.a; const r = freeSlots(t.db, { service: of, staff, from, ...(days === undefined ? {} : { days: Number(days) }) }, nowHere()); return r.ok ? r : fromStore(r) },
     /** The stock counted or adjusted: `{ db, op: count|adjust, product | variant, quantity, reason?, document? }`. */
     stock: stockBy(by),
+    /** A gesture of the team modules that writes several rows: `{ db, op, … }` (modules/team-acts.mjs). */
+    team (body, sign) {
+      const t = base(body)
+      if (t.err) return t.err
+      if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
+      const { db: _, ...about } = t.a
+      const r = teamAct(t.db, about, by, sign)
+      if (r.ok) return r
+      const { ok, code, message, ...more } = r
+      return { ...fromStore(r), ...more }
+    },
 
     state () {
       const dbs = []
@@ -353,7 +365,7 @@ export function makeApi ({ service, ports = {} }) {
   /** A door that refuses everything: for an actor that is neither the owner nor a member. */
   const closedDoor = () => {
     const no = () => forbidden('not-allowed')
-    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, slots: no, stock: no, records: no, links: no, upload: no, file: no, write: no, view: no }
+    return { state: no, app: no, module: no, impact: no, journal: no, undo: no, products: no, slots: no, stock: no, team: no, records: no, links: no, upload: no, file: no, write: no, view: no }
   }
 
   /** The door of a team member: every call is asked of `can()`, from the profile the app holds for their role. */
@@ -420,6 +432,16 @@ export function makeApi ({ service, ports = {} }) {
         if (v.effect !== 'allow') return denied(v)
         const r = owner.stock(body, sign)
         return r.ok ? { ...r, move: { ...r.move, values: values(t.who.profile, t.obj, r.move) } } : r
+      },
+
+      // a gesture asks for the right on the table it is about
+      team (body, sign) {
+        const { op } = plain(body) ? body : {}
+        if (!isTeamAct(op)) return fail('invalid', 'no such gesture')
+        const t = within({ ...body, object: TEAM_ACTS[op].object })
+        if (t.err) return t.err
+        const v = ask(t, 'record.' + TEAM_ACTS[op].right)
+        return v.effect === 'allow' ? owner.team(body, sign) : denied(v)
       },
 
       state () {

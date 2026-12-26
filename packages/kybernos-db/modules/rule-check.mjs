@@ -1,7 +1,7 @@
 // The business rules asked of one write (core/business-rules.mjs says what a rule is). The store asks here before it writes, so a rule that blocks holds for everybody: the page, the agents, a
 // file imported, a feed. No import of the store: it loads this file.
 //
-// `read` is how the base is looked at: { get(object, id), rules(), count(company), talks(ticket) }. A write is { object, kind, before, after }, two records (`null` for one that was not there).
+// `read` is how the base is looked at: { get(object, id), rules(), count(company), talks(ticket), rows(object) }. A write is { object, kind, before, after }, two records (`null` for one that was not there).
 
 import { isWorkMail, marginOf, meets, parseSpec } from '../core/business-rules.mjs'
 import { WORK, isWork, workContact, workGestures, workRow } from '../core/rule-subjects.mjs'
@@ -110,7 +110,8 @@ export function viewsOf (read, { object, kind, before, after }, settled = false)
   if (isWork(object)) {
     if (now === null) return []
     const [v, w] = [now.values, was?.values ?? null]
-    return [view(object, id, v.title, workRow(object, v, read.get), w === null ? null : workRow(object, w, read.get), { made: kind === 'create', did: workGestures(object, v, w), moved: object === 'property' && w !== null ? { lowered: fall(w.price, v.price) } : {}, contact: workContact(object, v) })]
+    const all = (key) => (read.rows?.(key) ?? []).filter((r) => r.id !== id).map((r) => r.values)
+    return [view(object, id, v.title, workRow(object, v, read.get, all), w === null ? null : workRow(object, w, read.get, all), { made: kind === 'create', did: workGestures(object, v, w), moved: object === 'property' && w !== null ? { lowered: fall(w.price, v.price) } : {}, contact: workContact(object, v) })]
   }
   if (object === 'activity') {
     // an exchange linked to a ticket, or taken off it, can change the channel of the ticket

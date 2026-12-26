@@ -408,6 +408,11 @@ const FR = {
   'The chats cannot be reached right now.': 'Les chats ne répondent pas pour l’instant.',
   'No call, e-mail or chat about this ticket yet.': 'Aucun appel, e-mail ou chat sur ce ticket pour l’instant.',
   'Resolution': 'Résolution',
+  'Goal': 'Objectif',
+  'Budget': 'Budget',
+  'Dates and time': 'Dates et temps',
+  'It is done when': 'C’est fini quand',
+  'What was done': 'Ce qui a été fait',
   /* the small words a search in plain words passes over */
 };
 const T = s => (LANG === 'fr' && Object.hasOwn(FR, s) ? FR[s] : s);

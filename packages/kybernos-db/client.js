@@ -1772,6 +1772,7 @@ window.__ModuleLoader__.load({
       // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the activity log); `shop`: it needs the Products
       // module; `names`: what a table is called there; `adds`: the shipped module Kaby turns on when no app has it. Inventory shows the goods of the products as « Stock ».
       // `over`: the card of the page this module opens from once a base has it, instead of a tile of its own (9: Creative Studio, else the video editor alone).
+      // `own`: its tables belong to other modules too, so only a base where its own module is on has it.
       // `page`: the file of screens/ that holds it, when it is not the shared one.
       // `screens`: the app of screens/ that shows it, in a frame, when its module is in the base (or when the database has every table of `whole`).
       const MODULES = Object.freeze([
@@ -1789,6 +1790,10 @@ window.__ModuleLoader__.load({
         { id: 'forms', label: { en: 'Forms', fr: 'Formulaires' }, tables: ['form', 'form_answer'], adds: 'forms', screens: 'forms', whole: ['form', 'form_question', 'form_answer'], order: 16 },
         { id: 'blog', label: { en: 'Blog', fr: 'Blog' }, tables: ['blog_post'], adds: 'blog', screens: 'blog', whole: ['blog_post'], order: 16 },
         { id: 'shop', label: { en: 'Online shop', fr: 'Boutique' }, tables: ['shop_delivery'], adds: 'shop', screens: 'shop', whole: ['shop_delivery', 'product', 'orders'], order: 16 },
+        { id: 'projects', label: { en: 'Projects', fr: 'Projets' }, tables: ['project', 'project_task'], own: true, adds: 'project-work', screens: 'project-work', whole: ['project', 'project_task', 'staff'], order: 16 },
+        { id: 'time', label: { en: 'Time', fr: 'Temps' }, tables: ['time_entry'], adds: 'time', screens: 'time', whole: ['time_entry', 'staff'], order: 16 },
+        { id: 'leave', label: { en: 'Time off', fr: 'Congés' }, tables: ['leave_move', 'closed_day', 'time_off'], needs: ['leave_move'], adds: 'leave', screens: 'leave', whole: ['leave_move', 'time_off', 'staff'], order: 16 },
+        { id: 'payroll', label: { en: 'Payroll', fr: 'Paie' }, tables: ['pay_item', 'pay_run', 'pay_code'], needs: ['pay_item'], adds: 'payroll', screens: 'payroll', whole: ['pay_item', 'pay_run', 'staff'], order: 16 },
         { id: 'creative', label: { en: 'Creative Studio', fr: 'Creative Studio' }, tables: ['creation', 'creative_asset', 'creation_export', 'campaign'], needs: ['creation'], adds: 'creative', screens: 'creative', whole: ['creation', 'creative_asset'], over: 9, order: 16 },
         { id: 'memory', label: { en: 'Memory', fr: 'Mémoire' }, tables: [LOG_TAB], any: true, free: true, order: 17 },
         { id: 'skills', label: { en: 'Skills', fr: 'Skills' }, tables: [LOG_TAB], any: true, free: true, order: 18 },
@@ -1810,7 +1815,7 @@ window.__ModuleLoader__.load({
       /** The table a module opens on in this database. */
       const firstOf = (m, d) => m.tables.find((k) => k === LOG_TAB || d.objects.some((o) => o.key === k)) || ''
       /** Whether this database holds what the module shows. */
-      const holds = (m, d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects) && d.objects.length > 0 && (m.any === true || (m.shop === true ? d.objects.some(isShop) : d.objects.some((o) => (m.needs || m.tables).includes(o.key))))
+      const holds = (m, d) => plain(d) && typeof d.id === 'string' && Array.isArray(d.objects) && d.objects.length > 0 && (m.any === true || (m.own === true ? Array.isArray(d.modules) && d.modules.some((x) => x.id === m.screens && x.state === 'active') : m.shop === true ? d.objects.some(isShop) : d.objects.some((o) => (m.needs || m.tables).includes(o.key))))
       /** The way to the CRM when this app's contacts are the CRM's (one list, one screen: the CRM), else null: its Contacts tab then opens the CRM. */
       const crmOf = (d) => {
         if (!plain(d) || !Array.isArray(d.modules) || !d.modules.some((m) => m.id === 'crm' && m.state === 'active')) return null

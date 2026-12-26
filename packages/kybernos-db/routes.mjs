@@ -14,6 +14,7 @@
 //   POST /kybernos-db/unpublish                     { db } brings the app back to this computer; { db, forget: true, confirm: <name> } keeps the local copy and forgets the hosted one
 //   POST /kybernos-db/open-web                      { db } -> { url }: the one-time link that signs the owner in to the web app (ten minutes, once); the page opens it in a new tab
 //   POST /kybernos-db/refresh                       { db } brings the read-only copy up to date with the web app now
+//   POST /kybernos-db/team {db, op, …}             a gesture of the team modules that writes several rows: a month of pay, the days earned (modules/team-acts.mjs)
 //   GET  /kybernos-db/pages?db=                     the pages of a published app that are online, for everybody or for the team, each with its recipe and its address
 //   POST /kybernos-db/page                          { db, page, recipe } puts a page online for everybody, or replaces it; { db, page, recipe: null } takes it off
 //   GET  /kybernos-db/core/<file>.mjs               the pure rules of core/, so the browser runs the very code the agent runs
@@ -148,6 +149,7 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules, si
   products: { method: 'GET', run: (q) => api.products(q) },
   slots: { method: 'GET', run: (q) => api.slots(q) },
   stock: { method: 'POST', run: (b, req) => api.stock(b, { via: 'page', person: pagePerson(req) }) },
+  team: { method: 'POST', run: (b, req) => api.team(b, { via: 'page', person: pagePerson(req) }) },
   journal: { method: 'GET', run: (q) => api.journal(q) },
   undo: { method: 'POST', run: (b, req) => api.undo(b, { via: 'page', person: pagePerson(req) }) },
   view: { method: 'POST', run: (b) => api.view(b) },
@@ -415,10 +417,11 @@ export const siteHandler = (site) => async (req, res) => {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'publish', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'publish', 'rules', 'skills', 'skills-kaby', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'planning.css': ['planning.css', 'text/css; charset=utf-8'],
+  'team.css': ['team.css', 'text/css; charset=utf-8'],
   'publish.css': ['publish.css', 'text/css; charset=utf-8'],
   'creative.css': ['creative.css', 'text/css; charset=utf-8'],
   'rights.html': ['rights.html', 'text/html; charset=utf-8'],

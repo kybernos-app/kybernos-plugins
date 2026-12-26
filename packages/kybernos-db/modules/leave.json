@@ -1,0 +1,301 @@
+{
+  "id": "leave",
+  "version": "1.0.0",
+  "name": {
+    "en": "Leave",
+    "fr": "Congés"
+  },
+  "description": {
+    "en": "Requests, answers, and a balance for each employee where every line explains itself.",
+    "fr": "Les demandes, les réponses, et un solde par employé dont chaque ligne s’explique."
+  },
+  "requires": [
+    "core",
+    "people"
+  ],
+  "objects": [
+    {
+      "key": "leave_move",
+      "label": {
+        "en": "Leave moves",
+        "fr": "Mouvements de congés"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Move",
+            "fr": "Mouvement"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "required": true,
+          "inverse": {
+            "en": "Leave moves",
+            "fr": "Mouvements de congés"
+          },
+          "label": {
+            "en": "Employee",
+            "fr": "Employé"
+          }
+        },
+        {
+          "key": "time_off",
+          "type": "relation",
+          "to": "time_off",
+          "inverse": {
+            "en": "Leave moves",
+            "fr": "Mouvements de congés"
+          },
+          "label": {
+            "en": "Time off",
+            "fr": "Absence"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "choice",
+          "required": true,
+          "options": [
+            {
+              "key": "cp",
+              "label": {
+                "en": "Paid leave",
+                "fr": "Congés payés"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "rtt",
+              "label": {
+                "en": "Extra days off",
+                "fr": "RTT"
+              },
+              "color": "blue"
+            }
+          ],
+          "label": {
+            "en": "Counter",
+            "fr": "Compteur"
+          }
+        },
+        {
+          "key": "nature",
+          "type": "choice",
+          "options": [
+            {
+              "key": "earned",
+              "label": {
+                "en": "Earned",
+                "fr": "Acquis"
+              },
+              "color": "green"
+            },
+            {
+              "key": "taken",
+              "label": {
+                "en": "Taken",
+                "fr": "Pris"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "carried",
+              "label": {
+                "en": "Carried over",
+                "fr": "Reporté"
+              },
+              "color": "gray"
+            },
+            {
+              "key": "fix",
+              "label": {
+                "en": "Correction",
+                "fr": "Correction"
+              },
+              "color": "amber"
+            }
+          ],
+          "label": {
+            "en": "Nature",
+            "fr": "Nature"
+          }
+        },
+        {
+          "key": "days",
+          "type": "number",
+          "required": true,
+          "label": {
+            "en": "Days",
+            "fr": "Jours"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "required": true,
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        }
+      ]
+    },
+    {
+      "key": "closed_day",
+      "label": {
+        "en": "Closed days",
+        "fr": "Jours fermés"
+      },
+      "title": "title",
+      "fields": [
+        {
+          "key": "title",
+          "type": "text",
+          "required": true,
+          "label": {
+            "en": "Day",
+            "fr": "Jour"
+          }
+        },
+        {
+          "key": "date",
+          "type": "date",
+          "required": true,
+          "label": {
+            "en": "Date",
+            "fr": "Date"
+          }
+        }
+      ]
+    }
+  ],
+  "extends": [
+    {
+      "object": "time_off",
+      "fields": [
+        {
+          "key": "kind",
+          "type": "choice",
+          "options": [
+            {
+              "key": "cp",
+              "label": {
+                "en": "Paid leave",
+                "fr": "Congés payés"
+              },
+              "color": "teal"
+            },
+            {
+              "key": "rtt",
+              "label": {
+                "en": "Extra days off",
+                "fr": "RTT"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "sick",
+              "label": {
+                "en": "Sick leave",
+                "fr": "Arrêt de travail"
+              },
+              "color": "red"
+            },
+            {
+              "key": "family",
+              "label": {
+                "en": "Family event",
+                "fr": "Évènement familial"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "unpaid",
+              "label": {
+                "en": "Unpaid",
+                "fr": "Sans solde"
+              },
+              "color": "gray"
+            }
+          ],
+          "label": {
+            "en": "Kind",
+            "fr": "Type"
+          }
+        },
+        {
+          "key": "days",
+          "type": "number",
+          "label": {
+            "en": "Days counted",
+            "fr": "Jours comptés"
+          }
+        },
+        {
+          "key": "answer",
+          "type": "longtext",
+          "label": {
+            "en": "Answer",
+            "fr": "Réponse"
+          }
+        }
+      ]
+    },
+    {
+      "object": "staff",
+      "fields": [
+        {
+          "key": "leave_count",
+          "type": "choice",
+          "options": [
+            {
+              "key": "open",
+              "label": {
+                "en": "Monday to Saturday",
+                "fr": "Du lundi au samedi (jours ouvrables)"
+              }
+            },
+            {
+              "key": "worked",
+              "label": {
+                "en": "Only the days worked",
+                "fr": "Les jours travaillés seulement"
+              }
+            }
+          ],
+          "label": {
+            "en": "Paid leave is counted",
+            "fr": "Congés payés comptés"
+          }
+        },
+        {
+          "key": "leave_month",
+          "type": "number",
+          "label": {
+            "en": "Days earned each month",
+            "fr": "Jours acquis par mois"
+          }
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "object": "closed_day",
+      "id": "leave-1-closed",
+      "name": {
+        "en": "By date",
+        "fr": "Par date"
+      },
+      "kind": "calendar",
+      "date": "date"
+    }
+  ]
+}

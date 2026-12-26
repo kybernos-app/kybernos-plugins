@@ -8,7 +8,10 @@ import { CREATIVE, installCreative } from './creative.mjs'
 import { COMMERCE, PROPERTIES, installCommerce, priced } from './commerce.mjs'
 import { PRODUCTS_MODULE } from './products.mjs'
 import { pathsOf } from './host.mjs'
+import { projectTasksDoor } from './project-tasks.mjs'
+import { projectsDoor } from './projects.mjs'
 import { validateModule } from './spec.mjs'
+import { LEAVE, PAYROLL, PROJECT_WORK, TIME } from './team-rows.mjs'
 
 export const KNOWLEDGE = 'knowledge'
 export const HELPDESK = 'helpdesk'
@@ -19,9 +22,13 @@ export const WEBSITE = 'website'
 export const FORMS = 'forms'
 export const BLOG = 'blog'
 export const SHOP = 'shop'
-export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, NOTES, HELPDESK, PEOPLE, APPOINTMENTS, WEBSITE, FORMS, BLOG, SHOP, CREATIVE, ...COMMERCE])
+/** The work of a team (team-rows.mjs). */
+export const TEAM = Object.freeze([PROJECT_WORK, TIME, LEAVE, PAYROLL])
+export const OFFERED = Object.freeze([ALM, ALM_FIXES, KNOWLEDGE, NOTES, HELPDESK, PEOPLE, APPOINTMENTS, WEBSITE, FORMS, BLOG, SHOP, ...TEAM, CREATIVE, ...COMMERCE])
 /** Shipped modules nobody asks for by name: they go in with one that needs them, never back on when the person turned them off. */
 const NEEDED = Object.freeze(['crm', 'crm-activities'])
+/** Two that go in, are brought up to date and come back on through their own door. */
+const DOORS = Object.freeze({ projects: projectsDoor, 'project-tasks': projectTasksDoor })
 /** A manifest as shipped, raw. */
 export const shippedManifest = almManifest
 const no = (code, message, extra) => ({ ok: false, code, message, ...(extra || {}) })
@@ -42,14 +49,16 @@ export function installShipped (service, { id, lang = 'en', by = 'person', snaps
     if (COMMERCE.includes(want)) { const r = installCommerce(service, { id: want, lang, by, snapshots }); if (!r.ok) return r; installed.push(...r.installed); return null }
     const known = base.db.modules().some((m) => m.id === want)
     // what it needs first: it is checked against the tables they add
-    for (const need of known ? [] : shippedManifest(want).requires) {
+    for (const need of shippedManifest(want).requires) {
+      if (Object.hasOwn(DOORS, need)) { const r = DOORS[need](service).link({ lang, by }); if (!r.ok) return no(r.error, r.message); continue }
+      if (known) continue
       if (!OFFERED.includes(need) && (!NEEDED.includes(need) || base.db.modules().some((m) => m.id === need))) continue
       const r = put(need)
       if (r !== null) return r
     }
     const v = validateModule(shippedManifest(want), known ? [] : base.db.objects({ all: true }), { lang: languageOfDb(base.db) })
     if (!known && !v.ok) return no('invalid', String(v.errors[0] || 'the module does not fit this base'), { errors: v.errors })
-    const r = installModule({ db: base.db, module: known ? { id: want } : want === SHOP ? priced(base.db, v.resolved) : v.resolved, source: 'shipped', by, snapshots: snapshots(base.id), taken: copy })
+    const r = installModule({ db: base.db, module: known ? { id: want } : want === SHOP || want === PAYROLL ? priced(base.db, v.resolved) : v.resolved, source: 'shipped', by, snapshots: snapshots(base.id), taken: copy })
     if (!r.ok) return r
     if (!known) copy = r.entry.snapshot
     installed.push(want)

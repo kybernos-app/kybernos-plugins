@@ -2,10 +2,10 @@
 //
 // The host is the one that says whether somebody is free: a screen, Kaby and a visitor may all book at the same moment, and two appointments never share an employee. What a person decides at a
 // screen may be outside the working hours (they know why); Kaby keeps to the hours, and to the services an employee does.
-// The gestures of orders.mjs (and of stock.mjs under it) go through here unchanged: this is the one way to write a row of any table.
+// The gestures of team-rows.mjs (the work of a team), of orders.mjs under it and of stock.mjs under that go through here unchanged: this is the one way to write a row of any table.
 
 import { dayAfter, formatHours, minutesOf, parseHours, timeOf, weekdayOf } from './hours.mjs'
-import * as orders from './orders.mjs'
+import * as below from './team-rows.mjs'
 import { APPOINTMENTS, PEOPLE } from './shipped.mjs'
 
 export const STAFF = 'staff'
@@ -96,10 +96,10 @@ function settled (db, object, id, was, changes, by) {
 const FIRST = Object.freeze({ site_page: 'draft', blog_post: 'draft', form: 'draft', form_answer: 'new', shop_delivery: 'live' })
 export function createRow (db, object, values, by, sign) {
   if (plain(values) && Object.hasOwn(FIRST, object) && (values.status ?? null) === null) values = { ...values, status: FIRST[object] }
-  if (!plain(values) || !watched(db, object)) return orders.createRow(db, object, values, by, sign)
+  if (!plain(values) || !watched(db, object)) return below.createRow(db, object, values, by, sign)
   return db.together(() => {
     const s = settled(db, object, undefined, null, values, by)
-    return s.ok ? db.create(object, s.changes, by, sign) : s
+    return s.ok ? below.createRow(db, object, s.changes, by, sign) : s
   })
 }
 
@@ -108,18 +108,18 @@ const changed = (go) => (db, object, id, changes, by, sign, reason) => {
   return db.together(() => {
     const was = db.get(object, id)
     const s = was === null ? { ok: true, changes } : settled(db, object, id, was.values, changes, by)
-    return s.ok ? db.update(object, id, s.changes, by, sign) : s
+    return s.ok ? go(db, object, id, s.changes, by, sign, reason) : s
   })
 }
-export const changeRow = changed(orders.changeRow)
-export const updateRow = changed(orders.updateRow)
-export const removeRow = orders.removeRow
+export const changeRow = changed(below.changeRow)
+export const updateRow = changed(below.updateRow)
+export const removeRow = below.removeRow
 
 /** An appointment only comes back to a time that is still free. */
 export function restoreRow (db, object, id, by, sign) {
-  if (object !== APPOINTMENT || !watched(db, object)) return orders.restoreRow(db, object, id, by, sign)
+  if (object !== APPOINTMENT || !watched(db, object)) return below.restoreRow(db, object, id, by, sign)
   return db.together(() => {
-    const r = db.restore(object, id, by, sign)
+    const r = below.restoreRow(db, object, id, by, sign)
     return (r.ok ? refusalOf(db, r.record.values, id, false) : null) ?? r
   })
 }

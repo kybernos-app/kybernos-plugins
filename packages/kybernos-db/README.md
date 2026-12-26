@@ -206,6 +206,18 @@ People holds the employees (`staff`) and their `time_off`, and stands alone. App
 **The screens.** « Planning » is a view (`MORE_VIEWS`), next to List and Calendar, on the employees, the appointments and the time off: a day, a week or a month, one line per employee. A bar is dragged to another time or another employee, and comes back when the host refuses. Answering a time off lists the appointments it touches, with who can stand in; the messages to the customers go to Kaby's window as a draft (`kaby()`), nothing is sent.
 **Not here yet**: an outside calendar (Google, Outlook), a payment when booking (`pay` on the service and `payment` on the appointment only say it), a place shared by several customers.
 
+## Projects, Time, Time off and Payroll (`modules/{project-work,time,leave,payroll}.json`, `modules/team-rows.mjs`, `screens/{projects,hours,leave,payroll}.js`, since 2026-12-26)
+Four modules, each usable alone: only Payroll reads the others, and it works without them. Projects builds on the `project` and `project_task` tables that were there; the other three on the employees of People.
+
+**One place says what may be written.** `modules/team-rows.mjs` wraps the gestures of `appointments.mjs`, so the API, the tools, the approvals and the comments all go through it. Hours: 24 a day at most, none on a day off, none changed once approved. Time off: the days are counted by the host (`core/workdays.mjs`: from the first day missed to the return, closed days left out), and an accepted one writes its line in the balance; taken back, the line is given back. A balance is never typed: it is the sum of its lines. A closed month of payroll does not change; opened again, it is a new version.
+**What only a person does** (`person_only` for an agent): finish a task that was given to Kaby, approve hours, answer a time off, correct a balance, approve a month.
+**The gestures that write many rows** are in `modules/team-acts.mjs`, behind `POST /kybernos-db/team` and the tool `team_do`: `pay_gather`, `pay_file`, `leave_earn`, `closed_year`.
+
+**Payroll works out no wage.** It gathers approved overtime (above the week of the employee, a week belonging to the month it ends in), accepted time off, bonuses and expenses, lists what the payroll software would refuse, and writes a CSV file. The slip, the contributions and the net stay with the payroll office.
+**The screens** add pages to a module (`SCREEN_APPS.<id>.pages`, drawn by `PARTS.pages`): the week, the balances, the month. The tasks have a schedule view, where a bar is dragged to other days. A task is given to Kaby in the one conversation there is (`kaby()`), and comes back as « review ».
+**Rules**: subjects `project`, `project_task`, `time_entry`, `pay_item`, and `time_off` with one more measure, how many people are already away.
+**Not here yet**: the hours of an agent, the leave of a collective agreement (the count and the days a month are settings of the employee), a direct sending to payroll software. Tests: `test-team.mjs`, `test-work-rules.mjs`.
+
 ## Website, Forms, Blog, Shop, and what an app publishes (`modules/{website,forms,blog,shop}.json`, `web/`, `screens/publish.*`, since 2026-12-26)
 Three modules that stand alone: `site_page` (real HTML, CSS and JavaScript), `form` with its `form_question` and the `form_answer` received, `blog_post` (Markdown). With `service` and `staff` they are the tables of `WEB` (`web/site.mjs`): the fields a visitor may see, the ones a person may hide, the address. A field that is not in that list, or that is protected, never leaves.
 

@@ -114,9 +114,9 @@ const spoken = (on) => isWork(on) || on === 'skill'
 /** The names of the fields compared with a word. */
 export const FIELD_NAMES = Object.freeze({ category: { en: 'category', fr: 'catégorie' }, status: { en: 'status', fr: 'état' }, stage: { en: 'stage', fr: 'étape' }, sector: { en: 'sector', fr: 'secteur' }, city: { en: 'city', fr: 'ville' }, priority: { en: 'priority', fr: 'priorité' }, request_type: { en: 'request type', fr: 'type de demande' }, channel: { en: 'channel', fr: 'canal' }, acting: { en: 'owner', fr: 'responsable' },
   source: { en: 'source', fr: 'origine' }, kind: { en: 'kind', fr: 'genre' }, district: { en: 'district', fr: 'quartier' }, severity: { en: 'severity', fr: 'sévérité' }, nature: { en: 'nature', fr: 'nature' }, decision: { en: 'decision', fr: 'décision' }, verdict: { en: 'verdict', fr: 'verdict' },
-  audience: { en: 'audience', fr: 'audience' }, topic: { en: 'topic', fr: 'sujet' }, rights: { en: 'rights status', fr: 'statut des droits' }, origin: { en: 'origin', fr: 'origine' } })
+  audience: { en: 'audience', fr: 'audience' }, topic: { en: 'topic', fr: 'sujet' }, rights: { en: 'rights status', fr: 'statut des droits' }, origin: { en: 'origin', fr: 'origine' }, health: { en: 'health', fr: 'santé' } })
 /** What each app has rules on, the most usual first. */
-export const APP_SUBJECTS = Object.freeze({ products: ['product'], crm: ['deal', 'company', 'contact'], helpdesk: ['support_ticket'], sales: ['orders'], properties: ['property', 'sales', 'lettings'], alm: ['bug', 'test_result'], knowledge: ['knowledge_article'], creative: ['creation', 'creative_asset'], appointments: ['appointment'], people: ['time_off'], website: ['site_page'], blog: ['blog_post'], forms: ['form_answer', 'form'], shop: ['orders', 'product'], skills: ['skill'] })
+export const APP_SUBJECTS = Object.freeze({ products: ['product'], crm: ['deal', 'company', 'contact'], helpdesk: ['support_ticket'], sales: ['orders'], properties: ['property', 'sales', 'lettings'], alm: ['bug', 'test_result'], knowledge: ['knowledge_article'], creative: ['creation', 'creative_asset'], appointments: ['appointment'], people: ['time_off'], website: ['site_page'], blog: ['blog_post'], forms: ['form_answer', 'form'], shop: ['orders', 'product'], skills: ['skill'], 'project-work': ['project', 'project_task'], time: ['time_entry'], leave: ['time_off'], payroll: ['pay_item'] })
 
 /** Lower case, no accent, no apostrophe: what every comparison of words is made on. The length never changes, so a place found in it is a place in the sentence. */
 export const flat = (s) => Array.from(String(s ?? '').normalize('NFC')).map((c) => { const x = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return /[’'\u00a0\u202f]/.test(c) ? ' ' : x.length === c.length ? x : c }).join('')
@@ -206,7 +206,7 @@ const KIND_WORDS = [['call', /appel\w*|telephon\w*|rappel(er|le\w*)\b|\bcall\w*|
 const HANDING = /\b(confi\w*|pass\w*|transf\w*|donn\w*|hand\w*|give\w*|assign\w*|escalat\w*)\b.*\b(personne|humain|collegue|person|human|colleague|teammate)\b/
 const SEARCHING = /linkedin|logo|recherch\w+|cherch\w+|look up|search/
 const OPERATORS = [['>=', /superieur\w* ou egal\w*( a)?|egal\w* ou superieur\w*( a)?|greater than or equal to|au moins|minimum|a partir d\w*|ou plus|atteint|at least|\bor more|reaches/], ['<', /moins d\w*|sous|inferieur\w*( a)?|en dessous d\w*|descend\w*( a)?|<|less than|fewer than|under|below/], ['>', /plus d\w*|depass\w+|superieur\w*( a)?|au dessus d\w*|>|depuis|more than|over|above|exceeds?|\bfor\b/]]
-const UNITS = [['money', /^(k?€|k|euros?|\$|dollars?)/], ['%', /^(%|pour|percent|per cent)/], ['unit', /^(piece|unit)/], ['day', /^(jour|day)/], ['contact', /^(contact|people)/], ['install', /^(install|telecharg|download)/]]
+const UNITS = [['money', /^(k?€|k|euros?|\$|dollars?)/], ['%', /^(%|pour|percent|per cent)/], ['unit', /^(piece|unit)/], ['day', /^(jour|day)/], ['contact', /^(contact|people)/], ['install', /^(install|telecharg|download)/], ['hour', /^(heure|hour|h$)/], ['person', /^(personne|person|employ)/]]
 const FILLER = /^(si|quand|lorsqu?e?|des|que|qui|apres|avant|tout|toute|tous|toutes|chaque|fois|pour|les?|la|une?|son|sa|ses|mes|mon|ma|est|sont|sera|etre|avoir|ont|dans|avec|sur|par|aux|passe|passent|devient|arrive|recu|recoit|renseigne\w*|type|genre|kaby|agents?|user|utilisateur|quelqu|ajoute\w*|modifie\w*|change\w*|cas|depuis|mettre|mise?|met|vente|plus|moins|demande\w*|adresse|donne\w*|veut|veux|nouveau|nouvelle|compte\w*|ecart|ils?|elles?|d|the|an?|is|are|has|have|its?|his|her|their|with|without|when|if|once|whenever|before|after|every|each|time|somebody|someone|becomes?|goes|gets?|falls?|than|for|from|by|of|to|in|on|new|added?|changed?|created?|puts?|sale|euros?|le|du|de|au|et|and|or|ou|any|secteur|sector|ville|city|categorie|category|etape|stage|etat|status)$/
 
 /** The words of an effect: what is left of « block shipping an order » once they are gone is part of the case. */
@@ -318,12 +318,12 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
   // the rest of that half is read with the case, so nothing of it is left out in silence
   if (cond !== full && spoken(spec.on) && (eff === 'block' || eff === 'ask')) t += doing.replace(EFFECT_WORDS, ' ') + ' '
   for (const y of S.f) if (y.re.test(t)) { spec.conds.push({ f: y.k }); eat(y.re) }
-  t = t.replace(new RegExp('\\b(' + Object.keys(NUMBER_WORDS).join('|') + ')\\b(?= (contacts?|people|jours?|days?|pieces?|units?|euros?))', 'g'), (w) => NUMBER_WORDS[w])
+  t = t.replace(new RegExp('\\b(' + Object.keys(NUMBER_WORDS).join('|') + ')\\b(?= (contacts?|people|jours?|days?|pieces?|units?|euros?|heures?|hours?|personnes?|persons?|employes?|employees?))', 'g'), (w) => NUMBER_WORDS[w])
   // 2,000 as English writes it
   t = t.replace(/(\d),(?=\d{3}(\D|$))/g, '$1')
   // a choice that is a code (« P1 ») is read before the numbers: its figure is not one
   for (const name of S.n) for (const o of words[spec.on]?.[name] ?? []) { const w = flat(o.label).trim(); if (/^[a-z]+\d+$/.test(w) && new RegExp('\\b' + w + '\\b').test(t)) { eat(new RegExp('\\b' + w + '\\b')); spec.conds.push({ n: name, v: o.key, l: o.label }) } }
-  const N = /(?<![a-z\d])[€$]? ?(\d[\d ]*(?:[.,]\d+)?) ?(k€|k\b|€|\$|euros?|dollars?|%|pour cent|per ?cent|pieces?|unites?|units?|jours?|days?|contacts?|people|installations?|installs?|telechargements?|downloads?)?(?=[ ,;.]|$)/
+  const N = /(?<![a-z\d])[€$]? ?(\d[\d ]*(?:[.,]\d+)?) ?(k€|k\b|€|\$|euros?|dollars?|%|pour cent|per ?cent|pieces?|unites?|units?|jours?|days?|contacts?|people|installations?|installs?|telechargements?|downloads?|heures?|hours?|h\b|personnes?|persons?|employes?|employees?)?(?=[ ,;.]|$)/
   for (const seg of t.split(/ (?:et|and) (?!plus|moins|more|less)/)) {
     const g = seg.match(N)
     if (!g) continue
@@ -389,7 +389,7 @@ const numeral = (v, lang, cents = false) => {
   return whole.replace(/\B(?=(\d{3})+$)/g, lang === 'fr' ? '\u202f' : ',') + (rest === '' ? '' : inLang(',', '.', lang) + rest)
 }
 const SIGNS = { EUR: '€', USD: '$', GBP: '£' }
-const UNIT_WORDS = { unit: { en: ['unit', 'units'], fr: ['pièce', 'pièces'] }, day: { en: ['day', 'days'], fr: ['jour', 'jours'] }, contact: { en: ['contact', 'contacts'], fr: ['contact', 'contacts'] }, install: { en: ['install', 'installs'], fr: ['installation', 'installations'] } }
+const UNIT_WORDS = { unit: { en: ['unit', 'units'], fr: ['pièce', 'pièces'] }, day: { en: ['day', 'days'], fr: ['jour', 'jours'] }, contact: { en: ['contact', 'contacts'], fr: ['contact', 'contacts'] }, install: { en: ['install', 'installs'], fr: ['installation', 'installations'] }, hour: { en: ['hour', 'hours'], fr: ['heure', 'heures'] }, person: { en: ['employee', 'employees'], fr: ['personne', 'personnes'] } }
 /** « 2 000 € », « 15 % », « 3 days ». */
 export function amountOf (on, c, lang, currency = 'EUR') {
   const { unit } = measureOf(on, c.k)

@@ -1,0 +1,138 @@
+{
+  "id": "project-work",
+  "version": "1.0.0",
+  "name": {
+    "en": "Project work",
+    "fr": "Suivi des projets"
+  },
+  "description": {
+    "en": "The goal of each project, its smaller tasks, what is planned and what is spent, and the work given to Kaby.",
+    "fr": "L’objectif de chaque projet, ses sous-tâches, le prévu et le dépensé, et le travail confié à Kaby."
+  },
+  "requires": [
+    "core",
+    "projects",
+    "project-tasks",
+    "people"
+  ],
+  "objects": [],
+  "extends": [
+    {
+      "object": "project",
+      "fields": [
+        {
+          "key": "goal",
+          "type": "longtext",
+          "label": {
+            "en": "Goal",
+            "fr": "Objectif"
+          }
+        },
+        {
+          "key": "owner",
+          "type": "relation",
+          "to": "staff",
+          "inverse": {
+            "en": "Projects",
+            "fr": "Projets"
+          },
+          "label": {
+            "en": "In charge",
+            "fr": "Responsable"
+          }
+        },
+        {
+          "key": "spent",
+          "type": "number",
+          "label": {
+            "en": "Spent",
+            "fr": "Dépensé"
+          }
+        }
+      ]
+    },
+    {
+      "object": "project_task",
+      "fields": [
+        {
+          "key": "parent",
+          "type": "relation",
+          "to": "project_task",
+          "inverse": {
+            "en": "Smaller tasks",
+            "fr": "Sous-tâches"
+          },
+          "label": {
+            "en": "Part of",
+            "fr": "Fait partie de"
+          }
+        },
+        {
+          "key": "staff",
+          "type": "relation",
+          "to": "staff",
+          "inverse": {
+            "en": "Tasks",
+            "fr": "Tâches"
+          },
+          "label": {
+            "en": "Who",
+            "fr": "Qui"
+          }
+        },
+        {
+          "key": "kaby",
+          "type": "checkbox",
+          "label": {
+            "en": "Given to Kaby",
+            "fr": "Confiée à Kaby"
+          }
+        },
+        {
+          "key": "start",
+          "type": "date",
+          "label": {
+            "en": "Start",
+            "fr": "Début"
+          }
+        },
+        {
+          "key": "hours",
+          "type": "number",
+          "label": {
+            "en": "Planned time (h)",
+            "fr": "Temps prévu (h)"
+          }
+        },
+        {
+          "key": "done_when",
+          "type": "longtext",
+          "label": {
+            "en": "It is done when",
+            "fr": "C’est fini quand"
+          }
+        },
+        {
+          "key": "result",
+          "type": "longtext",
+          "label": {
+            "en": "What was done",
+            "fr": "Ce qui a été fait"
+          }
+        }
+      ],
+      "options": {
+        "status": [
+          {
+            "key": "review",
+            "label": {
+              "en": "Waits for you",
+              "fr": "Attend ton avis"
+            },
+            "color": "amber"
+          }
+        ]
+      }
+    }
+  ]
+}

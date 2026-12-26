@@ -1,4 +1,4 @@
-// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog and Shop on real SQLite: what a sentence becomes, and each effect on real records.
+// kybernos-db: the business rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Shop, Projects, Time, Leave and Payroll on real SQLite: what a sentence becomes, and each effect on real records.
 //
 //   node packages/kybernos-db/test-work-rules.mjs
 
@@ -25,7 +25,9 @@ const root = mkdtempSync(join(tmpdir(), 'kb-work-rules-'))
 test.after(() => rmSync(root, { recursive: true, force: true }))
 const NORA = { name: 'Nora' }
 const DAY = 86400000
-const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms', 'shop']
+const APPS = ['sales', 'properties', 'alm', 'knowledge', 'creative', 'people', 'appointments', 'website', 'blog', 'forms', 'shop', 'project-work', 'time', 'leave', 'payroll']
+/** Every module whose tables these apps have rules on: the projects and their tasks are modules of their own. */
+const MODULES = [...APPS, 'projects', 'project-tasks']
 let n = 0
 const good = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const later = () => new Promise((r) => setTimeout(r, 12))
@@ -54,7 +56,7 @@ function world ({ lang = 'en', apps = APPS, before = () => {} } = {}) {
 }
 
 test('every subject is a table of its app, with its fields, and the module that keeps the rules knows it', () => {
-  const tables = Object.fromEntries(APPS.flatMap((id) => JSON.parse(readFileSync(new URL('./modules/' + id + '.json', import.meta.url), 'utf8')).objects).map((o) => [o.key, o.fields.map((f) => f.key)]))
+  const tables = Object.fromEntries(MODULES.flatMap((id) => JSON.parse(readFileSync(new URL('./modules/' + id + '.json', import.meta.url), 'utf8')).objects).map((o) => [o.key, o.fields.map((f) => f.key)]))
   for (const [on, S] of Object.entries(WORK)) {
     assert.ok(APP_SUBJECTS[S.app].includes(on) && tables[on], on)
     for (const f of [...S.n, ...S.f.filter((y) => y.to).map((y) => y.to[0]), ...(S.due ? [S.due] : []), ...(S.open ? [S.open[0]] : [])]) assert.ok(tables[on].includes(f), on + '.' + f)
@@ -67,7 +69,7 @@ test('the examples the pages propose are read whole, in both languages, and mean
   const at = src.indexOf('const REX = {')
   const REX = new Function('const rkt = (fr, en) => [fr, en]; ' + src.slice(at, src.indexOf('\n};', at) + 3) + ' return REX')()
   const words = { fr: {}, en: {} }
-  for (const id of APPS) for (const o of JSON.parse(readFileSync(new URL('./modules/' + id + '.json', import.meta.url), 'utf8')).objects) if (SUBJECTS[o.key]) for (const l of ['fr', 'en']) words[l][o.key] = Object.fromEntries(SUBJECTS[o.key].n.map((k) => [k, (o.fields.find((f) => f.key === k)?.options ?? []).map((x) => ({ key: x.key, label: x.label[l] }))]))
+  for (const id of MODULES) for (const o of JSON.parse(readFileSync(new URL('./modules/' + id + '.json', import.meta.url), 'utf8')).objects) if (SUBJECTS[o.key]) for (const l of ['fr', 'en']) words[l][o.key] = Object.fromEntries(SUBJECTS[o.key].n.map((k) => [k, (o.fields.find((f) => f.key === k)?.options ?? []).map((x) => ({ key: x.key, label: x.label[l] }))]))
   for (const app of APPS) {
     assert.equal(REX[app].length, 3, app)
     for (const [pair] of REX[app]) {
@@ -124,6 +126,21 @@ test('a rule that blocks stops the write, and lets the rest pass', () => {
   const film = good(w.add('creation', { title: 'Film', status: 'approved', assets: [asset] })).record.id
   assert.equal(w.set('creation', film, { status: 'published' }).code, 'rule')
   good(w.set('creative_asset', asset, { rights: 'owned' })); good(w.set('creation', film, { status: 'published' }))
+})
+
+test('a rule on the team counts who is already off, and hours are confirmed with their project', () => {
+  const w = world()
+  w.write('leave', 'Block a time off if 2 employees are already off that day')
+  const [a, b, c] = ['Ana', 'Ben', 'Cleo'].map((title) => good(w.add('staff', { title, hours: 'mon 09:00-17:00\ntue 09:00-17:00' })).record.id)
+  const off = (staff, date, until, status = 'ok') => w.add('time_off', { title: 'Holiday', staff, date, until, status, period: 'day' })
+  good(off(a, '2027-03-01', '2027-03-02')); good(off(b, '2027-03-02', '2027-03-03'))
+  assert.equal(off(c, '2027-03-01', '2027-03-05').code, 'rule', 'Tuesday already has two')
+  good(off(c, '2027-03-03', '2027-03-05')) // Wednesday has one
+  w.write('time', 'Block hours that are confirmed without a project')
+  const t = good(w.add('time_entry', { title: 'Quote', staff: a, date: '2027-01-04', hours: 2 })).record.id
+  assert.equal(w.set('time_entry', t, { status: 'sent' }).code, 'rule')
+  const p = good(w.add('project', { title: 'Kitchen', budget: 100, spent: 95 })).record.id
+  good(w.set('time_entry', t, { project: p, status: 'sent' }))
 })
 
 test('a rule that acts plays once per record, for what comes after it, and a customer is followed up in the CRM', async () => {

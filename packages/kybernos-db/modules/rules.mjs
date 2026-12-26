@@ -212,7 +212,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         return { id: r.id, title: r.values.title, since, contact: one(r.values.contact), row: { ...ticketRow(r.values, talks.get(r.id)), ...Object.fromEntries(Object.entries(since).map(([k, t]) => [k, Math.floor((now() - t) / DAY)])) } }
       })
     }
-    if (isWork(subject)) return findObject(db.objects(), subject) === undefined ? [] : db.list(subject).map((r) => { const since = workTimes(subject, r); return { id: r.id, title: r.values.title, since, contact: workContact(subject, r.values), row: { ...workRow(subject, r.values, db.get), ...workDays(subject, since, now()) } } })
+    if (isWork(subject)) return findObject(db.objects(), subject) === undefined ? [] : db.list(subject).map((r) => { const since = workTimes(subject, r); return { id: r.id, title: r.values.title, since, contact: workContact(subject, r.values), row: { ...workRow(subject, r.values, db.get, (key) => db.list(key).filter((x) => x.id !== r.id).map((x) => x.values)), ...workDays(subject, since, now()) } } })
     if (findObject(db.objects(), 'contact') === undefined) return []
     const all = db.list('contact')
     const at = (r) => (Array.isArray(r.values.company) ? r.values.company[0] : r.values.company)

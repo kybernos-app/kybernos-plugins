@@ -1,10 +1,11 @@
-// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms and Blog can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
+// What the rules of Sales, Real estate, ALM, Knowledge, Creative Studio, People, Appointments, Website, Forms, Blog, Projects, Time and Payroll can be about: one subject for each table, under the name of the table. business-rules.mjs reads them with its own; the rows
 // are made by `workRow` and `workTimes` below, so a subject is described in this one file. Pure.
 //
 //   m, f, n   as in business-rules.mjs. `say` is how a condition reads in a sentence ({a}: the measure, {de}: the same after « de »), `when` how a gesture does
 //   to        a gesture that is a choice: { field, one of these values }
 //   by, as    a state that is a measure said without a number: « is late » is « late by at least 1 day »
 //   down      a number of days that shrinks (what is left before a date)
+//   from      what a measure is worked out from, when it is not a field of its own
 
 import { isPlain } from './text.mjs'
 
@@ -17,6 +18,7 @@ const amount = (re, en = 'Amount', fr = 'Montant') => ({ k: 'amount', unit: 'mon
 const LATE_M = { k: 'late', unit: 'day', re: /(en )?retard|late|overdue/, label: { en: 'Delay', fr: 'Retard' }, daily: true, say: { en: 'it is late by {a}', fr: 'le retard est {de}' } }
 const LATE_F = { k: 'islate', re: /(est |is )?(en retard|late|overdue)/, label: { en: 'late', fr: 'en retard' }, by: 'late', as: { k: 'late', op: '>=', v: 1 } }
 const PUBLISH = (fr, en, to = 'published') => ({ k: 'publish', re: /(est|soit|is|gets?|be) (publiee?s?|published)|publier\b|publi(e|ent) (un|une|l|le|la|les|cet|cette|ce|des)\b|publish(es|ing)?\b/, label: { en: 'published', fr: 'publié' }, does: true, to: ['status', [to]], when: { en, fr } })
+const DONE_F = (fr, en, whenFr, whenEn) => ({ k: 'finish', re: /(marks? ((a|the) )?(projects?|tasks?) as )?(est |soit |is |be |gets )?(termine\w*|finie?s?|finish(es|ed)?|complete[ds]?|done)\b/, label: { en, fr }, does: true, to: ['status', ['done']], when: { en: whenEn, fr: whenFr } })
 const EMPTY_F = { k: 'empty', re: /(est |is )?vide\b|(sans|aucun) (texte|contenu)|(is )?empty|(without|no) (any )?(text|content)/, label: { en: 'without text', fr: 'sans texte' }, say: { en: 'it has no text', fr: 'il n’a pas de texte' } }
 
 export const WORK = Object.freeze({
@@ -68,12 +70,46 @@ export const WORK = Object.freeze({
   },
   time_off: {
     app: 'people', one: { en: 'a time off', fr: 'une absence' }, re: /absences?|conges?|vacances|time off|holidays?|leaves?/,
-    m: [{ k: 'length', unit: 'day', re: /dur\w+|lasts?|length|absences?|conges?|time off|holidays?|leaves?/, label: { en: 'Length', fr: 'Durée' }, say: { en: 'it lasts {a}', fr: 'la durée est {de}' } }],
+    m: [
+      { k: 'away', unit: 'person', re: /(deja|already) (absente?s?|away|off)( (en meme temps|(le meme|ce) jour(.la)?|(on )?(the same|that) day|at the same time))?|(absente?s?|away|off) (en meme temps|(le meme|ce) jour(.la)?|(on )?(the same|that) day|at the same time)/, label: { en: 'Already off then', fr: 'Déjà absents ce jour-là' }, say: { en: '{a} are already off on one of these days', fr: '{a} sont déjà absentes un de ces jours' } },
+      { k: 'length', unit: 'day', re: /dur\w+|lasts?|length|absences?|conges?|time off|holidays?|leaves?/, label: { en: 'Length', fr: 'Durée' }, say: { en: 'it lasts {a}', fr: 'la durée est {de}' } },
+    ],
     f: [
       { k: 'accept', re: /(est |soit |is |be )?accept\w*/, label: { en: 'accepted', fr: 'acceptée' }, does: true, to: ['status', ['ok']], when: { en: 'A time off is accepted', fr: 'Une absence est acceptée' } },
       { k: 'refuse', re: /(est|soit|is|be|kaby) (refus\w+|declin\w+)/, label: { en: 'refused', fr: 'refusée' }, does: true, to: ['status', ['no']], when: { en: 'A time off is refused', fr: 'Une absence est refusée' } },
     ],
     n: ['status'],
+  },
+  project: {
+    app: 'project-work', one: { en: 'a project', fr: 'un projet' }, re: /projets?|projects?|budgets?/, due: 'end_date', open: ['status', ['planned', 'in_progress']],
+    m: [
+      { k: 'used', unit: '%', re: /(depens\w+|consomm\w+|utilis\w+|spen[dt]\w*|used?|uses)( (plus|more|over|au moins|at least))?|budgets?/, label: { en: 'Budget spent', fr: 'Budget dépensé' }, from: (v) => (num(v.spent) !== undefined && v.budget > 0 ? v.spent / v.budget * 100 : undefined), say: { en: '{a} of its budget is spent', fr: '{a} de son budget est dépensé' } },
+      LATE_M,
+      { ...amount(/montants?|depenses?|spending|amounts?/, 'Amount spent', 'Montant dépensé'), of: 'spent' },
+    ],
+    f: [LATE_F, DONE_F('terminé', 'finished', 'Un projet est terminé', 'A project is finished')],
+    n: ['status', 'health'],
+  },
+  project_task: {
+    app: 'project-work', one: { en: 'a task', fr: 'une tâche' }, re: /taches?|tasks?/, due: 'due_date', open: ['status', ['todo', 'in_progress']],
+    m: [LATE_M],
+    f: [LATE_F, DONE_F('terminée', 'finished', 'Une tâche est terminée', 'A task is finished')],
+    n: ['status'],
+  },
+  time_entry: {
+    app: 'time', one: { en: 'a time entry', fr: 'un temps passé' }, re: /temps( passes?)?|heures?|semaines?|journees?|time( entr(y|ies))?|hours?|weeks?/,
+    m: [{ k: 'hours', unit: 'hour', re: /temps( passes?)?|dur\w+|heures?|journees?|time( entr(y|ies))?|lasts?|hours?/, label: { en: 'Hours', fr: 'Heures' }, from: (v) => num(v.hours), say: { en: 'it is {a} long', fr: 'il dure {a}' } }],
+    f: [
+      { k: 'send', re: /(marks? (the )?hours as )?(est |sont |is |are )?(confirm\w+)/, label: { en: 'confirmed', fr: 'confirmé' }, does: true, to: ['status', ['sent']], when: { en: 'Hours are confirmed', fr: 'Des heures sont confirmées' } },
+      { k: 'noproject', re: /(sans|aucun) projet|(without|no) (a |any )?project/, label: { en: 'without a project', fr: 'sans projet' }, say: { en: 'it has no project', fr: 'il n’a pas de projet' } },
+    ],
+    n: ['status'],
+  },
+  pay_item: {
+    app: 'payroll', one: { en: 'a payroll line', fr: 'une ligne de paie' }, re: /lignes?( de paie)?|primes?|paie|remboursements?|payroll( lines?)?|lines?|bonus(es)?|refunds?/,
+    m: [{ ...amount(/montants?|amounts?|primes?|bonus(es)?|remboursements?|refunds?|lignes?( de paie)?|(payroll )?lines?/), of: 'amount' }],
+    f: [{ k: 'check', re: /(est |is )?(a verifier|to check)/, label: { en: 'to check', fr: 'à vérifier' }, does: true, to: ['status', ['check']], when: { en: 'A payroll line is to check', fr: 'Une ligne de paie est à vérifier' } }],
+    n: ['kind', 'status'],
   },
   bug: {
     app: 'alm', one: { en: 'a bug', fr: 'un bug' }, re: /bugs?|anomalies?|defauts?|defects?/, open: ['status', ['open', 'in_fix', 'reopened']],
@@ -147,17 +183,25 @@ export const isWork = (object) => Object.hasOwn(WORK, object)
 
 const FLAGS = {
   noaddress: (v) => blank(v.address), nostaff: (v) => blank(v.staff), notracking: (v) => blank(v.tracking), nophoto: (v) => blank(v.photo), noenergy: (v) => blank(v.energy), nofix: (v) => blank(v.fix), failed: (v) => v.verdict === 'failed', noproof: (v) => blank(v.evidence),
-  nobug: (v) => blank(v.bugs), empty: (v) => blank(v.body), nohtml: (v) => blank(v.html), nosummary: (v) => blank(v.summary), nolicence: (v) => blank(v.licence),
+  nobug: (v) => blank(v.bugs), empty: (v) => blank(v.body), nohtml: (v) => blank(v.html), nosummary: (v) => blank(v.summary), nolicence: (v) => blank(v.licence), noproject: (v) => blank(v.project),
   norights: (v, get) => (Array.isArray(v.assets) ? v.assets : [v.assets]).some((id) => { const a = blank(id) ? null : get('creative_asset', id); return isPlain(a) && a.deleted === null && a.values.rights === 'to_check' }),
 }
-/** The flat row of a record. `get(object, id)` reads another one. */
-export function workRow (object, v, get) {
+/** The most people of the team already off on one of the days of this time off, beside its own. `others`: the values of the rows of the table. */
+function awayWith (v, others) {
+  if (blank(v.date)) return 0
+  const off = others.filter((o) => o.status === 'ok' && !blank(o.date) && o.staff !== v.staff && o.date <= (v.until || v.date) && (o.until || o.date) >= v.date)
+  // the count only grows on the first day of somebody's: those days are enough
+  return Math.max(0, ...[v.date, ...off.map((o) => o.date).filter((d) => d > v.date)].map((d) => new Set(off.filter((o) => o.date <= d && (o.until || o.date) >= d).map((o) => o.staff)).size))
+}
+/** The flat row of a record. `get(object, id)` reads another one, `all(object)` the values of every row of a table. */
+export function workRow (object, v, get, all = () => []) {
   const S = WORK[object]
   return {
     ...Object.fromEntries(S.n.map((n) => [n, v[n] ?? ''])),
     ...Object.fromEntries(S.f.filter((y) => FLAGS[y.k] !== undefined).map((y) => [y.k, FLAGS[y.k](v, get)])),
+    ...Object.fromEntries(S.m.filter((y) => y.from !== undefined).map((y) => [y.k, y.from(v)])),
     ...(object === 'property' ? { price: num(v.price) } : S.m.some((y) => y.k === 'amount') ? { amount: num(v[S.m.find((y) => y.k === 'amount').of ?? 'value']) } : {}),
-    ...(object === 'time_off' && !blank(v.date) ? { length: Math.round((Date.parse(v.until || v.date) - Date.parse(v.date)) / DAY) + 1 } : {}),
+    ...(object === 'time_off' && !blank(v.date) ? { length: Math.round((Date.parse(v.until || v.date) - Date.parse(v.date)) / DAY) + 1, away: v.status === 'no' ? 0 : awayWith(v, all(object)) } : {}),
   }
 }
 /** The gestures of a write: the choices it has just reached. `was` is null for a new record. */
