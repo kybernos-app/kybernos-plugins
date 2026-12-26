@@ -335,6 +335,8 @@ window.__ModuleLoader__.load({
       }
 
       const CSS = `
+  /* The engine's approval card puts all its words on one line: ours say one value a line (cardOf, vault_http, payments). */
+  [data-approval-scroll] { white-space: pre-line }
   .kbvlt-chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center }
   .kbvlt-chip { font: inherit; font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer }
   .kbvlt-chip[aria-pressed='true'] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary) }

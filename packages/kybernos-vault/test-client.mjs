@@ -163,6 +163,7 @@ const T = plugin.__test
 console.log('── static rules of the source ──')
 {
   const css = T.CSS
+  ok('the approval card keeps its lines: one value a line', /\[data-approval-scroll\] \{ white-space: pre-line \}/.test(css))
   ok('the stylesheet has no hard-coded colour (tokens only)', !/#[0-9a-fA-F]{3,8}\b/.test(css) && !/\b(rgb|rgba|hsl|hsla)\(/.test(css), css.match(/#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\([^)]*\)/))
   ok('the code has no hard-coded colour either', !/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![\w-])/.test(source.replace(css, '')))
   ok('every colour in the stylesheet is a --dsw-alias token (or color-mix of them)', (css.match(/var\(--[a-z0-9-]+\)/g) || []).every((v) => /^var\(--dsw-alias-/.test(v)))
