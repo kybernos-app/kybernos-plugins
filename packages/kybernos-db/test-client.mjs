@@ -241,6 +241,11 @@ await okAsync('a module of the Applications page opens alone on the app that hol
   try {
     const tile = (id) => T.launcherTiles().find((t) => t.id === id)
     const sel = () => JSON.parse(store['kybernos.db.selection'])
+    const almDb = { id: 'a1', objects: [{ key: 'test_run' }, { key: 'bug' }] }
+    assert.equal(T.almScreens({ id: 'issues' }, almDb), true)
+    assert.deepEqual([T.almScreens(null, almDb), T.almScreens({ id: 'sales' }, almDb), T.almScreens({ id: 'issues' }, { objects: [{ key: 'bug' }] }), T.almScreens({ id: 'issues' }, { ...almDb, published: { url: 'https://x.test' } })], [false, false, false, false], 'an older bug base, another module and a published app keep the Tables')
+    assert.equal(T.almUrl('a1', 'bug', 'r&1', 'fr'), '/kybernos-db/screens/?db=a1&lang=fr&object=bug&record=r%261')
+    assert.equal(T.almUrl('a1', 'bug', '', 'en'), '/kybernos-db/screens/?db=a1&lang=en')
     assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'properties', 'issues', 'journal'])
     await tile('issues').open()
     assert.deepEqual(sel(), { db: 'qa', object: 'bug', views: {}, solo: 'issues' })

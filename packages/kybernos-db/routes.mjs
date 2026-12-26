@@ -17,6 +17,9 @@
 //   GET  /kybernos-db/pages?db=                     the pages of a published app that are online, for everybody or for the team, each with its recipe and its address
 //   POST /kybernos-db/page                          { db, page, recipe } puts a page online for everybody, or replaces it; { db, page, recipe: null } takes it off
 //   GET  /kybernos-db/core/<file>.mjs               the pure rules of core/, so the browser runs the very code the agent runs
+//   GET  /kybernos-db/layouts?db=                   what the screens of an app show, when it is not the standard screen (screen-layouts.mjs)
+//   POST /kybernos-db/layout                        { db, screen, value }: one of them, whole; an empty value is the standard screen again
+//   GET  /kybernos-db/screens/<file>                the page of the ALM and its scripts (screens/), shown in a frame of the Applications page; the same guards as the data
 //   GET  /kybernos-db/vendor/maplibre-gl.js|.css    the map library the Map view loads, and only when the person opens that view (vendor/NOTICES.md)
 //
 // EVERY data route, reads included, needs DSH's signed session (session-guard.mjs): the records are personal data and DSH before 0.2.3 serves plugin routes before its own
@@ -39,9 +42,11 @@ import { sessionSource, writeGuard } from './session-guard.mjs'
 
 export const ROUTE = '/kybernos-db/'
 export const CORE_ROUTE = ROUTE + 'core/'
+export const SCREENS_ROUTE = ROUTE + 'screens/'
 export const BODY_MAX = 64 * 1024
 export const UPLOAD_MAX = MAX_ATTACHMENT_BYTES
 const CORE_DIR = join(dirname(fileURLToPath(import.meta.url)), 'core')
+const SCREENS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'screens')
 const VENDOR_DIR = join(dirname(fileURLToPath(import.meta.url)), 'vendor')
 const CORE_FILE = /^[a-z]+\.mjs$/
 
@@ -127,7 +132,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher, comments) => ({
+export const routeTable = (api, publisher, comments, layouts) => ({
   state: { method: 'GET', run: () => api.state() },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
@@ -143,6 +148,10 @@ export const routeTable = (api, publisher, comments) => ({
   ...(comments ? {
     comments: { method: 'GET', run: (q) => comments.read(q) },
     comment: { method: 'POST', run: (b, req) => comments.act(b, pagePerson(req)) },
+  } : {}),
+  ...(layouts ? {
+    layouts: { method: 'GET', run: (q) => layouts.read(q) },
+    layout: { method: 'POST', run: (b) => layouts.act(b) },
   } : {}),
   ...(publisher ? {
     'publish-check': { method: 'GET', run: (q) => through(publisher, q, (id) => publisher.check(id)) },
@@ -357,10 +366,37 @@ export const vendorHandler = (file, type, dir = VENDOR_DIR) => async (req, res) 
   }
 }
 
+/** The files of screens/, by name: nothing else of that folder is served. */
+export const SCREEN_FILES = {
+  '': ['index.html', 'text/html; charset=utf-8'],
+  ...Object.fromEntries(['icons', 'texts', 'model', 'app', 'search', 'board', 'comment'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  'screens.css': ['screens.css', 'text/css; charset=utf-8'],
+}
+const SCREEN_CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+/** Serves the page of the ALM: a GET with the person's session, shown only in a frame of this same origin. It may read this server and nothing else. */
+export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
+  try {
+    if (hostOk(req) !== true) return refuse(res, 403, 'origin refused')
+    const method = String(req.method || 'GET').toUpperCase()
+    if (method !== 'GET' && method !== 'HEAD') { res.setHeader && res.setHeader('allow', 'GET, HEAD'); return refuse(res, 405, 'method not allowed') }
+    const denied = writeGuard(req)
+    if (denied !== null) return refuse(res, denied.status, denied.error)
+    let name = null
+    try { const path = new URL(req.url, 'http://127.0.0.1').pathname; name = path.startsWith(SCREENS_ROUTE) ? path.slice(SCREENS_ROUTE.length) : null } catch (e) { name = null }
+    if (name === null || !Object.hasOwn(SCREEN_FILES, name)) return refuse(res, 404, 'not found')
+    const [file, type] = SCREEN_FILES[name]
+    const bytes = readFileSync(join(dir, file))
+    res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache', 'content-length': String(bytes.length), 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': SCREEN_CSP })
+    return res.end(method === 'HEAD' ? undefined : bytes)
+  } catch (e) {
+    return refuse(res, 500, 'failed')
+  }
+}
+
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher, comments) {
+export function mountRoutes (webServer, api, publisher, comments, layouts) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher, comments))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }
@@ -370,6 +406,8 @@ export function mountRoutes (webServer, api, publisher, comments) {
   }
   const retrait = webServer.register({ kind: 'prefix', path: CORE_ROUTE.slice(0, -1), handler: coreHandler() })
   if (typeof retrait === 'function') off.push(retrait)
+  const screens = webServer.register({ kind: 'prefix', path: SCREENS_ROUTE.slice(0, -1), handler: screensHandler() })
+  if (typeof screens === 'function') off.push(screens)
   for (const [name, [file, type]] of Object.entries(VENDOR_ROUTES)) {
     const gone = webServer.register({ kind: 'exact', path: ROUTE + name, handler: vendorHandler(file, type) })
     if (typeof gone === 'function') off.push(gone)
