@@ -190,22 +190,23 @@ export function claim (db, given, who, by, sign, now = Date.now()) {
   if (missing) return missing
   const hours = given.hours === undefined ? HOLD_HOURS : given.hours
   if (!(Number.isFinite(hours) && hours > 0 && hours <= HOLD_HOURS_MAX)) return no('hours', 'a reservation lasts up to ' + HOLD_HOURS_MAX + ' hours')
-  let object = 'fix_campaign'
-  let rows
-  if (given.campaign !== undefined) {
-    const c = pick(db, 'fix_campaign', given.campaign)
-    if (c === null) return no('campaign', 'no such campaign')
-    rows = [c]
-  } else {
-    if (pick(db, 'test_run', given.run) === null) return no('run', 'no such test run')
-    object = 'test_result'
-    rows = resultsOf(db, given.run).filter((r) => r.values.verdict === 'not_run' && (db.get('test_case', r.values.case)?.values.scenario ?? null) === (given.scenario ?? null))
-    if (rows.length === 0) return no('nothing', 'nothing is left to play there')
-  }
-  const other = rows.find((r) => heldNow(r.values, now) && r.values.claimed_by !== who)
-  if (other !== undefined) return no('reserved', 'reserved by ' + other.values.claimed_by + ' until ' + other.values.claimed_until, { reserved_by: other.values.claimed_by, until: other.values.claimed_until })
-  const until = isoOf(now + hours * 3600000)
+  // Read ownership under the same write lock as the update, including releases.
   return whole(db, () => {
+    let object = 'fix_campaign'
+    let rows
+    if (given.campaign !== undefined) {
+      const c = pick(db, 'fix_campaign', given.campaign)
+      if (c === null) return no('campaign', 'no such campaign')
+      rows = [c]
+    } else {
+      if (pick(db, 'test_run', given.run) === null) return no('run', 'no such test run')
+      object = 'test_result'
+      rows = resultsOf(db, given.run).filter((r) => r.values.verdict === 'not_run' && (db.get('test_case', r.values.case)?.values.scenario ?? null) === (given.scenario ?? null))
+      if (rows.length === 0) return no('nothing', 'nothing is left to play there')
+    }
+    const other = rows.find((r) => heldNow(r.values, now) && r.values.claimed_by !== who)
+    if (other !== undefined) return no('reserved', 'reserved by ' + other.values.claimed_by + ' until ' + other.values.claimed_until, { reserved_by: other.values.claimed_by, until: other.values.claimed_until })
+    const until = isoOf(now + hours * 3600000)
     for (const r of rows) must(db.update(object, r.id, given.release === true ? FREE : { claimed_by: who, claimed_from: heldNow(r.values, now) ? r.values.claimed_from : isoOf(now), claimed_until: until }, by, sign))
     return given.release === true ? { released: rows.length } : { reserved: rows.length, until, items: rows.slice(0, 100).map((r) => ({ id: r.id, title: r.values.title, ...(object === 'test_result' ? { case: r.values.case } : {}) })) }
   })
@@ -222,15 +223,15 @@ const OPEN = ['open', 'in_fix', 'fixed', 'reopened']
 export function recordResult (db, given, who, by, sign, now = Date.now()) {
   const missing = without(db)
   if (missing) return missing
-  const row = pick(db, 'test_result', given.result)
-  if (row === null) return no('result', 'no such result')
-  if (!VERDICTS.includes(given.verdict)) return no('verdict', 'a verdict is one of ' + VERDICTS.join(', '))
-  if (blank(given.evidence)) return no('evidence', 'a verdict needs its evidence: what was seen, or what blocks')
-  if (heldNow(row.values, now) && row.values.claimed_by !== who) return no('reserved', 'reserved by ' + row.values.claimed_by + ' until ' + row.values.claimed_until)
-  const named = list(given.bugs)
-  if (named.some((id) => pick(db, 'bug', id) === null)) return no('bug', 'one of the bugs does not exist')
-  const covering = db.list('bug').filter((b) => named.includes(b.id) || list(b.values.cases).includes(row.values.case))
   return whole(db, () => {
+    const row = pick(db, 'test_result', given.result)
+    if (row === null) return no('result', 'no such result')
+    if (!VERDICTS.includes(given.verdict)) return no('verdict', 'a verdict is one of ' + VERDICTS.join(', '))
+    if (blank(given.evidence)) return no('evidence', 'a verdict needs its evidence: what was seen, or what blocks')
+    if (heldNow(row.values, now) && row.values.claimed_by !== who) return no('reserved', 'reserved by ' + row.values.claimed_by + ' until ' + row.values.claimed_until)
+    const named = list(given.bugs)
+    if (named.some((id) => pick(db, 'bug', id) === null)) return no('bug', 'one of the bugs does not exist')
+    const covering = db.list('bug').filter((b) => named.includes(b.id) || list(b.values.cases).includes(row.values.case))
     const reopened = []
     const verified = []
     let bugs = named
@@ -292,15 +293,15 @@ export function openCampaign (db, given, who, by, sign, now = Date.now()) {
 export function moveCampaign (db, given, who, by, sign, now = Date.now()) {
   const missing = without(db, ALM_FIXES)
   if (missing) return missing
-  const c = pick(db, 'fix_campaign', given.campaign)
-  if (c === null) return no('campaign', 'no such campaign')
-  if (!CAMPAIGN_STATES.includes(given.status)) return no('status', 'a campaign goes to one of ' + CAMPAIGN_STATES.join(', '))
-  if (heldNow(c.values, now) && c.values.claimed_by !== who) return no('reserved', 'reserved by ' + c.values.claimed_by + ' until ' + c.values.claimed_until)
-  if (given.status === 'fixed' && blank(given.fix)) return no('fix', 'say which commits fix it')
-  const bugs = linked(db, 'fix_campaign', c.id, 'bug', 'campaign')
-  const left = bugs.filter((b) => !['verified', 'released', 'duplicate', 'not_reproducible'].includes(b.values.status))
-  if (given.status === 'released' && left.length > 0) return no('not_verified', left.length + ' bugs are not verified yet', { bugs: left.map((b) => b.id) })
   return whole(db, () => {
+    const c = pick(db, 'fix_campaign', given.campaign)
+    if (c === null) return no('campaign', 'no such campaign')
+    if (!CAMPAIGN_STATES.includes(given.status)) return no('status', 'a campaign goes to one of ' + CAMPAIGN_STATES.join(', '))
+    if (heldNow(c.values, now) && c.values.claimed_by !== who) return no('reserved', 'reserved by ' + c.values.claimed_by + ' until ' + c.values.claimed_until)
+    if (given.status === 'fixed' && blank(given.fix)) return no('fix', 'say which commits fix it')
+    const bugs = linked(db, 'fix_campaign', c.id, 'bug', 'campaign')
+    const left = bugs.filter((b) => !['verified', 'released', 'duplicate', 'not_reproducible'].includes(b.values.status))
+    if (given.status === 'released' && left.length > 0) return no('not_verified', left.length + ' bugs are not verified yet', { bugs: left.map((b) => b.id) })
     for (const b of bugs) {
       const next = given.status === 'released' ? (b.values.status === 'verified' ? 'released' : null)
         : ['verified', 'released', 'duplicate', 'not_reproducible'].includes(b.values.status) ? null

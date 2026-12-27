@@ -103,6 +103,45 @@ test('two agents never take the same scenario; a reservation ends', (t) => {
   assert.equal(take('Ada', { hours: 48 }).code, 'hours')
 })
 
+for (const action of ['claim', 'release', 'verdict', 'move']) test('another connection wins before the transaction: ' + action, (t) => {
+  const b = bench(t)
+  const { run } = ok(b.start())
+  const result = b.rows(run).A.id
+  const bug = b.add('bug', { title: 'Broken', ref: 'R-1', status: 'open', cases: [b.cases[1]] })
+  const target = action === 'move'
+    ? { campaign: ok(openCampaign(b.db, { title: 'Fix', version: b.version, bugs: [bug] }, 'Ada', 'agent', undefined, T0)).campaign }
+    : { run, scenario: b.login }
+  if (!target.campaign) ok(claim(b.db, { ...target, hours: 1 }, 'Ada', 'agent', undefined, T0))
+  const now = T0 + 24 * HOUR
+  const second = makeService({ dir: b.service.dir })
+  let snapshot
+  const state = db => ['test_result', 'bug', 'fix_campaign', 'test_run'].map(k => db.list(k))
+  const paused = Object.create(b.db, { together: { value: fn => {
+    const other = ok(second.resolve()).db
+    assert.equal(ok(claim(other, target, 'Bob', 'agent', undefined, now)).reserved, target.campaign ? 1 : 2)
+    snapshot = state(other)
+    return b.db.together(fn)
+  } } })
+  try {
+    const args = ['Ada', 'agent', undefined, now]
+    const reply = action === 'move' ? moveCampaign(paused, { ...target, status: 'stopped' }, ...args)
+      : action === 'verdict' ? recordResult(paused, { result, verdict: 'passed', evidence: 'late' }, ...args)
+        : claim(paused, { ...target, release: action === 'release' }, ...args)
+    assert.equal(reply.code, 'reserved', JSON.stringify(reply))
+    assert.ok(snapshot)
+    second.close()
+    const fresh = makeService({ dir: b.service.dir })
+    try {
+      const db = ok(fresh.resolve()).db
+      assert.deepEqual(state(db), snapshot)
+      assert.deepEqual(db.verify().problems, [])
+      ok(claim(db, { ...target, release: true }, 'Bob', 'agent', undefined, now))
+      ok(claim(db, target, ...args))
+      if (!target.campaign) ok(recordResult(db, { result, verdict: 'passed', evidence: 'fresh' }, ...args))
+    } finally { fresh.close() }
+  } finally { second.close() }
+})
+
 test('a bug follows its campaign and its cases, to the release or back', (t) => {
   const b = bench(t)
   const bug = b.add('bug', { title: 'Broken', ref: 'X-1', status: 'open', cases: [b.cases[0]] })
