@@ -141,8 +141,8 @@ export function createLimitsHost (io) {
     return r
   }
 
-  /** For another bundle, before it starts an agent: `{ ok: true }` or `{ ok: false, why: 'paused' | 'manager' | 'budget' | 'unreadable' }`. A budget that asks lets it start: the question comes with its first action. `born(id)`: an agent made from a sentence starts paused. */
-  const seam = Object.freeze({ version: 1, start: (id) => { const v = isAgentId(id) ? limits.check([id]) : { go: 'yes' }; return v.go === 'no' ? { ok: false, why: v.why } : { ok: true } }, born: (id) => limits.born(id) })
+  /** For another bundle, before it starts an agent: `{ ok: true }` or `{ ok: false, why: 'paused' | 'manager' | 'budget' | 'unreadable' }`. A budget that asks lets it start: the question comes with its first action. `born(id)`: an agent made from a sentence starts paused. `gone(id)`: one the person deleted leaves only a pause behind. */
+  const seam = Object.freeze({ version: 1, start: (id) => { const v = isAgentId(id) ? limits.check([id]) : { go: 'yes' }; return v.go === 'no' ? { ok: false, why: v.why } : { ok: true } }, born: (id) => limits.born(id), gone: (id) => limits.gone(id) })
 
   return { gate, result, event, set, view: () => limits.view(), agentsOf, seam }
 }

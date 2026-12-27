@@ -115,6 +115,16 @@ test('a manager: absent is the owner, a name is somebody else, nobody stops the 
   assert.equal(await w.call('writer', 'bash'), 'ran')
 })
 
+test('a deleted agent leaves only a pause behind: the next one of that name inherits no rule and no budget', async () => {
+  const w = world()
+  await w.host.set({ id: 'shop', budget: { usd: 5, then: 'ask' }, rules: { pay: 'no' }, manager: 'Ana' })
+  assert.equal(w.host.seam.gone('shop'), true)
+  const l = w.limits.view().agents.shop
+  assert.deepEqual([l.budget, l.rules, l.manager, l.paused.born], [undefined, undefined, undefined, true])
+  assert.deepEqual(w.host.seam.start('shop'), { ok: false, why: 'paused' })
+  for (const id of ['never-set', '', null]) assert.equal(w.host.seam.gone(id), false)
+})
+
 test('an agent made in a chat is born paused, and nothing already set is moved', async () => {
   const w = world()
   assert.equal(w.host.seam.born('care'), true)

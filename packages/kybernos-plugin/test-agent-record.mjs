@@ -117,6 +117,13 @@ test('what could not be read again is not written over', async () => {
   assert.equal((await kbAgentPut({ ...it, k: { id: 'gone' } }, 'tags', { tags: ['c'] })).ok, false)
 })
 
+test('only the models that talk are offered', () => {
+  const kbmTypeOf = new Function(between('const kbmTypeOf = ', 'const kbmFmtN') + ';return kbmTypeOf')()
+  const models = new Function('kbmTypeOf', 'kbPriceOf', between('const kbAgentTalker = ', '/** What happened lately') + ';return kbAgentModels')(kbmTypeOf, () => null)
+  const ids = (l) => models({ catalog: { providers: { p: l.map((id) => ({ id })) } } }).map((m) => m.id)
+  assert.deepEqual(ids(['claude-opus-5-6', 'gpt-5.2', 'text-embedding-3-large', 'gpt-image-2', 'gpt-4o-mini-tts', 'whisper-1', 'qwen3-32b', 'gpt-realtime', 'veo-3', 'llama-guard-4', 'bge-reranker', 'deepseek-ocr', 'mistral-large']), ['claude-opus-5-6', 'gpt-5.2', 'qwen3-32b', 'mistral-large'])
+})
+
 test('the last runs are listed, newest first', () => {
   const line = (ts, role, outcome) => JSON.stringify({ ts, role, outcome, model: 'm' })
   const r = kbInsightLedger([line('2026-12-01T10:00:00Z', 'writer', 'ok'), line('2026-12-02T10:00:00Z', 'checker', 'failed')].join('\n'), Date.UTC(2026, 10, 30), Date.UTC(2026, 11, 5))

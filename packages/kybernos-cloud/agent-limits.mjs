@@ -159,6 +159,12 @@ export function createAgentLimits ({ files, now = Date.now }) {
       if (broken || !isAgentId(id) || agents[id] !== undefined || Object.keys(agents).length >= AGENTS_MAX) return false
       try { files.limits.save({ version: 1, agents: { ...agents, [id]: { paused: { at: now(), born: true } } } }); return true } catch (e) { return false }
     },
+    /** An agent the person deleted: its rules and its budget go with it. A pause stays under its id, so that one made later with the same name, or this one taken back from the trash, never starts with nothing set. */
+    gone (id) {
+      const { agents, broken } = read()
+      if (broken || !isAgentId(id) || agents[id] === undefined) return false
+      try { files.limits.save({ version: 1, agents: { ...agents, [id]: { paused: { at: now(), born: true } } } }); return true } catch (e) { return false }
+    },
     /** What an answer of a model cost, for each agent it was made for. `usd` null: no known price, its tokens are counted apart. */
     note (ids, { usd, tokens }) {
       const b = book()

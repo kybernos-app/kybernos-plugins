@@ -67,9 +67,11 @@
       for (const root of (data !== null && data !== undefined && Array.isArray(data.roots) ? data.roots : [])) for (const k of root.kybers || []) for (const s of (Array.isArray(k.skillsDeclared) ? k.skillsDeclared : [])) add(typeof s === 'string' ? s : (s || {}).name, '')
       return Object.values(out).sort((a, b) => a.name.localeCompare(b.name))
     }
+    // an agent talks: a model that only makes images, voices, vectors or verdicts is not offered
+    const kbAgentTalker = (provider, id) => kbmTypeOf(id, kbPriceOf(provider, id)) === 'Chat' && !/speech|audio|realtime|-live|orpheus|playai|aqa|ocr|music|lyria/i.test(id)
     const kbAgentModels = (data) => {
       const all = data !== null && data !== undefined && data.catalog !== null && data.catalog !== undefined ? data.catalog.providers : null
-      return Object.keys(all !== null && typeof all === 'object' ? all : {}).flatMap((p) => (Array.isArray(all[p]) ? all[p] : (all[p] !== null && Array.isArray((all[p] || {}).models) ? all[p].models : [])).map((m) => ({ provider: p, id: String(m.id), name: String(m.name || m.id) })))
+      return Object.keys(all !== null && typeof all === 'object' ? all : {}).flatMap((p) => (Array.isArray(all[p]) ? all[p] : (all[p] !== null && Array.isArray((all[p] || {}).models) ? all[p].models : [])).map((m) => ({ provider: p, id: String(m.id), name: String(m.name || m.id) }))).filter((m) => kbAgentTalker(m.provider, m.id))
     }
     /** What happened lately: the talks the CRM keeps for this agent, newest first. Null: they cannot be read here. */
     const kbAgentTalks = async (it) => {

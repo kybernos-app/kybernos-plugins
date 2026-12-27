@@ -54,6 +54,8 @@ function agSee() {
 }
 /* never under a menu, nor under a word being typed */
 const agDraw = () => { if (popAt || $('#dlg').open || document.activeElement?.matches?.('#main :is(input,textarea,select)')) { AG.print = ''; return; } draw(); };
+/* after a saving: at once, except under another word already being typed */
+const agSaved = () => document.activeElement?.matches?.('#main :is(input,textarea)') ? agDraw() : draw();
 /* the requests that wait for a yes, as « To approve » reads them: counted here, answered there */
 async function agAsks() { const r = await agCall('GET', '', null, '/kybernos-cloud/approvals'); if (r.ok === true && Array.isArray(r.items)) AG.asks = r.items.filter(i => i.leavesAt === undefined).map(i => ({ key: i.key, title: agSay(i.title) || agSay(i.module), who: i.agent === null || i.agent === undefined || i.agent === 'main' ? 'kaby' : String(i.agent), until: Number.isFinite(i.expiresAt) ? i.expiresAt : 0 })); }
 const agSay = v => typeof v === 'string' ? v : v && typeof v === 'object' ? String(v[LANG] ?? v.en ?? '') : '';
@@ -108,7 +110,7 @@ document.addEventListener('change', e => {
 /* a name, a mission, a category: changed where it is read, saved when you click elsewhere */
 const agKeep = async e => { if (agRow(S.name)?.role) return aeName(e);
   const f = e.target.dataset?.agf, r = f && agRow(S.name); if (!r?.t) return; const was = e.target.dataset.was, v = e.target.value.trim(), same = v === was; AG.edit = ''; if (same || f === 'name' && !v) return void setTimeout(draw, 0);
-  const ok = await agHost('save', { key: r.t.key, [f]: v }) === true; if (ok) r.t[f] = v; toast(ok ? fe('Enregistré', 'Saved') : fe('Pas enregistré. Réessaie.', 'Not saved. Try again.')); AG.print = ''; agSee(); draw();
+  const ok = await agHost('save', { key: r.t.key, [f]: v }) === true; if (ok) r.t[f] = v; toast(ok ? fe('Enregistré', 'Saved') : fe('Pas enregistré. Réessaie.', 'Not saved. Try again.')); AG.print = ''; agSee(); agSaved();
 };
 document.addEventListener('focusout', e => { if (e.target.matches?.('[data-agf]') && !e.target.matches('select')) agKeep(e); });
 document.addEventListener('change', e => { if (e.target.matches?.('select[data-agf]')) agKeep(e); if (e.target.id === 'agnav') A.agtab(e.target.value); });

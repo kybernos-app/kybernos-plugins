@@ -7643,13 +7643,16 @@ function boot(ctx) {
         const roots = await rootsFor()
         const installed = roots.find((r) => r.id === 'installed')
         const plan = planTrash({ rootId: str(req.rootId), kyberId: str(req.kyberId), installedRoot: installed === undefined ? null : installed.path, now: new Date() })
-        return moveToTrash(plan, {
+        const moved = moveToTrash(plan, {
           exists: (p) => existsSync(p),
           mkdirp: (p) => { mkdirSync(p, { recursive: true }) },
           rename: (a, b) => renameSync(a, b),
           copyDir: (a, b) => { cpSync(a, b, { recursive: true }) },
           removeDir: (p) => { rmSync(p, { recursive: true, force: true }) },
         })
+        // its rules and its budget (kybernos-cloud, agent-limits.mjs) do not wait for another agent of the same name
+        if (moved.ok === true) { try { globalThis[Symbol.for('kybernos.agentLimits')]?.gone?.(str(req.kyberId)) } catch (e) { /* no limits here */ } }
+        return moved
       } catch (e) { return { ok: false, code: 'io', error: errText(e) } }
     }
     const deleteWorkspace = async (args) => {
