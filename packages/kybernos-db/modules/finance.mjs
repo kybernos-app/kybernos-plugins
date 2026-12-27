@@ -26,7 +26,7 @@ export const KEEPER = Object.freeze({
 })
 /** What only a gesture writes; null: the whole row. */
 const GUARDED = Object.freeze({
-  payment_part: null, period: null, payment: ['status', 'till'], invoice: ['status', 'kind', 'subtotal', 'vat', 'total', 'left', 'origin', 'subscription', 'network', 'network_ref', 'network_why', 'pay_link', 'pay_ref', 'reminders', 'reminded_on', 'frozen'],
+  payment_part: null, period: null, payment: ['status', 'till'], invoice: ['status', 'kind', 'subtotal', 'vat', 'total', 'left', 'origin', 'subscription', 'sales_order_id', 'network', 'network_ref', 'network_why', 'pay_link', 'pay_ref', 'reminders', 'reminded_on', 'frozen'],
   subscription: ['day'], invoice_line: ['rate', 'source'], supplier_invoice: ['status', 'left', 'network_ref'], expense: ['status', 'billed'], bank_line: ['status', 'payments', 'note', 'fee', 'category', 'key', 'made'],
 })
 const FIRST = Object.freeze({
@@ -57,6 +57,7 @@ function settled (db, object, id, was, given) {
   const changes = { ...given }
   for (const k of GUARDED[object] ?? []) {
     if (!(k in changes)) continue
+    if (k === 'sales_order_id' && db.modules().some(m => m.id === 'invoicing' && m.version === '1.0.0')) continue // custom field, not ours
     if (was === null ? blank(changes[k]) || same(changes[k], FIRST[object]?.[k]) : same(changes[k], was[k])) { if (was !== null || blank(changes[k])) delete changes[k]; continue }
     return no('by_gesture', '"' + k + '" is not typed: use the gesture that does it (validate, credit, pay, approve, match…)', { field: k })
   }

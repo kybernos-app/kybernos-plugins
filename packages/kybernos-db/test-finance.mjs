@@ -16,7 +16,9 @@ import { act } from './modules/acts.mjs'
 import { changeRow, createRow, removeRow, restoreRow } from './modules/appointments.mjs'
 import { readMoney } from './modules/finance.mjs'
 import { pathsOf } from './modules/host.mjs'
-import { MONEY, installShipped } from './modules/shipped.mjs'
+import { MONEY, installShipped, shippedManifest } from './modules/shipped.mjs'
+import { installModule } from './modules/engine.mjs'
+import { validateModule } from './modules/spec.mjs'
 import { hereToday } from './modules/supply.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'kb-money-'))
@@ -255,6 +257,44 @@ test('the invoice of an order of Sales is before tax, and is made once', () => {
   const i = good(o.go('invoice_order', { order })).id
   assert.deepEqual([o.get('invoice', i).subtotal, o.get('invoice', i).total, o.get('invoice', i).order], [40, 42.2, '#1001'])
   assert.equal(code(o.go('invoice_order', { order })), 'twice')
+  assert.equal(o.get('invoice', i).sales_order_id, order)
+  assert.equal(code(o.set('invoice', i, { sales_order_id: null })), 'by_gesture')
+  good(o.set('orders', order, { title: 'Revised' }))
+  const replay = o.go('invoice_order', { order })
+  assert.equal(code(replay), 'twice')
+  assert.equal(replay.invoice, i)
+  const other = o.id('orders', { title: '#1001', contact: c })
+  o.id('order_line', { title: 'Book', order: other, product: p, quantity: 1, price: 21.1 })
+  assert.notEqual(good(o.go('invoice_order', { order: other })).id, i)
+})
+
+test('older invoicing: preserve drafts and order provenance through a snapshot upgrade', () => {
+  const o = office({ modules: ['sales', 'expenses'] })
+  const old = structuredClone(shippedManifest('invoicing'))
+  old.version = '1.0.0'
+  const table = old.objects.find(x => x.key === 'invoice')
+  table.fields = table.fields.filter(f => f.key !== 'sales_order_id')
+  const snapshots = pathsOf(o.service.dir).snapshots
+  const module = good(validateModule(old, o.db.objects(), { lang: 'en' })).resolved
+  good(installModule({ db: o.db, module, snapshots: snapshots('legacy'), source: 'shipped' }))
+  const contact = o.client(), product = o.id('product', { title: 'Book', price: 12, status: 'live' })
+  const order = o.id('orders', { title: 'Sale', contact })
+  o.id('order_line', { order, product, quantity: 1, price: 12 })
+  const legacy = o.draft(contact, [[1, 12]], { order: 'Sale' })
+  const blocked = o.go('invoice_order', { order })
+  assert.equal(code(blocked), 'twice')
+  assert.equal(blocked.invoice, undefined)
+  const other = o.id('orders', { title: 'Second', contact })
+  o.id('order_line', { order: other, product, quantity: 1, price: 12 })
+  const draft = good(o.go('invoice_order', { order: other })).id
+  good(o.set('orders', other, { title: 'Renamed' }))
+  assert.equal(code(installShipped(o.service, { id: 'invoicing' })), 'snapshot')
+  const upgrade = () => installShipped(o.service, { id: 'invoicing', snapshots })
+  assert.deepEqual(good(upgrade()).upgraded, { from: '1.0.0', to: '1.1.0' })
+  assert.equal(good(upgrade()).upgraded, undefined)
+  assert.equal(o.get('invoice', legacy).order, 'Sale')
+  assert.equal(o.go('invoice_order', { order: other }).invoice, draft)
+  assert.deepEqual(o.db.verify().problems, [])
 })
 
 test('expenses: a receipt, an answer, a payment back, an invoice to the customer', () => {

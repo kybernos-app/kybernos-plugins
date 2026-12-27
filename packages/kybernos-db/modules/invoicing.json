@@ -1,6 +1,6 @@
 {
   "id": "invoicing",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {
     "en": "Invoicing",
     "fr": "Facturation"
@@ -434,6 +434,11 @@
             "en": "Order",
             "fr": "Commande"
           }
+        },
+        {
+          "key": "sales_order_id",
+          "type": "text",
+          "label": { "en": "Source order ID", "fr": "Identifiant de la commande source" }
         },
         {
           "key": "network",
