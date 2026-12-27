@@ -62,7 +62,7 @@ const small = () => innerWidth <= 900;
 function choose(el) {
   Object.assign(BR, { el, path: pathOf(el), t: bName(el), all: false }); KW.ask = null; if (KCHAT) KW.tab = 'chat'; drawBr();
   if (small()) { const r = el.getBoundingClientRect(), y = $('#kw').getBoundingClientRect().top - 14, s = el.closest('.pk') || $('.ds,.ho,.lw,#main') && [...function* () { for (let e = el.parentElement; e; e = e.parentElement) yield e; }()].find(e => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (s && r.top + Math.min(r.height, 90) > y) s.scrollTop += r.top + Math.min(r.height, 90) - y; }
-  kwAside(el); place(); $('#brq').focus({ preventScroll: true });
+  place(); $('#brq').focus({ preventScroll: true });
 }
 A.bwide = () => { const w = wider(); if (w) choose(w); };
 const frame = (id, el, name) => { let f = $('#' + id); if (!el) { f?.remove(); return; } if (!f) { f = document.createElement('div'); f.id = id; f.className = 'frm'; f.setAttribute('aria-hidden', 'true'); document.body.append(f); }
@@ -109,7 +109,7 @@ document.addEventListener('input', e => { if (e.target.id === 'brq') (KW.ask || 
 document.addEventListener('keydown', e => {
   const t = e.target, typing = t.matches?.('input,textarea,select,[contenteditable=true]'); if ($('#dlg').open || popAt) return;
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && ['brq', 'crq'].includes(t.id)) { e.preventDefault(); e.stopImmediatePropagation(); t.id === 'brq' ? A.brgo() : A.csend(cRe); }
-  else if (e.key === 'Escape' && (BR || KW.ask || t.closest?.('#kw'))) { e.preventDefault(); e.stopImmediatePropagation(); if ($('#brq')) A.bshut(); else if (BR) bPicking(false); else kwShut(); }
+  else if (e.key === 'Escape' && (BR || KW.ask || t.closest?.('#kw') || (KW.open && !typing && !t.closest?.('.pk')))) { e.preventDefault(); e.stopImmediatePropagation(); if ($('#brq')) A.bshut(); else if (BR) bPicking(false); else kwShut(); }
   else if (/^c$/i.test(e.key) && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); A.brush(); }
 }, true);
 

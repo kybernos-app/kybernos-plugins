@@ -11,11 +11,8 @@ const kwt = (fr, en) => kt(fr, en);
 const KCHAT = QS.get('chat') === '1' && parent !== window;
 /* an app without a database (Skills): no comment is kept, what is said about a part of the page goes in the message box */
 const KALONE = KCHAT && !DB;
-const KW = { open: false, tab: 'chat', dock: false, x: null, y: null, st: '', sid: '', why: '', ask: null, side: '', draft: '', n: 0, said: 'null', on: false };
-try { Object.assign(KW, (({ x, y, dock }) => ({ x, y, dock: dock === true }))(JSON.parse(localStorage.getItem('kb-kaby-window')) || {})); } catch { /* the place it had is a comfort */ }
-const kwKeep = () => { try { localStorage.setItem('kb-kaby-window', JSON.stringify({ x: KW.x, y: KW.y, dock: KW.dock })); } catch { /* same */ } };
-/* beside a ticket that shows its own chat the window never floats over it */
-const kwDocked = () => KW.open && !small() && (KW.dock || !!$('#hck'));
+const KW = { open: false, tab: 'chat', st: '', sid: '', why: '', ask: null, side: '', draft: '', n: 0, said: 'null', on: false };
+const kwDocked = () => KW.open && !small();
 const kwName = () => S.app || APP.name;
 
 /* ---------- the chat ---------- */
@@ -44,11 +41,14 @@ function kwDraft() {
 function kwOpen(tab = 'chat') {
   if ($('#kb1')) A.kshut?.(); document.body.classList.remove('nav'); Object.assign(KW, { open: true, tab: KCHAT ? tab : 'com', side: '' }); drawKw(); kwSession(); if (!KW.on) kwFollow(); drawSide();
 }
-function kwShut() { if (!KW.open) return; BR = null; Object.assign(KW, { open: false, ask: null, side: '', draft: '' }); drawKw(); kwFollow(); isBoard() ? draw() : drawSide(); }
+function kwShut() { if (!KW.open) return; BR = null; Object.assign(KW, { open: false, ask: null, side: '', draft: '' }); drawKw(); kwFollow(); isBoard() ? draw() : drawSide();
+  const trigger = $('#side [data-a="brush"]');
+  (trigger?.getClientRects().length ? trigger : $('#main .burger'))?.focus({ preventScroll: true });
+}
 function kaby({ text = '', skill = '', at = null, label = '', send = false, side = '' } = {}) {
   if (!KCHAT && !at) return false;
   if (BR) BR = null; kwOpen(); KW.side = side;
-  if (at) { KW.ask = { at, label, q: text, q0: text.length, skill }; drawKw(); const e = $('.pk'); if (e) kwAside(e); if (send) cTake(true); else $('#brq')?.focus({ preventScroll: true }); }
+  if (at) { KW.ask = { at, label, q: text, q0: text.length, skill }; drawKw(); if (send) cTake(true); else $('#brq')?.focus({ preventScroll: true }); }
   else { drawKw(); if (text || skill) { Object.assign(KW, { draft: (skill ? '/' + skill + ' ' : '') + text, n: 0 }); kwDraft(); } }
   return true;
 }
@@ -73,40 +73,35 @@ A.kwnotes = async () => { const r = await cAct('send', { ids: CM.filter(c => c.s
 /* each part of the window is written again only when it changed, so what is being typed stays under the fingers */
 const kwPut = (e, s) => { if (e._s === s) return; e._s = s; e.innerHTML = s; };
 function drawKw() {
+  const aim = !!(BR && !BR.t && !BR.all);
+  const main = $('#main'); if (main) main.inert = KW.open && small() && !aim;
   let x = $('#kw'); const b = document.body.classList, dock = kwDocked(); b.toggle('kwon', KW.open); b.toggle('kwdock', dock); b.toggle('brushing', !!BR); if (!KW.open) { x?.remove(); $('#pins')?.remove(); return kwFrames(); }
   if (!x) { x = document.createElement('section'); x.id = 'kw'; x.setAttribute('role', 'dialog'); x.setAttribute('aria-label', 'Kaby'); x.innerHTML = '<header></header><div class="tabs" role="tablist"></div><div id="br"></div><div id="kwb"></div>'; document.body.append(x); }
   const n = cOpen().length, tab = (k, t) => `<button role="tab" aria-selected="${KW.tab === k}" data-a="kwtab:${k}">${t}</button>`, act = document.activeElement, id = x.contains(act) && (act.id || act.dataset.a), sel = act?.selectionStart, body = $('#kwb'), top = body.scrollTop;
-  x.className = (dock ? 'dock' : '') + (small() && BR && !BR.t && !BR.all ? ' aim' : '');
-  kwPut($('header', x), `<span class="kwn">${ic('kaby-comment', 19)}<b>Kaby</b><small>${h(kwName())}</small></span><button class="ib${BR ? ' on' : ''}" data-a="kwpick" aria-pressed="${!!BR}" aria-label="${kwt('Montrer une partie de l’écran', 'Point at a part of the screen')}">${ic('message-square-plus', 18)}</button>${$('#hck') || small() ? '' : `<button class="ib" data-a="kwdock" aria-pressed="${KW.dock}" aria-label="${KW.dock ? kwt('Rendre flottant', 'Let it float') : kwt('Fixer à droite', 'Keep on the right')}">${ic(KW.dock ? 'minimize-2' : 'panel-right', 18)}</button>`}<button class="ib" data-a="kwshut" aria-label="${T('Close')}">${ic('x', 18)}</button>`);
+  x.className = (dock ? 'dock' : '') + (small() && aim ? ' aim' : '');
+  kwPut($('header', x), `<span class="kwn">${ic('kaby-comment', 19)}<b>Kaby</b><small>${h(kwName())}</small></span><button class="ib${BR ? ' on' : ''}" data-a="kwpick" aria-pressed="${!!BR}" aria-label="${kwt('Montrer une partie de l’écran', 'Point at a part of the screen')}">${ic('message-square-plus', 18)}</button><button class="ib" data-a="kwshut" aria-label="${T('Close')}">${ic('x', 18)}</button>`);
   kwPut($('.tabs', x), KALONE ? '' : (KCHAT ? tab('chat', 'Chat') : '') + tab('com', `${kwt('Commentaires', 'Comments')} <small>${n}</small>`));
   const s = $('#br'), box = () => $('#brq'); kwPut(s, kwStrip()); s.hidden = !s._s; if (box() && box().value !== (KW.ask || BR).q) box().value = (KW.ask || BR).q;
   body.className = KW.tab === 'com' ? 'cml' : 'chat';
   kwPut(body, KW.tab === 'com' ? kwComments() : KW.st === 'on' ? '<div id="kwc"></div>' : KW.st === 'bad' ? `<p role="status">${h(KW.why)}</p><button class="bt soft" data-a="kwagain">${T('Try again')}</button>` : `<p role="status">${T('Opening the chat…')}</p>`);
   body.scrollTop = top; if (id && !x.contains(document.activeElement)) { const e = document.getElementById(id) || $(`[data-a="${CSS.escape(id)}"]`, x); e?.focus({ preventScroll: true }); if (sel != null && e?.setSelectionRange) e.setSelectionRange(sel, sel); }
-  kwPlace(); pins(); kwFrames();
-}
-function kwPlace() {
-  const x = $('#kw'); if (!x) return; if (small() || kwDocked()) { x.style.left = x.style.top = ''; return; } const w = x.offsetWidth, H = x.offsetHeight;
-  x.style.left = Math.max(8, Math.min(KW.x ?? 1e5, innerWidth - w - 18)) + 'px'; x.style.top = Math.max(8, Math.min(KW.y ?? 1e5, innerHeight - H - 18)) + 'px';
-}
-/* the window steps aside of the part that was picked, when there is room */
-function kwAside(el) {
-  const x = $('#kw'); if (!x || small() || kwDocked()) return; const r = el.getBoundingClientRect(), b = x.getBoundingClientRect(); if (r.left >= b.right || r.right <= b.left || r.top >= b.bottom || r.bottom <= b.top) return;
-  const L = r.left - b.width - 14, R = r.right + 14; if (R + b.width < innerWidth - 8) KW.x = R; else if (L > 8) KW.x = L; kwPlace();
+  pins(); kwFrames();
 }
 Object.assign(A, {
-  kwshut: kwShut, kwtab: t => { KW.tab = t; drawKw(); }, kwdock: () => { KW.dock = !KW.dock; kwKeep(); drawKw(); drawSide(); }, kwpick: () => { KW.ask = null; bPicking(!BR); },
-  brush: () => { BSEEN = true; if (KW.open) return kwShut(); kwOpen(); bPicking(true); },
-});
-document.addEventListener('pointerdown', e => {
-  const g = e.target.closest?.('#kw>header'); if (!g || e.target.closest('button') || small() || kwDocked()) return; const x = $('#kw'), b = x.getBoundingClientRect(), dx = e.clientX - b.left, dy = e.clientY - b.top; e.preventDefault(); g.setPointerCapture(e.pointerId);
-  const mv = m => { KW.x = m.clientX - dx; KW.y = m.clientY - dy; kwPlace(); }, up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); kwKeep(); };
-  g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+  kwshut: kwShut, kwtab: t => { KW.tab = t; drawKw(); }, kwpick: () => { KW.ask = null; bPicking(!BR); },
+  brush: () => { BSEEN = true; if (KW.open) return kwShut(); kwOpen(); if (!KCHAT) bPicking(true); },
 });
 addEventListener('resize', () => KW.open && drawKw());
 /* a click in the chat, which is outside this frame: the page answers to clicks again. (Not its focus: the chat takes it by itself when it opens, and nothing could be pointed at.) */
 try {
   const out = parent !== window && parent.document, leave = e => { if (BR && !BR.t && !BR.all && e.target.closest?.('[data-kb="kaby-chat"]')) bPicking(false); };
-  if (out) { out.addEventListener('pointerdown', leave, true); addEventListener('pagehide', () => out.removeEventListener('pointerdown', leave, true)); }
+  const escape = e => {
+    if (!KW.open || e.key !== 'Escape' || e.defaultPrevented || e.isComposing || BR || KW.ask) return;
+    if (e.target.closest?.('[data-kb="kaby-chat"]') && !out.querySelector('dialog[open],[role="menu"]')) { e.preventDefault(); kwShut(); }
+  };
+  if (out) {
+    out.addEventListener('pointerdown', leave, true); out.addEventListener('keydown', escape);
+    addEventListener('pagehide', () => { out.removeEventListener('pointerdown', leave, true); out.removeEventListener('keydown', escape); });
+  }
 } catch { /* another origin */ }
 PARTS.after.push(() => { if (KW.open && kwDocked() !== document.body.classList.contains('kwdock')) drawKw(); });

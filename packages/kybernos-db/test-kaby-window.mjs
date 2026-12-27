@@ -126,3 +126,18 @@ test('an app without a database has the chat alone: no comments, and what is sai
   // the chat takes the focus when it opens: only a click in it ends the pointing
   assert.doesNotMatch(read('screens/kaby.js'), /addEventListener\('blur'/); assert.match(read('screens/kaby.js'), /out\.addEventListener\('pointerdown', leave, true\)/)
 })
+
+test('the launcher opens the app chat without starting the picker, and reuses its session', async () => {
+  const p = page()
+  p.run('let BSEEN = false; A.brush()')
+  await settle()
+  assert.equal(p.run('KW.tab'), 'chat')
+  assert.equal(p.run('kwDocked()'), true)
+  assert.equal(p.run('BR'), null)
+  assert.equal(p.asked.length, 1)
+  assert.equal(p.taken.length, 0)
+  p.run('small = () => true')
+  assert.equal(p.run('kwDocked()'), false)
+  p.run('A.kwshut(); A.brush()')
+  assert.equal(p.asked.length, 1)
+})
