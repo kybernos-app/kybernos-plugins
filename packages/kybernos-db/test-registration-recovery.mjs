@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import {mkdtempSync} from 'node:fs'
-import {join} from 'node:path'
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {makeService} from './agent/service.mjs'
 import {publishSeam} from './index.js'
@@ -11,7 +11,6 @@ import {makeRules} from './modules/rules.mjs'
 import {createRow,updateRow} from './modules/appointments.mjs'
 import {crmDoor,readCrmData} from '../kybernos-plugin/crm-store.mjs'
 import {spawnSync} from 'node:child_process'
-import {readFileSync,writeFileSync} from 'node:fs'
 const [mode,home]=process.argv.slice(2)
 const ok=r=>{assert(r?.ok,JSON.stringify(r));return r}
 function open(home,first,cut){
@@ -54,8 +53,11 @@ if(mode){
  const changes={replace:'pending',clear:'pending',replaceRetry:'before',clearRetry:'before'}
  const cancellations={eventCancel:'pending',eventCancelRetry:'before'}
  for(const scenario of ['normal','pending','before','after','second','cancel','delete','discard','invalid',...Object.keys(changes),...Object.keys(cancellations)]){
+  const dir=mkdtempSync(resolve(tmpdir(),'registration-recovery-'))
+  try{runScenario(scenario,dir)}finally{rmSync(dir,{recursive:true,force:true})}
+ }
+ function runScenario(scenario,dir){
   const cut=cancellations[scenario]??changes[scenario]??({cancel:'before',delete:'before',discard:'after',invalid:'before'})[scenario]??scenario
-  const dir=mkdtempSync(join(tmpdir(),'registration-recovery-'))
   const child=spawnSync(process.execPath,[import.meta.filename,cut,dir,cancellations[scenario]?'split':'same'],{cwd:dir,encoding:'utf8',timeout:20000})
   const crash=['before','after','second'].includes(cut)
   assert.deepEqual([child.signal,child.status],crash?['SIGKILL',null]:[null,0],child.stderr)
