@@ -45,6 +45,13 @@ One word, « Thème », for what used to be a display, a field of work and a loo
   `scripts/garde-depot.mjs` for these twelve names only.
 - Tests: `test-themes.mjs`.
 
+## Module fields (2026-12-27)
+
+`fields`: `lines` (the usual fields, name above) or `blocks` (« Blocs »: a filled box, the field's name inside, small and pale, over the value). Chosen in the studio
+(« Champs des modules » in Customize, drawn in its CRM preview) or on the page of the trades, over whatever theme is on; colours, menu and corners do not move. It is part of a look, so a saved theme keeps it and a trade's look has its own. The page says it as
+`<html data-kbth-fields="blocks">` (absent for `lines`): `kybernos-db/screens/comment.js` reads it for every shared screen (rules in `smart.css`), the core tells it to the CRM's
+frame (`kbPinLook`, `look.fields`), and `BLOCKS_CSS` fills the text fields of Kybernos's own pages.
+
 ## « Personnaliser »
 
 The theme on, changed in place (`ThemeCustom`). Beside the drawn app: **styles** (« D'origine », the six vibes, « Garder ») and **six folded rows**,
@@ -158,7 +165,7 @@ Folded by default, in real tabs (`role="tab"`, arrow keys), each showing only it
 |---|---|
 | Colors | the 17 pilotable tokens per scheme, accent ramp, the style (the shipped ones are in a select), light or dark |
 | Letters | font (one select, 26 fonts in 4 groups, each drawn in its own face), text size, ligatures, logo and name |
-| Shapes | radii (`--dsw-radius-*` ×0.25 / ×1 / ×1.5), shadows, glow |
+| Shapes | radii (`--dsw-radius-*` ×0.25 / ×1 / ×1.5), shadows, module fields, glow |
 | Background | the wallpaper (one select: none, then the kinds, grouped), and, with one, the glass: DSH's main surface (`--dsw-alias-bg-base`) becomes transparent so the wallpaper shows; sidebar, fields and menus get a chosen transparency (`--dsw-specific-sidebar-fill`, `-input-major`, `-menu`); frosted/liquid blur by `backdrop-filter` on DSH's stable hooks; wallpaper filters, fit and mirror |
 | Effects | the CSS-only effects below, the pills, bars on hover |
 | Icons | the menu icon sets (below) |

@@ -34,4 +34,17 @@ assert.deepEqual([...used].filter((key) => typeof fr[key] !== 'string' || typeof
 assert.deepEqual(Object.keys(en).filter((key) => !(key in fr)), [])
 assert.deepEqual(Object.entries(en).filter(([, text]) => /[àâçéèêëîïôûùœ«»]/i.test(text)).map(([key]) => key), [], 'no French left in the English texts')
 assert.deepEqual([...code.replace(table, '').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '').matchAll(/['"`>][^'"`<>\n]*[àâçéèêëîïôûùœ«»][^'"`<>\n]*['"`<]/gi)].map((m) => m[0]).filter((text) => !/œ\/g/.test(text)), [], 'no accented text written in the code instead of the two files')
+// The module fields (2026-12-27): their own section, both looks in the preview, and a theme saved before them is read, not refused.
+const unified = readFileSync(new URL('./studio/unified.js', import.meta.url), 'utf8')
+const extra = new Function(unified.slice(0, unified.indexOf('const safe=')) + '\nreturn {defaults,validExtra}')()
+const older = extra.defaults()
+delete older.fields
+assert.equal(extra.validExtra(older), true)
+assert.equal(older.fields, 0)
+assert.equal(extra.validExtra({ ...extra.defaults(), fields: 2 }), false)
+assert.match(body, /fields:\['Contact',studioFr\.fields_1\]/)
+assert.match(body, /\.fields8\.isBlocks/)
+const client = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+assert.match(client, /patch\.fields = look\.fields === 1 \? 'blocks' : 'lines'/)
+assert.match(client, /fields:st\.fields==='blocks'\?1:0/)
 console.log('Theme studio: embedded assets, isolation and editor script OK')

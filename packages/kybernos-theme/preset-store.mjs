@@ -67,7 +67,7 @@ export const A11Y_KEYS = Object.freeze(['contrastMode', 'cbSafe', 'reduceMotion'
 export const SETTINGS_KEYS = Object.freeze([
   'mode', 'acc', 'ov', 'sideTone',
   'fontText', 'ligatures',
-  'radius', 'shadow', 'glow',
+  'radius', 'shadow', 'glow', 'fields',
   'iconSet',
   'bubbleUser', 'textUser', 'replyBg', 'replyColor', 'textReply',
   'wp', 'wpVis', 'wpBlur', 'tint', 'glassEffect', 'glassBlur', 'sidebarLinked', 'sidebarOpacity', 'fieldOpacity', 'floatOpacity',

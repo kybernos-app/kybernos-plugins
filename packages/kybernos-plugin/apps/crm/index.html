@@ -169,9 +169,6 @@ a:hover { text-decoration: underline; }
 }
 .chart-tip.open { opacity: 1; transform: translateY(0); }
 
-.inline-edit-form { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
-.inline-edit-form .field { margin-bottom: 0; }
-.inline-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .sync-dot {
   display: inline-block; width: 7px; height: 7px; border-radius: 50%;
   background: var(--ink-3); margin-right: 5px; vertical-align: middle;
@@ -701,7 +698,6 @@ body { font-size: calc(15px*var(--tk)); overflow: hidden; }
 .doc-list .lr { gap: 4px; }
 .doc-list .lt, .doc-list .ls { white-space: normal; overflow-wrap: anywhere; flex-wrap: wrap; }
 .rec-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.rec-form .inline-edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .rec-kicker, .rec-f dd { overflow-wrap: anywhere; }
 .doc-pane { min-width: 0; }
 .doc-tools { display: flex; justify-content: end; gap: 8px; margin-bottom: 12px; }
@@ -1037,6 +1033,44 @@ body { font-family:var(--letters,Figtree),system-ui,sans-serif; font-weight:420;
 #view:has(.doc-split) { max-width:none; }
 .rec-form :is(input,select) { background:var(--surface-2); border-color:transparent; border-radius:calc(11px*var(--rk)); min-height:36px; }
 .rec-form .field { min-width:0; }
+/* a value of a sheet, changed where it is read */
+.rec-grid { gap:4px 12px; margin:0 -9px; }
+.rec-f { position:relative; border-radius:calc(9px*var(--rk)); padding:6px 9px; min-height:calc(45px*var(--tk)); }
+.rec-f.wide { grid-column:1/-1; }
+[data-ed] { cursor:text; }
+[data-ed]:not(.in):hover { background:var(--surface-2); }
+.rec-f [data-ef] { display:block; box-sizing:border-box; margin:-3px 0 -4px -7px; width:calc(100% + 14px); padding:3px 6px; font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--accent); border-radius:calc(7px*var(--rk)); outline:0; }
+[data-ef][aria-invalid] { border-color:var(--red,#c62828); }
+.rec-pen { display:inline-grid; place-items:center; width:24px; height:24px; padding:0; border:0; border-radius:calc(7px*var(--rk)); background:none; color:var(--ink-3); cursor:pointer; opacity:0; }
+.rec-f .rec-pen { position:absolute; right:6px; top:50%; translate:0 -50%; }
+[data-ed]:hover .rec-pen, .rec-pen:focus-visible { opacity:1; }
+.rec-title[data-ed] { justify-self:start; max-width:100%; margin-left:-8px; padding:2px 8px; border-radius:calc(9px*var(--rk)); }
+.rec-title .rec-pen { margin-left:6px; vertical-align:middle; }
+.rec-title [data-ef] { width:100%; box-sizing:border-box; font:inherit; color:var(--ink); background:var(--surface-2); border:1px solid var(--accent); border-radius:calc(8px*var(--rk)); padding:1px 7px; margin-left:-1px; outline:0; }
+.rec-title.in { width:100%; }
+@media (hover:none) { .rec-pen { opacity:.55; } .rec-f { min-height:52px; } [data-ef] { font-size:16px !important; } }
+/* « Blocs » (Settings > Theme, « Module fields »): a field is a filled box, its name inside, small and pale, over the value; the same as kybernos-db/screens/smart.css */
+:root[data-fields=blocks] { --fld:color-mix(in srgb,var(--surface) 94.5%,var(--ink)); --fld2:color-mix(in srgb,var(--surface) 91%,var(--ink)); --lab:color-mix(in srgb,var(--ink) 61%,var(--fld)); }
+:root[data-fields=blocks][data-theme=dark] { --fld:color-mix(in srgb,var(--surface) 89%,var(--ink)); --fld2:color-mix(in srgb,var(--surface) 85%,var(--ink)); --lab:color-mix(in srgb,var(--ink) 54%,var(--fld)); }
+[data-fields=blocks] .rec-grid { gap:10px; margin:0; }
+[data-fields=blocks] .rec-f { min-height:52px; box-sizing:border-box; padding:8px 13px 7px; border-radius:calc(10px*var(--rk)); }
+[data-fields=blocks] .rec-f[data-ed] { background:var(--fld); }
+[data-fields=blocks] .rec-f:not([data-ed]) { box-shadow:inset 0 0 0 1px var(--border); }
+[data-fields=blocks] .rec-f[data-ed]:hover { background:var(--fld2); }
+[data-fields=blocks] .rec-f.in { box-shadow:0 0 0 1.5px var(--accent); }
+[data-fields=blocks] .rec-f dt { font-size:calc(12px*var(--tk)); font-weight:400; line-height:1.2; margin:0 0 2px; color:var(--lab); }
+[data-fields=blocks] .rec-f dd { font-size:calc(15px*var(--tk)); line-height:1.35; color:var(--ink); }
+[data-fields=blocks] .rec-f [data-ef] { margin:0; width:100%; padding:0; border:0; background:none; }
+[data-fields=blocks] .rec-f option { background:var(--surface); }
+[data-fields=blocks] .rec-none { color:var(--lab); }
+[data-fields=blocks] .field:has(>input,>select,>textarea) { position:relative; gap:0; }
+[data-fields=blocks] .field:has(>input,>select,>textarea)>:is(label,span:first-child) { position:absolute; z-index:1; top:8px; left:13px; right:34px; margin:0; font-size:calc(12px*var(--tk)); font-weight:400; line-height:1.2; color:var(--lab); pointer-events:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-fields=blocks] .field>:is(input,select,textarea) { width:100%; height:52px; padding:21px 13px 5px; box-sizing:border-box; font-size:calc(15px*var(--tk)); color:var(--ink); background-color:var(--fld); border-color:transparent; border-radius:calc(10px*var(--rk)); }
+[data-fields=blocks] .field>select { padding-left:9px; }
+[data-fields=blocks] .field>textarea { height:auto; min-height:92px; padding-top:26px; }
+[data-fields=blocks] .field>:is(input,select,textarea):hover { background-color:var(--fld2); }
+[data-fields=blocks] .field>:is(input,select,textarea):focus { outline:0; box-shadow:0 0 0 1.5px var(--accent); }
+@media (max-width:859px) { [data-fields=blocks] .field>:is(input,select,textarea) { font-size:16px; } }
 @media (max-width:859px) { #lhead #back-btn { background:transparent; } }
 </style>
 </head>
@@ -1389,8 +1423,7 @@ body { font-family:var(--letters,Figtree),system-ui,sans-serif; font-weight:420;
     dashTab: 'crm', // the Dashboard page: 'crm' (the tiles) or 'kaby' (Kaby's activity, drawn by Kybernos)
     recordType: null, // 'contact' | 'company' | 'deal' | null
     recordId: null,
-    editingContact: false,
-    editingCompany: false,
+    edit: null, // the field of a sheet being typed in: { type, id, key, draft }
     contactSearch: '', // the search of the base's views; a list keeps its own (listState)
     inboxSearch: '',
     inboxFilter: 'All',
@@ -1587,6 +1620,7 @@ body { font-family:var(--letters,Figtree),system-ui,sans-serif; font-weight:420;
   let lettersAsked = false;
   function wearLook(look) {
     if (!look || typeof look !== 'object') return;
+    if (look.fields === 'blocks') document.documentElement.dataset.fields = 'blocks'; else delete document.documentElement.dataset.fields;
     const root = document.documentElement.style, dark = document.documentElement.dataset.theme === 'dark';
     const color = (v) => typeof v === 'string' && v !== '' && CSS.supports('color', v) ? v : '';
     const put = (k, v) => { if (v) root.setProperty('--' + k, v); else root.removeProperty('--' + k); };
@@ -2126,7 +2160,7 @@ function docIdentity(kind, value, options, h) {
     const list = () => '<div class="doc-list">' + doc.list() + '</div>';
     if (!ui.recordType) return list();
     const sheet = crmDocs[ui.recordType].record(ui.recordId);
-    if (!ui.preview || ui.editingContact || ui.editingCompany) return sheet;
+    if (!ui.preview) return sheet;
     return `<div class="doc-split">${list()}<aside class="doc-pane"><div class="doc-tools"><button class="btn btn-sm" data-expand-doc>Full record</button><button class="btn btn-sm" data-close-doc>Close</button></div>${sheet}</aside></div>`;
   }
 
@@ -2844,20 +2878,94 @@ function docDisplay(kind, value, options = {}) {
   }
 
   const figures = l => `<div class="rec-figs">${l.filter(Boolean).map(([name, v, sub]) => `<div><small>${name}</small><b>${v}</b>${sub ? `<em class="u">${sub}</em>` : ''}</div>`).join('')}</div>`;
+  // ── A sheet is changed where it is read: a click on a value makes it a field, leaving it keeps it (Enter too), Escape gives the old value back. ──
+  const mailLink = v => `<a class="bv-link" href="mailto:${esc(v)}">${esc(v)}</a>`, telLink = v => `<a class="bv-link" href="tel:${esc(String(v).replace(/[^+0-9]/g, ''))}">${esc(v)}</a>`;
+  const siteLink = v => `<a class="bv-link" href="${esc(/^https?:\/\//i.test(v) ? v : 'https://' + v)}" target="_blank" rel="noopener">${esc(v)}</a>`;
+  const companyPick = { k: 'companyId', l: word('Company', 'Entreprise'), opts: () => [['', word('None', 'Aucune')], ...db.companies.map(x => [x.id, x.name])], show: v => companyById(v) ? companyLink(companyById(v)) : '' };
+  const SHEETS = {
+    contact: { name: 'name', rows: () => db.contacts, action: 'crm:saveContact', fields: [
+      { k: 'role', l: word('Role', 'Fonction') }, companyPick, { k: 'email', l: word('Email', 'E-mail'), t: 'email', show: mailLink }, { k: 'phone', l: word('Phone', 'Téléphone'), t: 'tel', show: telLink },
+      { k: 'stage', l: word('Stage', 'Étape'), opts: () => STAGES.map(x => [x, stageLabel(x)]), show: v => crmStagePill(v) }, { k: 'dealValue', l: word('Estimated value', 'Valeur estimée'), t: 'money' }, { k: 'agent', l: word('Assigned agent', 'Agent attribué') }, { k: 'source', l: word('Source', 'Source'), fix: 1 }] },
+    company: { name: 'name', rows: () => db.companies, action: 'crm:saveCompany', fields: [
+      { k: 'industry', l: word('Industry', 'Secteur') }, { k: 'domain', l: word('Website', 'Site web'), show: siteLink }, { k: 'location', l: word('City', 'Ville') }, { k: 'workspaceLine', l: word('Phone line used with them', 'Ligne utilisée avec eux'), t: 'tel' }, { k: 'arr', l: word('Annual value', 'Valeur annuelle'), t: 'money' }, { k: 'size', l: word('Size', 'Taille'), fix: 1 }] },
+    deal: { name: 'title', rows: () => db.deals, action: 'crm:saveDeal', whole: 1, fields: [
+      { k: 'contactId', l: 'Contact', opts: () => [['', word('None', 'Aucun')], ...db.contacts.map(x => [x.id, x.name])], show: v => contactById(v) ? `<button type="button" class="bv-link u" data-open-contact="${esc(v)}">${esc(contactById(v).name)}</button>` : '', also: v => ({ companyId: contactById(v)?.companyId || '' }) }, companyPick,
+      { k: 'amount', l: word('Amount', 'Montant'), t: 'money' }, { k: 'odds', l: word('Closing chance (%)', 'Chances de signer (%)'), t: 'percent', fix: d => !isOpenDeal(d) }, { k: 'notes', l: 'Notes', t: 'area' }] }
+  };
+  const sheetOf = (type, key) => key === SHEETS[type].name ? { k: key, l: word('Name', 'Nom'), req: 1, title: 1 } : SHEETS[type].fields.find(f => f.k === key);
+  const editing = (type, r, f) => ui.edit && ui.edit.type === type && ui.edit.id === r.id && ui.edit.key === f.k;
+  const isSum = f => f.t === 'money' || f.t === 'percent';
+  function fieldInput(f, v) {
+    const at = `data-ef aria-label="${esc(f.l)}"`;
+    if (f.opts) return `<select ${at}>${f.opts().map(([k, name]) => `<option value="${esc(k)}" ${String(v ?? '') === String(k) ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>`;
+    if (f.t === 'area') return `<textarea ${at} rows="3">${esc(v || '')}</textarea>`;
+    return `<input ${at} type="${isSum(f) ? 'number' : f.t || 'text'}" ${isSum(f) ? `min="0" ${f.t === 'percent' ? 'max="100"' : ''} step="any"` : ''} value="${esc(isSum(f) ? Number(v || 0) : v || '')}">`;
+  }
+  function fieldCell(type, r, f) {
+    const on = editing(type, r, f), v = on ? ui.edit.draft : r[f.k], fixed = typeof f.fix === 'function' ? f.fix(r) : f.fix;
+    const pen = `<button type="button" class="rec-pen" aria-label="${esc(word('Edit: ', 'Modifier : ') + f.l)}">${ic('edit', 'sm')}</button>`, attrs = fixed ? '' : ` data-ed="${f.k}" data-of="${type}"`;
+    if (f.title) return on ? `<div class="rec-title in"${attrs}>${fieldInput(f, v)}</div>` : `<h2 class="rec-title u"${attrs}><span>${esc(v)}</span>${pen}</h2>`;
+    if (fixed && (v == null || v === '')) return '';
+    const text = isSum(f) ? (f.t === 'money' ? fmtMoney(v) : share(Number(v) || 0)) : v == null || v === '' ? '' : (f.show || (x => `<span class="u">${esc(x)}</span>`))(v);
+    return `<div class="rec-f${on ? ' in' : ''}${f.t === 'area' ? ' wide' : ''}"${attrs}><dt>${esc(f.l)}</dt><dd>${on ? fieldInput(f, v) : (text || `<span class="rec-none">${word('Add', 'Ajouter')}</span>`) + (fixed ? '' : pen)}</dd></div>`;
+  }
+  const titleCell = (type, r) => fieldCell(type, r, sheetOf(type, SHEETS[type].name));
+  const fieldsCard = (type, r) => `<section class="rec-card"><h3>Details</h3><dl class="rec-grid">${SHEETS[type].fields.map(f => fieldCell(type, r, f)).join('')}</dl></section>`;
+  // Only the cell is drawn again: the rest of the sheet stays under the pointer, so the click that left the field still lands
+  function paintCell(type, r, key, focus) {
+    const old = document.querySelector(`#view [data-of="${type}"][data-ed="${key}"]`); if (!old) return;
+    const box = document.createElement('div'); box.innerHTML = fieldCell(type, r, sheetOf(type, key)); old.replaceWith(box.firstElementChild);
+    if (focus) document.querySelector(`#view [data-of="${type}"][data-ed="${key}"] ${focus}`)?.focus();
+  }
+  function focusEdit() { const x = document.querySelector('#view [data-ef]'); if (x) { x.focus({ preventScroll: true }); if (x.select) x.select(); } }
+  function openEdit(type, key) {
+    const r = SHEETS[type].rows().find(x => x.id === ui.recordId); if (!r || editing(type, r, { k: key })) return;
+    const open = document.querySelector('#view [data-ef]'); if (open) void leaveEdit(open, true); // a quick click can come before the field left has been put away
+    if (ui.edit) { focusEdit(); return; } // what it holds cannot be kept as it is
+    ui.edit = { type, id: r.id, key, draft: r[key] }; paintCell(type, r, key); focusEdit();
+  }
+  async function leaveEdit(input, keep, back) {
+    const e = ui.edit; if (!e || !input.isConnected) return;
+    const sheet = SHEETS[e.type], f = sheetOf(e.type, e.key), r = sheet.rows().find(x => x.id === e.id); if (!r) { ui.edit = null; return; }
+    const v = isSum(f) ? Number(input.value || 0) : input.value.trim(), was = isSum(f) ? Number(r[f.k] || 0) : String(r[f.k] ?? '');
+    const shut = () => { ui.edit = null; paintCell(e.type, r, f.k, back && '.rec-pen'); if (ui.stale) { ui.stale = false; setTimeout(() => { if (ui.edit) ui.stale = true; else render(); }, 250); } };
+    if (!keep || v === was) return shut();
+    if (f.req && !v || !input.checkValidity()) { showToast(f.req && !v ? word('A name is needed.', 'Il faut un nom.') : input.validationMessage); if (f.req && !v) shut(); else input.setAttribute('aria-invalid', 'true'); return; }
+    const patch = { [f.k]: v, ...(f.also ? f.also(v) : {}) };
+    ui.edit = null; paintCell(e.type, { ...r, ...patch }, f.k, back && '.rec-pen');
+    const res = await save(sheet.action, sheet.whole ? { ...r, ...patch } : { id: r.id, ...patch });
+    if (res) { if (!(res.acted > 0)) showToast(word('Saved.', 'Enregistré.')); }
+    else if (!ui.edit && ui.recordId === e.id) { ui.edit = { ...e, draft: v }; } // refused: what was typed stays, to be corrected
+    if (ui.edit && res) ui.stale = true; else render();
+  }
+  document.addEventListener('click', (e) => {
+    const cell = e.target.closest('#view [data-ed]');
+    if (!cell || e.target.closest('[data-ef]') || e.target.closest('a,button:not(.rec-pen)') || String(getSelection()) !== '') return;
+    openEdit(cell.dataset.of, cell.dataset.ed);
+  });
+  document.addEventListener('input', (e) => { if (ui.edit && e.target.matches('[data-ef]')) ui.edit.draft = e.target.value; });
+  document.addEventListener('change', (e) => { if (e.target.matches('select[data-ef]')) void leaveEdit(e.target, true, true); });
+  // a sheet drawn again takes the field away without anyone leaving it: asked a moment later, once the page is settled
+  document.addEventListener('focusout', (e) => { const x = e.target; if (x.matches && x.matches('[data-ef]')) setTimeout(() => { if (x.isConnected && document.activeElement !== x) void leaveEdit(x, true); }, 0); });
+  document.addEventListener('keydown', (e) => {
+    if (!e.target.matches || !e.target.matches('[data-ef]') || e.isComposing) return;
+    if (e.key === 'Escape' || (e.key === 'Enter' && !(e.target.matches('textarea') && !e.metaKey && !e.ctrlKey))) { e.preventDefault(); e.stopPropagation(); void leaveEdit(e.target, e.key === 'Enter', true); }
+  });
+
   const stepFigure = a => [word('Next step', 'Prochaine étape'), sayStep(a), a ? esc(a.body) : ''];
-  // A deal has its sheet, like a contact: where it stands, what it is worth, what comes next. Its form stays one press away.
+  // A deal has its sheet, like a contact: where it stands, what it is worth, what comes next.
   function renderDealRecord(id) {
     const d = db.deals.find(x => x.id === id);
     if (!d) return lempty('deal', word('Deal not found', 'Affaire introuvable'));
     const c = contactById(d.contactId), co = companyById(d.companyId), at = dealStages.indexOf(d.stage), line = d.stage === 'Lost' ? ['Lead', 'Qualified', 'Proposal', 'Lost'] : dealStages.slice(0, 4);
     const steps = (facts().next.get(d.contactId) || facts().next.get(d.companyId) || []), talks = facts().talks.get(d.contactId) || facts().talks.get(d.companyId) || [];
     return `<section class="rec-head person">${co ? identity('company', co, 'record') : `<span class="mark big">${ic('deal')}</span>`}<div class="rec-main">
-        <div class="rec-kicker">${[c && u(c.name), co && u(co.name)].filter(Boolean).join(' · ') || word('Deal', 'Affaire')}</div><h2 class="rec-title u">${esc(d.title)}</h2>
-        <div class="rec-acts"><button type="button" class="btn btn-sm btn-primary" data-deal="${esc(d.id)}">${ic('edit', 'sm')} ${word('Edit', 'Modifier')}</button><button type="button" class="btn btn-sm" data-plan="">${ic('cal', 'sm')} Schedule</button></div></div></section>
+        <div class="rec-kicker">${[c && u(c.name), co && u(co.name)].filter(Boolean).join(' · ') || word('Deal', 'Affaire')}</div>${titleCell('deal', d)}
+        <div class="rec-acts"><button type="button" class="btn btn-sm" data-plan="">${ic('cal', 'sm')} Schedule</button></div></div></section>
       <ol class="stage-line">${line.map((k, i) => `<li class="${k === d.stage ? 'now' : i < (d.stage === 'Lost' ? 3 : at) ? 'past' : ''}"><button type="button" data-do="stage:${k}" ${k === d.stage ? 'aria-current="step" disabled' : ''}><i>${i < at && d.stage !== 'Lost' || k === d.stage && k === 'Won' ? ic('check', 'sm') : ''}</i><span>${dealLabel(k)}</span></button></li>`).join('')}</ol>
       ${figures([[word('Amount', 'Montant'), fmtMoney(d.amount)], [word('Closing', 'Signature'), share(d.odds)], isOpenDeal(d) && [word('Weighted', 'Pondéré'), fmtMoney(d.amount * d.odds / 100)], isOpenDeal(d) && stepFigure(steps[0])])}
       ${ideasBox('deals', d)}
-      <section class="rec-card"><h3>Details</h3><dl class="rec-grid">${[c && ['Contact', `<button type="button" class="bv-link u" data-open-contact="${esc(c.id)}">${esc(c.name)}</button>`], co && ['Company', companyLink(co)], c && c.phone && ['Phone', `<a class="bv-link" href="tel:${esc(String(c.phone).replace(/[^+0-9]/g, ''))}">${esc(c.phone)}</a>`], c && c.email && ['Email', `<a class="bv-link" href="mailto:${esc(c.email)}">${esc(c.email)}</a>`], d.notes && ['Notes', `<span class="u">${esc(d.notes)}</span>`]].filter(Boolean).map(([k, v]) => `<div class="rec-f"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>
+      ${fieldsCard('deal', d)}
       <section class="rec-card"><div class="work-log" data-history="${esc(d.id)}"></div></section>
       ${steps.length ? `<section class="rec-card"><h3>${word('Next steps', 'Prochaines étapes')}</h3>${steps.map(planRow).join('')}</section>` : ''}
       <div class="sect-h">${word('Exchanges', 'Échanges')} <span style="font-weight:500">${talks.length}</span></div>
@@ -2872,43 +2980,11 @@ function docDisplay(kind, value, options = {}) {
     // a sheet like the rows of the base: who, where they stand and what the deal is worth, the ways to reach them, then only the fields that are filled
     const actBtn = (attrs, icon, label, primary) => '<button type="button" class="btn btn-sm' + (primary ? ' btn-primary' : '') + '" ' + attrs + '>' + ic(icon, 'sm') + ' ' + label + '</button>';
     const head = '<section class="rec-head person">' + identity('contact', c, 'record') + '<div class="rec-main">' +
-      '<div class="rec-kicker">' + esc([c.role || 'Contact', co ? co.name : ''].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title u">' + esc(c.name) + '</h2>' +
+      '<div class="rec-kicker">' + esc([c.role || 'Contact', co ? co.name : ''].filter(Boolean).join(' · ')) + '</div>' + titleCell('contact', c) +
       '<div class="rec-chips">' + (samples.contacts.has(c.id) ? '<span class="badge example">Example</span>' : '') + crmStagePill(c.stage) + (c.needsAction ? '<span class="bv-pill" style="--pc:' + BV_COLORS.red + '">Needs action</span>' : '') + '</div>' +
-      (ui.editingContact ? '' : '<div class="rec-acts">' + actBtn('data-kaby-call="' + esc(c.id) + '" title="Ask Kaby to call back"', 'phone', 'Call back', true) + actBtn('data-kaby-email="' + esc(c.id) + '" title="Ask Kaby to reply"', 'mail', 'Reply') + actBtn('id="edit-contact-btn"', 'edit', 'Edit') + actBtn('data-delete-contact="' + esc(c.id) + '"', 'x', 'Delete') + '</div>') +
+      '<div class="rec-acts">' + actBtn('data-kaby-call="' + esc(c.id) + '" title="Ask Kaby to call back"', 'phone', 'Call back', true) + actBtn('data-kaby-email="' + esc(c.id) + '" title="Ask Kaby to reply"', 'mail', 'Reply') + actBtn('data-delete-contact="' + esc(c.id) + '"', 'x', 'Delete') + '</div>' +
       '</div></section>';
-    const details = [
-      co ? ['Company', companyLink(co)] : null,
-      c.email ? ['Email', '<a class="bv-link" href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>'] : null,
-      c.phone ? ['Phone', '<a class="bv-link" href="tel:' + esc(String(c.phone).replace(/[^+0-9]/g, '')) + '">' + esc(c.phone) + '</a>'] : null,
-      c.agent ? ['Assigned agent', esc(c.agent)] : null,
-      c.source ? ['Source', esc(c.source)] : null
-    ].filter(Boolean);
-    const info = ui.editingContact ? head + `
-      <section class="rec-card"><h3>Edit contact</h3>
-        <form class="inline-edit-form rec-form" id="edit-contact-form" data-contact-id="${esc(c.id)}">
-          <div class="field"><label>Name</label><input name="name" required value="${esc(c.name)}"></div>
-          <div class="field"><label>Role</label><input name="role" value="${esc(c.role || '')}"></div>
-          <div class="field"><label>Company</label>
-            <select name="companyId">
-              <option value="">— None —</option>
-              ${db.companies.map((item) => `<option value="${esc(item.id)}" ${item.id === c.companyId ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field"><label>Email</label><input name="email" type="email" value="${esc(c.email || '')}"></div>
-          <div class="field"><label>Phone</label><input name="phone" value="${esc(c.phone || '')}"></div>
-          <div class="field"><label>Stage</label>
-            <select name="stage">
-              ${STAGES.map((st) => `<option value="${esc(st)}" ${st === c.stage ? 'selected' : ''}>${esc(st)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field"><label>Deal value (EUR)</label><input name="dealValue" type="number" min="0" step="any" value="${Number(c.dealValue || 0)}"></div>
-          <div class="field"><label>Assigned agent</label><input name="agent" value="${esc(c.agent || '')}"></div>
-          <div class="inline-edit-actions wide">
-            <button type="button" class="btn btn-sm" id="cancel-edit-contact">Cancel</button>
-            <button type="submit" class="btn btn-sm btn-primary">Save</button>
-          </div>
-        </form>
-      </section>` : head + figures([[word('Estimated value', 'Valeur estimée'), fmtMoney(c.dealValue)], [word('Open deals', 'Affaires ouvertes'), fmtMoney(dealSum(openDealsOf(c.id)))], [word('Last exchange', 'Dernier échange'), lastTalk(c.id) ? esc(sayDay(lastTalk(c.id))) : '—'], stepFigure(nextStep(c.id))]) + ideasBox('contacts', c) + '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + details.map(([k, v]) => '<div class="rec-f"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>';
+    const info = head + figures([[word('Estimated value', 'Valeur estimée'), fmtMoney(c.dealValue)], [word('Open deals', 'Affaires ouvertes'), fmtMoney(dealSum(openDealsOf(c.id)))], [word('Last exchange', 'Dernier échange'), lastTalk(c.id) ? esc(sayDay(lastTalk(c.id))) : '—'], stepFigure(nextStep(c.id))]) + ideasBox('contacts', c) + fieldsCard('contact', c);
     return `
       ${info}
       ${relatedDeals('contactId', c.id)}
@@ -2929,32 +3005,10 @@ function docDisplay(kind, value, options = {}) {
     if (!co) return lempty('building', 'Company not found');
     const people = db.contacts.filter((c) => c.companyId === co.id);
     const acts = db.activities.filter((a) => a.companyId === co.id);
-    const site = co.domain ? (/^https?:\/\//i.test(co.domain) ? co.domain : 'https://' + co.domain) : '';
     const head = '<section class="rec-head person">' + identity('company', co, 'record') + '<div class="rec-main">' +
-      '<div class="rec-kicker">' + esc([word('Company', 'Entreprise'), co.industry].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title u">' + esc(co.name) + '</h2>' +
-      (ui.editingCompany ? '' : '<div class="rec-acts"><button type="button" class="btn btn-sm btn-primary" id="edit-company-btn">' + ic('edit', 'sm') + ' Edit</button></div>') +
+      '<div class="rec-kicker">' + esc([word('Company', 'Entreprise'), co.industry].filter(Boolean).join(' · ')) + '</div>' + titleCell('company', co) +
       '</div></section>';
-    const details = [
-      site ? ['Website', '<a class="bv-link" href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(co.domain) + '</a>'] : null,
-      co.workspaceLine ? ['Phone line used with them', esc(co.workspaceLine)] : null,
-      co.size ? ['Size', esc(co.size)] : null,
-      co.location ? ['Location', esc(co.location)] : null
-    ].filter(Boolean);
-    const info = ui.editingCompany ? head + `
-      <section class="rec-card"><h3>Edit company</h3>
-        <form class="inline-edit-form rec-form" id="edit-company-form" data-company-id="${esc(co.id)}">
-          <div class="field"><label>Name</label><input name="name" required value="${esc(co.name)}"></div>
-          <div class="field"><label>Industry</label><input name="industry" value="${esc(co.industry || '')}"></div>
-          <div class="field"><label>Website</label><input name="domain" value="${esc(co.domain || '')}"></div>
-          <div class="field"><label>Phone line used with them</label><input name="workspaceLine" placeholder="+1 312-555-0100" value="${esc(co.workspaceLine || '')}"></div>
-          <div class="field"><label>Location</label><input name="location" value="${esc(co.location || '')}"></div>
-          <div class="field"><label>Annual value (EUR)</label><input name="arr" type="number" min="0" step="any" value="${Number(co.arr || 0)}"></div>
-          <div class="inline-edit-actions wide">
-            <button type="button" class="btn btn-sm" id="cancel-edit-company">Cancel</button>
-            <button type="submit" class="btn btn-sm btn-primary">Save</button>
-          </div>
-        </form>
-      </section>` : head + figures([[word('Annual value', 'Valeur annuelle'), fmtMoney(co.arr)], [word('Open deals', 'Affaires ouvertes'), fmtMoney(dealSum(openDealsOf(co.id)))], [word('Last exchange', 'Dernier échange'), lastTalk(co.id) ? esc(sayDay(lastTalk(co.id))) : '—'], stepFigure(nextStep(co.id))]) + ideasBox('companies', co) + (details.length ? '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + details.map(([k, v]) => '<div class="rec-f"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>' : '');
+    const info = head + figures([[word('Annual value', 'Valeur annuelle'), fmtMoney(co.arr)], [word('Open deals', 'Affaires ouvertes'), fmtMoney(dealSum(openDealsOf(co.id)))], [word('Last exchange', 'Dernier échange'), lastTalk(co.id) ? esc(sayDay(lastTalk(co.id))) : '—'], stepFigure(nextStep(co.id))]) + ideasBox('companies', co) + fieldsCard('company', co);
 
     const peopleRows = people.length
       ? lgroup(people.map((p) => tapRow(`data-open-contact="${esc(p.id)}"`, {
@@ -3058,7 +3112,7 @@ function docDisplay(kind, value, options = {}) {
     portraits = new Map();
     delete bvTitles.contact;
     bizState.links = {};
-    if (['contacts', 'companies'].includes(ui.page) && !ui.editingContact && !ui.editingCompany && !document.getElementById('note-text')?.value) renderBody();
+    if (['contacts', 'companies'].includes(ui.page) && !ui.edit && !document.getElementById('note-text')?.value) renderBody();
   }
 
   // a field's value as text: a choice's label, an amount with its currency, a date, a yes/no; links and files are shown elsewhere
@@ -3108,7 +3162,7 @@ function docDisplay(kind, value, options = {}) {
     if (bizState.links[id] === undefined) {
       bizState.links[id] = [];
       bridgeCall('db:links', { db: bizState.db, object: 'contact', id }, 12000)
-        .then((r) => { bizState.links[id] = ((r && r.groups) || []).filter((g) => g.count > 0 && g.object !== 'activity'); if (ui.recordId === contactId && !ui.editingContact && !document.getElementById('note-text')?.value) renderBody(); })
+        .then((r) => { bizState.links[id] = ((r && r.groups) || []).filter((g) => g.count > 0 && g.object !== 'activity'); if (ui.recordId === contactId && !ui.edit && !document.getElementById('note-text')?.value) renderBody(); })
         .catch(() => { /* the sheet does without them */ });
     }
     return bizState.links[id].map((g) => '<section class="rec-card linked"><h3>' + esc(g.objectLabel) + ' <span>' + g.count + '</span></h3>' +
@@ -3242,7 +3296,7 @@ function docDisplay(kind, value, options = {}) {
       const map = {};
       for (const rec of (r && r.records) || []) map[rec.id] = { title: bizTitle(to, rec), crm: rec.values.crm_ref || rec.id };
       bvTitles[key] = { status: 'ok', map };
-      if (!ui.editingContact && !ui.editingCompany && !document.getElementById('note-text')?.value) renderBody();
+      if (!ui.edit && !document.getElementById('note-text')?.value) renderBody();
     }).catch(() => { if (bvTitles[key] === pending) bvTitles[key] = { status: 'error', map: {} }; });
     return null;
   }
@@ -3692,6 +3746,7 @@ function docDisplay(kind, value, options = {}) {
     syncKabyDash();
     const tabOn = document.querySelector('.bv-tab.active');
     if (tabOn && tabOn.parentElement && tabOn.parentElement.scrollWidth > tabOn.parentElement.clientWidth) tabOn.parentElement.scrollLeft = Math.max(0, tabOn.offsetLeft - 24);
+    if (ui.edit) focusEdit();
   }
 
   // Larger text: when a tile label no longer fits, give the tiles more room (nothing is cut, nothing overflows).
@@ -3748,8 +3803,7 @@ function docDisplay(kind, value, options = {}) {
     if (!o.keepRule) ui.ruleOpen = null;
     ui.recordType = null;
     ui.recordId = null;
-    ui.editingContact = false;
-    ui.editingCompany = false;
+    ui.edit = null;
     ui.searchOpen = false;
     const sk = SEARCH[page];
     if (sk) ui[sk.key] = '';
@@ -3769,8 +3823,7 @@ function docDisplay(kind, value, options = {}) {
     ui.preview = matchMedia('(min-width: 1120px)').matches && !(type === 'contact' && ui.contactsView);
     ui.recordType = type;
     ui.recordId = id;
-    ui.editingContact = false;
-    ui.editingCompany = false;
+    ui.edit = null;
     render();
     const sc = document.getElementById('scroll');
     if (sc) sc.scrollTop = 0;
@@ -4070,8 +4123,7 @@ function docDisplay(kind, value, options = {}) {
       } else if (level === 'record') {
         ui.recordType = null;
         ui.recordId = null;
-        ui.editingContact = false;
-        ui.editingCompany = false;
+        ui.edit = null;
         render();
       } else {
         goPage('dashboard');
@@ -4087,10 +4139,6 @@ function docDisplay(kind, value, options = {}) {
       return;
     }
 
-    if (byId('edit-contact-btn')) { ui.editingContact = true; render(); return; }
-    if (byId('cancel-edit-contact')) { ui.editingContact = false; render(); return; }
-    if (byId('edit-company-btn')) { ui.editingCompany = true; render(); return; }
-    if (byId('cancel-edit-company')) { ui.editingCompany = false; render(); return; }
 
     const ifilter = e.target.closest('[data-ifilter]');
     if (ifilter) { ui.inboxFilter = ifilter.dataset.ifilter; render(); return; }
@@ -4264,26 +4312,6 @@ function docDisplay(kind, value, options = {}) {
       void saveForm(e.target, 'crm:saveContact', { ...item, _isNew: true }, () => { closeModal(); ui.page = 'contacts'; ui.recordType = null; showToast('Contact created.'); render(); });
       return;
     }
-    if (e.target.id === 'edit-contact-form') {
-      e.preventDefault();
-      const id = e.target.dataset.contactId;
-      const ct = contactById(id);
-      if (!ct) return;
-      const fd = new FormData(e.target);
-      const patch = {
-        id,
-        name: String(fd.get('name') || ct.name).trim(),
-        role: String(fd.get('role') || '').trim(),
-        companyId: String(fd.get('companyId') || ''),
-        email: String(fd.get('email') || '').trim(),
-        phone: String(fd.get('phone') || '').trim(),
-        stage: String(fd.get('stage') || ct.stage),
-        dealValue: Math.max(0, Number(fd.get('dealValue') || 0)),
-        agent: String(fd.get('agent') || '').trim()
-      };
-      void saveForm(e.target, 'crm:saveContact', patch, () => { ui.editingContact = false; showToast('Contact updated.'); render(); });
-      return;
-    }
     if (e.target.id === 'new-company-form') {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -4297,24 +4325,6 @@ function docDisplay(kind, value, options = {}) {
         arr: Number(fd.get('arr') || 0)
       };
       void saveForm(e.target, 'crm:saveCompany', { ...item, _isNew: true }, () => { closeModal(); ui.page = 'companies'; ui.recordType = null; showToast('Company created.'); render(); });
-      return;
-    }
-    if (e.target.id === 'edit-company-form') {
-      e.preventDefault();
-      const id = e.target.dataset.companyId;
-      const co = companyById(id);
-      if (!co) return;
-      const fd = new FormData(e.target);
-      const patch = {
-        id,
-        name: String(fd.get('name') || co.name).trim(),
-        industry: String(fd.get('industry') || '').trim(),
-        domain: String(fd.get('domain') || '').trim(),
-        workspaceLine: String(fd.get('workspaceLine') || '').trim(),
-        location: String(fd.get('location') || '').trim(),
-        arr: Math.max(0, Number(fd.get('arr') || 0))
-      };
-      void saveForm(e.target, 'crm:saveCompany', patch, () => { ui.editingCompany = false; showToast('Company updated.'); render(); });
       return;
     }
     if (e.target.id === 'add-note-form') {

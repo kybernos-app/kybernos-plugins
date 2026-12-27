@@ -462,6 +462,7 @@ section('the page (react-dom/server)')
     new Function('window', SOURCE)(Object.assign(win, { __ModuleLoader__: { load: (d) => { def2 = d } } }))
     const P = def2.factory(() => React).__test
     const a = draw(P.ThemeHub)
+    check('the look of the module fields is chosen on the page: two cards, the usual one on', /data-kb="theme-fields"/.test(a) && a.includes('Champs des modules') && P.DEF.fields === 'lines')
     check('twelve cards in order, each with its picture, in two groups', json([...a.matchAll(/data-kb="theme-card" data-id="([a-z]+)"/g)].map((m) => m[1])) === json(R.THEMES.map((t) => t.id)) && R.THEMES.every((t) => a.includes('src="/kybernos-theme/covers/' + t.id + '.jpg"')) && /Pour tous/.test(a) && /Par métier/.test(a))
     check('the page\'s five areas are its own children, in the order the grid lays them out; the title sits in the top bar', /<div class="kbth-hub"[^>]*><div class="kbth-hubtop"><button[^>]*data-kb="theme-back".*?<h2 class="kbth-hubttl">[^<]+<\/h2><button[^>]*data-kb="theme-dark".*?<\/button><\/div><div class="kbth-tlist">.*<div class="kbth-habout">.*<div class="kbth-hubhd">.*<div class="kbth-stage">/s.test(a), a.slice(0, 200))
     check('it covers the screen: the 720 px frame of the Settings pages is lifted for this one', SOURCE.includes('.kbth-hub[data-kb="theme-hub"][data-theme-picked]{max-width:none}') && CORE.includes('[data-slot="settings.section"]>:where([data-slot-item])>*{width:100%;max-width:720px'))

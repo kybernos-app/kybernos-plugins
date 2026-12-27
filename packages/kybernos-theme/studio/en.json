@@ -313,5 +313,14 @@
   "unified_532": "Usage 8%",
   "unified_533": " rows",
   "presets_534": "“",
-  "presets_535": "”."
+  "presets_535": "”.",
+  "fields_1": "Module fields",
+  "fields_2": "Classic",
+  "fields_3": "Blocks",
+  "fields_4": "The name above the field, or small and pale inside the block. Colors do not change.",
+  "fields_5": "Record",
+  "fields_6": "Name",
+  "fields_7": "Company",
+  "fields_8": "Email",
+  "fields_9": "Value"
 }
