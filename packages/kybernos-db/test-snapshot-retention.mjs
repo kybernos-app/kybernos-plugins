@@ -79,6 +79,18 @@ test('a partial write cannot displace a completed snapshot on retry', t => {
   assert.deepEqual(readdirSync(dir).sort(), [...names.slice(1), next])
 })
 
+for (const label of ['notes', 'sales']) test(`overlapping ${label} publication keeps both snapshots within the limit`, t => {
+  const { db, dir } = fixture(t)
+  const prior = Array.from({ length: 5 }, (_, i) => snapshot(db, dir, 'initial', 500 + i))
+  let inner
+  const outer = snapshot({ backup (file) {
+    db.backup(file)
+    inner = snapshot(db, dir, label, 500)
+  } }, dir, 'notes', 500)
+  assert.notEqual(outer, inner)
+  assert.deepEqual(readdirSync(dir).sort(), [...prior.slice(2), inner, outer].sort())
+})
+
 test('retention keeps the last five successful backups across ties and clock rollback', t => {
   const { db, dir } = fixture(t)
   const names = []
