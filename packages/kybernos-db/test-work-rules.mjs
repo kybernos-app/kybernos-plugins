@@ -145,6 +145,27 @@ test('a rule on the team counts who is already off, and hours are confirmed with
   good(w.set('time_entry', t, { project: p, status: 'sent' }))
 })
 
+for (const [kind, action] of [['message', 'send a message to the customer'], ['call', 'call the customer']]) {
+  test(`a cancelled registration skips the stale creation ${kind}, not the cancellation rule`, async () => {
+    const w = world({ apps: ['sales', 'events'] })
+    const event = good(w.add('event', { title: 'Workshop', date: '2030-01-01', status: 'open' })).record.id
+    const contact = good(w.add('contact', { name: 'Participant', kind: 'person' })).record.id
+    const other = kind === 'message' ? 'call' : 'message'
+    w.write('events', `When a registration is created, ${action}`)
+    w.write('events', `When a registration is cancelled, ${other === 'call' ? 'call the customer' : 'send a message to the customer'}`)
+    await later()
+    const add = title => good(w.add('attendee', { title, contact, event, status: 'ok', email: 'guest@example.invalid' })).record.id
+    const id = add('First')
+    good(w.set('attendee', id, { status: 'cancelled' }))
+    add('New')
+    w.rules.tick()
+    assert.deepEqual(w.planned.map(p => [p.about, p.kind, p.contact]), [['First', other, contact], ['New', kind, contact]])
+    assert.equal(w.runs('events').length, 2)
+    assert.equal(w.rules.tick(), 0)
+    assert.equal(w.planned.length, 2)
+  })
+}
+
 test('a rule that acts plays once per record, for what comes after it, and a customer is followed up in the CRM', async () => {
   const w = world()
   good(w.add('bug', { title: 'Old', severity: 'p1' }))

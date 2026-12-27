@@ -513,6 +513,12 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   /** One rule carried out for one record: a planned task in the CRM when it is about somebody there, else a line to do. */
   function perform (db, rule, { on: subject, id, title, contactId, companyId, contact }) {
     if (played(db, rule.id, id)) return false
+    // Replay matches the original registration, but a welcome task must still be relevant now.
+    if (subject === 'attendee' && rule.spec.ev === 'create' && ['call', 'message'].includes(rule.spec.kind)) {
+      const current = db.get(subject, id)
+      if (current === null || current.deleted !== null) return false
+      if (current.values.status === 'cancelled' && !rule.spec.conds.some(c => c.f === 'cancel')) return false
+    }
     // a ticket handed over really changes hands, and the line « to do » tells the person
     if (rule.spec.kind === 'person' && !db.update(TICKET, id, { acting: 'person' }, RULES_BY).ok) return false
     // of a ticket, an order or a sale, only what is said to its customer goes to the CRM
