@@ -2899,8 +2899,11 @@ const noteNoted = (sessionId, memory) => {
 
 /** Injection cache: read by the prompt (synchronous), filled from the network. */
 const memoryCache = { at: 0, account: [], kyber: {}, error: null }
+// Clearing the cache also invalidates reads already in flight, including their errors.
+let memoryGeneration = 0
 
 const emptyMemoryCache = () => {
+  memoryGeneration++
   memoryCache.at = 0
   memoryCache.account = []
   memoryCache.kyber = {}
@@ -3437,10 +3440,12 @@ const renderMemoryPrompt = (state, info) => {
 
 /** Reloads the cache from the API. Best-effort: a read that fails KEEPS the old content. */
 const refreshMemoryCache = async (state, force) => {
+  const generation = memoryGeneration
   try {
     if (isConnected(state) !== true) { emptyMemoryCache(); return }
     if (force !== true && Date.now() - memoryCache.at < MEMORY_CACHE_MS) return
     const account = await listMemories(state, 'account', null)
+    if (generation !== memoryGeneration) return
     // A refused read (401, network down) NEVER empties the cache: the prompt
     // keeps carrying the last known state, and the error comes up through the route.
     if (account.ok !== true) { memoryCache.error = account.error; return }
@@ -3452,6 +3457,7 @@ const refreshMemoryCache = async (state, force) => {
       if (typeof cloud !== 'string' || cloud === '' || seen.has(cloud)) continue
       seen.add(cloud)
       const got = await listMemories(state, 'kyber', cloud)
+      if (generation !== memoryGeneration) return
       if (got.ok === true) kyber[local] = got.items
       else if (memoryCache.kyber[local] !== undefined) kyber[local] = memoryCache.kyber[local]
     }
@@ -3460,7 +3466,7 @@ const refreshMemoryCache = async (state, force) => {
     memoryCache.error = null
     memoryCache.at = Date.now()
   } catch (e) {
-    memoryCache.error = 'interne'
+    if (generation === memoryGeneration) memoryCache.error = 'interne'
   }
 }
 
