@@ -207,9 +207,10 @@ const ACTS = {
   send: ['send or publish something', 'envoyer ou publier quelque chose'], pay: ['spend money', 'dépenser de l’argent'], remove: ['delete something', 'supprimer quelque chose'], change: ['change something in an app', 'modifier quelque chose dans une app'],
   files: ['change a file on this computer', 'modifier un fichier sur cet ordinateur'], commands: ['run a command', 'lancer une commande'], web: ['use the web', 'aller sur le web'], screen: ['use the screen', 'utiliser l’écran'], machine: ['use a cloud computer', 'utiliser un ordinateur cloud'],
 }
+const SPENT = [' has used its budget for this month. Let it go on a little?', ' a utilisé son budget du mois. Le laisser continuer un peu ?']
 /** Why the person is asked, for the card and « To approve ». */
 export const askText = (name, why, shown) => (why === 'budget'
-  ? { en: name + ' has used its budget for this month. Let it go on a little?', fr: name + ' a utilisé son budget du mois. Le laisser continuer un peu ?' }
+  ? { en: name + SPENT[0], fr: name + SPENT[1] }
   : { en: name + ' wants to ' + ACTS[why][0] + ': ' + shown, fr: name + ' veut ' + ACTS[why][1] + ' : ' + shown })
 /** What the agent is told. */
 export const refusal = (name, why) => {
