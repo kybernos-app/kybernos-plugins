@@ -530,31 +530,41 @@ export function tools (service, ports = {}) {
       const index = new Map()
       if (keyField !== null) for (const rec of t.db.list(t.obj.key)) { const v = rec.values[keyField.key]; if (v !== null && v !== undefined && !index.has(String(v))) index.set(String(v), { id: rec.id, values: rec.values }) }
       let unchanged = 0
+      let superseded = 0
+      const supersededRows = []
+      const last = new Map()
+      const preview = []
+      const rules = t.db.recordRules?.(t.obj.key)
+      const checkRules = rules?.some(r => r.action === 'block')
+      // Resolve duplicates before comparing with storage, including on replay.
+      if (keyField !== null) for (const row of coerced.rows) {
+        if (!row.error && row.values[keyField.key] != null) last.set(String(row.values[keyField.key]), row)
+      }
       for (const row of coerced.rows) {
         if (row.error) { refusedRows.push(row.error); continue }
-        if (keyField === null) { ops.push({ kind: 'create', r: row.r, values: row.values }); continue }
-        const k = row.values[keyField.key]
-        if (k === null || k === undefined) { refusedRows.push({ row: row.r, column: planned.plan.find((p) => p.field.key === keyField.key).column, field: keyField.key, code: 'key_empty', message: 'the key is empty' }); continue }
-        const known = index.get(String(k))
-        if (!known) { const op = { kind: 'create', r: row.r, values: row.values }; ops.push(op); index.set(String(k), op); continue }
+        const k = keyField === null ? null : row.values[keyField.key]
+        if (keyField !== null && k == null) { refusedRows.push({ row: row.r, column: planned.plan.find((p) => p.field.key === keyField.key).column, field: keyField.key, code: 'key_empty', message: 'the key is empty' }); continue }
+        const known = keyField === null ? undefined : index.get(String(k))
+        const winner = keyField === null ? row : last.get(String(k))
         const changes = {}
-        for (const f of mapped) if (JSON.stringify(known.values[f] === undefined ? null : known.values[f]) !== JSON.stringify(row.values[f])) changes[f] = row.values[f]
-        if (Object.keys(changes).length === 0) { unchanged += 1; continue }
-        if (known.id === undefined) { Object.assign(known.values, row.values); continue } // a second row of the file for a record it is about to add: the last one wins
-        ops.push({ kind: 'update', r: row.r, id: known.id, changes })
-        known.values = { ...known.values, ...changes }
-      }
-      // Check the final plan before the first write. Skipping one blocked row would invalidate later updates to the same key.
-      const rules = t.db.recordRules?.(t.obj.key)
-      if (rules?.some(r => r.action === 'block')) {
-        const staged = new Map()
-        for (const op of ops) {
-          const previous = op.kind === 'create' ? null : staged.get(op.id) ?? t.db.get(t.obj.key, op.id)
-          if ((op.kind === 'update' && !previous) || !permitsPreview(t.db, t.obj, previous, op.values ?? op.changes, rules)) {
+        if (known) for (const f of mapped) if (JSON.stringify(known.values[f] ?? null) !== JSON.stringify(row.values[f])) changes[f] = row.values[f]
+        const same = known && Object.keys(changes).length === 0
+        // Even a superseded change must not hide a blocked input row.
+        if (checkRules && !same) {
+          const previous = known ? t.db.get(t.obj.key, known.id) : null
+          if ((known && !previous) || !permitsPreview(t.db, t.obj, previous, known ? changes : row.values, rules)) {
             return problem('rule', 'A record rule prevents this import. Nothing was written.')
           }
-          if (previous) staged.set(op.id, { values: { ...previous.values, ...op.changes } })
         }
+        if (winner !== row) {
+          superseded += 1
+          if (supersededRows.length < IMPORT_SHOWN) supersededRows.push({ row: row.r, by: winner.r })
+          continue
+        }
+        if (preview.length < 3) preview.push(row.values)
+        if (same) unchanged += 1
+        else if (known) ops.push({ kind: 'update', r: row.r, id: known.id, changes })
+        else ops.push({ kind: 'create', r: row.r, values: row.values })
       }
       const report = {
         dryRun: a.dryRun === true,
@@ -568,7 +578,9 @@ export function tools (service, ports = {}) {
         reasons: coerced.reasons,
         unknownChoices: coerced.unknownChoices,
         ignoredColumns: read.head.columns.filter((c) => !planned.plan.some((p) => p.column === c)),
-        preview: coerced.rows.filter((r) => !r.error).slice(0, 3).map((r) => r.values),
+        preview,
+        superseded,
+        supersededRows,
         created: 0,
         updated: 0,
         unchanged,

@@ -229,9 +229,12 @@ await ok('a blocked row stops the whole plan before any write, even on dry run o
     if (update) assert.ok((await T.records_import.execute({ ...input, import: write('seed-allowed', COLUMNS, [sale(2, { 5: '1' })]) })).ok)
     const before = db.fingerprint()
     for (const flags of [{ dryRun: true }, {}, { skipRefused: true }]) {
-      const r = await T.records_import.execute({ ...input, import: write('blocked-row', COLUMNS, [sale(1), sale(2)]), ...flags })
-      assert.equal(r.error, 'rule'); assert.doesNotMatch(JSON.stringify(r), /Hidden predicate/)
-      assert.equal(db.fingerprint(), before)
+      const allowed = sale(2, { 5: '2' })
+      for (const rows of [[sale(2)], [allowed, sale(2)], [sale(2), allowed]]) {
+        const r = await T.records_import.execute({ ...input, import: write('blocked-row', COLUMNS, [sale(1), ...rows]), ...flags })
+        assert.equal(r.error, 'rule'); assert.doesNotMatch(JSON.stringify(r), /Hidden predicate/)
+        assert.equal(db.fingerprint(), before)
+      }
     }
   }
 })
@@ -305,6 +308,31 @@ await ok('two rows of one file with the same key: the last one wins, and one rec
   assert.deepEqual([r.created, r.updated], [1, 0], JSON.stringify(r))
   const list = await T.records_list.execute({ object: 'order' })
   assert.deepEqual([list.total, list.records[0].values.amount], [1, 77])
+})
+
+await ok('duplicate keys use only the last valid row for preview, writes and replay', async () => {
+  const { svc, T } = await ready()
+  const db = svc.resolve().db
+  const load = (rows, flags = {}) => T.records_import.execute({ object: 'order', import: write('repeat-key', COLUMNS, rows), columns: MAP, decimal: ',', dateOrder: 'dmy', key: 'ref', ...flags })
+  const rows = [sale(1), sale(1, { 4: '77,00' })]
+  const before = db.fingerprint()
+  const preview = await load(rows, { dryRun: true })
+  assert.equal(db.fingerprint(), before)
+  for (const r of [preview, await load(rows)]) {
+    assert.deepEqual([r.created, r.updated, r.unchanged, r.superseded], [1, 0, 0, 1])
+    assert.deepEqual(r.preview.map(v => v.amount), [77])
+    assert.deepEqual(r.supersededRows, [{ row: 2, by: 3 }])
+  }
+  const saved = db.fingerprint()
+  const replay = await load(rows)
+  assert.deepEqual([replay.created, replay.updated, replay.unchanged, replay.superseded], [0, 0, 1, 1])
+  assert.equal(db.fingerprint(), saved)
+  const mixed = [...rows.reverse(), sale(1, { 4: 'invalid' })]
+  assert.equal((await load(mixed)).error, 'rows_refused')
+  assert.equal(db.fingerprint(), saved)
+  const accepted = await load(mixed, { skipRefused: true })
+  assert.deepEqual([accepted.updated, accepted.superseded, accepted.refused], [1, 1, 1])
+  assert.equal(db.list('order')[0].values.amount, 11.5)
 })
 
 await ok('a key must be a plain field of the mapping, and an empty key is refused', async () => {
