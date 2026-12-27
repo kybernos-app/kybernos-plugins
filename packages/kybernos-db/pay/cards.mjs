@@ -4,7 +4,8 @@
 // The provider is Stripe Terminal, driven from this computer: the reader is on its own network and Stripe talks to it, so the page needs no library and sees no card. Another provider would be
 // another file with the same `connect`, `readers`, `pair`, `unpair`, `start`, `look`, `again`, `stop`, `refund`.
 //
-//   read()                                     { connected, mode, account, readers, loose }: `loose` are payments that went through and that no ticket holds yet
+//   read()                                     `needsCheck` flags unresolved operations without listing them; `loose` lists paid operations without a ticket
+//   read({ id })                               trusted local caller only: a check flag for a known id, never proof of payment or permission to retry
 //   act({ op, … })                             connect { key } · disconnect · refresh · pair { code, label, place? } · unpair { reader }
 //                                              start { id, amount, currency, reader, label? } · look { id } · again { id } · stop { id } · drop { id }
 //                                              back { key, ref, amount, currency } · try { reader }
@@ -93,9 +94,15 @@ export function makeCards ({ file, fetch = globalThis.fetch, now = Date.now, liv
     return r
   }
   const shown = ({ intent, used, ...p }) => p
-  const read = () => {
+  const pending = (p) => ['starting', 'waiting', 'lost'].includes(p?.state)
+  const read = (scope) => {
     const d = all()
-    return { ok: true, connected: d.key !== undefined, mode: d.mode ?? null, account: d.account ?? null, live, readers: d.key === undefined ? [] : d.readers, loose: Object.values(d.payments).filter((p) => p.state === 'paid' && p.used === undefined).map(shown), backs: Object.fromEntries(Object.entries(d.backs).map(([k, b]) => [k, b.state])) }
+    if (scope !== undefined) {
+      const id = plain(scope) && Object.hasOwn(scope, 'id') ? scope.id : null
+      return { ok: true, needsCheck: typeof id === 'string' && ID.test(id) && Object.hasOwn(d.payments, id) && pending(d.payments[id]) }
+    }
+    const payments = Object.values(d.payments)
+    return { ok: true, needsCheck: payments.some(pending), connected: d.key !== undefined, mode: d.mode ?? null, account: d.account ?? null, live, readers: d.key === undefined ? [] : d.readers, loose: payments.filter((p) => p.state === 'paid' && p.used === undefined).map(shown), backs: Object.fromEntries(Object.entries(d.backs).map(([k, b]) => [k, b.state])) }
   }
 
   /** What the provider says happened, written down. */
@@ -139,7 +146,7 @@ export function makeCards ({ file, fetch = globalThis.fetch, now = Date.now, liv
       save()
       return read()
     },
-    async disconnect () { const d = all(); if (Object.values(d.payments).some((p) => ['waiting', 'lost', 'starting'].includes(p.state))) return no('busy', 'a payment is still waiting for its answer'); delete d.key; delete d.mode; delete d.account; d.readers = []; save(); return read() },
+    async disconnect () { const d = all(); if (Object.values(d.payments).some(pending)) return no('busy', 'a payment is still waiting for its answer'); delete d.key; delete d.mode; delete d.account; d.readers = []; save(); return read() },
     async refresh () { const r = await refresh(); if (!r.ok) return refused(r); save(); return read() },
     async pair (a) {
       const code = text(a.code, 80)
