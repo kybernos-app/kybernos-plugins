@@ -4205,6 +4205,8 @@ ${PADLOCK_CSS}
     const APPROVALS_READ_MS = 5000
     /** A tap this soon after the list moved was meant for what was there before (a thumb on a phone). */
     const APPROVALS_STILL_MS = 400
+    /** How many tenths of a second the screens of kybernos-db are waited for. */
+    const APPROVALS_TRIES = 10
     const APPROVALS_CSS = `
 .kbap{box-sizing:border-box;color:var(--dsw-alias-label-primary);font-size:13.5px;line-height:1.5;display:flex;flex-direction:column;gap:14px;min-width:0;width:100%}
 .kbap>:not(.kb6-headrow){max-width:860px}
@@ -4432,14 +4434,31 @@ ${PADLOCK_CSS}
       }
 
       /** The dot of the menu row. */
-      const publish = (items) => { try { window.__KB_MENU_STATE__.set(APPROVALS_ID, { need: items.filter((i) => i.leavesAt === undefined).length }) } catch (e) { /* an older core: no dot */ } }
+      const dot = (need) => { try { window.__KB_MENU_STATE__.set(APPROVALS_ID, { need }) } catch (e) { /* an older core: no dot */ } }
+      const publish = (items) => dot(items.filter((i) => i.leavesAt === undefined).length)
       const watch = () => {
         const look = () => { if (document.hidden !== true) call('GET', '/approvals').then((r) => { if (r.ok === true) publish(r.items) }) }
         look()
         const timer = window.setInterval(look, 30000)
         return () => window.clearInterval(timer)
       }
-      return { Page, watch, pick, when }
+      /**
+       * The page of the menu: the screens that kybernos-db draws for every app (screens/approvals.js), on the same routes. That bundle may come a moment after this one: it is waited for, for a second.
+       * Without it, the page above stays.
+       */
+      const Shown = (props) => {
+        const screens = () => { try { const s = window.__KB_TABLES__ && window.__KB_TABLES__.Approvals; return typeof s === 'function' ? s : null } catch (e) { return null } }
+        const [found, setFound] = React.useState(() => ({ Screens: screens(), tries: 0 }))
+        const waiting = found.Screens === null && found.tries < APPROVALS_TRIES
+        React.useEffect(() => {
+          if (!waiting) return undefined
+          const timer = window.setTimeout(() => setFound((f) => ({ Screens: screens(), tries: f.tries + 1 })), 100)
+          return () => window.clearTimeout(timer)
+        }, [waiting, found.tries])
+        if (waiting) return h('p', { className: 'kbap-mut', role: 'status' }, fe('Lecture des demandes…', 'Reading the requests…'))
+        return found.Screens === null ? h(Page, props) : h(found.Screens, { chat: props && props.chat ? props.chat : null, onWaiting: dot })
+      }
+      return { Page: Shown, Plain: Page, watch, pick, when }
     }
 
     // <join-link:begin> joining a team with an invitation link (plan « Équipes », step 4; test-join-link.mjs plays this block on its own)

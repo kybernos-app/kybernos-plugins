@@ -283,6 +283,7 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.deepEqual(T.launcherTiles().map((t) => t.id), ['products', 'sales', 'inventory', 'purchases', 'manufacturing', 'quality', 'maintenance', 'pos', 'invoicing', 'expenses', 'bank', 'books', 'properties', 'issues', 'knowledge', 'notes', 'helpdesk', 'appointments', 'people', 'website', 'forms', 'blog', 'shop', 'projects', 'time', 'leave', 'payroll', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'discussions', 'calls', 'creative', 'memory', 'skills', 'journal', 'access'])
     assert.deepEqual(T.launcherTiles().filter((t) => t.over !== undefined).map((t) => [t.id, t.over]), [['creative', 9]], 'it opens from the Creative Studio card')
     assert.deepEqual([T.rightsUrl('fr'), T.rightsUrl('en', 'activity')], ['/kybernos-db/screens/rights.html?lang=fr', '/kybernos-db/screens/rights.html?lang=en&object=activity'])
+    assert.equal(T.approvalsUrl('fr', true), '/kybernos-db/screens/approvals.html?app=approvals&lang=fr&chat=1')
     await tile('issues').open()
     assert.deepEqual(sel(), { db: 'qa', object: 'bug', views: {}, solo: 'issues' })
     await tile('properties').open()

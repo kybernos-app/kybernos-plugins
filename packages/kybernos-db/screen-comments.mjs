@@ -241,6 +241,11 @@ export const ALONE = Object.freeze({
     'A rule on what may be installed: rule_draft, app `skills`.',
     'Never write in a skills folder with your file or shell tools: these calls keep the versions, the checks and the rules of the person. What you ask for waits for their yes in the app, under « To approve »: say so, and never that it is done.',
   ].join('\n'),
+  approvals: (name) => [
+    'This conversation is the chat of the page « ' + oneLine(name) + ' », shown in a window over it: the requests of every agent that wait for the answer of the person. The person sees the page while they write here. It has no database, and you do not see what it lists.',
+    'You can never approve, refuse or stop a request, nor change the rules that say what must be asked: only the person does, with their own click on the page. Do not try, and never say that it is done.',
+    'When they ask about a request, ask them to paste its words, then help them decide: what would happen, what could go wrong, what to check first.',
+  ].join('\n'),
 })
 
 /** `controller()` is the engine's `sessionController`; `archived()` the ids of the chats put away; `folder` where the chats of the apps start; `waiting()` the requests that wait for the person (held.mjs). */

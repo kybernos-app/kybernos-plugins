@@ -1837,6 +1837,8 @@ window.__ModuleLoader__.load({
       const memoryUrl = (lang) => BASE + '/screens/memory.html' + qs({ lang })
       /** The skills of Kaby (screens/skills.html): files of this computer, read through the routes of kybernos-skills. No app holds them. */
       const skillsUrl = (lang, chat) => BASE + '/screens/skills.html' + qs(Object.assign({ app: 'skills', lang }, chat ? { chat: 1 } : {}))
+      /** « To approve » (screens/approvals.html): what waits for the person, read from the thread of kybernos-cloud. The page of that plugin shows it (`__KB_TABLES__.Approvals`). */
+      const approvalsUrl = (lang, chat) => BASE + '/screens/approvals.html' + qs(Object.assign({ app: 'approvals', lang }, chat ? { chat: 1 } : {}))
       /** The page of a module no app holds: each has its own, the rights and the activity log share one. */
       const freeUrl = (id, lang, chat) => id === 'memory' ? memoryUrl(lang) : id === 'skills' ? skillsUrl(lang, chat) : rightsUrl(lang, id === 'journal' ? 'activity' : '')
       /** The table a module opens on in this database. */
@@ -5137,7 +5139,7 @@ window.__ModuleLoader__.load({
         /** The screens of an app, from the top of the page to the bottom of the window. They read the theme and open a chat through this window (same origin).
          *  When they keep room for a chat, the core's own conversation (`chat`) is drawn over that room: they say where it is, and when something of theirs is on top. There are two rooms:
          *  the chat of a ticket, and the window of Kaby (`room: 'kaby'`, screens/kaby.js), which comes over it. */
-        const ScreenFrame = ({ url, title = 'ALM', chat = null }) => {
+        const ScreenFrame = ({ url, title = 'ALM', chat = null, onWaiting = null }) => {
           const ref = useRef(null)
           const [tall, setTall] = useState(0)
           useEffect(() => {
@@ -5164,6 +5166,7 @@ window.__ModuleLoader__.load({
           useEffect(() => {
             const hear = (e) => {
               if (ref.current === null || e.source !== ref.current.contentWindow || e.origin !== window.location.origin || !plain(e.data)) return
+              if (onWaiting !== null && Number.isInteger(e.data.kbScreenWaiting)) onWaiting(e.data.kbScreenWaiting)
               if (plain(e.data.kbScreenSign) && typeof e.data.kbScreenSign.request === 'string') setSigning(e.data.kbScreenSign.request)
               if (!plain(e.data.kbScreenCall) || typeof e.data.kbScreenCall.session !== 'string') return
               const { session, mode } = e.data.kbScreenCall
@@ -5183,6 +5186,13 @@ window.__ModuleLoader__.load({
             signing === null ? null : h('section', { className: 'kbtb-scrsign', 'data-kb': 'screen-sign', 'aria-label': kt('Signature', 'Signature') }, h(SignaturesView, { key: signing, p: { db: { fingerprint: '' }, related: {}, refresh: () => {}, say: () => {}, setPlainTable: signed, start: signing, leave: signed } })),
             chat === null ? null : ['page', 'kaby'].map((at) => { const room = rooms[at]; return room === null ? null : h('section', { key: at, className: 'kbtb-scrchat' + (at === 'kaby' ? ' float' : ''), 'data-kb': at === 'kaby' ? 'kaby-chat' : 'screen-chat', 'data-view': room.view, 'aria-label': kt('Chat avec Kaby', 'Chat with Kaby'), style: { left: room.x, top: room.y, width: room.w, height: room.h, visibility: room.show === true ? 'visible' : 'hidden' } },
               h(chat.Chat, { key: room.session, sessionId: room.session, view: room.view, runtime: chat.runtime })) }))
+        }
+        /** The screens of « To approve », drawn by the page of kybernos-cloud. `chat` is what the core gives that page; `onWaiting(n)` hears how many requests still wait, each time they were read. */
+        Page.Approvals = ({ chat = null, onWaiting = null }) => {
+          const kit = plain(chat) && typeof chat.Chat === 'function' ? chat : null
+          return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': 'approvals' },
+            h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
+            h(ScreenFrame, { url: approvalsUrl(kt('fr', 'en'), kit !== null), title: kt('À valider', 'To approve'), chat: kit, onWaiting }))
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
         Page.parts = { ScreenFrame, KabyParts, ProductsScreen, ProductCard, ProductLog, StockForm, PriceForm, NewProduct, ComboContent, TypeForm, JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, ViewSwitch, Narrow, AddForm, AppHead, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
@@ -5375,7 +5385,7 @@ window.__ModuleLoader__.load({
           // Creations lists the apps and the menu row steps aside while it does (the registry is waited for, as the menu's is).
           ctx.effect(declareIn('__KB_CREATIONS__', () => [creationSource()]), 'kybernos-db: Creations source')
           ctx.effect(declareIn('__KB_LAUNCHER__', launcherTiles), 'kybernos-db: Applications tiles')
-          ctx.effect(() => { const seam = Object.freeze({ v: 1, openRow: openRowOf, modules: moduleSeam }); window.__KB_TABLES__ = seam; return () => { if (window.__KB_TABLES__ === seam) delete window.__KB_TABLES__ } }, 'kybernos-db: a row opened from another page')
+          ctx.effect(() => { const seam = Object.freeze({ v: 1, openRow: openRowOf, modules: moduleSeam, Approvals: Page.Approvals }); window.__KB_TABLES__ = seam; return () => { if (window.__KB_TABLES__ === seam) delete window.__KB_TABLES__ } }, 'kybernos-db: a row opened from another page')
         } catch (e) { console.warn('[kybernos-db] page not mounted:', e) }
       }
 
@@ -5383,7 +5393,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { rightsUrl, memoryUrl, skillsUrl, freeUrl, ownScreens, canRenew, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { rightsUrl, memoryUrl, skillsUrl, approvalsUrl, freeUrl, ownScreens, canRenew, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

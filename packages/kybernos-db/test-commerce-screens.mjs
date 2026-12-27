@@ -125,11 +125,11 @@ test('the reason of a request starts with a capital when it is a rule of the per
 })
 
 test('one look for every page: the same bar, and the theme of the person (colours, corners, text) followed in all of them', () => {
-  for (const page of ['index.html', 'rights.html', 'memory.html', 'skills.html', 'notes.html']) {
+  for (const page of ['index.html', 'rights.html', 'memory.html', 'skills.html', 'approvals.html', 'notes.html']) {
     const html = src(page)
     assert.ok(html.includes('smart.css') && html.includes('<script src="smart.js"></script>'), page)
   }
-  for (const f of ['rights.js', 'memory.js', 'skills.js']) assert.match(src(f), /watchDocTheme\(\)/, f)
+  for (const f of ['rights.js', 'memory.js', 'skills.js', 'approvals.js']) assert.match(src(f), /watchDocTheme\(\)/, f)
   for (const f of readdirSync(new URL('./screens/', import.meta.url)).filter((n) => n.endsWith('.css'))) assert.doesNotMatch(src(f), /font-size:(?!16px)[\d.]+px|border-radius:([5-9]|\d\d)px/, f + ': a size that ignores the theme')
   const put = {}, css = (md, text) => ({ getPropertyValue: (k) => (k === '--dsw-radius-md' ? md : text) })
   const shape = new Function('document', between(src('comment.js'), 'function applyShape', '\n}') + '\n}; return applyShape')({ documentElement: { style: { setProperty: (k, v) => { put[k] = Number(v) } } } })
