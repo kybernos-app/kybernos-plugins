@@ -41,26 +41,29 @@ if(mode){
  assert.deepEqual(card.missing,[]);w.act('create',{card,active:true})
  const spec=w.db.businessRules().find(r=>r.spec.on==='attendee')?.spec
  assert.deepEqual([spec?.ev,spec?.kind],['create','message'],JSON.stringify(spec))
- const ids=['One','Two'].map(title=>{
+ const other=process.argv[4]==='split'?w.add('event',{title:'Other',date:'2030-01-02',status:'open'}):event
+ const ids=['One','Two'].map((title,i)=>{
+  const parent=i?other:event
   const contact=w.add('contact',{name:title,kind:'person'})
-  return {contact,id:w.add('attendee',{title,event,contact,status:'ok',email:title+'@example.invalid'})}
+  return {contact,event:parent,id:w.add('attendee',{title,event:parent,contact,status:'ok',email:title+'@example.invalid'})}
  })
  writeFileSync(join(home,'input'),JSON.stringify({ids,head:w.db.journal({newest:true,limit:1})[0].seq}),{flush:true})
  if(mode==='pending'){w.close();process.exit(0)}
  assert.equal(w.tick(),2);w.close()
 }else{
  const changes={replace:'pending',clear:'pending',replaceRetry:'before',clearRetry:'before'}
- for(const scenario of ['normal','pending','before','after','second','cancel','delete','discard','invalid',...Object.keys(changes)]){
-  const cut=changes[scenario]??({cancel:'before',delete:'before',discard:'after',invalid:'before'})[scenario]??scenario
+ const cancellations={eventCancel:'pending',eventCancelRetry:'before'}
+ for(const scenario of ['normal','pending','before','after','second','cancel','delete','discard','invalid',...Object.keys(changes),...Object.keys(cancellations)]){
+  const cut=cancellations[scenario]??changes[scenario]??({cancel:'before',delete:'before',discard:'after',invalid:'before'})[scenario]??scenario
   const dir=mkdtempSync(join(tmpdir(),'registration-recovery-'))
-  const child=spawnSync(process.execPath,[import.meta.filename,cut,dir],{cwd:dir,encoding:'utf8',timeout:20000})
+  const child=spawnSync(process.execPath,[import.meta.filename,cut,dir,cancellations[scenario]?'split':'same'],{cwd:dir,encoding:'utf8',timeout:20000})
   const crash=['before','after','second'].includes(cut)
   assert.deepEqual([child.signal,child.status],crash?['SIGKILL',null]:[null,0],child.stderr)
   const read=f=>readFileSync(join(dir,f),'utf8')
   if(crash)assert.equal(read('cut'),cut)
   const {ids,head}=JSON.parse(read('input')),seq=JSON.parse(read('rules.json')).seq
   if(cut==='pending')assert(seq<head)
-  const expected=changes[scenario]||['cancel','delete','discard','invalid'].includes(scenario)?ids.slice(1):ids
+  const expected=cancellations[scenario]||changes[scenario]||['cancel','delete','discard','invalid'].includes(scenario)?ids.slice(1):ids
   if(scenario==='invalid'){
    const st=JSON.parse(read('rules.json'));assert.equal(st.pending.length,2)
    delete st.pending[0].record
@@ -73,6 +76,7 @@ if(mode){
     if(!i){
      assert.deepEqual(w.db.list('attendee').map(r=>r.id).sort(),ids.map(r=>r.id).sort())
      if(scenario==='cancel')ok(updateRow(w.db,'attendee',ids[0].id,{status:'cancelled'},'person'))
+     if(cancellations[scenario])ok(updateRow(w.db,'event',ids[0].event,{status:'cancelled'},'person'))
      if(changes[scenario]){
       const contact=scenario.startsWith('clear')?null:w.add('contact',{name:'Replacement',kind:'person'})
       ok(updateRow(w.db,'attendee',ids[0].id,{contact},'person'))
@@ -80,6 +84,10 @@ if(mode){
      }
      if(scenario==='delete')ok(w.db.remove('attendee',ids[0].id,'person'))
      if(scenario==='discard')ok(w.db.remove('activity',w.db.list('activity')[0].id,'person'))
+    }
+    if(cancellations[scenario]){
+     assert.equal(w.db.get('attendee',ids[0].id).values.status,'ok')
+     assert.deepEqual(ids.map(x=>w.db.get('event',x.event).values.status),['cancelled','open'])
     }
     const previous=readCrmData(join(dir,'crm-data.json')).activities.filter(x=>x.source==='plan_followup')
     if(!i&&scenario!=='discard')assert.equal(previous.length,cut==='normal'?2:['after','second'].includes(cut)?1:0)

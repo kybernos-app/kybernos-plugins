@@ -146,6 +146,21 @@ test('a rule on the team counts who is already off, and hours are confirmed with
 })
 
 for (const [kind, action] of [['message', 'send a message to the customer'], ['call', 'call the customer']]) {
+  test(`event cancellation skips welcome ${kind} but retains explicit cancellation tasks`, async () => {
+    const w = world({ apps: ['sales', 'events'] })
+    const event = good(w.add('event', { title: 'Workshop', date: '2030-01-01', status: 'open' })).record.id
+    const contact = good(w.add('contact', { name: 'Participant', kind: 'person' })).record.id
+    w.write('events', `When a registration is created, ${action}`)
+    w.write('events', `When a registration is created and cancelled, ${action}`)
+    await later()
+    for (const status of ['ok', 'cancelled']) good(w.add('attendee', { title: status, contact, event, status, email: `${status}@example.invalid` }))
+    good(w.set('event', event, { status: 'cancelled' }))
+    w.rules.tick()
+    assert.deepEqual(w.planned.map(p => [p.about, p.kind, p.contact]), [['cancelled', kind, contact]])
+    assert.equal(w.runs('events').length, 1)
+    assert.equal(w.rules.tick(), 0)
+  })
+
   test(`a cancelled registration skips the stale creation ${kind}, not the cancellation rule`, async () => {
     const w = world({ apps: ['sales', 'events'] })
     const event = good(w.add('event', { title: 'Workshop', date: '2030-01-01', status: 'open' })).record.id

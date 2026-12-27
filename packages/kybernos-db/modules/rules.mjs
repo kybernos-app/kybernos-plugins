@@ -520,7 +520,10 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       if (current === null || current.deleted !== null) return false
       // Never transfer the original registration text to a different contact.
       if (workContact(subject, current.values) !== contact) return false
-      if (current.values.status === 'cancelled' && !rule.spec.conds.some(c => c.f === 'cancel')) return false
+      if (!rule.spec.conds.some(c => c.f === 'cancel')) {
+        const { status, event } = current.values
+        if (status === 'cancelled' || (event && db.get('event', event)?.values.status === 'cancelled')) return false
+      }
     }
     // a ticket handed over really changes hands, and the line « to do » tells the person
     if (rule.spec.kind === 'person' && !db.update(TICKET, id, { acting: 'person' }, RULES_BY).ok) return false
