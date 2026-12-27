@@ -9,7 +9,7 @@
 // The list of modules lives in the base itself (`db.modules()`): `{ id, version, name, description, source, state, objects, fields, views, requires, by, at, snapshot, from? }`
 // where `source` is `core` | `shipped` | `app` (made from an older app) | `kaby`, and `state` is `active` | `archived` | `removed`.
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isPlain, isUlid } from '../core/index.mjs'
@@ -55,12 +55,17 @@ const saveEntry = (db, entry, by) => {
 export function snapshot (db, dir, label, now = Date.now()) {
   if (typeof dir !== 'string' || dir === '') return null
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const name = new Date(now).toISOString().replace(/[:.]/g, '-') + '-' + String(label).replace(/[^a-z0-9-]/g, '').slice(0, 40) + '.sqlite'
-  const file = join(dir, name)
-  if (existsSync(file)) rmSync(file, { force: true })
-  db.backup(file)
-  const all = readdirSync(dir).filter((n) => n.endsWith('.sqlite')).sort()
-  for (const old of all.slice(0, Math.max(0, all.length - KEEP_SNAPSHOTS))) { try { rmSync(join(dir, old), { force: true }) } catch (e) { /* kept */ } }
+  // Keep the filename clock monotonic even on retries or clock rollback. The module's actual time is unchanged.
+  const prior = readdirSync(dir).filter(n => /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[a-z0-9-]*\.sqlite$/.test(n)).sort()
+  let time = new Date(now).getTime()
+  for (const old of prior) {
+    const stamp = Date.parse(old.slice(0, 24).replace(/T(\d\d)-(\d\d)-(\d\d)-/, 'T$1:$2:$3.'))
+    if (stamp >= time) time = stamp + 1
+  }
+  const name = stampOf(time).replace(/[:.]/g, '-') + '-' + String(label).replace(/[^a-z0-9-]/g, '').slice(0, 40) + '.sqlite'
+  db.backup(join(dir, name))
+  // Never remove an existing backup before its replacement succeeds.
+  for (const old of prior.slice(0, Math.max(0, prior.length + 1 - KEEP_SNAPSHOTS))) { try { rmSync(join(dir, old), { force: true }) } catch (e) { /* kept */ } }
   return name
 }
 
