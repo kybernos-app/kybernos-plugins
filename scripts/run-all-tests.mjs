@@ -122,7 +122,9 @@ export function runOne (job, timeoutMs, temp) {
     // A nested `node --test` otherwise skips the suite and can report a false green.
     delete env.NODE_TEST_CONTEXT
     const child = spawn(process.execPath, args, { cwd: job.cwd, stdio: ['ignore', 'pipe', 'pipe'], env })
-    const keep = (b) => { text += b.toString('utf8'); if (text.length > 400000) text = text.slice(-200000) }
+    const keep = (chunk) => { text += chunk; if (text.length > 400000) text = text.slice(-200000) }
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
     child.stdout.on('data', keep)
     child.stderr.on('data', keep)
     const timer = setTimeout(() => { try { child.kill('SIGKILL') } catch (e) { /* gone */ } }, timeoutMs)
@@ -130,13 +132,19 @@ export function runOne (job, timeoutMs, temp) {
     child.on('close', (code, signal) => {
       clearTimeout(timer)
       if (temp) drop(temp)
-      const lines = text.split('\n')
+      const lines = text.split(/\r?\n/)
+      const skips = lines.filter((l) => /^SKIPPED: /.test(l) || /SAUTÉE \(pas verte\)/.test(l))
+      // Count the spec or TAP summary once, not every # SKIP annotation as well.
+      for (const line of lines) {
+        const native = /^(?:ℹ|#) skipped ([1-9]\d*)$/.exec(line)
+        if (native) skips.push(`SKIPPED: node:test ${job.rel} (${native[1]})`)
+      }
       resolveRun({
         ok: code === 0,
         code: signal === 'SIGKILL' ? 'timeout' : code,
         ms: Date.now() - started,
         tail: lines.filter((l) => l.trim() !== '').slice(-40),
-        skips: lines.filter((l) => /^SKIPPED: /.test(l) || /SAUTÉE \(pas verte\)/.test(l))
+        skips
       })
     })
   })
