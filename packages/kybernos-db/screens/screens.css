@@ -6,6 +6,13 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#171717;--side:#101010;--soft:#262626;--soft2:#333;--line:#2c2c2c;--line2:#454545;--ink:#f3f3f3;--ink2:#cfcfcf;--ink3:#a0a0a0;--ph:#999;--dark:#f3f3f3;--on:#171717;--card:#232323;--bar:#3987e5;--thumb:#555;--sh:0 0 1px #888,0 6px 22px #000a;--sh1:0 0 1px #888;--red:#ff9c9c;--redb:#451a1a;--green:#8fdca6;--greenb:#143420;--orange:#ffc078;--orangeb:#432a0d;--blue:#94c5ff;--blueb:#152f4d;--grayb:#303030}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#171717;--side:#101010;--soft:#262626;--soft2:#333;--line:#2c2c2c;--line2:#454545;--ink:#f3f3f3;--ink2:#cfcfcf;--ink3:#a0a0a0;--ph:#999;--dark:#f3f3f3;--on:#171717;--card:#232323;--bar:#3987e5;--thumb:#555;--sh:0 0 1px #888,0 6px 22px #000a;--sh1:0 0 1px #888;--red:#ff9c9c;--redb:#451a1a;--green:#8fdca6;--greenb:#143420;--orange:#ffc078;--orangeb:#432a0d;--blue:#94c5ff;--blueb:#152f4d;--grayb:#303030}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
+:where(.kbsc) .alm-run strong{display:block;color:var(--ink);font-size:16px;overflow-wrap:anywhere}
+:where(.kbsc) .alm-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:12px}
+:where(.kbsc) .alm-counts span{padding:8px 0;text-align:center;border-radius:8px;background:var(--soft);font-size:12px;color:var(--ink2)}
+:where(.kbsc) .alm-counts b{display:block;font-size:20px;line-height:1.3;font-variant-numeric:tabular-nums}
+:where(.kbsc) .alm-counts span:first-child{color:var(--green);background:var(--greenb)}
+:where(.kbsc) .alm-counts span:nth-child(2){color:var(--red);background:var(--redb)}
+:where(.kbsc) .alm-counts span:nth-child(3){color:var(--orange);background:var(--orangeb)}
 body{font:420 14px/1.25 var(--font,Figtree),system-ui,sans-serif;letter-spacing:0;color:var(--ink2);background:var(--bg);display:grid;grid-template-columns:224px minmax(0,1fr);overflow:hidden}
 button,input,select,textarea{font:inherit;letter-spacing:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:left}button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:2px solid var(--line2);outline-offset:1px}h1,h2,h3,h6,p,ul{margin:0;padding:0}[hidden]{display:none!important}

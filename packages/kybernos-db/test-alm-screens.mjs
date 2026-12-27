@@ -75,6 +75,19 @@ test('every word of the interface that has a French text is used, and each scrip
   assert.deepEqual(Object.keys(fr).filter((w) => !said.has(w)), [])
 })
 
+test('run summary scopes verdicts to one run and treats evidence-free passes as pending', () => {
+  const src = readFileSync(join(DIR, 'model.js'), 'utf8')
+  const run = { name: 'one', title: 'Run' }
+  const rows = ['passed', 'blocked', 'failed', 'passed', 'not_run'].map((verdict, i) => ({ run: 'one', verdict, evidence: i === 3 ? '\u200b' : 'proof' }))
+  rows.push({ run: 'other', verdict: 'failed' })
+  const keys = Object.fromEntries(rows.map(r => [r.verdict, r.verdict]))
+  const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows }, test_run: { rows: [run] } }, fld: () => ({ keys }), kt: (fr, en) => en, h: String, run }
+  const html = vm.runInNewContext(src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:')) + "\ncalc(); PARTS.top.test_run({title:'title'}, run)", ctx)
+  assert.deepEqual([...html.matchAll(/<b>(\d+)<\/b>/g)].map(m => Number(m[1])), [1, 1, 1, 2])
+  assert.equal(run['%progress'], 60)
+  assert.equal(run['%failed'], 1)
+})
+
 test('the state classes the scripts put on <body> are inside the scope of the stylesheet', () => {
   // `:where(.kbsc) .mini` never matches a body that holds both classes: the menu did not fold and the comment panel hid the page (2026-12-26)
   const html = readFileSync(join(DIR, 'index.html'), 'utf8')
