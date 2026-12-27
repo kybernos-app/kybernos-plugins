@@ -2,7 +2,7 @@
 // worktrees and the deliveries, for a project whose code is connected. An outside app is tested with the first one alone.
 //
 // Two rules keep several agents from doing the same work twice, and they live here because a table cannot ask them:
-//   a run copies the cases of its plans once, and takes over the result a case already has in the same version (on the same platform) instead of playing it again. It is played again when it
+//   a run copies each case once and reuses original results for the same version, platform, environment and commits. A case is played again when it
 //     was blocked, when the case has changed since, when a bug it verifies has just been fixed, or when the person asks for it;
 //   work is reserved before it starts: a scenario inside a run, or a campaign with its bugs. A reservation has an end, after which the work is free again.
 //
@@ -92,13 +92,15 @@ function casesOf (db, plans, extra, platform) {
   return { kept, left }
 }
 
-/** The last result each case has in this version on this platform, when it still holds: `Map case → { result, run }`. */
-function heldResults (db, version, platform) {
-  const runs = new Map(db.list('test_run').filter((r) => r.values.version === version && (r.values.platform ?? null) === (platform ?? null)).map((r) => [r.id, r]))
+/** Compare stored fields, not raw inputs. Missing metadata matches only missing metadata. */
+function heldResults (db, scope) {
+  const fields = ['version', 'platform', 'environment', 'commits']
+  const runs = new Set(db.list('test_run').filter(r => fields.every(k => (r.values[k] ?? null) === (scope[k] ?? null))).map(r => r.id))
   const fixed = new Set(db.list('bug').filter((b) => b.values.status === 'to_verify').flatMap((b) => list(b.values.cases)))
   const last = new Map()
   for (const r of db.list('test_result')) {
-    if (!runs.has(r.values.run) || blank(r.values.played_at) || !VERDICTS.includes(r.values.verdict)) continue
+    // Historical copies may predate scope checks. Only the original execution is evidence.
+    if (!runs.has(r.values.run) || !blank(r.values.reused_from) || blank(r.values.played_at) || !VERDICTS.includes(r.values.verdict)) continue
     const before = last.get(r.values.case)
     if (before === undefined || before.values.played_at < r.values.played_at) last.set(r.values.case, r)
   }
@@ -116,20 +118,20 @@ function heldResults (db, version, platform) {
 export function startRun (db, given, by, sign, now = Date.now()) {
   const missing = without(db)
   if (missing) return missing
-  const version = pick(db, 'alm_version', given.version)
-  if (version === null) return no('version', 'a run tests one version: give the id of a live version')
-  const plans = list(given.plans).map((id) => pick(db, 'test_plan', id))
-  if (plans.includes(null)) return no('plan', 'one of the plans does not exist')
-  const extra = list(given.cases)
-  if (extra.some((id) => pick(db, 'test_case', id) === null)) return no('case', 'one of the cases does not exist')
-  const { kept, left } = casesOf(db, plans, extra, given.platform)
-  if (kept.length === 0) return no('empty', 'no case is ready to play in these plans', { left_out: left })
-  const held = given.again === true ? new Map() : heldResults(db, version.id, given.platform)
   return whole(db, () => {
+    const version = pick(db, 'alm_version', given.version)
+    if (version === null) return no('version', 'a run tests one version: give the id of a live version')
+    const plans = list(given.plans).map((id) => pick(db, 'test_plan', id))
+    if (plans.includes(null)) return no('plan', 'one of the plans does not exist')
+    const extra = list(given.cases)
+    if (extra.some((id) => pick(db, 'test_case', id) === null)) return no('case', 'one of the cases does not exist')
+    const { kept, left } = casesOf(db, plans, extra, given.platform)
+    if (kept.length === 0) return no('empty', 'no case is ready to play in these plans', { left_out: left })
     const run = must(db.create('test_run', {
       title: given.title, project: version.values.project ?? undefined, version: version.id, plans: plans.map((p) => p.id), platform: given.platform, environment: given.environment,
       commits: given.commits, status: 'running', started_on: isoOf(now).slice(0, 10),
     }, by, sign)).record
+    const held = given.again === true ? new Map() : heldResults(db, run.values)
     let reused = 0
     for (const c of kept) {
       const h = held.get(c.id)
@@ -137,7 +139,7 @@ export function startRun (db, given, by, sign, now = Date.now()) {
       if (h === undefined) { must(db.create('test_result', { ...base, verdict: 'not_run' }, by, sign)); continue }
       const v = h.values
       reused += 1
-      must(db.create('test_result', { ...base, verdict: v.verdict, evidence: v.evidence ?? undefined, tester: v.tester ?? undefined, played_at: v.played_at, bugs: list(v.bugs), reused_from: v.reused_from ?? v.run }, by, sign))
+      must(db.create('test_result', { ...base, verdict: v.verdict, evidence: v.evidence ?? undefined, tester: v.tester ?? undefined, played_at: v.played_at, bugs: list(v.bugs), reused_from: v.run }, by, sign))
     }
     closeIfDone(db, run.id, by, sign, now)
     return { run: run.id, cases: kept.length, to_play: kept.length - reused, reused, left_out: left }

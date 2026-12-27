@@ -67,6 +67,66 @@ test('an outside app needs the first module alone', (t) => {
   assert.equal(openCampaign(db, {}, 'Ada', 'agent').code, 'no_module')
 })
 
+const scope = { platform: 'web', environment: 'sandbox', commits: 'app abc\napi def' }
+for (const [label, change] of Object.entries({ environment: { environment: 'staging' }, commit: { commits: 'app abc\napi fed' }, missing: { environment: undefined }, legacy: { commits: undefined } })) {
+  test('run scope: ' + label, (t) => {
+    const b = bench(t)
+    const first = ok(b.start(scope))
+    ok(b.say(first.run, 'A', 'passed'))
+    ok(b.say(first.run, 'B', 'failed'))
+    const next = ok(b.start({ ...scope, ...change }))
+    assert.deepEqual([next.to_play, next.reused], [3, 0])
+    const same = ok(b.start(scope))
+    assert.equal(same.reused, 2)
+    assert.equal(b.rows(same.run).B.values.reused_from, first.run)
+    const fresh = makeService({ dir: b.service.dir })
+    try {
+      const db = ok(fresh.resolve()).db
+      assert.equal(ok(runProgress(db, next.run)).count.not_run, 3)
+      assert.deepEqual(db.verify().problems, [])
+    } finally { fresh.close() }
+  })
+}
+
+test('run scope: ignore a historical copy with mismatched origin', (t) => {
+  const b = bench(t)
+  const first = ok(b.start(scope))
+  ok(b.say(first.run, 'A', 'passed'))
+  const copy = ok(b.start(scope))
+  assert.equal(copy.reused, 1)
+  ok(b.db.update('test_run', copy.run, { environment: 'other' }, 'me'))
+  assert.equal(ok(b.start({ ...scope, environment: 'other' })).reused, 0)
+})
+
+test('run scope: a corrected original supersedes copied evidence', (t) => {
+  const b = bench(t)
+  const first = ok(b.start(scope))
+  ok(b.say(first.run, 'A', 'passed', 'Ada', T0))
+  const copy = ok(b.start(scope))
+  assert.equal(copy.reused, 1)
+  ok(b.say(first.run, 'A', 'failed', 'Ada', T0 + HOUR))
+  const row = b.rows(ok(b.start(scope)).run).A.values
+  assert.deepEqual([row.verdict, row.reused_from], ['failed', first.run])
+  assert.equal(b.rows(copy.run).A.values.verdict, 'passed')
+})
+
+test('run scope: another connection blocks the case before the write lock', (t) => {
+  const b = bench(t)
+  const first = ok(b.start(scope))
+  ok(b.say(first.run, 'A', 'passed', 'Ada', T0))
+  const retry = ok(b.start({ ...scope, again: true }))
+  const other = makeService({ dir: b.service.dir })
+  try {
+    const paused = Object.create(b.db, { together: { value: fn => {
+      ok(recordResult(ok(other.resolve()).db, { result: b.rows(retry.run).A.id, verdict: 'blocked', evidence: 'offline' }, 'Bob', 'agent', undefined, T0 + HOUR))
+      return b.db.together(fn)
+    } } })
+    const next = ok(startRun(paused, { ...scope, title: 'Run', version: b.version, plans: [b.plan] }, 'me'))
+    assert.equal(next.reused, 0)
+    assert.equal(b.rows(next.run).A.values.verdict, 'not_run')
+  } finally { other.close() }
+})
+
 test('a run copies each case once, and plays nothing twice in one version', (t) => {
   const b = bench(t)
   assert.equal(startRun(b.db, { title: 'x', version: b.plan, plans: [b.plan] }, 'me').code, 'version')
