@@ -25,6 +25,12 @@ const { makeApi } = await import('./api.mjs')
 test.after(() => rmSync(home, { recursive: true, force: true }))
 
 const DIR = fileURLToPath(new URL('./screens/', import.meta.url))
+test('ALM result filters wrap instead of scrolling past the verdict and reset', () => {
+  const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
+  const pins = '.prow:has(+ #body .alm-result-list)>.pinr'
+  assert.ok(css.includes(pins + '{flex-wrap:wrap;overflow:visible}'))
+  assert.ok(css.includes(pins + '>:is(.pl1,.chip){max-width:100%;height:auto;min-height:36px;white-space:normal;overflow-wrap:anywhere;'))
+})
 test('ALM rings describe passes rather than completion in both languages', () => {
   const src = readFileSync(join(DIR, 'model.js'), 'utf8').match(/^function doneLabel.*$/m)[0]
   for (const [lang, expected] of [[0, 'réussis'], [1, 'passed']]) {
