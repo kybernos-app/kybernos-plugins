@@ -160,6 +160,12 @@ test('unsupported registration consent conditions cannot become unconditional CR
     assert.equal(w.act('events', 'tweak', { card, change: { part: 'words' } }).ok, false)
     const shortened = { ...stripped, spec: { ...card.spec, act: 'call the customer' } }
     assert.equal(w.act('events', 'create', { card: shortened, active: true }).error, 'incomplete')
+    for (const follow of ['When a registration is cancelled', 'En liste d’attente']) {
+      const { card: next } = good(w.act('events', 'read', { card: shortened, text: follow }))
+      assert.equal(next.phrase, shortened.phrase)
+      assert.ok(next.missing.includes('words'))
+      assert.equal(w.act('events', 'create', { card: next, active: true }).error, 'incomplete')
+    }
     const { id } = good(w.act('events', 'create', { card: shortened, active: false })).rule
     for (const change of [{ part: 'who', value: 'agents' }, { part: 'act', value: 'call the customer tomorrow' }]) {
       assert.equal(w.act('events', 'tweak', { card: shortened, change }).error, 'invalid')

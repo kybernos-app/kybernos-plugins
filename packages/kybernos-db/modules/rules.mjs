@@ -407,6 +407,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         if (heard !== null) return { ok: true, card: card(db, heard, lang), did: heard.spec.eff === '' && heard.spec.conds.length === 0 ? 'nothing' : 'read' }
         const had = isPlain(b.card) ? given(b.card) : null
         const n = readRule(text, { ...words, was: had?.spec.on })
+        // A partial reply cannot safely replace a consent-qualified sentence or change its subject.
+        if (had !== null && consentQualifier(had) && n.spec.eff === '') return { ok: true, card: card(db, had, lang), did: 'held' }
         const alone = text.split(' ').length < 7
         const number = /(\d[\d \u00a0\u202f]*(?:[.,]\d+)?)/.exec(text)?.[1]
         const at = had === null ? -1 : had.spec.conds.findIndex((c) => c.k !== undefined)
@@ -470,7 +472,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     if (t === null || text === '') return act(body, person)
     if (b.op === 'read' && isPlain(b.card) && text.split(' ').length < 7) {
       const r = act(body, person)
-      if (!r.ok || (r.did !== 'nothing' && r.card.missing.length === 0)) return r
+      if (!r.ok || r.did === 'held' || (r.did !== 'nothing' && r.card.missing.length === 0)) return r
       text = clip(clip(b.card.phrase, PHRASE_MAX) + ' ' + text, PHRASE_MAX)
     }
     const about = { app: b.app, words: wordsOf(t.db, langOf(b.lang)) }
