@@ -211,6 +211,15 @@ button.tl{width:100%;text-align:left}:where(.kbsc) .cz label{display:flex;align-
 :where(.kbsc) .md code{font:13.5px ui-monospace,Menlo,monospace;background:var(--soft);border-radius:calc(5px*var(--rk));padding:1px 5px}:where(.kbsc) .md pre{background:var(--soft);border-radius:calc(9px*var(--rk));padding:12px 14px;overflow-x:auto}:where(.kbsc) .md pre code{background:none;padding:0}:where(.kbsc) .md blockquote{border-inline-start:3px solid var(--line2);padding-inline-start:12px;color:var(--ink2)}:where(.kbsc) .md hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 :where(.kbsc) #hst .bs{white-space:nowrap}
 @media(max-width:480px){:where(.kbsc) .bn.alm-results:not(.min){grid-template-columns:1fr auto}:where(.kbsc) .bn.alm-results .dn{justify-self:center}:where(.kbsc) .bn.alm-results .ld{grid-column:1/-1;grid-row:2}:where(.kbsc) .bn.alm-results:not(.min)>.ib{grid-row:1}}
+/* Result titles often differ only at the end. Keep the whole case name visible. */
+:where(.kbsc) .alm-result-list .lr{height:auto;min-height:50px}
+:where(.kbsc) .alm-result-list .lr>.t{white-space:normal;overflow-wrap:anywhere;line-height:1.35;padding-block:9px}
+@media(max-width:480px){
+  :where(.kbsc) .alm-result-list .lr{grid-template-columns:27px minmax(0,1fr) auto;padding-block:8px;row-gap:4px}
+  :where(.kbsc) .alm-result-list .lr>.t{grid-column:2/-1;padding-block:0}
+  :where(.kbsc) .alm-result-list .lr>.st{grid-column:2;padding-left:7px}
+  :where(.kbsc) .alm-result-list .lr>.m{grid-column:3}
+}
 /* The run summary repeats the full title. Keep the heading accessible and its flex space for the toolbar. */
 @media(max-width:760px){:where(.kbsc) .hd.fm:has(+.fw>.fb>.alm-run>.alm-counts)>h1>span{position:absolute;width:1px;height:1px;clip-path:inset(50%)}}
 @media(max-width:360px){:where(.kbsc) .hd.fm #hst>.bd.orange{white-space:normal;height:auto;line-height:1.2;padding-block:4px;text-align:center;text-wrap:balance}}
