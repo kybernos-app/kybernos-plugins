@@ -13,6 +13,7 @@
     { "file": "08-shared-store-page-header.js", "from": "// ── store partagé ──" },
     { "file": "09-publish-creations.js", "from": "// ── Publish: a page of the Creations" },
     { "file": "10-agent-connect.js", "from": "// ── Kybernos Connect, as one agent sees it" },
+    { "file": "10a-agent-record.js", "from": "// ── The record of one agent, for the screens of « AI Agents »" },
     { "file": "11-team-sheet-suggestions.js", "from": "// ── Suggestions de conversation (fiche AI Team" },
     { "file": "12-team-quality-score.js", "from": "// ── Onglet « Quality Score » de la fiche AI Team" },
     { "file": "13-team-skills.js", "from": "// ── onglet Skills de la fiche AI Team" },

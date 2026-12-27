@@ -1,4 +1,4 @@
-// The screens of « AI Agents » and « Teams » (screens/agents.html, agents.js): served by the same rule as the others, what they name exists, the lists are made of what the core gives, and only the
+// The screens of « AI Agents » and « Teams » (screens/agents.html, agents.js, agents-pages.js): served by the same rule as the others, what they name exists, the lists are made of what the core gives, and only the
 // person's page moves what an agent may do. The Agent Teams page of the core shows them, and keeps its gallery when this bundle is not there.
 //
 //   node packages/kybernos-db/test-agents-screens.mjs
@@ -24,14 +24,14 @@ const between = (s, a, b) => { const i = s.indexOf(a); const j = s.indexOf(b, i)
 const get = async (url, headers = browserHeaders()) => { let status = 200; let body = ''; const res = { setHeader () {}, writeHead (s) { status = s }, end (b) { body = String(b ?? '') } }; await screensHandler()({ method: 'GET', url, headers: { host: AUTHORITY, ...headers }, socket: { localPort: Number(AUTHORITY.split(':')[1]), remoteAddress: '127.0.0.1' } }, res); return { status, body } }
 const page = src('agents.html')
 const scripts = [...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
-const ours = src('agents.js')
+const ours = src('agents.js') + '\n' + src('agents-pages.js')
 const core = read('../kybernos-plugin/client.js')
 
 test('the page is served with a session only, holds no script of its own, and starts last', async () => {
   const r = await get(SCREENS_ROUTE + 'agents.html?app=agents&lang=fr')
   assert.equal(r.status, 200)
   assert.doesNotMatch(r.body, /<script>|\son[a-z]+=/)
-  assert.deepEqual(scripts.slice(-3), ['agents.js', 'kaby.js', 'comment.js'])
+  assert.deepEqual(scripts.slice(-4), ['agents.js', 'agents-pages.js', 'kaby.js', 'comment.js'])
   for (const f of [...scripts, 'agents.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
   assert.equal((await get(SCREENS_ROUTE + 'agents.html', {})).status, 401)
 })
@@ -43,7 +43,7 @@ test('the files share one page: no name is declared twice, every icon and every 
   const asked = new Set([...ours.matchAll(/\bic\('([a-z0-9-]+)'/g), ...ours.matchAll(/'(?:soft|dark)', '([a-z0-9-]+)'\)/g), ...ours.matchAll(/\bmi\('([a-z0-9-]+)'/g), ...ours.matchAll(/icon: '([a-z0-9-]+)'/g)].map((m) => m[1]))
   assert.ok(asked.size > 12)
   assert.deepEqual([...asked].filter((i) => !icons.has(i)), [])
-  const named = new Set([...ours.matchAll(/data-a="(ag[a-z0-9]+)[:"]/g), ...ours.matchAll(/btnS\('(ag[a-z0-9]+)/g), ...ours.matchAll(/, '(ag[a-z0-9]+):' \+ n/g)].map((m) => m[1]))
+  const named = new Set([...ours.matchAll(/data-a="((?:ag|ae|fl)[a-z0-9]+)[:"]/g), ...ours.matchAll(/btnS\('((?:ag|ae|fl)[a-z0-9]+)/g), ...ours.matchAll(/, '(ag[a-z0-9]+):' \+ n/g)].map((m) => m[1]))
   assert.ok(named.size > 12)
   assert.deepEqual([...named].filter((a) => !new RegExp('[\\s{,]' + a + ': ').test(ours)), [])
 })
@@ -54,12 +54,17 @@ test('what it asks of the page around, the core answers; what an agent may do is
   assert.ok(ops.size >= 10)
   for (const op of [...ops, 'open']) assert.ok(act.includes("op === '" + op + "'"), op)
   assert.equal([...ours.matchAll(/\bfetch\(/g)].length, 1)
-  // the two other routes are only read, and every page a button opens is one of the sheet
-  assert.deepEqual([...ours.matchAll(/agCall\('(\w+)', .*?'(\/kybernos-[a-z/-]+)'\)/g)].map((m) => [m[1], m[2]]), [['GET', '/kybernos-cloud/approvals'], ['GET', '/kybernos-memory/lessons']])
-  const pages = between(core, 'const kbAgentPages = () => ({', '})')
-  const opened = new Set([...ours.matchAll(/agTo\(r, '([a-z]+)'/g), ...ours.matchAll(/'agpg:([a-z]+)\|/g)].map((m) => m[1]))
-  assert.ok(opened.size > 12)
-  for (const page of [...opened, 'members', 'instructions', 'identity']) assert.match(pages, new RegExp('[ {]' + page + ': '), page)
+  // the other routes: the vault, the lessons and Kybernos Connect answer for themselves; the requests are only read
+  const asked = [...ours.matchAll(/agCall\('?(\w+)'?, (.*?), .*?'(\/kybernos-[a-z/-]+)'\)/g)].map((m) => [m[1], m[3]].join(' '))
+  assert.deepEqual([...new Set(asked)].sort(), ['GET /kybernos-cloud/approvals', 'GET /kybernos-memory/lessons', 'GET /kybernos-vault', 'POST /kybernos-memory', 'POST /kybernos-vault', 'method /kybernos-kyber/local/connections'])
+  // every setting a page changes is one the core writes; none of them is a rule, a budget, a pause or the manager
+  const writes = between(core, 'const KB_AGENT_WRITES = {', '\n    }\n')
+  const puts = new Set([...ours.matchAll(/aePut\((?:r|aeMe\(\)), '([a-z]+)'/g), ...ours.matchAll(/what: '([a-z]+)'/g)].map((m) => m[1]))
+  assert.ok(puts.size >= 14)
+  for (const what of puts) assert.match(writes, new RegExp('\\n      ' + what + ': '), what)
+  assert.doesNotMatch(writes, /agent-limits|approvals/)
+  // nothing sends the person back to the pages of before, but the line of the menu that says so
+  assert.doesNotMatch(ours, /agpg:|agTo\(/)
   assert.ok(ours.includes("AG_ROUTE = '/kybernos-cloud/agent-limits'"))
   const host = read('../kybernos-cloud/index.js')
   for (const p of ['', '/set']) assert.ok(host.includes("'/kybernos-cloud/agent-limits" + p + "'"), p)

@@ -1,0 +1,94 @@
+// The record of one agent, for the screens of « AI Agents » (sources/kybernos-plugin-client/10a-agent-record.js): what it reads from kyber.yml is what is written there, whole, and what it saves
+// goes back without losing a word, a condition or a loop.   node packages/kybernos-plugin/test-agent-record.mjs
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { kbInsightLedger } from './index.js'
+import { applyWorkflow, cleanStages, readWorkflowList } from './kyber-workflow.mjs'
+
+const core = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+const between = (a, b) => { const i = core.indexOf(a); const j = core.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return core.slice(i, j) }
+const flows = new Function(between('const kbWfTraducteur = (() => {', '\n})()') + '\n})();return kbWfTraducteur')()
+const YML = ['id: content', 'mission: Publish', 'roles:', '  - id: writer', '    role: lead', '    model: m1', '    prompt: |', '      You are Maya.', '', '      - Short sentences.', '        Always.', '  - id: checker', '    role: worker', '    prompt: Reads again.', 'topology: loop', 'stages:', '  - id: draft', '    roles: [writer]', '    mode: once', '  - id: review', '    roles: [checker]', '    inputs: [draft]', '    mode: untilConverged', '    maxRounds: 3', '    adversarial: true', '    until: "nothing left to correct"', '    loopBack: draft', '  - id: publish', '    roles: [writer]', '    inputs: [review]', '    when: "the review is good"', ''].join('\n')
+
+const make = (ui = {}) => {
+  const state = { yml: YML, ui: { name: 'Content', icon: 'pen', color: '#112233', category: 'Web', hosted: true, ...ui }, calls: [] }
+  const it = { rootId: 'r', rootPath: '/k', k: { id: 'content', file: '/k/content/kyber.yml', get ui () { return state.ui }, roles: [{ id: 'writer', model: 'm1' }, { id: 'checker', prompt: 'Reads again.' }] } }
+  const host = { call: async (op, a) => {
+    state.calls.push([op, a])
+    if (op === 'kybers/yaml') return { ok: true, text: state.yml }
+    if (op === 'kybers/save' && a.workflow) { const c = cleanStages(a.workflow.stages, ['writer', 'checker']); if (c.ok !== true) return c; const r = applyWorkflow(state.yml, { topology: a.workflow.topology, stages: c.stages }); if (r.ok !== true) return r; state.yml = r.text; return { ok: true } }
+    if (op === 'kybers/ui-save' && a.workflows) { state.ui = { ...state.ui, workflows: readWorkflowList(a.workflows) }; return { ok: true } }
+    if (op === 'kybers/quality') return { ok: false }
+    return { ok: true } } }
+  const deps = { host, kbWfTraducteur: flows, kbe: (en) => en, load: async () => {}, kbStartersFromUi: (u) => u.starters || [], kbStarterNorm: (s) => s, kbCallAgentId: (a, b) => a + '/' + b, kbCallsRead: async () => null, kbCallsWrite: async () => ({ ok: false, error: 'no' }), kbConnectSeam: () => null, kbSkillCatalog: async () => ({}), kbttsCharger: async () => ({ engines: [] }), kbmPrefsGet: () => ({}), kbmPrefsSet: () => {}, kbConnScan: () => null, KB_DEFAULT_ICONS: [], kbIconCache: {}, KB_SWATCHES: [] }
+  const f = new Function(...Object.keys(deps), between('const kbAgentRoles =', '\n    // ── ') + ';return { kbAgentSheet, kbAgentPut, kbAgentFlows, kbYmlRolePrompt }')(...Object.values(deps))
+  return { state, it, ...f }
+}
+globalThis.fetch = async () => ({ ok: false })
+
+test('the sheet gives the whole text of a role and every key of a step', async () => {
+  const { it, kbAgentSheet } = make()
+  const s = await kbAgentSheet(it, 'writer', null)
+  assert.equal(s.prompt, 'You are Maya.\n\n- Short sentences.\n  Always.')
+  assert.equal((await kbAgentSheet(it, 'checker', null)).prompt, 'Reads again.')
+  assert.equal(s.flows.length, 1)
+  const [draft, review, publish] = s.flows[0].stages
+  assert.deepEqual([draft.when, draft.maxRounds, review.until, review.loopBack, review.maxRounds, review.adversarial, publish.when], ['', null, 'nothing left to correct', 'draft', 3, true, 'the review is good'])
+})
+
+test('a prompt the host writes is read back word for word, however it was written', () => {
+  const host = readFileSync(new URL('./index.js', import.meta.url), 'utf8')
+  const cut = (a, b) => { const i = host.indexOf(a); const j = host.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return host.slice(i, j) }
+  const line = (a) => { const i = host.indexOf(a); assert.ok(i >= 0, a); return host.slice(i, host.indexOf('\n    }\n', i) + 7) }
+  const apply = new Function(cut('const KEY_RE = ', '\n') + ';' + cut('const indentOf = ', '\n') + ';' + line('const yamlScalar = ') + ';' + cut('const serializeRolePrompt = ', '// ── Racine du dépôt') + ';return applyRole')()
+  const { kbYmlRolePrompt } = make()
+  let y = YML
+  for (const id of ['writer', 'checker']) for (const text of ['One.\n\n  indented: # kept\n\n## Personality\n- Speak formally.\n- In a few words: “ça”, it\'s "x"', 'short: # one', 'it\'s "one" line', '', 'x'.repeat(900)]) {
+    const r = apply(y.split('\n'), id, '', '', text, undefined)
+    assert.equal(r.applied, true)
+    y = r.lines.join('\n')
+    assert.equal(kbYmlRolePrompt(y, id), text)
+  }
+})
+
+test('a procedure saved as it was read changes nothing in the file', async () => {
+  const { state, it, kbAgentSheet, kbAgentPut } = make()
+  const { flows: [main] } = await kbAgentSheet(it, 'writer', null)
+  assert.deepEqual(await kbAgentPut(it, 'flow', { act: 'save', flow: main }), { ok: true })
+  const again = (await kbAgentSheet(it, 'writer', null)).flows[0]
+  assert.deepEqual(again, main)
+  assert.match(state.yml, /until: .?nothing left to correct/)
+})
+
+test('a draft that is followed takes the place of the other, which becomes a draft', async () => {
+  const { it, kbAgentSheet, kbAgentPut } = make()
+  const draft = { id: 'short', name: 'Short way', trigger: 'manual', topology: 'pipeline', stages: [{ id: 'only', roles: ['writer'], mode: 'once', inputs: [], maxRounds: null, adversarial: false, when: '', until: '', loopBack: '' }] }
+  assert.deepEqual(await kbAgentPut(it, 'flow', { act: 'save', flow: draft }), { ok: true })
+  assert.deepEqual((await kbAgentSheet(it, 'writer', null)).flows.map((f) => f.id), ['main', 'short'])
+  assert.deepEqual(await kbAgentPut(it, 'flow', { act: 'start', flow: { id: 'short' } }), { ok: true })
+  const after = (await kbAgentSheet(it, 'writer', null)).flows
+  assert.deepEqual([after[0].name, after[0].stages.map((s) => s.id)], ['Short way', ['only']])
+  assert.deepEqual([after[1].id, after[1].stages.map((s) => s.id), after[1].stages[1].loopBack], ['short', ['draft', 'review', 'publish'], 'draft'])
+  assert.deepEqual(await kbAgentPut(it, 'flow', { act: 'remove', flow: { id: 'short' } }), { ok: true })
+  assert.equal((await kbAgentSheet(it, 'writer', null)).flows.length, 1)
+  assert.equal((await kbAgentPut(it, 'flow', { act: 'remove', flow: { id: 'main' } })).ok, false, 'the one it follows is never deleted')
+})
+
+test('one change keeps the rest; a refusal is said; an unknown setting writes nothing', async () => {
+  const { state, it, kbAgentPut } = make({ starters: [{ title: 'Hi', prompt: 'Hello', icon: 'sun' }] })
+  await kbAgentPut(it, 'tags', { tags: ['a'] })
+  assert.deepEqual(state.calls.at(-1), ['kybers/ui-save', { rootId: 'r', kyberId: 'content', name: 'Content', icon: 'pen', color: '#112233', category: 'Web', hosted: true, tags: ['a'] }])
+  await kbAgentPut(it, 'starters', { list: [{ was: 'Hi', title: 'Hey', prompt: 'Hello' }] })
+  assert.deepEqual(state.calls.at(-1)[1].starters, [{ title: 'Hey', prompt: 'Hello', icon: 'sun' }])
+  assert.deepEqual(await kbAgentPut(it, 'calls', { role: 'writer', fields: {} }), { ok: false, error: 'no' })
+  const n = state.calls.length
+  for (const what of ['constructor', 'manager', 'rules']) assert.equal((await kbAgentPut(it, what, {})).ok, false)
+  assert.equal(state.calls.length, n)
+})
+
+test('the last runs are listed, newest first', () => {
+  const line = (ts, role, outcome) => JSON.stringify({ ts, role, outcome, model: 'm' })
+  const r = kbInsightLedger([line('2026-12-01T10:00:00Z', 'writer', 'ok'), line('2026-12-02T10:00:00Z', 'checker', 'failed')].join('\n'), Date.UTC(2026, 10, 30), Date.UTC(2026, 11, 5))
+  assert.deepEqual(r.recent.map((x) => [x.role, x.outcome]), [['checker', 'failed'], ['writer', 'ok']])
+})

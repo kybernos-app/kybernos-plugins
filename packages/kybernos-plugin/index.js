@@ -246,6 +246,13 @@ try {
   if (typeof JSON !== 'undefined' && JSON !== null && typeof JSON.parse === 'function') parseJson = JSON.parse
 } catch (e) { parseJson = null }
 const nowIso = () => { try { return new Date().toISOString() } catch (e) { return null } }
+// The name the person gave to a member (`roleNames` of the sidecar `.kyber-ui.json`): the id of its role, in kyber.yml, stays what the engine reads.
+const kbRoleNamesRead = (v) => {
+  const out = {}
+  if (v === null || v === undefined || typeof v !== 'object' || Array.isArray(v)) return out
+  for (const k of Object.keys(v).slice(0, 60)) if (/^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$/.test(k) && typeof v[k] === 'string' && v[k].trim() !== '') out[k] = v[k].trim().slice(0, 60)
+  return out
+}
 // Avatars de MEMBRE (un visage par rôle d'une équipe) : même magasin que
 // l'avatar d'équipe, une entrée par rôle sous `members` du sidecar
 // `.kyber-ui.json`. Lecture pure, sans dépendance de closure, pour servir aussi
@@ -1900,7 +1907,7 @@ export function kbInsightRollup(runs, opts) {
  * @returns {object} total de la période, total à vie, dernier passage, rôles.
  */
 export function kbInsightLedger(text, from, to) {
-  const out = { all: 0, total: 0, lastAt: null, undated: 0, unreadable: 0, roles: [], outcomes: {} }
+  const out = { all: 0, total: 0, lastAt: null, undated: 0, unreadable: 0, roles: [], outcomes: {}, recent: [] }
   const byRole = {}
   const order = []
   if (typeof text !== 'string' || text.length === 0) return out
@@ -1932,7 +1939,10 @@ export function kbInsightLedger(text, from, to) {
       const key = (provider === null ? '?' : provider) + '/' + (model === null ? '?' : model)
       if (r.models.indexOf(key) < 0 && r.models.length < 6) r.models.push(key)
     }
+    out.recent.push({ at: at, role: role, outcome: outcome, model: model === null ? '' : model, task: (str(rec.task) || str(rec.title) || str(rec.summary) || '').slice(0, 160) })
   }
+  // the runs themselves, newest first: the record of an agent lists them (kybernos-db, screens/agents-pages.js)
+  out.recent = out.recent.sort((a, b) => b.at - a.at).slice(0, 200)
   out.roles = order.map((k) => byRole[k])
   out.roles.sort((a, b) => (b.runs - a.runs) || (a.id < b.id ? -1 : 1))
   return out
@@ -5220,6 +5230,7 @@ function boot(ctx) {
           missingRoutes: cost.missing.slice(0, 6),
         },
         roles: ledger.roles,
+        recent: ledger.recent,
         runNames: roll.runNames,
         top: { skills: roll.skills, connectors: roll.connectors, tools: roll.tools },
         methods: {
@@ -6685,7 +6696,7 @@ function boot(ctx) {
         if (uiMap !== null && typeof uiMap === 'object') {
           for (const k of root.kybers) {
             const u = uiMap[k.id]
-            if (u !== null && u !== undefined && typeof u === 'object') k.ui = { name: typeof u.name === 'string' ? u.name : null, icon: typeof u.icon === 'string' ? u.icon : null, color: typeof u.color === 'string' ? u.color : null, category: typeof u.category === 'string' ? u.category : null, hosted: u.hosted === true, tags: Array.isArray(u.tags) === true ? u.tags.filter((t) => typeof t === 'string') : [], starters: kbStartersRead(u.starters), avatar: typeof u.avatar === 'string' ? u.avatar : null, avatarAt: typeof u.avatarAt === 'string' ? u.avatarAt : null, members: kbUiMembersRead(u.members), workflows: readWorkflowList(u.workflows), portraitSheet: (u.portraitSheet !== null && u.portraitSheet !== undefined && typeof u.portraitSheet === 'object') ? { rel: str(u.portraitSheet.rel), at: str(u.portraitSheet.at), size: str(u.portraitSheet.size), model: str(u.portraitSheet.model), separator: (typeof u.portraitSheet.separator === 'number' ? u.portraitSheet.separator : null), people: kbPeopleRead(u.portraitSheet.people) } : null }
+            if (u !== null && u !== undefined && typeof u === 'object') k.ui = { name: typeof u.name === 'string' ? u.name : null, icon: typeof u.icon === 'string' ? u.icon : null, color: typeof u.color === 'string' ? u.color : null, category: typeof u.category === 'string' ? u.category : null, hosted: u.hosted === true, tags: Array.isArray(u.tags) === true ? u.tags.filter((t) => typeof t === 'string') : [], starters: kbStartersRead(u.starters), avatar: typeof u.avatar === 'string' ? u.avatar : null, avatarAt: typeof u.avatarAt === 'string' ? u.avatarAt : null, members: kbUiMembersRead(u.members), roleNames: kbRoleNamesRead(u.roleNames), workflows: readWorkflowList(u.workflows), portraitSheet: (u.portraitSheet !== null && u.portraitSheet !== undefined && typeof u.portraitSheet === 'object') ? { rel: str(u.portraitSheet.rel), at: str(u.portraitSheet.at), size: str(u.portraitSheet.size), model: str(u.portraitSheet.model), separator: (typeof u.portraitSheet.separator === 'number' ? u.portraitSheet.separator : null), people: kbPeopleRead(u.portraitSheet.people) } : null }
           }
         }
       } catch (e) { /* sidecar d identite optionnel */ }
@@ -8730,6 +8741,8 @@ function boot(ctx) {
           await writeTextScoped(rootPath, uiPath, JSON.stringify(data, null, 2) + String.fromCharCode(10))
           return { ok: true, path: uiPath }
         }
+        // `roleNames` absent = kept; an empty name goes back to the id of the role.
+        if (req.roleNames !== null && req.roleNames !== undefined && typeof req.roleNames === 'object') { const names = kbRoleNamesRead(Object.assign({}, prev.roleNames, req.roleNames)); next.roleNames = Object.keys(names).length === 0 ? null : names }
         next.name = name === '' ? null : name
         next.icon = icon === '' ? null : icon
         next.color = color === '' ? null : color
@@ -8745,7 +8758,7 @@ function boot(ctx) {
           next.avatar = null
           next.avatarAt = null
         }
-        const allEmpty = (next.name === null || next.name === undefined) && (next.icon === null || next.icon === undefined) && (next.color === null || next.color === undefined) && (next.category === null || next.category === undefined) && next.hosted !== true && (next.tags === null || next.tags === undefined || next.tags.length === 0) && (next.starters === null || next.starters === undefined || next.starters.length === 0) && (next.avatar === null || next.avatar === undefined) && (Array.isArray(next.workflows) !== true || next.workflows.length === 0)
+        const allEmpty = (next.name === null || next.name === undefined) && (next.icon === null || next.icon === undefined) && (next.color === null || next.color === undefined) && (next.category === null || next.category === undefined) && next.hosted !== true && (next.tags === null || next.tags === undefined || next.tags.length === 0) && (next.starters === null || next.starters === undefined || next.starters.length === 0) && (next.avatar === null || next.avatar === undefined) && (Array.isArray(next.workflows) !== true || next.workflows.length === 0) && (next.roleNames === null || next.roleNames === undefined)
         if (allEmpty === true) delete data[kyberId]
         else data[kyberId] = next
         await writeTextScoped(rootPath, uiPath, JSON.stringify(data, null, 2) + String.fromCharCode(10))
