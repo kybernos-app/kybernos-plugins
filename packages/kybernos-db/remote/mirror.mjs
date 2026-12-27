@@ -62,7 +62,7 @@ export async function pullMirror ({ space, slug, dbId, current, tmpRoot, ports =
     fetched.push({ hash: b.hash, size: b.size, bytes: r.bytes })
   }
 
-  const staged = stageBundle({ decoded: { manifest, db, blobs: fetched }, tmpRoot, ports })
+  const staged = stageBundle({ decoded: { manifest, db, blobs: fetched }, tmpRoot, ports, requireReferenced: true })
   if (!staged.ok) return fail(STAGE_CODES.has(staged.code) ? 'mismatch' : staged.code, staged.code === 'db_newer' ? staged.message : 'The web app’s data could not be checked: ' + staged.message)
   try {
     const have = new Set(fetched.map((b) => b.hash))
