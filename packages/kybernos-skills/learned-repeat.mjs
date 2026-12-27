@@ -125,42 +125,57 @@ export const withState = (dsh, fn) => { const run = queue.then(async () => { con
 
 // ── the chat index (kybernos-search), read-only ──────────────────────────────────────────────────────────────────────────────────
 const seamOf = () => { try { const s = globalThis[SEAM]; return s !== undefined && s !== null && typeof s.asks === 'function' ? s : null } catch (e) { return null } }
-const cache = { at: 0, key: '', patterns: [], asks: [] }
-let lastRefresh = 0
+// A remounted index may reuse chat ids. Invalidate in-flight reads as well as cached evidence.
+let owner = null
+const current = (scope) => scope === owner && scope.seam === seamOf()
+export const forgetCache = () => { owner = null }
 /** The asks of the last `windowDays` days and the patterns among them (kept 10 minutes); `fresh` re-reads the index first (a chat that has just begun). */
-const analyse = async ({ windowDays, minRep, now, fresh }) => {
+const analyse = async ({ dsh, windowDays, minRep, now, fresh }) => {
   const seam = seamOf()
-  if (seam === null) return null
-  if ((fresh === true || now - lastRefresh > LIMITS.refreshMs) && typeof seam.refresh === 'function') { lastRefresh = now; try { await seam.refresh() } catch (e) { /* the cached index still answers */ } }
+  if (seam === null) { forgetCache(); return null }
+  if (owner?.seam !== seam || owner.dsh !== dsh) owner = { seam, dsh, lastRefresh: 0, cache: null }
+  const scope = owner
+  if (!scope.pending && (fresh === true || now - scope.lastRefresh > LIMITS.refreshMs) && typeof seam.refresh === 'function') {
+    scope.lastRefresh = now
+    scope.pending = Promise.resolve().then(() => current(scope) && seam.refresh()).catch(() => {}).finally(() => { scope.pending = null })
+  }
+  if (scope.pending) {
+    await scope.pending
+    if (!current(scope)) return null
+  }
   const key = String(windowDays) + ':' + String(minRep)
-  if (cache.key === key && now - cache.at < LIMITS.cacheMs && fresh !== true) return cache
+  const cache = scope.cache
+  if (cache?.key === key && now >= cache.at && now - cache.at < LIMITS.cacheMs && fresh !== true) return cache
   let asks = []
   try { asks = seam.asks(now - windowDays * DAY) } catch (e) { asks = [] }
-  Object.assign(cache, { at: now, key, asks: Array.isArray(asks) ? asks : [], patterns: findPatterns(asks, { minRep, windowDays, now }) })
-  return cache
+  scope.cache = { scope, at: now, key, asks: Array.isArray(asks) ? asks : [], patterns: findPatterns(asks, { minRep, windowDays, now }) }
+  return scope.cache
 }
-export const forgetCache = () => { cache.at = 0; cache.key = ''; lastRefresh = 0 }
 
 /** The pattern a chat belongs to, with the newest member being that chat: `{ pattern, ask }` or `{ why }`. */
-const patternOf = async ({ sessionId, minRep, windowDays, now }) => {
-  let a = await analyse({ windowDays, minRep, now, fresh: false })
-  if (a === null) return { why: 'no_index' }
+const patternOf = async ({ dsh, sessionId, minRep, windowDays, now }) => {
+  let a = await analyse({ dsh, windowDays, minRep, now, fresh: false })
+  if (a === null || !current(a.scope)) return { why: 'no_index' }
   let ask = a.asks.find((x) => x !== null && typeof x === 'object' && x.id === sessionId)
-  if (ask === undefined) { a = await analyse({ windowDays, minRep, now, fresh: true }); ask = a === null ? undefined : a.asks.find((x) => x !== null && typeof x === 'object' && x.id === sessionId) }
+  if (ask === undefined) {
+    a = await analyse({ dsh, windowDays, minRep, now, fresh: true })
+    if (a === null || !current(a.scope)) return { why: 'no_index' }
+    ask = a.asks.find((x) => x !== null && typeof x === 'object' && x.id === sessionId)
+  }
   if (ask === undefined) return { why: 'not_indexed' }
   if (tokensOf(ask.text) === null) return { why: 'not_a_short_ask' }
   const pattern = a.patterns.find((p) => p.members.indexOf(sessionId) >= 0)
   if (pattern === undefined) return { why: 'no_pattern' }
   if (pattern.members[pattern.members.length - 1] !== sessionId) return { why: 'not_newest' }
   if (now - ask.at > LIMITS.recentChatDays * DAY) return { why: 'old_chat' }
-  return { pattern, ask }
+  return { pattern, ask, scope: a.scope }
 }
 
 /** How many chats (this one included) the host verified as asking something alike, for the evidence of a skill proposed from this chat. `{ n, dates }` or null. */
-export const repeatInfo = async ({ sessionId, minRep = 3, windowDays = 60, now = Date.now() }) => {
+export const repeatInfo = async ({ dsh, sessionId, minRep = 3, windowDays = 60, now = Date.now() }) => {
   try {
-    const r = await patternOf({ sessionId: String(sessionId), minRep, windowDays, now })
-    return r.pattern === undefined ? null : { n: r.pattern.n, dates: r.pattern.days.slice(-6) }
+    const r = await patternOf({ dsh, sessionId: String(sessionId), minRep, windowDays, now })
+    return r.pattern === undefined || !current(r.scope) ? null : { n: r.pattern.n, dates: r.pattern.days.slice(-6) }
   } catch (e) { return null }
 }
 
@@ -174,8 +189,9 @@ export const noticeFor = ({ dsh, sessionId, settings, sensitive, now = Date.now(
   if (sid === '') return { ok: true, notice: null, why: 'no_session' }
   const view = (c) => ({ id: c.pid, n: c.n, dates: c.days, label: sensitive === true ? null : c.label, minRep: settings.minRep })
   if (state.current !== null && state.current.session === sid && state.patterns[state.current.pid] !== undefined && state.patterns[state.current.pid].state === 'shown') return { ok: true, notice: view(state.current) }
-  const r = await patternOf({ sessionId: sid, minRep: settings.minRep, windowDays: settings.win, now })
+  const r = await patternOf({ dsh, sessionId: sid, minRep: settings.minRep, windowDays: settings.win, now })
   if (r.pattern === undefined) return { ok: true, notice: null, why: r.why }
+  if (!current(r.scope)) return { ok: true, notice: null, why: 'no_index' }
   const known = state.patterns[r.pattern.id]
   if (known !== undefined && known.state === 'never') return { ok: true, notice: null, why: 'never' }
   if (known !== undefined && known.state === 'done' && now - (Date.parse(known.at) || 0) < LIMITS.doneQuietDays * DAY) return { ok: true, notice: null, why: 'done' }
@@ -214,4 +230,3 @@ export const forgetNotice = ({ dsh, id }) => withState(dsh, async (state) => {
   if (state.current !== null && state.current.pid === id) state.current = null
   return { ok: true, id: String(id) }
 })
-

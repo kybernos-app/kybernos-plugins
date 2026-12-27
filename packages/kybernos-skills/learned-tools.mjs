@@ -80,9 +80,12 @@ export const toolDefinitions = (deps) => {
       const sid = sessionOf(exec)
       if (sid === '') return { ok: false, error: 'no_session' }
       // a fact the host read, not something the agent says: how many chats asked something alike (the chat index of Search everywhere; none without it)
-      const settings = readSettings(deps.dsh())
-      const again = await repeatInfo({ sessionId: sid, minRep: 3, windowDays: settings.win })
-      const done = await proposeFromAsked({ dsh: deps.dsh(), name: str(args, 'name'), description: str(args, 'description'), steps: str(args, 'steps'), sessionId: sid, repeats: again === null ? 0 : again.n - 1, repeatDates: again === null ? [] : again.dates, existing: await deps.existing(sid) })
+      const dsh = deps.dsh()
+      const settings = readSettings(dsh)
+      const again = await repeatInfo({ dsh, sessionId: sid, minRep: 3, windowDays: settings.win })
+      const existing = await deps.existing(sid)
+      if (deps.dsh() !== dsh) return { ok: false, error: 'profile_changed' }
+      const done = await proposeFromAsked({ dsh, name: str(args, 'name'), description: str(args, 'description'), steps: str(args, 'steps'), sessionId: sid, repeats: again === null ? 0 : again.n - 1, repeatDates: again === null ? [] : again.dates, existing })
       if (done.ok === true && done.state === 'applied') deps.invalidate()
       return done
     }
@@ -170,4 +173,3 @@ export function mountLearned (ctx, deps, log = () => {}) {
   guard('tool watcher', () => on('tools/pre-execute', async (exec, next) => { try { watchCall(deps.dsh(), exec) } catch (e) { /* never break a call */ } return next() }))
   guard('turn watcher', () => on('agent/inbox/claimed', (payload) => { try { noteTurn(deps.dsh(), sessionOf(payload)) } catch (e) { /* never break a turn */ } }))
 }
-
