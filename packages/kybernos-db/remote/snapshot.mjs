@@ -18,10 +18,10 @@ import { BUNDLE_FORMAT, DEFAULT_MAX_BYTES, checkManifest, encodeBundle } from '.
 const refuse = (code, message) => ({ ok: false, code, message })
 
 /** Size and SHA-256 of a file, read in pieces. */
-function digest (file) {
+export function digest (file, piece = Buffer.allocUnsafe(1024 * 1024)) {
+  if (!Buffer.isBuffer(piece) || piece.length === 0) throw new RangeError('A nonempty read buffer is required')
   const fd = openSync(file, 'r')
   const hash = createHash('sha256')
-  const piece = Buffer.allocUnsafe(1024 * 1024)
   let size = 0
   try {
     for (;;) {
