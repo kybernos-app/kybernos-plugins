@@ -36,6 +36,7 @@ import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, re
 import { ACTS, act, isAct } from './modules/acts.mjs'
 import { checkTill, tillArchive } from './modules/supply-acts.mjs'
 import { hasTalk } from './modules/record-chat.mjs'
+import { readActivity } from './modules/alm-live.mjs'
 import { ACTS as TEAM_ACTS, act as teamAct, isAct as isTeamAct } from './modules/team-acts.mjs'
 import { changeRow, createRow, freeSlots, nowHere, removeRow, restoreRow } from './modules/appointments.mjs'
 
@@ -631,6 +632,7 @@ export function makeApi ({ service, ports = {} }) {
   }
 
   const owners = ownerDoor(OWNER_BY)
+  owners.almLive = q => readActivity(ports.paths?.root, service, q)
   /** The door for an actor: the owner's, a member's, or one that refuses everything. */
   owners.as = (actor) => {
     if (plain(actor) && actor.kind === 'person' && actor.role === 'owner') return owners

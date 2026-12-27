@@ -147,6 +147,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  */
 export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services) => ({
   state: { method: 'GET', run: (q) => api.state(q) },
+  'alm-live': { method: 'GET', run: (q) => api.almLive(q) },
   records: { method: 'GET', run: (q) => api.records(q) },
   links: { method: 'GET', run: (q) => api.links(q) },
   write: { method: 'POST', run: (b, req) => { const forwarded = publisher ? publisher.forwardWrite(b) : null; return forwarded !== null ? forwarded : api.write(b, { via: 'page', person: pagePerson(req) }) } },

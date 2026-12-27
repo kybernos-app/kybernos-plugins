@@ -75,6 +75,56 @@ test('every word of the interface that has a French text is used, and each scrip
   assert.deepEqual(Object.keys(fr).filter((w) => !said.has(w)), [])
 })
 
+test('live activity requires a signed owner read, a current claim and a matching test event', async t => {
+  const { startRun, claim } = await import('./modules/alm.mjs')
+  const { dir, db, service, id } = world()
+  t.after(() => service.close())
+  const add = (k, v) => db.create(k, v, 'fixture').record.id
+  const project = add('project', { title: 'Local', code_source: 'local' })
+  const version = add('alm_version', { project, title: 'Preview' })
+  const scenario = add('test_scenario', { project, title: 'Activity' })
+  const c = add('test_case', { scenario, title: 'Probe', state: 'ready', position: 1 })
+  const commits = 'a'.repeat(40)
+  const { run } = startRun(db, { version, title: 'Local', cases: [c], commits, platform: 'web', environment: 'Offline' }, 'fixture')
+  assert.ok(claim(db, { run, scenario }, 'runner', 'agent').ok)
+  const row = db.list('test_result')[0], q = { db: id, run }
+  const routes = {}, ports = { paths: pathsOf(service.dir) }, api = makeApi({ service, ports })
+  mountRoutes({ register: r => { routes[r.path] = r } }, api)
+  const path = '/kybernos-db/alm-live'
+  assert.equal((await import('./access/index.mjs')).isReserved(path), true)
+  const hit = async (headers = browserHeaders(), method = 'GET') => {
+    const out = {}
+    await routes[path].handler({ method, url: path + '?' + new URLSearchParams(q), headers: { host: AUTHORITY, ...headers }, socket: { localPort: 3080 } }, {
+      writeHead (status, headers) { Object.assign(out, { status, headers }) }, end (body) { out.body = JSON.parse(body) }, setHeader () {},
+    })
+    return out
+  }
+  assert.equal((await hit({}, 'POST')).status, 405)
+  for (const bad of [{}, { ...browserHeaders(), cookie: 'bad' }, { ...browserHeaders(), host: 'evil.test' }, { ...browserHeaders(), origin: 'https://evil.test' }]) assert.notEqual((await hit(bad)).status, 200)
+  assert.deepEqual((await hit()).body.active, [])
+  const { withActivity, readActivity } = await import('./modules/alm-live.mjs')
+  const scope = { ...q, commits, result: row.id, rev: row.rev }
+  const fp = db.fingerprint()
+  await withActivity(dir, scope, async () => {
+    const res = await hit()
+    assert.equal(res.status, 200)
+    assert.match(JSON.stringify(res.headers), /no-store/)
+    assert.deepEqual(res.body.active, [row.id])
+    assert.deepEqual(Object.keys(res.body).sort(), ['active', 'ok', 'ttl'])
+    for (const other of [{}, { run }, { ...q, db: 'wrong' }, { ...q, run: c }]) assert.deepEqual(api.almLive(other).active, [])
+    for (const delta of [-3000, 3000]) assert.deepEqual(readActivity(dir, service, q, Date.now() + delta).active, [])
+    for (const flag of ['published', 'limited']) assert.deepEqual(readActivity(dir, { byId: () => ({ ok: true, db: { ...db, [flag]: true } }) }, q).active, [])
+    assert.equal(api.as({ kind: 'member', id: 'm', role: 'member' }).almLive?.(q)?.ok ?? false, false)
+    assert.equal(db.fingerprint(), fp)
+  })
+  assert.deepEqual(api.almLive(q).active, [])
+  await withActivity(dir, { ...scope, commits: 'b'.repeat(40) }, async () => assert.deepEqual(api.almLive(q).active, []))
+  await withActivity(dir, scope, async () => {
+    assert.ok(claim(db, { run, scenario, release: true }, 'runner', 'agent').ok)
+    assert.deepEqual(api.almLive(q).active, [])
+  })
+})
+
 test('run summary scopes verdicts to one run and treats evidence-free passes as pending', () => {
   const src = readFileSync(join(DIR, 'model.js'), 'utf8')
   const run = { name: 'one', title: 'Run' }

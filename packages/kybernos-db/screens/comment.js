@@ -213,6 +213,42 @@ function watchDocTheme() {
 }
 A.retry = () => location.reload();
 const sorry = m => { $('#main').innerHTML = `<div class="em"><p>${h(m)}</p><button class="bt soft" data-a="retry">${T('Try again')}</button></div>`; };
+// Poll independently of the journal. Never redraw a form or retain a stale
+// response after navigation, a hidden tab or a stalled request.
+let stopActivity;
+function watchActivity() {
+  stopActivity?.();
+  const box = document.querySelector('#main .alm-run'), run = S.name;
+  if (!box || document.hidden || !run || fld(BYKEY.test_run, 'status')?.keys?.[S.draft?.status] !== 'running') return;
+  const line = document.createElement('div');
+  line.className = 'alm-live'; line.setAttribute('role', 'status'); box.append(line);
+  let next, expiry, request, stopped = false;
+  stopActivity = () => { stopped = true; clearTimeout(next); clearTimeout(expiry); request?.abort(); line.remove(); };
+  async function poll() {
+    if (stopped || !line.isConnected || run !== S.name || document.hidden) return;
+    const start = performance.now();
+    request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 2000);
+    let data;
+    try {
+      const response = await fetch('/kybernos-db/alm-live' + qs({ run }), { credentials: 'same-origin', cache: 'no-store', signal: request.signal });
+      if (response.ok) data = await response.json();
+    } catch { /* a missing signal means idle */ } finally { clearTimeout(timeout); }
+    if (stopped || !line.isConnected || run !== S.name || document.hidden) return;
+    const left = Number.isFinite(data?.ttl) ? Math.min(data.ttl, 2000) - (performance.now() - start) : 0;
+    const row = left > 0 && data.ok && Array.isArray(data.active) && BYKEY.test_result.rows.find(x => x.run === run && data.active.includes(x.name) && almVerdict(x) === 'not_run');
+    const label = row ? kt('Test en cours : ', 'Testing: ') + row.title : '';
+    if (label !== line.textContent) line.textContent = label;
+    clearTimeout(expiry);
+    if (row) expiry = setTimeout(() => { line.textContent = ''; }, left);
+    next = setTimeout(poll, 750);
+  }
+  poll();
+}
+if (APP.id === 'alm') {
+  PARTS.after.push(watchActivity);
+  document.addEventListener('visibilitychange', watchActivity);
+}
 async function start() {
   document.documentElement.lang = LANG; watchDocTheme();
   $('#main').innerHTML = `<div class="em" role="status"><p>${T('Loading…')}</p></div>`;

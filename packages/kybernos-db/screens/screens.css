@@ -13,6 +13,9 @@
 :where(.kbsc) .alm-counts span:first-child{color:var(--green);background:var(--greenb)}
 :where(.kbsc) .alm-counts span:nth-child(2){color:var(--red);background:var(--redb)}
 :where(.kbsc) .alm-counts span:nth-child(3){color:var(--orange);background:var(--orangeb)}
+:where(.kbsc) .alm-live:not(:empty){display:flex;align-items:center;gap:9px;margin-top:10px;padding:10px;border-radius:8px;color:var(--blue);background:var(--blueb);overflow-wrap:anywhere}
+:where(.kbsc) .alm-live:not(:empty)::before{content:'';flex:none;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){:where(.kbsc) .alm-live:not(:empty)::before{animation:sp .9s linear infinite}}
 body{font:420 14px/1.25 var(--font,Figtree),system-ui,sans-serif;letter-spacing:0;color:var(--ink2);background:var(--bg);display:grid;grid-template-columns:224px minmax(0,1fr);overflow:hidden}
 button,input,select,textarea{font:inherit;letter-spacing:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:left}button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:2px solid var(--line2);outline-offset:1px}h1,h2,h3,h6,p,ul{margin:0;padding:0}[hidden]{display:none!important}
