@@ -174,6 +174,31 @@ test('unsupported registration consent conditions cannot become unconditional CR
   w.write('events', 'When a registration is created, call the customer to request consent')
 })
 
+test('registration consent edits remain pending when the model repeats the stored action', () => {
+  const w = world({ apps: ['sales', 'events'] })
+  for (const status of ['active', 'paused']) {
+    const text = 'When a registration is created, call the customer'
+    const { id } = w.write('events', text)
+    if (status === 'paused') good(w.act('events', 'pause', { id }))
+    const row = () => w.db.get('business_rule', id).values
+    const original = row().phrase
+    const edit = phrase => good(w.rules.act({ app: 'events', lang: 'en', op: 'edit', id, text: phrase }, NORA, { phrase, spec: JSON.parse(row().spec), unread: [] }))
+    const qualified = text + ' only with marketing consent'
+    edit(qualified)
+    assert.equal(JSON.parse(row().pending)?.phrase, qualified)
+    assert.equal(w.act('events', 'activate', { id }).error, 'incomplete')
+    assert.deepEqual([row().status, row().phrase], [status, original])
+    edit(original)
+    assert.ok(!row().pending)
+    good(w.db.update('business_rule', id, { phrase: qualified }, 'person'))
+    edit(original)
+    assert.equal(JSON.parse(row().pending)?.phrase, original)
+    assert.equal(row().phrase, qualified)
+    good(w.act('events', 'activate', { id }))
+    assert.deepEqual([row().status, row().phrase], ['active', original])
+  }
+})
+
 test('legacy registration consent in the original phrase prevents execution without mutating the rule', async () => {
   const w = world({ apps: ['sales', 'events'] })
   const event = good(w.add('event', { title: 'Workshop', date: '2030-01-01', status: 'open' })).record.id

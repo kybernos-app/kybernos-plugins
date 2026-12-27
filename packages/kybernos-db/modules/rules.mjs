@@ -432,7 +432,9 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         const next = typeof b.text === 'string' ? heard ?? readRule(b.text, { ...words, was: r.values.subject }) : isPlain(b.change) ? tweak(db, structuredClone(from), b.change, lang) : null
         if (next === null || next.phrase.trim() === '') return no('invalid', 'this cannot be changed that way')
         if (r.values.status === 'draft') { const { title, status, ...row } = draftRow(next); return change(r, row) }
-        const same = sameJson(checkSpec(next.spec), parseSpec(r.values.spec)) && next.unread.length === 0
+        // A model can add or omit a consent condition in the phrase without changing the action.
+        const same = sameJson(checkSpec(next.spec), parseSpec(r.values.spec)) && next.unread.length === 0 &&
+          (next.phrase === r.values.phrase || (!consentQualifier(next) && !consentQualifier(readOne(r))))
         return change(r, { pending: same ? null : JSON.stringify({ phrase: next.phrase, spec: next.spec, unread: next.unread, guessed: next.guessed === true, search: next.search === true }) })
       },
       discard () { const r = find(); return r === null ? gone : change(r, { pending: null }) },
