@@ -65,6 +65,46 @@ const world = ({ had = null, crm = null, ask = null } = {}) => {
 const later = () => new Promise((r) => setTimeout(r, 12))
 
 try {
+  await ok('module queue: administrator only, paid transition and company changes', async () => {
+    const { moduleActions } = await import('./modules/module-actions.mjs')
+    const ops = [], db = { journal: ({ newest, after }) => newest ? ops.slice(-1) : ops.slice(after) }
+    const q = moduleActions({ base: () => ({ db, id: 'demo' }), file: join(root, 'queue'), mayWrite: p => p === NORA })
+    const call = (app, action, data = {}) => q.act({ db: 'demo', app, action, ...data }, NORA)
+    assert.equal(q.act({ db: 'demo', app: 'crm', action: 'list' }, null).error, 'forbidden')
+    for (const [app, event] of [['sales', 'paid'], ['crm', 'company']]) {
+      const [row] = call(app, 'create', { event, kind: 'automation', text: 'Review' }).items
+      assert.equal(call(app, 'toggle', { id: row.id, active: true }).ok, true)
+    }
+    const append = (object, kind, set, prev) => ops.push({ seq: ops.length + 1, record: 'fixture', object, kind, set, prev })
+    append('orders', 'update', { stage: 'paid' }, { stage: 'new' })
+    append('orders', 'update', { stage: 'paid' }, { stage: 'paid' })
+    append('contact', 'create', { kind: 'person' }); append('contact', 'create', { kind: 'company' }); append('contact', 'update', { kind: 'company' })
+    q.tick(); q.tick()
+    assert.deepEqual(call('sales', 'list').items.map(i => i.kind), ['draft', 'automation'])
+    assert.deepEqual(call('crm', 'list').items.map(i => i.kind), ['draft', 'draft', 'automation'])
+  })
+  await ok('module queue: real stock crossings, pause, restart and app isolation', async () => {
+    const w = world(), db = w.db.info().id
+    const { adjustStock } = await import('./modules/stock.mjs')
+    const call = (action, data = {}) => w.rules.tell({ db, app: 'products', op: 'actions', action, ...data }, NORA)
+    const product = w.db.create('product', { title: 'Lamp', reorder_at: 4 }, 'person', { via: 'page' }).record.id
+    const move = quantity => { const r = adjustStock(w.db, { product, quantity, reason: 'Fixture' }, 'person', { via: 'page' }); assert.equal(r.ok, true, JSON.stringify(r)) }
+    const row = { kind: 'automation', event: 'low', text: 'Restock' }
+    assert.equal((await call('create', { ...row, db: 'wrong' })).ok, false)
+    assert.equal((await call('create', { ...row, event: 'paid' })).ok, false)
+    const [item] = (await call('create', row)).items
+    assert.equal(item.active, false)
+    move(10); move(-6); w.rules.tick(); move(6)
+    assert.equal((await call('toggle', { id: item.id, active: true })).ok, true)
+    move(-6); move(-1); move(5); move(-4); w.rules.tick(); w.make().tick()
+    const drafts = (await call('list')).items.filter(i => i.kind === 'draft')
+    assert.equal(drafts.length, 2); assert.equal(drafts[0].ref, 'product / ' + product)
+    assert.deepEqual((await call('list', { app: 'sales' })).items, [])
+    assert.equal((await call('remove', { id: item.id })).ok, false)
+    await call('toggle', { id: item.id, active: false }); move(5); move(-5); w.rules.tick()
+    assert.equal((await call('list')).items.length, 3)
+    w.service.close()
+  })
   await ok('a sentence is read without any AI, in French and in English', () => {
     const read = (text, app = 'crm') => { const r = readRule(text, { app }); return [r.spec.on, r.spec.eff, r.spec.conds, r.spec.kind, missingOf(r)] }
     assert.deepEqual(read('Deal de plus de 2 000 € → programmer un appel téléphonique'), ['deal', 'act', [{ k: 'amount', op: '>', v: 2000 }], 'call', []])

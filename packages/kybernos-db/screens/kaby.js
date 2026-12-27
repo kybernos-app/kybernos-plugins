@@ -81,15 +81,15 @@ function drawKw() {
   const n = cOpen().length, tab = (k, t) => `<button role="tab" aria-selected="${KW.tab === k}" data-a="kwtab:${k}">${t}</button>`, act = document.activeElement, id = x.contains(act) && (act.id || act.dataset.a), sel = act?.selectionStart, body = $('#kwb'), top = body.scrollTop;
   x.className = (dock ? 'dock' : '') + (small() && aim ? ' aim' : '');
   kwPut($('header', x), `<span class="kwn">${ic('kaby-comment', 19)}<b>Kaby</b><small>${h(kwName())}</small></span><button class="ib${BR ? ' on' : ''}" data-a="kwpick" aria-pressed="${!!BR}" aria-label="${kwt('Montrer une partie de l’écran', 'Point at a part of the screen')}">${ic('message-square-plus', 18)}</button><button class="ib" data-a="kwshut" aria-label="${T('Close')}">${ic('x', 18)}</button>`);
-  kwPut($('.tabs', x), KALONE ? '' : (KCHAT ? tab('chat', 'Chat') : '') + tab('com', `${kwt('Commentaires', 'Comments')} <small>${n}</small>`));
+  kwPut($('.tabs', x), KALONE ? '' : (KCHAT ? tab('chat', 'Chat') : '') + (APP.solo ? '' : tab('com', `${kwt('Commentaires', 'Comments')} <small>${n}</small>`)) + ((APP.rules || APP.id === 'crm') && DB && APP.id !== 'skills' ? tab('actions', 'Actions') : ''));
   const s = $('#br'), box = () => $('#brq'); kwPut(s, kwStrip()); s.hidden = !s._s; if (box() && box().value !== (KW.ask || BR).q) box().value = (KW.ask || BR).q;
-  body.className = KW.tab === 'com' ? 'cml' : 'chat';
-  kwPut(body, KW.tab === 'com' ? kwComments() : KW.st === 'on' ? '<div id="kwc"></div>' : KW.st === 'bad' ? `<p role="status">${h(KW.why)}</p><button class="bt soft" data-a="kwagain">${T('Try again')}</button>` : `<p role="status">${T('Opening the chat…')}</p>`);
+  body.className = KW.tab === 'chat' ? 'chat' : 'cml';
+  kwPut(body, KW.tab === 'actions' ? modulePanel() : KW.tab === 'com' ? kwComments() : KW.st === 'on' ? '<div id="kwc"></div>' : KW.st === 'bad' ? `<p role="status">${h(KW.why)}</p><button class="bt soft" data-a="kwagain">${T('Try again')}</button>` : `<p role="status">${T('Opening the chat…')}</p>`);
   body.scrollTop = top; if (id && !x.contains(document.activeElement)) { const e = document.getElementById(id) || $(`[data-a="${CSS.escape(id)}"]`, x); e?.focus({ preventScroll: true }); if (sel != null && e?.setSelectionRange) e.setSelectionRange(sel, sel); }
   pins(); kwFrames();
 }
 Object.assign(A, {
-  kwshut: kwShut, kwtab: t => { KW.tab = t; drawKw(); }, kwpick: () => { KW.ask = null; bPicking(!BR); },
+  kwshut: kwShut, kwtab: t => { KW.tab = t; drawKw(); if (t === 'actions') moduleLoad(); }, kwpick: () => { KW.ask = null; bPicking(!BR); },
   brush: () => { BSEEN = true; if (KW.open) return kwShut(); kwOpen(); if (!KCHAT) bPicking(true); },
 });
 addEventListener('resize', () => KW.open && drawKw());
@@ -106,3 +106,56 @@ try {
   }
 } catch { /* another origin */ }
 PARTS.after.push(() => { if (KW.open && kwDocked() !== document.body.classList.contains('kwdock')) drawKw(); });
+
+/* The queue belongs to the module, not to personal scheduled tasks. */
+const MA = { items: [], events: [], busy: false, error: '', edit: null };
+const maEvent = key => ({ low: kwt('Stock au seuil ou en dessous', 'Stock reaches reorder level'), paid: kwt('Commande payée', 'Order paid'), company: kwt('Entreprise créée ou modifiée', 'Company created or updated'), create: kwt('Création', 'Created'), update: kwt('Modification', 'Updated') }[key] || '') + (['create', 'update'].includes(key) ? ' · ' + MA.object : '');
+async function moduleLoad(action = 'list', extra = {}) {
+  if (MA.busy) return;
+  MA.busy = true;
+  if (!MA.events.length) drawKw();
+  try {
+    const r = await api('POST', '/rules', { db: DB, app: APP.id, op: 'actions', action, ...extra });
+    if (!r.ok) { MA.error = r.error === 'forbidden' ? kwt('Accès administrateur requis.', 'Administrator access required.') : why(r); if (r.error === 'forbidden') Object.assign(MA, { items: [], events: [], edit: null }); }
+    else { Object.assign(MA, { items: r.items, events: r.events, object: r.object, error: '' }); if (action !== 'list') MA.edit = null; }
+  } catch { MA.error = kwt('Service indisponible.', 'Service unavailable.'); }
+  finally { MA.busy = false; if (KW.open && KW.tab === 'actions') drawKw(); }
+}
+function modulePanel() {
+  const bt = (a, text, primary = false) => `<button class="bt ${primary ? 'dark' : 'soft'}" data-a="${a}">${text}</button>`;
+  const e = MA.edit, error = MA.error ? `<p role="alert">${h(MA.error)}</p>` : '';
+  if (!MA.events.length) return MA.busy ? `<p role="status">${kwt('Chargement…', 'Loading…')}</p>` : error + bt('marefresh', T('Try again'));
+  const task = kwt('Tâche ponctuelle', 'One-time task'), auto = kwt('Automatisation', 'Automation');
+  if (e) return `<div class="maq"><b>${e.kind === 'task' ? task : auto}</b>${e.kind === 'automation' ? `<label>${kwt('Quand', 'When')}<select id="maev">${MA.events.map(k => `<option value="${k}"${k === e.event ? ' selected' : ''}>${h(maEvent(k))}</option>`).join('')}</select></label>` : ''}
+    <label>${kwt('Demande pour Kaby', 'Request for Kaby')}<textarea id="matxt" maxlength="1500" rows="5" placeholder="${APP.id === 'crm' ? kwt('Recherche le site, le secteur et l’effectif.', 'Find the website, industry and headcount.') : APP.id === 'sales' ? kwt('Prépare le bon de livraison.', 'Prepare the delivery note.') : APP.id === 'products' ? kwt('Prépare un réassort.', 'Prepare a restock plan.') : kwt('Décris le résultat attendu.', 'Describe the expected result.')}">${h(e.text)}</textarea></label>
+    <p>${kwt('Brouillon uniquement. Aucun envoi automatique.', 'Draft only. Nothing is sent automatically.')}</p>${error}<div class="cmb">${bt('masave', kwt('Enregistrer', 'Save'), true)}${bt('macancel', kwt('Annuler', 'Cancel'))}</div></div>`;
+  const rows = MA.items.map(i => `<div class="maq"><small>${i.kind === 'task' ? task : i.kind === 'draft' ? kwt('À relire', 'Review') : i.active ? kwt('Active', 'Active') : kwt('Désactivée', 'Off')}</small>${i.event ? `<b>${h(maEvent(i.event))}</b>` : ''}<span>${h(i.text)}</span>${i.ref ? `<small>${h(i.ref)} · ${h(new Date(i.at).toLocaleString(LANG))}</small>` : ''}
+    <div class="cmb">${i.kind === 'automation' ? bt('matoggle:' + i.id, i.active ? kwt('Suspendre', 'Pause') : kwt('Activer', 'Activate')) : bt('mause:' + i.id, KCHAT ? kwt('Vers le chat', 'Draft in chat') : kwt('Copier', 'Copy'), true)}${!i.active && i.kind !== 'draft' ? bt('maedit:' + i.id, kwt('Modifier', 'Edit')) : ''}${!i.active ? bt('maremove:' + i.id, kwt('Retirer', 'Remove')) : ''}</div></div>`);
+  return `<div class="cmb">${bt('manew:task', '+ ' + task)}${bt('manew:automation', '+ ' + auto)}${bt('marules', kwt('Règles métier', 'Business rules'))}</div>${error}<div class="cmb"><b>${kwt('À traiter', 'Work queue')} · ${rows.length}</b><span class="sp"></span>${bt('marefresh', kwt('Actualiser', 'Refresh'))}</div>${rows.join('') || `<p class="hint">${kwt('Les demandes de ce module apparaîtront ici. Rien ne sera envoyé sans toi.', 'Requests for this module appear here. Nothing is sent without you.')}</p>`}`;
+}
+const maFind = id => MA.items.find(i => i.id === id);
+Object.assign(A, {
+  maopen: () => { kwOpen(); A.kwtab('actions'); }, marefresh: () => moduleLoad(),
+  marules: () => { kwShut(); A.nav('rules'); },
+  manew: kind => { if (!MA.events.length) return moduleLoad(); MA.edit = { kind, text: '', event: MA.events[0] }; drawKw(); $('#matxt').focus(); },
+  maedit: id => { MA.edit = { ...maFind(id) }; drawKw(); $('#matxt').focus(); },
+  macancel: () => { MA.edit = null; drawKw(); },
+  masave: () => {
+    const { id, kind } = MA.edit, text = $('#matxt').value.trim(), event = $('#maev')?.value;
+    if (!text) return $('#matxt').focus();
+    moduleLoad(id ? 'edit' : 'create', { id, kind, event, text });
+  },
+  matoggle: id => { const i = maFind(id); if (i.active || confirm(kwt('Préparer un brouillon à chaque nouvel événement ? Aucun envoi automatique.', 'Prepare a draft for each new event? Nothing is sent automatically.') + '\n' + maEvent(i.event) + '\n' + i.text)) moduleLoad('toggle', { id, active: !i.active }); },
+  maremove: id => { if (confirm(kwt('Retirer cette demande ?', 'Remove this request?'))) moduleLoad('remove', { id }); },
+  mause: async id => {
+    const i = maFind(id), text = [APP.name, i.ref, i.text, kwt('Vérifie la situation actuelle. Prépare seulement un brouillon, sans modification ni envoi.', 'Check the current state. Prepare a draft only, without changing or sending anything.')].filter(Boolean).join('\n');
+    if (!KCHAT) { try { await navigator.clipboard.writeText(text); toast(kwt('Copié', 'Copied')); } catch { prompt(kwt('À copier', 'Copy this'), text); } return; }
+    A.kwtab('chat');
+    for (let n = 0; n < 30 && KW.open && KW.tab === 'chat'; n++) {
+      if (KW.st === 'on' && host('__KB_DRAFT__')?.(KW.sid, text) === true) return;
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    if (KW.open && KW.tab === 'chat') { MA.error = kwt('Chat indisponible. Demande conservée.', 'Chat unavailable. Request kept.'); KW.tab = 'actions'; drawKw(); }
+  },
+});
+addEventListener('input', e => { if (!MA.edit) return; if (e.target.id === 'matxt') MA.edit.text = e.target.value; if (e.target.id === 'maev') MA.edit.event = e.target.value; });

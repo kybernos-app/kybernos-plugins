@@ -14,6 +14,7 @@
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { moduleActions } from './module-actions.mjs'
 import { APP_SUBJECTS, FIELD_NAMES, KINDS, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, knotOf, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
 import { isPlain, sameJson } from '../core/index.mjs'
 import { WORK, isWork, workContact, workDays, workRow, workTimes } from '../core/rule-subjects.mjs'
@@ -91,6 +92,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   }
   const on = () => { const b = base(); return b !== null && findObject(b.db.objects(), RULE) !== undefined && findObject(b.db.objects(), RUN) !== undefined ? b : null }
   const mayWrite = (person) => access === null || access.isAdmin(person)
+  const queue = moduleActions({ base, mayWrite, file: file + '.actions' })
   const currencyOf = (db) => findObject(db.objects(), 'product')?.fields.find((f) => f.key === 'price')?.currency ?? 'EUR'
 
   // ── putting them in ─────────────────────────────────────────────────────────────────────────────────────
@@ -456,6 +458,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
    */
   async function tell (body, person) {
     const b = isPlain(body) ? body : {}
+    if (b.op === 'actions') return queue.act(b, person)
     if (ask === null || typeof b.text !== 'string' || !['read', 'edit'].includes(b.op) || !Object.hasOwn(APP_SUBJECTS, b.app) || !mayWrite(person)) return act(body, person)
     const t = on()
     let text = clip(b.text, PHRASE_MAX)
@@ -528,6 +531,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
 
   /** Reads what the journal says since last time and carries out the rules it makes true. Called often; the first call only notes where the journal stands. */
   function tick () {
+    try { queue.tick() } catch (e) { log('Module queue unavailable: ' + e.message) }
     wake()
     const t = on()
     if (t === null || t.db.published === true) return 0
