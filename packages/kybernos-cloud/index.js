@@ -327,8 +327,11 @@ const readEnded = () => {
   }
 }
 
+let chatsPushGeneration = 0
+
 /** Forgets the connection, and the « ended » marker with it: a sign-out on purpose, a pairing that was refused or expired and a new pairing all start from « signed out ». */
 const clearState = () => {
+  chatsPushGeneration++
   // Both explicit sign-out and server revocation end the lifetime of cached prompts.
   emptyMemoryCache()
   emptyTeamCache()
@@ -1807,6 +1810,7 @@ const setAsideForeignConnection = () => {
 /** Then, once the settings and credentials services are there: the « kybernos » model route and credential the set-aside connection
  *  imported point at the other server and go too, so chat never keeps talking to it. */
 const cleanAfterForeignConnection = async (aside) => {
+  chatsPushGeneration++
   try {
     await removeImportedCatalog(aside.raw)
     emptyMemoryCache()
@@ -2524,6 +2528,8 @@ const chatsPushRoute = async () => {
   const { items, error } = chatsScan()
   if (error !== undefined) return { ok: false, error }
   if (items.length === 0) return { ok: false, error: 'no local session found' }
+  const file = stateFile()
+  const generation = ++chatsPushGeneration
   const res = await apiCall('/v1/dsh/sessions', {
     method: 'POST',
     token: state.token,
@@ -2538,9 +2544,11 @@ const chatsPushRoute = async () => {
     status: res.status,
     error: ok ? null : (detail !== null ? detail : (res.error || 'poussee refusee')),
   }
-  if (ok || res.status >= 400) {
+  // Return each caller's result, but only the latest push in this session may publish its status.
+  if ((ok || res.status >= 400) && generation === chatsPushGeneration && stateFile() === file) {
     try {
       const fresh = readState()
+      if (!isConnected(fresh) || fresh.token !== state.token || fresh.user?.id !== state.user?.id || fresh.account?.id !== state.account?.id) return out
       fresh.chats_last_push = { at: new Date().toISOString(), ok, scanned: out.scanned, pushed: out.pushed, error: out.error }
       writeState(fresh)
     } catch (e) { /* the state never blocks the result */ }
