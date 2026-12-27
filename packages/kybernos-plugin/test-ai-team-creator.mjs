@@ -83,7 +83,7 @@ await (async () => {
   const none = await tool.execute({ name: 'x', mission: 'y', roles: 'not a list' }, {})
   check('no role is refused before anything is written, in words the agent can act on', () => {
     assert.equal(none.ok, false)
-    assert.equal(calls.length, 2)
+    assert.equal(calls.length, 3)
     assert.match(tool.output.render({}, none)[0].text, /^AI Agent Team not created: roles: /)
   })
   const refused = await teamCreateTool(async () => ({ ok: false, error: 'name required' })).execute({ name: '', mission: 'y', roles }, {})

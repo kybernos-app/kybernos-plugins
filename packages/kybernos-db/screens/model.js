@@ -150,7 +150,7 @@ SCREEN_APPS.skills = { name: 'Skills', icon: 'sparkles', color: '#7048e8', rules
 /* what waits for the person is held by the thread of kybernos-cloud, not by a table: approvals.js reads it, makes the side and the home */
 SCREEN_APPS.approvals = { name: kt('À valider', 'To approve'), icon: 'shield-check', color: '#c2571a', tables: [], side: [], home: () => [] };
 /* an agent stays a file of this computer: agents.js reads them from the page around */
-SCREEN_APPS.agents = { name: kt('Agents IA', 'AI Agents'), icon: 'user', color: '#6741d9', tables: [], side: [], home: () => [] };
+SCREEN_APPS.agents = { name: kt('Agents IA', 'AI Agents'), icon: 'users', color: '#6741d9', tables: [], side: [], home: () => [] };
 /* the page of notes.html (notes.js), which reads the tables a note can name when the base has them */
 SCREEN_APPS.notes = { name: 'Notes', icon: 'notepad-text', color: '#b07900', side: [['note'], ['note_board']], tables: ['contact', 'orders', 'order_line', 'product', 'support_ticket', 'project', 'property', 'knowledge_article'], home: () => [] };
 /* the rules of the CRM, drawn inside the CRM's own page (kybernos-plugin/apps/crm): `solo`, one page without a menu */

@@ -39,7 +39,7 @@ test('the page is served with a session only, holds no script of its own, and st
 test('the files share one page: no name is declared twice, every icon and every action exists', () => {
   assert.doesNotThrow(() => new Script(scripts.map(src).join('\n;\n')))
   const all = scripts.map(src).join('\n')
-  const icons = new Set([...all.matchAll(/["']([a-z0-9-]+)["']: ?["']</g)].map((m) => m[1]))
+  const icons = new Set([...all.matchAll(/[{,\s]["']?([a-z0-9-]+)["']?: ?["']</g)].map((m) => m[1]))
   const asked = new Set([...ours.matchAll(/\bic\('([a-z0-9-]+)'/g), ...ours.matchAll(/'(?:soft|dark)', '([a-z0-9-]+)'\)/g), ...ours.matchAll(/\bmi\('([a-z0-9-]+)'/g), ...ours.matchAll(/icon: '([a-z0-9-]+)'/g)].map((m) => m[1]))
   assert.ok(asked.size > 12)
   assert.deepEqual([...asked].filter((i) => !icons.has(i)), [])
@@ -54,6 +54,12 @@ test('what it asks of the page around, the core answers; what an agent may do is
   assert.ok(ops.size >= 10)
   for (const op of [...ops, 'open']) assert.ok(act.includes("op === '" + op + "'"), op)
   assert.equal([...ours.matchAll(/\bfetch\(/g)].length, 1)
+  // the two other routes are only read, and every page a button opens is one of the sheet
+  assert.deepEqual([...ours.matchAll(/agCall\('(\w+)', .*?'(\/kybernos-[a-z/-]+)'\)/g)].map((m) => [m[1], m[2]]), [['GET', '/kybernos-cloud/approvals'], ['GET', '/kybernos-memory/lessons']])
+  const pages = between(core, 'const kbAgentPages = () => ({', '})')
+  const opened = new Set([...ours.matchAll(/agTo\(r, '([a-z]+)'/g), ...ours.matchAll(/'agpg:([a-z]+)\|/g)].map((m) => m[1]))
+  assert.ok(opened.size > 12)
+  for (const page of [...opened, 'members', 'instructions', 'identity']) assert.match(pages, new RegExp('[ {]' + page + ': '), page)
   assert.ok(ours.includes("AG_ROUTE = '/kybernos-cloud/agent-limits'"))
   const host = read('../kybernos-cloud/index.js')
   for (const p of ['', '/set']) assert.ok(host.includes("'/kybernos-cloud/agent-limits" + p + "'"), p)
