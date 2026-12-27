@@ -22,6 +22,7 @@ window.addEventListener('message', event => {
       availableRows=data.available
       if (menu?.length) {d.items=menu;d.order=[...menu,...d.order.filter(n=>!menu.includes(n))]}
       if (hex8(accent)) d.accent = accent
+      if (data.fields === 0 || data.fields === 1) d.extra.fields = data.fields
       d.trade = trade; d.mode = mode; night = data.dark
       accessBase=access; less = access.less; large = access.large; contrast = access.contrast
       window.studioLibrary(library)

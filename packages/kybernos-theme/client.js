@@ -8113,6 +8113,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const brand = studioLookBool(ex.brand); if (brand !== null) out.brand = brand
           const glow = studioLookBool(ex.glow); if (glow !== null) out.glow = glow
           const show = studioLookBool(ex.show); if (show !== null) out.show = show
+          const fields = studioLookInt(ex.fields, 0, 1); if (fields !== null) out.fields = fields
           const widgets = studioLookInt(ex.widgets, 0, 7); if (widgets !== null) out.widgets = widgets
           if (typeof ex.words === 'string') out.words = ex.words.slice(0, 160)
           if (typeof ex.symbol === 'string') out.symbol = ex.symbol.slice(0, 10)
@@ -8148,6 +8149,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const painted = studioLookHex(pInk)
           patch.textReply = painted !== null ? painted : (look.ink >= 1 && look.ink <= 7 ? ST_INKS[look.ink - 1] : null)
         }
+        if (look.fields !== undefined) patch.fields = look.fields === 1 ? 'blocks' : 'lines'
         if (look.side !== undefined) patch.sideTone = ['auto', 'tinted', 'darker'][look.side]
         if (look.brand !== undefined) patch.showBrand = look.brand
         if (look.glow !== undefined) patch.glow = look.glow
@@ -8355,7 +8357,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
                 if(data.type==='ready'){
                   clearTimeout(timer)
                   const st=readState()
-                  port.postMessage({type:'init',trade,saved:studioRead(studioKey()),menu:studioMenu(),available:studioRows.map(id=>menuRows().some(row=>row.id===id && !row.off)),font:studioFonts.indexOf(st.fontText),library:studioRead(studioLibraryKey),dark:schemeSombre(st),mode:['light','dark','system'].indexOf(st.mode),accent:st.acc,access:{less:!!st.reduceMotion,large:!!st.largeTargets,contrast:st.contrastMode!=='standard'}})
+                  port.postMessage({type:'init',trade,saved:studioRead(studioKey()),menu:studioMenu(),available:studioRows.map(id=>menuRows().some(row=>row.id===id && !row.off)),font:studioFonts.indexOf(st.fontText),library:studioRead(studioLibraryKey),dark:schemeSombre(st),mode:['light','dark','system'].indexOf(st.mode),accent:st.acc,fields:st.fields==='blocks'?1:0,access:{less:!!st.reduceMotion,large:!!st.largeTargets,contrast:st.contrastMode!=='standard'}})
                 }
                 if(data.type==='baseline' && !base)base=data.payload
                 if(data.type==='save'){

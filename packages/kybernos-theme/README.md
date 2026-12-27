@@ -47,8 +47,8 @@ One word, « Thème », for what used to be a display, a field of work and a loo
 
 ## Module fields (2026-12-27)
 
-`fields`: `lines` (the usual fields, name above) or `blocks` (« Blocs »: a filled box, the field's name inside, small and pale, over the value). Chosen on the Theme page, over
-whatever theme is on; colours, menu and corners do not move. It is part of a look, so a saved theme keeps it and a trade's look has its own. The page says it as
+`fields`: `lines` (the usual fields, name above) or `blocks` (« Blocs »: a filled box, the field's name inside, small and pale, over the value). Chosen in the studio
+(« Champs des modules » in Customize, drawn in its CRM preview) or on the page of the trades, over whatever theme is on; colours, menu and corners do not move. It is part of a look, so a saved theme keeps it and a trade's look has its own. The page says it as
 `<html data-kbth-fields="blocks">` (absent for `lines`): `kybernos-db/screens/comment.js` reads it for every shared screen (rules in `smart.css`), the core tells it to the CRM's
 frame (`kbPinLook`, `look.fields`), and `BLOCKS_CSS` fills the text fields of Kybernos's own pages.
 

@@ -533,5 +533,14 @@
   "unified_532": "Utilisation 8 %",
   "unified_533": " lignes",
   "presets_534": "« ",
-  "presets_535": " »."
+  "presets_535": " ».",
+  "fields_1": "Champs des modules",
+  "fields_2": "Classiques",
+  "fields_3": "Blocs",
+  "fields_4": "Le nom du champ au-dessus, ou petit et pâle dans le bloc. Les couleurs ne changent pas.",
+  "fields_5": "Fiche",
+  "fields_6": "Nom",
+  "fields_7": "Entreprise",
+  "fields_8": "E-mail",
+  "fields_9": "Valeur"
 }
