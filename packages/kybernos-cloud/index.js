@@ -83,7 +83,7 @@ import { createMandateStore } from './kyby-mandate-store.mjs'
 import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
 import { createAgentLimits } from './agent-limits.mjs'
-import { LIMITS_SEAM, createLimitsHost, jsonFile } from './agent-limits-host.mjs'
+import { LIMITS_SEAM, createLimitsHost, jsonFile, stopWorker } from './agent-limits-host.mjs'
 import { createUntrustedChats, isSafeReadTool, riskOf, bringsUntrusted, opensAddress, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
 import { LIST_TEXT, UNATTENDED_NEVER, createUnattended } from './kyby-unattended.mjs'
 import { createKybyNative, isSessionId, readPointer, writePointer } from './kyby-native.mjs'
@@ -6790,7 +6790,7 @@ const mountAgentLimits = (ctx) => {
     policy: (exec) => { const approval = ctx.get('approval'); return approval === undefined || approval === null ? 'never' : approvalPolicyOf(approval, exec) },
     ask: ({ exec, text, agent: who, turn }) => connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn, agent: who, call: { tool: exec.name, arguments: exec.arguments, sessionId: exec.agent.id } }),
     price: (provider, model, usage) => { const f = globalThis[Symbol.for('kybernos.usdOf')]; return typeof f === 'function' ? f(provider, model, usage) : null },
-    stop: (sessionId) => stopTurn({ sc: ctx.get('sessionController'), sessions: sessions(), sessionId }),
+    stop: (sessionId) => stopWorker({ sc: ctx.get('sessionController'), sessions: sessions(), sessionId, agent }),
   })
   ctx.on('tools/result', (exec) => { try { limitsHost.result(exec) } catch (e) { /* the call is not held up by this */ } })
   ctx.on('session/event', (session, event) => { try { limitsHost.event(session, event) } catch (e) { /* the answer is not held up by this */ } })

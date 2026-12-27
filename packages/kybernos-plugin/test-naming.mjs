@@ -159,7 +159,7 @@ ok('the help says: an AI Agent Team is defined by a kyber.yml and run by DSH’s
 //    (the person asked for that order on 2026-10-30; the first tab is also the one the page opens on)
 //    Since mockup v9 (2026-12-06) the page has the sheet's menu: Overview first, then Identity, Instructions, Members (the roles), Workflows…
 assert.ok(src.includes("['agent', ['identity', 'instructions', 'members', 'workflows']]"), 'the Agent Team menu has « Identity · Instructions · Members · Workflows »')
-assert.ok(src.includes("const tabPair = React.useState('Overview')"), 'an Agent Team opens on its first page, the Overview')
+assert.ok(/const tabPair = React\.useState\(\(\) => \{ const at = kbTeamOpenAt\.page; kbTeamOpenAt\.page = null; return at === null \? 'Overview' : at \}\)/.test(src), 'an Agent Team opens on its first page, the Overview')
 assert.ok(src.includes("members: kbe('Members', 'Membres')") && !/team: kbe\('Team'/.test(src), 'the roles are « Members », never « Team »')
 assert.equal(dict.get('kbui.insight').en, 'Insight')
 ok('an Agent Team’s menu is Overview · Identity · Instructions · Members · Workflows · … · Insight (« Team » is the plan)')

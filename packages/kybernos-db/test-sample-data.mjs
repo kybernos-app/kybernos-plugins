@@ -95,8 +95,9 @@ test('what a person wrote stays, with the samples it needs, and the rest goes', 
   assert.ok(r.kept.some((k) => k.id === lamp.id))
   for (const [k, x] of [['contact', mine], ['orders', real], ['order_line', line], ['product', lamp.id], ['product_variant', variant.id]]) assert.equal(db.get(k, x)?.deleted, null, k)
   assert.equal(db.get('order_line', added), null)
-  assert.equal(db.list('orders').some((o) => o.values.title === 'EX-1005'), false)
-  assert.equal(db.list('contact').some((c) => c.values.name === 'Alix Démo'), false)
+  assert.deepEqual(db.list('orders').map((o) => o.id), [real], 'the moves of the product that stays do not hold the sample orders')
+  assert.deepEqual([...new Set(db.list('product').map((p) => p.id))], [lamp.id])
+  assert.deepEqual(db.list('contact').map((c) => c.id), [mine])
   sound(db)
 })
 

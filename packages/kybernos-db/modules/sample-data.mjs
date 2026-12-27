@@ -151,13 +151,14 @@ export function eraseSample (db, { id, by = 'person', snapshot, needed = [] }) {
   const partOf = ({ obj, rec }) => (PART[obj.key] ?? []).flatMap((k) => [].concat(rec.values[k] ?? []))
   const parts = rows.filter((r) => Object.hasOwn(PART, r.obj.key))
   for (let more = true; more;) { more = false; for (const r of parts) if (!going.has(r.rec.id) && partOf(r).some((x) => going.has(x))) { going.add(r.rec.id); more = true } }
-  // what a row that stays needs stays too, whole: what it points at, and its parts
+  // what a row that stays needs stays too, whole: what it points at, and its parts. A move of stock that comes from a sample order leaves with it: it would hold the order, then its customer
+  const passing = (p) => p.obj.key === 'stock_move' && linksOf(p.obj, p.rec.values).some(([f, to]) => !['product', 'variant', 'warehouse', 'lot'].includes(f.key) && going.has(to))
   const staying = rows.filter((r) => !going.has(r.rec.id) && r.rec.deleted === null)
   const kept = []
   for (const x of needed) if (going.delete(x)) { kept.push(at.get(x)); staying.push(at.get(x)) }
   while (staying.length > 0) {
     const r = staying.pop()
-    const wanted = [...linksOf(r.obj, r.rec.values).map(([, to]) => to), ...(kept.includes(r) ? parts.filter((p) => partOf(p).includes(r.rec.id)).map((p) => p.rec.id) : [])]
+    const wanted = [...linksOf(r.obj, r.rec.values).map(([, to]) => to), ...(kept.includes(r) ? parts.filter((p) => partOf(p).includes(r.rec.id) && !passing(p)).map((p) => p.rec.id) : [])]
     for (const to of wanted) if (going.delete(to)) { const k = at.get(to); kept.push(k); staying.push(k) }
   }
   if (typeof snapshot === 'function') snapshot('before-sample-out')

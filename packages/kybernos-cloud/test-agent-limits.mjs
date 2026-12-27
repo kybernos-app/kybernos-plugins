@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { KINDS, agentsOfName, createAgentLimits, kindOf, kindOfAction, normalizeLimit, refusal } from './agent-limits.mjs'
-import { createLimitsHost, jsonFile } from './agent-limits-host.mjs'
+import { createLimitsHost, jsonFile, stopWorker } from './agent-limits-host.mjs'
 import { approvalDoorGate } from './approval-guard.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
 import { connectorsSource } from './approvals-thread.mjs'
@@ -82,6 +82,20 @@ test('« pause all » takes every agent; « resume all » leaves the one the per
   assert.deepEqual(Object.keys(r.agents).filter((id) => r.agents[id].paused).sort(), ['care', 'shop'])
   r = await w.host.set({ all: 'resume' })
   assert.deepEqual(Object.keys(r.agents).filter((id) => r.agents[id].paused), ['care'])
+})
+
+test('stopping reaches a member of a team, which the controller refuses to cancel', async () => {
+  const live = { chat: {}, writer: { parentSession: 'chat' }, deep: { parentSession: 'writer' }, other: {} }
+  const list = Object.entries(live).map(([id, header]) => ({ id, header }))
+  const cut = []; const asked = []
+  const sessions = { list: () => list, get: (id) => list.find((x) => x.id === id) }
+  const sc = { cancel: async ({ sessionId }) => { asked.push(sessionId); if (live[sessionId].parentSession) throw new Error('not a chat') } }
+  const agent = (id) => ({ cancel: (why) => { cut.push([id, why.kind]) } })
+  await stopWorker({ sc, sessions, sessionId: 'writer', agent })
+  assert.deepEqual(cut, [['writer', 'user'], ['deep', 'user']])
+  await stopWorker({ sc, sessions, sessionId: 'other', agent })
+  assert.deepEqual([cut.length, asked], [2, ['writer', 'deep', 'other']], 'a chat is cancelled by the controller only')
+  await stopWorker({ sc, sessions, sessionId: 'writer', agent: () => { throw new Error('gone') } })
 })
 
 test('a manager: absent is the owner, a name is somebody else, nobody stops the agent until there is one again', async () => {

@@ -7,6 +7,7 @@
 // Known limit, said on the page: a member the lead started under a name that is no team's and no role's is Kaby's own helper, and nothing here can tell otherwise.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { descendantsOf, stopTurn } from './turn-stop.mjs'
 import { agentsOfName, askText, isAgentId, kindOf, refusal } from './agent-limits.mjs'
 
 export const LIMITS_SEAM = Symbol.for('kybernos.agentLimits')
@@ -144,4 +145,15 @@ export function createLimitsHost (io) {
   const seam = Object.freeze({ version: 1, start: (id) => { const v = isAgentId(id) ? limits.check([id]) : { go: 'yes' }; return v.go === 'no' ? { ok: false, why: v.why } : { ok: true } }, born: (id) => limits.born(id) })
 
   return { gate, result, event, set, view: () => limits.view(), agentsOf, seam }
+}
+
+/** Stops what a session is doing. The controller refuses to cancel a member of a team or a helper (it only knows chats): those are cancelled on the engine's own agent, which ends the call under way too. */
+export async function stopWorker ({ sc, sessions, sessionId, agent }) {
+  const r = await stopTurn({ sc, sessions, sessionId })
+  for (const id of [sessionId, ...descendantsOf(sessions, sessionId)]) {
+    const of = sessions?.get?.(id)?.header?.parentSession
+    if (typeof of !== 'string' || of === '') continue
+    try { await agent(id)?.cancel?.({ kind: 'user' }) } catch (e) { /* already over */ }
+  }
+  return r
 }
