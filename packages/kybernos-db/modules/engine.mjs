@@ -9,6 +9,7 @@
 // The list of modules lives in the base itself (`db.modules()`): `{ id, version, name, description, source, state, objects, fields, views, requires, by, at, snapshot, from? }`
 // where `source` is `core` | `shipped` | `app` (made from an older app) | `kaby`, and `state` is `active` | `archived` | `removed`.
 
+import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -63,7 +64,15 @@ export function snapshot (db, dir, label, now = Date.now()) {
     if (stamp >= time) time = stamp + 1
   }
   const name = stampOf(time).replace(/[:.]/g, '-') + '-' + String(label).replace(/[^a-z0-9-]/g, '').slice(0, 40) + '.sqlite'
-  db.backup(join(dir, name))
+  // VACUUM INTO needs a new path. A failed or interrupted copy must never enter retention.
+  const pending = join(dir, '.snapshot-' + randomUUID() + '.tmp')
+  try {
+    db.backup(pending)
+    renameSync(pending, join(dir, name))
+  } catch (error) {
+    try { rmSync(pending, { force: true }) } catch { /* ignored by retention */ }
+    throw error
+  }
   // Never remove an existing backup before its replacement succeeds.
   for (const old of prior.slice(0, Math.max(0, prior.length + 1 - KEEP_SNAPSHOTS))) { try { rmSync(join(dir, old), { force: true }) } catch (e) { /* kept */ } }
   return name
