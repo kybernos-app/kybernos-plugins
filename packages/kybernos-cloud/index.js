@@ -321,6 +321,9 @@ const readEnded = () => {
 
 /** Forgets the connection, and the « ended » marker with it: a sign-out on purpose, a pairing that was refused or expired and a new pairing all start from « signed out ». */
 const clearState = () => {
+  // Both explicit sign-out and server revocation end the lifetime of cached prompts.
+  emptyMemoryCache()
+  emptyTeamCache()
   try { rmSync(stateFile(), { force: true }) } catch (e) { /* already absent */ }
   // The copy goes with it: a file removed on purpose (a sign-out) must not come back from its `.bak`.
   try { rmSync(stateFile() + '.bak', { force: true }) } catch (e) { /* already absent */ }
@@ -1408,9 +1411,6 @@ const disconnect = async () => {
   // (removeImportedCatalog needs the state to know what it put there).
   await removeImportedCatalog(state)
   clearState()
-  // The previous account's cache must never survive the sign-out: after
-  // a re-connection to ANOTHER account, it would have been served in the prompt.
-  emptyMemoryCache()
   // A team's own DSH holds a copy of the personal DSH's session (seedTeamHome): leaving it must not revoke the one the personal DSH is still using.
   if (token === null || pinnedSpace() !== '') return { ok: true, revoked: false, status: 0 }
   const res = await apiCall('/v1/session', { method: 'DELETE', token })
@@ -1802,6 +1802,7 @@ const cleanAfterForeignConnection = async (aside) => {
   try {
     await removeImportedCatalog(aside.raw)
     emptyMemoryCache()
+    emptyTeamCache()
     markApplied()
   } catch (e) { /* the route stays, without a token to use it */ }
 }
@@ -4178,7 +4179,9 @@ const teamCache = { at: 0, workspaceId: null, lessons: [], role: null, counts: {
 const teamPickStore = new Map()   // sessionId -> { key, ids, turn } : the relevance pick of the team block, apart from the memories'
 const TEAM_RELEVANCE = { ...RELEVANCE_TUNING, maxPicked: 3, maxCandidates: 8, share: 0.5 }
 
+let teamGeneration = 0
 const emptyTeamCache = () => {
+  teamGeneration++
   teamCache.at = 0
   teamCache.workspaceId = null
   teamCache.lessons = []
@@ -4194,17 +4197,20 @@ const teamBase = (workspaceId) => '/v1/workspaces/' + encodeURIComponent(workspa
 /** Re-reads the approved lessons of the active team workspace when the cache is older than its TTL (or `force`). Never throws. */
 const refreshTeamCache = async (state, force) => {
   const ws = teamNow(state)
-  if (ws.available !== true) { if (teamCache.workspaceId !== null) emptyTeamCache(); return ws }
+  if (ws.available !== true) { emptyTeamCache(); return ws }
   if (teamCache.workspaceId !== ws.workspaceId) emptyTeamCache()
   if (force !== true && teamCache.workspaceId === ws.workspaceId && Date.now() - teamCache.at < TEAM_TUNING.ttlMs) return ws
+  // Only the latest started read may publish a result, including a failure or removal.
+  const generation = ++teamGeneration
   const res = await apiCall(teamBase(ws.workspaceId) + '?view=approved&limit=' + String(TEAM_TUNING.fetchMax), { token: state.token })
+  if (generation !== teamGeneration) return ws
   const failure = teamFailure(res.status, res.body)
   teamCache.workspaceId = ws.workspaceId
   if (failure !== null || res.body === null || !Array.isArray(res.body.lessons)) {
     teamCache.error = failure !== null ? failure : 'reponse_invalide'
     // a short retry delay, not the whole TTL; what was read before stays until the workspace is no longer ours
     teamCache.at = Date.now() - TEAM_TUNING.ttlMs + 60000
-    if (teamCache.error === 'espace_introuvable') { teamCache.lessons = []; teamCache.role = null; teamCache.counts = { approved: 0, pending: 0 } }
+    if (teamCache.error === 'espace_introuvable') { teamCache.lessons = []; teamCache.role = null; teamCache.counts = { approved: 0, pending: 0 }; teamPickStore.clear() }
     return ws
   }
   // A row that is not an object (the server's list is typed, a proxy's or a broken deploy's is not) is not a lesson: it is dropped, and a list
