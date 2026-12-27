@@ -88,7 +88,7 @@ const wide = () => innerWidth > 760;
 A.sidefold = () => { MINI = !MINI; drawSide(); $('#side [data-a=sidefold]').focus({ preventScroll: true }); };
 addEventListener('resize', () => { if (MINI !== document.body.classList.contains('mini') || MINI) drawSide(); });
 function drawSide() {
-  const mini = (MINI || (document.body.classList.contains('kwdock') && innerWidth <= 1250)) && wide(), al = l => mini ? ` aria-label="${h(l)}"` : ''; document.body.classList.toggle('mini', mini);
+  const mini = MINI && wide(), al = l => mini ? ` aria-label="${h(l)}"` : ''; document.body.classList.toggle('mini', mini);
   const a = APPS[S.app]; let sec = null;
   const items = a.side.filter(e => { if (!e.sub) sec = e; return !e.off && !(e.sub && sec?.off); });
   let cur = null;

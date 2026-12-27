@@ -43,7 +43,7 @@ function kwOpen(tab = 'chat') {
 }
 function kwShut() { if (!KW.open) return; BR = null; Object.assign(KW, { open: false, ask: null, side: '', draft: '' }); drawKw(); kwFollow(); isBoard() ? draw() : drawSide();
   const trigger = $('#side [data-a="brush"]');
-  (trigger?.getClientRects().length ? trigger : $('#main .burger'))?.focus({ preventScroll: true });
+  (trigger?.getClientRects().length && innerWidth > 760 ? trigger : $('#main .burger'))?.focus({ preventScroll: true });
 }
 function kaby({ text = '', skill = '', at = null, label = '', send = false, side = '' } = {}) {
   if (!KCHAT && !at) return false;
@@ -74,6 +74,7 @@ A.kwnotes = async () => { const r = await cAct('send', { ids: CM.filter(c => c.s
 const kwPut = (e, s) => { if (e._s === s) return; e._s = s; e.innerHTML = s; };
 function drawKw() {
   const aim = !!(BR && !BR.t && !BR.all);
+  window.frameElement?.toggleAttribute('data-kaby-open', KW.open);
   const main = $('#main'); if (main) main.inert = KW.open && small() && !aim;
   let x = $('#kw'); const b = document.body.classList, dock = kwDocked(); b.toggle('kwon', KW.open); b.toggle('kwdock', dock); b.toggle('brushing', !!BR); if (!KW.open) { x?.remove(); $('#pins')?.remove(); return kwFrames(); }
   if (!x) { x = document.createElement('section'); x.id = 'kw'; x.setAttribute('role', 'dialog'); x.setAttribute('aria-label', 'Kaby'); x.innerHTML = '<header></header><div class="tabs" role="tablist"></div><div id="br"></div><div id="kwb"></div>'; document.body.append(x); }

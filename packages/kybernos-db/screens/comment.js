@@ -61,7 +61,6 @@ const pathOf = el => { const p = []; for (; el && el.id !== 'main'; el = el.pare
 const small = () => innerWidth <= 900;
 function choose(el) {
   Object.assign(BR, { el, path: pathOf(el), t: bName(el), all: false }); KW.ask = null; if (KCHAT) KW.tab = 'chat'; drawBr();
-  if (small()) { const r = el.getBoundingClientRect(), y = $('#kw').getBoundingClientRect().top - 14, s = el.closest('.pk') || $('.ds,.ho,.lw,#main') && [...function* () { for (let e = el.parentElement; e; e = e.parentElement) yield e; }()].find(e => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (s && r.top + Math.min(r.height, 90) > y) s.scrollTop += r.top + Math.min(r.height, 90) - y; }
   place(); $('#brq').focus({ preventScroll: true });
 }
 A.bwide = () => { const w = wider(); if (w) choose(w); };
