@@ -1180,10 +1180,12 @@ export function handleCrmRequest (filePath, method, pathname, body, opts) {
   }
 }
 
+/** The made-up contacts the business base holds (kybernos-db/modules/sample-data.mjs). */
+const baseSamples = () => { try { return baseDoor()?.samples?.() ?? [] } catch (e) { return [] } }
 /** What the page reads besides the records. */
 export function crmStatusOf (data) {
   const ids = sampleIds(data)
-  return { deals: data.deals || [], held: crmHeld(data), samples: { companies: [...ids.companies], contacts: [...ids.contacts], activities: [...ids.activities] } }
+  return { deals: data.deals || [], held: crmHeld(data), samples: { companies: [...ids.companies], contacts: [...ids.contacts], activities: [...ids.activities], base: baseSamples() } }
 }
 
 function answerCrm (filePath, method, pathname, body, opts) {

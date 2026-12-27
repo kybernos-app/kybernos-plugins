@@ -165,13 +165,13 @@ try {
       assert.deepEqual(data.contacts.map((c) => c.name).sort(), ['Marcus Lindholm', 'Real Person'])
       assert.deepEqual(data.companies.map((c) => c.id).sort(), ['co_helios', 'co_nordic'])
       assert.equal(data.activities.length, 0)
-      assert.deepEqual(crmStatusOf(data).samples, { companies: [], contacts: [], activities: [] })
+      assert.deepEqual(crmStatusOf(data).samples, { companies: [], contacts: [], activities: [], base: [] })
 
       // a base made before this version has them as rows
       const extra = buildSeedCrmData()
       createContact(other, extra.contacts.find((c) => c.id === 'ct_6'), { author: 'person' })
       addActivity(other, extra.activities.find((a) => a.id === 'act_7'), { author: 'person' })
-      assert.deepEqual(crmStatusOf(readCrmData(other)).samples, { companies: [], contacts: ['ct_6'], activities: ['act_7'] })
+      assert.deepEqual(crmStatusOf(readCrmData(other)).samples, { companies: [], contacts: ['ct_6'], activities: ['act_7'], base: [] })
       const gone = removeSamples(other, { author: 'person' })
       assert.deepEqual(gone.removed, { companies: 0, contacts: 1, activities: 1 })
       assert.deepEqual(readCrmData(other).contacts.map((c) => c.name).sort(), ['Marcus Lindholm', 'Real Person'])

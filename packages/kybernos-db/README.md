@@ -116,6 +116,18 @@ The registry of the modules is the meta key `modules` of the base (`db.modules()
 
 Tests: `test-modules.mjs`.
 
+### Sample data (`modules/sample-data.mjs`, `modules/samples/`, `screens/samples.js`, since 2026-12-27)
+
+One button fills an app with made-up rows, the same one takes them out: `POST /kybernos-db/module { db, id, op: sample | unsample }`, owner only, after a copy of the base, all or nothing.
+
+- A sample row is known by its maker in the journal (`sample:<module>`), never by its content, so a real row that looks alike is safe. The shared customers, products and staff have makers of
+  their own (`sample:kit-<kit>`) and leave with the last app that uses them.
+- Taking them out erases the rows and their history (`db.eraseSamples`, which refuses any other row). A sample a real row points at is kept and named; the deals of the CRM count as real rows.
+- Rules, reminders and publishing skip sample rows. Books, Banking and the like refuse samples once a real invoice or payment exists. The till gets products and stock but no ticket, since a
+  ticket can never be erased.
+- The button stands in the sidebar while the app is empty or holds samples, otherwise only in the menus. The CRM page has its own (`apps/crm/index.html`, bridge action `db:samples`).
+- A new module: add its rows to `modules/samples/`, in English and French. Tests: `test-sample-data.mjs`.
+
 ## ALM: tests, bugs and versions (`modules/alm*`, since 2026-12-25)
 
 `alm.json` holds the versions, milestones, scenarios, test cases, plans, runs, results and bugs of a project; `alm-fixes.json` adds the fix campaigns, their worktrees and the deliveries

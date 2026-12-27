@@ -27,7 +27,7 @@ import { BUSY_MS, openReading, settleJournal, sqliteOf } from './sqlite.mjs'
 import { makeUlid } from './ulid.mjs'
 import { PROJECT_RULES } from '../modules/project-rules.mjs'
 import { evaluateRules } from '../core/rules.mjs'
-import { HOST_WRITERS, RULE, RULE_TABLES, activeRules, guardRule, ruled, stopped, stopping, viewsOf as ruleViewsOf } from '../modules/rule-check.mjs'
+import { RULE, RULE_TABLES, activeRules, guardRule, hostWriter, isSample, ruled, stopped, stopping, viewsOf as ruleViewsOf } from '../modules/rule-check.mjs'
 
 /** The rules shipped modules put on the fields of their own tables: `{ module, source, versions, object, fields: { key: (value) => null | { code, message } } }`. */
 const MODULE_RULES = [PROJECT_RULES]
@@ -203,7 +203,7 @@ function makeDb (handle, file, ports) {
   const ruleViews = (object, kind, before, after, settled) => (ruled(object) ? ruleViewsOf(ruleRead, { object, kind, before, after }, settled) : [])
   const businessRefusal = (obj, before, after, op) => {
     if (RULE_TABLES.includes(obj.key)) { const why = guardRule(obj.key, before, after, op.by); return why === null ? null : refuse('rule_locked', why) }
-    if (!ruled(obj.key) || HOST_WRITERS.includes(op.by)) return null
+    if (!ruled(obj.key) || hostWriter(op.by)) return null
     const rules = businessRules().filter((r) => r.spec.eff === 'block')
     if (rules.length === 0) return null
     const views = ruleViews(obj.key, op.kind, before, after)
@@ -761,6 +761,41 @@ function makeDb (handle, file, ports) {
     return out
   }
 
+  /**
+   * How many sample records each maker put in (modules/sample-data.mjs): `{ 'sample:products': 12 }`. Read again only when something changed.
+   */
+  let sampleCount = { key: '', by: {} }
+  const samples = () => {
+    const key = fingerprint()
+    if (sampleCount.key !== key) sampleCount = { key, by: Object.fromEntries(prepare("SELECT actor, count(*) AS n FROM ops WHERE kind = 'create' AND actor >= 'sample:' AND actor < 'sample;' GROUP BY actor").all().map((r) => [r.actor, Number(r.n)])) }
+    return { ...sampleCount.by }
+  }
+  /**
+   * Takes sample records out for good, their history with them, so that neither the trash nor the journal keeps something that never happened. `rows` is `[{ object, id }]`: a record a sample maker
+   * made, or one that points at a record of the list (the line somebody added to a sample order). Anything else is refused, and nothing is then taken. `{ ok: true, records }`.
+   */
+  const eraseSamples = (rows, by) => {
+    if (!validBy(by)) return invalid([{ path: 'by', code: 'by', message: 'who did it: 1 to 64 characters' }])
+    return write(() => {
+      if (archivedAt() !== null) return refuse('archived', 'the app is archived: restore it first')
+      const ids = new Set(rows.map((r) => r.id))
+      for (const { object, id } of rows) {
+        const obj = objOf(object)
+        const rec = obj === undefined || !isUlid(id) ? null : readRecord(obj, id)
+        if (rec === null) return refuse('missing', 'no such record')
+        if (!isSample(rec.created.by) && !obj.fields.some((f) => f.type === 'relation' && [].concat(rec.values[f.key] ?? []).some((x) => ids.has(x)))) return refuse('not-sample', 'this record is not a sample')
+      }
+      for (const { object, id } of rows) {
+        prepare('DELETE FROM ops WHERE object = ? AND record = ?').run(object, id)
+        prepare(`DELETE FROM ${q(tableName(object))} WHERE id = ?`).run(id)
+      }
+      if (hasRuleHistory()) handle.exec('DELETE FROM rule_audit WHERE op NOT IN (SELECT id FROM ops WHERE id IS NOT NULL)')
+      if (hasSigns()) handle.exec('DELETE FROM op_signs WHERE op NOT IN (SELECT id FROM ops WHERE id IS NOT NULL)')
+      // the last line of the journal may be the same as before: a new version tells the open pages to read again
+      return { ok: true, records: rows.length, version: commitCatalog('erase-samples', by, catalog().objects) }
+    })
+  }
+
   /** Puts the whole db away (or brings it back): it is hidden from the lists and takes no write meanwhile. */
   const archive = (by) => {
     live()
@@ -903,6 +938,8 @@ function makeDb (handle, file, ports) {
     archiveObject: (key, by) => setArchived(key, by, true),
     restoreObject: (key, by) => setArchived(key, by, false),
     deleteObject,
+    samples,
+    eraseSamples,
     archive,
     unarchive,
     /** The modules this app holds (`[]` when none): `[{ id, version, name, state, objects, … }]`, see modules/engine.mjs. */

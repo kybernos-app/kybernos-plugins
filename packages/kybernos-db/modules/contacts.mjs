@@ -4,6 +4,7 @@
 // its contacts and companies are rows of that table (a company is a row whose « Kind » is company), with the CRM module's fields (stage, deal value, role…).
 // The door only reaches the `contact` and `activity` tables of the business base, through the store's own calls, so every rule of the base still holds and its journal says who wrote.
 
+import { isSample } from './rule-check.mjs'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -107,6 +108,8 @@ export function contactsDoor (service, { hold } = {}) {
       if (!b.ok) return fail('failed', b.message || b.code)
       return put(b, crmManifest(), by)
     },
+    /** The ids of the made-up contacts (sample-data.mjs), so that the CRM marks them. */
+    samples () { const b = linked(); return b === null || b.db.samples === undefined || Object.keys(b.db.samples()).length === 0 ? [] : b.db.list('contact').filter((r) => isSample(r.created.by)).map((r) => r.id) },
     /** `{ ok: true, db, fields, records: [{ id, values, modified }] }`, the rows not deleted; `{ ok: false, error: 'not_linked' }` before `link`. */
     list () {
       const b = linked()

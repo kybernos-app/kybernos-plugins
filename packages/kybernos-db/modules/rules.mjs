@@ -23,7 +23,7 @@ import { findObject } from '../store/catalog.mjs'
 import { activeIn, almManifest } from './alm.mjs'
 import { installModule, languageOfDb, readBusiness } from './engine.mjs'
 import { upgradeModule } from './module-upgrade.mjs'
-import { HOST_WRITERS, RULE, RUN, TICKET, companyRow, contactRow, dealRow, productRow, ruled, stopped, stopping, ticketRow, waitsOf } from './rule-check.mjs'
+import { RULE, RUN, TICKET, companyRow, contactRow, dealRow, hostWriter, isSample, productRow, ruled, stopped, stopping, ticketRow, waitsOf } from './rule-check.mjs'
 import { validateModule } from './spec.mjs'
 
 /** One text said in the language asked for. */
@@ -550,7 +550,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       const sizes = new Map()
       for (const op of ops) if (op.sign?.batch !== undefined) sizes.set(op.sign.batch, (sizes.get(op.sign.batch) ?? 0) + 1)
       for (const op of ops) {
-        if (HOST_WRITERS.includes(op.by) || op.source === 'sql' || (sizes.get(op.sign?.batch) ?? 0) > BULK) continue
+        if (hostWriter(op.by) || op.source === 'sql' || (sizes.get(op.sign?.batch) ?? 0) > BULK) continue
         const mine = rules.filter((r) => op.at >= r.since)
         if (mine.length === 0) continue
         for (const v of viewsAt(db, op)) for (const r of mine) if (r.spec.on === v.on && (r.spec.who === 'all' || op.by === 'agent' || op.by === 'kaby') && meets(r.spec, v) && perform(db, r, v)) n += 1
@@ -558,6 +558,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     }
     return n + daily(db)
   }
+  /** Time passes for a sample record too, but nobody waits for it. */
+  const sampled = (db, on, id) => { const key = on === 'company' ? 'contact' : on; return findObject(db.objects(), key) !== undefined && isSample(db.get(key, id)?.created.by) }
   /** The rules about time that passes, once an hour at most: they play when the limit is reached AFTER they were switched on. */
   let lastDaily = 0
   function daily (db) {
@@ -570,7 +572,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       for (const d of recordsOf(db, r.spec.on)) {
         // what grows reaches the limit a number of days after its start; what is left before a date goes under it as many days before the end
         const reached = down ? d.since[c.k] - c.v * DAY : d.since[c.k] + (c.op === '>' ? c.v + 1 : c.v) * DAY
-        if (holdsNow(r.spec, d.row) && reached >= Date.parse(r.since) && perform(db, r, { ...d, on: r.spec.on })) n += 1
+        if (holdsNow(r.spec, d.row) && reached >= Date.parse(r.since) && !sampled(db, r.spec.on, d.id) && perform(db, r, { ...d, on: r.spec.on })) n += 1
       }
     }
     return n

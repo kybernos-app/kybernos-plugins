@@ -359,7 +359,7 @@ export function apply (ctx, options = {}) {
     const remote = publisher === null ? undefined : { info: (id) => publisher.info(id), hosting: () => publisher.hostingState() }
     let moduleAdded = () => {} // the tools of a module, once the tools are there
     const cards = makeCards({ file: join(dirname(dbsDir(home)), 'cards.json') })
-    const api = makeApi({ service: seen, ports: { cards, paths: pathsOf(dbsDir(home)), added: (id) => moduleAdded(id), hold: (...args) => (held === null ? NOT_HELD : held.call(...args)), markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
+    const api = makeApi({ service: seen, ports: { cards, paths: pathsOf(dbsDir(home)), deals: () => globalThis[Symbol.for('kybernos.crm')]?.deals?.() ?? [], added: (id) => moduleAdded(id), hold: (...args) => (held === null ? NOT_HELD : held.call(...args)), markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
     // The usual Tables listener serves owner routes. Never offer it as a
     // member gateway. Only a trusted host can inject a separate registrar,
     // an explicit database and its administrator-managed policy file.

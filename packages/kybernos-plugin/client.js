@@ -17930,6 +17930,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                   url = '/kybernos-db/view'; method = 'POST'
                   body = { db: String(payload.db || ''), object: String(payload.object || ''), op: 'save', view: payload.view && typeof payload.view === 'object' ? payload.view : {} }
                 }
+                else if (action === 'db:samples') {
+                  // the made-up contacts of the CRM, put in or taken out (kybernos-db/modules/sample-data.mjs)
+                  url = '/kybernos-db/module'; method = 'POST'
+                  body = { op: payload.on === true ? 'sample' : 'unsample', db: String(payload.db || ''), id: 'crm' }
+                }
                 else if (action === 'db:records') url = '/kybernos-db/records?' + q({ db: payload.db, object: payload.object, limit: String(Math.min(Number(payload.limit) || 200, 500)), q: typeof payload.q === 'string' ? payload.q.slice(0, 200) : '', flt: typeof payload.flt === 'string' ? payload.flt.slice(0, 8000) : '', sorts: typeof payload.sorts === 'string' ? payload.sorts.slice(0, 1000) : '' })
                 else if (action === 'db:maplib') {
                   // the map library the Apps page uses (served by kybernos-db), as text: the frame has no origin of its own to load it with

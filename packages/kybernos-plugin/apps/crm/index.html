@@ -1019,6 +1019,8 @@ body { font-family:var(--letters,Figtree),system-ui,sans-serif; font-weight:420;
 /* the cards, letters and weights of Products */
 .nav-btn { font-weight:420; padding:0 11px; }
 .nav-btn.active { font-weight:560; }
+.sample-btn { display:flex; align-items:center; justify-content:flex-start; gap:9px; margin-top:auto; }
+.sample-btn[hidden] { display:none; }
 .brand-name { font-weight:640; }
 #lhead #primary-cta { font-weight:560; padding:0 13px; }
 .card { border-radius:calc(16px*var(--rk)); padding:18px; box-shadow:none; }
@@ -1141,6 +1143,7 @@ body { font-family:var(--letters,Figtree),system-ui,sans-serif; font-weight:420;
         <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Rules</span></span>
       </button>
     </nav>
+    <button type="button" class="nav-btn sample-btn" id="sample-btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span></span></button>
     <div class="brand-sub js-sync-status" id="sync-status"><span class="sync-dot"></span>Loading…</div>
   </aside>
 
@@ -1263,14 +1266,15 @@ body { font-family:var(--letters,Figtree),system-ui,sans-serif; font-weight:420;
   let loaded = false;      // the first answer is in
   let loadError = '';
   let held = null;         // why nothing can be written now: 'base_archived', 'base_off', 'base_unreadable' or null
-  let samples = { contacts: new Set(), companies: new Set(), activities: new Set() }; // the sample records of an older version, still as they were shipped
+  let samples = { contacts: new Set(), companies: new Set(), activities: new Set(), base: new Set() }; // the sample records of an older version, still as they were shipped; `base`: those of the business base
+  const isExample = (kind, id) => samples[kind].has(id) || samples.base.has(id);
   const isList = (d) => Boolean(d && Array.isArray(d.contacts) && Array.isArray(d.companies) && Array.isArray(d.activities));
   function takeData(d) {
     if (!isList(d)) return false;
     portraits = new Map();
     delete bvTitles.contact;
     db = { deals: Array.isArray(d.deals) ? d.deals : [], contacts: d.contacts, companies: d.companies, activities: d.activities };
-    if (d.samples && typeof d.samples === 'object') samples = { contacts: new Set(d.samples.contacts || []), companies: new Set(d.samples.companies || []), activities: new Set(d.samples.activities || []) };
+    if (d.samples && typeof d.samples === 'object') samples = { contacts: new Set(d.samples.contacts || []), companies: new Set(d.samples.companies || []), base: new Set(d.samples.base || []), activities: new Set(d.samples.activities || []) };
     if (d.held !== undefined) held = d.held || null;
     loaded = true; loadError = '';
     return true;
@@ -2543,11 +2547,11 @@ function docIdentity(kind, value, options, h) {
   // What each cell of a list says; the first one is the name, with a line under it
   const CELLS = {
     contacts: {
-      name: r => identity('contact', r) + two(exTag(samples.contacts.has(r.id), r.name), u(r.role || r.email || r.phone || '')), stage: r => stageBadge(r.stage),
+      name: r => identity('contact', r) + two(exTag(isExample('contacts', r.id), r.name), u(r.role || r.email || r.phone || '')), stage: r => stageBadge(r.stage),
       company: r => { const co = companyById(r.companyId); return co ? companyLink(co) : '—'; },
       heat: r => { const x = heatOf(r); return x ? `<span title="${HEAT_TIP}">${docDisplay('Temperature', x[0], { level: x[1] })}</span>` : '—'; }, last: r => { const k = lastTalk(r.id); return k ? `<span class="${isQuiet(r.id) ? 'warn' : ''}">${esc(sayDay(k))}</span>` : '—'; }
     },
-    companies: { name: r => identity('company', r) + two(exTag(samples.companies.has(r.id), r.name), u(r.domain || '')), industry: r => u(r.industry), location: r => u(r.location), people: r => num(peopleOf(r.id).length), pipe: r => { const n = dealSum(openDealsOf(r.id)); return n ? `<b>${fmtMoney(n)}</b>` : '—'; } },
+    companies: { name: r => identity('company', r) + two(exTag(isExample('companies', r.id), r.name), u(r.domain || '')), industry: r => u(r.industry), location: r => u(r.location), people: r => num(peopleOf(r.id).length), pipe: r => { const n = dealSum(openDealsOf(r.id)); return n ? `<b>${fmtMoney(n)}</b>` : '—'; } },
     deals: {
       name: r => { const co = companyById(r.companyId), c = contactById(r.contactId); return (co ? identity('company', co) : `<span class="mark">${ic('deal')}</span>`) + two(u(r.title), [c, co].filter(Boolean).map(x => u(x.name)).join(' · ')); },
       stage: r => stageBadge(r.stage, dealLabel), amount: r => `<b>${fmtMoney(r.amount)}</b>`, odds: r => docDisplay('Progress', r.odds), step: r => isOpenDeal(r) ? sayStep(stepOf(r)) : '—'
@@ -2981,7 +2985,7 @@ function docDisplay(kind, value, options = {}) {
     const actBtn = (attrs, icon, label, primary) => '<button type="button" class="btn btn-sm' + (primary ? ' btn-primary' : '') + '" ' + attrs + '>' + ic(icon, 'sm') + ' ' + label + '</button>';
     const head = '<section class="rec-head person">' + identity('contact', c, 'record') + '<div class="rec-main">' +
       '<div class="rec-kicker">' + esc([c.role || 'Contact', co ? co.name : ''].filter(Boolean).join(' · ')) + '</div>' + titleCell('contact', c) +
-      '<div class="rec-chips">' + (samples.contacts.has(c.id) ? '<span class="badge example">Example</span>' : '') + crmStagePill(c.stage) + (c.needsAction ? '<span class="bv-pill" style="--pc:' + BV_COLORS.red + '">Needs action</span>' : '') + '</div>' +
+      '<div class="rec-chips">' + (isExample('contacts', c.id) ? '<span class="badge example">Example</span>' : '') + crmStagePill(c.stage) + (c.needsAction ? '<span class="bv-pill" style="--pc:' + BV_COLORS.red + '">Needs action</span>' : '') + '</div>' +
       '<div class="rec-acts">' + actBtn('data-kaby-call="' + esc(c.id) + '" title="Ask Kaby to call back"', 'phone', 'Call back', true) + actBtn('data-kaby-email="' + esc(c.id) + '" title="Ask Kaby to reply"', 'mail', 'Reply') + actBtn('data-delete-contact="' + esc(c.id) + '"', 'x', 'Delete') + '</div>' +
       '</div></section>';
     const info = head + figures([[word('Estimated value', 'Valeur estimée'), fmtMoney(c.dealValue)], [word('Open deals', 'Affaires ouvertes'), fmtMoney(dealSum(openDealsOf(c.id)))], [word('Last exchange', 'Dernier échange'), lastTalk(c.id) ? esc(sayDay(lastTalk(c.id))) : '—'], stepFigure(nextStep(c.id))]) + ideasBox('contacts', c) + fieldsCard('contact', c);
@@ -3095,7 +3099,26 @@ function docDisplay(kind, value, options = {}) {
   // ── The business base, seen from the CRM: the contacts it shares, and what the other modules hold about them ────────────────
   // Kybernos keeps one business base made of modules (kybernos-db). Each has its own page (Sales, Products…): here, only its views of the contacts and, on a contact's
   // sheet, the rows linked to it, which open in their module. Read through the host (the page has no origin of its own).
-  const bizState = { db: null, objects: [], rows: {}, photos: {}, links: {}, crmLinked: false };
+  const bizState = { db: null, objects: [], rows: {}, photos: {}, links: {}, crmLinked: false, samples: null };
+  // the sample data of the business base (kybernos-db/modules/sample-data.mjs): how much the CRM put in, null when this person does not decide about it
+  const baseSamples = () => (bizState.crmLinked && held === null ? bizState.samples : null);
+  function drawSampleButton() {
+    const b = document.getElementById('sample-btn'), n = baseSamples();
+    b.hidden = n === null;
+    b.lastElementChild.textContent = n > 0 ? word('Remove the samples', 'Retirer les exemples') : word('Load sample data', 'Charger des exemples');
+    b.title = n > 0 ? word('Sample data is shown in the CRM', 'Des données d’exemple sont affichées dans le CRM') : word('Fill the CRM with made-up contacts, easy to remove', 'Remplir le CRM avec des contacts inventés, faciles à retirer');
+  }
+  async function setSamples(on) {
+    const b = document.getElementById('sample-btn');
+    b.disabled = true;
+    try {
+      const r = await bridgeCall('db:samples', { db: bizState.db, on }, 20000);
+      await loadBusiness();
+      await reload();
+      showToast(on ? word(r.rows + ' sample records added. One click removes them all.', r.rows + ' lignes d’exemple ajoutées. Tout s’enlève en un clic.') : r.kept.length > 0 ? word('Samples removed, except what your own data needs: ', 'Exemples retirés, sauf ce dont tes propres données ont besoin : ') + r.kept.slice(0, 3).map((k) => k.title).join(', ') : word('Samples removed. Your data did not change.', 'Exemples retirés. Tes données n’ont pas changé.'));
+    } catch (e) { showToast(on ? word('The samples could not be loaded. Nothing changed.', 'Les exemples n’ont pas pu être chargés. Rien n’a changé.') : word('The samples could not be removed. Nothing changed.', 'Les exemples n’ont pas pu être retirés. Rien n’a changé.')); }
+    b.disabled = false;
+  }
   const bizObject = (key) => bizState.objects.find((o) => o.key === key) || null;
 
   async function loadBusiness() {
@@ -3106,9 +3129,12 @@ function docDisplay(kind, value, options = {}) {
       bizState.db = base ? base.id : null;
       bizState.objects = base ? base.objects : [];
       bizState.crmLinked = Boolean(base && base.modules.some((m) => m.id === 'crm' && m.state === 'active'));
+      bizState.samples = base && base.samples ? base.samples.crm || 0 : null;
     } catch (e) {
-      bizState.db = null; bizState.objects = []; bizState.crmLinked = false;
+      bizState.db = null; bizState.objects = []; bizState.crmLinked = false; bizState.samples = null;
     }
+    drawSampleButton();
+    renderNotice();
     portraits = new Map();
     delete bvTitles.contact;
     bizState.links = {};
@@ -3706,6 +3732,8 @@ function docDisplay(kind, value, options = {}) {
     if (held === 'base_archived') html = '<div class="notice warn"><span><b>Your business base is archived.</b> The CRM can be read, nothing can be added or changed until it is restored.</span><button type="button" class="btn btn-sm btn-primary" data-restore-base>Restore the base</button></div>';
     else if (held !== null) html = '<div class="notice warn"><span><b>The CRM can only be read for now.</b> ' + esc(held === 'base_off' ? 'Its module is turned off in your business base.' : 'Your business base cannot be read.') + '</span></div>';
     else if (samples.contacts.size + samples.companies.size + samples.activities.size > 0) html = '<div class="notice"><span><b>Example records are mixed with yours.</b> They are invented and marked « Example ». Records you changed are kept.</span><button type="button" class="btn btn-sm" data-remove-samples>Remove the examples</button></div>';
+    else if (baseSamples() === 0 && loaded && db.contacts.length + db.companies.length === 0) html = '<div class="notice"><span><b>' + word('Your CRM is empty.', 'Ton CRM est vide.') + '</b> ' + word('Look at it with made-up contacts first, if you like.', 'Tu peux d’abord le découvrir avec des contacts inventés.') + '</span><button type="button" class="btn btn-sm" data-samples>' + word('Load sample data', 'Charger des exemples') + '</button></div>';
+    else if (baseSamples() > 0) html = '<div class="notice"><span>' + word('Sample data is shown in the CRM.', 'Des données d’exemple sont affichées dans le CRM.') + '</span><button type="button" class="btn btn-sm" data-samples>' + word('Remove the samples', 'Retirer les exemples') + '</button></div>';
     if (el.innerHTML !== html) el.innerHTML = html;
   }
 
@@ -3787,7 +3815,7 @@ function docDisplay(kind, value, options = {}) {
       actBadge.style.display = liveEventsCount > 0 ? 'inline-block' : 'none';
     }
 
-    document.querySelectorAll('.nav-btn').forEach((btn) => {
+    document.querySelectorAll('.nav-btn[data-page]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.page === ui.page);
     });
 
@@ -4034,7 +4062,7 @@ function docDisplay(kind, value, options = {}) {
       }
       render(); return;
     }
-    const navBtn = e.target.closest('.nav-btn');
+    const navBtn = e.target.closest('.nav-btn[data-page]');
     if (navBtn) { goPage(navBtn.dataset.page); return; }
 
     if (byId('sync-assets-btn')) {
@@ -4082,9 +4110,14 @@ function docDisplay(kind, value, options = {}) {
         .catch(() => { btn.disabled = false; showToast('The base could not be restored. Try from the Applications page.'); });
       return;
     }
+    if (e.target.closest('[data-samples], #sample-btn')) {
+      if (baseSamples() > 0) confirmModal(word('Remove the samples?', 'Retirer les exemples ?'), word('The sample contacts and activities go, with the changes you made to them. Your own records stay, and a sample they need is kept.', 'Les contacts et activités d’exemple partent, avec les changements que tu y as faits. Tes propres fiches restent, et un exemple dont elles ont besoin est gardé.'), word('Remove', 'Retirer'), () => setSamples(false));
+      else void setSamples(true);
+      return;
+    }
     if (e.target.closest('[data-remove-samples]')) {
       confirmModal('Remove the examples?', 'The example contacts, companies and activities leave the CRM. Your own records stay. You can undo it from Changes.', 'Remove', async () => {
-        if (await save('crm:removeSamples', {})) { samples = { contacts: new Set(), companies: new Set(), activities: new Set() }; showToast('The examples are removed.'); }
+        if (await save('crm:removeSamples', {})) { samples = { contacts: new Set(), companies: new Set(), activities: new Set(), base: samples.base }; showToast('The examples are removed.'); }
       });
       return;
     }

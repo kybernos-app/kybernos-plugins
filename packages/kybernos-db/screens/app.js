@@ -102,7 +102,7 @@ function drawSide() {
     <div class="sf"><button class="swt" data-a="apps"${al(T('All apps'))}><i style="background:${a.color}">${ic('grid-2x2', 12)}</i><span>${T('All apps')}</span></button><button class="ib" data-a="sidefold" aria-expanded="${!mini}" aria-label="${mini ? T('Expand') : T('Collapse')} ${T('the sidebar (⌘B)')}">${ic(mini ? 'panel-left-open' : 'panel-left-close')}</button></div>`;
 }
 A.sec = (k) => { if (document.body.classList.contains('mini')) { MINI = false; S.open[k] = true; } else S.open[k] = !S.open[k]; drawSide(); };
-A.appmenu = (_, el) => { el.classList.add('up'); pop(el, `${mi('grid-2x2', T('All apps'), 'apps')}<hr>${mi('pencil', T('Edit Sidebar'), 'editSide')}<hr>${mi('info', T('Help'), 'help', { r: ic('chevron-right') })}<div class="inl" id="helpsub" hidden>${mi('', T('Documentation'), 'docs')}${mi('', T('Keyboard Shortcuts'), 'keys')}</div>`, { w: 160, cls: 'app', focus: false }); };
+A.appmenu = (_, el) => { el.classList.add('up'); pop(el, `${mi('grid-2x2', T('All apps'), 'apps')}<hr>${mi('pencil', T('Edit Sidebar'), 'editSide')}<hr>${mi('info', T('Help'), 'help', { r: ic('chevron-right') })}<div class="inl" id="helpsub" hidden>${mi('', T('Documentation'), 'docs')}${mi('', T('Keyboard Shortcuts'), 'keys')}</div>`, { w: 210, cls: 'app', focus: false }); };
 A.help = () => { const x = $('#helpsub'); x.hidden = !x.hidden; return 'keep'; };
 A.keys = () => dlg(T('Keyboard Shortcuts'), `<table class="tb"><tr><td>${T('Save the record')}</td><td><kbd>⌘ S</kbd></td></tr><tr><td>Kaby Comment</td><td><kbd>C</kbd></td></tr><tr><td>${T('Collapse the sidebar')}</td><td><kbd>⌘ B</kbd></td></tr><tr><td>${T('Close a menu')}</td><td><kbd>Esc</kbd></td></tr></table>`, '', 'sm');
 
@@ -207,7 +207,7 @@ function listBody() {
 }
 A.gfold = k => { S.open[k] = !S.open[k]; draw(); };
 A.pgo = n => { S.pg += +n; S.sel.clear(); draw(); $('.lw').scrollTop = 0; };
-const empty = () => `<div class="em"><p>${vst().flt.length ? T('Nothing matches these filters.') : T('Nothing here yet.')}</p>${vst().flt.length ? `<button class="bt soft" data-a="fclear">${T('Clear Filters')}</button>` : ''}<button class="bt soft" data-a="add">${T('Add')} ${h(S.dt)}</button></div>`;
+const empty = () => `<div class="em"><p>${vst().flt.length ? T('Nothing matches these filters.') : T('Nothing here yet.')}</p>${vst().flt.length ? `<button class="bt soft" data-a="fclear">${T('Clear Filters')}</button>` : ''}<button class="bt soft" data-a="add">${T('Add')} ${h(S.dt)}</button>${vst().flt.length ? '' : PARTS.empty?.() ?? ''}</div>`;
 A.liked = () => { S.liked = !S.liked; draw(); };
 A.like = n => { const r = D().rows.find(r => r.name === n); r._like ^= 1; draw(); };
 /* what an undo puts back is only what this one action changed: the rows somebody else wrote meanwhile stay as they are */

@@ -13,6 +13,10 @@ export const TICKET = 'support_ticket'
 export const RULE_TABLES = Object.freeze([RULE, RUN])
 /** Doors no rule stops: what comes from a synchronisation, or from the bundle's own upkeep, already happened elsewhere. */
 export const HOST_WRITERS = Object.freeze(['crm', 'migration', 'template', 'kybernos', 'rules'])
+/** The maker of a sample record (sample-data.mjs): `sample:<module>`. */
+export const isSample = (by) => String(by ?? '').startsWith('sample:')
+/** What the host writes by itself, samples included, is neither stopped by a rule nor the start of one. */
+export const hostWriter = (by) => HOST_WRITERS.includes(by) || isSample(by)
 
 const alive = (rec) => rec !== null && rec !== undefined && rec.deleted === null
 const blank = (v) => v === undefined || v === null || v === ''

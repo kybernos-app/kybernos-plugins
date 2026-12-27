@@ -22,12 +22,14 @@
 //   products({ db })                     the products with their variants, the price of today, the margin and the state of the stock (modules/stock.mjs)
 //   stock({ db, op, product | variant, quantity, reason?, document? })   op: count | adjust; a movement is added, nothing is overwritten
 //   view({ db, object, op, view?, id? })      op: save | remove
+//   module({ db, id, op })                op: on | off | rollback; sample | unsample puts the made-up rows of a module in or out (modules/sample-data.mjs); the state says `samples`, how many each put in
 
 import { can, fieldAccess, grantOf, grantUpdates, isGroup, profileOf, queryRecords } from './core/index.mjs'
 import { findObject } from './store/catalog.mjs'
 import { appNameIn, fieldIn, langOf, moduleIn, objectIn, sameApp, sameWord, word } from './modules/labels.mjs'
 import { planUndo, readHistory } from './history.mjs'
-import { rollbackModule, setModuleState } from './modules/engine.mjs'
+import { rollbackModule, setModuleState, snapshot } from './modules/engine.mjs'
+import { eraseSample, loadSample, samplesOf } from './modules/sample-data.mjs'
 import { installShipped, planShipped } from './modules/shipped.mjs'
 import { businessOf } from './agent/module-tools.mjs'
 import { CHAT_FIELD, MOVE, PRODUCT, TICKET, VARIANT, adjustStock, countStock, readProducts, watched } from './modules/supply.mjs'
@@ -224,7 +226,7 @@ export function makeApi ({ service, ports = {} }) {
         let fingerprint = ''
         try { fingerprint = r.db.fingerprint() } catch (e) { unreadable.push({ id: d.id, name: d.name, error: 'failed', message: 'the database could not be read' }); continue }
         dbs.push({
-          id: d.id, name: appNameIn(d.name, lang), ...madeOf(made, d.id), modules: typeof r.db.modules === 'function' ? r.db.modules().map((m) => moduleIn(m, lang)) : [], version: r.db.info().version, fingerprint, ...(remote === null ? {} : { published: publishedOf(d.id) }),
+          id: d.id, name: appNameIn(d.name, lang), ...madeOf(made, d.id), modules: typeof r.db.modules === 'function' ? r.db.modules().map((m) => moduleIn(m, lang)) : [], ...(typeof r.db.samples === 'function' ? { samples: samplesOf(r.db) } : {}), version: r.db.info().version, fingerprint, ...(remote === null ? {} : { published: publishedOf(d.id) }),
           objects: r.db.objects().map((o) => ({ ...objectIn({ ...o, views: r.db.listViews(o.key) }, lang), count: r.db.count(o.key), stamps: r.db.viewStamps(o.key), ...(r.db.limited === true ? { rights: r.db.rights(o.key) } : {}) })),
           archivedObjects: r.db.objects({ all: true }).filter((o) => o.archived !== undefined).map((o) => ({ key: o.key, label: word(o.key, o.label, lang), archived: o.archived, count: r.db.count(o.key) })),
         })
@@ -271,16 +273,27 @@ export function makeApi ({ service, ports = {} }) {
       return r.ok ? { ok: true, id: r.id, adds: r.adds } : fail(r.code, r.message)
     },
 
+    /** Sample data put in a module, or taken out (modules/sample-data.mjs): `{ db, id, op: sample|unsample }` → `{ ok, rows, kept?, samples }`. A copy of the base is kept first. */
+    sampleData (db, { op, id }) {
+      if (db.limited === true) return fail('forbidden', 'only an administrator does this')
+      const keep = (label) => (plain(ports.paths) ? snapshot(db, ports.paths.snapshots(db.info().id), label) : null)
+      // the deals of the CRM are not rows of the base: who they are about is needed all the same
+      const needed = op === 'sample' || typeof ports.deals !== 'function' ? [] : ports.deals().flatMap((d) => [d.contactId, d.companyId])
+      const r = op === 'sample' ? loadSample(db, { id: String(id), snapshot: keep, today: today() }) : eraseSample(db, { id: String(id), by, snapshot: keep, needed })
+      return r.ok ? { ...r, samples: samplesOf(db) } : fromStore(r)
+    },
+
     /** A module of the business base turned on or off, or taken back, by the person on the Modules tab: `{ db, id, op: on|off|rollback }`. Off and back also put away the modules that need it. */
     module (body) {
       const a = plain(body) ? body : {}
       if (a.op === 'add') return this.addModule(a)
       if (a.op === 'plan') return this.planModule(a)
-      if (!['on', 'off', 'rollback'].includes(a.op)) return fail('invalid', 'op is on, off or rollback')
+      if (!['on', 'off', 'rollback', 'sample', 'unsample'].includes(a.op)) return fail('invalid', 'op is on, off, rollback, sample or unsample')
       const t = service.byId(typeof a.db === 'string' ? a.db : '')
       if (!t.ok) return fromStore(t)
       if (reserved(t.db)) return reserved(t.db)
       if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
+      if (a.op === 'sample' || a.op === 'unsample') return this.sampleData(t.db, a)
       const r = a.op === 'rollback'
         ? rollbackModule({ db: t.db, id: String(a.id), by, cascade: true })
         : setModuleState({ db: t.db, id: String(a.id), on: a.op === 'on', by, cascade: true })

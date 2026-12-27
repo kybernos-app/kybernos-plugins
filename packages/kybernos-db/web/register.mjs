@@ -15,6 +15,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 import { changeRow, createRow, freeSlots, nowHere } from '../modules/appointments.mjs'
 import { minutesOf, timeOf } from '../modules/hours.mjs'
+import { isSample } from '../modules/rule-check.mjs'
 import { seatsLeft } from '../modules/meet-rows.mjs'
 import { PRODUCT } from '../modules/stock.mjs'
 import { choicesOf, feeOf, leftOf, order, priceOf, quote, shopCopy } from './shop.mjs'
@@ -162,8 +163,10 @@ export function makeSite ({ service, owner = service, file, folder, now = () => 
       files.set(name, Buffer.from(bytes))
       return name
     }
-    const left = listOf(m).filter((x) => WEB[x.object].needs)
-    const s = siteNow(id, m, picture, listOf(m).filter((x) => !WEB[x.object].needs), true)
+    // a sample is seen on this computer, never online
+    const shown = listOf(m).filter((x) => !isSample(t.db.get(x.object, x.id)?.created.by))
+    const left = shown.filter((x) => WEB[x.object].needs)
+    const s = siteNow(id, m, picture, shown.filter((x) => !WEB[x.object].needs), true)
     const nameAt = (p) => (p === '/' ? 'index.html' : p.slice(1).replace(/\//g, '-') + '.html')
     const known = new Set(s.paths)
     for (const p of s.paths) files.set(nameAt(p), Buffer.from(s.page(p).replace(/href="(\/[^"#?]*)([^"]*)"/g, (all0, a, more) => (known.has(a) ? `href="${nameAt(a)}${more}"` : all0))))

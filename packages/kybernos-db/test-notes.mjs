@@ -108,7 +108,7 @@ test('the page is served with a session only and holds no script of its own', as
   const r = await get(SCREENS_ROUTE + 'notes.html?app=notes&lang=fr')
   assert.equal(r.status, 200)
   assert.doesNotMatch(r.body, /<script>|\son[a-z]+=/)
-  assert.deepEqual(scripts.slice(-7), [...OURS, 'kaby.js', 'comment.js'])
+  assert.deepEqual(scripts.slice(-8), [...OURS, 'samples.js', 'kaby.js', 'comment.js'])
   for (const f of [...scripts, 'notes.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
   assert.equal((await get(SCREENS_ROUTE + 'notes.html', {})).status, 401)
 })

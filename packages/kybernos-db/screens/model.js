@@ -218,10 +218,14 @@ function sideOf() {
 /* what a record holds in the base: the fields it shows, and the ones only an editor writes (LAY.hide) */
 const held = d => [...vf(d).filter(f => !f.calc), ...d.kept];
 const toRow = (d, r) => {
-  const o = { name: r.id, _c: +new Date(r.created.at), _m: +new Date(r.modified.at), _by: who(r.created.by), _mby: who(r.modified.by), _like: PINS.has(r.id) ? 1 : 0 };
+  const o = { name: r.id, _c: +new Date(r.created.at), _m: +new Date(r.modified.at), _by: who(r.created.by), _mby: who(r.modified.by), _like: PINS.has(r.id) ? 1 : 0, _smp: isSmp(r.created.by) };
   held(d).forEach(f => { o[f.n] = inOf(f, r.values[f.k]); }); return o;
 };
-const who = b => b === 'person' ? kt('toi', 'You') : b === 'agent' || b === 'kaby' ? 'Kaby' : String(b || '').startsWith('member:') ? kt('un membre', 'a member') : 'Kybernos';
+/* the sample data (samples.js): who wrote it, and how much of it each app has; null when this person does not decide about it */
+const isSmp = b => String(b || '').startsWith('sample:');
+let SMP = null;
+const smpOf = db => { SMP = db.samples ? { of: db.samples, on: db.modules.filter(m => m.state === 'active').map(m => m.id) } : null; };
+const who = b => isSmp(b) ? kt('un exemple', 'a sample') : b === 'person' ? kt('toi', 'You') : b === 'agent' || b === 'kaby' ? 'Kaby' : String(b || '').startsWith('member:') ? kt('un membre', 'a member') : 'Kybernos';
 const inOf = (f, v) => f.keys ? (Array.isArray(v) ? v.map(k => f.o.find(l => f.keys[l] === k)).filter(Boolean) : f.o.find(l => f.keys[l] === v) || (f.t === 'Multi' ? [] : '')) : v ?? (['Links', 'Files', 'Multi'].includes(f.t) ? [] : f.t === 'Check' ? false : '');
 const outOf = (f, v) => f.keys ? (Array.isArray(v) ? v.map(l => f.keys[l]) : f.keys[v] ?? null) : Array.isArray(v) || typeof v === 'boolean' ? v : v === '' || v === undefined ? null : v;
 const PINS = new Set(), SNAP = new Map(), IDS = new Map(), GONE = new Set();
@@ -301,13 +305,16 @@ async function watch() {
   if (document.visibilityState === 'hidden' || WAIT) return;
   const st = await api('GET', '/state?lang=' + LANG), db = st.ok && st.dbs.find(x => x.id === DB); if (!st.ok || !db) { if (!LOST) { LOST = true; toast(kt('Le serveur local ne répond plus.', 'The local server is not answering.')); } return; }
   LOST = false; if (db.fingerprint === FP || WAIT) return; const j = await api('GET', '/journal' + qs({ limit: 100 })); if (!j.ok || WAIT) return;
-  const news = j.entries.filter(e => e.seq > SEQ), far = news.length === j.entries.length && news.length > 0, touched = new Set(news.flatMap(e => [e.object, ...PARTS.moved[e.object] || []])); SEQ = Math.max(SEQ, ...j.entries.map(e => e.seq));
+  const news = j.entries.filter(e => e.seq > SEQ), far = news.length === j.entries.length && news.length > 0 || JSON.stringify(db.samples) !== JSON.stringify(SMP?.of), touched = new Set(news.flatMap(e => [e.object, ...PARTS.moved[e.object] || []])); SEQ = Math.max(SEQ, ...j.entries.map(e => e.seq));
   const list = Object.values(DT).filter(d => far || touched.has(d.key)); for (const d of list) await loadTable(d); if (WAIT) return;
   takeViews(db); FP = db.fingerprint; await readLayout(); calc(); if (!$('#dlg').open && !typing()) draw();
 }
+/* everything again, after a change the journal does not tell row by row */
+async function reread() { FP = ''; SMP = null; await watch(); }
 const typing = () => { const a = document.activeElement; return S.dirty || popAt || (a && a.matches('input:not([type=checkbox]),textarea,select,[contenteditable=true]') && a.value); };
 /* the columns of a list are those of the table's first view, so Kaby and the other screens see the same choice */
 function takeViews(db) {
+  smpOf(db);
   db.objects.forEach(o => { const d = BYKEY[o.key]; if (!d) return; VIEWS0[o.key] = o.views; const v = o.views.find(x => x.kind === 'table'); d.view = v || null;
     if (v?.state.hidden.length) { const hid = new Set(v.state.hidden), shown = vf(d).filter(f => f.calc ? d.dcols.includes(f.n) : !hid.has(f.k) && !['Text', 'Files'].includes(f.t) && f.n !== d.title).map(f => f.n); d.cols = [...d.dcols.filter(n => shown.includes(n)), ...shown.filter(n => !d.dcols.includes(n))].slice(0, 7); } else d.cols = [...d.dcols];
     vf(d).forEach(f => { f.list = f.n === d.title || d.cols.includes(f.n); }); });

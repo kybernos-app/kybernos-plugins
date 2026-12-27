@@ -41,7 +41,7 @@
     ],
     "kybernos-adaptive-ui": "pending",
     "kybernos-dashboards": [],
-    "kybernos-db": ["Écart d’arrondi", "Écart de caisse", "Avance déduite"],
+    "kybernos-db": ["Écart d’arrondi", "Écart de caisse", "Avance déduite", "Morgan Modèle", "Sacha Modèle", "Alix Démo", "Andréa Démo", "Maxime Inventé", "Épinal", "4 place du Marché\n59000 Lille", "4 place du Marché, Lille", "1 route de la Forêt\n88000 Épinal", "Mist Café", " : Alix Démo\n", "Rest days of the year, Morgan Modèle", "Lamps of the Mist Café", "Call with Alix Démo"],
     "kybernos-door": [],
     "kybernos-flow": [],
     "kybernos-free-llms": [],
