@@ -1,10 +1,12 @@
 // What the person lets each of their AI agents do: a pause, rules (yes, ask, no) and a monthly budget, applied on the host before a tool runs. The team page used to show such settings without applying them.
 //
-//   limits   `kybernos/agent-limits.json`   { version, agents: { <id>: { paused?: { at, all? }, rules?: { <kind>: 'ask' | 'no' }, budget?: { usd, then: 'stop' | 'ask' } } } }   written by the person's page only
+//   limits   `kybernos/agent-limits.json`   { version, agents: { <id>: { paused?: { at, all?, born? }, manager?: string | null, rules?: { <kind>: 'ask' | 'no' }, budget?: { usd, then: 'stop' | 'ask' } } } }   written by the person's page only
 //   spend    `kybernos/agent-spend.json`    { version, month, agents: { <id>: { usd, tokens, unpriced, extra } } }   what each agent used this month, counted as its answers are written
 //
 // An agent is an entry of Agent Team (a `kyber.yml`), by its id. These settings are NOT in that file on purpose: it is a definition that is copied, shared and that an agent may be asked to edit, while
 // nothing an agent does may move its own limits. Both files are named among the approval doors (approval-guard.mjs), and the route that writes them needs the person's own page.
+//
+// The manager is the person who answers for the agent. Nothing written: the owner of this computer. A name: somebody else. null: nobody, and the agent then does nothing until there is one again.
 //
 // An agent with nothing set is as before: nothing here asks or refuses. A session may belong to several agents (a role of one team started from another's conversation): the strictest answer holds.
 //
@@ -26,7 +28,8 @@ export const isAgentId = (v) => typeof v === 'string' && AGENT_ID.test(v) && v !
 export function normalizeLimit (given) {
   const g = plain(given) ? given : {}
   const out = {}
-  if (plain(g.paused)) out.paused = { at: amount(g.paused.at), ...(g.paused.all === true ? { all: true } : {}) }
+  if (plain(g.paused)) out.paused = { at: amount(g.paused.at), ...(g.paused.all === true ? { all: true } : {}), ...(g.paused.born === true ? { born: true } : {}) }
+  if (g.manager === null) out.manager = null; else if (typeof g.manager === 'string' && g.manager.trim() !== '') out.manager = g.manager.replace(/\s+/g, ' ').trim().slice(0, 80)
   const rules = Object.fromEntries(KINDS.filter((k) => plain(g.rules) && (g.rules[k] === 'ask' || g.rules[k] === 'no')).map((k) => [k, g.rules[k]]))
   if (Object.keys(rules).length > 0) out.rules = rules
   if (plain(g.budget) && amount(g.budget.usd) > 0) out.budget = { usd: Math.min(g.budget.usd, 1e6), then: g.budget.then === 'ask' ? 'ask' : 'stop' }
@@ -111,7 +114,7 @@ export function createAgentLimits ({ files, now = Date.now }) {
       const ids = new Set([...Object.keys(agents), ...Object.keys(book().agents)])
       return { ok: true, month: book().month, broken, agents: Object.fromEntries([...ids].filter(isAgentId).map((id) => [id, { ...(agents[id] ?? {}), spent: spentOf(id), over: over(id, agents[id] ?? {}) }])) }
     },
-    /** One change by the person: `{ id, paused?: boolean, rules?: { kind: mode }, budget?: { usd, then } | null }`, or `{ all: 'pause' | 'resume', ids }`. */
+    /** One change by the person: `{ id, paused?: boolean, manager?: 'owner' | name | null, rules?: { kind: mode }, budget?: { usd, then } | null }`, or `{ all: 'pause' | 'resume', ids }`. */
     set (body) {
       const { agents, broken } = read()
       if (broken) return { ok: false, error: 'unreadable' }
@@ -130,6 +133,11 @@ export function createAgentLimits ({ files, now = Date.now }) {
           if (typeof body.paused !== 'boolean') return { ok: false, error: 'invalid_request' }
           if (body.paused) l.paused = { at: now() }; else delete l.paused
         }
+        if (body.manager !== undefined) {
+          // `owner` is the way back to « nothing written »: the owner of this computer
+          if (body.manager !== null && (typeof body.manager !== 'string' || body.manager.trim() === '')) return { ok: false, error: 'invalid_request' }
+          if (body.manager === 'owner') delete l.manager; else l.manager = body.manager
+        }
         if (body.rules !== undefined) {
           if (!plain(body.rules) || Object.entries(body.rules).some(([k, m]) => !KINDS.includes(k) || !MODES.includes(m))) return { ok: false, error: 'invalid_request' }
           l.rules = { ...(l.rules ?? {}), ...body.rules }
@@ -144,6 +152,12 @@ export function createAgentLimits ({ files, now = Date.now }) {
       if (Object.keys(kept).length > AGENTS_MAX) return { ok: false, error: 'too_many' }
       try { files.limits.save({ version: 1, agents: kept }) } catch (e) { return { ok: false, error: 'not_saved' } }
       return this.view()
+    },
+    /** An agent somebody's words just made starts paused: the person starts it when they have read it. Only a pause is added, and only to an agent nothing was ever set for. */
+    born (id) {
+      const { agents, broken } = read()
+      if (broken || !isAgentId(id) || agents[id] !== undefined || Object.keys(agents).length >= AGENTS_MAX) return false
+      try { files.limits.save({ version: 1, agents: { ...agents, [id]: { paused: { at: now(), born: true } } } }); return true } catch (e) { return false }
     },
     /** What an answer of a model cost, for each agent it was made for. `usd` null: no known price, its tokens are counted apart. */
     note (ids, { usd, tokens }) {
@@ -164,7 +178,7 @@ export function createAgentLimits ({ files, now = Date.now }) {
       keep()
     },
     /**
-     * May these agents do this? `{ go: 'yes' }`, or `{ go: 'no' | 'ask', id, why }`, `why` being `unreadable`, `paused`, `budget` or a kind. Without `kind`, whether they may start or go on at all.
+     * May these agents do this? `{ go: 'yes' }`, or `{ go: 'no' | 'ask', id, why }`, `why` being `unreadable`, `paused`, `manager`, `budget` or a kind. Without `kind`, whether they may start or go on at all.
      */
     check (ids, kind = null) {
       if (ids.length === 0) return { go: 'yes' }
@@ -174,6 +188,8 @@ export function createAgentLimits ({ files, now = Date.now }) {
       const first = (test) => of.find(([id, l]) => test(l, id))?.[0]
       let id = first((l) => l.paused !== undefined)
       if (id !== undefined) return { go: 'no', id, why: 'paused' }
+      id = first((l) => l.manager === null)
+      if (id !== undefined) return { go: 'no', id, why: 'manager' }
       id = first((l, x) => over(x, l) && l.budget.then === 'stop')
       if (id !== undefined) return { go: 'no', id, why: 'budget' }
       if (kind !== null) { id = first((l) => l.rules?.[kind] === 'no'); if (id !== undefined) return { go: 'no', id, why: kind } }
@@ -215,6 +231,7 @@ export const askText = (name, why, shown) => (why === 'budget'
 /** What the agent is told. */
 export const refusal = (name, why) => {
   const said = why === 'paused' ? name + ' is paused by the person: it does nothing until they start it again.'
+    : why === 'manager' ? name + ' has no human manager: it does nothing until the person names one.'
     : why === 'budget' ? name + ' has used its budget for this month.'
       : why === 'unreadable' ? 'The limits the person set for ' + name + ' cannot be read right now, so nothing is done.'
         : 'The person does not let ' + name + ' ' + ACTS[why][0] + '.'

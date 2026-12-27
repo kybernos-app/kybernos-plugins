@@ -12642,7 +12642,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         (bad === 'save' ? h('p', { className: 'fine', role: 'alert' }, kbe('Not saved. Try again.', 'Pas enregistré. Réessaie.')) : null),
         (got.broken === true ? h('p', { className: 'fine', role: 'alert' }, kbe('The file of the rules cannot be read: until it is repaired, your agents do nothing.', 'Le fichier des règles est illisible : tant qu’il n’est pas réparé, tes agents ne font rien.')) : null),
         h('div', { className: 'list' }, h('div', { className: 'it' }, h('span', { className: 'ic' }, Icon(paused ? 'pause' : 'play', 15)),
-          h('span', { className: 'ttx' }, h('strong', null, paused ? kbe('Paused', 'En pause') : kbe('At work', 'Au travail')), h('span', { className: 'sub' }, paused ? kbe('It starts nothing and answers nobody.', 'Il ne démarre rien et ne répond à personne.') : kbe('A pause stops at once what it is doing.', 'Une pause arrête tout de suite ce qu’il fait.'))),
+          h('span', { className: 'ttx' }, h('strong', null, paused ? kbe('Paused', 'En pause') : l.manager === null ? kbe('No human manager', 'Pas de responsable humain') : kbe('At work', 'Au travail')), h('span', { className: 'sub' }, paused ? kbe('It starts nothing and answers nobody.', 'Il ne démarre rien et ne répond à personne.') : l.manager === null ? kbe('It does nothing until you choose one in the AI Agents list.', 'Il ne fait rien tant que tu n’en choisis pas un dans la liste Agents IA.') : kbe('A pause stops at once what it is doing.', 'Une pause arrête tout de suite ce qu’il fait.'))),
           kbV9Btn(paused ? kbe('Start again', 'Relancer') : kbe('Pause', 'Mettre en pause'), () => send({ paused: !paused }), 'outline', paused ? 'play' : 'pause', 'agent-limits-pause', { disabled: busy }))),
         h('div', { className: 'h9s', 'data-kb': 'agent-permissions-can' }, Icon('listBullets', 13), kbe('What it can do', 'Ce qu’il peut faire')),
         h('div', { className: 'list' }, KB_V9_LIMITS().map((r) => h('div', { key: r[0], className: 'it', 'data-kb': 'agent-limit-rule' }, h('span', { className: 'ic' }, Icon(r[1], 15)), h('span', { className: 'ttx' }, h('strong', null, r[2]), h('span', { className: 'sub' }, r[3])),
@@ -13424,7 +13424,28 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         kbSoonCard(kbe('Replace failed models with equivalent ones', 'Remplacer les modèles en panne par des équivalents'), kbe('When Kaby stops getting answers, it moves to the closest model. Every change is listed and can be undone.', 'Quand Kaby n’obtient plus de réponse, il passe au modèle le plus proche. Chaque changement est listé et peut être défait.'), kbSoonSwitch(false, kbe('Replace failed models', 'Remplacer les modèles en panne')), 'replace'))
 
 
-    const TeamsHub = () => {
+    // The page a team's sheet opens at, set just before it opens. Null: its first page.
+    const kbTeamOpenAt = { page: null }
+    /** What the screens of « AI Agents » (kybernos-db, screens/agents.js) know of one entry: a plain copy, nothing of the file but what the lists show. */
+    const kbAgentRow = (it, live, fav) => {
+      const k = it.k
+      const ui = (k.ui !== null && k.ui !== undefined) ? k.ui : {}
+      const roles = Array.isArray(k.roles) === true ? k.roles : []
+      return {
+        key: it.rootPath + '/' + String(k.id), id: String(k.id), name: String(ui.name || k.id), mission: typeof k.mission === 'string' ? k.mission : '', category: typeof ui.category === 'string' ? ui.category : '',
+        tags: Array.isArray(ui.tags) ? ui.tags.map(String) : [], at: typeof k.createdAt === 'number' && k.createdAt > 0 ? k.createdAt : 0, live: live === 'LIVE' ? 'live' : '', fav, failed: kbTeamFailedRoles(it.rootId, k),
+        pic: kbHasAvatar(ui) === true ? kbAvatarUrl(it.rootId, k.id) + (ui.avatarAt ? '&v=' + encodeURIComponent(ui.avatarAt) : '') : '',
+        look: { color: kbHex(ui.color), nodes: Array.isArray(kbIconCache[ui.icon || KB_DEFAULT_ICON]) ? kbIconCache[ui.icon || KB_DEFAULT_ICON] : null },
+        members: roles.filter((r) => r !== null && typeof r === 'object').map((r) => ({ id: String(r.id), name: String(r.name || r.id), job: typeof r.prompt === 'string' ? r.prompt.slice(0, 600) : '', model: typeof r.model === 'string' ? r.model : '' })),
+      }
+    }
+    /** The screens kybernos-db draws for « AI Agents » and « Teams », when that bundle is there. */
+    const kbAgentScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Agents; return typeof S === 'function' ? S : null } catch (e) { return null } }
+    const KB_AGENT_SCREENS_TRIES = 10
+    /** The face of Kaby as a picture those screens can show. Empty when it cannot be drawn: they have an icon. */
+    const kbKabyPic = () => { try { const f = window.__KB_KABY_FACE__; return f ? 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(f.svg(document, f.who(), 48))) : '' } catch (e) { return '' } }
+
+    const TeamsHub = (props) => {
       const s = useStore()
       // Libelles des deux racines connues, cote client : la moitie hote du plugin
       // n'est chargee qu'au demarrage de DSH, donc son libelle peut etre celui
@@ -13524,6 +13545,18 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }, [s.view])
       kbUseIconsRev()
       React.useEffect(() => { kbLoadIconNodes() }, [])
+      const [screens, setScreens] = React.useState(() => ({ found: kbAgentScreens(), tries: 0 }))
+      React.useEffect(() => {
+        if (screens.found !== null || screens.tries >= KB_AGENT_SCREENS_TRIES) return undefined
+        const timer = window.setTimeout(() => setScreens((v) => ({ found: kbAgentScreens(), tries: v.tries + 1 })), 100)
+        return () => window.clearTimeout(timer)
+      }, [screens])
+      const screenAct = React.useRef(() => undefined)
+      React.useEffect(() => {
+        const mine = (op, arg) => screenAct.current(op, arg)
+        window.__KB_AGENTS__ = mine
+        return () => { if (window.__KB_AGENTS__ === mine) delete window.__KB_AGENTS__ }
+      }, [])
       const livePair = React.useState({ state: 'init', members: null })
       const live = livePair[0]
       const setLive = livePair[1]
@@ -13967,6 +14000,32 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         onSpokes: () => set({ view: 'spokesperson', spokesSection: null }),
         onMarket: () => { setHubTab('marketplace'); set({ view: 'marketplace' }) },
       })
+      // The two lists on the screens every module shares. This page stays their only source: they ask it through `__KB_AGENTS__`, and it does what it does for its own cards. Without kybernos-db, the gallery below.
+      screenAct.current = (op, arg) => {
+        const it = arg !== null && typeof arg === 'object' && typeof arg.key === 'string' ? teams.find((x) => x.rootPath + '/' + String(x.k.id) === arg.key) : undefined
+        if (op === 'read') return { loaded: s.data !== null && s.data !== undefined, error: s.error !== null && s.error !== undefined ? String(s.error) : '', kaby: { name: kbKabyCardName(), pic: kbKabyPic(), job: kbe('Talks with you, follows your procedures and calls the right agents.', 'Parle avec toi, suit tes procédures et appelle les bons agents.') }, teams: teams.map((x) => kbAgentRow(x, liveForKyber(x.k).status, kyFavOf(x))) }
+        if (op === 'kaby') set({ nav: 'kybers', view: 'kaby', kabySection: null })
+        else if (op === 'voice') set({ view: 'spokesperson', spokesSection: null })
+        else if (op === 'market') { setHubTab('marketplace'); set({ view: 'marketplace' }) }
+        else if (op === 'help') setHelpOpen(true)
+        else if (op === 'reload') load(undefined, true)
+        else if (it === undefined) return false
+        else if (op === 'open') { kbTeamOpenAt.page = arg.page === 'Permissions' ? 'Permissions' : typeof arg.role === 'string' ? 'Roles' : null; open(it) }
+        else if (op === 'fav') kyFavToggle(kyFavId(it))
+        else if (op === 'share') partagerKyber(it)
+        else if (op === 'clone') cloneKyber(it)
+        else if (op === 'export') exportKyber(it)
+        else return false
+        return true
+      }
+      if (hubTab === 'teams' && screens.found === null && screens.tries < KB_AGENT_SCREENS_TRIES) return h('p', { className: 'kbg-empty', role: 'status' }, kbt('kbui.loading'))
+      if (hubTab === 'teams' && screens.found !== null) {
+        return h('div', { className: 'kbg-root', 'data-kb-page': 'aiteams', style: { position: 'relative' } },
+          h(screens.found, { chat: props !== null && props !== undefined && typeof props.renderSlot === 'function' ? { Chat: KbBusinessChat, runtime: { SessionProvider: props.SessionProvider, renderSlot: props.renderSlot } } : null }),
+          (helpOpen === true ? h('div', { role: 'dialog', 'aria-modal': true, 'aria-label': kbt('kbui.kybers.vs.at'), 'data-kb': 'agents-help', style: { position: 'absolute', inset: 0, zIndex: 20, overflow: 'auto', padding: '20px', background: 'var(--dsw-alias-bg-base)' } }, helpPanel) : null),
+          (hubNotice !== '' ? h('div', { role: 'status', className: 'kb8-pills', 'data-kb': 'agents-notice', style: { position: 'absolute', left: '20px', bottom: '16px', zIndex: 21 } }, h('button', { type: 'button', className: 'kb8-pill', title: kbt('kbui.close'), onClick: () => setHubNotice('') }, hubNotice)) : null),
+          (shareItem !== null ? h(KbShareDialog, { item: shareItem, onClose: () => setShareItem(null) }) : null))
+      }
       return h('div', { className: 'kb8-page' },
         h('div', { className: 'kb6-headrow' },
           h('div', { className: 'kb6-headcol' },
@@ -15686,7 +15745,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         for (const root of s.data.roots || []) for (const k of root.kybers || []) if (k.file === s.detailPath) kyber = k
       }
       // The sheet opens on its first page, the Overview (mockup v9, 2026-12-06: the same menu as Kaby's sheet).
-      const tabPair = React.useState('Overview')
+      // opened at one of its pages (« Change the rules » of the AI Agents list): asked once, then forgotten
+      const tabPair = React.useState(() => { const at = kbTeamOpenAt.page; kbTeamOpenAt.page = null; return at === null ? 'Overview' : at })
       const tab = tabPair[0]
       const setTab = tabPair[1]
       const draftPair = React.useState(null)

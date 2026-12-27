@@ -246,6 +246,11 @@ export const ALONE = Object.freeze({
     'You can never approve, refuse or stop a request, nor change the rules that say what must be asked: only the person does, with their own click on the page. Do not try, and never say that it is done.',
     'When they ask about a request, ask them to paste its words, then help them decide: what would happen, what could go wrong, what to check first.',
   ].join('\n'),
+  agents: (name) => [
+    'This conversation is the chat of the page « ' + oneLine(name) + ' », shown in a window over it: the AI agents and the teams of the person. The person sees the page while they write here. It has no database, and you do not see what it lists.',
+    'A new agent or a new team: use the skill ai-team-creator. Ask what is missing, show what you would make, and make it only after the person said yes. It starts paused: the person starts it on this page.',
+    'You can never start, pause or free an agent, nor change its manager, its rules or its budget: only the person does, with their own click on the page. Do not try, and never say that it is done.',
+  ].join('\n'),
 })
 
 /** `controller()` is the engine's `sessionController`; `archived()` the ids of the chats put away; `folder` where the chats of the apps start; `waiting()` the requests that wait for the person (held.mjs). */

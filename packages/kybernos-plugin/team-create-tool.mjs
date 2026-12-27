@@ -16,6 +16,9 @@ export const listOf = (value) => {
   try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : undefined } catch (e) { return undefined }
 }
 
+/** What a chat made starts paused (kybernos-cloud, agent-limits.mjs), when that bundle is there. */
+const startsPaused = (id) => { try { return globalThis[Symbol.for('kybernos.agentLimits')]?.born?.(id) === true } catch (e) { return false } }
+
 /** The tool as a literal the registry accepts. `createKyber(args)` is the host's own function; it answers `{ ok, id, path }` or `{ ok: false, error }`. */
 export const teamCreateTool = (createKyber) => ({
   name: 'kybernos_create_team',
@@ -49,7 +52,7 @@ export const teamCreateTool = (createKyber) => ({
   output: {
     schema: { type: 'object' },
     render: (args, value) => TEXT(value !== null && typeof value === 'object' && value.ok === true
-      ? 'AI Agent Team created: ' + String(value.id) + '. It is on the AI Agent Teams page.'
+      ? 'AI Agent Team created: ' + String(value.id) + '. It is on the AI Agents page.' + (value.paused === true ? ' It is paused: tell the person to read it there and to start it when they are ready. You cannot start it.' : '')
       : 'AI Agent Team not created: ' + String(value !== null && typeof value === 'object' ? value.error : 'unknown error'))
   },
   async execute (args) {
@@ -59,7 +62,7 @@ export const teamCreateTool = (createKyber) => ({
     const tags = listOf(a.tags)
     try {
       const made = await createKyber({ name: a.name, mission: a.mission, roles, home: true, ui: { name: a.name, category: a.category, tags } })
-      return made !== null && typeof made === 'object' && made.ok === true ? { ok: true, id: made.id, path: made.path } : { ok: false, error: String(made !== null && typeof made === 'object' ? made.error : 'no answer') }
+      return made !== null && typeof made === 'object' && made.ok === true ? { ok: true, id: made.id, path: made.path, ...(startsPaused(made.id) ? { paused: true } : {}) } : { ok: false, error: String(made !== null && typeof made === 'object' ? made.error : 'no answer') }
     } catch (e) { return { ok: false, error: String((e && e.message) || e) } }
   }
 })

@@ -136,12 +136,12 @@ export function createLimitsHost (io) {
   const set = async (body) => {
     const given = body !== null && typeof body === 'object' ? body : {}
     const r = limits.set(given.all === 'pause' ? { all: 'pause', ids: io.teams().map((t) => t.id) } : given)
-    if (r.ok === true && (given.all === 'pause' || given.paused === true)) await stopWork(Object.keys(r.agents).filter((id) => r.agents[id].paused !== undefined && (given.all === 'pause' || id === given.id)))
+    if (r.ok === true && (given.all === 'pause' || given.paused === true || given.manager === null)) await stopWork(Object.keys(r.agents).filter((id) => (r.agents[id].paused !== undefined || r.agents[id].manager === null) && (given.all === 'pause' || id === given.id)))
     return r
   }
 
-  /** For another bundle, before it starts an agent: `{ ok: true }` or `{ ok: false, why: 'paused' | 'budget' | 'unreadable' }`. A budget that asks lets it start: the question comes with its first action. */
-  const seam = Object.freeze({ version: 1, start: (id) => { const v = isAgentId(id) ? limits.check([id]) : { go: 'yes' }; return v.go === 'no' ? { ok: false, why: v.why } : { ok: true } } })
+  /** For another bundle, before it starts an agent: `{ ok: true }` or `{ ok: false, why: 'paused' | 'manager' | 'budget' | 'unreadable' }`. A budget that asks lets it start: the question comes with its first action. `born(id)`: an agent made from a sentence starts paused. */
+  const seam = Object.freeze({ version: 1, start: (id) => { const v = isAgentId(id) ? limits.check([id]) : { go: 'yes' }; return v.go === 'no' ? { ok: false, why: v.why } : { ok: true } }, born: (id) => limits.born(id) })
 
   return { gate, result, event, set, view: () => limits.view(), agentsOf, seam }
 }

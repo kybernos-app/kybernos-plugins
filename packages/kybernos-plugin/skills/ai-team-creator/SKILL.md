@@ -25,6 +25,10 @@ Ask these in plain words, in ONE message, and wait for the answers:
 3. **What does « done » look like?** One sentence the team can be checked against.
 4. **Any hard constraint?** A deadline, a language, a model they want.
 
+If the person already gave the job in one sentence (the « New agent » box of the AI Agents
+page does), do not ask it again: ask only what is missing, two questions at most, or go
+straight to the proposal.
+
 Do not ask about providers or models. A role with none runs on the model the person
 chose in Kybernos; name one only when the person asked for it.
 
@@ -75,3 +79,6 @@ error, and tell the person they can create the team from the Agent Teams page wi
 Tell the person, in two or three lines: the team's name, its roles, that it runs on
 their chosen model unless they named one, and that it is on the Agent Teams page,
 where they can rename it, change its icon and edit each role.
+
+When the answer of the tool says the team is paused, say so: they start it on that page,
+after reading it. You cannot start it, and you never say that it is at work.

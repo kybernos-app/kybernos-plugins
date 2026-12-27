@@ -591,6 +591,7 @@ window.__ModuleLoader__.load({
         if (code === 'cloud-too-old') return say('Mets Kybernos à jour : cette version ne sait pas encore demander l’agent complet.', 'Update Kybernos: this version cannot ask for the full agent yet.', { fix: true })
         if (code === 'server-unreachable') return say('Le serveur Kybernos ne répond pas. Vérifie ta connexion internet, puis réessaie.', 'The Kybernos server is not answering. Check your internet connection, then try again.', { retry: true })
         if (code === 'agent-paused') return say('Cet agent est en pause. Relance-le dans ses autorisations.', 'This agent is paused. Start it again in its permissions.', {})
+        if (code === 'agent-manager') return say('Cet agent n’a pas de responsable humain. Choisis-en un dans Agents IA.', 'This agent has no human manager. Choose one in AI Agents.', {})
         if (code === 'agent-budget') return say('Cet agent a utilisé son budget du mois. Change-le dans ses autorisations.', 'This agent has used its budget for this month. Change it in its permissions.', {})
         if (code === 'agent-unreadable') return say('Les limites de cet agent n’ont pas pu être lues.', 'The limits of this agent could not be read.', { retry: true })
         if (code === 'no-budget') return say('Le budget d’appels de ton compte est épuisé.', 'The call budget of your account is used up.', {})

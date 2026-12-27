@@ -707,7 +707,8 @@
         for (const root of s.data.roots || []) for (const k of root.kybers || []) if (k.file === s.detailPath) kyber = k
       }
       // The sheet opens on its first page, the Overview (mockup v9, 2026-12-06: the same menu as Kaby's sheet).
-      const tabPair = React.useState('Overview')
+      // opened at one of its pages (« Change the rules » of the AI Agents list): asked once, then forgotten
+      const tabPair = React.useState(() => { const at = kbTeamOpenAt.page; kbTeamOpenAt.page = null; return at === null ? 'Overview' : at })
       const tab = tabPair[0]
       const setTab = tabPair[1]
       const draftPair = React.useState(null)

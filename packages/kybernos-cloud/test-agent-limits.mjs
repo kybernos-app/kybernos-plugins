@@ -84,6 +84,35 @@ test('« pause all » takes every agent; « resume all » leaves the one the per
   assert.deepEqual(Object.keys(r.agents).filter((id) => r.agents[id].paused), ['care'])
 })
 
+test('a manager: absent is the owner, a name is somebody else, nobody stops the agent until there is one again', async () => {
+  const w = world()
+  await w.host.set({ id: 'shop', manager: '  Claire   Martin ' })
+  assert.equal(w.limits.view().agents.shop.manager, 'Claire Martin')
+  assert.equal(await w.call('writer', 'bash'), 'ran')
+  await w.host.set({ id: 'shop', manager: null })
+  assert.deepEqual(w.host.seam.start('shop'), { ok: false, why: 'manager' })
+  assert.match((await w.call('writer', 'read')).reason, /no human manager/)
+  assert.ok(w.stopped.includes('writer'), 'what it was doing stops too')
+  await w.host.set({ all: 'resume' })
+  assert.equal(w.host.seam.start('shop').ok, false, '« start all again » does not stand for a person')
+  for (const manager of ['', 3, {}]) assert.equal((await w.host.set({ id: 'shop', manager })).ok, false)
+  await w.host.set({ id: 'shop', manager: 'owner' })
+  assert.equal('manager' in (w.limits.view().agents.shop ?? {}), false)
+  assert.equal(await w.call('writer', 'bash'), 'ran')
+})
+
+test('an agent made in a chat is born paused, and nothing already set is moved', async () => {
+  const w = world()
+  assert.equal(w.host.seam.born('care'), true)
+  assert.deepEqual(w.host.seam.start('care'), { ok: false, why: 'paused' })
+  await w.host.set({ id: 'shop', budget: { usd: 5, then: 'ask' } })
+  for (const id of ['shop', 'care', '', '__proto__', null]) assert.equal(w.host.seam.born(id), false)
+  assert.equal(w.host.seam.start('shop').ok, true)
+  await w.host.set({ all: 'pause' })
+  const r = await w.host.set({ all: 'resume' })
+  assert.deepEqual(Object.keys(r.agents).filter((id) => r.agents[id].paused), ['care'])
+})
+
 test('a rule: no refuses, ask waits for the person, and only that kind of action', async () => {
   const w = world({ answer: 'rejected' })
   await w.host.set({ id: 'shop', rules: { send: 'ask', commands: 'no', files: 'yes' } })

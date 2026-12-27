@@ -52,7 +52,7 @@ const lite = createLite()
 const { React } = lite
 const h = React.createElement
 const a = src.indexOf('const kbSpJson = ')
-const b = src.indexOf('\n\n\n    const TeamsHub = () => {')
+const b = src.indexOf('\n\n\n    // The page a team\'s sheet opens at')
 assert.ok(a > 0 && b > a, 'found the share dialog')
 
 const world = {}

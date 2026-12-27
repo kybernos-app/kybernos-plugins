@@ -66,7 +66,7 @@ await (async () => {
   check('the tool writes through createKyber into the person\'s own folder, with the UI card', () => {
     assert.deepEqual(calls[0], { name: 'recette-tri', mission: 'Sort and draft.', roles, home: true, ui: { name: 'recette-tri', category: 'Operations', tags: ['email'] } })
     assert.deepEqual(made, { ok: true, id: 'recette-tri', path: '/home/kybers/recette-tri/kyber.yml' })
-    assert.equal(tool.output.render({}, made)[0].text, 'AI Agent Team created: recette-tri. It is on the AI Agent Teams page.')
+    assert.equal(tool.output.render({}, made)[0].text, 'AI Agent Team created: recette-tri. It is on the AI Agents page.')
   })
   // what the model sent in the recette: the lists as JSON text
   await tool.execute({ name: 'recette-tri', mission: 'Sort and draft.', roles: JSON.stringify(roles), tags: '["email", "clients"]' }, {})
@@ -74,6 +74,12 @@ await (async () => {
     assert.deepEqual(calls[1].roles, roles)
     assert.deepEqual(calls[1].ui.tags, ['email', 'clients'])
   })
+  // with the limits of kybernos-cloud there, it starts paused and the chat is told
+  const seam = Symbol.for('kybernos.agentLimits')
+  globalThis[seam] = { born: (id) => id === 'recette-tri' }
+  const born = await tool.execute({ name: 'recette-tri', mission: 'Sort and draft.', roles }, {})
+  delete globalThis[seam]
+  assert.equal(born.paused, true)
   const none = await tool.execute({ name: 'x', mission: 'y', roles: 'not a list' }, {})
   check('no role is refused before anything is written, in words the agent can act on', () => {
     assert.equal(none.ok, false)
