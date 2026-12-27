@@ -145,6 +145,27 @@ test('a rule on the team counts who is already off, and hours are confirmed with
   good(w.set('time_entry', t, { project: p, status: 'sent' }))
 })
 
+test('unsupported registration consent conditions cannot become unconditional CRM tasks', () => {
+  const w = world({ apps: ['sales', 'events'] })
+  for (const text of [
+    'When a registration is created, send a message to the customer only with marketing consent',
+    'Quand une inscription est créée, envoyer un message au client uniquement avec son consentement marketing',
+    'When a registration is created, call the customer only with explicit consent',
+    'Quand une inscription est créée, appeler le client seulement avec son consentement'
+  ]) {
+    const { card } = good(w.act('events', 'read', { text }))
+    assert.ok(card.missing.includes('words'), text)
+    const stripped = { ...card, unread: [], missing: [] }
+    assert.equal(w.act('events', 'create', { card: stripped, active: true }).error, 'incomplete')
+    assert.equal(w.act('events', 'tweak', { card, change: { part: 'words' } }).ok, false)
+    const shortened = { ...stripped, spec: { ...card.spec, act: 'call the customer' } }
+    assert.equal(w.act('events', 'create', { card: shortened, active: true }).error, 'incomplete')
+    const draft = good(w.act('events', 'create', { card, active: false })).rule
+    assert.equal(w.act('events', 'activate', { id: draft.id }).error, 'incomplete')
+  }
+  w.write('events', 'When a registration is created, call the customer to request consent')
+})
+
 for (const [kind, action] of [['message', 'send a message to the customer'], ['call', 'call the customer']]) {
   test(`event cancellation skips welcome ${kind} but retains explicit cancellation tasks`, async () => {
     const w = world({ apps: ['sales', 'events'] })

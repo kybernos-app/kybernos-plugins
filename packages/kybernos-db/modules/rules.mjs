@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { moduleActions } from './module-actions.mjs'
-import { APP_SUBJECTS, FIELD_NAMES, KINDS, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, knotOf, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
+import { APP_SUBJECTS, FIELD_NAMES, KINDS, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, consentQualifier, holdsNow, isDaily, knotOf, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
 import { isPlain, sameJson } from '../core/index.mjs'
 import { WORK, isWork, workContact, workDays, workRow, workTimes } from '../core/rule-subjects.mjs'
 import { readAnswer, rulePrompt } from '../core/rule-model.mjs'
@@ -353,7 +353,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         spec.who = v === 'ask' || v === 'guide' ? 'agents' : 'all'
         break
       // two cases are two rules: leaving one out is never one press away
-      case 'words': if (knotOf(read.unread) === 'or') return null; read.unread = []; break
+      case 'words': if (knotOf(read.unread) === 'or' || consentQualifier(read)) return null; read.unread = []; break
       default: return null
     }
     read.guessed = false
