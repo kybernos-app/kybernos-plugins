@@ -23,7 +23,7 @@ for (const options of [[], ['--test', '--test-reporter=tap'], ['--test', '--test
   })
 }
 test('zero skipped tests and unrelated diagnostics are not skips', async () => {
-  assert.deepEqual(await sample(`import test from 'node:test'; test('ok', () => console.log('message: skipped 1'))`), [])
+  assert.deepEqual(await sample(`import test from 'node:test'; test('ok', t => t.diagnostic('message: skipped 1'))`), [])
 })
 test('custom skip notices are still reported verbatim', async () => {
   assert.deepEqual(await sample(`console.log('SKIPPED: no browser'); console.log('SAUTÉE (pas verte)')`), ['SKIPPED: no browser', 'SAUTÉE (pas verte)'])
