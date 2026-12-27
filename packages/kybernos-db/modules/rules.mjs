@@ -518,6 +518,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     if (subject === 'attendee' && rule.spec.ev === 'create' && ['call', 'message'].includes(rule.spec.kind)) {
       const current = db.get(subject, id)
       if (current === null || current.deleted !== null) return false
+      // Never transfer the original registration text to a different contact.
+      if (workContact(subject, current.values) !== contact) return false
       if (current.values.status === 'cancelled' && !rule.spec.conds.some(c => c.f === 'cancel')) return false
     }
     // a ticket handed over really changes hands, and the line « to do » tells the person

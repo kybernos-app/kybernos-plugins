@@ -49,8 +49,9 @@ if(mode){
  if(mode==='pending'){w.close();process.exit(0)}
  assert.equal(w.tick(),2);w.close()
 }else{
- for(const scenario of ['normal','pending','before','after','second','cancel','delete','discard','invalid']){
-  const cut=({cancel:'before',delete:'before',discard:'after',invalid:'before'})[scenario]??scenario
+ const changes={replace:'pending',clear:'pending',replaceRetry:'before',clearRetry:'before'}
+ for(const scenario of ['normal','pending','before','after','second','cancel','delete','discard','invalid',...Object.keys(changes)]){
+  const cut=changes[scenario]??({cancel:'before',delete:'before',discard:'after',invalid:'before'})[scenario]??scenario
   const dir=mkdtempSync(join(tmpdir(),'registration-recovery-'))
   const child=spawnSync(process.execPath,[import.meta.filename,cut,dir],{cwd:dir,encoding:'utf8',timeout:20000})
   const crash=['before','after','second'].includes(cut)
@@ -59,7 +60,7 @@ if(mode){
   if(crash)assert.equal(read('cut'),cut)
   const {ids,head}=JSON.parse(read('input')),seq=JSON.parse(read('rules.json')).seq
   if(cut==='pending')assert(seq<head)
-  const expected=['cancel','delete','discard','invalid'].includes(scenario)?ids.slice(1):ids
+  const expected=changes[scenario]||['cancel','delete','discard','invalid'].includes(scenario)?ids.slice(1):ids
   if(scenario==='invalid'){
    const st=JSON.parse(read('rules.json'));assert.equal(st.pending.length,2)
    delete st.pending[0].record
@@ -72,6 +73,11 @@ if(mode){
     if(!i){
      assert.deepEqual(w.db.list('attendee').map(r=>r.id).sort(),ids.map(r=>r.id).sort())
      if(scenario==='cancel')ok(updateRow(w.db,'attendee',ids[0].id,{status:'cancelled'},'person'))
+     if(changes[scenario]){
+      const contact=scenario.startsWith('clear')?null:w.add('contact',{name:'Replacement',kind:'person'})
+      ok(updateRow(w.db,'attendee',ids[0].id,{contact},'person'))
+      assert.equal(w.db.get('attendee',ids[0].id).values.contact??null,contact)
+     }
      if(scenario==='delete')ok(w.db.remove('attendee',ids[0].id,'person'))
      if(scenario==='discard')ok(w.db.remove('activity',w.db.list('activity')[0].id,'person'))
     }
