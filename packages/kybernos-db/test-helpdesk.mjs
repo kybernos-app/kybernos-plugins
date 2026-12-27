@@ -306,7 +306,9 @@ test('the day and the hour of an exchange have a column wide enough, and the row
 
 test('a sentence filters the tickets, the exchanges and the customers', async () => {
   const { say } = await desk()
-  assert.deepEqual(say('support_ticket', 'urgents sans réponse depuis hier'), ['Late'])
+  // « Fresh » waits for 2 hours: just after midnight it does wait since yesterday, so the hour of the run decides, not the test
+  const freshIsToday = new Date(Date.now() - 2 * 36e5).toDateString() === new Date().toDateString()
+  assert.deepEqual(say('support_ticket', 'urgents sans réponse depuis hier'), freshIsToday ? ['Late'] : ['Fresh', 'Late'])
   assert.deepEqual(say('support_ticket', 'remboursements à valider'), ['Refund'])
   assert.deepEqual(say('support_ticket', 'plus de 24 h'), ['Late'])
   assert.deepEqual(say('support_ticket', 'moins de 3 heures'), ['Bare', 'Fresh'], 'a ticket that waits for nobody is not a short wait')
