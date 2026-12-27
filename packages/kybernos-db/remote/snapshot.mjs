@@ -12,7 +12,7 @@ import { chmodSync, closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, r
 import { join } from 'node:path'
 import { isUlid } from '../core/index.mjs'
 import { isHash, openDb } from '../store/index.mjs'
-import { sqliteOf } from '../store/sqlite.mjs'
+import { openReading, sqliteOf } from '../store/sqlite.mjs'
 import { BUNDLE_FORMAT, DEFAULT_MAX_BYTES, checkManifest, encodeBundle } from './bundle.mjs'
 
 const refuse = (code, message) => ({ ok: false, code, message })
@@ -114,8 +114,9 @@ export function stageBundle ({ decoded, tmpRoot, ports = {} }) {
     let quick = null
     let probe = null
     try {
-      probe = new lib.DatabaseSync(file, { readOnly: true })
-      quick = probe.prepare('PRAGMA quick_check').all().map((r) => r.quick_check)
+      const first = openReading(lib, file, { readOnly: true }, (h) => h.prepare('PRAGMA quick_check').all().map((r) => r.quick_check))
+      probe = first.handle
+      quick = first.value
     } catch (e) { quick = null } finally { try { if (probe !== null) probe.close() } catch (e) { /* already closed */ } }
     if (quick === null || quick.length !== 1 || quick[0] !== 'ok') return fail('corrupt', 'the database file is damaged')
     const opened = openDb(file, ports)

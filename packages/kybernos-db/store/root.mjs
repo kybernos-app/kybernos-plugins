@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto'
 import { isPlain, isUlid } from '../core/index.mjs'
 import { createDb, openDb } from './db.mjs'
 import { APPLICATION_ID } from './schema.mjs'
-import { BUSY_MS, sqliteOf } from './sqlite.mjs'
+import { openReading, sqliteOf } from './sqlite.mjs'
 import { makeUlid } from './ulid.mjs'
 
 export const dbFile = (dir, id) => join(dir, id, 'db.sqlite')
@@ -21,9 +21,9 @@ function peek (lib, file) {
   if (!existsSync(file)) return null
   let handle = null
   try {
-    handle = new lib.DatabaseSync(file, { readOnly: true })
-    handle.exec('PRAGMA busy_timeout = ' + BUSY_MS)
-    if (Number(handle.prepare('PRAGMA application_id').get().application_id) !== APPLICATION_ID) return null
+    const first = openReading(lib, file, { readOnly: true }, (h) => Number(h.prepare('PRAGMA application_id').get().application_id))
+    handle = first.handle
+    if (first.value !== APPLICATION_ID) return null
     const format = Number(handle.prepare('PRAGMA user_version').get().user_version)
     const meta = Object.fromEntries(handle.prepare('SELECT k, v FROM meta').all().map((r) => [r.k, r.v]))
     return { id: meta.id, name: meta.name, format, created: { by: meta.created_by, at: meta.created_at }, archived: meta.archived_at === undefined ? null : { by: meta.archived_by, at: meta.archived_at }, file }

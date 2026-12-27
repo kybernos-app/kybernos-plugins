@@ -23,7 +23,7 @@ import { fromColumn, toColumn } from './columns.mjs'
 import { hashOf, openBlobs } from './blobs.mjs'
 import { APPLICATION_ID, BASE_DDL, FORMAT, SIGNS_DDL, SIGN_COLUMNS, addColumnSql, createTableSql, dropTriggersSql, q, tableName, triggersSql } from './schema.mjs'
 import { UNIQUE_KEY, brokenTotal, dropIndexSql, indexesSql, totalLinks, totalOf, totalSql } from './totals.mjs'
-import { BUSY_MS, enterWal, sqliteOf } from './sqlite.mjs'
+import { BUSY_MS, openReading, settleJournal, sqliteOf } from './sqlite.mjs'
 import { makeUlid } from './ulid.mjs'
 import { PROJECT_RULES } from '../modules/project-rules.mjs'
 import { evaluateRules } from '../core/rules.mjs'
@@ -972,9 +972,8 @@ export function createDb (file, def, ports = {}) {
   let db = null
   try {
     handle.exec('PRAGMA busy_timeout = ' + BUSY_MS)
-    enterWal(handle)
+    settleJournal(lib, handle, file)
     try { chmodSync(file, 0o600) } catch (e) { /* private to the owner where the platform allows it */ }
-    handle.exec('PRAGMA synchronous = NORMAL')
     handle.exec('PRAGMA foreign_keys = ON')
     const at = new Date(now()).toISOString()
     handle.exec('BEGIN IMMEDIATE')
@@ -993,7 +992,7 @@ export function createDb (file, def, ports = {}) {
     return { ok: true, db }
   } catch (e) {
     try { handle.close() } catch (e2) { /* already closed */ }
-    for (const f of [file, file + '-wal', file + '-shm']) try { rmSync(f, { force: true }) } catch (e2) { /* nothing left to remove */ }
+    for (const f of [file, file + '-wal', file + '-shm', file + '-journal']) try { rmSync(f, { force: true }) } catch (e2) { /* nothing left to remove */ }
     throw e
   }
 }
@@ -1003,16 +1002,16 @@ export function openDb (file, ports = {}) {
   const lib = sqliteOf(ports)
   if (lib === null) return refuse('sqlite_unavailable', 'node:sqlite is not available in this Node')
   if (!existsSync(file)) return refuse('missing', 'no such db file')
-  const handle = new lib.DatabaseSync(file)
+  let handle = null
   let opened = false
   try {
-    handle.exec('PRAGMA busy_timeout = ' + BUSY_MS)
-    const appId = Number(handle.prepare('PRAGMA application_id').get().application_id)
+    const first = openReading(lib, file, undefined, (h) => Number(h.prepare('PRAGMA application_id').get().application_id))
+    handle = first.handle
+    const appId = first.value
     const format = Number(handle.prepare('PRAGMA user_version').get().user_version)
     if (appId !== APPLICATION_ID || format < 1) return refuse('not_a_db', 'this file is not a Kybernos db')
     if (format > FORMAT) return refuse('db_newer', 'this db was written by a newer Kybernos (format ' + format + '): update Kybernos to open it')
-    enterWal(handle)
-    handle.exec('PRAGMA synchronous = NORMAL')
+    settleJournal(lib, handle, file)
     handle.exec('PRAGMA foreign_keys = ON')
     const db = makeDb(handle, file, ports)
     db.info() // reads the db's own tables: a file that only looks like one fails here
@@ -1022,6 +1021,6 @@ export function openDb (file, ports = {}) {
     if (/not a database|malformed|no such table|no such column|disk image/i.test(String(e && e.message))) return refuse('not_a_db', 'this file is not a Kybernos db')
     throw e
   } finally {
-    if (!opened) try { handle.close() } catch (e) { /* already closed */ }
+    if (!opened && handle !== null) try { handle.close() } catch (e) { /* already closed */ }
   }
 }

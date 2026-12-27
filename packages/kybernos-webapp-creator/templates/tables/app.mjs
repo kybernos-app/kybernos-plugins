@@ -8,7 +8,6 @@
 import { randomBytes } from 'node:crypto'
 import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { betterAuth } from 'better-auth'
 import { getMigrations } from 'better-auth/db/migration'
 import { Hono } from 'hono'
@@ -21,6 +20,7 @@ import { assetResponse, loadAssets } from './lib/assets.mjs'
 import { redeemOpenToken } from './lib/bootstrap.mjs'
 import { makeApps } from './lib/apps.mjs'
 import { userFileHeaders } from './lib/db.mjs'
+import { openAuthDb } from './lib/auth-db.mjs'
 import { FREEZE_PATH, isWrite, makeFreeze } from './lib/freeze.mjs'
 import { invitationFault, normEmail, readInvitationToken } from './lib/invitation.mjs'
 import { invitePage, notice, peoplePage } from './lib/html.mjs'
@@ -70,9 +70,7 @@ export async function buildApp ({ dataDir, authSecret, bootKey, publicUrl, port,
 
   mkdirSync(join(dataDir, 'apps'), { recursive: true, mode: 0o700 })
   const authFile = join(dataDir, 'auth.sqlite')
-  const authDb = new DatabaseSync(authFile)
-  // secure_delete: what is deleted is overwritten, not left in a free page (an erased person's address must not linger in the file)
-  authDb.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON')
+  const authDb = openAuthDb(authFile)
   try { chmodSync(authFile, 0o600) } catch (e) { /* a file system without modes */ }
   const store = makeStore(authDb, now)
   // the activity log must never stop the app from starting: if it cannot be set up the app runs without one

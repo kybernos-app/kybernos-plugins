@@ -110,7 +110,8 @@ await ok('the ALM tools come with the module, at once and at the next start', as
 
 await ok('switching the bundle off closes the databases it opened', async () => {
   let closed = 0
-  class Spy extends DatabaseSync { close () { closed += 1; return super.close() } }
+  // (not the throw-away file that asks the disk whether it can hold a WAL: store/sqlite.mjs)
+  class Spy extends DatabaseSync { #file; constructor (file, options) { if (options === undefined) super(file); else super(file, options); this.#file = file } close () { if (!/\/\.wal-[^/]*$/.test(this.#file)) closed += 1; return super.close() } }
   const ctx = fakeCtx()
   const opts = options(fresh())
   apply(ctx, { ...opts, ports: { ...opts.ports, sqlite: { DatabaseSync: Spy } } })
