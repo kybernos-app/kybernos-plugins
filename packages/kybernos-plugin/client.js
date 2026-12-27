@@ -36428,7 +36428,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           const a = anchorRef.current
           if (a === null || a === undefined || typeof a.closest !== 'function' || typeof document === 'undefined') return undefined
           const row = a.closest('button[class*="panelRow"]')
-          const entry = row !== null ? row.closest('[class*="panelEntry"]') : null
+          // DSH 0.2.2-rc.1 (the engine of the cloud computers) puts the row straight in the list, with no panelEntry box: the row's parent holds the menu then.
+          const entry = row !== null ? (row.closest('[class*="panelEntry"]') || row.parentElement) : null
           if (row === null || entry === null) return undefined
           let box = entry.querySelector(':scope > .kb4-menu-host')
           let owned = false

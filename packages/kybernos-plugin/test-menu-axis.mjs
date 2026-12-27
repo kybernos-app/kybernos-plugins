@@ -65,4 +65,48 @@ ok('one icon column of 1.25em')
 }
 ok('one end-of-row indicator slot (.kb4-end), label truncated before it, single .kb4-dot definition, hidden legacy badges')
 
+// 4. the menu is drawn on every engine: in the row's `panelEntry` box where the shell makes one, in the row's own parent where it does not
+//    (DSH 0.2.2-rc.1, the engine of the cloud computers: the whole menu, Applications included, was missing there, 2026-12-27)
+{
+  const from = src.indexOf('const SalesMenuSlot = (p0) => {')
+  const to = src.indexOf('\n    }\n', from)
+  assert.ok(from >= 0 && to > from, 'SalesMenuSlot is in the bundle')
+  const make = new Function('React', 'h', 'kbPortal', 'SalesMenu', 'window', 'document', src.slice(from, to + 6) + '\nreturn SalesMenuSlot')
+  /** A tiny DOM: what the slot asks of it, no more. */
+  const el = (cls, ...kids) => {
+    const e = {
+      className: cls, childNodes: [], parentElement: null,
+      get parentNode () { return e.parentElement },
+      get nextSibling () { const l = e.parentElement.childNodes; return l[l.indexOf(e) + 1] ?? null },
+      insertBefore (n, ref) { e.childNodes.splice(ref === null ? e.childNodes.length : e.childNodes.indexOf(ref), 0, n); n.parentElement = e },
+      removeChild (n) { e.childNodes.splice(e.childNodes.indexOf(n), 1); n.parentElement = null },
+      closest (sel) { const word = /\*="([^"]+)"/.exec(sel)[1]; for (let x = e; x !== null; x = x.parentElement) if (x.className.includes(word)) return x; return null },
+      querySelector (sel) { assert.equal(sel, ':scope > .kb4-menu-host'); return e.childNodes.find((k) => k.className === 'kb4-menu-host') ?? null },
+    }
+    for (const k of kids) e.insertBefore(k, null)
+    return e
+  }
+  /** Draws the slot in `row`: where the menu went, what is drawn, and the effect's cleanup. */
+  const draw = (row) => {
+    const anchor = el('kb4-menu-anchor'); row.insertBefore(anchor, null)
+    let host = null; let effect = null
+    const React = { Fragment: 'fragment', useRef: () => ({ current: anchor }), useState: () => [host, (v) => { host = v }], useEffect: (f) => { effect = f }, useLayoutEffect: (f) => { effect = f } }
+    const Slot = make(React, (type, props, ...kids) => ({ type, props, kids }), (what, where) => ({ portal: what, where }), 'SalesMenu', {}, { createElement: () => el('') })
+    Slot({}); const clean = effect()
+    return { host, clean, tree: Slot({}) }
+  }
+  for (const [engine, boxed] of [['with a panelEntry box', true], ['with no panelEntry box (0.2.2-rc.1)', false]]) {
+    const row = el('x_panelRow')
+    const holder = el(boxed ? 'x_panelEntry' : 'x_panelList', row, el(boxed ? 'x_panelUnpin' : 'x_panelRow'))
+    if (boxed) el('x_panelList', holder)
+    const { host, clean, tree } = draw(row)
+    assert.ok(host !== null, engine + ': the menu has a place')
+    assert.ok(host.parentElement === holder && holder.childNodes.indexOf(host) === 1, engine + ': right after its row, outside the button')
+    assert.ok(tree.kids.some((k) => k.portal?.type === 'SalesMenu' && k.where === host), engine + ': the menu is drawn there')
+    clean()
+    assert.equal(holder.childNodes.length, 2, engine + ': nothing is left behind')
+  }
+}
+ok('the menu is drawn with and without the panelEntry box of the shell')
+
 console.log('\n' + pass + ' verifications OK')
