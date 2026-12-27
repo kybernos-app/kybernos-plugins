@@ -154,6 +154,7 @@ export const FICHIERS_CHAUDS = [
   'packages/kybernos-maquettes/client.js',
   'packages/kybernos-office/client.js',
   'packages/kybernos-pii/client.js',
+  'packages/kybernos-vault/client.js',
 ]
 export const TTL_CLAIM_MS = 180 * 1000
 

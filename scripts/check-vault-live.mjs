@@ -80,7 +80,7 @@ try {
 
   console.log('add a login through the form')
   await click('[data-act="menu"]')
-  check('the Add menu offers the four kinds', (await val(`document.querySelectorAll('[data-kb="vault-add-menu"] [data-act="new"]').length`)) === 4)
+  check('the Add menu offers all five kinds including S3', (await val(`document.querySelectorAll('[data-kb="vault-add-menu"] [data-act="new"]').length`)) === 5 && await present('[data-act="new"][data-v="s3"]'))
   await click('[data-act="new"][data-v="login"]')
   await typeInto('[data-kb="vault-in-name"]', NAME)
   await typeInto('[data-kb="vault-in-user"]', 'check@example.com')

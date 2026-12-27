@@ -32,6 +32,7 @@ import { createMasker } from './vault-mask.mjs'
 import { cardBrand } from './vault-brand.mjs'
 import { isValidSeed, totp as totpCode } from './vault-totp.mjs'
 import { AccessError, accessOf, normalizeAccess } from './vault-access.mjs'
+import { validS3Pair, S3_OPERATIONS } from './vault-s3.mjs'
 
 export class VaultError extends Error {
   constructor (message, code) { super(message); this.code = code }
@@ -41,6 +42,7 @@ export class VaultError extends Error {
 const SHAPES = {
   login: { required: ['username', 'password'], optional: ['authenticator', 'totp'] },
   apikey: { required: ['value'], optional: [] },
+  s3: { required: ['bucket', 'accessKeyId', 'secretAccessKey'], optional: [] },
   secret: { required: ['value'], optional: [] },
   card: { required: ['holder', 'number', 'expiry'], optional: ['cvv', 'payMode', 'autoLimit', 'currency'] }
 }
@@ -91,7 +93,16 @@ const hintOf = (kind, secret) => {
   return ''
 }
 
-const purposeOf = (kind) => (kind === 'card' ? 'card' : 'entry')
+const purposeOf = (kind) => (kind === 'card' || kind === 's3' ? kind : 'entry')
+
+// Neither the display name nor the optional, revealable note is a place for a key.
+function checkS3 (entry, { bucket, accessKeyId, secretAccessKey, note = '' }) {
+  if (entry.access?.length !== 1 || entry.access[0] !== 'chats') throw new VaultError('S3 is for your own chats only.', 'bad_access')
+  if (!validS3Pair({ bucket, accessKeyId, secretAccessKey }) ||
+      [bucket, entry.name, note].some(text => text.includes(accessKeyId) || text.includes(secretAccessKey))) {
+    throw new VaultError('Check the bucket and both S3 keys. Keep the keys out of the name and note.', 'bad_secret')
+  }
+}
 
 /** A one-way fingerprint of a login (origin, user name, password) to spot a repeat on import. Kept in memory for the length of one import, never stored or returned. */
 export const loginFingerprint = (origin, username, password) => createHash('sha256').update(JSON.stringify([origin, username, password])).digest('hex')
@@ -203,6 +214,10 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     try { secret = secretOf(e) } catch (err) { /* listed as « cannot_be_opened » */ }
     const origins = originsOf(e)
     const row = { id: e.id, kind: e.kind, name: e.name, origin: origins[0] ?? null, origins, access: accessOf(e), hint: e.hint, createdAt: e.createdAt, updatedAt: e.updatedAt, status: secret !== null ? 'ok' : 'cannot_be_opened', hasTotp: secret !== null && seedOf(secret) !== '' }
+    if (e.kind === 's3' && secret !== null) {
+      row.bucket = secret.bucket
+      row.version = e.version ?? 1
+    }
     if (e.kind === 'card') {
       const digits = secret !== null ? String(secret.number).replace(/[\s-]/g, '') : ''
       row.brand = secret !== null ? (cardBrand(digits)?.id ?? null) : null
@@ -234,6 +249,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       if (kind === 'login' && list.length === 0) throw new VaultError('A login needs a website.', 'bad_origin')
       const grants = parseAccess(access) ?? accessOf(null)
       const e = { id: randomUUID(), kind, name: checkName(name), origin: list[0] ?? null, origins: list, access: grants, hint: hintOf(kind, secret), createdAt: now(), updatedAt: now(), ciphertext: '' }
+      if (kind === 's3') checkS3(e, sealed)
       e.ciphertext = sealValue(key, binding(purposeOf(kind), e.id), JSON.stringify(sealed))
       doc.entries.push(e)
       await save()
@@ -246,7 +262,8 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
      * A card changes version when its number, expiry or holder changes (a pending payment then dies).
      */
     async update (id, { name, origin, origins, access, secret, note, totp } = {}) {
-      const e = find(id)
+      const current = find(id)
+      const e = { ...current } // A rejected edit must not change the in-memory name or grants.
       if (name !== undefined) e.name = checkName(name)
       const grants = parseAccess(access)
       if (grants !== undefined) e.access = grants
@@ -258,6 +275,8 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
         // A card is patched field by field (the number never has to travel just to change the code or the payment mode); the other kinds replace the whole secret.
         const core = secret === undefined ? oldCore : (e.kind === 'card' && secret !== null && typeof secret === 'object' && !Array.isArray(secret) ? { ...oldCore, ...secret } : secret)
         const sealed = compose(e.kind, core, { note, totp }, previous)
+        // Rotation must not make a former key visible in the new summary or note.
+        if (e.kind === 's3' && secret !== undefined) checkS3(e, { ...oldCore, bucket: sealed.bucket, note: sealed.note })
         e.ciphertext = sealValue(key, binding(purposeOf(e.kind), e.id), JSON.stringify(sealed))
         if (secret !== undefined) {
           e.hint = hintOf(e.kind, sealed)
@@ -265,7 +284,12 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
           if (!same) e.version = (e.version ?? 1) + 1
         }
       }
+      if (e.kind === 's3') {
+        checkS3(e, unseal(e))
+        if (secret === undefined) e.version = (e.version ?? 1) + 1
+      }
       e.updatedAt = now()
+      Object.assign(current, e)
       await save()
       log('update', e)
       return summary(e)
@@ -283,9 +307,20 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     /** Host code that needs the value: it gets the result of its own `fn`; the value stays inside. `purpose` and `task` go to the log. */
     async withSecret (id, { purpose, task, by } = {}, fn) {
       const e = find(id)
+      if (e.kind === 's3') throw new VaultError('Use the dedicated S3 reader.', 's3_only')
       const secret = unseal(e)
       log('use', e, { purpose: purpose ?? null, task: task ?? null, ...(typeof by === 'string' && by !== '' ? { by: by.slice(0, 200) } : {}) })
       return fn(secret)
+    },
+
+    async withS3 (id, { operation, version, bucket, task, by }, fn) {
+      const e = find(id)
+      if (e.kind !== 's3' || !S3_OPERATIONS.includes(operation) || (e.version ?? 1) !== version) throw new VaultError('S3 approval no longer applies.', 's3_changed')
+      const pair = unseal(e)
+      checkS3(e, pair)
+      if (pair.bucket !== bucket) throw new VaultError('S3 approval no longer applies.', 's3_changed')
+      log('use', e, { purpose: 'S3 GET ' + operation, task, by })
+      return fn({ bucket, accessKeyId: pair.accessKeyId, secretAccessKey: pair.secretAccessKey })
     },
 
     /** A line for the activity log that no value goes with: the browser's own events (the owner signed in by hand, forgot the browser's sessions). A fixed list of actions; `item` (a summary) and `purpose`, `task`, `reason`, `origin` are the only extras. */
@@ -299,6 +334,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       const e = find(id)
       const secret = unseal(e)
       log('reveal', e, { reason: reason ?? null })
+      if (e.kind === 's3') return { note: secret.note ?? '' }
       return secret
     },
 
@@ -331,6 +367,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       for (const e of doc.entries) {
         try {
           for (const [k, v] of Object.entries(secretOf(e))) {
+            if (e.kind === 's3' && k === 'bucket') continue
             if (typeof v !== 'string' || k === 'payMode' || k === 'currency' || (k === 'note' && v.length < 8)) continue // the payment mode is a word, not a secret: hiding « ask » would damage every text
             out.push(v)
             if (k === 'totp' && /secret=/i.test(v)) out.push(decodeURIComponent((/secret=([^&]*)/i.exec(v) ?? [])[1] ?? ''))

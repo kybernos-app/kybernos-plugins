@@ -21,8 +21,9 @@ import { check, entryOrigins, originOfUrl } from './vault-checker.mjs'
 import { isLocalOrigin } from './vault-origin.mjs'
 import { allows, askedBy, callerKey, isOwnChat, lastsText, reuseMs } from './vault-access.mjs'
 import { FEED_EVERY, FEED_MAX_MS, parseFeed } from './vault-feeds.mjs'
+import { S3_OPERATIONS, S3_ORIGIN, validS3Bucket } from './vault-s3.mjs'
 
-export const TOOLS = Object.freeze({ list: 'vault_list', http: 'vault_http', run: 'vault_run', signin: 'vault_signin', ownerSignin: 'vault_owner_signin', payPrepare: 'vault_pay_prepare', pay: 'vault_pay', feed: 'vault_feed' })
+export const TOOLS = Object.freeze({ list: 'vault_list', http: 'vault_http', run: 'vault_run', signin: 'vault_signin', ownerSignin: 'vault_owner_signin', payPrepare: 'vault_pay_prepare', pay: 'vault_pay', feed: 'vault_feed', s3: 'vault_s3' })
 export const NAMES = new Set(Object.values(TOOLS))
 const GRANT_MS = 60 * 60 * 1000 // an owner may take a while to answer a card
 const APPROVAL_MS = 8 * 60 * 60 * 1000 // a task that lasts longer than this asks again
@@ -35,7 +36,9 @@ const SHOWN = 300
 const SHOWN_COMMAND = 900
 const COMMAND_HEAD = 560
 const COMMAND_TAIL = 300
-const FIELDS = { login: ['username', 'password'], apikey: ['value'], secret: ['value'], card: [] }
+const FIELDS = { login: ['username', 'password'], apikey: ['value'], secret: ['value'], card: [], s3: [] }
+const S3_REFUSED = { ok: false, status: 'refused', message: 'Requires an S3 entry, one configuration read and approval in the owner’s local chat.' }
+const S3_FAILED = { ok: false, status: 'error', message: 'S3 check failed. Do not retry automatically.' }
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const clip = (v, n = SHOWN) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -282,7 +285,7 @@ const LOCAL_SITE = { ok: false, status: 'refused', code: 'local_site', message: 
 export function resolveName (entries, wanted, kind) {
   if (typeof wanted !== 'string' || wanted.trim() === '' || entries.some((e) => e.id === wanted)) return {}
   const name = wanted.trim().toLowerCase()
-  const same = entries.filter((e) => typeof e.name === 'string' && e.name.trim().toLowerCase() === name)
+  const same = entries.filter((e) => e.kind !== 's3' && typeof e.name === 'string' && e.name.trim().toLowerCase() === name)
   const logins = same.filter((e) => e.kind === 'login')
   const hits = kind === 'signin' && logins.length > 0 ? logins : same // a login is preferred to sign in; a name that is only a key still says « not a login »
   if (hits.length === 1) return { id: hits[0].id }
@@ -304,8 +307,8 @@ const DONT_ECHO = 'Never print, echo, encode or log a secret value: it is hidden
 const NEXT_CHAT = 'The browser tools were just switched on and appear only in chats opened from now on, not in this one. The sign-in is done and the browser stays signed in, but you cannot look at the page from here: tell the owner to open a new chat to carry on in the page. Do not try another way into the site (no plain fetch, no driving the owner\'s own browser or computer).'
 
 export const DESCRIPTIONS = Object.freeze({
-  vault_list: 'Lists the entries of the owner\'s vault that you may use: id, kind (login, apikey, secret, card), name, the websites each is saved for, and which fields can be injected. '
-    + 'Never a value: you do not see passwords, keys or card numbers, and you cannot ask for them. Pass an entry id to vault_http or vault_run; the vault injects the value itself.',
+  vault_list: 'Lists usable entry IDs, kinds, names, websites and injectable fields. Never ask for passwords, keys or card numbers. S3 entries work only with vault_s3.',
+  vault_s3: 'Read one Scaleway Paris bucket setting with a saved S3 pair. Owner’s local chat, one approval per GET. Summary only; no objects, raw policies or writes. Never request keys in chat.',
   vault_http: 'Makes ONE HTTP request with a secret of the vault, without you ever seeing the secret. You give the entry id (or leave it out when exactly one entry is saved for the address), the request, '
     + 'and where the secret goes (`inject`: a header, a query parameter, or the body where you write {{secret}}). The vault adds the value, sends the request and hides the value in the answer. '
     + 'The address must be https (http only for an entry saved for an address on this computer) and its site must be one the entry is saved for: any other is refused and nothing is sent. '
@@ -345,8 +348,12 @@ export const DESCRIPTIONS = Object.freeze({
 
 export const PARAMETERS = Object.freeze({
   vault_list: {
-    kind: { type: 'string', enum: ['login', 'apikey', 'secret', 'card'], description: 'Only the entries of this kind.' },
+    kind: { type: 'string', enum: ['login', 'apikey', 'secret', 'card', 's3'], description: 'Only the entries of this kind.' },
     query: { type: 'string', description: 'Only the entries whose name or website contains this text.' }
+  },
+  vault_s3: {
+    entry: { type: 'string', required: true, description: 'The exact S3 entry ID from vault_list.' },
+    operation: { type: 'string', required: true, enum: [...S3_OPERATIONS], description: 'One bucket setting. Lifecycle reports possible overlap with kim/v1/; policy reports presence only.' }
   },
   vault_http: {
     entry: { type: 'string', description: 'The id of the entry (from vault_list). Optional when exactly one entry is saved for the address.' },
@@ -440,6 +447,7 @@ export function failureOf (e) {
 
 const summaryOf = (e) => {
   const out = { id: e.id, kind: e.kind, name: clip(e.name, 80), sites: Array.isArray(e.origins) ? e.origins : (typeof e.origin === 'string' && e.origin !== '' ? [e.origin] : []), fields: FIELDS[e.kind] ?? [], status: e.status ?? 'ok' }
+  if (e.kind === 's3') out.note = 'Configuration only, via vault_s3.'
   if (e.kind === 'card') {
     const last4 = /(\d{4})\s*$/.exec(String(e.hint ?? ''))
     out.card = { ...(typeof e.brand === 'string' ? { brand: e.brand } : {}), ...(last4 === null ? {} : { last4: last4[1] }) }
@@ -467,9 +475,16 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
   async function prepare (kind, args, exec) {
     if (kind === 'owner') return prepareOwner(args, exec)
     let entries
-    try { entries = await entriesNow() } catch (e) { return { refusal: failureOf(e) } }
+    try { entries = await entriesNow() } catch (e) { return { refusal: kind === 's3' ? S3_FAILED : failureOf(e) } }
     const unattended = isUnattended(exec) === true
     const caller = callerOf(exec)
+    if (kind === 's3') {
+      const entry = entries.find(e => e.id === args.entry && e.kind === 's3')
+      if (unattended || !S3_OPERATIONS.includes(args.operation) || Object.keys(args).some(k => k !== 'operation' && k !== 'entry') ||
+          entry?.status !== 'ok' || !validS3Bucket(entry.bucket) || !Number.isSafeInteger(entry.version) || !allows(entry, caller).ok) return { refusal: S3_REFUSED }
+      const key = JSON.stringify([entry.id, entry.version, entry.updatedAt, entry.name, entry.bucket, args.operation, callerKey(caller), caller.workspace])
+      return { entry, origin: S3_ORIGIN, caller: structuredClone(caller), key, chat: chatOf(exec), scope: 'once', cacheKey: key }
+    }
     if (kind === 'run' && !unattended && !isOwnChat(caller)) return { refusal: OWN_CHAT_ONLY }
     if (kind === 'signin' && typeof args.url === 'string' && args.url.trim() !== '') { // a local address is refused first: nothing else is worth checking, and no card
       const o = originOfUrl(args.url)
@@ -568,9 +583,17 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
   // Keep the native decision local to this invocation. No cross-hook grant lookup,
   // no fallback on refusal. Recheck access and task state after the panel closes.
   const dispatched = new WeakSet()
-  const approvalFor = kind => kind === 'http' ? requestHttpApproval : kind === 'run' ? requestRunApproval : requestBrowserApproval
+  const approvalFor = kind => kind === 'http' || kind === 's3' ? requestHttpApproval : kind === 'run' ? requestRunApproval : requestBrowserApproval
   const toolFor = kind => kind === 'owner' ? TOOLS.ownerSignin : TOOLS[kind]
   async function approvalCard (kind, p, args) {
+    if (kind === 's3') {
+      const get = `GET ${S3_ORIGIN}/${p.entry.bucket}?${args.operation}=`
+      const name = clip(p.entry.name, 80)
+      return {
+        fr: `${get}\nScaleway Paris · ${name} : une seule lecture de configuration. Aucun fichier lu, aucune modification.`,
+        en: `${get}\nScaleway Paris · ${name}: one configuration read. No object access or changes.`
+      }
+    }
     let browserOff = false
     if (kind === 'signin' && browser !== null) { try { const u = (await browser.status()).browserUse; browserOff = !(u?.ok === true && u.mounted === true && u.attached === true && u.disabled === false) } catch (e) { browserOff = false } }
     return cardFor(kind, { entry: p.entry, origin: p.origin, args, browserOff, scope: p.scope }, p.caller, teamName)
@@ -580,9 +603,10 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     const requestApproval = approvalFor(kind)
     const native = requestApproval !== null
     const original = args
-    const deny = code => ({ ok: false, status: 'not_approved', code, message: (kind === 'run' ? 'No command run.' : kind === 'http' ? 'No HTTP request sent.' : 'No sign-in started.') + ' Do not retry automatically.' })
+    const deny = code => ({ ok: false, status: 'not_approved', code, message: (kind === 'run' ? 'No command run.' : kind === 'http' || kind === 's3' ? 'No HTTP request sent.' : 'No sign-in started.') + ' Do not retry automatically.' })
+    if (kind === 's3' && !native) return deny('approval_unavailable')
     const callId = typeof exec?.callId === 'string' ? exec.callId : ''
-    let epoch, chat
+    let epoch, chat, approvalStarted
     if (native) {
       if (!callId || !exec.agent || exec.name !== toolFor(kind) || dispatched.has(exec)) return deny('invalid_execution')
       dispatched.add(exec)
@@ -601,7 +625,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
       if (p.scope === 'once' || !tasks.approved(chat, p.cacheKey, reuseMs(p.caller), session)) {
         const card = await approvalCard(kind, p, args)
         if (!current()) return deny('grant_invalidated')
-        const at = now()
+        approvalStarted = now()
         let decision
         try {
           decision = await requestApproval({ agent: exec.agent, toolName: toolFor(kind), callId, signal: exec.signal, reason: card.en, displayReason: card })
@@ -610,7 +634,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
         const fresh = await prepare(kind, args, exec)
         if (fresh.refusal) return fresh.refusal
         if (!current() || fresh.chat !== chat || fresh.key !== p.key || fresh.cacheKey !== p.cacheKey) return deny('grant_invalidated')
-        if (now() < at || now() - at > GRANT_MS) return deny('grant_expired')
+        if (now() < approvalStarted || now() - approvalStarted > GRANT_MS) return deny('grant_expired')
         p = fresh
         if (p.scope !== 'once' && reuseMs(p.caller) > 0) tasks.approve(chat, p.cacheKey, session)
       }
@@ -623,6 +647,14 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     const useId = 'kb-vault-' + callId
     const task = tasks.label(p.chat)
     try {
+      if (kind === 's3') {
+        const client = await hands()
+        if (exec.signal?.aborted || tasks.epoch(chat) !== epoch || neverAsks(exec) || isUnattended(exec) ||
+            callId !== exec.callId || exec.name !== TOOLS.s3 || chatOf(exec) !== chat || !isDeepStrictEqual(callerOf(exec), p.caller) ||
+            !isDeepStrictEqual(args, original) || !Number.isFinite(approvalStarted) || now() < approvalStarted || now() - approvalStarted > GRANT_MS) return deny('grant_invalidated')
+        const s3 = await client.call('s3', { entryId: p.entry.id, bucket: p.entry.bucket, version: p.entry.version, operation: args.operation, useId, task, caller: p.caller }, { timeoutMs: 45_000 })
+        return { ok: s3.ok === true, status: s3.ok === true ? 'done' : 'error', s3 }
+      }
       if (kind === 'http') {
         const timeoutMs = Number.isFinite(args.timeoutMs) ? args.timeoutMs : undefined
         const r = await callHands('http', {
@@ -636,6 +668,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
       const r = await callHands('run', { entryId: p.entry.id, useId, task, argv: args.argv, env: args.env, cwd: args.cwd, timeoutMs, ...(p.caller ? { caller: p.caller } : {}) }, { timeoutMs: Math.min(timeoutMs ?? 30_000, 600_000) + 15_000 })
       return { ok: true, status: 'done', entry: { id: p.entry.id, name: clip(p.entry.name, 80) }, run: r }
     } catch (e) {
+      if (kind === 's3') return S3_FAILED
       return failureOf(e)
     }
   }
@@ -887,7 +920,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
           const caller = callerOf(exec)
           const q = typeof a.query === 'string' ? a.query.toLowerCase() : ''
           const rows = (await entriesNow())
-            .filter((e) => (typeof a.kind !== 'string' || e.kind === a.kind) && allows(e, caller).ok === true)
+            .filter((e) => (typeof a.kind !== 'string' || e.kind === a.kind) && (e.kind !== 's3' || !isUnattended(exec)) && allows(e, caller).ok === true)
             .map(summaryOf)
             .filter((e) => q === '' || e.name.toLowerCase().includes(q) || e.sites.some((s) => s.toLowerCase().includes(q)))
           return { ok: true, status: 'done', entries: rows }
@@ -900,7 +933,8 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     [TOOLS.ownerSignin]: { name: TOOLS.ownerSignin, description: DESCRIPTIONS.vault_owner_signin, parameters: PARAMETERS.vault_owner_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await use('owner', args, exec) } catch (e) { return failureOf(e) } } },
     [TOOLS.payPrepare]: { name: TOOLS.payPrepare, description: DESCRIPTIONS.vault_pay_prepare, parameters: PARAMETERS.vault_pay_prepare, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await payPrepare(args, exec) } catch (e) { return failureOf(e) } } },
     [TOOLS.feed]: { name: TOOLS.feed, description: DESCRIPTIONS.vault_feed, parameters: PARAMETERS.vault_feed, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await feed(args, exec) } catch (e) { return failureOf(e) } } },
-    [TOOLS.pay]: { name: TOOLS.pay, description: DESCRIPTIONS.vault_pay, parameters: PARAMETERS.vault_pay, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await pay(args, exec) } catch (e) { return failureOf(e) } } }
+    [TOOLS.pay]: { name: TOOLS.pay, description: DESCRIPTIONS.vault_pay, parameters: PARAMETERS.vault_pay, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await pay(args, exec) } catch (e) { return failureOf(e) } } },
+    [TOOLS.s3]: { name: TOOLS.s3, description: DESCRIPTIONS.vault_s3, parameters: PARAMETERS.vault_s3, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? S3_REFUSED : await use('s3', args, exec) } catch { return S3_FAILED } } }
   }
 
   return {
@@ -912,7 +946,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     async gate (exec) {
       try {
         if (relay !== null) return null // the owner's computer asks, on its own card
-        if (isObj(exec) && exec.name === TOOLS.feed) return neverAsks(exec) ? { kind: 'deny', reason: NEVER.en, displayReason: NEVER } : null // asked inside dispatch
+        if (isObj(exec) && (exec.name === TOOLS.feed || exec.name === TOOLS.s3)) return neverAsks(exec) ? { kind: 'deny', reason: NEVER.en, displayReason: NEVER } : null // asked inside dispatch
         if (!isObj(exec) || (exec.name !== TOOLS.http && exec.name !== TOOLS.run && exec.name !== TOOLS.signin && exec.name !== TOOLS.ownerSignin)) return null
         const kind = exec.name === TOOLS.http ? 'http' : exec.name === TOOLS.run ? 'run' : exec.name === TOOLS.signin ? 'signin' : 'owner'
         if (approvalFor(kind) !== null) return neverAsks(exec) ? { kind: 'deny', reason: NEVER.en, displayReason: NEVER } : null

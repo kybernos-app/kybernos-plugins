@@ -119,6 +119,9 @@ function fillPair (pair, { name, teams = [] }) {
  * owner's chat, so that an older host keeps working; every host of this version sends one.
  */
 export function allows (entry, caller, teamName = (id) => id) {
+  if (entry?.kind === 's3' && (caller?.via !== 'direct' || caller.sub !== false || !Array.isArray(caller.teams) || caller.teams.length !== 0 || !Array.isArray(entry.access) || entry.access.length !== 1 || entry.access[0] !== CHATS)) {
+    return { ok: false, code: 'own_chat_only', reason: { en: 'S3 is for your own chat only.', fr: 'S3 est réservé à ta propre conversation.' } }
+  }
   if (caller === null || caller === undefined) return { ok: true }
   const access = accessOf(entry)
   const name = clip(entry?.name, 80)

@@ -23,11 +23,11 @@ import { join } from 'node:path'
 export const BODY_LIMIT = 24 * 1024
 export const VIEW_LIMIT = 256 * 1024 // a text the person pastes into the page of the live view
 export const IMPORT_LIMIT = 900 * 1024 // Hands refuses a line of more than 1 MiB: the CSV, once in JSON, must fit in one
-export const KINDS = ['login', 'apikey', 'secret', 'card']
+export const KINDS = ['login', 'apikey', 'secret', 'card', 's3']
 export const FORMATS = ['chrome', '1password', 'bitwarden']
 
 // What each kind holds (vault-store.mjs). The 2FA seed travels as `authenticator` of a login: it is the field every version of the store reads.
-const SECRET_KEYS = { login: ['username', 'password'], apikey: ['value'], secret: ['value'], card: ['holder', 'number', 'expiry'] }
+const SECRET_KEYS = { login: ['username', 'password'], apikey: ['value'], secret: ['value'], card: ['holder', 'number', 'expiry'], s3: ['bucket', 'accessKeyId', 'secretAccessKey'] }
 // A card may also carry its security code, its payment mode and the limit of the automatic one (decision 2026-12-04). Optional; an edit can remove the code or the limit with null.
 const OPTIONAL_KEYS = { card: ['cvv', 'payMode', 'autoLimit', 'currency'] }
 // What `reveal` may return, and which of those need the owner's explicit confirmation (the page asks; the route refuses a secret without it).
@@ -266,7 +266,7 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     }
   })
 
-  const summary = (row) => pick(row, SUMMARY_KEYS)
+  const summary = (row) => pick(row, row?.kind === 's3' ? [...SUMMARY_KEYS, 'bucket'] : SUMMARY_KEYS)
   /** The kind of an item, from Hands (the page does not get to say). */
   const kindOf = async (id) => {
     const rows = await call('list', {})
@@ -309,7 +309,7 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
   })
 
   routes['/kybernos-vault/add'] = route(['POST'], { body: true }, async ({ body }) => {
-    if (!KINDS.includes(body.kind)) throw refuse('bad_kind', 'Choose what to save: a login, an API key, a secret or a card.')
+    if (!KINDS.includes(body.kind)) throw refuse('bad_kind', 'Choose a login, an API key, an S3 pair, a secret or a card.')
     const kind = body.kind
     const name = checkName(body.name)
     const origins = kind === 'login' || kind === 'apikey' ? checkOrigins(body.origins ?? [], kind) : []
@@ -343,9 +343,11 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     if (note !== undefined) params.note = note
     const seed = body.totp === undefined ? undefined : checkSeed(body.totp)
     if (seed !== undefined && kind !== 'login') throw refuse('bad_totp', 'Only a login has a 2FA key.')
-    const partial = body.secret === undefined ? {} : checkSecret(kind, body.secret, { partial: true })
+    const partial = body.secret === undefined ? {} : checkSecret(kind, body.secret, { partial: kind !== 's3' })
     const touchesSecret = Object.keys(partial).length > 0 || (seed !== undefined && seed !== '')
-    if (touchesSecret && kind === 'card') {
+    if (touchesSecret && kind === 's3') {
+      params.secret = partial // Already checked as a complete replacement. Never read credentials back into the host.
+    } else if (touchesSecret && kind === 'card') {
       params.secret = partial // the store patches a card field by field: the number does not have to travel to change the holder, the code or the payment mode
     } else if (touchesSecret) {
       // A change of one field needs the others: the store replaces the whole secret. They are read here, for this request only, and sent straight back.
@@ -376,6 +378,7 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
   routes['/kybernos-vault/grant'] = route(['POST'], { body: true }, async ({ body }) => {
     const id = checkId(body.id)
     const row = await kindOf(id)
+    if (row.kind === 's3') throw refuse('bad_access', 'An S3 pair cannot be shared.')
     if (body.on === true && row.kind === 'card' && typeof body.grant === 'string' && body.grant.startsWith('team:')) throw refuse('bad_access', 'A card is used in your own chat only, not by a team.')
     let access
     try { access = switchGrant(row.access, body.grant, body.on === true) } catch (e) { throw refuse(e instanceof AccessError ? e.code : 'bad_access', e.message) }

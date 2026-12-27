@@ -304,7 +304,7 @@ const visible = (root, text) => pageText(root).includes(text)
 console.log('── the page against the real routes and Hands ──')
 await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async (dir) => {
   const root = await page()
-  ok('an empty vault says so, offers the four kinds, and the key banner says where the key is kept', by(root, { 'data-kb': 'vault-empty' }).length === 1 && by(root, { 'data-act': 'new' }).length === 4 && visible(root, 'Basic protection'))
+  ok('an empty vault says so, offers the five kinds, and the key banner says where the key is kept', by(root, { 'data-kb': 'vault-empty' }).length === 1 && by(root, { 'data-act': 'new' }).length === 5 && visible(root, 'Basic protection'))
   ok('the help (i) is there, with the documentation link inside', by(root, { 'data-kb': 'vault-help' }).length === 1)
   ok('a link to the documentation is on the page even without the (i)', by(root, { 'data-kb': 'vault-doclink' }).length === 1)
   await click(root, { 'data-kb': 'vault-help' })
@@ -315,7 +315,7 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async (dir) => 
 
   // add a login
   await click(root, { 'data-act': 'menu' })
-  ok('the Add menu offers Login, API key, Secret, Card', by(root, { 'data-kb': 'vault-add-menu' }).length === 1 && findAll(root, (n) => n.props['data-act'] === 'new').length === 4)
+  ok('the Add menu offers Login, API key, Secret, Card and S3 bucket', by(root, { 'data-kb': 'vault-add-menu' }).length === 1 && findAll(root, (n) => n.props['data-act'] === 'new').length === 5)
   await click(root, { 'data-act': 'new', 'data-v': 'login' })
   await click(root, { 'data-act': 'save' })
   ok('saving an empty form shows inline errors and sends nothing', visible(root, 'Title is required') && visible(root, 'An exact https:// address') && !requests.some((r) => r.url.endsWith('/add')))
@@ -850,6 +850,110 @@ console.log('── the payment panel beside the chat ──')
   delete overrides['pay/pending']; delete overrides['pay/approve']; delete overrides['pay/cancel']
   void seenUrls
 }
+
+console.log('── Scaleway Paris S3 bucket: one owner-only pair ──')
+{
+  const AK = 'SCWA1b2C3d4E5f6G7h8I9j0'
+  const SK = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'
+  const AK2 = 'SCWZz9Yy8Xx7Ww6Vv5Uu4Tt3'
+  const SK2 = 'f0e1d2c3-b4a5-6789-0123-456789abcdef'
+  const base = { name: 'Backups', bucket: 'my-backups-01', accessKeyId: AK, secretAccessKey: SK, note: '' }
+  const ev = (over, editing = false, saved = { bucket: 'my-backups-01' }) => T.validate('s3', Object.assign({}, base, over), editing, new Date(), saved)
+  ok('validate s3: a good bucket and both keys have no error', Object.keys(ev({})).length === 0)
+  ok('validate s3: malformed, reversed and identical credentials fail inline', !!ev({ accessKeyId: SK }).accessKeyId && !!ev({ secretAccessKey: 'short' }).secretAccessKey && !!ev({ secretAccessKey: AK }, true).secretAccessKey)
+  ok('validate s3: the bucket is a DNS name of 3 to 63 lowercase letters, digits and inner hyphens', !ev({ bucket: 'abc' }).bucket && !ev({ bucket: 'a'.repeat(63) }).bucket && !ev({ bucket: 'my--bucket' }).bucket && ['ab', 'a'.repeat(64), 'My-bucket', '-bucket-01', 'bucket-01-', 'bucket.01', 'bucket_01', ''].every((b) => ev({ bucket: b }).bucket !== undefined), ['ab', 'a'.repeat(64), 'My-bucket', '-bucket-01', 'bucket-01-', 'bucket.01', 'bucket_01', ''].map((b) => [b, ev({ bucket: b }).bucket]))
+  ok('validate s3: a new bucket needs the bucket, the access key ID and the secret key', ['', ' '].every((x) => ev({ bucket: x, accessKeyId: '', secretAccessKey: '' }).bucket && ev({ bucket: 'my-bucket', accessKeyId: x, secretAccessKey: '' }).accessKeyId && ev({ bucket: 'my-bucket', accessKeyId: AK, secretAccessKey: x }).secretAccessKey))
+  ok('validate s3 edit: nothing typed keeps the saved pair (the whole secret is omitted)', Object.keys(ev({ accessKeyId: '', secretAccessKey: '' }, true)).length === 0)
+  ok('validate s3 edit: changing only the bucket, only a key, or leaving one of the three out is refused as a partial change', !!ev({ bucket: 'other-bucket', accessKeyId: '', secretAccessKey: '' }, true).accessKeyId && !!ev({ bucket: 'other-bucket', accessKeyId: '', secretAccessKey: '' }, true).secretAccessKey && !!ev({ accessKeyId: AK, secretAccessKey: '' }, true).secretAccessKey && !!ev({ accessKeyId: '', secretAccessKey: SK }, true).accessKeyId && !!ev({ bucket: 'other-bucket', accessKeyId: AK, secretAccessKey: '' }, true).secretAccessKey && !!ev({ bucket: '', accessKeyId: '', secretAccessKey: '' }, true).bucket)
+  ok('validate s3 edit: changing all three together is fine, and an invalid bucket is still refused', Object.keys(ev({ bucket: 'other-bucket-02', accessKeyId: AK2, secretAccessKey: SK2 }, true)).length === 0 && !!ev({ bucket: 'Bad_Bucket', accessKeyId: AK2, secretAccessKey: SK2 }, true).bucket)
+  const s3row = { id: 's1', kind: 's3', name: 'Backups', bucket: 'my-backups-01', access: ['chats'], updatedAt: nowMs }
+  ok('the list: an S3 bucket sits under the Keys filter, is found by its bucket name, and its grey line is « bucket · endpoint »', T.visibleEntries([s3row], 'apikey', '', nowMs).length === 1 && T.visibleEntries([s3row], 'apikey', 'my-backups', nowMs).length === 1 && T.visibleEntries([s3row], 'login', '', nowMs).length === 0 && T.subtitleOf(s3row) === 'my-backups-01 · s3.fr-par.scw.cloud')
+  ok('the kinds include s3 with its own label and icon', T.KINDS.includes('s3') && T.ICON_PATHS.bucket !== undefined && T.KINDS.length === 5 && T.kt('Bucket S3', 'S3 bucket') === 'S3 bucket')
+}
+await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
+  const AK = 'SCWA1b2C3d4E5f6G7h8I9j0'
+  const SK = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'
+  const AK2 = 'SCWZz9Yy8Xx7Ww6Vv5Uu4Tt3'
+  const SK2 = 'f0e1d2c3-b4a5-6789-0123-456789abcdef'
+  const root = await page()
+  await click(root, { 'data-act': 'menu' })
+  const s3Menu = by(root, { 'data-kb': 'vault-add-menu' })[0]
+  const s3MenuNew = s3Menu === undefined ? [] : flat(s3Menu).filter((n) => typeof n !== 'string' && n.props['data-act'] === 'new')
+  ok('the Add menu now offers five kinds, including the Scaleway S3 bucket', s3MenuNew.length === 5 && s3MenuNew.some((n) => n.props['data-v'] === 's3') && visible(root, 'S3 bucket'))
+  await click(root, { 'data-act': 'new', 'data-v': 's3' })
+  ok('the S3 editor is compact: title, bucket, fixed endpoint, Access Key ID and Secret Key — no site field', by(root, { 'data-kb': 'vault-in-name' }).length === 1 && by(root, { 'data-kb': 'vault-in-bucket' }).length === 1 && by(root, { 'data-kb': 'vault-in-accessKeyId' }).length === 1 && by(root, { 'data-kb': 'vault-in-secretAccessKey' }).length === 1 && textOf(by(root, { 'data-kb': 'vault-s3-endpoint' })[0]).includes('s3.fr-par.scw.cloud') && by(root, { 'data-kb': 'vault-in-origin0' }).length === 0 && by(root, { 'data-act': 'add-origin' }).length === 0 && visible(root, 'Scaleway Paris') && visible(root, 'read-only'))
+  ok('both S3 keys are password fields with autocomplete new-password and no eye/reveal button', by(root, { 'data-kb': 'vault-in-accessKeyId' })[0].props.type === 'password' && by(root, { 'data-kb': 'vault-in-secretAccessKey' })[0].props.type === 'password' && by(root, { 'data-kb': 'vault-in-accessKeyId' })[0].props.autoComplete === 'new-password' && by(root, { 'data-kb': 'vault-in-secretAccessKey' })[0].props.autoComplete === 'new-password' && by(root, { 'data-act': 'toggle-pw' }).length === 0)
+  ok('S3 access is owner only: own chats shown without team/workspace controls or « Edit »', by(root, { 'data-kb': 'vault-access-owner' }).length === 1 && by(root, { 'data-act': 'grant' }).length === 0 && by(root, { 'data-act': 'grant-edit' }).length === 0 && visible(root, 'no team, no workspace, no global sharing'))
+  await click(root, { 'data-act': 'save' })
+  ok('empty S3 form reports the title, bucket and both keys inline and sends nothing', by(root, { className: 'kbvlt-ff bad' }).length === 3 && by(root, { className: 'kbvlt-titlebox bad' }).length === 1 && visible(root, 'Title is required') && visible(root, 'Required') && !requests.some((r) => r.url.endsWith('/add')))
+  await type(root, 'vault-in-name', 'Backups')
+  await type(root, 'vault-in-bucket', 'Bad_Bucket')
+  await type(root, 'vault-in-accessKeyId', AK)
+  await type(root, 'vault-in-secretAccessKey', SK)
+  await type(root, 'vault-in-note', 'Nightly bucket in Paris')
+  await click(root, { 'data-act': 'save' })
+  ok('a bucket that is not a lowercase DNS name is refused inline; nothing is sent', visible(root, 'Invalid DNS bucket') && !requests.some((r) => r.url.endsWith('/add')) && by(root, { 'data-kb': 'vault-in-bucket' })[0].props.value === 'Bad_Bucket')
+  await type(root, 'vault-in-bucket', 'my-backups-01')
+  await click(root, { 'data-act': 'save' })
+  const adds = requests.filter((r) => r.url.endsWith('/add'))
+  const addBody = adds.length === 1 ? JSON.parse(adds[0].body) : null
+  ok('creating an S3 bucket sends name, secret={bucket,accessKeyId,secretAccessKey}, access [chats] and note — never origins', addBody !== null && addBody.kind === 's3' && addBody.name === 'Backups' && addBody.secret.bucket === 'my-backups-01' && addBody.secret.accessKeyId === AK && addBody.secret.secretAccessKey === SK && JSON.stringify(addBody.access) === '["chats"]' && addBody.origins === undefined && addBody.note === 'Nightly bucket in Paris' && Object.keys(addBody.secret).join() === 'bucket,accessKeyId,secretAccessKey', addBody === null ? null : Object.keys(addBody))
+  ok('after saving: the item shows its bucket and fixed endpoint, credentials are masked and never printed', by(root, { 'data-kb': 'vault-title' })[0] !== undefined && textOf(by(root, { 'data-kb': 'vault-title' })[0]) === 'Backups' && visible(root, 'my-backups-01') && visible(root, 's3.fr-par.scw.cloud') && visible(root, '••••••••••••') && !pageText(root).includes(AK) && !pageText(root).includes(SK) && by(root, { 'data-act': 'copy' }).length === 0 && by(root, { 'data-act': 'eye' }).every((n) => n.props['data-field'] === 'note'))
+  const listJson = await (await fakeFetch('/kybernos-vault/list')).json()
+  const listed = listJson.entries[0]
+  ok('removing the local S3 entry is not labelled as deleting a bucket', visible(root, 'Remove entry from vault') && !visible(root, 'Delete s3 bucket'))
+  const activityJson = await (await fakeFetch('/kybernos-vault/activity?limit=300')).json()
+  ok('the host summary keeps only the bucket name: no credential in the list, the activity log or any reveal', listed.kind === 's3' && listed.bucket === 'my-backups-01' && JSON.stringify(listed.access) === '["chats"]' && !JSON.stringify(listJson).includes(AK) && !JSON.stringify(listJson).includes(SK) && !JSON.stringify(activityJson).includes(AK) && !JSON.stringify(activityJson).includes(SK) && !requests.some((r) => r.url.includes('/reveal')))
+  ok('the item page shows S3 access as read-only own chats, with no remove/edit controls', by(root, { 'data-kb': 'vault-access-view' }).length === 1 && visible(root, 'S3 bucket: only in your own chats') && by(root, { 'data-act': 'grant-edit' }).length === 0 && by(root, { 'data-act': 'grant-remove' }).length === 0 && by(root, { 'data-act': 'grant' }).length === 0)
+  await click(root, { 'data-act': 'filter', 'data-v': 'apikey' })
+  const underKeys = by(root, { 'data-kb': 'vault-item' }).length
+  await click(root, { 'data-act': 'filter', 'data-v': 'login' })
+  const underLogins = by(root, { 'data-kb': 'vault-item' }).length
+  await click(root, { 'data-act': 'filter', 'data-v': 'all' })
+  ok('the Keys filter includes the S3 bucket; the Logins filter leaves it out', underKeys === 1 && underLogins === 0)
+  const Scope = T.buildScopePanel(React)
+  const team = mountRoot(() => React.createElement(Scope, { scope: 'team', id: 'Sales', name: 'Sales team' }))
+  await settle()
+  const teamRows = by(team, { 'data-kb': 'vault-scope-row' }).length
+  team.unmount()
+  const ws = mountRoot(() => React.createElement(Scope, { scope: 'workspace', id: 'w-1', name: 'Shop' }))
+  await settle()
+  const wsRows = by(ws, { 'data-kb': 'vault-scope-row' }).length
+  ws.unmount()
+  ok('S3 is hidden from a team and a workspace Vault page', teamRows === 0 && wsRows === 0)
+  const kaby = mountRoot(() => React.createElement(Scope, { scope: 'chats', id: 'kaby', name: 'Kaby' }))
+  await settle()
+  const kbSw = by(kaby, { 'data-kb': 'vault-scope-switch' })[0]
+  ok('in Kaby’s own page the S3 bucket stays on and cannot be switched off or shared', by(kaby, { 'data-kb': 'vault-scope-row' }).length === 1 && kbSw !== undefined && kbSw.props['aria-checked'] === 'true' && kbSw.props.disabled === true && visible(kaby, 'stays in your own chats'))
+  kaby.unmount()
+  await click(root, { 'data-act': 'edit' })
+  const inAK = () => by(root, { 'data-kb': 'vault-in-accessKeyId' })[0]
+  const inSK = () => by(root, { 'data-kb': 'vault-in-secretAccessKey' })[0]
+  const revealFields = requests.filter((r) => r.url.endsWith('/reveal')).map((r) => JSON.parse(r.body).field)
+  ok('editing S3 prefills only the bucket and the note, never a credential; the keys stay empty password fields', by(root, { 'data-kb': 'vault-in-bucket' })[0].props.value === 'my-backups-01' && by(root, { 'data-kb': 'vault-in-note' })[0].props.value === 'Nightly bucket in Paris' && inAK().props.value === '' && inSK().props.value === '' && inAK().props.type === 'password' && inSK().props.autoComplete === 'new-password' && by(root, { 'data-act': 'toggle-pw' }).length === 0 && revealFields.length > 0 && revealFields.every((f) => f === 'note'), revealFields)
+  await type(root, 'vault-in-name', 'Backups Paris')
+  await click(root, { 'data-act': 'save' })
+  const upds = () => requests.filter((r) => r.url.endsWith('/update'))
+  const upd1 = JSON.parse(upds().pop().body)
+  const afterName = (await (await fakeFetch('/kybernos-vault/list')).json()).entries[0]
+  ok('saving only the title of an S3 bucket omits the entire secret and sends no origins; bucket and note stay', upds().length === 1 && upd1.name === 'Backups Paris' && upd1.secret === undefined && upd1.origins === undefined && JSON.stringify(upd1.access) === '["chats"]' && afterName.name === 'Backups Paris' && afterName.bucket === 'my-backups-01' && visible(root, 'my-backups-01'), upd1)
+  await click(root, { 'data-act': 'edit' })
+  await type(root, 'vault-in-bucket', 'other-bucket-02')
+  await click(root, { 'data-act': 'save' })
+  ok('changing only the bucket of S3 is refused inline as a partial change: nothing is sent', visible(root, 'all three fields go together') && upds().length === 1 && by(root, { 'data-kb': 'vault-in-bucket' })[0].props.value === 'other-bucket-02')
+  await type(root, 'vault-in-accessKeyId', AK2)
+  await click(root, { 'data-act': 'save' })
+  ok('adding only the access key ID is still a partial change: the secret key is named and nothing is sent', visible(root, 'all three fields go together') && by(root, { className: 'kbvlt-ff bad' }).length === 1 && upds().length === 1)
+  await type(root, 'vault-in-secretAccessKey', SK2)
+  await click(root, { 'data-act': 'save' })
+  const upd2 = JSON.parse(upds().pop().body)
+  const afterReplace = (await (await fakeFetch('/kybernos-vault/list')).json()).entries[0]
+  ok('changing all three sends one complete secret replacement {bucket,accessKeyId,secretAccessKey}, still owner-only and without origins', upds().length === 2 && upd2.secret !== undefined && JSON.stringify(upd2.secret) === JSON.stringify({ bucket: 'other-bucket-02', accessKeyId: AK2, secretAccessKey: SK2 }) && upd2.origins === undefined && JSON.stringify(upd2.access) === '["chats"]' && afterReplace.bucket === 'other-bucket-02' && !JSON.stringify(await (await fakeFetch('/kybernos-vault/list')).json()).includes(SK2), upd2)
+  ok('after the replacement the new credentials are in no page text, list or activity line', !pageText(root).includes(AK2) && !pageText(root).includes(SK2) && !JSON.stringify(await (await fakeFetch('/kybernos-vault/activity?limit=300')).json()).includes(SK2) && !JSON.stringify(await (await fakeFetch('/kybernos-vault/activity?limit=300')).json()).includes(AK2) && visible(root, 'other-bucket-02'))
+  await click(root, { 'data-act': 'edit' })
+  ok('reopening the editor after the replacement still shows an empty pair, the new bucket and the kept note', by(root, { 'data-kb': 'vault-in-bucket' })[0].props.value === 'other-bucket-02' && inAK().props.value === '' && inSK().props.value === '' && by(root, { 'data-kb': 'vault-in-note' })[0].props.value === 'Nightly bucket in Paris')
+  root.unmount()
+})
 
 console.log('── the pairs seen while the page ran ──')
 ok('every pair met has a French and an English text, and they differ', Object.keys(T.kt.pack).length > 120 && Object.values(T.kt.pack).every((p) => p.fr !== '' && p.en !== '' && p.fr !== undefined && p.en !== undefined), Object.keys(T.kt.pack).length)

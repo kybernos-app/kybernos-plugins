@@ -147,7 +147,7 @@ console.log('filter')
 {
   const code = filterFor('code', LIVE_TOOL_UNIVERSE)
   assert.ok(code !== null)
-  const vault = ['vault_list', 'vault_http', 'vault_feed']
+  const vault = ['vault_list', 'vault_http', 'vault_s3', 'vault_feed']
   const withVault = [...LIVE_TOOL_UNIVERSE, ...vault, 'maquette_comment_reply', 'phone_open', 'phone_calendar', 'connections_list', 'connections_search_tools', 'connections_execute', 'hubspot_record', 'hubspot_apply', 'show_business_view', 'make_widget', 'make_app', 'cua', 'computer_do', 'computer_exec', 'computer_write', 'computer_read', 'computer_list', 'computer_stop', 'android_status', 'android_install', 'android_app', 'android_screen', 'android_interact', 'android_logs', 'android_shell', 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_unknown']
   const mounted = filterFor('code', [...withVault, 'workspace_sources', 'workspace_device'])
   for (const core of CORE_TOOLS) assert.ok(mounted.allow.includes(core), 'core tool kept: ' + core)
@@ -155,12 +155,12 @@ console.log('filter')
   assert.ok(mounted.allow.includes('maquette_comment_reply'), 'the comment answer tool is kept in a code session')
   for (const profile of Object.keys(PROFILE_TOOLS)) {
     const allowed = (names) => filterFor(profile, names).allow.filter(name => name.startsWith('vault_'))
-    assert.deepEqual(allowed(withVault), vault, profile + ' keeps only the masked Vault API tools (list, one request, a live feed)')
+    assert.deepEqual(allowed(withVault), vault, profile + ' keeps only the masked Vault API tools (list, one request, S3 configuration, a live feed)')
     assert.deepEqual(allowed(LIVE_TOOL_UNIVERSE), [], profile + ' never injects an absent Vault')
     assert.deepEqual(allowed([...LIVE_TOOL_UNIVERSE, 'vault_list']), ['vault_list'], profile + ' respects partial registration')
   }
   assert.equal(filterFor('full', withVault), null, 'full visibility remains unchanged')
-  assert.equal(mounted.allow.length, code.allow.length + 30, 'only the 28 existing optional tools and two scoped workspace tools are added when mounted')
+  assert.equal(mounted.allow.length, code.allow.length + 31, 'only the 29 optional tools and two scoped workspace tools are added when mounted')
   for (const profile of Object.keys(PROFILE_TOOLS)) assert.ok(filterFor(profile, withVault).allow.includes('cua') && !filterFor(profile, LIVE_TOOL_UNIVERSE).allow.includes('cua'), profile + ' keeps Computer use when it is on, and only then')
   assert.ok(code.allow.indexOf('mcp__lsp__lsp_diagnostics') >= 0)
   assert.ok(code.allow.indexOf('memory_write') < 0, 'an office tool is hidden from a coding session')

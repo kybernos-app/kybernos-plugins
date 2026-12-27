@@ -385,11 +385,11 @@ console.log('the mount: seams that are missing, seams that are there')
   }
   const mounted = mountTools(ctx, seam, { log: say, defineTool: null })
   await mounted.registered
-  ok('everything is mounted: the gate, the masking, the task tracking, the eight tools', mounted.gate && mounted.mask && mounted.tools && registered.map((d) => d.name).join() === 'vault_list,vault_http,vault_run,vault_signin,vault_owner_signin,vault_pay_prepare,vault_feed,vault_pay' && ['tools/pre-execute', 'tools/post-execute', 'session/event', 'agent/inbox/claimed', 'agent/disposed'].every((n) => hooks.some((h) => h.name === n)))
+  ok('everything is mounted: the gate, the masking, the task tracking, the nine tools', mounted.gate && mounted.mask && mounted.tools && registered.map((d) => d.name).join() === 'vault_list,vault_http,vault_run,vault_signin,vault_owner_signin,vault_pay_prepare,vault_feed,vault_pay,vault_s3' && ['tools/pre-execute', 'tools/post-execute', 'session/event', 'agent/inbox/claimed', 'agent/disposed'].every((n) => hooks.some((h) => h.name === n)))
   ok('the masking hook is the outermost one (prepend), the gate is not (the guard keeps its place)', hooks.find((h) => h.name === 'tools/post-execute').opts?.prepend === true && hooks.find((h) => h.name === 'tools/pre-execute').opts === undefined)
-  ok('every hook and tool is given to ctx.effect, so unloading removes them', ctx.offs.length === hooks.length + 9) // the ninth: the tools of the learned apps, which come and go together
+  ok('every hook and tool is given to ctx.effect, so unloading removes them', ctx.offs.length === hooks.length + 10) // one more effect for the learned apps
   ok('without dsh-tools the literal definition is registered, with `required` as a list', registered[1].parameters.required.join() === 'url,inject' && registered[2].parameters.required.join() === 'entry,argv' && registered[0].parameters.required === undefined && typeof registered[1].execute === 'function' && registered[1].output.schema !== undefined)
-  ok('when the registry is already there at mount time the tools are registered at once, without inject', await (async () => { const got = []; const c2 = { on: () => () => {}, get: (n) => (n === 'tools' ? { register: (d) => { got.push(d.name); return () => {} } } : undefined), effect: (fn) => fn() }; const m = mountTools(c2, seam, { log: say, defineTool: null }); await m.registered; return got.length === 8 && m.tools === true })())
+  ok('when the registry is already there at mount time the tools are registered at once, without inject', await (async () => { const got = []; const c2 = { on: () => () => {}, get: (n) => (n === 'tools' ? { register: (d) => { got.push(d.name); return () => {} } } : undefined), effect: (fn) => fn() }; const m = mountTools(c2, seam, { log: say, defineTool: null }); await m.registered; return got.length === 9 && m.tools === true })())
   ok('when there is no tool registry, one line says so and nothing throws', await (async () => { const n = lines.length; const m = mountTools({ on: () => () => {}, get: () => undefined, effect: (fn) => fn() }, seam, { log: say, defineTool: null }); return m.tools === false && lines.slice(n).some((l) => /no tool registry/.test(l)) })())
   ok('the host entry never starts Hands by mounting (no call to hands() so far)', await (async () => { let started = 0; mountTools(ctx, { dir: seam.dir, hands: async () => { started += 1; return hands.client } }, { log: say, defineTool: null }); return started === 0 })())
 
@@ -440,7 +440,7 @@ console.log('the tool definitions against the real engine library (only where it
     for (const def of Object.values(vault.definitions)) {
       try { defineTool(specDefinition(def)); compiled += 1 } catch (e) { error = def.name + ': ' + e.message }
     }
-    ok('the engine\'s own defineTool compiles the eight definitions', compiled === 8, error)
+    ok('the engine\'s own defineTool compiles the nine definitions', compiled === 9, error)
   }
 }
 
