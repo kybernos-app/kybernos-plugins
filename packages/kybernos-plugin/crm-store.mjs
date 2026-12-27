@@ -778,14 +778,14 @@ export const crmDoor = (filePath, now = Date.now) => Object.freeze({
     })
   },
   /** `contact` and `company` are rows of the business base, `contactId` and `companyId` records of the CRM. */
-  plan ({ kind, title, about, contactId, companyId, contact, company }) {
+  plan ({ kind, title, about, contactId, companyId, contact, company, registrationKey }) {
     const door = contact || company ? baseDoor() : null
     const rows = door === null ? [] : door.list().records ?? []
     const crmId = (id) => { const r = rows.find((x) => x.id === id); return r === undefined ? '' : r.values.crm_ref || r.id }
-    return addActivity(filePath, {
+    return storeActivity(filePath, {
       type: 'task', source: { call: 'plan_call', message: 'plan_followup' }[kind] || 'plan_task', status: 'planned', time: nextMorning(now()),
       body: String(title) + (about ? ' (' + String(about) + ')' : ''), contactId: contactId || crmId(contact), companyId: companyId || crmId(company)
-    }, { author: 'unknown' })
+    }, { author: 'unknown' }, registrationKey)
   }
 })
 
@@ -799,6 +799,10 @@ function validPlan (data, a) {
 }
 
 export function addActivity (filePath, input, opts) {
+  return storeActivity(filePath, input, opts)
+}
+
+function storeActivity (filePath, input, opts, registrationKey) {
   const activity = normalizeActivity(input)
   if (activity && activity.type === 'chat') activity.type = 'note' // the base may not have the HelpDesk's kind
   if (!activity) return { ok: false, error: 'invalid_activity' }
@@ -807,6 +811,13 @@ export function addActivity (filePath, input, opts) {
   if (planned(activity)) {
     if (!validPlan(data, activity) || input.id) return { ok: false, error: 'invalid_activity' }
     activity.direction = 'Internal'
+    if (registrationKey !== undefined) {
+      if (typeof registrationKey !== 'string' || !/^reg_[A-Za-z0-9_-]{43}$/.test(registrationKey)) return { ok: false, error: 'invalid_activity' }
+      const prior = data.activities.find(a => a.id === registrationKey)
+      if (prior) return prior.type === 'task' && prior.source === activity.source && prior.contactId === activity.contactId
+        ? { ok: true, activity: prior, data, changeId: null } : { ok: false, error: 'activity_conflict' }
+      activity.id = registrationKey
+    }
     activity.createdAt = new Date().toISOString()
   }
   if (!activity.companyId && activity.contactId) {
