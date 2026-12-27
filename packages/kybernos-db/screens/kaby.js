@@ -15,6 +15,58 @@ const KW = { open: false, tab: 'chat', st: '', sid: '', why: '', ask: null, side
 const kwDocked = () => KW.open && !small();
 const kwName = () => S.app || APP.name;
 
+// Keep the grip outside the parent frame's chat overlay. Resize the room, not the chat session.
+const kwSizeKey = 'kb.module.chat.width';
+let kwPreferred = 0;
+try { kwPreferred = Number(localStorage.getItem(kwSizeKey)) || 0; } catch { /* storage disabled */ }
+function kwBounds(viewport, preferred) {
+  const max = Math.max(320, Math.min(800, viewport - 600));
+  const fallback = Math.round(Math.max(340, Math.min(380, viewport * 0.33)));
+  return { max, width: Math.round(Math.max(320, Math.min(max, preferred || fallback))) };
+}
+function kwSize(grip, value = kwPreferred) {
+  const { max, width } = kwBounds(innerWidth, value);
+  document.body.style.setProperty('--kw-width', width + 'px');
+  grip.setAttribute('aria-valuemax', max);
+  grip.setAttribute('aria-valuenow', width);
+  return width;
+}
+function kwGrip(panel) {
+  const grip = document.createElement('div');
+  grip.id = 'kwResize'; grip.tabIndex = 0;
+  grip.title = kwt('Redimensionner Kaby', 'Resize Kaby');
+  grip.setAttribute('role', 'separator'); grip.setAttribute('aria-label', grip.title);
+  grip.setAttribute('aria-orientation', 'vertical'); grip.setAttribute('aria-valuemin', 320);
+  panel.append(grip);
+  let drag = null;
+  function save(width) {
+    kwPreferred = width;
+    try { localStorage.setItem(kwSizeKey, String(width)); } catch { /* session only */ }
+  }
+  grip.onpointerdown = e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    grip.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, start: panel.offsetWidth };
+  };
+  grip.onpointermove = e => {
+    if (drag?.id === e.pointerId) kwSize(grip, Math.max(320, drag.start + e.clientX - drag.x));
+  };
+  grip.onpointerup = e => {
+    if (drag?.id !== e.pointerId) return;
+    if (e.clientX !== drag.x) save(kwSize(grip, Math.max(320, drag.start + e.clientX - drag.x)));
+    else kwSize(grip);
+    drag = null;
+  };
+  grip.onlostpointercapture = () => { if (drag) { drag = null; kwSize(grip); } };
+  grip.ondblclick = () => { save(0); kwSize(grip); };
+  grip.onkeydown = e => {
+    const w = panel.offsetWidth;
+    const value = { ArrowLeft: w - 16, ArrowRight: w + 16, Home: 320, End: innerWidth }[e.key];
+    if (typeof value !== 'number') return;
+    e.preventDefault(); e.stopPropagation(); save(kwSize(grip, value));
+  };
+}
+
 /* ---------- the chat ---------- */
 async function kwSession() {
   if (!KCHAT || KW.st === 'on' || KW.st === 'wait') return; KW.st = 'wait'; drawKw();
@@ -77,7 +129,8 @@ function drawKw() {
   window.frameElement?.toggleAttribute('data-kaby-open', KW.open);
   const main = $('#main'); if (main) main.inert = KW.open && small() && !aim;
   let x = $('#kw'); const b = document.body.classList, dock = kwDocked(); b.toggle('kwon', KW.open); b.toggle('kwdock', dock); b.toggle('brushing', !!BR); if (!KW.open) { x?.remove(); $('#pins')?.remove(); return kwFrames(); }
-  if (!x) { x = document.createElement('section'); x.id = 'kw'; x.setAttribute('role', 'dialog'); x.setAttribute('aria-label', 'Kaby'); x.innerHTML = '<header></header><div class="tabs" role="tablist"></div><div id="br"></div><div id="kwb"></div>'; document.body.append(x); }
+  if (!x) { x = document.createElement('section'); x.id = 'kw'; x.setAttribute('role', 'dialog'); x.setAttribute('aria-label', 'Kaby'); x.innerHTML = '<header></header><div class="tabs" role="tablist"></div><div id="br"></div><div id="kwb"></div>'; document.body.append(x); kwGrip(x); }
+  if (dock) kwSize($('#kwResize'));
   const n = cOpen().length, tab = (k, t) => `<button role="tab" aria-selected="${KW.tab === k}" data-a="kwtab:${k}">${t}</button>`, act = document.activeElement, id = x.contains(act) && (act.id || act.dataset.a), sel = act?.selectionStart, body = $('#kwb'), top = body.scrollTop;
   x.className = (dock ? 'dock' : '') + (small() && aim ? ' aim' : '');
   kwPut($('header', x), `<span class="kwn">${ic('kaby-comment', 19)}<b>Kaby</b><small>${h(kwName())}</small></span><button class="ib${BR ? ' on' : ''}" data-a="kwpick" aria-pressed="${!!BR}" aria-label="${kwt('Montrer une partie de l’écran', 'Point at a part of the screen')}">${ic('message-square-plus', 18)}</button><button class="ib" data-a="kwshut" aria-label="${T('Close')}">${ic('x', 18)}</button>`);

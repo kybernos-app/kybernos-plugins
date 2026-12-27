@@ -28,6 +28,21 @@ function page ({ db = 'base', chat = true, answer = { ok: true, session: 'ses-1'
   return { ...out, run: (code) => vm.runInContext(code, box), wait: () => { for (const f of later.splice(0)) f() } }
 }
 
+test('docked Kaby keeps navigation and clamps the saved width without losing it', () => {
+  const p = page()
+  assert.equal(p.run('kwBounds(1400, 0).width'), 380)
+  assert.equal(p.run('kwBounds(901, 650).width'), 320)
+  assert.equal(p.run('kwBounds(2200, 900).width'), 800)
+  p.run(`innerWidth = 1400; const grip = { setAttribute () {}, setPointerCapture () {} };
+    document.createElement = () => grip; kwGrip({ offsetWidth: 380, append () {} });
+    grip.onpointerdown({ button: 0, isPrimary: true, pointerId: 1, clientX: 385 });
+    grip.onpointerup({ pointerId: 1, clientX: 505 })`)
+  assert.equal(p.run('innerWidth = 980; kwSize(grip)'), 380)
+  assert.equal(p.run('innerWidth = 1400; kwSize(grip)'), 500)
+  assert.equal(p.run('grip.ondblclick(); kwSize(grip)'), 380)
+  assert.match(read('screens/screens.css'), /body\.kwon:not\(\.kwdock\) #side\{display:none\}/)
+})
+
 test('without a chat the caller is told, and keeps its own way; a place can still be noted', () => {
   const p = page({ chat: false })
   assert.equal(p.run("kaby({ text: 'Hello' })"), false)
