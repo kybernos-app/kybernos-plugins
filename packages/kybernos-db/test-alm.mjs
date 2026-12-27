@@ -142,6 +142,37 @@ for (const action of ['claim', 'release', 'verdict', 'move']) test('another conn
   } finally { second.close() }
 })
 
+for (const [change, code] of [['taken', 'taken'], ['refused', 'decision'], ['waiting', 'decision'], ['verified', 'not_open'], ['external', 'external']]) test('campaign opening checks the latest state: ' + change, (t) => {
+  const b = bench(t)
+  const [free, contested] = ['Free', 'Contested'].map(title => b.add('bug', { title, ref: title, status: 'open' }))
+  const open = (db, bugs, who) => openCampaign(db, { version: b.version, title: who, bugs }, who, 'agent', undefined, T0)
+  const state = db => ['project', 'bug', 'fix_campaign'].map(k => db.list(k))
+  let saved, winner
+  const paused = Object.create(b.db, { together: { value: fn => {
+    const second = makeService({ dir: b.service.dir })
+    try {
+      const db = ok(second.resolve()).db
+      if (change === 'taken') winner = ok(open(db, [contested], 'Bob')).campaign
+      else if (change === 'external') ok(db.update('project', b.project, { code_source: 'external' }, 'person'))
+      else ok(db.update('bug', contested, change === 'verified' ? { status: change } : { decision: change }, 'person'))
+      saved = state(db)
+    } finally { second.close() }
+    return b.db.together(fn)
+  } } })
+  const reply = open(paused, [free, contested], 'Ada')
+  assert.equal(reply.code, code, JSON.stringify(reply))
+  if (winner) assert.deepEqual([reply.bug, reply.campaign], [contested, winner])
+  const fresh = makeService({ dir: b.service.dir })
+  try {
+    const db = ok(fresh.resolve()).db
+    assert.deepEqual(state(db), saved)
+    if (change === 'external') ok(db.update('project', b.project, { code_source: 'local' }, 'person'))
+    assert.equal(ok(open(db, [free, free], 'Ada')).bugs, 1)
+    assert.equal(db.list('fix_campaign').length, winner ? 2 : 1)
+    assert.deepEqual(db.verify().problems, [])
+  } finally { fresh.close() }
+})
+
 test('a bug follows its campaign and its cases, to the release or back', (t) => {
   const b = bench(t)
   const bug = b.add('bug', { title: 'Broken', ref: 'X-1', status: 'open', cases: [b.cases[0]] })

@@ -267,19 +267,19 @@ const STATUS_OF_BUG = { in_progress: 'in_fix', fixed: 'fixed', to_verify: 'to_ve
 export function openCampaign (db, given, who, by, sign, now = Date.now()) {
   const missing = without(db, ALM_FIXES)
   if (missing) return missing
-  const version = pick(db, 'alm_version', given.version)
-  if (version === null) return no('version', 'a campaign aims at one version: give the id of a live version')
-  const project = pick(db, 'project', version.values.project)
-  if (project !== null && project.values.code_source === 'external') return no('external', 'this project is an outside app: its bugs are sent to its maker, not fixed here')
-  const bugs = [...new Set(list(given.bugs))].map((id) => pick(db, 'bug', id))
-  if (bugs.length === 0 || bugs.includes(null)) return no('bugs', 'give the ids of the bugs to fix')
-  for (const b of bugs) {
-    const c = pick(db, 'fix_campaign', b.values.campaign)
-    if (c !== null && !CLOSED.includes(c.values.status)) return no('taken', '"' + b.values.title + '" is already in the campaign "' + c.values.title + '"', { bug: b.id, campaign: c.id })
-    if (!['open', 'reopened', 'in_fix'].includes(b.values.status)) return no('not_open', '"' + b.values.title + '" is not open', { bug: b.id })
-    if (['waiting', 'refused'].includes(b.values.decision)) return no('decision', '"' + b.values.title + '" waits for a person, or was refused', { bug: b.id })
-  }
   return whole(db, () => {
+    const version = pick(db, 'alm_version', given.version)
+    if (version === null) return no('version', 'a campaign aims at one version: give the id of a live version')
+    const project = pick(db, 'project', version.values.project)
+    if (project !== null && project.values.code_source === 'external') return no('external', 'this project is an outside app: its bugs are sent to its maker, not fixed here')
+    const bugs = [...new Set(list(given.bugs))].map((id) => pick(db, 'bug', id))
+    if (bugs.length === 0 || bugs.includes(null)) return no('bugs', 'give the ids of the bugs to fix')
+    for (const b of bugs) {
+      const c = pick(db, 'fix_campaign', b.values.campaign)
+      if (c !== null && !CLOSED.includes(c.values.status)) return no('taken', '"' + b.values.title + '" is already in the campaign "' + c.values.title + '"', { bug: b.id, campaign: c.id })
+      if (!['open', 'reopened', 'in_fix'].includes(b.values.status)) return no('not_open', '"' + b.values.title + '" is not open', { bug: b.id })
+      if (['waiting', 'refused'].includes(b.values.decision)) return no('decision', '"' + b.values.title + '" waits for a person, or was refused', { bug: b.id })
+    }
     const c = must(db.create('fix_campaign', { title: given.title, project: version.values.project ?? undefined, version: version.id, status: 'in_progress', claimed_by: who, claimed_from: isoOf(now), claimed_until: isoOf(now + HOLD_HOURS * 3600000) }, by, sign)).record
     for (const b of bugs) must(db.update('bug', b.id, { campaign: c.id, status: 'in_fix' }, by, sign))
     return { campaign: c.id, bugs: bugs.length }
