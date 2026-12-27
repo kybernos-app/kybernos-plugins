@@ -559,10 +559,14 @@ export function createContact (filePath, input, opts) {
   return { ok: true, contact, data, replaced: existing >= 0, changeId: entry ? entry.id : null }
 }
 
+// Refuse the whole patch before normalization can silently discard part of it.
+const CONTACT_PATCH_FIELDS = new Set(['name', 'role', 'companyId', 'email', 'phone', 'stage', 'dealValue', 'agent', 'needsAction', 'lastTouch', 'source'])
+
 export function updateContact (filePath, id, patch, opts) {
   if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
-  if (patch === null || typeof patch !== 'object') return { ok: false, error: 'invalid_payload' }
+  if (!isPlain(patch)) return { ok: false, error: 'invalid_payload' }
   const cleanId = id.trim()
+  if (Object.keys(patch).some(key => key === 'id' ? patch.id !== cleanId : !CONTACT_PATCH_FIELDS.has(key))) return { ok: false, error: 'unsupported_contact_field' }
   const data = readCrmData(filePath)
   const snap = snapshotCrm(data)
   const idx = data.contacts.findIndex((c) => c.id === cleanId)

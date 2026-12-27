@@ -42,6 +42,26 @@ function fresh () {
 const journalLines = (file) => readFileSync(crmJournalPath(file), 'utf8').split('\n').filter(Boolean)
 const last = (file) => listJournal(file, { limit: 1 }).entries[0]
 
+test('contact PATCH rejects unsupported fields atomically before any journal or contact write', () => {
+  const t = fresh()
+  try {
+    const patch = body => handleCrmRequest(t.file, 'PATCH', '/kybernos/crm/contacts/ct_2', body)
+    assert.ok(patch({ role: 'Initial' }).body.changeId)
+    const before = t.bytes(), journal = journalLines(t.file)
+    for (const body of [{ marketingConsent: false }, { optOut: true }, { unsubscribe: true }, { role: 'Buyer', optOut: false }, { arbitrary: 1 }, { id: 'ct_1', role: 'Buyer' }]) {
+      const { status, body: result } = patch(body)
+      assert.deepEqual([status, result.ok, result.error], [400, false, 'unsupported_contact_field'])
+      assert.equal(t.bytes(), before)
+      assert.deepEqual(journalLines(t.file), journal)
+    }
+    const valid = patch({ id: 'ct_2', role: 'Buyer', source: 'Example' })
+    assert.equal(valid.status, 200)
+    assert.ok(valid.body.changeId)
+    assert.equal(patch({ role: 'Buyer', source: 'Example' }).body.changeId, null)
+    assert.equal(journalLines(t.file).length, journal.length + 1)
+  } finally { t.done() }
+})
+
 test('every write is journaled with author, before, after and a label, and each one is undone byte for byte', () => {
   const t = fresh()
   try {
