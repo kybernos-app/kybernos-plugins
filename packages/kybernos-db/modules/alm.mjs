@@ -30,6 +30,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const no = (code, message, extra) => ({ ok: false, code, message, ...(extra || {}) })
 const live = (r) => r !== null && r.deleted === null
 const blank = (v) => v === undefined || v === null || v === ''
+const hasEvidence = (v) => typeof v === 'string' && /[^\s\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(v)
 const isoOf = (now) => new Date(now).toISOString()
 const list = (v) => (Array.isArray(v) ? v : [])
 
@@ -102,11 +103,13 @@ function heldResults (db, scope) {
     // Historical copies may predate scope checks. Only the original execution is evidence.
     if (!runs.has(r.values.run) || !blank(r.values.reused_from) || blank(r.values.played_at) || !VERDICTS.includes(r.values.verdict)) continue
     const before = last.get(r.values.case)
-    if (before === undefined || before.values.played_at < r.values.played_at) last.set(r.values.case, r)
+    // A missing proof at the latest timestamp must not expose an older (or tied) success.
+    if (before === undefined || before.values.played_at < r.values.played_at ||
+        (before.values.played_at === r.values.played_at && !hasEvidence(r.values.evidence))) last.set(r.values.case, r)
   }
   for (const [id, r] of last) {
     const changed = () => db.journal({ object: 'test_case', record: id, newest: true, limit: 50 }).some((op) => op.kind === 'update' && op.at > r.values.played_at)
-    if (r.values.verdict === 'blocked' || fixed.has(id) || changed()) last.delete(id)
+    if (!hasEvidence(r.values.evidence) || r.values.verdict === 'blocked' || fixed.has(id) || changed()) last.delete(id)
   }
   return last
 }
@@ -229,7 +232,7 @@ export function recordResult (db, given, who, by, sign, now = Date.now()) {
     const row = pick(db, 'test_result', given.result)
     if (row === null) return no('result', 'no such result')
     if (!VERDICTS.includes(given.verdict)) return no('verdict', 'a verdict is one of ' + VERDICTS.join(', '))
-    if (blank(given.evidence)) return no('evidence', 'a verdict needs its evidence: what was seen, or what blocks')
+    if (!hasEvidence(given.evidence)) return no('evidence', 'a verdict needs its evidence: what was seen, or what blocks')
     if (heldNow(row.values, now) && row.values.claimed_by !== who) return no('reserved', 'reserved by ' + row.values.claimed_by + ' until ' + row.values.claimed_until)
     const named = list(given.bugs)
     if (named.some((id) => pick(db, 'bug', id) === null)) return no('bug', 'one of the bugs does not exist')
@@ -250,7 +253,7 @@ export function recordResult (db, given, who, by, sign, now = Date.now()) {
       for (const b of covering.filter((x) => x.values.status === 'to_verify')) {
         const cases = list(b.values.cases)
         // a result taken over from before the fix proves nothing
-        if (cases.length === 0 || !cases.every((c) => results.some((r) => r.values.case === c && r.values.verdict === 'passed' && blank(r.values.reused_from)))) continue
+        if (cases.length === 0 || !cases.every((c) => results.some((r) => r.values.case === c && r.values.verdict === 'passed' && blank(r.values.reused_from) && hasEvidence(r.values.evidence)))) continue
         must(db.update('bug', b.id, { status: 'verified' }, by, sign))
         verified.push(b.id)
       }

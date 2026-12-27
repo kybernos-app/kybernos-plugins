@@ -98,6 +98,48 @@ test('run scope: ignore a historical copy with mismatched origin', (t) => {
   assert.equal(ok(b.start({ ...scope, environment: 'other' })).reused, 0)
 })
 
+test('evidence: reject empty and invisible verdicts without writing', (t) => {
+  const b = bench(t)
+  const { run } = ok(b.start(scope))
+  const before = b.db.fingerprint()
+  for (const verdict of ['passed', 'failed', 'blocked']) {
+    for (const evidence of [null, 1, '  ', '\t\n', '\u00a0', '\u200b\ufeff', '\u0000']) {
+      assert.equal(b.say(run, 'A', verdict, 'Ada', T0, { evidence }).code, 'evidence')
+    }
+  }
+  assert.equal(b.db.fingerprint(), before)
+  assert.equal(b.rows(run).A.values.verdict, 'not_run')
+  const evidence = '  vérifié\n✓  '
+  ok(b.say(run, 'A', 'passed', 'Ada', T0, { evidence }))
+  assert.equal(b.rows(ok(b.start(scope)).run).A.values.evidence, evidence)
+})
+
+test('evidence: an invalid latest original prevents fallback to older success', (t) => {
+  const b = bench(t)
+  const first = ok(b.start(scope))
+  ok(b.say(first.run, 'A', 'passed', 'Ada', T0))
+  const next = ok(b.start({ ...scope, again: true }))
+  ok(b.say(next.run, 'A', 'failed', 'Ada', T0 + HOUR))
+  ok(b.db.update('test_result', b.rows(next.run).A.id, { evidence: '  ' }, 'me'))
+  assert.equal(ok(b.start(scope)).reused, 0)
+  assert.equal(b.rows(next.run).A.values.verdict, 'failed')
+  ok(b.db.update('test_result', b.rows(next.run).A.id, { played_at: b.rows(first.run).A.values.played_at }, 'me'))
+  assert.equal(ok(b.start(scope)).reused, 0)
+  ok(b.say(next.run, 'A', 'failed', 'Ada', T0 + HOUR))
+  assert.equal(b.rows(ok(b.start(scope)).run).A.values.verdict, 'failed')
+})
+
+test('evidence: a historical empty pass cannot verify a two-case fix', (t) => {
+  const b = bench(t)
+  const bug = b.add('bug', { title: 'Check both', status: 'to_verify', cases: b.cases.slice(0, 2) })
+  const { run } = ok(b.start(scope))
+  ok(b.say(run, 'A', 'passed'))
+  ok(b.db.update('test_result', b.rows(run).A.id, { evidence: '\t' }, 'me'))
+  assert.deepEqual(ok(b.say(run, 'B', 'passed')).verified, [])
+  assert.equal(b.db.get('bug', bug).values.status, 'to_verify')
+  assert.deepEqual(ok(b.say(run, 'A', 'passed')).verified, [bug])
+})
+
 test('run scope: a corrected original supersedes copied evidence', (t) => {
   const b = bench(t)
   const first = ok(b.start(scope))
