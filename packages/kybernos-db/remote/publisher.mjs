@@ -135,7 +135,7 @@ export function makePublisher ({ service, registry, hosting, tmpRoot, ports = {}
     const pulled = await pullMirror({ space: f.client, slug: f.app.slug, dbId: id, current, tmpRoot, ports: ports.store, maxBytes })
     if (!pulled.ok) { markFailed(id, pulled); if (notReached(pulled)) await judgeHost(id); return pulled }
     if (pulled.changed) {
-      const swapped = service.replaceMirror(id, pulled.staged.folder)
+      const swapped = service.replaceMirror(id, pulled.staged.folder, pulled.fingerprint)
       try { discardStage(pulled.staged.dir) } catch (e) { /* the staging folder is emptied at the next start */ }
       if (!swapped.ok) { markFailed(id, swapped); return swapped }
     }

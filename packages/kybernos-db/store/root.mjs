@@ -13,6 +13,7 @@ import { openReading, sqliteOf } from './sqlite.mjs'
 import { makeUlid } from './ulid.mjs'
 
 export const dbFile = (dir, id) => join(dir, id, 'db.sqlite')
+export const swapId = name => /^\.old-([0-9A-Z]{26})-[0-9a-f]{8}$/.exec(name)?.[1]
 
 const badId = () => ({ ok: false, code: 'invalid', message: 'a db id is a ULID', errors: [{ path: 'id', code: 'id', message: 'a db id is a ULID' }] })
 
@@ -46,6 +47,9 @@ export function openRegistry (dir, ports = {}) {
       const given = isPlain(def) ? def.id : undefined
       const id = given === undefined ? nextId() : given
       if (!isUlid(id)) return badId()
+      try {
+        if (readdirSync(dir).some(name => swapId(name) === id)) return { ok: false, code: 'exists', message: 'this database is awaiting recovery' }
+      } catch (e) { if (e.code !== 'ENOENT') throw e }
       return createDb(dbFile(dir, id), isPlain(def) ? { ...def, id } : def, ports)
     },
     open: (id) => (isUlid(id) ? openDb(dbFile(dir, id), ports) : badId()),

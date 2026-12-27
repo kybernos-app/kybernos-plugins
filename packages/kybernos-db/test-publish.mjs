@@ -1038,13 +1038,17 @@ await ok('the swap of a copy is two renames, undone if the second fails; a swap 
   const restarted = makeService({ dir: dbs, ports: ports() })
   assert.equal(restarted.byId(w.id).ok, true, 'put back at the start')
   assert.equal(existsSync(aside), false)
+  const fingerprint = restarted.raw(w.id).db.fingerprint()
   restarted.close()
   // a crash after the new one arrived: the leftover is dropped, the new one kept
   mkdirSync(aside, { recursive: true })
   writeFileSync(join(aside, 'old.txt'), 'old')
+  const proof = join(live, '.swap-' + w.id + '-0a1b2c3d')
+  writeFileSync(proof, fingerprint)
   const again = makeService({ dir: dbs, ports: ports() })
   assert.equal(again.byId(w.id).ok, true)
   assert.equal(existsSync(aside), false)
+  assert.equal(existsSync(proof), false)
   again.close()
 })
 

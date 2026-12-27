@@ -100,7 +100,7 @@ export function makeAccess ({ file, account = accountPerson, seat = (req) => pag
       unarchive: own((id) => service.unarchive(id)),
       remove: own((id) => service.remove(id)),
       discard: (id) => { if (limitedActor() === null) service.discard(id) },
-      replaceMirror: (id, folder) => (limitedActor() === null ? service.replaceMirror(id, folder) : forbidden()),
+      replaceMirror: (id, folder, fingerprint) => (limitedActor() === null ? service.replaceMirror(id, folder, fingerprint) : forbidden()),
       close: () => service.close(),
     }
   }
