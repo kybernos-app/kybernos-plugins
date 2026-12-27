@@ -25,6 +25,19 @@ const { makeApi } = await import('./api.mjs')
 test.after(() => rmSync(home, { recursive: true, force: true }))
 
 const DIR = fileURLToPath(new URL('./screens/', import.meta.url))
+test('ALM rings describe passes rather than completion in both languages', () => {
+  const src = readFileSync(join(DIR, 'model.js'), 'utf8').match(/^function doneLabel.*$/m)[0]
+  for (const [lang, expected] of [[0, 'réussis'], [1, 'passed']]) {
+    const label = vm.runInNewContext(src + '; doneLabel', { kt: (...args) => args[lang], T: key => key })
+    for (const key of ['test_case', 'test_result']) assert.equal(label({ key }), expected)
+    for (const key of ['test_run', 'project']) assert.equal(label({ key }), 'done')
+  }
+  for (const file of ['app.js', 'board.js']) {
+    const view = readFileSync(join(DIR, file), 'utf8')
+    assert.match(view, /aria-label="[^"\n]*% \$\{doneLabel\(d\)\}"/)
+    assert.ok(view.includes('</b>${doneLabel(d)}</p>'))
+  }
+})
 const get = async (path, headers = browserHeaders(), method = 'GET') => {
   const out = { status: 0, headers: {}, body: '' }
   const res = { writeHead (s, h) { out.status = s; out.headers = h ?? {} }, setHeader () {}, end (b) { out.body = b === undefined ? '' : String(b) } }

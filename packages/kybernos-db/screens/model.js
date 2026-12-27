@@ -247,6 +247,7 @@ async function loadTable(d) {
   const only = APP.only?.[d.key]; d.rows = r.records.filter(x => !only || only[1].includes(x.values[only[0]])).map(x => toRow(d, x)); [...SNAP.keys()].forEach(k => { if (SNAP.get(k).d === d) SNAP.delete(k); }); d.rows.forEach(x => SNAP.set(x.name, { d, v: copyOf(d, x) })); back?.(); return r;
 }
 // Match runProgress: a legacy pass without visible evidence needs replay.
+function doneLabel(d) { return d.key === 'test_result' || d.key === 'test_case' ? kt('réussis', 'passed') : T('done'); }
 function almVerdict(r) {
   const key = fld(BYKEY.test_result, 'verdict')?.keys?.[r.verdict];
   if (key === 'passed' && !/[^\s\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(r.evidence || '')) return 'not_run';
