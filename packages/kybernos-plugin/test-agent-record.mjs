@@ -12,18 +12,22 @@ const flows = new Function(between('const kbWfTraducteur = (() => {', '\n})()') 
 const YML = ['id: content', 'mission: Publish', 'roles:', '  - id: writer', '    role: lead', '    model: m1', '    prompt: |', '      You are Maya.', '', '      - Short sentences.', '        Always.', '  - id: checker', '    role: worker', '    prompt: Reads again.', 'topology: loop', 'stages:', '  - id: draft', '    roles: [writer]', '    mode: once', '  - id: review', '    roles: [checker]', '    inputs: [draft]', '    mode: untilConverged', '    maxRounds: 3', '    adversarial: true', '    until: "nothing left to correct"', '    loopBack: draft', '  - id: publish', '    roles: [writer]', '    inputs: [review]', '    when: "the review is good"', ''].join('\n')
 
 const make = (ui = {}) => {
-  const state = { yml: YML, ui: { name: 'Content', icon: 'pen', color: '#112233', category: 'Web', hosted: true, ...ui }, calls: [] }
-  const it = { rootId: 'r', rootPath: '/k', k: { id: 'content', file: '/k/content/kyber.yml', get ui () { return state.ui }, roles: [{ id: 'writer', model: 'm1' }, { id: 'checker', prompt: 'Reads again.' }] } }
+  const state = { yml: YML, ui: { name: 'Content', icon: 'pen', color: '#112233', category: 'Web', hosted: true, ...ui }, calls: [], loads: 0 }
+  // what the core last read of the disk, taken as a copy: `it` is what the page was drawn with and never changes by itself, as in React
+  const read = () => ({ roots: [{ id: 'r', path: '/k', kybers: [structuredClone({ id: 'content', file: '/k/content/kyber.yml', ui: state.ui, roles: [{ id: 'writer', model: 'm1' }, { id: 'checker', prompt: 'Reads again.' }] })] }] })
+  const live = { data: read(), error: null }
+  const it = { rootId: 'r', rootPath: '/k', k: live.data.roots[0].kybers[0] }, now = () => ({ ...it, k: live.data.roots[0].kybers[0] })
   const host = { call: async (op, a) => {
     state.calls.push([op, a])
     if (op === 'kybers/yaml') return { ok: true, text: state.yml }
     if (op === 'kybers/save' && a.workflow) { const c = cleanStages(a.workflow.stages, ['writer', 'checker']); if (c.ok !== true) return c; const r = applyWorkflow(state.yml, { topology: a.workflow.topology, stages: c.stages }); if (r.ok !== true) return r; state.yml = r.text; return { ok: true } }
     if (op === 'kybers/ui-save' && a.workflows) { state.ui = { ...state.ui, workflows: readWorkflowList(a.workflows) }; return { ok: true } }
+    if (op === 'kybers/ui-save') { for (const k of ['starters', 'tags', 'name']) if (a[k] !== undefined) state.ui = { ...state.ui, [k]: a[k] }; return { ok: true } }
     if (op === 'kybers/quality') return { ok: false }
     return { ok: true } } }
-  const deps = { host, kbWfTraducteur: flows, kbe: (en) => en, load: async () => {}, kbStartersFromUi: (u) => u.starters || [], kbStarterNorm: (s) => s, kbCallAgentId: (a, b) => a + '/' + b, kbCallsRead: async () => null, kbCallsWrite: async () => ({ ok: false, error: 'no' }), kbConnectSeam: () => null, kbSkillCatalog: async () => ({}), kbttsCharger: async () => ({ engines: [] }), kbmPrefsGet: () => ({}), kbmPrefsSet: () => {}, kbConnScan: () => null, KB_DEFAULT_ICONS: [], kbIconCache: {}, KB_SWATCHES: [] }
+  const deps = { host, kbWfTraducteur: flows, kbe: (en) => en, load: async () => { state.loads++; if (state.down) { live.error = 'down'; return } Object.assign(live, { data: read(), error: null }) }, state: live, inflight: null, kbStartersFromUi: (u) => u.starters || [], kbStarterNorm: (s) => s, kbCallAgentId: (a, b) => a + '/' + b, kbCallsRead: async () => null, kbCallsWrite: async () => ({ ok: false, error: 'no' }), kbConnectSeam: () => null, kbSkillCatalog: async () => ({}), kbttsCharger: async () => ({ engines: [] }), kbmPrefsGet: () => ({}), kbmPrefsSet: () => {}, kbConnScan: () => null, KB_DEFAULT_ICONS: [], kbIconCache: {}, KB_SWATCHES: [] }
   const f = new Function(...Object.keys(deps), between('const kbAgentRoles =', '\n    // ── ') + ';return { kbAgentSheet, kbAgentPut, kbAgentFlows, kbYmlRolePrompt }')(...Object.values(deps))
-  return { state, it, ...f }
+  return { state, it, now, ...f }
 }
 globalThis.fetch = async () => ({ ok: false })
 
@@ -62,16 +66,16 @@ test('a procedure saved as it was read changes nothing in the file', async () =>
 })
 
 test('a draft that is followed takes the place of the other, which becomes a draft', async () => {
-  const { it, kbAgentSheet, kbAgentPut } = make()
+  const { it, now, kbAgentSheet, kbAgentPut } = make()
   const draft = { id: 'short', name: 'Short way', trigger: 'manual', topology: 'pipeline', stages: [{ id: 'only', roles: ['writer'], mode: 'once', inputs: [], maxRounds: null, adversarial: false, when: '', until: '', loopBack: '' }] }
   assert.deepEqual(await kbAgentPut(it, 'flow', { act: 'save', flow: draft }), { ok: true })
-  assert.deepEqual((await kbAgentSheet(it, 'writer', null)).flows.map((f) => f.id), ['main', 'short'])
+  assert.deepEqual((await kbAgentSheet(now(), 'writer', null)).flows.map((f) => f.id), ['main', 'short'])
   assert.deepEqual(await kbAgentPut(it, 'flow', { act: 'start', flow: { id: 'short' } }), { ok: true })
-  const after = (await kbAgentSheet(it, 'writer', null)).flows
+  const after = (await kbAgentSheet(now(), 'writer', null)).flows
   assert.deepEqual([after[0].name, after[0].stages.map((s) => s.id)], ['Short way', ['only']])
   assert.deepEqual([after[1].id, after[1].stages.map((s) => s.id), after[1].stages[1].loopBack], ['short', ['draft', 'review', 'publish'], 'draft'])
   assert.deepEqual(await kbAgentPut(it, 'flow', { act: 'remove', flow: { id: 'short' } }), { ok: true })
-  assert.equal((await kbAgentSheet(it, 'writer', null)).flows.length, 1)
+  assert.equal((await kbAgentSheet(now(), 'writer', null)).flows.length, 1)
   assert.equal((await kbAgentPut(it, 'flow', { act: 'remove', flow: { id: 'main' } })).ok, false, 'the one it follows is never deleted')
 })
 
@@ -85,6 +89,32 @@ test('one change keeps the rest; a refusal is said; an unknown setting writes no
   const n = state.calls.length
   for (const what of ['constructor', 'manager', 'rules']) assert.equal((await kbAgentPut(it, what, {})).ok, false)
   assert.equal(state.calls.length, n)
+})
+
+test('a change starts from the one before it, even when the page was drawn earlier', async () => {
+  const { state, it, now, kbAgentSheet, kbAgentPut } = make({ starters: [{ title: 'Hi', prompt: 'Hello', icon: 'sun' }] })
+  const draft = { id: 'short', name: 'Short way', trigger: 'manual', topology: 'pipeline', stages: [{ id: 'only', roles: ['writer'], mode: 'once', inputs: [], maxRounds: null, adversarial: false, when: '', until: '', loopBack: '' }] }
+  // `it` stays the one of the first drawing all along
+  const done = await Promise.all([kbAgentPut(it, 'flow', { act: 'save', flow: draft }), kbAgentPut(it, 'flow', { act: 'start', flow: { id: 'short' } }), kbAgentPut(it, 'flow', { act: 'save', flow: { ...draft, id: 'other', name: 'Other' } })])
+  assert.deepEqual(done, [{ ok: true }, { ok: true }, { ok: true }])
+  const flows = (await kbAgentSheet(now(), 'writer', null)).flows
+  assert.deepEqual(flows.map((f) => [f.id, f.stages.length]), [['main', 1], ['short', 3], ['other', 1]])
+  assert.equal(flows[1].stages[1].until, 'nothing left to correct')
+  await kbAgentPut(it, 'starters', { list: [{ was: 'Hi', title: 'Hey', prompt: 'Hello' }] })
+  await kbAgentPut(it, 'starters', { list: [{ was: 'Hey', title: 'Hey you', prompt: 'Hello' }] })
+  assert.deepEqual(state.ui.starters, [{ title: 'Hey you', prompt: 'Hello', icon: 'sun' }], 'the picture follows two changes in a row')
+})
+
+test('what could not be read again is not written over', async () => {
+  const { state, it, kbAgentPut } = make()
+  state.down = true
+  assert.equal((await kbAgentPut(it, 'tags', { tags: ['a'] })).ok, true)
+  const n = state.calls.length
+  assert.equal((await kbAgentPut(it, 'tags', { tags: ['b'] })).ok, false)
+  assert.equal(state.calls.length, n)
+  state.down = false
+  assert.equal((await kbAgentPut(it, 'tags', { tags: ['b'] })).ok, true)
+  assert.equal((await kbAgentPut({ ...it, k: { id: 'gone' } }, 'tags', { tags: ['c'] })).ok, false)
 })
 
 test('the last runs are listed, newest first', () => {

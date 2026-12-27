@@ -185,14 +185,40 @@
       limits: (it, a) => kbCallsWrite(a.fields),
       delete: (it) => host.call('kybers/kyber-delete', { rootId: it.rootId, kyberId: it.k.id }),
     }
-    /** One change made on those screens. `{ ok }`, with the reason when it is refused. */
-    const kbAgentPut = async (it, what, arg) => {
-      if (Object.prototype.hasOwnProperty.call(KB_AGENT_WRITES, what) !== true) return { ok: false, error: 'unknown setting' }
+    // A write carries what the team already had, so it starts from the last thing read, never from what a page was drawn with: one write at a time, each followed by a reading that is
+    // waited for to the end, even when another one takes its place. A reading that failed is done again before the next write, which is refused if it fails again.
+    let kbAgentDue = false
+    let kbAgentLine = Promise.resolve()
+    const kbAgentReload = async () => {
+      kbAgentDue = true
       try {
-        const r = await KB_AGENT_WRITES[what](it, arg)
-        if (r === null || r === undefined || r.ok !== true) return { ok: false, error: r !== null && r !== undefined ? String(r.error || r.code || '') : '' }
-        try { await load(undefined, true) } catch (e) { /* read again a moment later */ }
-        return { ok: true }
-      } catch (e) { return { ok: false, error: String((e && e.message) || e) } }
+        await load(undefined, true)
+        while (inflight !== null) await inflight
+        kbAgentDue = state.error !== null && state.error !== undefined
+      } catch (e) { /* still due */ }
     }
+    const kbAgentLive = (it) => {
+      for (const root of ((state.data || {}).roots || [])) {
+        if (((typeof root.path === 'string' && root.path.length > 0) ? root.path : String(root.id)) !== it.rootPath) continue
+        for (const k of root.kybers || []) if (String(k.id) === String(it.k.id)) return Object.assign({}, it, { k: k })
+      }
+      return null
+    }
+    const kbAgentTurn = (it, write) => {
+      const turn = kbAgentLine.then(async () => {
+        try {
+          if (kbAgentDue) await kbAgentReload()
+          const now = kbAgentDue ? null : kbAgentLive(it)
+          if (now === null) return { ok: false, error: kbe('the agent could not be read again', 'l’agent n’a pas pu être relu') }
+          const r = await write(now)
+          if (r === null || r === undefined || r.ok !== true) return { ok: false, error: r !== null && r !== undefined ? String(r.error || r.code || '') : '' }
+          await kbAgentReload()
+          return { ok: true }
+        } catch (e) { return { ok: false, error: String((e && e.message) || e) } }
+      })
+      kbAgentLine = turn
+      return turn
+    }
+    /** One change made on those screens. `{ ok }`, with the reason when it is refused. */
+    const kbAgentPut = async (it, what, arg) => Object.prototype.hasOwnProperty.call(KB_AGENT_WRITES, what) !== true ? { ok: false, error: 'unknown setting' } : kbAgentTurn(it, (now) => KB_AGENT_WRITES[what](now, arg))
 

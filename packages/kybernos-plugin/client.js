@@ -13444,18 +13444,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     /** The pages of a team's sheet those screens may open, by the names of its menu (`v9Tab`, 12-team-quality-score.js). */
     const kbAgentPages = () => ({ instructions: 'Instructions', members: 'Roles', identity: 'Identity', workflows: 'Workflow', voice: 'VoiceFace', calls: 'Calls', connect: 'Messaging', widget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : 'WidgetSoon', model: 'Model', skills: kbt('kbui.skills'), connectors: kbt('kbui.connecteurs'), vault: 'Vault', where: 'Where', permissions: 'Permissions', wake: 'Wake', insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), conversations: 'Conversations', settings: 'Settings', danger: 'Danger Zone' })
     /** A name, a category or a mission changed on those screens: written by the two routes the sheet itself uses, with everything else left as it is. */
-    const kbAgentSave = async (it, v) => {
-      const ui = (it.k.ui !== null && it.k.ui !== undefined) ? it.k.ui : {}
+    const kbAgentSave = async (it, v) => (await kbAgentTurn(it, (now) => {
+      const ui = (now.k.ui !== null && now.k.ui !== undefined) ? now.k.ui : {}
       const text = (x) => typeof x === 'string' ? x : ''
-      try {
-        const res = typeof v.mission === 'string'
-          ? await host.call('kybers/save', { path: it.k.file, mission: v.mission, roles: {} })
-          : await host.call('kybers/ui-save', { rootId: it.rootId, kyberId: it.k.id, name: typeof v.name === 'string' ? v.name : text(ui.name), icon: text(ui.icon), color: text(ui.color), category: typeof v.category === 'string' ? v.category : text(ui.category), hosted: ui.hosted === true })
-        const ok = res !== null && res !== undefined && res.ok === true
-        if (ok) { try { await load(undefined, true) } catch (e) { /* read again a moment later */ } }
-        return ok
-      } catch (e) { return false }
-    }
+      return typeof v.mission === 'string'
+        ? host.call('kybers/save', { path: now.k.file, mission: v.mission, roles: {} })
+        : host.call('kybers/ui-save', { rootId: now.rootId, kyberId: now.k.id, name: typeof v.name === 'string' ? v.name : text(ui.name), icon: text(ui.icon), color: text(ui.color), category: typeof v.category === 'string' ? v.category : text(ui.category), hosted: ui.hosted === true })
+    })).ok
     /** The screens kybernos-db draws for « AI Agents » and « Teams », when that bundle is there. */
     const kbAgentScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Agents; return typeof S === 'function' ? S : null } catch (e) { return null } }
     const KB_AGENT_SCREENS_TRIES = 10
@@ -13468,16 +13463,18 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // n'est chargee qu'au demarrage de DSH, donc son libelle peut etre celui
       // d'hier (« Installes · home DSH ») dans une page anglaise.
       const KB_ROOT_LABELS = { installed: kbt('kbui.root.installed'), workspace: kbt('kbui.root.workspace') }
-      const teams = []
-      if (s.data !== null && s.data !== undefined) {
-        for (const root of s.data.roots || []) {
+      const teamsOf = (data) => {
+        const list = []
+        for (const root of (data !== null && data !== undefined ? data.roots : null) || []) {
           const rootPath = (typeof root.path === 'string' && root.path.length > 0) ? root.path : String(root.id)
           const rootLabel = (KB_ROOT_LABELS[root.id] !== undefined)
             ? KB_ROOT_LABELS[root.id]
             : ((typeof root.label === 'string' && root.label.length > 0) ? root.label : rootPath)
-          for (const k of root.kybers || []) teams.push({ rootId: root.id, rootPath: rootPath, rootLabel: rootLabel, k })
+          for (const k of root.kybers || []) list.push({ rootId: root.id, rootPath: rootPath, rootLabel: rootLabel, k })
         }
+        return list
       }
+      const teams = teamsOf(s.data)
       // Kyber relie au chat courant (le host l'expose deja : « with audit » cote
       // menu) : la galerie ne le montrait pas, on ne pouvait pas savoir quel kyber
       // travaillait dans la conversation ouverte.
@@ -14018,9 +14015,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         onMarket: () => { setHubTab('marketplace'); set({ view: 'marketplace' }) },
       })
       // The two lists on the screens every module shares. This page stays their only source: they ask it through `__KB_AGENTS__`, and it does what it does for its own cards. Without kybernos-db, the gallery below.
+      // They ask right after a write, before this page is drawn again: the answer comes from what was last read, not from what this page was drawn with.
       screenAct.current = (op, arg) => {
+        const teams = teamsOf(state.data)
         const it = arg !== null && typeof arg === 'object' && typeof arg.key === 'string' ? teams.find((x) => x.rootPath + '/' + String(x.k.id) === arg.key) : undefined
-        if (op === 'read') return { loaded: s.data !== null && s.data !== undefined, error: s.error !== null && s.error !== undefined ? String(s.error) : '', kaby: { name: kbKabyCardName(), pic: kbKabyPic(), job: kbe('Talks with you, follows your procedures and calls the right agents.', 'Parle avec toi, suit tes procédures et appelle les bons agents.') }, teams: teams.map((x) => kbAgentRow(x, liveForKyber(x.k).status, kyFavOf(x))) }
+        if (op === 'read') return { loaded: state.data !== null && state.data !== undefined, error: state.error !== null && state.error !== undefined ? String(state.error) : '', kaby: { name: kbKabyCardName(), pic: kbKabyPic(), job: kbe('Talks with you, follows your procedures and calls the right agents.', 'Parle avec toi, suit tes procédures et appelle les bons agents.') }, teams: teams.map((x) => kbAgentRow(x, liveForKyber(x.k).status, kyFavOf(x))) }
         if (op === 'kaby') set({ nav: 'kybers', view: 'kaby', kabySection: null })
         else if (op === 'voice') set({ view: 'spokesperson', spokesSection: null })
         else if (op === 'market') { setHubTab('marketplace'); set({ view: 'marketplace' }) }
@@ -14033,7 +14032,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         else if (it === undefined) return false
         else if (op === 'open') { kbTeamOpenAt.page = kbAgentPages()[arg.page] || (typeof arg.role === 'string' ? 'Roles' : null); open(it) }
         else if (op === 'save') return kbAgentSave(it, arg)
-        else if (op === 'sheet') return kbAgentSheet(it, arg.role, s.data)
+        else if (op === 'sheet') return kbAgentSheet(it, arg.role, state.data)
         else if (op === 'put') return kbAgentPut(it, arg.what, arg)
         else if (op === 'hear') return kbAgentHear(it, arg.id).catch(() => false)
         else if (op === 'insight') return host.call('kybers/insight', { kyberId: it.k.id, rootId: it.rootId, days: arg.days })
@@ -14342,16 +14341,42 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       limits: (it, a) => kbCallsWrite(a.fields),
       delete: (it) => host.call('kybers/kyber-delete', { rootId: it.rootId, kyberId: it.k.id }),
     }
-    /** One change made on those screens. `{ ok }`, with the reason when it is refused. */
-    const kbAgentPut = async (it, what, arg) => {
-      if (Object.prototype.hasOwnProperty.call(KB_AGENT_WRITES, what) !== true) return { ok: false, error: 'unknown setting' }
+    // A write carries what the team already had, so it starts from the last thing read, never from what a page was drawn with: one write at a time, each followed by a reading that is
+    // waited for to the end, even when another one takes its place. A reading that failed is done again before the next write, which is refused if it fails again.
+    let kbAgentDue = false
+    let kbAgentLine = Promise.resolve()
+    const kbAgentReload = async () => {
+      kbAgentDue = true
       try {
-        const r = await KB_AGENT_WRITES[what](it, arg)
-        if (r === null || r === undefined || r.ok !== true) return { ok: false, error: r !== null && r !== undefined ? String(r.error || r.code || '') : '' }
-        try { await load(undefined, true) } catch (e) { /* read again a moment later */ }
-        return { ok: true }
-      } catch (e) { return { ok: false, error: String((e && e.message) || e) } }
+        await load(undefined, true)
+        while (inflight !== null) await inflight
+        kbAgentDue = state.error !== null && state.error !== undefined
+      } catch (e) { /* still due */ }
     }
+    const kbAgentLive = (it) => {
+      for (const root of ((state.data || {}).roots || [])) {
+        if (((typeof root.path === 'string' && root.path.length > 0) ? root.path : String(root.id)) !== it.rootPath) continue
+        for (const k of root.kybers || []) if (String(k.id) === String(it.k.id)) return Object.assign({}, it, { k: k })
+      }
+      return null
+    }
+    const kbAgentTurn = (it, write) => {
+      const turn = kbAgentLine.then(async () => {
+        try {
+          if (kbAgentDue) await kbAgentReload()
+          const now = kbAgentDue ? null : kbAgentLive(it)
+          if (now === null) return { ok: false, error: kbe('the agent could not be read again', 'l’agent n’a pas pu être relu') }
+          const r = await write(now)
+          if (r === null || r === undefined || r.ok !== true) return { ok: false, error: r !== null && r !== undefined ? String(r.error || r.code || '') : '' }
+          await kbAgentReload()
+          return { ok: true }
+        } catch (e) { return { ok: false, error: String((e && e.message) || e) } }
+      })
+      kbAgentLine = turn
+      return turn
+    }
+    /** One change made on those screens. `{ ok }`, with the reason when it is refused. */
+    const kbAgentPut = async (it, what, arg) => Object.prototype.hasOwnProperty.call(KB_AGENT_WRITES, what) !== true ? { ok: false, error: 'unknown setting' } : kbAgentTurn(it, (now) => KB_AGENT_WRITES[what](now, arg))
 
     // ── Suggestions de conversation (fiche AI Team ▸ onglet Settings)
     // Repris de Platon : chaque suggestion est une CARTE — icône, titre,
