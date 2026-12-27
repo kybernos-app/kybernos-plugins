@@ -539,7 +539,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const n = note(db, { rule: rule.id, on: subject, record: id, name: title, outcome, text: rule.spec.act, kind: rule.spec.kind })
     return n.ok
   }
-  const acting = (db) => db.businessRules().filter((r) => r.spec.eff === 'act')
+  // Older releases could activate unsupported consent conditions. Exclude them on replay too.
+  const acting = (db) => db.businessRules().filter((r) => r.spec.eff === 'act' && !consentQualifier(r))
 
   /** Reads what the journal says since last time and carries out the rules it makes true. Called often; the first call only notes where the journal stands. */
   function tick () {

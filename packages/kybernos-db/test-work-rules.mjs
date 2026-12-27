@@ -166,6 +166,23 @@ test('unsupported registration consent conditions cannot become unconditional CR
   w.write('events', 'When a registration is created, call the customer to request consent')
 })
 
+test('legacy registration consent in the original phrase prevents execution without mutating the rule', async () => {
+  const w = world({ apps: ['sales', 'events'] })
+  const event = good(w.add('event', { title: 'Workshop', date: '2030-01-01', status: 'open' })).record.id
+  const contact = good(w.add('contact', { name: 'Participant', kind: 'person' })).record.id
+  const text = 'When a registration is created, send a message to the customer'
+  const { id } = w.write('events', text)
+  const phrase = text + ' only with marketing consent'
+  good(w.db.update('business_rule', id, { phrase }, 'person'))
+  w.write('events', 'When a registration is created, call the customer')
+  await later()
+  good(w.add('attendee', { title: 'Example', contact, event, status: 'ok', email: 'example@example.invalid' }))
+  w.rules.tick()
+  assert.deepEqual(w.planned.map(p => p.kind), ['call'])
+  assert.equal(w.rules.tick(), 0)
+  assert.equal(w.db.businessRules().find(r => r.id === id).phrase, phrase)
+})
+
 for (const [kind, action] of [['message', 'send a message to the customer'], ['call', 'call the customer']]) {
   test(`event cancellation skips welcome ${kind} but retains explicit cancellation tasks`, async () => {
     const w = world({ apps: ['sales', 'events'] })
