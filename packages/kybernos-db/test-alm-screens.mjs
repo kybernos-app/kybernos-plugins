@@ -136,6 +136,17 @@ test('run summary scopes verdicts to one run and treats evidence-free passes as 
   assert.deepEqual([...html.matchAll(/<b>(\d+)<\/b>/g)].map(m => Number(m[1])), [1, 1, 1, 2])
   assert.equal(run['%progress'], 60)
   assert.equal(run['%failed'], 1)
+  const cells = Array.from({ length: 4 }, () => ({ textContent: '' }))
+  const draft = { ...run, title: 'Local edit', status: 'running' }, previous = { ...run, status: 'running' }
+  let stopped = 0
+  Object.assign(ctx, { S: { draft, dirty: true, name: run.name }, D: () => ctx.BYKEY.test_run, live: () => run,
+    $: selector => selector === '#main .alm-run' ? { querySelectorAll: () => cells } : null, stopActivity: () => { stopped++ } })
+  Object.assign(run, { status: 'done', ended_on: '2026-12-27' })
+  ctx.refreshRun({ name: 'other' }); assert.equal(stopped, 0)
+  ctx.refreshRun(previous)
+  assert.deepEqual(cells.map(c => c.textContent), ['1', '1', '1', '2'])
+  assert.deepEqual([draft.title, draft.status, draft.ended_on, stopped], ['Local edit', 'done', run.ended_on, 1])
+  draft.status = 'stopped'; ctx.refreshRun(previous); assert.equal(draft.status, 'stopped')
 })
 
 test('the state classes the scripts put on <body> are inside the scope of the stylesheet', () => {

@@ -252,13 +252,35 @@ function almVerdict(r) {
   if (key === 'passed' && !/[^\s\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(r.evidence || '')) return 'not_run';
   return key || 'not_run';
 }
-PARTS.top.test_run = (d, r) => {
+function almCounts(r) {
   const res = BYKEY.test_result;
-  if (!res || !fld(res, 'verdict') || !fld(res, 'run')) return '';
+  if (!res || !fld(res, 'verdict') || !fld(res, 'run')) return null;
   const counts = { passed: 0, failed: 0, blocked: 0, not_run: 0 };
   for (const x of res.rows) if (x.run === r.name) counts[almVerdict(x)]++;
+  return Object.values(counts);
+}
+function refreshRun(previous) {
+  const box = $('#main .alm-run'), draft = S.draft;
+  if (!box || !previous || previous.name !== S.name || draft?.name !== S.name || D() !== BYKEY.test_run) return;
+  const row = live(), counts = row && almCounts(row);
+  if (!counts) { stopActivity?.(); return; }
+  box.querySelectorAll('.alm-counts b').forEach((el, i) => {
+    if (el.textContent !== String(counts[i])) el.textContent = String(counts[i]);
+  });
+  // Keep local edits, but never save a stale running state over a completed run.
+  for (const key of ['status', 'ended_on']) {
+    if (draft[key] !== previous[key] || draft[key] === row[key]) continue;
+    draft[key] = row[key];
+    const input = $('#f_' + key);
+    if (input) input.value = row[key] || '';
+  }
+  if (!S.dirty && $('#hst')) $('#hst').innerHTML = stBtn(D(), row);
+  if (fld(D(), 'status')?.keys?.[row.status] !== 'running') stopActivity?.();
+}
+PARTS.top.test_run = (d, r) => {
+  const counts = almCounts(r); if (!counts) return '';
   const labels = [kt('Réussis', 'Passed'), kt('Échecs', 'Failed'), kt('Bloqués', 'Blocked'), kt('À jouer', 'Pending')];
-  return `<section class="fs alm-run"><strong>${h(r[d.title])}</strong><div class="alm-counts" role="status">${Object.values(counts).map((n, i) => `<span><b>${n}</b>${labels[i]}</span>`).join('')}</div></section>`;
+  return `<section class="fs alm-run"><strong>${h(r[d.title])}</strong><div class="alm-counts" role="status">${counts.map((n, i) => `<span><b>${n}</b>${labels[i]}</span>`).join('')}</div></section>`;
 };
 /* numbers that come from other tables: the progress of a run, the last verdict of a case */
 function calc() {
@@ -330,8 +352,10 @@ async function watch() {
   const st = await api('GET', '/state?lang=' + LANG), db = st.ok && st.dbs.find(x => x.id === DB); if (!st.ok || !db) { if (!LOST) { LOST = true; toast(kt('Le serveur local ne répond plus.', 'The local server is not answering.')); } return; }
   LOST = false; if (db.fingerprint === FP || WAIT) return; const j = await api('GET', '/journal' + qs({ limit: 100 })); if (!j.ok || WAIT) return;
   const news = j.entries.filter(e => e.seq > SEQ), far = news.length === j.entries.length && news.length > 0 || JSON.stringify(db.samples) !== JSON.stringify(SMP?.of), touched = new Set(news.flatMap(e => [e.object, ...PARTS.moved[e.object] || []])); SEQ = Math.max(SEQ, ...j.entries.map(e => e.seq));
+  const previous = APP.id === 'alm' && S.name && BYKEY.test_run && D() === BYKEY.test_run && live();
   const list = Object.values(DT).filter(d => far || touched.has(d.key)); for (const d of list) await loadTable(d); if (WAIT) return;
-  takeViews(db); FP = db.fingerprint; await readLayout(); calc(); if (!$('#dlg').open && !typing()) draw();
+  takeViews(db); FP = db.fingerprint; await readLayout(); calc();
+  if (!$('#dlg').open && !typing()) draw(); else if (previous) refreshRun(previous);
 }
 /* everything again, after a change the journal does not tell row by row */
 async function reread() { FP = ''; SMP = null; await watch(); }
