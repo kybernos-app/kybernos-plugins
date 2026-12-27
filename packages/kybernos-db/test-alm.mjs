@@ -140,6 +140,26 @@ test('evidence: a historical empty pass cannot verify a two-case fix', (t) => {
   assert.deepEqual(ok(b.say(run, 'A', 'passed')).verified, [bug])
 })
 
+for (const closed of [false, true]) test(`legacy empty pass needs replay without rewriting history (closed: ${closed})`, t => {
+  const b = bench(t)
+  const { run } = ok(b.start(scope))
+  ok(b.say(run, 'A', 'passed'))
+  ok(b.say(run, 'B', 'failed'))
+  if (closed) ok(b.say(run, 'C', 'blocked'))
+  for (const name of ['A', 'B']) ok(b.db.update('test_result', b.rows(run)[name].id, { evidence: '  ' }, 'me'))
+  if (!closed) assert.equal(ok(b.say(run, 'C', 'blocked')).finished, false)
+  const before = b.db.fingerprint()
+  const p = ok(runProgress(b.db, run))
+  assert.equal(p.run.status, 'running')
+  assert.deepEqual(p.count, { total: 3, passed: 0, failed: 1, blocked: 1, not_run: 1, reused: 0 })
+  assert.equal(b.db.fingerprint(), before)
+  assert.equal(b.db.get('test_run', run).values.status, closed ? 'done' : 'running')
+  assert.equal(ok(claim(b.db, { run, scenario: b.login }, 'Ada', 'agent')).reserved, 1)
+  assert.equal(b.say(run, 'A', 'passed', 'Bob').code, 'reserved')
+  ok(b.say(run, 'A', 'passed'))
+  assert.equal(ok(runProgress(b.db, run)).run.status, 'done')
+})
+
 test('run scope: a corrected original supersedes copied evidence', (t) => {
   const b = bench(t)
   const first = ok(b.start(scope))

@@ -149,8 +149,12 @@ export function startRun (db, given, by, sign, now = Date.now()) {
   })
 }
 
+// A legacy pass without evidence needs another execution. Never hide a failure or a block.
+const needsReplay = v => v.verdict === 'passed' && !hasEvidence(v.evidence)
+const pending = v => (v.verdict ?? 'not_run') === 'not_run' || needsReplay(v)
+
 function closeIfDone (db, run, by, sign, now) {
-  if (db.get('test_run', run).values.status !== 'running' || resultsOf(db, run).some((r) => r.values.verdict === 'not_run')) return false
+  if (db.get('test_run', run).values.status !== 'running' || resultsOf(db, run).some((r) => pending(r.values))) return false
   must(db.update('test_run', run, { status: 'done', ended_on: isoOf(now).slice(0, 10) }, by, sign))
   return true
 }
@@ -163,12 +167,17 @@ export function runProgress (db, id, now = Date.now()) {
   if (run === null) return no('run', 'no such test run')
   const count = { total: 0, passed: 0, failed: 0, blocked: 0, not_run: 0, reused: 0 }
   const scenarios = new Map()
+  let status = run.values.status
   for (const r of resultsOf(db, run.id)) {
     const v = r.values
     count.total += 1
-    count[v.verdict ?? 'not_run'] += 1
-    if (!blank(v.reused_from)) count.reused += 1
-    if ((v.verdict ?? 'not_run') !== 'not_run') continue
+    if (!pending(v)) {
+      count[v.verdict] += 1
+      if (!blank(v.reused_from)) count.reused += 1
+      continue
+    }
+    count.not_run += 1
+    if (status === 'done' && needsReplay(v)) status = 'running'
     const c = db.get('test_case', v.case)
     const key = c === null ? null : c.values.scenario
     const s = scenarios.get(key) ?? { scenario: key, title: key === null ? null : db.get('test_scenario', key)?.values.title ?? null, to_play: 0, reserved_by: null, until: null }
@@ -178,7 +187,7 @@ export function runProgress (db, id, now = Date.now()) {
   }
   const bugs = linked(db, 'test_run', run.id, 'bug', 'found_in')
   const fixed = bugs.filter((b) => ['fixed', 'to_verify', 'verified', 'released'].includes(b.values.status)).length
-  return { ok: true, run: { id: run.id, title: run.values.title, status: run.values.status }, count, bugs: { found: bugs.length, fixed }, scenarios: [...scenarios.values()] }
+  return { ok: true, run: { id: run.id, title: run.values.title, status }, count, bugs: { found: bugs.length, fixed }, scenarios: [...scenarios.values()] }
 }
 
 // ── reservations ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -206,7 +215,7 @@ export function claim (db, given, who, by, sign, now = Date.now()) {
     } else {
       if (pick(db, 'test_run', given.run) === null) return no('run', 'no such test run')
       object = 'test_result'
-      rows = resultsOf(db, given.run).filter((r) => r.values.verdict === 'not_run' && (db.get('test_case', r.values.case)?.values.scenario ?? null) === (given.scenario ?? null))
+      rows = resultsOf(db, given.run).filter((r) => pending(r.values) && (db.get('test_case', r.values.case)?.values.scenario ?? null) === (given.scenario ?? null))
       if (rows.length === 0) return no('nothing', 'nothing is left to play there')
     }
     const other = rows.find((r) => heldNow(r.values, now) && r.values.claimed_by !== who)
