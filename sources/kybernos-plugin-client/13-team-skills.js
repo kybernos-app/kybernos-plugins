@@ -1206,7 +1206,7 @@
         if (!/^(transparent|rgba\(.*, 0\))$/.test(c)) { paint = c; break }
       }
       const share = (n, usual) => { const x = parseFloat(v(n)); return Number.isFinite(x) ? x / usual : 1 }
-      return { paint, corners: share('--dsw-radius-md', 12), text: share('--dsh-content-font-size', 15), font: css.fontFamily, accent: v('--kybernos-accent') || v('--dsw-alias-brand-primary'), on: v('--kybernos-on-accent'), ink: v('--dsw-alias-label-primary'), 'ink-2': v('--dsw-alias-label-secondary'), 'ink-3': v('--dsw-alias-label-tertiary') }
+      return { paint, corners: share('--dsw-radius-md', 12), text: share('--dsh-content-font-size', 15), font: css.fontFamily, accent: v('--kybernos-accent') || v('--dsw-alias-brand-primary'), on: v('--kybernos-on-accent'), ink: v('--dsw-alias-label-primary'), 'ink-2': v('--dsw-alias-label-secondary'), 'ink-3': v('--dsw-alias-label-tertiary'), fields: document.documentElement.getAttribute('data-kbth-fields') || '' }
     }
     const KbPinnedAppView = () => {
       try {
@@ -1241,7 +1241,7 @@
             frame.contentWindow?.postMessage({ type:'kb-theme', theme:kbThemeNow(), accent:/^#[0-9a-f]{6}$/i.test(color) ? color : '' , review:true, tokens: isLocalRaw ? kbPinTokens() : undefined, look: safeUrl === '/kybernos/apps/crm' ? kbPinLook(frame) : undefined }, '*')
           }
           const observer = new MutationObserver(send)
-          for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme','data-kbth-brand'] })
+          for (const root of [document.documentElement, document.body]) observer.observe(root, { attributes:true, attributeFilter:['class','style','data-ds-dark-theme','data-kb-theme','data-kbth-brand','data-kbth-fields'] })
           observer.observe(document.head, { childList:true }) // the style sheet of another theme
           frame.addEventListener('load',send); send()
           return () => { observer.disconnect(); frame.removeEventListener('load',send) }

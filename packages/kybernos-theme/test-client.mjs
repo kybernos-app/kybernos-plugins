@@ -1355,7 +1355,7 @@ section('theme library: what a theme may retain')
     iconSet: 'bauhaus', wp: 'nuit', wpVis: 50, wpBlur: 5, tint: 10, glassEffect: 'liquid', glassBlur: 10, sidebarLinked: false, sidebarOpacity: 30, fieldOpacity: 30, floatOpacity: 30,
     bgBrightness: 110, bgContrast: 110, bgSaturation: 110, bgDarken: 10, bgFit: 'fill', bgMirror: true,
     contrastMode: 'plus', cbSafe: true, reduceMotion: true, focusRing: 'thick', largeTargets: true, underlineLinks: true, touch: true,
-    sideTone: 'tinted', shadow: 'soft', glow: true, bubbleUser: '#aabbcc', textUser: '#ffffff', replyBg: 'card', replyColor: '#445566', textReply: '#111111',
+    sideTone: 'tinted', shadow: 'soft', glow: true, fields: 'blocks', bubbleUser: '#aabbcc', textUser: '#ffffff', replyBg: 'card', replyColor: '#445566', textReply: '#111111',
   }
   const got = T.presetSettings(sample)
   check('a value for every retained key survives the sanitiser (nothing a theme saves is dropped on the way back)', got !== null && T.PRESET_KEYS.every((k) => got[k] !== undefined), T.PRESET_KEYS.filter((k) => got === null || got[k] === undefined))

@@ -955,6 +955,9 @@ window.__ModuleLoader__.load({
         bubbleUser: 'auto', textUser: null, replyBg: 'none', replyColor: null, textReply: null,
         // The tone of the sidebar, shadows, glow
         sideTone: 'auto', shadow: 'none', glow: false,
+        // The fields of the modules: the usual ones (`lines`) or filled boxes with the field's name inside, small and pale, over its value (`blocks`; owner, 2026-12-27). Colours,
+        // menu and corners stay those of the look. The page says it on <html data-kbth-fields>, read by kybernos-db (screens/comment.js) and told to the CRM's frame (kbPinLook).
+        fields: 'lines',
         // The pills under the message box: shown unless switched off here
         wgSessions: true, wgChanges: true, wgUsage: true,
         // Bars on hover: the collapsed rail and the chat's top bar leave the layout and come back at the edge (on by default, owner's call 2026-10-22; switch off in the Sidebar panel)
@@ -965,7 +968,7 @@ window.__ModuleLoader__.load({
       }
       /** The floating Widget (kybernos-pulse) marks <html> with `data-kbpu="on"` while it runs. It is what draws the notification counters, so their setting is offered only with it. Never throws. */
       const widgetRuns = () => { try { return document.documentElement.getAttribute('data-kbpu') === 'on' } catch (e) { return false } }
-      const ENUMS = { glassEffect: ['frosted', 'liquid'], bgFit: ['cover', 'fill', 'center', 'stretch'], radius: ['sharp', 'standard', 'soft'], focusRing: ['accent', 'double', 'thick'], iconSet: ICON_SET_IDS, sideTone: ['auto', 'darker', 'lighter', 'tinted'], shadow: ['none', 'soft'], replyBg: ['none', 'card', 'outline', 'tint'],
+      const ENUMS = { glassEffect: ['frosted', 'liquid'], bgFit: ['cover', 'fill', 'center', 'stretch'], radius: ['sharp', 'standard', 'soft'], focusRing: ['accent', 'double', 'thick'], iconSet: ICON_SET_IDS, sideTone: ['auto', 'darker', 'lighter', 'tinted'], shadow: ['none', 'soft'], fields: ['lines', 'blocks'], replyBg: ['none', 'card', 'outline', 'tint'],
         tabsNav: ['tabs', 'list'], rowsLayout: ['stacked', 'inline'], rowsDescription: ['below', 'info'], helpButton: ['boxed', 'bare', 'named'], cardsFrame: ['boxed', 'flat'], chipsStyle: ['pill', 'plain'], groupTitles: ['shown', 'hidden'],
         drawerSize: ['standard', 'large'], drawerPanels: ['shown', 'hidden'], composerSize: ['standard', 'large'], newChatCards: ['slider', 'grid', 'hidden'], rating: ['stars', 'thumbs'], messageSize: ['compact', 'standard', 'large', 'xlarge'], notifCounters: ['shown', 'hidden'] }
       /** The phone settings « Personnaliser » offers beside each screen of the phone drawn: a few first, `rest` behind « more settings ». */
@@ -1897,6 +1900,7 @@ window.__ModuleLoader__.load({
         if (!S.wgChanges) css.push(dock + ' [data-kb="changes"]{display:none!important}')
         // The plan usage ring now sits in Chat metrics (lot 8): the same switch hides it there too (Miled 2026-12-11).
         if (!S.wgUsage) css.push(dock + ' [data-kb="usage-chip"],[data-kb="usage-metrics"] [data-kb="usage-chip"]{display:none!important}')
+        if (S.fields === 'blocks') css.push(BLOCKS_CSS)
         if (S.skin === 'epure') {
           css.push(EPURE_CSS)
           if (S.bubbleUser === 'auto') css.push(EPURE_BUBBLE_CSS)
@@ -1934,6 +1938,10 @@ window.__ModuleLoader__.load({
         }
         return css.join('\n')
       }
+      /** The filled fields on Kybernos's own pages (Settings, dialogs): a tone of the page and no outline. */
+      const BLOCKS_BOX = 'body :is([role="dialog"],[data-kb-pw]) :is(input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="url"],input[type="number"],input[type="password"],select,textarea)'
+      const BLOCKS_CSS = BLOCKS_BOX + '{background-color:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);border-color:transparent}' +
+        BLOCKS_BOX + ':hover{background-color:color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent)}'
       /** Codex-inspired minimalist refinements for the "Pure (Codex)" preset:
        *  whisper hairline dividers, floating rounded composer card, soft blue user message pill,
        *  and airy pill navigation rows. */
@@ -2136,6 +2144,7 @@ window.__ModuleLoader__.load({
           document.documentElement.setAttribute('data-kbth-counters', want)
           if (countersLast !== want) { countersLast = want; window.dispatchEvent(new CustomEvent('kb-counters-change', { detail: want })) }
         } catch (e) { /* hors navigateur */ }
+        try { if (S.fields === 'blocks') document.documentElement.setAttribute('data-kbth-fields', 'blocks'); else document.documentElement.removeAttribute('data-kbth-fields') } catch (e) { /* outside a browser */ }
         const css = effetsCss(S)
         if (css !== '') effetsDispose = styles.insert(css)
       }
@@ -2837,7 +2846,7 @@ window.__ModuleLoader__.load({
       const PRESET_GROUPS = {
         colors: ['mode', 'acc', 'ov', 'sideTone'],
         font: ['fontText', 'ligatures'],
-        radius: ['radius', 'shadow', 'glow'],
+        radius: ['radius', 'shadow', 'glow', 'fields'],
         icons: ['iconSet'],
         chat: ['bubbleUser', 'textUser', 'replyBg', 'replyColor', 'textReply'],
         glass: ['wp', 'wpVis', 'wpBlur', 'tint', 'glassEffect', 'glassBlur', 'sidebarLinked', 'sidebarOpacity', 'fieldOpacity', 'floatOpacity', 'bgBrightness', 'bgContrast', 'bgSaturation', 'bgDarken', 'bgFit', 'bgMirror'],
@@ -3800,6 +3809,12 @@ body[data-ds-dark-theme] [data-slot="settings.section"] :is([class*="credentialM
 .kbth-tpic{position:relative;display:block;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-2)}
 .kbth-tpic img{display:block;width:100%;height:100%;object-fit:cover}
 .kbth-tcard[aria-pressed="true"] .kbth-tpic{outline:2px solid var(--kybernos-accent,var(--dsw-alias-brand-primary));outline-offset:2px}
+.kbth-tfield{display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;padding:0 12%;text-align:start}
+.kbth-tfield small{font-size:10px;font-weight:420;color:var(--dsw-alias-label-secondary)}
+.kbth-tfield b{font-size:12px;font-weight:500;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden}
+.kbth-tfield.is-lines b{margin-top:3px;padding:3px 6px;border-radius:6px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 9%,transparent)}
+.kbth-tfield.is-blocks::before{content:"";position:absolute;inset:22% 6%;border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 11%,transparent)}
+.kbth-tfield.is-blocks :is(small,b){position:relative}
 .kbth-tcard:focus-visible{outline:none}
 .kbth-tcard:focus-visible .kbth-tpic{outline:3px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .kbth-tbadge{position:absolute;top:5px;inset-inline-start:5px;display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:11px;font-weight:600}
@@ -5791,6 +5806,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         const effectsPanel = () => [
           h('div', { className: 'kbth-row' }, h('span', { className: 'kbth-lb' }, say('Coins', 'Corners')), seg({ label: say('Coins', 'Corners'), kb: 'theme-st-radius', pv: pvSeg('radius'), items: [['sharp', say('Nets', 'Sharp')], ['standard', say('Standard', 'Standard')], ['soft', say('Doux', 'Soft')]].map((z) => ({ id: z[0], label: z[1], on: S.radius === z[0], tap: () => commit({ radius: z[0] }) })) })),
           h('div', { className: 'kbth-row' }, h('span', { className: 'kbth-lb' }, say('Ombres', 'Shadows')), seg({ label: say('Ombres', 'Shadows'), kb: 'theme-st-shadow', pv: pvSeg('shadow'), items: [['none', say('Aucune', 'None')], ['soft', say('Douces', 'Soft')]].map((z) => ({ id: z[0], label: z[1], on: S.shadow === z[0], tap: () => commit({ shadow: z[0] }) })) })),
+          h('div', { className: 'kbth-row' }, h('span', { className: 'kbth-lb' }, say('Champs des modules', 'Module fields')), seg({ label: say('Champs des modules', 'Module fields'), kb: 'theme-st-fields', items: [['lines', say('Classiques', 'Classic')], ['blocks', say('Blocs', 'Blocks')]].map((z) => ({ id: z[0], label: z[1], on: S.fields === z[0], tap: () => commit({ fields: z[0] }) })) })),
           ldToggle(say('Halo', 'Glow'), S.glow, () => commit({ glow: !S.glow }), say('Une lueur de ta couleur autour de la zone de message.', 'A soft light of your color around the message box.')),
           h('div', { className: 'kbth-row' }, h('span', { className: 'kbth-lb' }, say('Verre', 'Glass')), seg({ items: [['frosted', say('Dépoli', 'Frosted')], ['liquid', 'Liquid glass']].map((z) => ({ id: z[0], label: z[1], on: S.glassEffect === z[0], tap: () => commit({ glassEffect: z[0] }) })) })),
           sl(say('Flou du verre', 'Glass blur'), 0, 40, S.glassBlur, S.glassBlur + ' px', (v) => commit({ glassBlur: v }), wpOn ? undefined : themeNeeds)
@@ -6627,6 +6643,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           sech(kt('Formes', 'Shapes'), kt('Arrondi des boutons, cartes et panneaux, ombres et cadres des messages.', 'Rounding of buttons, cards and panels, shadows and the frames of the messages.')),
           rowOf(kt('Coins', 'Corners'), seg({ label: kt('Coins', 'Corners'), kb: 'theme-adv-radius', pv: pvSeg('radius'), items: [['sharp', kt('Nets', 'Sharp')], ['standard', 'Standard'], ['soft', kt('Doux', 'Soft')]].map((z) => ({ id: z[0], label: z[1], on: S.radius === z[0], tap: () => commit({ radius: z[0] }) })) })),
           rowOf(kt('Ombres', 'Shadows'), seg({ label: kt('Ombres', 'Shadows'), kb: 'theme-adv-shadow', pv: pvSeg('shadow'), items: [['none', kt('Aucune', 'None')], ['soft', kt('Douces', 'Soft')]].map((z) => ({ id: z[0], label: z[1], on: S.shadow === z[0], tap: () => commit({ shadow: z[0] }) })) })),
+          rowOf(kt('Champs des modules', 'Module fields'), seg({ label: kt('Champs des modules', 'Module fields'), kb: 'theme-adv-fields', items: [['lines', kt('Classiques', 'Classic')], ['blocks', kt('Blocs', 'Blocks')]].map((z) => ({ id: z[0], label: z[1], on: S.fields === z[0], tap: () => commit({ fields: z[0] }) })) })),
           toggle(kt('Halo', 'Glow'), S.glow, () => commit({ glow: !S.glow }), kt('Une lueur de ta couleur autour de la zone de message.', 'A soft light of your color around the message box.')),
           rowOf(kt('Tes messages', 'Your messages'), seg({ label: kt('Couleur de la bulle', 'Bubble color'), kb: 'theme-adv-bubble', pv: pvSeg('bubbleUser'), items: BUBBLE_CHOICES.map((b) => ({ id: b, label: bubbleLabels[b], on: S.bubbleUser === b, tap: () => commit({ bubbleUser: b }) })) })),
           rowOf(kt('Réponses de l’agent', 'Agent replies'), seg({ label: kt('Fond de la réponse', 'Reply background'), kb: 'theme-adv-reply', pv: pvSeg('replyBg'), items: ENUMS.replyBg.map((b) => ({ id: b, label: replyLabels[b], on: S.replyBg === b, tap: () => commit({ replyBg: b }) })) })),
@@ -7670,6 +7687,14 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
               active.id === t.id ? h('span', { className: 'kbth-tbadge' }, hubIcon(HUB_CHECK, 11), kt('Actif', 'In use')) : null),
             h('span', { className: 'kbth-tname' }, w.short))
         }
+        // How the fields of the modules are drawn, over whatever theme is on: applied at once, its colours and its menu untouched.
+        const fields = readState().fields
+        const fieldCard = (id, name) => h('button', { key: id, type: 'button', className: 'kbth-tcard', 'data-kb': 'theme-fields', 'data-id': id, 'aria-pressed': fields === id ? 'true' : 'false', onClick: () => { setNote(themeWear({ fields: id, mode: themeSnapshot().mode }) ? '' : kt('Le style n’a pas changé. Réessaie.', 'The style did not change. Try again.')); bump() } },
+          h('span', { className: 'kbth-tpic kbth-tfield is-' + id, 'aria-hidden': 'true' }, h('small', null, kt('Prix', 'Price')), h('b', null, '42,00 €')),
+          h('span', { className: 'kbth-tname' }, name))
+        const fieldGroup = h('div', { className: 'kbth-tgroup', role: 'group', 'aria-label': kt('Champs des modules', 'Module fields') },
+          h('h3', { className: 'kbth-tlab' }, kt('Champs des modules', 'Module fields')),
+          h('div', { className: 'kbth-tgrid' }, fieldCard('lines', kt('Classiques', 'Classic')), fieldCard('blocks', kt('Blocs', 'Blocks'))))
         const group = (kind, title) => h('div', { className: 'kbth-tgroup', role: 'group', 'aria-label': title },
           h('h3', { className: 'kbth-tlab' }, title),
           h('div', { className: 'kbth-tgrid' }, THEMES.filter((t) => t.kind === kind).map(card)))
@@ -7685,7 +7710,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             // The page's « How it works », as on every other Settings page (recette 2026-12-11, M.17: the Theme page had none).
             h('h2', { className: 'kbth-hubttl' }, kt('Thème', 'Theme'), (() => { try { return window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-theme' }) : null } catch (e) { return null } })()),
             h('button', { type: 'button', className: 'kbth-moon', 'data-kb': 'theme-dark', 'aria-pressed': dark ? 'true' : 'false', 'aria-label': kt('Mode sombre', 'Dark mode'), title: kt('Mode sombre', 'Dark mode'), onClick: () => { themeWear({ mode: dark ? 'light' : 'dark' }); bump() } }, hubIcon(HUB_MOON, 18))),
-          h('div', { className: 'kbth-tlist', ref: strip }, group('general', kt('Pour tous', 'For everyone')), group('trade', kt('Par métier', 'By trade'))),
+          h('div', { className: 'kbth-tlist', ref: strip }, group('general', kt('Pour tous', 'For everyone')), fieldGroup, group('trade', kt('Par métier', 'By trade'))),
           h('div', { className: 'kbth-habout' },
             h('b', null, words.name),
             h('p', null, words.about),

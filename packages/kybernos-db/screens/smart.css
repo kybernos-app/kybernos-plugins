@@ -488,3 +488,21 @@ button:is(.rgln>:first-child):hover>span:first-of-type{text-decoration:underline
 @media(max-width:760px){.rph{font-size:calc(18px*var(--tk))}.rr select,.rr .in{font-size:16px}.rr>div{grid-template-columns:68px minmax(0,1fr)}.gl:has(.rt){grid-template-columns:minmax(0,1fr);padding:12px 10px 20px}.rtd{margin:12px 10px 0}.rfs{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto}.rfs button{flex:none}}
 .kcd .rr .in[type=number]{width:78px}
 .tot:empty,.pg:has(>.tot:only-child:empty){display:none}
+
+/* « Blocs » (Settings > Theme, « Module fields »): a field is a filled box, its name inside, small and pale, over the value. Colours are those of the theme worn. */
+:root[data-fields=blocks]{--fld:color-mix(in srgb,var(--bg) 94.5%,var(--ink));--fld2:color-mix(in srgb,var(--bg) 91%,var(--ink));--lab:color-mix(in srgb,var(--ink) 61%,var(--fld))}
+:root[data-fields=blocks][data-theme=dark]{--fld:color-mix(in srgb,var(--bg) 89%,var(--ink));--fld2:color-mix(in srgb,var(--bg) 85%,var(--ink));--lab:color-mix(in srgb,var(--ink) 54%,var(--fld))}
+[data-fields=blocks] .fd{position:relative;margin-bottom:10px}
+[data-fields=blocks] .fd:not(.ck)>:is(label,.lb){font-size:calc(12px*var(--tk));font-weight:400;line-height:1.2;color:var(--lab)}
+[data-fields=blocks] .fd:has(>.qf,>textarea,>.in)>label{position:absolute;z-index:1;top:8px;left:13px;right:34px;margin:0;pointer-events:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-fields=blocks] .fd>:is(.qf,textarea,.in){background:var(--fld);border-color:transparent;border-radius:calc(10px*var(--rk))}
+[data-fields=blocks] .fd>.qf{height:52px}
+[data-fields=blocks] .fd>:is(.qf,textarea,.in):hover{background:var(--fld2)}
+[data-fields=blocks] .fd>.qf:focus-within,[data-fields=blocks] .fd>:is(textarea,.in):focus{outline:0;box-shadow:0 0 0 1.5px var(--bar)}
+[data-fields=blocks] .fd>.qf :is(input,select){padding:21px 13px 5px;font-size:calc(15px*var(--tk));outline:0}
+[data-fields=blocks] .fd>.qf select{padding-right:34px}
+[data-fields=blocks] .fd>:is(textarea,.in){padding:26px 13px 10px;min-height:96px}
+[data-fields=blocks] .fd:has(>.qf>input[readonly])>.qf{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+[data-fields=blocks] .fd:has(>.cv){min-height:52px;padding:8px 13px 0;box-shadow:inset 0 0 0 1px var(--line);border-radius:calc(10px*var(--rk))}
+[data-fields=blocks] .fd:has(>.cv)>:is(label,.lb){margin:0 0 3px}
+@media(max-width:760px){[data-fields=blocks] .fd>.qf :is(input,select){font-size:16px}}

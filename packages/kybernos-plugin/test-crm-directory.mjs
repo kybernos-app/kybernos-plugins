@@ -28,3 +28,23 @@ test('a person can change or clear a company without rewriting unrelated fields'
   for (const id of ['person', 'missing']) assert.throws(() => link(contacts[0], id), /base_refused/)
   assert.deepEqual(writes, [['b', { company: null }], ['c', { company: 'a' }]])
 })
+
+test('a sheet is changed where it is read: no edit form, one field sent at a time', () => {
+  assert.doesNotMatch(html, /edit-contact-btn|edit-company-btn|edit-contact-form|edit-company-form|editingContact/)
+  for (const type of ['contact', 'company', 'deal']) assert.ok(html.includes(`fieldsCard('${type}'`) && html.includes(`titleCell('${type}'`), type)
+  // a contact or a company sends its id and what changed; a deal goes whole, with the revision that guards it
+  assert.match(html, /sheet\.whole \? \{ \.\.\.r, \.\.\.patch \} : \{ id: r\.id, \.\.\.patch \}/)
+  assert.equal(html.match(/whole: 1/g).length, 1)
+})
+
+test('the look of the fields chosen in Settings reaches the CRM and the shared screens', () => {
+  assert.match(html, /look\.fields === 'blocks'/)
+  const core = source('./client.js')
+  assert.match(core, /fields: document\.documentElement\.getAttribute\('data-kbth-fields'\)/)
+  assert.match(core, /'data-kbth-brand','data-kbth-fields'\]/)
+  assert.match(source('../kybernos-db/screens/comment.js'), /getAttribute\('data-kbth-fields'\)/)
+  // both draw the same box, from the same shares of the theme's own colours
+  const mix = css => [...css.matchAll(/--(?:fld2?|lab):color-mix\(in srgb,var\(--\w+\) ([\d.]+)%/g)].map(m => m[1])
+  assert.deepEqual(mix(html), mix(source('../kybernos-db/screens/smart.css')))
+  assert.equal(mix(html).length, 6)
+})

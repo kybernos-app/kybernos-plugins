@@ -152,6 +152,7 @@ function theme() {
   const e = document.documentElement, alone = matchMedia('(prefers-color-scheme:dark)').matches;
   try {
     const b = parent === window ? null : parent.document.body, dark = b ? b.hasAttribute('data-ds-dark-theme') : alone, bg = b ? paintedBehind(frameElement) : '';
+    const boxes = b?.ownerDocument.documentElement.getAttribute('data-kbth-fields'); if (boxes) e.dataset.fields = boxes; else delete e.dataset.fields;
     e.dataset.theme = dark ? 'dark' : 'light'; if (b) e.style.setProperty('--font', parent.getComputedStyle(b).fontFamily);
     const own = bg && (dark || bg !== 'rgb(255, 255, 255)'), put = (k, v) => own ? e.style.setProperty(k, v) : e.style.removeProperty(k); put('--bg', bg);
     for (const [k, [d, l]] of Object.entries(SURFACES)) { const n = dark ? d : l; put(k, `color-mix(in srgb,${bg} ${100 - Math.abs(n)}%,${n < 0 ? '#000' : '#fff'})`); }
