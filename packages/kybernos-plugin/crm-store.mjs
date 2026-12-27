@@ -543,7 +543,15 @@ export function undoEntry (filePath, entryId, opts = {}) {
 // ── CRUD Operations ──────────────────────────────────────────────────────────
 // Every write takes `opts.author` ('kaby' | 'person' | 'sync'); without it the journal says 'unknown', never 'person'.
 
+// Reject unknown fields before normalization. Only the creation form sends _isNew.
+const CONTACT_FIELDS = new Set(['id', 'name', 'role', 'companyId', 'email', 'phone', 'stage', 'dealValue', 'agent', 'needsAction', 'lastTouch', 'source'])
+function unsupportedContactField (input, creating = false) {
+  return Object.keys(input).some(key => !CONTACT_FIELDS.has(key) && !(creating && key === '_isNew' && input[key] === true))
+}
+
 export function createContact (filePath, input, opts) {
+  if (!isPlain(input)) return { ok: false, error: 'invalid_contact' }
+  if (unsupportedContactField(input, true)) return { ok: false, error: 'unsupported_contact_field' }
   const contact = normalizeContact(input)
   if (!contact) return { ok: false, error: 'invalid_contact' }
   const data = readCrmData(filePath)
@@ -559,14 +567,11 @@ export function createContact (filePath, input, opts) {
   return { ok: true, contact, data, replaced: existing >= 0, changeId: entry ? entry.id : null }
 }
 
-// Refuse the whole patch before normalization can silently discard part of it.
-const CONTACT_PATCH_FIELDS = new Set(['name', 'role', 'companyId', 'email', 'phone', 'stage', 'dealValue', 'agent', 'needsAction', 'lastTouch', 'source'])
-
 export function updateContact (filePath, id, patch, opts) {
   if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
   if (!isPlain(patch)) return { ok: false, error: 'invalid_payload' }
   const cleanId = id.trim()
-  if (Object.keys(patch).some(key => key === 'id' ? patch.id !== cleanId : !CONTACT_PATCH_FIELDS.has(key))) return { ok: false, error: 'unsupported_contact_field' }
+  if (unsupportedContactField(patch) || (Object.hasOwn(patch, 'id') && patch.id !== cleanId)) return { ok: false, error: 'unsupported_contact_field' }
   const data = readCrmData(filePath)
   const snap = snapshotCrm(data)
   const idx = data.contacts.findIndex((c) => c.id === cleanId)
@@ -585,7 +590,8 @@ export function updateContact (filePath, id, patch, opts) {
  * `changed` (the fields that differ).
  */
 export function upsertContact (filePath, input, opts) {
-  if (input === null || typeof input !== 'object') return { ok: false, error: 'invalid_payload' }
+  if (!isPlain(input)) return { ok: false, error: 'invalid_payload' }
+  if (unsupportedContactField(input)) return { ok: false, error: 'unsupported_contact_field' }
   const data = readCrmData(filePath)
   const snap = snapshotCrm(data)
   let idx = -1

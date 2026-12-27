@@ -42,6 +42,28 @@ function fresh () {
 const journalLines = (file) => readFileSync(crmJournalPath(file), 'utf8').split('\n').filter(Boolean)
 const last = (file) => listJournal(file, { limit: 1 }).entries[0]
 
+test('contact creation and upsert refuse partial writes without losing the UI creation marker', async () => {
+  const t = fresh()
+  try {
+    const post = input => handleCrmRequest(t.file, 'POST', '/kybernos/crm/contacts', input)
+    const upsert = crmToolDefinitions(t.file).find(d => d.name === 'crm_upsert_contact')
+    const contact = { id: 'ct_test', name: 'Example', email: 'one@example.invalid', phone: '+12025550144' }
+    assert.equal(post({ ...contact, _isNew: true }).status, 200)
+    const before = t.bytes(), journal = journalLines(t.file)
+    for (const input of [{ name: 'New' }, contact]) {
+      const r = post({ ...input, _isNew: true, role: 'Buyer', marketingConsent: false })
+      assert.deepEqual([r.status, r.body.error], [400, 'unsupported_contact_field'])
+    }
+    for (const input of [{ name: 'New' }, { id: contact.id }, { email: contact.email }, { name: contact.name, phone: contact.phone }]) {
+      const r = await upsert.execute({ ...input, role: 'Buyer', optOut: true })
+      assert.deepEqual([r.ok, r.error], [false, 'unsupported_contact_field'])
+    }
+    assert.equal(t.bytes(), before)
+    assert.deepEqual(journalLines(t.file), journal)
+    assert.equal((await upsert.execute({ email: contact.email, role: 'Buyer' })).matchedBy, 'email')
+  } finally { t.done() }
+})
+
 test('contact PATCH rejects unsupported fields atomically before any journal or contact write', () => {
   const t = fresh()
   try {
