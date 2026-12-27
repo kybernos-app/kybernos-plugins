@@ -44,6 +44,24 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 /** The table is there and it is the module's. */
 export const kept = (db, object) => Object.hasOwn(KEEPER, object) && db.published !== true && db.modules().some((m) => m.id === KEEPER[object] && m.state === 'active' && m.objects.includes(object))
 export const readMoney = (db, today = hereToday()) => moneyOf(tablesOf(db), { today, orders: kept(db, 'invoice') })
+
+const orderPrefix = 'sales-order:'
+const orderLine = line => line?.source?.startsWith(orderPrefix) === true
+// A 1.0 installation may have its own custom field with the same name. Only trust our header.
+export function orderInvoices (db, M) {
+  const version = db.modules().find(m => m.id === 'invoicing')?.version
+  const header = version === '1.1.0' && db.objects().find(o => o.key === 'invoice')?.fields.some(f => f.key === 'sales_order_id' && f.type === 'text') === true
+  const sources = new Map()
+  const add = (id, order) => {
+    if (!sources.has(id)) sources.set(id, new Set())
+    sources.get(id).add(order)
+  }
+  for (const l of M.T('invoice_line')) if (orderLine(l)) add(l.invoice, l.source.slice(orderPrefix.length))
+  const active = M.T('invoice').filter(x => M.kindOf(x) === 'invoice' && (!M.isOut(x) || Math.abs(M.worth(x)) >= 0.005))
+  if (header) for (const x of active) if (x.sales_order_id) add(x.id, x.sales_order_id)
+  const matching = order => active.filter(x => sources.get(x.id)?.has(order))
+  return { header, supported: header || version === '1.0.0', sources, active, matching }
+}
 /** Every number ever given in a table: a deleted record keeps its own. */
 export const titlesOf = (db, object) => db.list(object, { deleted: 'all' }).map((r) => r.values.title)
 const shut = (date) => no('month_closed', 'this month is closed: open it again first', { month: monthOf(date) })
@@ -104,6 +122,7 @@ function settled (db, object, id, was, given) {
       break
     }
     case 'invoice_line': {
+      if (orderLine(was) && v.invoice !== was.invoice) return no('order_source', 'an order line cannot transfer its source to another draft')
       for (const pid of new Set([was?.invoice, v.invoice].filter((x) => !blank(x)))) { const p = live(db, 'invoice', pid); if (p !== null && p.values.status !== 'draft') return no('issued', 'a validated invoice does not change any more: make a credit note') }
       const inv = live(db, 'invoice', v.invoice)
       if (inv === null) return no('no_parent', 'this line belongs to nothing: say which invoice it is for')
@@ -259,7 +278,12 @@ function stays (db, object, rec) {
     case 'invoice':
       if (v.status !== 'draft') return no('issued', 'a validated invoice is never deleted: make a credit note')
       return M.of('invoice', 'origin', rec.id).some(M.isOut) ? no('has_deposit', 'a deposit was asked on this draft: it stays') : null
-    case 'invoice_line': return M.get('invoice', v.invoice)?.status !== 'draft' && M.get('invoice', v.invoice) !== undefined ? no('issued', 'a validated invoice does not change any more: make a credit note') : null
+    case 'invoice_line': {
+      const parent = M.get('invoice', v.invoice)
+      if (parent && parent.status !== 'draft') return no('issued', 'a validated invoice does not change any more: make a credit note')
+      if (parent && orderLine(v) && !M.linesOf(v.invoice).some(l => l.id !== rec.id && l.source === v.source)) return no('order_source', 'edit the last source line or remove the entire draft')
+      return null
+    }
     case 'supplier_invoice': return !['check', 'dispute'].includes(v.status) || M.parts('supplier_invoice', rec.id).length > 0 ? no('accepted', 'this invoice was accepted: it stays') : null
     case 'supplier_invoice_line': return !['check', 'dispute', undefined].includes(M.get('supplier_invoice', v.bill)?.status) ? no('accepted', 'this invoice was accepted: dispute it to change it') : null
     case 'expense': return M.parts('expense', rec.id).length > 0 ? no('paid', 'it was already paid: delete the payment first') : ['ok', 'repay', 'repaid'].includes(v.status) ? no('approved', 'this expense was approved: open it again first') : null
@@ -314,6 +338,14 @@ export function restoreRow (db, object, id, by, sign) {
       for (const p of back) for (const [k, total] of [['invoice', (x) => Math.abs(x.total)], ['supplier_invoice', (x) => x.total ?? 0], ['expense', (x) => x.amount ?? 0]]) { const x = N.get(k, p[k]); if (x !== undefined && N.paid(k, x.id) > total(x) + 0.005) return no('paid', 'it was paid another way since') }
       const p = refreshPaid(db, back, by, s)
       if (!p.ok) return p
+    }
+    if (object === 'invoice' || (object === 'invoice_line' && orderLine(rec.values))) {
+      // Check the restored family inside the transaction so a refusal rolls back children too.
+      const parent = object === 'invoice' ? id : rec.values.invoice
+      const { supported, sources, matching } = orderInvoices(db, readMoney(db))
+      if (!supported) return no('unexpected_shape', 'verify the invoicing module before restoring')
+      const ids = sources.get(parent)
+      if (ids && (ids.size > 1 || matching([...ids][0]).some(x => x.id !== parent))) return no('twice', 'verify the order: another invoice or conflicting source prevents restoration')
     }
     if (object === 'invoice') { const p = refresh(db, object, id, by, s); if (!p.ok) return p }
     if (object === 'invoice_line') { const p = refresh(db, 'invoice', rec.values.invoice, by, s); if (!p.ok) return p }

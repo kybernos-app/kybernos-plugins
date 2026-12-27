@@ -268,7 +268,7 @@ test('the invoice of an order of Sales is before tax, and is made once', () => {
   assert.notEqual(good(o.go('invoice_order', { order: other })).id, i)
 })
 
-test('older invoicing: preserve drafts and order provenance through a snapshot upgrade', () => {
+function olderOffice () {
   const o = office({ modules: ['sales', 'expenses'] })
   const old = structuredClone(shippedManifest('invoicing'))
   old.version = '1.0.0'
@@ -277,6 +277,64 @@ test('older invoicing: preserve drafts and order provenance through a snapshot u
   const snapshots = pathsOf(o.service.dir).snapshots
   const module = good(validateModule(old, o.db.objects(), { lang: 'en' })).resolved
   good(installModule({ db: o.db, module, snapshots: snapshots('legacy'), source: 'shipped' }))
+  return { o, snapshots }
+}
+
+for (const mode of ['legacy', 'upgraded', 'current']) for (const edit of ['move', 'delete', 'restore']) {
+  test(`order provenance ${edit} ${mode}`, () => {
+    const { o, snapshots } = mode === 'current' ? { o: office({ modules: ['sales', 'invoicing'] }) } : olderOffice()
+    const contact = o.client(), product = o.id('product', { title: 'Book', price: 12, status: 'live' })
+    const order = o.id('orders', { title: 'Sale', contact })
+    const invoice = () => o.go('invoice_order', { order })
+    o.id('order_line', { order, product, quantity: 1, price: 12 })
+    const first = good(invoice()).id
+    const line = o.M().linesOf(first)[0].id
+    good(o.set('orders', order, { title: 'Renamed' }))
+    if (mode === 'upgraded') good(installShipped(o.service, { id: 'invoicing', snapshots }))
+    let expected = first
+    if (edit === 'restore') {
+      good(removeRow(o.db, 'invoice', first, 'person'))
+      good(restoreRow(o.db, 'invoice', first, 'person'))
+      good(removeRow(o.db, 'invoice', first, 'person'))
+      expected = good(invoice()).id
+      assert.equal(code(restoreRow(o.db, 'invoice', first, 'person')), 'twice')
+      assert.equal(o.db.list('invoice').length, 1)
+      assert.equal(o.M().linesOf(first).length, 0)
+    } else {
+      const result = edit === 'delete' ? removeRow(o.db, 'invoice_line', line, 'person') : o.set('invoice_line', line, { invoice: o.draft(o.client('Other')) })
+      if (mode === 'current') good(result)
+      else {
+        assert.equal(code(result), 'order_source')
+        assert.equal(o.M().linesOf(first)[0].id, line)
+      }
+    }
+    const replay = invoice()
+    assert.deepEqual([replay.code, replay.invoice === expected], ['twice', true])
+    assert.deepEqual(o.db.verify().problems, [])
+  })
+}
+
+test('older invoicing: a custom order field neither claims an order nor gets overwritten', () => {
+  const { o, snapshots } = olderOffice()
+  good(o.db.addField('invoice', { key: 'sales_order_id', type: 'text', label: 'Custom' }, 'person'))
+  const contact = o.client(), product = o.id('product', { title: 'Book', price: 12, status: 'live' })
+  const order = o.id('orders', { title: 'Sale', contact })
+  for (let i = 0; i < 2; i++) o.id('order_line', { order, product, quantity: 1, price: 12 })
+  const unrelated = o.draft(contact)
+  good(o.set('invoice', unrelated, { sales_order_id: order }))
+  const first = good(o.go('invoice_order', { order })).id
+  const [a, b] = o.M().linesOf(first)
+  good(removeRow(o.db, 'invoice_line', a.id, 'person'))
+  assert.equal(code(removeRow(o.db, 'invoice_line', b.id, 'person')), 'order_source')
+  good(restoreRow(o.db, 'invoice_line', a.id, 'person'))
+  assert.equal(code(installShipped(o.service, { id: 'invoicing', snapshots })), 'field_collision')
+  assert.equal(o.get('invoice', unrelated).sales_order_id, order)
+  assert.equal(o.go('invoice_order', { order }).invoice, first)
+  assert.deepEqual(o.db.verify().problems, [])
+})
+
+test('older invoicing: preserve drafts and order provenance through a snapshot upgrade', () => {
+  const { o, snapshots } = olderOffice()
   const contact = o.client(), product = o.id('product', { title: 'Book', price: 12, status: 'live' })
   const order = o.id('orders', { title: 'Sale', contact })
   o.id('order_line', { order, product, quantity: 1, price: 12 })

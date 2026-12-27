@@ -10,7 +10,7 @@ import { booksOf } from '../core/books.mjs'
 import { blank, cents, monthOf, nextTime } from '../core/money.mjs'
 import { plusDays, round } from '../core/supply.mjs'
 import { languageOfDb } from './engine.mjs'
-import { KEEPER, createRow, kept, readMoney, refresh, refreshPaid, removeRow, titlesOf } from './finance.mjs'
+import { KEEPER, createRow, kept, orderInvoices, readMoney, refresh, refreshPaid, removeRow, titlesOf } from './finance.mjs'
 import { following, has, hereToday, live, no } from './supply.mjs'
 
 const CENT = 0.005
@@ -163,15 +163,13 @@ const invoicing = {
     const o = c.the('orders', a.order)
     if (o.stage === 'cancelled') refuse('wrong_state', 'this order is cancelled')
     // Older installations have only the protected line source. Never infer a new ID from a legacy label.
-    const header = c.db.modules().some(m => m.id === 'invoicing' && m.version !== '1.0.0')
-    const sources = new Map()
-    for (const l of c.M.T('invoice_line')) if (l.source?.startsWith('sales-order:')) sources.set(l.invoice, l.source.slice('sales-order:'.length))
-    const active = x => c.M.kindOf(x) === 'invoice' && (!c.M.isOut(x) || Math.abs(c.M.worth(x)) >= CENT)
-    const source = x => (header && x.sales_order_id) || sources.get(x.id)
-    const invoices = c.M.T('invoice')
-    const twin = invoices.find(x => source(x) === o.id && active(x))
+    const { header, supported, sources, active, matching } = orderInvoices(c.db, c.M)
+    if (!supported) refuse('unexpected_shape', 'verify the invoicing module before invoicing an order')
+    const twins = matching(o.id)
+    const [twin] = twins
+    if (twins.length > 1 || (twin && sources.get(twin.id).size > 1)) refuse('twice', 'conflicting order sources; verify the invoices')
     if (twin !== undefined) refuse('twice', 'this order already has an invoice', { invoice: twin.id })
-    if (invoices.some(x => !source(x) && x.order === o.title && active(x))) refuse('twice', 'an older invoice has this order label; verify it before invoicing')
+    if (active.some(x => !sources.has(x.id) && x.order === o.title)) refuse('twice', 'an older invoice has this order label; verify it before invoicing')
     const lines = c.M.of('order_line', 'order', o.id)
     if (lines.length === 0) refuse('empty', 'this order has no line')
     const one = (title, quantity, gross, rate) => ({ title, quantity, price: round(gross / (1 + rate / 100), 4), tax: taxAt(c, rate) })
