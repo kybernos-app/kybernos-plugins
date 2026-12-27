@@ -328,6 +328,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   const amountIn = (w, lang) => parseFloat((lang === 'en' ? w.replace(/,(?=\d{3})/g, '') : w).replace(/[ \u00a0\u202f]/g, '').replace(/,(?=\d{3}(\D|$))/g, '').replace(',', '.'))
   /** One line of a card changed by hand; the sentence then says what will really be done. */
   function tweak (db, read, change, lang) {
+    // Rebuilding a shortened action could erase the original consent condition. Require a full rewrite.
+    if (consentQualifier(read)) return null
     const { spec } = read
     const v = change.value
     const c = spec.conds[change.i]
@@ -353,7 +355,7 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         spec.who = v === 'ask' || v === 'guide' ? 'agents' : 'all'
         break
       // two cases are two rules: leaving one out is never one press away
-      case 'words': if (knotOf(read.unread) === 'or' || consentQualifier(read)) return null; read.unread = []; break
+      case 'words': if (knotOf(read.unread) === 'or') return null; read.unread = []; break
       default: return null
     }
     read.guessed = false
