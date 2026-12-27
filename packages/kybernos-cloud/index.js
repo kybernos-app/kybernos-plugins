@@ -36,6 +36,7 @@
 // catalogue). The subscription (glm, deepseek… available depending on the plan) is
 // applied by the proxy on every request — this plugin filters nothing.
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { createRequire } from 'node:module'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import * as fsPromises from 'node:fs/promises'
@@ -2522,13 +2523,38 @@ const chatsScan = () => {
   return { items: items.slice(0, CHATS_PUSH_MAX) }
 }
 
+// Processes sharing a profile serialize only registration and publication, never the network call.
+// The single slot holds an opaque request id, not account data. A crash releases SQLite's lock.
+const withPushSlot = (file, id, publish) => {
+  let db
+  try {
+    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
+    db = new DatabaseSync(file + '.push.sqlite')
+    chmodSync(file + '.push.sqlite', 0o600)
+    db.exec('PRAGMA busy_timeout=100; BEGIN IMMEDIATE')
+    if (publish === undefined) {
+      db.exec('CREATE TABLE IF NOT EXISTS latest (slot INTEGER PRIMARY KEY, request TEXT NOT NULL)')
+      db.prepare('INSERT OR REPLACE INTO latest VALUES (1, ?)').run(id)
+    } else if (db.prepare('SELECT request FROM latest WHERE slot=1').get()?.request === id) {
+      publish()
+    }
+    db.exec('COMMIT')
+    return true
+  } catch { return false } finally {
+    try { db?.close() } catch { /* closing also rolls back unfinished transactions */ }
+  }
+}
+
 const chatsPushRoute = async () => {
-  const state = readState()
+  const file = stateFile()
+  const state = readObjectFile(file)
   if (isConnected(state) !== true) return { ok: false, connected: false, error: 'non connecte' }
   const { items, error } = chatsScan()
   if (error !== undefined) return { ok: false, error }
   if (items.length === 0) return { ok: false, error: 'no local session found' }
-  const file = stateFile()
+  const request = randomUUID()
+  if (!withPushSlot(file, request)) return { ok: false, error: 'push_status_unavailable' }
+  if (stateFile() !== file) return { ok: false, error: 'profile_changed' }
   const generation = ++chatsPushGeneration
   const res = await apiCall('/v1/dsh/sessions', {
     method: 'POST',
@@ -2546,12 +2572,14 @@ const chatsPushRoute = async () => {
   }
   // Return each caller's result, but only the latest push in this session may publish its status.
   if ((ok || res.status >= 400) && generation === chatsPushGeneration && stateFile() === file) {
-    try {
-      const fresh = readState()
-      if (!isConnected(fresh) || fresh.token !== state.token || fresh.user?.id !== state.user?.id || fresh.account?.id !== state.account?.id) return out
+    const recorded = withPushSlot(file, request, () => {
+      if (stateFile() !== file) return
+      const fresh = readObjectFile(file)
+      if (!isConnected(fresh) || fresh.token !== state.token || fresh.user?.id !== state.user?.id || fresh.account?.id !== state.account?.id) return
       fresh.chats_last_push = { at: new Date().toISOString(), ok, scanned: out.scanned, pushed: out.pushed, error: out.error }
-      writeState(fresh)
-    } catch (e) { /* the state never blocks the result */ }
+      writeAtomic(file, JSON.stringify(fresh, null, 2) + '\n', true)
+    })
+    if (!recorded) out.statusUnavailable = true
   }
   return out
 }
