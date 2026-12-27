@@ -98,6 +98,7 @@ export function makeService ({ dir, ports = {} }) {
     byId,
     /** The store's own handle, even for a published db: for the code that publishes it and refreshes its mirror. */
     raw,
+    recoveryPending: registry.recoveryPending,
     /**
      * Swaps a pulled copy in for a published db's mirror: `folder` is `<staging>/<id>/` (db.sqlite and blobs/), on the same file system as the dbs. The open handle is closed first;
      * the old folder is renamed aside, the new one renamed in, the old one removed. If the second rename fails the first is undone. `{ ok: true }`, or `{ ok: false, code: 'swap', message }`
@@ -109,6 +110,7 @@ export function makeService ({ dir, ports = {} }) {
       const name = '.old-' + id + '-' + randomBytes(4).toString('hex')
       const trash = join(dir, name)
       try {
+        if (registry.recoveryPending(id)) return fail('recovery', 'the local copy is awaiting recovery')
         writeFileSync(join(folder, marker(name)), fingerprint, { flag: 'wx', mode: 0o600 })
       } catch (e) { return fail('swap', 'the copy of this app could not be marked for recovery') }
       const handle = open.get(id)

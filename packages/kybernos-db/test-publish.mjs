@@ -890,6 +890,31 @@ await ok('a file goes up through the web app, and reaches the copy once a row ho
 })
 
 // ---------------------------------------------------------------- the mirror
+await ok('a pending recovery blocks refresh even if it starts during a pull, without advancing lastSync', async () => {
+  for (const phase of ['before', 'fingerprint', 'snapshotDb']) {
+    const w = await published()
+    const saved = join(w.svc.dir, '.old-' + w.id + '-11112222')
+    const pending = () => { mkdirSync(saved); writeFileSync(join(saved, 'note'), 'keep') }
+    const last = w.publisher.info(w.id).lastSync
+    w.c.advance(10000)
+    if (phase === 'snapshotDb') w.space.writeInside(w.slug, db => assert.ok(db.create('contact', { name: 'New' }, 'person').ok))
+    if (phase === 'before') pending()
+    else w.space.before(phase, pending)
+    const before = w.space.calls.length
+    const r = await w.publisher.refresh(w.id)
+    const info = w.publisher.info(w.id)
+    assert.deepEqual([r.ok, r.code, info.syncError?.code, info.lastSync], [false, 'recovery', 'recovery', last])
+    if (phase === 'before') assert.equal(w.space.calls.length, before)
+    assert.deepEqual(names(w), ['Ada', 'Bob'])
+    assert.deepEqual(stray(w), [])
+    assert.equal(readFileSync(join(saved, 'note'), 'utf8'), 'keep')
+    renameSync(saved, join(w.dir, 'separated'))
+    assert.ok((await w.publisher.refresh(w.id)).ok)
+    assert.equal(w.publisher.info(w.id).syncError, null)
+    assert.notEqual(w.publisher.info(w.id).lastSync, last)
+  }
+})
+
 await ok('the copy follows the web app: a change made there (another person, another session) arrives, and an unchanged app costs one small request', async () => {
   const w = await published()
   const same = await w.publisher.refresh(w.id)

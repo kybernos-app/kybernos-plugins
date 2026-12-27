@@ -40,16 +40,21 @@ export function openRegistry (dir, ports = {}) {
   const now = typeof ports.now === 'function' ? ports.now : Date.now
   const random = typeof ports.random === 'function' ? ports.random : (n) => randomBytes(n)
   const nextId = makeUlid({ now, random })
+  const recoveryPending = id => {
+    try { return readdirSync(dir).some(name => swapId(name) === id) } catch (e) {
+      if (e.code === 'ENOENT') return false
+      throw e
+    }
+  }
   return {
     dir,
+    recoveryPending,
     /** A new db with a new id (or the `id` given): `{ ok: true, db }`, see `createDb`. */
     create (def) {
       const given = isPlain(def) ? def.id : undefined
       const id = given === undefined ? nextId() : given
       if (!isUlid(id)) return badId()
-      try {
-        if (readdirSync(dir).some(name => swapId(name) === id)) return { ok: false, code: 'exists', message: 'this database is awaiting recovery' }
-      } catch (e) { if (e.code !== 'ENOENT') throw e }
+      if (recoveryPending(id)) return { ok: false, code: 'exists', message: 'this database is awaiting recovery' }
       return createDb(dbFile(dir, id), isPlain(def) ? { ...def, id } : def, ports)
     },
     open: (id) => (isUlid(id) ? openDb(dbFile(dir, id), ports) : badId()),
