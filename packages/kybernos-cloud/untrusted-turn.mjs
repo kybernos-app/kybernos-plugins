@@ -55,7 +55,7 @@ const mcpServerOf = (name) => {
   return end === -1 ? rest : rest.slice(0, end)
 }
 const isLocalMcp = (name) => LOCAL_MCP_SERVERS.has(mcpServerOf(name))
-const isSafeReadTool = (name) => SAFE_READ_TOOLS.has(name) || name === 'cordis_inspect' || String(name).startsWith('cordis_inspect_') || isLocalMcp(name)
+export const isSafeReadTool = (name) => SAFE_READ_TOOLS.has(name) || name === 'cordis_inspect' || String(name).startsWith('cordis_inspect_') || isLocalMcp(name)
 /** The engine's browser: looking at the page already open shows nothing new to anyone, so it does not ask (asked before, a page could not even be read after being opened). Clicking and typing still do. */
 const BROWSER = 'mcp__playwright-mcp__browser_'
 const BROWSER_LOOKS = new Set(['snapshot', 'take_screenshot', 'console_messages', 'wait_for'])

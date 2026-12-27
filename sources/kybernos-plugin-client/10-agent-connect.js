@@ -147,13 +147,67 @@
       ['transfer', 'phone', kbe('Transfer the call to you', 'Te transférer l’appel'), kbe('if the caller asks, during your hours', 'si l’appelant le demande, pendant tes horaires'), 'ask'],
       ['file', 'user', kbe('Discuss a customer file', 'Parler d’un dossier client'), kbe('only with the person themselves, after an SMS code', 'seulement avec la personne elle-même, après un code SMS'), 'no'],
       ['price', 'fileText', kbe('Give a firm price', 'Donner un prix ferme'), kbe('otherwise it says you will call back and notes it for you', 'sinon il dit que tu rappelleras et le note pour toi'), 'no']]
-    // Mockup v9: three sections under small headings (`.h9s`). The rules and who can reach it are not applied yet, so they show « Coming soon ».
+    // What the person lets this agent do, applied before each of its actions by kybernos-cloud (agent-limits.mjs): a pause, nine rules and a monthly budget. Only this page writes them.
+    const KB_V9_LIMITS = () => [
+      ['send', 'send', kbe('Send or publish', 'Envoyer ou publier'), kbe('an e-mail, a message, a post, a page', 'un e-mail, un message, une publication, une page')],
+      ['pay', 'store', kbe('Spend money', 'Dépenser de l’argent'), kbe('a payment, a refund, a picture or a video made', 'un paiement, un remboursement, une image ou une vidéo créée')],
+      ['remove', 'trash', kbe('Delete', 'Supprimer'), kbe('something in an app', 'quelque chose dans une app')],
+      ['change', 'pencil', kbe('Change something in an app', 'Modifier quelque chose dans une app'), kbe('a product, a page, an appointment', 'un produit, une page, un rendez-vous')],
+      ['files', 'fileText', kbe('Change files on this computer', 'Modifier des fichiers sur cet ordinateur'), kbe('create or edit one', 'en créer ou en changer un')],
+      ['commands', 'terminal', kbe('Run commands', 'Lancer des commandes'), kbe('a command can do everything else: say no here too for a firm no', 'une commande peut faire tout le reste : pour un vrai non, dis non ici aussi')],
+      ['web', 'globe', kbe('Use the web', 'Aller sur le web'), kbe('search, open and fill in pages', 'chercher, ouvrir et remplir des pages')],
+      ['screen', 'monitor', kbe('Use the screen', 'Utiliser l’écran'), kbe('click and type in your apps, or on your phone', 'cliquer et écrire dans tes apps, ou sur ton téléphone')],
+      ['machine', 'cloud', kbe('Use a cloud computer', 'Utiliser un ordinateur cloud'), kbe('or a GPU', 'ou un GPU')]]
+    const KbV9Limits = (p) => {
+      const [got, setGot] = React.useState(null)
+      const [typed, setTyped] = React.useState(null)
+      const [bad, setBad] = React.useState('')
+      const [busy, setBusy] = React.useState(false)
+      const take = (r) => { if (r !== null && typeof r === 'object' && r.ok === true && r.agents !== null && typeof r.agents === 'object') { setGot(r); setBad(''); return true } return false }
+      const read = () => fetch('/kybernos-cloud/agent-limits', { cache: 'no-store', credentials: 'same-origin' }).then((r) => r.json()).then((r) => { if (!take(r)) setBad('read') }).catch(() => setBad('read'))
+      React.useEffect(() => { read() }, [p.id])
+      const send = (change) => {
+        if (busy) return
+        setBusy(true)
+        fetch('/kybernos-cloud/agent-limits/set', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ id: p.id }, change)) })
+          .then((r) => r.json()).then((r) => { if (take(r)) setTyped(null); else setBad('save') }).catch(() => setBad('save')).then(() => setBusy(false))
+      }
+      if (got === null) return h('p', { className: 'fine', role: 'status', 'data-kb': 'agent-limits' }, bad === '' ? kbe('Reading its rules…', 'Lecture de ses règles…') : kbe('Its rules could not be read.', 'Ses règles n’ont pas pu être lues.'), (bad === '' ? null : kbV9Btn(kbe('Try again', 'Réessayer'), read, 'outline', 'refresh', 'agent-limits-retry')))
+      const l = got.agents[p.id] || {}
+      const paused = l.paused !== undefined
+      const spent = l.spent || { usd: 0, unpriced: 0 }
+      const money = (n) => '$' + Number(n || 0).toFixed(2)
+      const saveBudget = () => {
+        if (typed === null) return
+        const n = Number(String(typed).replace(',', '.').replace(/[$\s]/g, ''))
+        if (String(typed).trim() === '') { if (l.budget === undefined) setTyped(null); else send({ budget: null }) } else if (Number.isFinite(n) && n > 0) send({ budget: { usd: n, then: l.budget ? l.budget.then : 'stop' } }); else setTyped(null)
+      }
+      return h('div', { className: 'kb9v-lim', 'data-kb': 'agent-limits' },
+        (bad === 'save' ? h('p', { className: 'fine', role: 'alert' }, kbe('Not saved. Try again.', 'Pas enregistré. Réessaie.')) : null),
+        (got.broken === true ? h('p', { className: 'fine', role: 'alert' }, kbe('The file of the rules cannot be read: until it is repaired, your agents do nothing.', 'Le fichier des règles est illisible : tant qu’il n’est pas réparé, tes agents ne font rien.')) : null),
+        h('div', { className: 'list' }, h('div', { className: 'it' }, h('span', { className: 'ic' }, Icon(paused ? 'pause' : 'play', 15)),
+          h('span', { className: 'ttx' }, h('strong', null, paused ? kbe('Paused', 'En pause') : kbe('At work', 'Au travail')), h('span', { className: 'sub' }, paused ? kbe('It starts nothing and answers nobody.', 'Il ne démarre rien et ne répond à personne.') : kbe('A pause stops at once what it is doing.', 'Une pause arrête tout de suite ce qu’il fait.'))),
+          kbV9Btn(paused ? kbe('Start again', 'Relancer') : kbe('Pause', 'Mettre en pause'), () => send({ paused: !paused }), 'outline', paused ? 'play' : 'pause', 'agent-limits-pause', { disabled: busy }))),
+        h('div', { className: 'h9s', 'data-kb': 'agent-permissions-can' }, Icon('listBullets', 13), kbe('What it can do', 'Ce qu’il peut faire')),
+        h('div', { className: 'list' }, KB_V9_LIMITS().map((r) => h('div', { key: r[0], className: 'it', 'data-kb': 'agent-limit-rule' }, h('span', { className: 'ic' }, Icon(r[1], 15)), h('span', { className: 'ttx' }, h('strong', null, r[2]), h('span', { className: 'sub' }, r[3])),
+          kbV9Seg([['yes', kbe('Yes', 'Oui')], ['ask', kbe('Asks you', 'Te demande')], ['no', kbe('No', 'Non')]], (l.rules && l.rules[r[0]]) || 'yes', (v) => send({ rules: { [r[0]]: v } }), r[2], 'agent-limit-seg', busy, 'yes')))),
+        h('p', { className: 'fine' }, kbe('“Yes” keeps the usual questions of the chat. “Asks you” shows a card in the chat, or waits in To approve when the chat never asks.', '« Oui » garde les questions habituelles du chat. « Te demande » montre une carte dans le chat, ou attend dans À valider quand le chat ne demande jamais.')),
+        h('div', { className: 'h9s', 'data-kb': 'agent-limits-budget' }, Icon('chart', 13), kbe('Budget for the month', 'Budget du mois')),
+        h('div', { className: 'list' },
+          h('div', { className: 'it' }, h('span', { className: 'ttx' }, h('strong', null, kbe('At most', 'Au maximum')), h('span', { className: 'sub' }, kbe('{x} spent this month', '{x} dépensés ce mois-ci').replace('{x}', money(spent.usd)) + (spent.unpriced > 0 ? kbe(', plus models without a known price', ', plus des modèles sans prix connu') : ''))),
+            h('input', { className: 'kb9v-num', inputMode: 'decimal', style: { width: '110px' }, 'aria-label': kbe('Budget for the month, in dollars', 'Budget du mois, en dollars'), 'data-kb': 'agent-limits-usd', placeholder: kbe('No limit', 'Sans limite'), disabled: busy,
+              value: typed !== null ? typed : (l.budget ? '$' + l.budget.usd : ''), onChange: (ev) => setTyped(ev.target.value), onBlur: saveBudget, onKeyDown: (ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); if (ev.key === 'Escape') setTyped(null) } })),
+          (l.budget ? h('div', { className: 'it' }, h('span', { className: 'ttx' }, h('strong', null, kbe('When it is spent', 'Quand il est dépensé')), h('span', { className: 'sub' }, l.over === true ? kbe('Spent', 'Dépensé') : kbe('One yes gives it a quarter more', 'Un oui lui donne un quart de plus'))),
+            kbV9Seg([['stop', kbe('It stops', 'Il s’arrête')], ['ask', kbe('Asks you', 'Te demande')]], l.budget.then, (v) => send({ budget: { usd: l.budget.usd, then: v } }), kbe('When it is spent', 'Quand il est dépensé'), 'agent-limits-then', busy)) : null)))
+    }
+    // Mockup v9: three sections under small headings (`.h9s`). The limits are real (KbV9Limits); what it says to the people who call and who can reach it are not applied yet, so they show « Coming soon ».
     const KbV9TeamPermissions = (p) => h('div', { 'data-kb': 'agent-permissions-team' },
       kbV9Head(kbV9Word('permissions'), kbe('What {n} may do, who can reach it, and what it may do on this computer.', 'Ce que {n} peut faire, qui peut le joindre, et ce qu’il peut faire sur cet ordinateur.').replace('{n}', p.name)),
-      h('div', { className: 'h9s', 'data-kb': 'agent-permissions-can' }, Icon('listBullets', 13), kbe('What it can do', 'Ce qu’il peut faire'), kbV9Soon()),
+      h(KbV9Limits, { id: p.id }),
+      h('div', { className: 'h9s', 'data-kb': 'agent-permissions-call' }, Icon('phone', 13), kbe('With the people who call or write', 'Avec les personnes qui appellent ou écrivent'), kbV9Soon()),
       h('div', { className: 'list' }, KB_V9_RULES().map((r) => h('div', { key: r[0], className: 'it', 'data-kb': 'agent-permission-rule' }, h('span', { className: 'ic' }, Icon(r[1], 15)), h('span', { className: 'ttx' }, h('strong', null, r[2]), h('span', { className: 'sub' }, r[3])),
         kbV9Seg([['yes', kbe('Yes', 'Oui')], ['ask', kbe('Asks you', 'Te demande')], ['no', kbe('No', 'Non')]], r[4], null, r[2], 'agent-permission-seg', true, 'yes')))),
-      h('p', { className: 'fine' }, kbe('Not applied yet: the team asks before acting outside its chat. “Asks you”: it notifies you on your phone, you approve in one tap, then it confirms to the person.', 'Pas encore appliqué : l’équipe demande avant d’agir hors de son chat. « Te demande » : il te prévient sur ton téléphone, tu approuves d’un geste, puis il confirme à la personne.')),
+      h('p', { className: 'fine' }, kbe('Not applied yet. “Asks you”: it notifies you on your phone, you approve in one tap, then it confirms to the person.', 'Pas encore appliqué. « Te demande » : il te prévient sur ton téléphone, tu approuves d’un geste, puis il confirme à la personne.')),
       h('div', { className: 'h9s', 'data-kb': 'agent-permissions-who' }, Icon('shield', 13), kbe('Who can reach it', 'Qui peut le joindre'), kbV9Soon()),
       h('div', { className: 'list' }, h('div', { className: 'it' }, h('span', { className: 'ic' }, Icon('user', 15)), h('span', { className: 'ttx' }, h('strong', null, kbe('Unknown callers', 'Appelants inconnus')), h('span', { className: 'sub' }, kbe('Who may call or write without being one of your contacts.', 'Qui peut appeler ou écrire sans être un de tes contacts.'))),
         kbV9Seg([['all', kbe('Everyone', 'Tout le monde')], ['contacts', kbe('My contacts', 'Mes contacts')]], 'all', null, kbe('Unknown callers', 'Appelants inconnus'), 'agent-permission-who', true))),

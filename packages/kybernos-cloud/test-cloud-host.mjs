@@ -821,6 +821,8 @@ try {
     '/kybernos-cloud/models/provider',
     // When a cloud computer is awake and what it may reach, for the Environment tab of a workspace (computer-settings.mjs).
     '/kybernos-cloud/computers/settings', '/kybernos-cloud/computers/settings/set',
+    // What the person lets each AI agent do (agent-limits.mjs).
+    '/kybernos-cloud/agent-limits', '/kybernos-cloud/agent-limits/set',
     // Sharing with Kybernos (lot 8): the person's shares, sending one (checked by the server first), withdrawing it, the community catalogue and its install counter.
     '/kybernos-cloud/sharing', '/kybernos-cloud/sharing/send', '/kybernos-cloud/sharing/withdraw',
     '/kybernos-cloud/sharing/community', '/kybernos-cloud/sharing/community/item', '/kybernos-cloud/sharing/community/installed',

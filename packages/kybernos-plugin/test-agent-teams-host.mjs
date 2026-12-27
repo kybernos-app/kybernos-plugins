@@ -22,7 +22,7 @@ try {
   writeFileSync(join(a, '.kyber-ui.json'), JSON.stringify({ shop: { name: 'The shop', icon: 'bag', color: '#f60' } }))
   let t = 0
   const seam = createTeamsSeam({ roots: () => [a, b, a, join(dir, 'nowhere')], parse, now: () => t })
-  assert.deepEqual(seam.list(), [{ id: 'shop', name: 'The shop', icon: 'bag', color: '#f60', members: 1 }, { id: 'news', name: 'news', icon: null, color: null, members: 0 }], 'the first root wins; kaby, default and an unreadable team are not there')
+  assert.deepEqual(seam.list(), [{ id: 'shop', name: 'The shop', icon: 'bag', color: '#f60', members: 1, roles: ['lead'] }, { id: 'news', name: 'news', icon: null, color: null, members: 0, roles: [] }], 'the first root wins; kaby, default and an unreadable team are not there')
   const shop = seam.resolve('shop')
   assert.equal(shop.mission, 'Sell')
   assert.equal(shop.roles[0].prompt, LONG + '\nsecond line', 'the whole block, not the page\'s short summary')

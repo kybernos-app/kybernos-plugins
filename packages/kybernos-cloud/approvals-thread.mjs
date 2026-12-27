@@ -249,8 +249,8 @@ export const connectorsSource = (asks) => ({
   list: () => ({
     ok: true,
     items: asks.all().map((p) => ({
-      id: p.id, module: { en: 'Connected apps', fr: 'Apps connectées' }, kind: 'connector', title: ACTS.connector, text: p.text, facts: [], session: p.sessionId === '' ? null : p.sessionId, at: p.at, expiresAt: p.until, turn: p.turn === true,
-      why: { en: 'the app acts for real.', fr: 'l’app agit pour de vrai.' },
+      id: p.id, ...(p.agent === undefined ? { module: { en: 'Connected apps', fr: 'Apps connectées' }, kind: 'connector', title: ACTS.connector } : { module: { en: 'AI agents', fr: 'Agents IA' }, kind: 'rule', title: ACTS.other, agent: p.agent }), text: p.text, facts: [], session: p.sessionId === '' ? null : p.sessionId, at: p.at, expiresAt: p.until, turn: p.turn === true,
+      why: p.agent === undefined ? { en: 'the app acts for real.', fr: 'l’app agit pour de vrai.' } : { en: 'a rule or the budget of this agent asks for your yes.', fr: 'une règle ou le budget de cet agent demande ton accord.' },
     })),
   }),
   decide: ({ id, decision }) => { const r = asks.answer(id, decision === 'denied' ? 'reject' : decision === 'allowed_turn' ? 'allow_turn' : 'allow'); return r.ok ? r : { ok: false, error: r.error === 'unknown' ? 'late' : r.error } },

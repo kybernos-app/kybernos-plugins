@@ -12,6 +12,8 @@ export const WORDS = {
   long: ['C’est long : je continue, et je t’écris quand c’est fini.', 'This is taking a while: I keep going and will write when it is done.'],
   failed: ['Je n’ai pas pu répondre ({why}). Réessaie dans un moment.', 'I could not answer ({why}). Try again in a moment.'],
   unavailable: ['Kybernos n’est pas prêt sur ton ordinateur. Réessaie dans un moment.', 'Kybernos is not ready on your computer. Try again in a moment.'],
+  paused: ['{name} est en pause. Tu peux relancer cet agent dans Kybernos.', '{name} is paused. You can start this agent again in Kybernos.'],
+  spent: ['{name} a utilisé son budget du mois. Tu peux le changer dans Kybernos.', '{name} has used its budget for this month. You can change it in Kybernos.'],
   textOnly: ['Pour l’instant, je ne lis que le texte.', 'For now I only read text.'],
   waClaimed: ['C’est relié. Je suis {name}, sur ton ordinateur : écris-moi ici. Je réponds tant que ton ordinateur est allumé et Kybernos ouvert.', 'Linked. I am {name}, on your computer: write to me here. I answer while your computer is on and Kybernos is open.'],
 }

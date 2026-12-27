@@ -82,7 +82,9 @@ import { createRecetteGate } from './recette-gate.mjs'
 import { createMandateStore } from './kyby-mandate-store.mjs'
 import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
-import { createUntrustedChats, riskOf, bringsUntrusted, opensAddress, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
+import { createAgentLimits } from './agent-limits.mjs'
+import { LIMITS_SEAM, createLimitsHost, jsonFile } from './agent-limits-host.mjs'
+import { createUntrustedChats, isSafeReadTool, riskOf, bringsUntrusted, opensAddress, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
 import { LIST_TEXT, UNATTENDED_NEVER, createUnattended } from './kyby-unattended.mjs'
 import { createKybyNative, isSessionId, readPointer, writePointer } from './kyby-native.mjs'
 import { appendEntry as journalAppend, journalTool, toolsOfTurn, turnEntry as journalEntry } from './kyby-journal.mjs'
@@ -6335,6 +6337,8 @@ const chatRootOf = (ctx, agentId, { side = false } = {}) => {
 const inAutomationRun = (agent) => {
   try { const r = globalThis[Symbol.for('kybernos.automationRuns')]; return r !== null && typeof r === 'object' && typeof r.local === 'function' && r.local(agent) === true } catch (e) { return false }
 }
+/** The chat's approval policy; one that cannot be read counts as « ask ». */
+const approvalPolicyOf = (approval, exec) => { try { return typeof approval.effectivePolicy === 'function' ? approval.effectivePolicy(exec.agent.session) : 'ask' } catch (e) { return 'ask' } }
 /**
  * The question to the person, whatever the chat's policy: `null` = the call goes on, else the gate's answer (the engine's card, or a refusal). `text` is `{ en, fr }`.
  * Under Full access (`never`) `opts.turn: true` offers « Allow for this turn »; `opts.onAllowedTurn` runs when the person picks it, before the call goes on.
@@ -6342,9 +6346,7 @@ const inAutomationRun = (agent) => {
 const askPerson = async (ctx, exec, text, opts = {}) => {
   const approval = ctx.get('approval')
   if (approval === undefined || approval === null) return null
-  let policy = 'ask'
-  try { if (typeof approval.effectivePolicy === 'function') policy = approval.effectivePolicy(exec.agent.session) } catch (e) { policy = 'ask' }
-  if (policy !== 'never') return { kind: 'ask', reason: text.en, displayReason: text }
+  if (approvalPolicyOf(approval, exec) !== 'never') return { kind: 'ask', reason: text.en, displayReason: text }
   if (inAutomationRun(exec.agent)) return null
   const outcome = await connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn: opts.turn === true, call: { tool: exec.name, arguments: exec.arguments, sessionId: exec.agent.id } })
   if (outcome === 'allowed') return null
@@ -6764,12 +6766,44 @@ const mountTurnUsage = (ctx) => {
     } catch (e) { /* only a help */ }
   })
 }
+// What the person lets each AI agent do (agent-limits.mjs): asked before every tool call, after the approval doors and before the gates of the chat itself.
+const limitsFile = (name) => jsonFile(() => join(dshHome(), 'kybernos', name))
+const agentLimits = createAgentLimits({ files: { limits: limitsFile('agent-limits.json'), spend: limitsFile('agent-spend.json') } })
+let limitsHost = null
+const mountAgentLimits = (ctx) => {
+  const sessions = () => ctx.get('sessions')
+  const teams = () => globalThis[Symbol.for('kybernos.agentTeams')]
+  const agent = (id) => ctx.get('agents')?.get?.(id)
+  limitsHost = createLimitsHost({
+    limits: agentLimits,
+    session: (id) => sessions()?.get?.(id),
+    sessions: () => { const all = sessions()?.list?.(); return (Array.isArray(all) ? all : []).map((x) => x?.id ?? x?.header?.id).filter((id) => typeof id === 'string') },
+    nameOf: (a) => memberNameOf(ctx, a),
+    agent,
+    teams: () => (teams()?.list?.() ?? []).map((t) => ({ id: t.id, name: t.name, roles: Array.isArray(t.roles) ? t.roles : [] })),
+    active: (chat) => activeKybersOf(chat),
+    connected: (id) => globalThis[Symbol.for('kybernos.connect')]?.agentOfSession?.(id) ?? null,
+    safe: isSafeReadTool,
+    shown: (exec) => turnApprovalSubject(exec).shown.slice(0, 500),
+    asksItself: (exec) => (ORDINARY_ASK_TOOLS.has(exec.name) || connections.bridgedKind(String(exec.name)) === 'ask') && !inAutomationRun(exec.agent) && computerSelf().id === '',
+    // Without the engine's cards the question is ours: it waits in « To approve ».
+    policy: (exec) => { const approval = ctx.get('approval'); return approval === undefined || approval === null ? 'never' : approvalPolicyOf(approval, exec) },
+    ask: ({ exec, text, agent: who, turn }) => connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn, agent: who, call: { tool: exec.name, arguments: exec.arguments, sessionId: exec.agent.id } }),
+    price: (provider, model, usage) => { const f = globalThis[Symbol.for('kybernos.usdOf')]; return typeof f === 'function' ? f(provider, model, usage) : null },
+    stop: (sessionId) => stopTurn({ sc: ctx.get('sessionController'), sessions: sessions(), sessionId }),
+  })
+  ctx.on('tools/result', (exec) => { try { limitsHost.result(exec) } catch (e) { /* the call is not held up by this */ } })
+  ctx.on('session/event', (session, event) => { try { limitsHost.event(session, event) } catch (e) { /* the answer is not held up by this */ } })
+  try { globalThis[LIMITS_SEAM] = limitsHost.seam } catch (e) { /* the other bundles then start an agent as before: its tools are still held here */ }
+  return limitsHost.gate
+}
 // Kaby's work never reaches the answer of an approval (the routes, the device token, the session secret): only the person's tap on the card does
 // (approval-guard.mjs, recette UC-08). It is asked first, on every computer and in every chat, before the turn gate.
 const mountTurnGate = (ctx) => {
   const approvals = approvalDoorGate()
   const gate = toolGate(ctx)
-  ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => gate(exec, next)))
+  const limited = mountAgentLimits(ctx)
+  ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => limited(exec, () => gate(exec, next))))
   mountUntrusted(ctx)
   mountTurnUsage(ctx)
   mountTeamTools(ctx)
@@ -7621,6 +7655,9 @@ const ROUTES = [
   { path: '/kybernos-cloud/approvals/answer', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : approvalsThread.answer(body, threadPerson(req))) },
   { path: '/kybernos-cloud/approvals/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => approvalsThread.stop(body) },
   { path: '/kybernos-cloud/approvals/rules', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : approvalsThread.setRules(body, threadPerson(req))) },
+  // What the person lets each AI agent do (agent-limits.mjs): read and set by their own page only, like the rules above.
+  { path: '/kybernos-cloud/agent-limits', method: 'GET', guarded: true, strict: true, session: true, run: () => limitsHost === null ? { ok: false, error: 'unavailable' } : limitsHost.view() },
+  { path: '/kybernos-cloud/agent-limits/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : limitsHost === null ? { ok: false, error: 'unavailable' } : limitsHost.set(body)) },
   { path: '/kybernos-cloud/computers/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => computersPublish.decide(body) },
   // The sign-in by e-mail code: it signs this computer in, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/signin/code', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.sendCode(body) },

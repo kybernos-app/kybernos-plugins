@@ -590,6 +590,9 @@ window.__ModuleLoader__.load({
         if (code === 'no-cloud') return say('Le module Kybernos Cloud ne tourne pas : l’agent complet en a besoin pour se connecter.', 'The Kybernos Cloud plugin is not running: the full agent needs it to sign in.', { fix: true })
         if (code === 'cloud-too-old') return say('Mets Kybernos à jour : cette version ne sait pas encore demander l’agent complet.', 'Update Kybernos: this version cannot ask for the full agent yet.', { fix: true })
         if (code === 'server-unreachable') return say('Le serveur Kybernos ne répond pas. Vérifie ta connexion internet, puis réessaie.', 'The Kybernos server is not answering. Check your internet connection, then try again.', { retry: true })
+        if (code === 'agent-paused') return say('Cet agent est en pause. Relance-le dans ses autorisations.', 'This agent is paused. Start it again in its permissions.', {})
+        if (code === 'agent-budget') return say('Cet agent a utilisé son budget du mois. Change-le dans ses autorisations.', 'This agent has used its budget for this month. Change it in its permissions.', {})
+        if (code === 'agent-unreadable') return say('Les limites de cet agent n’ont pas pu être lues.', 'The limits of this agent could not be read.', { retry: true })
         if (code === 'no-budget') return say('Le budget d’appels de ton compte est épuisé.', 'The call budget of your account is used up.', {})
         // The plan sentence belongs only to the server's own plan refusal (`call_not_in_plan`); a `not-in-plan` carrying any
         // other server code shows that real code instead. Without a server code (an older host) the sentence stands as before.

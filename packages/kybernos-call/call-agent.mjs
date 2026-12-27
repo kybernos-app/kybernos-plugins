@@ -125,6 +125,10 @@ export function createAgentSessions (deps = {}) {
 
   const ask = async (asked) => {
     const seam = cloud()
+    // An agent the person paused, or whose budget is spent, takes no call (kybernos-cloud, agent-limits.mjs).
+    let held = null
+    try { const r = globalThis[Symbol.for('kybernos.agentLimits')]?.start(str(asked.kyberId) ?? ''); held = r?.ok === false ? r.why : null } catch (e) { held = null }
+    if (held !== null) return { ok: false, code: 'agent-' + held, error: held === 'budget' ? 'this agent has used its budget for this month' : held === 'paused' ? 'this agent is paused' : 'the limits of this agent cannot be read' }
     if (seam === null || seam === undefined || typeof seam.call !== 'function') return { ok: false, code: 'no-cloud', error: 'the Kybernos cloud plugin is not running: agent calls need it to sign in' }
     const raw = store !== null ? await store.readSettings() : null
     // The agent the call is for may set its own language (its Voice page); else the app's.

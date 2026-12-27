@@ -210,6 +210,8 @@ export function publishSeam (conns, log = () => {}) {
     version: 1,
     /** `label` is what the person knows it by: the bot's @name or the number, '' while it is not linked yet. */
     list: () => { try { return conns.statuses().map((c) => ({ id: c.id, kind: c.kind, label: labelOf(c), agent: c.agent })) } catch (e) { return [] } },
+    /** The agent a conversation of these connections belongs to, or null (the limits of an agent hold there: kybernos-cloud/agent-limits-host.mjs). */
+    agentOfSession: (sessionId) => { try { return conns.agentOfSession(sessionId) } catch (e) { return null } },
     setAgent: (id, agent) => { try { return conns.setAgent(id, agent) } catch (e) { log('agent not set: ' + String(e?.message ?? e)); return { ok: false, error: 'failed' } } },
   }
   try { globalThis[SEAM] = seam } catch (e) { /* another bundle owns it */ }

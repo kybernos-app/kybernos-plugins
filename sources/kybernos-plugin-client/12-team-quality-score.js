@@ -1123,7 +1123,7 @@
           rolesBlock('model'),
           (tab === 'ModelSettings' ? h(kbV9Dialog, { title: kbe('Model settings', 'Réglages des modèles'), onClose: () => setTab('Model'), hook: 'agent-model-settings-dialog', width: 860 }, h('div', { className: 'kb9v-msdlg' }, rolesBlock('modelset'))) : null))
         if (tab === 'Where') return h(KbV9TeamWhere, { Panel: (() => { try { const k = window.__KB_KABY__; return k !== undefined && k !== null && typeof k.panel === 'function' ? k.panel() : null } catch (e) { return null } })() })
-        if (tab === 'Permissions') return h(KbV9TeamPermissions, { name: draft.name || kyber.id })
+        if (tab === 'Permissions') return h(KbV9TeamPermissions, { id: String(kyber.id), name: draft.name || kyber.id })
         if (tab === 'Wake') return h(KbV9TeamWake, { name: draft.name || kyber.id })
         if (tab === 'Workflow' && v9Roles.length === 1) return h(KbV9OneWorkflows, { name: v9Roles[0].name, pic: kbV9Face(v9Roles[0].name, v9Roles[0].url, 44), onAdd: () => setTab('Roles'), onTeam: () => set({ view: 'gallery' }) })
         if (tab === 'Messaging') return h(KbV9ConnectPage, { agent: String(kyber.id), name: draft.name || kyber.id })

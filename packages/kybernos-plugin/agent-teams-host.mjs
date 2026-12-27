@@ -1,7 +1,7 @@
 // The AI Agent Teams, as another bundle of this DSH may read them on the HOST: `globalThis[Symbol.for('kybernos.agentTeams')]` (the browser half publishes the same symbol for the
 // pages, client.js). Kybernos Connect asks it who a bot or a number was given to, and what that agent is told. Read-only, and the same shapes as the browser's seam:
 //
-//   list()        [{ id, name, icon, color, members }]
+//   list()        [{ id, name, icon, color, members, roles }]   (`roles`: their ids)
 //   resolve(id)   { id, name, mission, topology, skills, file, roles: [{ id, kind, provider, model, prompt }], stages: [{ id, roles, gate }] } or null
 //
 // A team is a folder with a `kyber.yml` under one of `roots()` (the first root that has an id wins, as on the Agent Teams page). `kaby` and `default` are never teams.
@@ -58,7 +58,7 @@ export function createTeamsSeam ({ roots, parse, now = Date.now }) {
   const rolesOf = (team) => (Array.isArray(team.doc.roles) ? team.doc.roles : []).filter((r) => r !== null && typeof r === 'object' && typeof r.id === 'string' && r.id !== '')
   return Object.freeze({
     version: 1,
-    list: () => read().map((k) => ({ id: k.id, name: k.name, icon: k.icon, color: k.color, members: rolesOf(k).length })),
+    list: () => read().map((k) => ({ id: k.id, name: k.name, icon: k.icon, color: k.color, members: rolesOf(k).length, roles: rolesOf(k).map((r) => r.id) })),
     resolve: (id) => {
       const k = read().find((x) => x.id === id)
       if (k === undefined) return null

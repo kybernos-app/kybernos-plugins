@@ -193,7 +193,7 @@ computer travels as a pack of files (`team-pack.mjs`), not through these tables.
 
 - **Per-role MCP servers.** A role has `tools`, a list of names. There is no key for an MCP server, its address or its credentials.
 - **The run rules.** How stages are run is in the `kyber-selection`, `kyber-topology` and `kyber-routing` skills, outside this repository.
-- **A budget limit.** `budget` is shown, not enforced.
+- **A budget limit.** `budget` is shown, not enforced. The limits that hold (pause, rules, monthly budget) are the person's, outside this file, which an agent may edit: `kybernos-cloud/agent-limits.mjs`.
 - **A team's display name and look.** They are in `.kyber-ui.json`.
 - **A team for an automation.** An automation names its AI Agent Team in `tasks.json` (`agentTeam`, set by the `team-set` action), not in `kyber.yml`.
 

@@ -121,6 +121,9 @@ export const conversationOf = (store) => ({
 /** How long a turn may go before the person is told it is long (it keeps going). */
 export const TURN_MAX_MS = 15 * 60 * 1000
 
+/** Whether the person lets this agent work now (kybernos-cloud, agent-limits.mjs): null, or `paused`, `budget`, `unreadable`. */
+const heldBack = (id) => { try { const r = globalThis[Symbol.for('kybernos.agentLimits')]?.start(id); return r?.ok === false ? r.why : null } catch (e) { return null } }
+
 /**
  * One message of the owner, from start to answer, for any of their own bots. `agent` is who answers (local-agents.mjs), `session` keeps its conversation's id (`get(agentId)`, `set(id, agentId)`); `send(text)` and `typing()` reach the
  * person (`send(text, { quote })` for a reply to the person's message those words come from); `say(key)` gives the bot's words in their language. The conversation is opened once, then put under « ask first » before EVERY message (a restarted Kybernos forgets
@@ -129,6 +132,8 @@ export const TURN_MAX_MS = 15 * 60 * 1000
 export async function runTurn ({ facade, agent = agentOf(DEFAULT_AGENT), session, send, typing = async () => {}, say, text, app = '', sleep, now = Date.now, pollMs = 1000, quietMs = 1500, gapMs = 1100 }) {
   const f = facade()
   if (f === null) { await send(say('unavailable')); return }
+  const held = heldBack(agent.id)
+  if (held !== null) { await send(say(held === 'budget' ? 'spent' : held === 'paused' ? 'paused' : 'unavailable', { name: agent.name })); return }
   let id = session.get(agent.id)
   if (id !== null && !(await f.exists(id))) id = null
   if (id === null) {

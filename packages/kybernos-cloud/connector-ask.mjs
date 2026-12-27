@@ -23,7 +23,7 @@ const waitMs = () => { const v = Number(process.env.KYBERNOS_CONNECTOR_ASK_WAIT_
 export const createConnectorAsks = () => {
   const pending = new Map()
   return {
-    ask ({ sessionId, text, signal, turn, call } = {}) {
+    ask ({ sessionId, text, signal, turn, call, agent } = {}) {
       if (pending.size >= MAX_PENDING) return Promise.resolve('overflow')
       if (signal !== undefined && signal !== null && signal.aborted === true) return Promise.resolve('cancelled')
       return new Promise((resolve) => {
@@ -37,7 +37,7 @@ export const createConnectorAsks = () => {
           if (onAbort !== null) signal.removeEventListener('abort', onAbort)
           resolve(outcome)
         }
-        pending.set(id, { id, sessionId: typeof sessionId === 'string' ? sessionId : '', text: { en: String(text && text.en), fr: String(text && text.fr) }, at: Date.now(), turn: turn === true, until: Date.now() + waitMs(), call: call ?? null, settle })
+        pending.set(id, { id, sessionId: typeof sessionId === 'string' ? sessionId : '', text: { en: String(text && text.en), fr: String(text && text.fr) }, at: Date.now(), turn: turn === true, until: Date.now() + waitMs(), ...(typeof agent === 'string' && agent !== '' ? { agent } : {}), call: call ?? null, settle })
         timer = setTimeout(() => settle('timeout'), waitMs())
         if (typeof timer.unref === 'function') timer.unref()
         if (signal !== undefined && signal !== null && typeof signal.addEventListener === 'function') {
@@ -55,8 +55,8 @@ export const createConnectorAsks = () => {
         return shown
       })
     },
-    /** Every question of every chat, for the common thread (approvals-thread.mjs): `{ id, sessionId, text, at, until, turn }`. */
-    all: () => [...pending.values()].map(({ id, sessionId, text, at, until, turn }) => ({ id, sessionId, text, at, until, turn })),
+    /** Every question of every chat, for the common thread (approvals-thread.mjs): `{ id, sessionId, text, at, until, turn }`, and `agent` when a rule of an AI agent asks (agent-limits.mjs). */
+    all: () => [...pending.values()].map(({ id, sessionId, text, at, until, turn, agent }) => ({ id, sessionId, text, at, until, turn, ...(agent === undefined ? {} : { agent }) })),
     /** The person's tap: `answer` is `allow` or `reject`, or `allow_turn` on a turn question. A question already settled (timed out, stopped, answered) is `unknown`. */
     answer (id, answer) {
       if (answer !== 'allow' && answer !== 'reject' && answer !== 'allow_turn') return { ok: false, error: 'bad_answer' }
