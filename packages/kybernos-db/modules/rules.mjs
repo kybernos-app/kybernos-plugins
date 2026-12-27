@@ -404,11 +404,12 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       read () {
         const text = clip(b.text, PHRASE_MAX)
         if (text === '') return no('invalid', 'write a sentence')
-        if (heard !== null) return { ok: true, card: card(db, heard, lang), did: heard.spec.eff === '' && heard.spec.conds.length === 0 ? 'nothing' : 'read' }
         const had = isPlain(b.card) ? given(b.card) : null
+        if (b.card != null && had === null) return no('invalid', 'invalid rule card')
+        // Only a fresh sentence without a card or an explicit edit can replace this condition.
+        if (had !== null && consentQualifier(had)) return { ok: true, card: card(db, had, lang), did: 'held' }
+        if (heard !== null) return { ok: true, card: card(db, heard, lang), did: heard.spec.eff === '' && heard.spec.conds.length === 0 ? 'nothing' : 'read' }
         const n = readRule(text, { ...words, was: had?.spec.on })
-        // A partial reply cannot safely replace a consent-qualified sentence or change its subject.
-        if (had !== null && consentQualifier(had) && n.spec.eff === '') return { ok: true, card: card(db, had, lang), did: 'held' }
         const alone = text.split(' ').length < 7
         const number = /(\d[\d \u00a0\u202f]*(?:[.,]\d+)?)/.exec(text)?.[1]
         const at = had === null ? -1 : had.spec.conds.findIndex((c) => c.k !== undefined)
@@ -470,9 +471,13 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const t = on()
     let text = clip(b.text, PHRASE_MAX)
     if (t === null || text === '') return act(body, person)
+    if (b.op === 'read' && b.card != null) {
+      const prior = isPlain(b.card) ? given(b.card) : null
+      if (prior === null || consentQualifier(prior)) return act(body, person)
+    }
     if (b.op === 'read' && isPlain(b.card) && text.split(' ').length < 7) {
       const r = act(body, person)
-      if (!r.ok || r.did === 'held' || (r.did !== 'nothing' && r.card.missing.length === 0)) return r
+      if (!r.ok || (r.did !== 'nothing' && r.card.missing.length === 0)) return r
       text = clip(clip(b.card.phrase, PHRASE_MAX) + ' ' + text, PHRASE_MAX)
     }
     const about = { app: b.app, words: wordsOf(t.db, langOf(b.lang)) }

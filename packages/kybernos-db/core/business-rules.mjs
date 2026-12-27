@@ -375,7 +375,7 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
 // Registration rules cannot evaluate consent. Check both the original sentence and
 // the action: a model can omit the qualifier and a card can lose its unread list.
 export function consentQualifier ({ spec, phrase }) {
-  if (spec.on !== 'attendee' || spec.eff !== 'act') return false
+  if (spec.on !== 'attendee' || !['act', ''].includes(spec.eff)) return false
   const qualifier = /\b(?:with|without|avec|sans|if|si|unless|sauf|subject to|sous reserve de)\s+(?:[a-z]+\s+){0,5}(?:consent|consentement|opt[- ]?in)\b/
   return [phrase, spec.act].some(text => qualifier.test(flat(text)))
 }

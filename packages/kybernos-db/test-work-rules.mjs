@@ -34,7 +34,7 @@ let n = 0
 const good = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const later = () => new Promise((r) => setTimeout(r, 12))
 
-function world ({ lang = 'en', apps = APPS, before = () => {} } = {}) {
+function world ({ lang = 'en', apps = APPS, before = () => {}, ask = null } = {}) {
   const home = join(root, 'h' + (n++))
   const service = makeService({ dir: join(home, 'kybernos-db', 'dbs') })
   const paths = pathsOf(service.dir)
@@ -44,7 +44,7 @@ function world ({ lang = 'en', apps = APPS, before = () => {} } = {}) {
   const clock = { shift: 0 }
   const now = () => Date.now() + clock.shift
   const planned = []
-  const rules = makeRules({ service, paths, file: join(home, 'rules.json'), crm: () => ({ deals: () => [], plan: (x) => { planned.push(x); return { ok: true } } }), now })
+  const rules = makeRules({ service, paths, ask, file: join(home, 'rules.json'), crm: () => ({ deals: () => [], plan: (x) => { planned.push(x); return { ok: true } } }), now })
   const held = makeHeld({ service, file: join(home, 'approvals.json'), now, seam: () => ({ open: true }), rules, heard: rules.waiting })
   const act = (app, op, more = {}) => rules.act({ op, app, lang, ...more }, NORA)
   good(rules.ensure()); rules.tick()
@@ -143,6 +143,27 @@ test('a rule on the team counts who is already off, and hours are confirmed with
   assert.equal(w.set('time_entry', t, { status: 'sent' }).code, 'rule')
   const p = good(w.add('project', { title: 'Kitchen', budget: 100, spent: 95 })).record.id
   good(w.set('time_entry', t, { project: p, status: 'sent' }))
+})
+
+test('registration consent before the action survives short and long replies without another model call', async () => {
+  let calls = 0
+  const w = world({ apps: ['sales', 'events'], ask: async () => { calls++; return null } })
+  const plain = good(w.act('events', 'read', { text: 'When a registration is cancelled' })).card
+  assert.equal(plain.spec.eff, '')
+  const card = { ...plain, phrase: 'When a registration is cancelled only with marketing consent', unread: [] }
+  const tell = (text, card) => w.rules.tell({ app: 'events', op: 'read', lang: 'en', text, card }, NORA)
+  for (const text of ['call the customer', 'For that cancelled registration, call the customer tomorrow morning']) {
+    const r = good(await tell(text, card))
+    assert.equal(r.did, 'held')
+    assert.equal(r.card.phrase, card.phrase)
+    assert.ok(r.card.missing.includes('words'))
+    assert.equal(w.act('events', 'create', { card: r.card, active: true }).error, 'incomplete')
+  }
+  assert.equal(w.act('events', 'tweak', { card, change: { part: 'eff', value: 'act' } }).error, 'invalid')
+  assert.equal((await tell('call the customer', {})).error, 'invalid')
+  assert.equal(good(await tell('call the customer', plain)).did, 'effect')
+  assert.equal(calls, 0)
+  w.write('events', 'When a registration is cancelled, call the customer')
 })
 
 test('unsupported registration consent conditions cannot become unconditional CRM tasks', () => {
