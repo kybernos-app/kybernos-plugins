@@ -333,6 +333,25 @@ test('older invoicing: a custom order field neither claims an order nor gets ove
   assert.deepEqual(o.db.verify().problems, [])
 })
 
+test('legacy order labels: guard historical pairs without assigning IDs or mixing customers', () => {
+  const o = office({ modules: ['sales', 'invoicing'] })
+  const a = o.client(), b = o.client('Other'), product = o.id('product', { title: 'Book', price: 12, status: 'live' })
+  const order = o.id('orders', { title: 'First', contact: a })
+  o.id('order_line', { order, product, quantity: 1, price: 12 })
+  const old = o.draft(a, [[1, 12]], { order: 'First' })
+  good(o.set('orders', order, { title: 'Second', contact: b }))
+  const invoice = () => o.go('invoice_order', { order })
+  const blocked = invoice()
+  assert.equal(code(blocked), 'twice')
+  assert.equal(blocked.invoice, undefined)
+  good(removeRow(o.db, 'invoice', old, 'person'))
+  o.draft(a, [[1, 12]], { order: 'Second' })
+  const replacement = good(invoice()).id
+  assert.equal(code(restoreRow(o.db, 'invoice', old, 'person')), 'twice')
+  assert.equal(invoice().invoice, replacement)
+  assert.deepEqual(o.db.verify().problems, [])
+})
+
 test('older invoicing: preserve drafts and order provenance through a snapshot upgrade', () => {
   const { o, snapshots } = olderOffice()
   const contact = o.client(), product = o.id('product', { title: 'Book', price: 12, status: 'live' })

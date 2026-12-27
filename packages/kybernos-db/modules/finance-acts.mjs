@@ -163,13 +163,13 @@ const invoicing = {
     const o = c.the('orders', a.order)
     if (o.stage === 'cancelled') refuse('wrong_state', 'this order is cancelled')
     // Older installations have only the protected line source. Never infer a new ID from a legacy label.
-    const { header, supported, sources, active, matching } = orderInvoices(c.db, c.M)
+    const { header, supported, sources, ambiguous, matching } = orderInvoices(c.db, c.M)
     if (!supported) refuse('unexpected_shape', 'verify the invoicing module before invoicing an order')
     const twins = matching(o.id)
     const [twin] = twins
     if (twins.length > 1 || (twin && sources.get(twin.id).size > 1)) refuse('twice', 'conflicting order sources; verify the invoices')
     if (twin !== undefined) refuse('twice', 'this order already has an invoice', { invoice: twin.id })
-    if (active.some(x => !sources.has(x.id) && x.order === o.title)) refuse('twice', 'an older invoice has this order label; verify it before invoicing')
+    if (ambiguous(o)) refuse('twice', 'an older invoice has this order label; verify it before invoicing')
     const lines = c.M.of('order_line', 'order', o.id)
     if (lines.length === 0) refuse('empty', 'this order has no line')
     const one = (title, quantity, gross, rate) => ({ title, quantity, price: round(gross / (1 + rate / 100), 4), tax: taxAt(c, rate) })

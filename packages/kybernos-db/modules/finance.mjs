@@ -60,7 +60,43 @@ export function orderInvoices (db, M) {
   const active = M.T('invoice').filter(x => M.kindOf(x) === 'invoice' && (!M.isOut(x) || Math.abs(M.worth(x)) >= 0.005))
   if (header) for (const x of active) if (x.sales_order_id) add(x.id, x.sales_order_id)
   const matching = order => active.filter(x => sources.get(x.id)?.has(order))
-  return { header, supported: header || version === '1.0.0', sources, active, matching }
+  const legacy = active.filter(x => !sources.has(x.id) && !blank(x.order))
+  // Labels are evidence of possible duplicates, never authority to assign an order ID.
+  function ambiguous (order, candidates = legacy) {
+    if (!candidates.length) return false
+    const overlaps = (title, contact) => candidates.some(x => x.order === title && (blank(x.contact) || blank(contact) || x.contact === contact))
+    if (overlaps(order.title, order.contact)) return true
+    // Keep each title paired with the customer at that revision, not every past customer.
+    let title, contact
+    for (let after = 0; ; ) {
+      const page = db.journal({ object: 'orders', record: order.id, after, limit: 500 })
+      if (!page.length) return false
+      for (const { set } of page) {
+        if (!set || !('title' in set || 'contact' in set)) continue
+        if ('title' in set) title = set.title
+        if ('contact' in set) contact = set.contact
+        if (overlaps(title, contact)) return true
+      }
+      if (page.length < 500) return false
+      if (!(page.at(-1).seq > after)) return true
+      after = page.at(-1).seq
+    }
+  }
+  function conflictsOnRestore (parent) {
+    const old = legacy.find(x => x.id === parent)
+    if (!legacy.length || (!old && !sources.has(parent))) return false
+    for (const x of active) {
+      if (!old && x.id !== parent) continue
+      for (const id of sources.get(x.id) ?? []) {
+        const order = has(db, 'orders') ? db.get('orders', id)?.values : null
+        const candidates = old ? [old] : legacy
+        if (candidates.some(l => l.order === x.order && (blank(l.contact) || blank(x.contact) || l.contact === x.contact))) return true
+        if (order && ambiguous({ ...order, id }, candidates)) return true
+      }
+    }
+    return false
+  }
+  return { header, supported: header || version === '1.0.0', sources, matching, ambiguous, conflictsOnRestore }
 }
 /** Every number ever given in a table: a deleted record keeps its own. */
 export const titlesOf = (db, object) => db.list(object, { deleted: 'all' }).map((r) => r.values.title)
@@ -342,10 +378,11 @@ export function restoreRow (db, object, id, by, sign) {
     if (object === 'invoice' || (object === 'invoice_line' && orderLine(rec.values))) {
       // Check the restored family inside the transaction so a refusal rolls back children too.
       const parent = object === 'invoice' ? id : rec.values.invoice
-      const { supported, sources, matching } = orderInvoices(db, readMoney(db))
+      const { supported, sources, matching, conflictsOnRestore } = orderInvoices(db, readMoney(db))
       if (!supported) return no('unexpected_shape', 'verify the invoicing module before restoring')
       const ids = sources.get(parent)
       if (ids && (ids.size > 1 || matching([...ids][0]).some(x => x.id !== parent))) return no('twice', 'verify the order: another invoice or conflicting source prevents restoration')
+      if (conflictsOnRestore(parent)) return no('twice', 'verify the older invoice before restoring a possible duplicate')
     }
     if (object === 'invoice') { const p = refresh(db, object, id, by, s); if (!p.ok) return p }
     if (object === 'invoice_line') { const p = refresh(db, 'invoice', rec.values.invoice, by, s); if (!p.ok) return p }
