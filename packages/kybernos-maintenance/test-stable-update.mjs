@@ -9,11 +9,11 @@
 //   node packages/kybernos-maintenance/test-stable-update.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { demarrerMiseAJour, dernierRun, lireCopiePromue, stableRoot, traiterStable } from './stable-update.mjs'
+import { demarrerMiseAJour, dernierRun, gateProgress, lireCopiePromue, stableRoot, traiterStable } from './stable-update.mjs'
 
 const ici = dirname(fileURLToPath(import.meta.url))
 const bac = realpathSync(mkdtempSync(join(tmpdir(), 'kb-stable-update-')))
@@ -174,6 +174,53 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   const pasVrai = await traiterStable({ method: 'POST', origin: 'http://127.0.0.1:3080', corps: { confirm: true, force: 'yes' }, root, racine, port: 3080 }, d({ actifs: async () => ['Une'] }))
   assert.equal(pasVrai.status, 409, 'only the boolean true forces')
   ok('POST needs an Origin and the boolean confirmation, answers 202 once, 409 while it runs or off a promoted copy; PUT is 405')
+}
+
+// ── how far the tests of the running promote are ─────────────────────────────────────────────────────────────────
+{
+  const sha = 'def456def456'
+  const dir = join(root, 'versions', sha)
+  const log = join(dir, '.kb-gate.log')
+  const step = (n, t = 40) => `[tests] progress ${n}/${t} files checked; final verdict pending\n`
+  const run = { state: 'running', pid: 4242, startedAt: 1000, to: sha }
+  const read = async (r = run) => {
+    put(join(root, 'app-promote.json'), JSON.stringify(r))
+    return (await traiterStable({ method: 'GET', root, racine, port: 3080 }, { git: gitDouble(), vivant: () => true })).body.run
+  }
+  assert.equal('progress' in await read(), false, 'no log yet: no count')
+  put(log, 'SECRET line\n' + step(10) + step(25))
+  const seen = await read()
+  assert.deepEqual(seen.progress, { checked: 25, total: 40 }, 'the latest count')
+  assert.equal(JSON.stringify(seen).includes('SECRET'), false, 'no line of the log goes out')
+  assert.deepEqual((await read({ ...run, to: sha + 'a'.repeat(28) })).progress, { checked: 25, total: 40 }, 'a full commit id finds the same folder')
+  assert.equal('progress' in await read({ ...run, state: 'done' }), false, 'only while it runs')
+
+  utimesSync(log, 500, 500)
+  assert.equal(gateProgress(root, { ...run, startedAt: 500001 }), null, 'a log not written since the start is an earlier try')
+  put(log, step(39) + '[tests] ticket 7: 3 worker(s), waited 0s\n')
+  assert.equal(gateProgress(root, run), null, 'a new ticket clears the counts of an earlier try')
+  put(log, step(39) + '\n40 test files in 12.5 s: 40 green, 0 RED\nother output\n')
+  assert.deepEqual(gateProgress(root, run), { checked: 40, total: 40 }, 'the final summary counts every file')
+  put(log, step(12) + step(30).trimEnd())
+  assert.deepEqual(gateProgress(root, run), { checked: 12, total: 40 }, 'a line still being written waits')
+  put(log, step(41) + '  ' + step(5))
+  assert.equal(gateProgress(root, run), null, 'impossible or quoted counts are ignored')
+  put(log, step(3) + 'x'.repeat(70 * 1024) + '\n')
+  assert.equal(gateProgress(root, run), null, 'only the end of the log is read')
+  put(log, 'x'.repeat(70 * 1024) + '\n' + step(31))
+  assert.deepEqual(gateProgress(root, run), { checked: 31, total: 40 })
+
+  put(join(bac, 'outside', '.kb-gate.log'), step(9))
+  for (const to of ['../../outside', '/etc', sha + '/..', '', null, 12]) assert.equal(gateProgress(root, { ...run, to }), null, 'not a commit id: ' + to)
+  rmSync(log)
+  symlinkSync(join(bac, 'outside', '.kb-gate.log'), log)
+  assert.equal(gateProgress(root, run), null, 'a linked log is not followed')
+  rmSync(dir, { recursive: true })
+  symlinkSync(join(bac, 'outside'), dir)
+  assert.equal(gateProgress(root, run), null, 'a linked folder is not followed')
+  rmSync(dir)
+  rmSync(join(root, 'app-promote.json'))
+  ok('a running promote tells how many test files are checked: fresh, bounded, from its own candidate only, and never a line of the log')
 }
 
 // ── the runner, for real, against a fake stable.mjs ──────────────────────────────────────────────────────────────

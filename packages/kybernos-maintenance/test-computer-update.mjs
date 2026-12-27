@@ -451,6 +451,19 @@ ok('a cloud computer with a newer version ready: one button, what is kept, nothi
   lang = 'en'
   ok('a chat running refuses the update at once: « Update blocked », the chats by name, framed in amber')
 
+  // Reopening a long-running check follows it without starting another update.
+  const resume = run('running', { progress: { checked: 576, total: 1117 } }).run
+  m = monde([run('running', { progress: { checked: 1117, total: 1117 } }), new Error('restart'), run('done')], [])
+  btn = mk(); st = mk(); b = new El('progress')
+  const seen = []
+  assert.equal(await T.updPromuRun(btn, st, () => {}, { ...dep(m, b), resume, pause: async () => {
+    seen.push([st.textContent, b.attrs.value, b.attrs.max, btn.disabled]); horloge += seen.length === 1 ? 700000 : 3000
+  } }), true)
+  assert.deepEqual(seen[0], ['Tests: 576 / 1117 files checked.', '576', '1117', true])
+  assert.match(seen[1][0], /1117 \/ 1117.*still in progress/)
+  assert.ok(m.appels.every(([, method]) => method === 'GET'))
+  ok('reopening shows measured progress and a late restart is not a timeout')
+
   // the app never comes back
   horloge = 0
   m = monde(Array.from({ length: 400 }, () => new Error('down')), [reply(202, { ok: true, startedAt: 100 })]); btn = mk(); st = mk(); b = new El('progress'); dep.rechargee = 0

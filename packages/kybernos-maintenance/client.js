@@ -1097,7 +1097,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
 
     /** The words of a promoted copy's update, in plain language: what is happening, never a code. */
     const motPromu = (cas, code, chats, nombre) => {
-      if (cas === 'encours') return kt('Mise à jour en cours : l’appli redémarre toute seule, ça prend une ou deux minutes. Cette page se recharge ensuite toute seule.', 'Updating: the app restarts by itself, which takes a minute or two. This page then reloads by itself.')
+      if (cas === 'encours') return kt('Mise à jour en cours. La page se rechargera après le redémarrage.', 'Updating. This page will reload after the restart.')
       if (cas === 'fini') return '✓ ' + kt('Ta copie est à jour. L’appli a redémarré : la page se recharge toute seule.', 'Your copy is up to date. The app restarted: the page reloads by itself.')
       if (cas === 'manuel') return '✓ ' + kt('La nouvelle version est en place. Redémarre l’appli pour la charger.', 'The new version is in place. Restart the app to finish.')
       if (cas === 'occupe') return kt('Mise à jour bloquée : des conversations sont en cours, et ton appli ne redémarre jamais au milieu d’une conversation. Attends qu’elles se terminent ou arrête-les, puis réessaie.', 'Update blocked: some chats are running, and your app never restarts in the middle of a chat. Wait for them to finish or stop them, then try again.')
@@ -1113,7 +1113,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           : kt('Mise à jour bloquée : ' + n + ' conversations sont en cours' + qui + '. Ton appli ne redémarre jamais au milieu d’une conversation. Attends qu’elles se terminent ou arrête-les, puis réessaie.', 'Update blocked: ' + n + ' chats are running' + qui.replace(' : ', ': ') + '. Your app never restarts in the middle of a chat. Wait for them to finish or stop them, then try again.')
       }
       if (code === 'busy-unknown') return kt('Mise à jour bloquée : impossible de savoir si une conversation est en cours, et ton appli ne redémarre jamais au milieu d’une conversation. Réessaie dans un instant.', 'Update blocked: there is no telling whether a chat is running, and your app never restarts in the middle of a chat. Try again in a moment.')
-      if (code === 'already-running') return kt('Une mise à jour est déjà en cours : patiente une minute ou deux.', 'An update is already running: give it a minute or two.')
+      if (code === 'already-running') return kt('Une mise à jour est déjà en cours.', 'An update is already running.')
       if (code === 'up-to-date') return kt('Cette copie est déjà à jour.', 'This copy is already up to date.')
       if (code === 'not-promoted') return kt('Cette copie ne peut pas se mettre à jour d’ici.', 'This copy cannot be updated from here.')
       return kt('La mise à jour n’a pas pu démarrer. Réessaie dans un instant.', 'The update could not start. Try again in a moment.')
@@ -1121,6 +1121,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
     /** The click of « Update and restart » on a PROMOTED copy: asks the host to promote the newest dev, then follows its result file through the restart and reloads the page once the
      *  run is done. The app goes away while it restarts: an unanswered poll is expected, not an error (ten minutes, then the person is told). The host never cuts a running chat: it
      *  refuses, and the dialog says so. `d` = the seams of the tests (fetch, the pause, the clock, the reload) and `barre`. Resolves true when the page was reloaded. */
+    let activeFollower = null
     const updPromuRun = async (btn, statut, fin, d) => {
       const dep = Object.assign({
         appel: (...a) => fetch(...a),
@@ -1136,7 +1137,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         b.removeAttribute('value')
         if (visible === true) b.removeAttribute('hidden'); else b.setAttribute('hidden', '')
       }
-      const rendre = () => { btn.disabled = false; btn.textContent = libelle; barre(false) }
+      const rendre = () => { btn.disabled = false; btn.textContent = libelle; barre(false); dep.phase?.('retry') }
       // Chats are running: the person may choose to stop them and update anyway (they end where they are, their history stays).
       const ancienForcer = statut.parentNode ? statut.parentNode.querySelector('[data-kb="update-force"]') : null
       if (ancienForcer) ancienForcer.remove()
@@ -1149,14 +1150,14 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         f.style.marginTop = '8px'
         f.textContent = kt('Arrêter ces conversations et mettre à jour', 'Stop these chats and update')
         f.title = kt('Elles s’arrêtent là où elles en sont ; leur historique est gardé.', 'They stop where they are; their history is kept.')
-        f.addEventListener('click', () => { f.remove(); void updPromuRun(btn, statut, fin, Object.assign({}, d || {}, { force: true })) })
+        f.addEventListener('click', () => { f.remove(); void updPromuRun(btn, statut, fin, Object.assign({}, d || {}, { force: true, resume: null })) })
         statut.parentNode.insertBefore(f, statut.nextSibling)
       }
       btn.disabled = true
       btn.textContent = kt('Mise à jour…', 'Updating…')
       statut.textContent = kt('Démarrage…', 'Starting…')
-      let r = null
-      try {
+      let r = dep.resume ? { ok: true, startedAt: dep.resume.startedAt } : null
+      if (!r) try {
         const x = await dep.appel('/kybernos-maintenance/stable', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d && d.force === true ? { confirm: true, force: true } : { confirm: true }) })
         r = await x.json().catch(() => null)
       } catch (e) { r = null }
@@ -1168,21 +1169,47 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         if (objet && (r.error === 'busy' || r.error === 'busy-unknown')) proposerForcer()
         return false
       }
+      const showRun = (run) => {
+        if (dep.stable) dep.stable.run = run
+        const { checked, total } = run.progress || {}
+        let text = motPromu('encours')
+        if (Number.isSafeInteger(checked) && Number.isSafeInteger(total) && total > 0 && checked >= 0 && checked <= total) {
+          const count = checked + ' / ' + total
+          text = kt('Tests : ' + count + ' fichiers vérifiés.', 'Tests: ' + count + ' files checked.')
+          if (checked === total) text += kt(' Mise à jour en cours.', ' Update still in progress.')
+          if (dep.barre) {
+            dep.barre.setAttribute('max', String(total))
+            dep.barre.setAttribute('value', String(checked))
+            dep.barre.setAttribute('aria-label', kt('Fichiers de test vérifiés', 'Test files checked'))
+          }
+        } else if (dep.barre) dep.barre.removeAttribute('value')
+        if (statut.textContent !== text) statut.textContent = text
+      }
       barre(true)
-      statut.textContent = motPromu('encours')
-      const debut = dep.maintenant()
+      statut.removeAttribute('data-tone')
+      // Keep following after dismissal, but hand off to a reopened dialog.
+      activeFollower = dep
+      dep.phase?.('running')
+      showRun(dep.resume || { state: 'running', startedAt: r.startedAt })
+      let lastContact = dep.maintenant()
       for (;;) {
         await dep.pause(3000)
+        if (activeFollower !== dep) return false
         let o = null
         try { const x = await dep.appel('/kybernos-maintenance/stable', { cache: 'no-store' }); o = x.ok === true ? await x.json() : null } catch (e) { o = null }
+        if (activeFollower !== dep) return false
         if (o === null || typeof o !== 'object' || o.ok !== true) {
-          if (dep.maintenant() - debut > 600000) { statut.textContent = motPromu('perdu'); rendre(); return false }
+          if (dep.maintenant() - lastContact > 600000) { statut.textContent = motPromu('perdu'); rendre(); return false }
           continue
         }
         // The file of an EARLIER run is still there until this one writes its own: only a run that started with this click counts.
         const run = o.run
-        if (run === null || run === undefined || typeof run.startedAt !== 'number' || run.startedAt < r.startedAt || run.state === 'running') continue
+        if (run === null || run === undefined || typeof run.startedAt !== 'number' || run.startedAt < r.startedAt) continue
+        lastContact = dep.maintenant()
+        if (run.state === 'running') { showRun(run); continue }
+        if (dep.stable) dep.stable.run = run
         if (run.state === 'done') {
+          dep.phase?.('done')
           fin()
           barre(false)
           try { window.__kbUpdate = null; window.dispatchEvent(new Event('kybernos:update')) } catch (e) { /* no window */ }
@@ -1282,7 +1309,8 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       const ico = upEl('span', 'kbmu-ico', p !== null ? '↓' : '✓')
       ico.setAttribute('aria-hidden', 'true')
       title.appendChild(ico)
-      title.appendChild(document.createTextNode(p !== null ? kt('Mise à jour disponible', 'Update available') : kt('Tu es à jour', 'You are up to date')))
+      const heading = document.createTextNode(p !== null ? kt('Mise à jour disponible', 'Update available') : kt('Tu es à jour', 'You are up to date'))
+      title.appendChild(heading)
       dlg.appendChild(title)
 
       const rows = upEl('div', 'kbmu-rows')
@@ -1443,10 +1471,19 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           foot.querySelectorAll('.kbmu-b').forEach((b) => { if (b !== go) b.remove() })
           go.textContent = kt('Fermer', 'Close'); go.disabled = false; go.removeAttribute('data-kb'); go.onclick = close
         }
+        const phase = (state) => {
+          heading.data = state === 'running' ? kt('Mise à jour en cours', 'Update in progress') : state === 'done' ? kt('Mise à jour installée', 'Update installed') : kt('Mise à jour disponible', 'Update available')
+          dlg.setAttribute('aria-label', heading.data)
+          for (const button of foot.querySelectorAll('button')) if (button !== go) button.hidden = state !== 'retry'
+        }
+        const follow = (resume) => updPromuRun(go, statutMaj, fin, { barre: barreMaj, stable: info.stable, phase, resume })
         const go = upBtn(viaMoteur === true ? kt('Corriger automatiquement', 'Fix automatically') : kt('Mettre à jour et redémarrer', 'Update and restart'), 'kbmu-b main',
-          () => { void (viaPromu === true ? updPromuRun(go, statutMaj, fin, { barre: barreMaj }) : updRun(go, statutMaj, fin, viaMoteur === true ? p.cible : undefined, { barre: barreMaj })) })
+          () => { void (viaPromu === true ? follow(null) : updRun(go, statutMaj, fin, viaMoteur === true ? p.cible : undefined, { barre: barreMaj })) })
         go.setAttribute('data-kb', 'upd-go')
         foot.appendChild(go)
+        if (viaPromu && info.stable?.run?.state === 'running') {
+          void follow(info.stable.run)
+        }
       } else if (p !== null && p.kind === 'kybernos' && viaGit !== true && info.pack && info.pack.depot) {
         const a = upEl('a', 'kbmu-b main', modeMiseAJour(info) === 'heberge' ? kt('Voir cette version', 'See this release') : kt('Ouvrir la page de téléchargement', 'Open the download page'))
         a.href = info.pack.depot + (modeMiseAJour(info) === 'heberge' && /github\.com/.test(info.pack.depot) ? '/releases/latest' : ''); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.textDecoration = 'none'; a.style.display = 'inline-flex'; a.style.alignItems = 'center'

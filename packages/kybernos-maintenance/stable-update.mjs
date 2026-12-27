@@ -7,7 +7,7 @@
 //
 // A chat that is running is never cut by a plain click: only when the person chose « stop them and update » (`force`, then `--force`). Never a shell: the runner and the arguments are fixed. Every read answers null, never throws.
 import { execFile, spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -71,6 +71,51 @@ export function dernierRun (root, dep) {
   if (j === null || typeof j !== 'object' || typeof j.state !== 'string') return null
   if (j.state === 'running' && Number.isInteger(j.pid) && d.vivant(j.pid) !== true) return { ...j, state: 'failed', why: 'interrupted' }
   return j
+}
+
+const GATE_TAIL = 64 * 1024
+
+/**
+ * How far the tests of a running promote are: `{ checked, total }`, or null when it cannot tell. Two numbers only, never a line of the log.
+ * The log is the candidate's own `.kb-gate.log`: its folder comes from a checked commit id, no link is followed, and only the end of the file is read.
+ * stable.mjs appends to that log, so an earlier try may be in it: a log not written since this run started is ignored, and a new test ticket clears older counts.
+ */
+export function gateProgress (root, run) {
+  if (run === null || typeof run !== 'object' || run.state !== 'running' || !Number.isFinite(run.startedAt)) return null
+  if (typeof run.to !== 'string' || !/^[a-f0-9]{12,40}$/.test(run.to)) return null
+  let fd = null
+  try {
+    const dir = join(realpathSync(root), 'versions', run.to.slice(0, 12))
+    if (realpathSync(dir) !== dir) return null
+    fd = openSync(join(dir, '.kb-gate.log'), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+    const st = fstatSync(fd)
+    if (!st.isFile() || st.mtimeMs < run.startedAt) return null
+    const start = Math.max(0, st.size - GATE_TAIL)
+    const buf = Buffer.alloc(Math.min(st.size, GATE_TAIL))
+    const lines = buf.toString('utf8', 0, readSync(fd, buf, 0, buf.length, start)).split('\n')
+    if (start > 0) lines.shift() // cut in the middle
+    lines.pop() // empty, or still being written
+    let progress = null
+    for (const line of lines) {
+      if (/^\[tests\] ticket \d+: /.test(line)) { progress = null; continue }
+      const step = /^\[tests\] progress (\d+)\/(\d+) files checked; final verdict pending$/.exec(line)
+      const end = step === null ? /^(\d+) test files in [\d.]+ s: \d+ green, \d+ RED/.exec(line) : null
+      if (step === null && end === null) continue
+      const checked = Number(step === null ? end[1] : step[1])
+      const total = Number(step === null ? end[1] : step[2])
+      progress = Number.isSafeInteger(total) && total > 0 && checked <= total ? { checked, total } : null
+    }
+    return progress
+  } catch (e) { return null } finally {
+    if (fd !== null) try { closeSync(fd) } catch (e) { /* already closed */ }
+  }
+}
+
+/** The last run as the page reads it: with `progress` while its tests run and a count is known. */
+const runForPage = (root, dep) => {
+  const run = dernierRun(root, dep)
+  const progress = gateProgress(root, run)
+  return progress === null ? run : { ...run, progress }
 }
 
 const ecrireRun = (root, objet) => {
@@ -138,7 +183,7 @@ export async function startLocalCandidate (sha) {
 export async function traiterStable ({ method, origin, corps, root, racine, port }, dep) {
   if (method === 'GET') {
     const copie = await lireCopiePromue({ root, racine }, dep)
-    return copie === null ? { status: 200, body: { ok: true, promoted: false } } : { status: 200, body: { ok: true, ...copie, run: dernierRun(root, dep) } }
+    return copie === null ? { status: 200, body: { ok: true, promoted: false } } : { status: 200, body: { ok: true, ...copie, run: runForPage(root, dep) } }
   }
   if (method !== 'POST') return { status: 405, body: { ok: false, error: 'method-not-allowed' } }
   if (typeof origin !== 'string' || origin === '') return { status: 403, body: { ok: false, error: 'origin required' } }
