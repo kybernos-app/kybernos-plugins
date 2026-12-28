@@ -105,6 +105,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.ma
 /* a rule: one underlined word, written at once */
 document.addEventListener('change', e => {
   const k = e.target.dataset?.agr, r = k && agRow(S.name), t = r?.t; if (!t) return; const v = e.target.value; e.target.blur();
+  if (k.startsWith('tool:')) return agSet({ id: t.id, tool: k.slice(5), blocked: v === 'no' }, fe('Règle enregistrée', 'Rule saved'));
   if (k === 'then') { const b = agLim(t.id).budget; if (b) agSet({ id: t.id, budget: { ...b, then: v } }, fe('Enregistré', 'Saved')); } else agSet({ id: t.id, rules: { [k]: v } }, fe('Règle enregistrée', 'Rule saved'));
 });
 /* a name, a mission, a category: changed where it is read, saved when you click elsewhere */
@@ -171,11 +172,22 @@ const AG_DO = [['send', 'send', fe('envoyer un message, publier ou appeler', 'se
 const agW3 = [['yes', fe('Il peut', 'It can')], ['ask', fe('Il doit me demander avant de', 'It must ask me to')], ['no', fe('Il ne peut jamais', 'It can never')]];
 const agSel = (k, l, v, lab, off) => `<select class="mre" data-agr="${k}" aria-label="${h(lab)}"${off ? ' disabled' : ''}>${l.map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('')}</select>`;
 const agRl = (i, p, end = '') => `<article class="mrl1 mra"><i class="mic">${ic(i, 18)}</i><div><p>${p}</p></div>${end}</article>`, agGrp = (g, l) => `<section class="fs"><h2>${g}</h2>${l.join('')}</section>`, agLock = `<span class="mlk">${fe('Toujours', 'Always')}</span>`;
+function agToolRules(r, l, off) {
+  const tools = AG.limits.internalTools || [];
+  if (!tools.length) return '';
+  const labels = { paused: fe('En pause', 'Paused'), manager: fe('Sans responsable', 'No manager'), budget: fe('Budget atteint', 'Budget reached'), unreadable: fe('Règles illisibles', 'Rules unavailable'), tool: fe('Outil bloqué', 'Tool blocked'), ...Object.fromEntries(AG_DO.map(([k, , p]) => [k, p])) };
+  const list = (AG.limits.stops || []).filter(x => x.id === r.t.id).slice(0, 10);
+  const modes = [['default', fe('Règles habituelles', 'Usual rules')], ['no', fe('Bloqué', 'Blocked')]];
+  const rows = tools.map(name => agRl('shield-check', h(name), agSel('tool:' + h(name), modes, l.blockedTools?.includes(name) ? 'no' : 'default', name, off)));
+  const history = list.map(x => agRl('pause', `${h(labels[x.why] || x.why)}${x.tool ? ' · ' + h(x.tool) : ''}<br><small>${h(new Date(x.at).toLocaleString(LANG))}</small>`));
+  return `<details class="fs"><summary>${fe('Outils internes', 'Internal tools')} · ${(l.blockedTools || []).length} ${fe('bloqués', 'blocked')}</summary><p class="hint">${fe('Bloquer un outil ne bloque pas les autres moyens de réaliser la même action.', 'Blocking a tool does not block other ways of performing the same action.')}</p>${rows.join('')}</details>` + agGrp(fe('Derniers arrêts', 'Recent stops'), history.length ? history : [agRl('shield-check', fe('Aucun arrêt enregistré.', 'No recorded stops.'))]);
+}
 function agRuleList(r) {
   if (AG.limits === null) return `<p class="hint">${fe('Ses règles ne peuvent pas être lues pour l’instant.', 'Its rules cannot be read right now.')}</p>`;
   const l = agLim(r.t.id), off = !!r.role, can = ks => AG_DO.filter(x => ks.includes(x[0])).map(([k, i, p]) => agRl(i, `${agSel(k, agW3, l.rules?.[k] || 'yes', p, off)} ${p}.`)), b = l.budget?.usd;
   return `<div id="mrl">${agGrp(fe('Avec les autres, et ton argent', 'With people and money'), can(['send', 'pay', 'remove', 'change']))}${agGrp(fe('Sur l’ordinateur et le web', 'On the computer and the web'), can(['files', 'commands', 'web', 'screen', 'machine']))}
     ${agGrp('Budget', [agRl('gauge', `${fe('Il dépense au plus', 'It spends at most')} <label class="mrn"><input inputmode="decimal" data-agn="${h(r.name)}" data-k="agb" value="${b ?? ''}" placeholder="${fe('sans limite', 'no limit')}" style="width:${b ? String(b).length + 1.5 : 8}ch" aria-label="${fe('Maximum par mois, en dollars', 'Maximum per month, in dollars')}"${off ? ' disabled' : ''}>${b ? ' $' : ''}</label> ${fe('par mois', 'per month')}.${b ? ` ${fe('À la limite,', 'At the limit,')} ${agSel('then', [['stop', fe('il s’arrête jusqu’au mois prochain', 'it stops until next month')], ['ask', fe('il me demande avant de continuer', 'it asks me before it goes on')]], l.budget.then, fe('À la limite', 'At the limit'), off)}.` : ''}`)])}
+    ${agToolRules(r, l, off)}
     ${agGrp(fe('Pour tous les agents', 'For every agent'), [agRl('shield-check', fe('Il ne répond jamais à une demande de « À valider ».', 'It never answers a request in “To approve”.'), agLock), agRl('list-checks', fe('Il ne change jamais ses règles, son budget ni son responsable.', 'It never changes its rules, its budget or its manager.'), agLock)])}</div>`;
 }
 

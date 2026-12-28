@@ -20,7 +20,7 @@ const APPROVAL_DOORS = Object.freeze([
   // the rules that say what an agent may not do alone in the products, and what waits for the person (kybernos-db/held.mjs)
   /kybernos-db\/+approvals\.json/i,
   // what the person lets each AI agent do: its pause, its rules, its budget and what it spent (agent-limits.mjs), and the route that writes them
-  /agent-(?:limits|spend)\.json/i,
+  /agent-(?:limits|spend|stops)\.json/i,
   /(?<!packages)\/kybernos-cloud\/+agent-limits(?![\w-]*\.(?:m?js|ts)\b)/i,
   // what the person lets their agents do with each app (app-rules.mjs)
   /app-(?:rules|calls)\.json/i,

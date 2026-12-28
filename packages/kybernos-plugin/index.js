@@ -5162,7 +5162,8 @@ function boot(ctx) {
       const { team, role } = agent
       const limits = globalThis[Symbol.for('kybernos.agentLimits')]
       // A paused agent is tried before it is put to work; one that spent its budget is not.
-      if (limits?.start(team.id).why === 'budget') return { ok: false, error: 'budget' }
+      const admission = limits?.trial ? limits.trial(team.id) : limits?.start(team.id)
+      if (admission?.ok === false && admission.why !== 'paused') return { ok: false, error: admission.why }
       let selection = typeof role.provider === 'string' && typeof role.model === 'string' ? { provider: role.provider, model: role.model } : null
       if (selection === null) try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
       const llm = ctx.get('llm')

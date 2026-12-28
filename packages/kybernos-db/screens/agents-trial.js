@@ -15,6 +15,8 @@ const AT = { on: 0, r: null, id: '', l: [], v: [], now: [] };
 const atOpen = n => AT.on === n && $('#dlg').open && !!$('#dlg .mtrp');
 const atBar = () => `<div class="mtrp" role="img" aria-label="${atT(`${AT.v.length} sur ${AT.l.length} comparées`, `${AT.v.length} of ${AT.l.length} compared`)}">${AT.l.map((_, i) => `<i class="${i < AT.v.length ? AT.v[i].ok ? 'g' : 'b' : i === AT.v.length ? 'on' : ''}"></i>`).join('')}</div>`;
 const AT_WHY = { budget: () => atT('Son budget du mois est dépensé.', 'Its budget for this month is used.'), 'no-model': () => atT('Il n’a pas de modèle. Choisis-en un dans Capacités.', 'It has no model. Pick one in Abilities.'), timeout: () => atT('Son modèle a mis trop de temps.', 'Its model took too long.') };
+AT_WHY.manager = () => atT('Il lui faut un responsable pour faire cet essai.', 'Assign a manager before running this trial.');
+AT_WHY.unreadable = () => atT('Ses règles ne peuvent pas être vérifiées.', 'Its rules could not be verified.');
 /* one answer at a time; the next one is asked while the person reads this one */
 function atAsk(i) {
   if (!AT.l[i] || AT.now[i]) return; const n = AT.on, one = AT.now[i] = { t: '', why: '' };

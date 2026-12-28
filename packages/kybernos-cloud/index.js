@@ -6789,6 +6789,7 @@ const mountAgentLimits = (ctx) => {
   const agent = (id) => ctx.get('agents')?.get?.(id)
   limitsHost = createLimitsHost({
     limits: agentLimits,
+    log: limitsFile('agent-stops.json'),
     session: (id) => sessions()?.get?.(id),
     sessions: () => { const all = sessions()?.list?.(); return (Array.isArray(all) ? all : []).map((x) => x?.id ?? x?.header?.id).filter((id) => typeof id === 'string') },
     nameOf: (a) => memberNameOf(ctx, a),

@@ -40,6 +40,41 @@ const world = ({ policy = 'never', answer = 'allowed', price = () => 0.5 } = {})
 }
 const denied = (r) => r !== null && typeof r === 'object' && r.kind === 'deny'
 
+test('a blocked internal tool never runs, even below a member; re-enabling does not bypass other checks', async () => {
+  const w = world()
+  const log = jsonFile(() => join(w.at, 'stops.json'))
+  const host = createLimitsHost({ ...w.io, log })
+  const set = (tool, blocked) => host.set({ id: 'shop', tool, blocked })
+  assert.equal((await set('unknown', true)).ok, false)
+  assert.equal((await set('read', 'false')).ok, false)
+  assert.equal((await set('read', true)).ok, true)
+  let ran = 0
+  const run = (id) => host.gate({ agent: { id }, name: 'read', arguments: { path: 'PRIVATE' } }, () => ++ran)
+  assert.ok(denied(await run('deep')))
+  assert.equal(ran, 0)
+  assert.equal(await run('chat'), 1)
+  const saved = createLimitsHost({ ...w.io, log }).view().stops
+  assert.equal(saved[0].why, 'tool'); assert.equal(saved[0].tool, 'read'); assert.equal(saved[0].id, 'shop')
+  assert.ok(!JSON.stringify(saved).includes('PRIVATE'))
+  assert.equal((await set('read', false)).ok, true)
+  assert.equal(await run('deep'), 2)
+  await host.set({ id: 'shop', paused: true })
+  assert.ok(denied(await run('writer'))); assert.equal(ran, 2)
+  assert.equal(host.view().stops[0].why, 'paused')
+})
+
+test('a trial may ignore pause but cannot ignore an exhausted budget, missing manager or unreadable limits', async () => {
+  const w = world()
+  await w.host.set({ id: 'shop', paused: true, budget: { usd: 1, then: 'ask' } })
+  assert.deepEqual(w.host.seam.trial('shop'), { ok: true })
+  w.spend('writer')
+  assert.deepEqual(w.host.seam.trial('shop'), { ok: false, why: 'budget' })
+  await w.host.set({ id: 'shop', manager: null })
+  assert.equal(w.host.seam.trial('shop').why, 'manager')
+  w.files.limits.load = () => { throw Error('unreadable') }
+  assert.equal(w.host.seam.trial('shop').why, 'unreadable')
+})
+
 test('an agent with nothing set is as before, and so are Kaby and its own helpers whatever the agents are set to', async () => {
   const w = world()
   assert.equal(await w.call('writer', 'bash', { command: 'ls' }), 'ran')
