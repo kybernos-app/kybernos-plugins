@@ -986,6 +986,34 @@ ok('the Modules tab of the business base: a card per module, the core always on,
   assert.equal(kb(tabs, 'tables-tab-modules').length, 1)
   assert.equal(kb(tree(React.createElement(P.Tabs, { p: pageApi({ db: { id: 'x', name: 'Mine', objects: SHOP }, obj: SHOP[0] }) })), 'tables-tab-modules').length, 0, 'an app with no module has no Modules tab')
 })
+ok('the Modules tab has a top search that reads accents, words and apostrophes, and keeps every module by default', () => {
+  const shop = { id: 'ecommerce', name: 'Boutique en ligne', version: '1.0.0', state: 'active', source: 'shipped', objects: ['item'], requires: ['core'] }
+  assert.equal(T.moduleMatches(shop, 'boutique', ['Articles', 'Métier']), true)
+  assert.equal(T.moduleMatches(shop, '  BOUTIQUE   EN  ', ['Articles', 'Métier']), true)
+  assert.equal(T.moduleMatches(shop, 'boutique metier articles', ['Articles', 'Métier']), true)
+  assert.equal(T.moduleMatches(shop, 'introuvable', ['Articles', 'Métier']), false)
+  assert.equal(T.moduleMatches(shop, '   ', []), true)
+  assert.equal(T.moduleMatches(null, 'boutique', []), false)
+  assert.equal(T.moduleMatches({ id: 'donnees', name: 'Données' }, 'donnees', []), true)
+  assert.equal(T.moduleMatches({ id: 'atelier', name: 'L’atelier' }, "l'atelier", []), true)
+  const MODS = [
+    { id: 'core', name: 'Core', version: '1.0.0', state: 'active', source: 'core', objects: [], requires: [] },
+    { id: 'ecommerce', name: 'Shop', version: '1.0.0', state: 'active', source: 'shipped', objects: ['item'], requires: ['core'] },
+    { id: 'repairs', name: 'Repairs', version: '1.0.0', state: 'archived', source: 'kaby', objects: ['repairs'], requires: ['core'] },
+  ]
+  const DB = { id: 'db1', name: 'My business', objects: SHOP, modules: MODS, archivedObjects: [{ key: 'repairs', label: 'Repairs', count: 2 }] }
+  const t = tree(React.createElement(P.ModulesView, { p: pageApi({ db: DB, obj: null, modTab: true }) }))
+  const field = kb(t, 'modules-search')[0]
+  assert.equal(field.props.type, 'search')
+  assert.match(field.props['aria-label'], /Search modules|Rechercher un module/)
+  assert.equal(kb(t, 'modules-search-clear').length, 0, 'nothing to clear before typing')
+  assert.equal(kb(t, 'modules-grid').length, 1)
+  assert.equal(kb(t, 'modules-card').length, 3)
+  assert.equal(kb(t, 'modules-empty').length, 0)
+  const source = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  assert.ok(source.includes("'data-kb': 'modules-search-clear'") && source.includes("'data-kb': 'modules-empty-clear'") && source.includes("if (e.key === 'Escape' && query !== '')"), 'clear button, empty clear and Escape are wired')
+  assert.ok(source.includes('role: \'status\', \'aria-live\': \'polite\', \'data-kb\': \'modules-count\'') && source.includes('.kbtb-modfind input{font-size:16px}'), 'the count is announced and the phone field avoids zoom')
+})
 ok('the empty states: no row (Kaby fills it), nothing matching (clear the filter)', () => {
   const none = tree(React.createElement(P.Empty, { p: pageApi(), why: 'none' }))
   assert.equal(kb(none, 'tables-empty')[0].props['data-why'], 'none'); assert.equal(kb(none, 'tables-empty-new').length, 0, 'no New row button'); click(kb(none, 'tables-empty-ask')[0])
