@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mountExecutionTimeout } from './execution-timeout.mjs'
+import { mountExecutionPolicy } from './execution-policy.mjs'
 
 const bash = { name: 'bash', parameters: { properties: {
   timeoutMs: { type: 'number', description: 'On expiry the command moves to the background as a job instead of being killed.' },
@@ -39,10 +40,37 @@ test('skips background, shorter, invalid and unrelated calls', async () => {
   assert.deepEqual(await run(calls), calls)
 })
 
-test('caps only blocking job reads', async () => {
-  for (const timeout_ms of [undefined, 60000]) {
-    const args = { wait: true, job_id: 'j', timeout_ms }
-    assert.deepEqual(await run([end('job_output', args)]), [end('job_output', { ...args, timeout_ms: 10000 })])
+test('preserves native job wait defaults, explicit deadlines and DSH clamping', async () => {
+  for (const timeout_ms of [undefined, 99, 10000, 60000, 600001, 'invalid']) {
+    const call = end('job_output', { wait: true, job_id: 'j', timeout_ms })
+    const part = delta(call, call.block.arguments)
+    const result = await run([part, call])
+    assert.equal(result[0], part)
+    assert.equal(result[1], call)
+  }
+})
+
+test('fast mode and rollback keep guidance and actual wait behavior aligned', async t => {
+  const saved = process.env.KYBERNOS_FAST_EXECUTION
+  t.after(() => {
+    if (saved === undefined) delete process.env.KYBERNOS_FAST_EXECUTION
+    else process.env.KYBERNOS_FAST_EXECUTION = saved
+  })
+  for (const fast of [true, false]) {
+    if (fast) delete process.env.KYBERNOS_FAST_EXECUTION
+    else process.env.KYBERNOS_FAST_EXECUTION = '0'
+    let stream, instructions
+    mountExecutionPolicy({
+      inject (deps, bind) {
+        if (deps.length === 1) bind({ systemPrompt: { context: spec => { instructions = spec.text() } } })
+      },
+      on (name, fn) { if (name === 'llm/stream') stream = fn }
+    })
+    assert.equal(instructions.includes('timeout_ms: 60000'), fast)
+    const wait = end('job_output', { job_id: 'j', wait: true, timeout_ms: 60000 })
+    const [read, shell] = await Array.fromAsync(stream(options, () => [wait, end('bash', { command: 'cmd' }, 1)]))
+    assert.equal(JSON.parse(read.block.arguments).timeout_ms, fast ? 60000 : 10000)
+    assert.equal(JSON.parse(shell.block.arguments).timeoutMs, 10000)
   }
 })
 
@@ -55,7 +83,8 @@ test('preserves interleaving, signatures, provider replay and delta/block agreem
   assert.equal(result[5], finish)
   for (const pos of [2, 4]) {
     const call = result[pos].block
-    assert.match(call.arguments, /10000/)
+    if (call.name === 'bash') assert.match(call.arguments, /10000/)
+    else assert.equal(call.arguments, b.block.arguments)
     assert.equal(result.filter(c => c.id === call.id).map(c => c.argumentsDelta).join(''), call.arguments)
   }
 })

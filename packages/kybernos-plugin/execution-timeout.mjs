@@ -3,7 +3,7 @@
 // signal kills the process. A global shell cap would affect non-tool work.
 const limit = 10_000
 
-function policies (tools) {
+function policies (tools, fast) {
   const keys = new Map()
   for (const tool of tools) {
     const fields = tool.parameters?.properties
@@ -19,6 +19,10 @@ function policies (tools) {
   }
   // Never force detachment if this tool profile cannot collect the result.
   if (!keys.has('job_output')) keys.delete('bash')
+  // Only the foreground shell needs a detachment deadline. DSH already
+  // bounds job reads and releases a wait on settlement or a user steer.
+  // Leave their deltas untouched too, not just the final arguments.
+  if (fast) keys.delete('job_output')
   return keys
 }
 
@@ -85,10 +89,10 @@ async function * normalize (stream, keys) {
   yield * queue
 }
 
-export function mountExecutionTimeout (ctx) {
+export function mountExecutionTimeout (ctx, fast = true) {
   return ctx.on('llm/stream', (options, next) => {
     if (!options.sessionId || options.purpose !== undefined || !Array.isArray(options.tools)) return next()
-    const keys = policies(options.tools)
+    const keys = policies(options.tools, fast)
     return keys.size ? normalize(next(), keys) : next()
   })
 }
