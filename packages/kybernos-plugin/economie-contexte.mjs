@@ -524,13 +524,15 @@ export function politiquesSecuriteModeles(
  * Existing policies for the same `(provider, model)` are preserved unless `overwrite: true`.
  * @param {object} definition preset definition
  * @param {Array<object>} policies validated policy entries
- * @param {{overwrite?: boolean, legacyRetries?: boolean, engineVersion?: string}} [options]
+ * @param {{overwrite?: boolean, capHeadroom?: boolean, legacyRetries?: boolean, engineVersion?: string}} [options]
  * @returns {number} how many rows were changed
  */
 export function poserPolitiquesModeles(definition, policies, options = {}) {
   const list = Array.isArray(policies) ? policies : []
   const overwrite = options?.overwrite === true
   const legacyRetries = resolveLegacyRetries(options)
+  const rcRescue = options.capHeadroom && !legacyRetries &&
+    /^v?0\.4\.0(?:-rc\.|\+|$)/.test(options.engineVersion ?? detectDshVersion() ?? '')
   let changed = 0
   for (const row of rangerCompaction(definition)) {
     const config = row.config !== null && typeof row.config === 'object' && !Array.isArray(row.config) ? row.config : {}
@@ -556,15 +558,21 @@ export function poserPolitiquesModeles(definition, policies, options = {}) {
       const candidate = { ...policy }
       if (legacyRetries !== true) delete candidate.compactionRetries
       const key = `${policy.provider}\0${policy.model}`
-      if (byKey.has(key)) {
-        if (!overwrite) continue
-        const idx = byKey.get(key)
-        // A rescue must not consume more headroom than a narrow route permits.
-        const next = { ...candidate }
-        const ceiling = existing[idx].headroomTokens
-        if (options.capHeadroom && Number.isSafeInteger(ceiling) && ceiling >= 0 && next.headroomTokens > ceiling) next.headroomTokens = ceiling
-        if (sameConfig(existing[idx], next)) continue
-        existing[idx] = next
+      const idx = byKey.get(key)
+      if (idx !== undefined && !overwrite) continue
+      // Apply the narrow route's ceiling before computing the RC summary margin.
+      const prior = existing[idx]
+      const ceiling = prior?.headroomTokens
+      if (options.capHeadroom && Number.isSafeInteger(ceiling) && ceiling >= 0 && candidate.headroomTokens > ceiling) candidate.headroomTokens = ceiling
+      if (rcRescue && candidate.headroomTokens > 1 && candidate.maxTokens > 0) {
+        // DSH reserves a quarter of the remaining window. Keep the output cap;
+        // only lower the minimum to what fits even at the pressure threshold.
+        candidate.minSummaryTokens = Math.min(candidate.maxTokens, Math.floor(candidate.headroomTokens * 0.75),
+          candidate.minSummaryTokens ?? prior?.minSummaryTokens ?? config.minSummaryTokens ?? 16384)
+      }
+      if (idx !== undefined) {
+        if (sameConfig(prior, candidate)) continue
+        existing[idx] = candidate
         dirty = true
       } else {
         byKey.set(key, existing.length)

@@ -231,6 +231,22 @@ console.log('rescue policies follow each engine key contract')
     row.config.modelPolicies[0].headroomTokens === 2048 && row.config.modelPolicies[0].thresholdRatio === policy.thresholdRatio)
 }
 
+for (const engineVersion of ['0.4.0-alpha.1', '0.4.0-rc.1']) {
+  for (const level of [1, 2]) {
+    const def = makePreset()
+    const route = { provider: 'local', model: 'narrow' }
+    const row = rangerCompaction(def)[0]
+    row.config.modelPolicies = [{ ...route, headroomTokens: 2048 }]
+    const policy = buildRescuePolicy(route, level, { engineVersion })
+    const presets = { definitions: new Map([['standard', { config: def }]]) }
+    await applyRescuePolicy(presets, policy, { engineVersion })
+    const merged = row.config.modelPolicies[0]
+    check(`${engineVersion} rescue ${level} respects the final headroom and the engine schema`,
+      merged.headroomTokens === 2048 && (engineVersion === '0.4.0-rc.1'
+        ? merged.minSummaryTokens === 1536 : !('minSummaryTokens' in merged)))
+  }
+}
+
 console.log('mountCompactionWatchdog hooks session/event, heals live presets, and respects opt-out')
 {
   const off = mountCompactionWatchdog({ on: () => {} }, { env: { [WATCHDOG_ENV]: '0' } })
