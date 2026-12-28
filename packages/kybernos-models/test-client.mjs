@@ -188,6 +188,19 @@ console.log('\n── provider writes: pure rules ──')
   ok('a new profile: protocol, trimmed URL, derived key reference, models, no secret in it', np.api === 'anthropic-messages' && np.baseURL === 'https://gw.example/v1' && np.apiKeyEnv === 'ACME_API_KEY' && np.models.length === 1 && JSON.stringify(np).indexOf('"sk"') < 0)
   ok('a new profile never carries the retryPolicy shape DSH 0.2.0-rc.2 rejects, nor an empty modelOverrides', !('retryPolicy' in np) && !('modelOverrides' in np))
   ok('a catalog route with no models declared writes no empty models list', !('models' in pv.kbPvNewProfile({ tab: 'catalog', prov: 'x', id: 'x', url: 'https://x/v1', key: '', models: [] })))
+  const tpEntry = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'provider-catalog.json'), 'utf8')).providers.find((p) => p.id === 'vercel-token-pass')
+  const TPD = ['moonshotai/kimi-k3', 'moonshotai/kimi-k3.1-pro', 'zai/glm-5.3', 'zai/glm-5.3-flash', 'zai/glm-5.4',
+    'deepseek/deepseek-v4.1-flash', 'deepseek/deepseek-v4.1-flash-1017', 'deepseek/deepseek-v4.1-flash-1214', 'amazon/ergo-1.0']
+  const tpNew = pv.kbPvNewProfile({ tab: 'catalog', prov: 'vercel-token-pass', id: 'vercel-token-pass', url: 'https://ai-gateway.vercel.sh/v1', key: '', models: [] }, tpEntry)
+  ok('a catalog entry with curated models writes exactly those nine models, with their capacities and inputs',
+    tpNew.models.length === 9 && tpNew.models.map((m) => m.id).join() === TPD.join()
+    && tpNew.models[0].contextWindow === 1000000 && tpNew.models[0].maxTokens === 131072 && tpNew.models[0].input.join() === 'text,image'
+    && tpNew.models[2].input.join() === 'text' && tpNew.api === 'openai-completions' && tpNew.baseURL === 'https://ai-gateway.vercel.sh/v1')
+  ok('a curated catalog entry with a typed key stores the key under its own reference, never in the profile',
+    pv.kbPvNewProfile({ tab: 'catalog', prov: 'vercel-token-pass', id: 'vercel-token-pass', url: 'https://ai-gateway.vercel.sh/v1', key: 'sk-test', models: [] }, tpEntry).apiKeyEnv === 'VERCEL_TOKEN_PASS_API_KEY')
+  ok('an entry without curated models keeps the previous behaviour (no models list), and one-arg calls still work',
+    !('models' in pv.kbPvNewProfile({ tab: 'catalog', prov: 'groq', id: 'groq', url: 'https://api.groq.com/openai/v1', key: '', models: [] }, { id: 'groq', models: undefined }))
+    && !('models' in pv.kbPvNewProfile({ tab: 'catalog', prov: 'x', id: 'x', url: 'https://x/v1', key: '', models: [] })))
   ok('a new profile with no key records no reference (provider-native authentication)', !('apiKeyEnv' in pv.kbPvNewProfile({ tab: 'custom', id: 'a', url: 'https://a/v1', key: '', models: [{ id: 'x' }] })))
   ok('a local or private server is told apart from a public one (localhost, 127.x, ::1, 10.x, 172.16-31.x, 192.168.x, *.local; a public address or name is not)',
     ['http://localhost:11434/v1', 'http://127.0.0.1:1234/v1', 'http://[::1]:11434/v1', 'http://10.0.2.2:11434/v1', 'http://172.20.1.5/v1', 'http://192.168.1.20:11434/v1', 'http://my-mac.local:11434/v1', 'http://user@localhost/v1'].every((u) => pv.kbPvKeylessUrl(u) === true)
@@ -201,6 +214,24 @@ console.log('\n── provider writes: pure rules ──')
     && !('apiKeyEnv' in pv.kbPvNewProfile({ tab: 'custom', id: 'gw', url: 'https://gw.example/v1', key: '', models: [{ id: 'x' }] })))
   const blk = (d, taken) => pv.kbPvAddBlock(d, taken || [])
   ok('add rules: pick first, then slug, taken, models (custom), URL, template', blk({ tab: 'catalog', prov: '', id: 'a', url: 'https://a' }) === 'pick' && blk({ tab: 'custom', id: 'Bad Slug', url: 'https://a', models: [{ id: 'm' }] }) === 'slug' && blk({ tab: 'custom', id: 'a', url: 'https://a', models: [{ id: 'm' }] }, ['a']) === 'taken' && blk({ tab: 'custom', id: 'a', url: 'https://a', models: [] }) === 'models' && blk({ tab: 'custom', id: 'a', url: 'nope', models: [{ id: 'm' }] }) === 'url' && blk({ tab: 'catalog', prov: 'x', id: 'a', url: 'https://x.${ID}.example' }) === 'template' && blk({ tab: 'catalog', prov: 'x', id: 'a', url: 'https://ok/v1' }) === null)
+}
+
+console.log('\n── Vercel Token Pass: the bundled fallback catalogue and its fusion with the host one ──')
+{
+  const tpStart = src.indexOf('const TOKEN_PASS_MODELS = [')
+  const provStart = src.indexOf('const PROV_CATALOG = [')
+  const provEnd = src.indexOf('// « free models under quota » links')
+  ok('the fallback PROV_CATALOG carries vercel-token-pass with the same nine curated models', tpStart > 0 && provStart > tpStart && provEnd > provStart)
+  const { PROV_CATALOG } = new Function(src.slice(tpStart, provStart) + '\n' + src.slice(provStart, provEnd) + '\nreturn { PROV_CATALOG }')()
+  const fb = PROV_CATALOG.find((p) => p.id === 'vercel-token-pass')
+  ok('fallback entry: name, gateway URL, AI Gateway env, Vercel logo and the nine featured ids',
+    fb !== undefined && fb.nom === 'Vercel Token Pass' && fb.url === 'https://ai-gateway.vercel.sh/v1' && fb.env === 'AI_GATEWAY_API_KEY' && fb.logo === 'vercel'
+    && fb.models.length === 9 && fb.models[0].id === 'moonshotai/kimi-k3' && fb.models[8].id === 'amazon/ergo-1.0')
+  const fusionSrc = src.slice(src.indexOf('const kbCatalogueFusion ='), src.indexOf('const catDe ='))
+  const fusion = new Function('PROV_CATALOG', fusionSrc + '\nreturn kbCatalogueFusion')(PROV_CATALOG)
+  const merged = fusion([{ id: 'openai', nom: 'OpenAI', env: 'OPENAI_API_KEY', url: 'https://api.openai.com/v1', doc: '', logo: false }])
+  const fused = merged.find((p) => p.id === 'vercel-token-pass')
+  ok('catalogue fusion keeps the curated models of a fallback entry the host list does not hold', fused !== undefined && fused.models !== undefined && fused.models.length === 9 && fused.models[0].id === 'moonshotai/kimi-k3')
 }
 
 console.log('\n── provider writes: the actions, against a fake settings and credential store ──')
@@ -247,8 +278,8 @@ console.log('\n── provider writes: the actions, against a fake settings and 
     }
     const kbMLoad = async () => { log.push(['load']); KBM.revision = settings.revision; KBM.routes = Object.keys(settings.providers); KBM.userProviders = settings.providers }
     const kbMOBJ = (v) => (v === null || v === undefined || typeof v !== 'object' || Array.isArray(v)) ? {} : v
-    const fns = new Function('m', 'kbMApi', 'KBM', 'KB_NS', 'kbMLoad', 'kbMJournal', 'kbMTimeout', 'fetch', 'kbMOBJ', body)(
-      (k) => k, () => api, KBM, 'llm-pi-ai', kbMLoad, async () => {}, (p) => p, fakeFetch, kbMOBJ)
+    const fns = new Function('m', 'kbMApi', 'KBM', 'KB_NS', 'kbMLoad', 'kbMJournal', 'kbMTimeout', 'fetch', 'kbMOBJ', 'catDe', body)(
+      (k) => k, () => api, KBM, 'llm-pi-ai', kbMLoad, async () => {}, (p) => p, fakeFetch, kbMOBJ, o.catDe || (() => null))
     return { fns, KBM, settings, creds, log, file }
   }
   const rejects = async (fn) => { try { await fn(); return null } catch (e) { return String(e && e.message ? e.message : e) } }
@@ -258,6 +289,12 @@ console.log('\n── provider writes: the actions, against a fake settings and 
   let r = await w.fns.kbPvCreate({ tab: 'custom', id: 'gw', name: 'Gateway', url: 'https://gw/v1', proto: 'anthropic-messages', key: 'sk-9', env: '', models: [{ id: 'm1', name: 'M1' }] })
   ok('create: the route is written, THEN the key, then the list reloads', /settings:set:providers\.gw > cred\.set:GW_API_KEY > load/.test(steps(w)), steps(w))
   ok('create: the profile holds the reference, the vault holds the key, settings never see it', w.settings.providers.gw.apiKeyEnv === 'GW_API_KEY' && w.creds.GW_API_KEY === 'sk-9' && JSON.stringify(w.settings).indexOf('sk-9') < 0 && r.keyOk === true)
+  const catTp = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'provider-catalog.json'), 'utf8')).providers.find((p) => p.id === 'vercel-token-pass')
+  w = world({ catDe: (slug) => (slug === 'vercel-token-pass' ? catTp : null) })
+  r = await w.fns.kbPvCreate({ tab: 'catalog', prov: 'vercel-token-pass', id: 'vercel-token-pass', name: 'Vercel Token Pass', url: catTp.url, key: '', models: [] })
+  ok('create: Vercel Token Pass from the catalogue is saved with the curated nine models even with no key, and asks no live list',
+    w.settings.providers['vercel-token-pass'].models.length === 9 && w.settings.providers['vercel-token-pass'].models[0].id === 'moonshotai/kimi-k3'
+    && !w.log.some((l) => String(l[0]).includes('fetch')) && /settings:set:providers\.vercel-token-pass > load/.test(steps(w)), steps(w))
   w = world()
   r = await w.fns.kbPvCreate({ tab: 'custom', id: 'ollama-mac', name: 'Ollama on my Mac', url: 'http://localhost:11434/v1', key: '', models: [{ id: 'qwen' }] })
   ok('create: a local server with no key typed is saved with the placeholder in the vault, so a turn does not fail with « No API key for provider »', w.settings.providers['ollama-mac'].apiKeyEnv === 'OLLAMA_MAC_API_KEY' && w.creds.OLLAMA_MAC_API_KEY === 'no-key-required' && r.keyOk === true && JSON.stringify(w.settings).indexOf('no-key-required') < 0)

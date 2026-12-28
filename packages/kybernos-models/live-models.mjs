@@ -117,6 +117,34 @@ export const readListing = (body) => {
   return out
 }
 
+/**
+ * The curated models of a catalogue entry, as a listing answer. A provider whose entry carries its own `models`
+ * list (Vercel Token Pass: nine featured models on a gateway that lists hundreds) only ever exposes those.
+ * `null` when the entry has no usable curated list. Pure.
+ * @returns {Array<{id:string,name:string,contextWindow?:number,maxTokens?:number,inputModalities?:string[]}>|null}
+ */
+export const curatedListing = (entry) => {
+  if (!isObj(entry) || !Array.isArray(entry.models) || entry.models.length === 0) return null
+  const seen = new Set()
+  const out = []
+  for (const m of entry.models) {
+    if (!isObj(m)) continue
+    const id = label(m.id)
+    if (id === undefined || id.length > MAX_ID || seen.has(id)) continue
+    seen.add(id)
+    const one = { id, name: label(m.name) || id }
+    const contextWindow = capacity(m.contextWindow)
+    const maxTokens = capacity(m.maxTokens)
+    const input = modalities(m.input)
+    if (contextWindow !== undefined) one.contextWindow = contextWindow
+    if (maxTokens !== undefined) one.maxTokens = maxTokens
+    if (input !== undefined) one.inputModalities = input
+    out.push(one)
+    if (out.length >= MAX_MODELS) break
+  }
+  return out.length > 0 ? out : null
+}
+
 /** The request headers: the profile's own, then the protocol's auth. A header the profile holds cannot override the key. Pure. */
 export const requestHeaders = (api, key, extra) => {
   const h = { accept: 'application/json' }
@@ -237,7 +265,12 @@ export const liveModels = async (req, ctx = {}) => {
   const target = resolveTarget(req, profile, ctx.entry === undefined ? null : ctx.entry)
   if (target.ok !== true) return target
   const key = target.typedKey !== null ? target.typedKey : await keyFor(ctx.credentials, target.keyRef)
-  return fetchLive({ baseURL: target.baseURL, api: target.api, key, headers: target.headers, fetch: ctx.fetch, timeoutMs: ctx.timeoutMs })
+  const live = await fetchLive({ baseURL: target.baseURL, api: target.api, key, headers: target.headers, fetch: ctx.fetch, timeoutMs: ctx.timeoutMs })
+  if (live.ok === true) {
+    const curated = curatedListing(ctx.entry === undefined ? null : ctx.entry)
+    if (curated !== null) return { ...live, models: curated }
+  }
+  return live
 }
 
 
@@ -369,7 +402,8 @@ export const checkDeclared = async (req, ctx = {}) => {
       models: declared.map((id) => ({ id, installed: null }))
     }
   }
-  return { ok: true, reachable: true, url: live.url, ...declaredAgainstLive(declared, live.models) }
+  const curated = curatedListing(ctx.entry === undefined ? null : ctx.entry)
+  return { ok: true, reachable: true, url: live.url, ...declaredAgainstLive(declared, curated !== null ? curated : live.models) }
 }
 
 
@@ -461,7 +495,8 @@ export const refreshProviderModels = async (route, ctx = {}) => {
     if (key === null) return done('skipped', { reason: 'no-key' })
     const live = await fetchLive({ baseURL: target.baseURL, api: target.api, key, headers: target.headers, fetch: ctx.fetch, timeoutMs: ctx.timeoutMs })
     if (live.ok !== true) return done('error', { error: live.error, ...(live.status !== undefined ? { httpStatus: live.status } : {}) })
-    const merged = mergeLiveModels(userProfile.models, live.models)
+    const curated = curatedListing(ctx.entry === undefined ? null : ctx.entry)
+    const merged = mergeLiveModels(userProfile.models, curated !== null ? curated : live.models)
     if (merged.added.length === 0 && merged.renamed.length === 0) return done('ok')
     if (typeof ctx.writeModels !== 'function') return done('skipped', { reason: 'no-write', added: merged.added, renamed: merged.renamed })
     try {

@@ -256,11 +256,13 @@ providers of [models.dev](https://github.com/anomalyco/models.dev)
 
 | Host route | Answer |
 | --- | --- |
-| `GET /kybernos-models/providers` | `provider-catalog.json`: `{version, source, providers:[{id, nom, env, url, doc, logo, modele?}]}` |
+| `GET /kybernos-models/providers` | `provider-catalog.json`: `{version, source, providers:[{id, nom, env, url, doc, logo, modele?, models?}]}` |
 | `GET /kybernos-models/logo?id=<id>` | cleaned SVG (`logos/<id>.svg`), 404 otherwise; strict CSP, 24 h cache |
 
 Both are read from disk, no network call. The generator that built `provider-catalog.json` from a clone of models.dev
 (`build-provider-catalog.mjs`) is not in this repository any more: until it is restored, the JSON file is the source.
+An entry may carry a curated `models` list (`vercel-token-pass`, Vercel Token Pass): that provider only ever lists those
+models, both when added and when refreshed, instead of the hundreds the shared gateway endpoint returns.
 
 - Many big providers (OpenAI, Groq, Mistral…) have no `api` field in models.dev: the script
   completes them with their OpenAI-compatible endpoint (`FALLBACK_URL`). Providers with a
