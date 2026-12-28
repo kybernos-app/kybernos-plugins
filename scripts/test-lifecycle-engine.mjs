@@ -115,6 +115,11 @@ ok('sous le minimum → refus aussi', c4.verdict === 'refuse', JSON.stringify(c4
   }
   ok('a missing candidate list cannot open the gap', check(candidate, false, { ...policy, testees: undefined }) === 'refuse')
   ok('an inconsistent default ceiling fails closed', check(stable, true, { ...policy, defaultMax: '0.5.0' }) === 'refuse')
+  const actual = JSON.parse(readFileSync(join(ICI, '..', 'dsh-compat.json'), 'utf8')).dsh
+  ok('RC1 is an explicit test target only; no automatic upgrade or intermediate releases',
+    actual.defaultMax === stable && check('0.4.0-rc.1', false, actual) === 'ok' &&
+    check('0.4.0-rc.1', true, actual) === 'refuse' && check(candidate, false, actual) === 'ok' &&
+    ['0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.2'].every(v => check(v, false, actual) === 'refuse'))
 }
 
 // ── 1ter. the Node that runs the engine ───────────────────────────────────
