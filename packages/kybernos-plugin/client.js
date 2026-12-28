@@ -5847,6 +5847,19 @@ const KB_RUNS_NOTE_WINDOW_MS = 10 * 60 * 1000
 const KB_RUNS_GRAPH_TOOLS = 6
 
 /** The history of an automation → its runs, newest first. */
+// A home session can contain several runs. A legacy repeated session without
+// a request ID cannot safely be attributed to any one occurrence.
+const kbRunLookup = r => !r || !r.sessionId ? null : r.runId ? r.sessionId + '~' + r.runId : r.shared ? null : r.sessionId
+const kbRunSummary = (r, sums) => {
+  const key = kbRunLookup(r)
+  return key && sums && Object.hasOwn(sums, key) ? sums[key] : undefined
+}
+const kbRunKey = (r, i, runs) => {
+  if (r.runId) return kbRunLookup(r)
+  let duplicate = 0
+  for (let j = i + 1; j < runs.length; ++j) if (runs[j].at === r.at && runs[j].sessionId === r.sessionId) duplicate++
+  return JSON.stringify([r.sessionId, r.at, duplicate])
+}
 const kbRunsOf = (history) => {
   const list = Array.isArray(history) === true ? history : []
   const entries = []
@@ -5857,6 +5870,7 @@ const kbRunsOf = (history) => {
     if (e.status === 'trial' || e.status === 'skipped') continue
     const ms = new Date(e.at).getTime()
     entries.push({
+      runId: typeof e.runId === 'string' && /^[a-f0-9]{24}$/.test(e.runId) ? e.runId : null,
       revision: typeof e.revision === 'string' && /^[a-f0-9]{24}$/.test(e.revision) ? e.revision : null,
       at: typeof e.at === 'string' ? e.at : '',
       ms: Number.isFinite(ms) === true ? ms : null,
@@ -5880,6 +5894,14 @@ const kbRunsOf = (history) => {
       if (host !== null) { host.status = 'error'; host.error = e.error; host.noted = true; continue }
     }
     runs.push({ ...e, noted: false })
+  }
+  const seen = new Map()
+  for (const r of runs) {
+    if (!r.sessionId) continue
+    if (r.runId) r.shared = true
+    const other = seen.get(r.sessionId)
+    if (other) { other.shared = true; r.shared = true }
+    seen.set(r.sessionId, r)
   }
   return runs.reverse()
 }
@@ -5948,7 +5970,7 @@ const kbAutomationHome = (tasks, nowMs, sums) => {
       if (!pending && Number.isFinite(next) && next > nowMs && next <= 8640000000000000) upcoming.push(item('scheduled', new Date(next).toISOString()))
     }
     const last = kbRunsOf(t.history)[0]
-    const failed = last && kbRunState(last, sums && sums[last.sessionId]) === 'failed'
+    const failed = last && kbRunState(last, kbRunSummary(last, sums)) === 'failed'
     if (pending) attention.push(item('approval', null))
     else if (failed) attention.push(item('failure', last.at))
     if (last && last.ms !== null && last.at && last.ms <= nowMs) recent.push(item(failed ? 'failure' : 'started', last.at))
@@ -5979,7 +6001,7 @@ const kbRunStats = (runs, sums) => {
   let failed = 0
   let completed = 0
   for (const r of runs) {
-    const sum = r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined
+    const sum = kbRunSummary(r, sums)
     const state = kbRunState(r, sum)
     if (state === 'failed') failed += 1
     if (state === 'completed') completed += 1
@@ -6033,7 +6055,7 @@ const kbRunAgo = (ms, now, locale) => {
 const kbRunCardFigures = (history, sums) => {
   const runs = kbRunsOf(history)
   const recent = runs.slice(0, 20)
-  const sumOf = (r) => (r !== null && r !== undefined && r.sessionId !== null && sums !== null && typeof sums === 'object' && sums[r.sessionId] !== undefined && sums[r.sessionId] !== null ? sums[r.sessionId] : undefined)
+  const sumOf = (r) => kbRunSummary(r, sums)
   const { completed, failed } = kbRunStats(recent, sums)
   const decided = completed + failed
   const last = runs.length > 0 ? runs[0] : null
@@ -6059,7 +6081,7 @@ const kbRunCardFigures = (history, sums) => {
  */
 const kbRunBars = (history, sums) => {
   const runs = kbRunsOf(history).slice(0, 10)
-  const bars = runs.map((r) => (kbRunState(r, r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined) === 'failed' ? 'bad' : 'ok')).reverse()
+  const bars = runs.map((r) => (kbRunState(r, kbRunSummary(r, sums)) === 'failed' ? 'bad' : 'ok')).reverse()
   const bad = bars.filter((b) => b === 'bad').length
   return { bars, pct: runs.length === 0 ? null : Math.round(((runs.length - bad) / runs.length) * 100) }
 }
@@ -6084,7 +6106,7 @@ const kbRunUses = (history, sums, limit) => {
   let latest = ''
   const add = (map, name, extra) => { if (typeof name !== 'string' || name === '') return; const e = map.get(name); if (e === undefined) map.set(name, Object.assign({ name, count: 1 }, extra)); else e.count += 1 }
   for (const r of runs) {
-    const sum = r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined
+    const sum = kbRunSummary(r, sums)
     if (sum === undefined || sum === null) continue
     read += 1
     if (sum.selected === true) chosen = true
@@ -27526,12 +27548,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // The journals of the newest runs of an automation, read into the page's cache (five per call), for what the Workflow tab says the runs used.
     const kbUseRunSums = (history, limit) => {
       const pair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
-      const ids = kbRunsOf(history).filter((r) => r.sessionId !== null).slice(0, limit).map((r) => r.sessionId)
+      const ids = kbRunsOf(history).slice(0, limit).map(kbRunLookup).filter(Boolean)
       const key = ids.join(',')
       React.useEffect(() => kbRunsRead(ids, (add) => pair[1]((prev) => Object.assign({}, prev, add))), [key])
       return pair[0]
     }
-    const kbRunKey = (r, i) => (r.sessionId || 'x') + ':' + r.at + ':' + String(i)
     const kbRevisionLabel = revision => typeof revision === 'string' && /^[a-f0-9]{24}$/.test(revision)
       ? h('small', { className: 'kbrn-mono', 'data-kb': 'run-revision', title: revision }, kbt('tasks.versions.ref') + ' ' + revision.slice(0, 8)) : null
     const KB_RUN_ICONS = { bash: '>_', skill: '✦', read: '▤', write: '✎', edit: '✎', job_output: '⧗', lesson_write: '✎' }
@@ -27555,8 +27576,10 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const sums = props.sums !== null && typeof props.sums === 'object' ? props.sums : {}
       const locale = kbBoardLocale()
       const runs = kbRunsOf(t.history)
-      // One entry per chat: an automation that keeps to ONE chat has the same session on many runs, and its journal must be counted once.
-      const ids = Array.from(new Set(runs.filter((r) => r.sessionId !== null).slice(0, KB_ASHEET_RUNS).map((r) => r.sessionId)))
+      // Session-level spend also includes human turns. Never bill it to a shared run.
+      const measured = runs.filter(r => r.sessionId !== null).slice(0, KB_ASHEET_RUNS)
+      const sharedCosts = measured.some(r => r.shared || t.sessionMode === 'home')
+      const ids = sharedCosts ? [] : Array.from(new Set(measured.map(kbRunLookup)))
       const key = ids.join(',')
       const fullPair = React.useState(false)
       // The Where card opens on the publishing controls (this computer or a cloud computer); it opens by itself for an automation that is already on a cloud computer, to show how it is going.
@@ -27583,9 +27606,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const cost = kbAutoSheetCostOf(ids, costs)
       const stats = kbRunStats(runs, sums)
       // The verdict of a run is its journal's when it was read, the history's otherwise (kbRunState): the bars and the figures say the same.
-      const bars = runs.slice(0, 10).map((r) => kbRunState(r, r.sessionId !== null ? sums[r.sessionId] : undefined)).filter((state) => state === 'completed' || state === 'failed').reverse()
+      const bars = runs.slice(0, 10).map((r) => kbRunState(r, kbRunSummary(r, sums))).filter((state) => state === 'completed' || state === 'failed').reverse()
       const last = runs.length > 0 ? runs[0] : null
-      const lastSum = last !== null && last.sessionId !== null ? sums[last.sessionId] : undefined
+      const lastSum = kbRunSummary(last, sums)
       const kv = (k, label, val, first) => h('div', { key: k, className: 'kba-sk' + (first === true ? ' first' : ''), 'data-kb': 'sheet-' + k },
         h('span', { className: 'kba-sk-k' }, label), h('span', { className: 'kba-sk-v' }, val))
       const small = (k, text) => h('small', { key: k }, text)
@@ -27635,9 +27658,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         kv('approvals', kbe('Approvals'), f.approvals === 'auto' ? kbt('tasks.auto') : kbt('tasks.ask'), true),
         kv('limit', kbe('Time limit'), f.maxMinutes > 0 ? f.maxMinutes + ' ' + kbe('min') : kbe('None')),
         kv('onwrite', kbe('If I write in it'), f.onWrite === 'stop' ? kbe('The run stops') : kbe('The run finishes'))])
-      const calls = ids.map((id) => { const s = sums[id]; return s !== undefined && s !== null && typeof s.nodeCount === 'number' ? s.nodeCount : null })
+      const calls = measured.map((run) => { const s = kbRunSummary(run, sums); return s !== undefined && s !== null && typeof s.nodeCount === 'number' ? s.nodeCount : null })
       const costBig = cost.pending > 0 || cost.read === 0 || cost.eur === null ? '—' : kbFmtMoney(cost.eur, 'EUR', 2)
-      const costSub = ids.length === 0 ? kbe('Not run yet') : (cost.pending > 0 ? kbe('Reading the journals…') : cost.read === 0 ? kbe('No journal could be read')
+      const costSub = sharedCosts ? kbt('tasks.runs.sharedCost') : ids.length === 0 ? kbe('Not run yet') : (cost.pending > 0 ? kbe('Reading the journals…') : cost.read === 0 ? kbe('No journal could be read')
         : (cost.tokens > 0 ? kbFmtNum(cost.tokens) + ' ' + kbe('tokens') : kbe('No model call')) + (cost.unpriced > 0 || (cost.eur === null && cost.tokens > 0) ? ' · ' + kbe('not priced') : ''))
       const costCard = card('cost', 'chart', kbe('Cost'), ids.length > 0 ? kbe('last {n} sessions').replace('{n}', () => String(ids.length)) : '', null, [
         h('div', { key: 'b', className: 'kba-sheet-bigrow' }, h('span', { className: 'kba-sheet-big', 'data-kb': 'sheet-cost-total' }, costBig), h('span', { className: 'kba-sheet-note' }, costSub)),
@@ -27704,20 +27727,21 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const selKey = props.sel !== null && keys.indexOf(props.sel) >= 0 ? props.sel : (keys.length > 0 ? keys[0] : null)
       const selRun = selKey !== null ? runs[keys.indexOf(selKey)] : null
       const selId = selRun !== null ? selRun.sessionId : null
-      const ids = runs.filter((r) => r.sessionId !== null).slice(0, 20).map((r) => r.sessionId)
+      const selLookup = kbRunLookup(selRun)
+      const ids = runs.slice(0, 20).map(kbRunLookup).filter(Boolean)
       const idsKey = ids.join(',')
       // What each run did: five journals per call, so the list fills in as they are read. A run still open is read again next time.
       React.useEffect(() => kbRunsRead(ids, (add) => setSums((prev) => Object.assign({}, prev, add))), [idsKey])
       // The input and output of the steps of the run that is open, asked for that one run only.
       React.useEffect(() => {
-        if (selId === null || det[selId] !== undefined) return undefined
+        if (selLookup === null || (det[selLookup] !== undefined && det[selLookup] !== 'loading')) return undefined
         let alive = true
-        setDet((prev) => Object.assign({}, prev, { [selId]: 'loading' }))
-        kbRunsFetch([selId], true).then((got) => { if (alive === true) setDet((prev) => Object.assign({}, prev, { [selId]: got[selId] !== undefined ? got[selId] : 'none' })) })
+        setDet((prev) => Object.assign({}, prev, { [selLookup]: 'loading' }))
+        kbRunsFetch([selLookup], true).then((got) => { if (alive === true) setDet((prev) => Object.assign({}, prev, { [selLookup]: got[selLookup] !== undefined ? got[selLookup] : 'none' })) })
         return () => { alive = false }
-      }, [selId])
+      }, [selLookup])
       if (runs.length === 0) return h('div', { className: 'kba-sesscroll' }, h('div', { className: 'kba-empty' }, props.emptyText))
-      const sumOf = (r) => (r.sessionId !== null && sums[r.sessionId] !== undefined && sums[r.sessionId] !== null ? sums[r.sessionId] : null)
+      const sumOf = (r) => kbRunSummary(r, sums) ?? null
       const sel = sumOf(selRun)
       const state = kbRunState(selRun, sel)
       const stats = kbRunStats(runs, sums)
@@ -27730,8 +27754,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // Sessions: the executions on the left; on the right the one that is open: what it says about itself, its graph, an inspector for the
       // card that is chosen, and what it used.
       const g = kbRunGraph(sel, state === 'failed')
+      const startLabel = kbt(selId === null ? (state === 'failed' ? 'tasks.runs.attempt' : 'tasks.runs.pending') : 'tasks.runs.started')
       const nodeView = g.nodes.map((n) => {
-        if (n.type === 'start') return { kind: 'trg', icon: '▶', title: kbt('tasks.runs.started'), sub: kbRunFmtHm(selRun.at, locale), st: null }
+        if (n.type === 'start') return { kind: 'trg', icon: '▶', title: startLabel, sub: kbRunFmtHm(selRun.at, locale), st: null }
         if (n.type === 'more') return { kind: 'gry', icon: '…', title: kbt('tasks.runs.more').replace('{n}', String(n.n)), sub: kbt('tasks.runs.moresub'), st: null }
         if (n.type === 'final') return { kind: 'gry', icon: '≡', title: kbt('tasks.runs.final'), sub: kbRunFmtDur(n.thinkMs), st: n.ok === false ? 'bad' : 'ok' }
         // What the call stands for (a skill, an app, a teammate of the Agent Team, a plain tool); a host that does not say reads the kind.
@@ -27747,7 +27772,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const runLinks = g.nodes.slice(1).map((n, i) => ({ from: 'n' + i, to: 'n' + (i + 1), label: g.labels[i] !== null && g.labels[i] !== undefined ? kbRunFmtBytes(g.labels[i]) : null, tone: nodeView[i + 1].st === 'bad' ? 'bad' : (nodeView[i].st !== 'bad' && nodeView[i + 1].st === 'ok' ? 'ok' : null) }))
       const graph = h(KbFlowCanvas, { nodes: runCards, links: runLinks, selId: ix === null ? null : 'n' + ix, onSelect: (id) => { const i = Number(String(id).slice(1)); setNodeIdx(ix === i ? null : i); setRaw(false) }, storeKey: 'run.' + String(props.taskId), fitHeight: 480 })
       // The inspector of the card that is chosen: how that step went, what it did, what it got and gave, and what it used.
-      const detail = selId !== null && det[selId] !== undefined && det[selId] !== 'loading' && det[selId] !== 'none' ? det[selId] : null
+      const detail = selId !== null && det[selLookup] !== undefined && det[selLookup] !== 'loading' && det[selLookup] !== 'none' ? det[selLookup] : null
       const toolNode = ix !== null && g.nodes[ix] !== undefined && g.nodes[ix].type === 'tool' ? g.nodes[ix] : null
       const exact = detail !== null && Array.isArray(detail.nodes) === true && toolNode !== null ? detail.nodes[ix - 1] : null
       const oneLine = (v) => { const t = String(v).replace(/\s+/g, ' ').trim(); return t.length > 160 ? t.slice(0, 159) + '…' : t }
@@ -27762,12 +27787,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           if (typeof n.outBytes === 'number') rows.push(kv(kbt('tasks.runs.outsize'), kbRunFmtBytes(n.outBytes)))
           if (typeof n.approval === 'string') rows.push(kv(kbt('tasks.journal.approval'), n.approval))
         } else if (n.type === 'final') rows.push(kv(kbt('tasks.runs.think'), kbRunFmtDur(n.thinkMs)))
-        else if (n.type === 'start') rows.push(kv(kbt('tasks.runs.started'), kbRunFmtHm(selRun.at, locale)))
+        else if (n.type === 'start') rows.push(kv(startLabel, kbRunFmtHm(selRun.at, locale)))
         const body = [isec('run', kbt('tasks.runs.thisrun'), rows)]
         if (n.type === 'tool') {
           body.push(isec('did', kbt('tasks.runs.whatdid'), h('p', { className: 'kbrn-p' }, n.label)))
           body.push(isec('io', kbt('tasks.runs.input') + ' · ' + kbt('tasks.runs.output'),
-            (selId !== null && det[selId] === 'loading') ? h('span', { className: 'kbrn-dim' }, kbt('tasks.runs.reading'))
+            (selId !== null && det[selLookup] === 'loading') ? h('span', { className: 'kbrn-dim' }, kbt('tasks.runs.reading'))
               : (exact === null || exact === undefined || typeof exact.in !== 'string') ? h('span', { className: 'kbrn-dim' }, kbt('tasks.runs.noio'))
                 : h('div', { className: 'kbrn-io' },
                   kv(kbt('tasks.runs.input'), oneLine(exact.in)),
@@ -27827,7 +27852,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const stage = h('div', { className: 'kbrn-stage' + (insp !== null ? ' insp' : '') }, h('div', { className: 'kbrn-main' }, graph, about), insp)
       // The run is read as the chat's Journal (Story, Flow); « Advanced » is this pane's own view of it (who ran, the graph, the inspector, the cards).
       // A run with no chat, or a host where the Journal did not start, keeps that view as it was.
-      const asJournal = selId !== null && kbJournalShell !== null
+      const asJournal = selId !== null && kbJournalShell !== null && !selRun.shared
       return h('div', { className: 'kba-sesscroll', 'data-kb': 'runs-sessions' },
         h('div', { className: 'kbrn-strip', 'data-kb': 'runs-strip' }, [[kbt('tasks.runs.stat.runs'), String(stats.runs), false], [kbt('tasks.runs.stat.failed'), String(stats.failed), stats.failed > 0], [kbt('tasks.runs.stat.median'), kbRunFmtDur(stats.median), false], [kbt('tasks.runs.stat.slowest'), kbRunFmtDur(stats.slowest), false]].map((x, k) => h('span', { key: k, className: x[2] === true ? 'bad' : '' }, x[0] + ' ', h('b', null, x[1])))),
         h('div', { className: 'kbrn-sess' }, listCol,
@@ -27974,7 +27999,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const [requested, setPage] = React.useState(1)
       const { tasks, page, pages } = kbAutoCardPage(props.tasks, requested)
       React.useEffect(() => { if (requested !== page) setPage(page) }, [requested, page])
-      const lastIds = tasks.map((t) => { const r = kbRunsOf(t.history)[0]; return r !== undefined ? r.sessionId : null }).filter((x) => x !== null)
+      const lastIds = tasks.map((t) => { const r = kbRunsOf(t.history)[0]; return kbRunLookup(r) }).filter((x) => x !== null)
       const idsKey = lastIds.join(',')
       React.useEffect(() => kbRunsRead(lastIds, (add) => sumPair[1]((prev) => Object.assign({}, prev, add))), [idsKey])
       const now = Date.now()
@@ -29794,7 +29819,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const scanFailures = Array.isArray(tbAuto[0].types) && tbAuto[0].types.includes('attention')
       const readList = detail === null && (section === 'journal' || (section === 'yours' && (boardView !== 'cards' || scanFailures)))
       const listRuns = (readList && Array.isArray(tasks) ? tasks : []).map((t) => kbRunsOf(t !== null && typeof t === 'object' ? t.history : null).slice(0, 10))
-      const listRunIds = Array.from({ length: 10 }, (x, i) => listRuns.map((r) => (r[i] !== undefined ? r[i].sessionId : null))).flat().filter((x) => x !== null)
+      const listRunIds = Array.from({ length: 10 }, (x, i) => listRuns.map((r) => kbRunLookup(r[i]))).flat().filter((x) => x !== null)
       React.useEffect(() => kbRunsRead(listRunIds, (add) => listSumPair[1]((prev) => Object.assign({}, prev, add))), [listRunIds.join(',')])
       // The computer's load, for the banner: an automation held back by the cap is not a stopped scheduler.
       const machineLoadPair = React.useState(null)
@@ -30221,7 +30246,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const cloudWait = cloudLinked === true && kbwPending(cloudAsksPair[0][t.cloud.computerId], t.id).length > 0
         const cloudHist = cloudLinked === true ? kbwHistoryOf(cloudRunsPair[0][t.cloud.computerId], t.id) : null
         const newest = kbRunsOf(t.history)[0]
-        const failed = (last !== null && last.status === 'error') || cloudBad === true || (cloudLinked !== true && newest !== undefined && newest.sessionId !== null && kbRunState(newest, listSums[newest.sessionId]) === 'failed')
+        const failed = (last !== null && last.status === 'error') || cloudBad === true || (cloudLinked !== true && newest !== undefined && newest.sessionId !== null && kbRunState(newest, kbRunSummary(newest, listSums)) === 'failed')
         let lastLabel = kbt('tasks.no.session')
         let lastCls = ''
         if (runIds.indexOf(t.id) >= 0) { lastLabel = kbt('tasks.board.chip.running'); lastCls = 'run' }

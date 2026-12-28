@@ -152,7 +152,7 @@ import { expandOccurrences, parseOccurrenceRange } from './automation-occurrence
 import { lastTurnOutcome } from './session-outcome.mjs'
 import { cachedProjectionValues, canReadProjectionCache } from './projection-cache-read.mjs'
 import { goalFromEvents, goalFromProjection, sortGoals } from './project-goals.mjs'
-import { summarizeRun } from './automation-runs.mjs'
+import { summarizeRun, occurrenceEvents } from './automation-runs.mjs'
 import { localProgram } from './route-auth.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
@@ -757,6 +757,7 @@ const kbMakeTrigger = (deps) => {
                   ? { at, sessionId: null, status: 'skipped', error: r.skipped }
                   : { at, sessionId: null, status: 'error', error: r.err }
               if (typeof r.revision === 'string') entry.revision = r.revision
+              if (sid && r.res.runId) entry.runId = r.res.runId
               t.history = (Array.isArray(t.history) === true ? t.history : []).concat([entry]).slice(-20)
               // Nothing ran: `lastRun` stays the last real run; writing the line is what moves `updatedAt`.
               if (skipped !== true) t.lastRun = at
@@ -3032,7 +3033,8 @@ function boot(ctx, workerScope) {
         return typeof v[field] === 'string' ? v[field] : null
       }
       // Webhook bursts and concurrent manual starts can share a millisecond.
-      const requestId = RUN_REQUEST_PREFIX + String(task.id) + '-' + randomBytes(12).toString('hex')
+      const runId = randomBytes(12).toString('hex')
+      const requestId = RUN_REQUEST_PREFIX + String(task.id) + '-' + runId
       // `sessionMode: 'home'`: the runs happen in ONE session, posted as messages: the chat the automation was made in, or the session its first run created. A
       // session that is gone (the person deleted it) is replaced by a new one, which becomes the home from then on.
       const homeMode = task.sessionMode === 'home'
@@ -3163,7 +3165,7 @@ function boot(ctx, workerScope) {
           if (kbRunBoxes.size > 200) kbRunBoxes.delete(kbRunBoxes.keys().next().value)
         }
       }
-      return { sessionId }
+      return homeMode ? { sessionId, runId } : { sessionId }
     }
     // The tick itself (claim, fire, record) is the tested core; this only gives it the real
     // store and the real session start.
@@ -3687,7 +3689,7 @@ function boot(ctx, workerScope) {
           await kbTasksMutate(async (fresh) => {
             for (const x of fresh) {
               if (x !== null && typeof x === 'object' && x.id === id) {
-                x.history = (Array.isArray(x.history) ? x.history : []).concat([{ at: new Date().toISOString(), revision, sessionId: str(res && res.sessionId) || null, status: res && res.queued === true ? 'queued' : 'fired' }]).slice(-20)
+                x.history = (Array.isArray(x.history) ? x.history : []).concat([{ at: new Date().toISOString(), revision, ...(res?.runId ? { runId: res.runId } : {}), sessionId: str(res && res.sessionId) || null, status: res && res.queued === true ? 'queued' : 'fired' }]).slice(-20)
                 x.lastRun = new Date().toISOString()
                 x.updatedAt = x.lastRun
                 break
@@ -13503,7 +13505,7 @@ function boot(ctx, workerScope) {
           }
           if (fired === null || typeof fired !== 'object' || fired.refused !== undefined) return sendJson(res, 200, { ok: false, code: 'approval_required' })
           const sessionId = typeof fired.sessionId === 'string' ? fired.sessionId : null
-          await record({ sessionId, status: fired.queued === true ? 'queued' : 'fired' }).catch(() => null)
+          await record({ sessionId, ...(fired.runId ? { runId: fired.runId } : {}), status: fired.queued === true ? 'queued' : 'fired' }).catch(() => null)
           // No session service (the page is not open): nothing runs now, so the runner says so rather than waiting for a session that is not there.
           if (sessionId === null || fired.queued === true) return sendJson(res, 200, { ok: false, code: 'no_session' })
           sendJson(res, 200, { ok: true, sessionId })
@@ -13757,23 +13759,47 @@ function boot(ctx, workerScope) {
         if (await kbTasksAuthorized(req) !== true) return sendJson(res, 401, { ok: false, error: 'sign-in required' })
         try {
           const q = queryOf(req)
-          const ids = []
+          // Legacy clients request a session; newer home runs use session~occurrence.
+          // Bind each occurrence to a real retained history entry, not a supplied turn.
+          const ids = new Set()
           for (const raw of String(q.get('ids') || '').split(',')) {
-            const id = raw.trim()
-            if (/^[A-Za-z0-9_.-]{1,80}$/.test(id) === true && ids.indexOf(id) < 0 && ids.length < 20) ids.push(id)
+            const key = raw.trim()
+            if (/^[A-Za-z0-9_.-]{1,80}(?:~[a-f0-9]{24})?$/.test(key)) ids.add(key)
+            if (ids.size >= 20) break
           }
-          const detail = q.get('detail') === '1' && ids.length === 1
-          const runs = {}
-          if (persistence !== undefined && persistence !== null && typeof persistence.open === 'function') {
-            for (const id of ids) {
+          const detail = q.get('detail') === '1' && ids.size === 1
+          const requests = new Map()
+          if ([...ids].some(key => key.includes('~'))) {
+            for (const task of await kbTasksRead()) {
+              if (!Array.isArray(task?.history)) continue
+              for (const row of task.history) {
+                if (!row?.runId || !row.sessionId) continue
+                const key = row.sessionId + '~' + row.runId
+                if (ids.has(key)) requests.set(key, requests.has(key) ? null : RUN_REQUEST_PREFIX + task.id + '-' + row.runId)
+              }
+            }
+          }
+          const grouped = new Map()
+          for (const key of ids) {
+            if (key.includes('~') && !requests.get(key)) continue
+            const id = key.split('~')[0]
+            if (!grouped.has(id)) grouped.set(id, [])
+            grouped.get(id).push(key)
+          }
+          const runs = Object.create(null)
+          if (typeof persistence?.open === 'function') {
+            for (const [id, keys] of grouped) {
               let handle = null
               try {
                 handle = await persistence.open(id, 'read')
-                const read = await handle.read()
-                const summary = summarizeRun(read !== null && read !== undefined ? read.events : null, { detail })
-                if (summary !== null) runs[id] = summary
+                const events = (await handle.read())?.events
+                for (const key of keys) {
+                  const selected = key === id ? events : occurrenceEvents(events, requests.get(key))
+                  const summary = summarizeRun(selected, { detail })
+                  if (summary !== null) runs[key] = summary
+                }
               } catch (e) { /* unreadable or gone: nothing is claimed */ } finally {
-                try { if (handle !== null && handle !== undefined && typeof handle.close === 'function') await handle.close() } catch (e) { /* already closed */ }
+                try { await handle?.close?.() } catch (e) { /* already closed */ }
               }
             }
           }
@@ -14221,7 +14247,7 @@ function boot(ctx, workerScope) {
           }
           if (fired?.refused) return sendJsonPublic(res, 403, { ok: false, error: 'approval required' })
           const sessionId = typeof fired.sessionId === 'string' ? fired.sessionId : null
-          await record({ sessionId, status: fired.queued === true ? 'queued' : 'fired' }).catch(() => null)
+          await record({ sessionId, ...(fired.runId ? { runId: fired.runId } : {}), status: fired.queued === true ? 'queued' : 'fired' }).catch(() => null)
           if (viaQuery === true) {
             if (kbHookQueryWarned.has(hookId) !== true) { kbHookQueryWarned.add(hookId); try { console.warn('[kybers] webhook ' + hookId + ': the secret came in the address (?secret=), which is deprecated: send it in the x-hook-secret header') } catch (e) { /* console unavailable */ } }
             return sendJsonPublic(res, 202, { ok: true, accepted: true, sessionId, queued: fired.queued === true, warning: 'secret_in_query_deprecated' }, { deprecation: 'true', warning: '299 - "the secret in ?secret= is deprecated: send it in the x-hook-secret header"' })

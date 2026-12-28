@@ -1256,7 +1256,7 @@
       const scanFailures = Array.isArray(tbAuto[0].types) && tbAuto[0].types.includes('attention')
       const readList = detail === null && (section === 'journal' || (section === 'yours' && (boardView !== 'cards' || scanFailures)))
       const listRuns = (readList && Array.isArray(tasks) ? tasks : []).map((t) => kbRunsOf(t !== null && typeof t === 'object' ? t.history : null).slice(0, 10))
-      const listRunIds = Array.from({ length: 10 }, (x, i) => listRuns.map((r) => (r[i] !== undefined ? r[i].sessionId : null))).flat().filter((x) => x !== null)
+      const listRunIds = Array.from({ length: 10 }, (x, i) => listRuns.map((r) => kbRunLookup(r[i]))).flat().filter((x) => x !== null)
       React.useEffect(() => kbRunsRead(listRunIds, (add) => listSumPair[1]((prev) => Object.assign({}, prev, add))), [listRunIds.join(',')])
       // The computer's load, for the banner: an automation held back by the cap is not a stopped scheduler.
       const machineLoadPair = React.useState(null)
@@ -1683,7 +1683,7 @@
         const cloudWait = cloudLinked === true && kbwPending(cloudAsksPair[0][t.cloud.computerId], t.id).length > 0
         const cloudHist = cloudLinked === true ? kbwHistoryOf(cloudRunsPair[0][t.cloud.computerId], t.id) : null
         const newest = kbRunsOf(t.history)[0]
-        const failed = (last !== null && last.status === 'error') || cloudBad === true || (cloudLinked !== true && newest !== undefined && newest.sessionId !== null && kbRunState(newest, listSums[newest.sessionId]) === 'failed')
+        const failed = (last !== null && last.status === 'error') || cloudBad === true || (cloudLinked !== true && newest !== undefined && newest.sessionId !== null && kbRunState(newest, kbRunSummary(newest, listSums)) === 'failed')
         let lastLabel = kbt('tasks.no.session')
         let lastCls = ''
         if (runIds.indexOf(t.id) >= 0) { lastLabel = kbt('tasks.board.chip.running'); lastCls = 'run' }

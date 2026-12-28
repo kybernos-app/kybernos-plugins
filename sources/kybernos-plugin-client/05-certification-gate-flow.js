@@ -221,6 +221,19 @@ const KB_RUNS_NOTE_WINDOW_MS = 10 * 60 * 1000
 const KB_RUNS_GRAPH_TOOLS = 6
 
 /** The history of an automation → its runs, newest first. */
+// A home session can contain several runs. A legacy repeated session without
+// a request ID cannot safely be attributed to any one occurrence.
+const kbRunLookup = r => !r || !r.sessionId ? null : r.runId ? r.sessionId + '~' + r.runId : r.shared ? null : r.sessionId
+const kbRunSummary = (r, sums) => {
+  const key = kbRunLookup(r)
+  return key && sums && Object.hasOwn(sums, key) ? sums[key] : undefined
+}
+const kbRunKey = (r, i, runs) => {
+  if (r.runId) return kbRunLookup(r)
+  let duplicate = 0
+  for (let j = i + 1; j < runs.length; ++j) if (runs[j].at === r.at && runs[j].sessionId === r.sessionId) duplicate++
+  return JSON.stringify([r.sessionId, r.at, duplicate])
+}
 const kbRunsOf = (history) => {
   const list = Array.isArray(history) === true ? history : []
   const entries = []
@@ -231,6 +244,7 @@ const kbRunsOf = (history) => {
     if (e.status === 'trial' || e.status === 'skipped') continue
     const ms = new Date(e.at).getTime()
     entries.push({
+      runId: typeof e.runId === 'string' && /^[a-f0-9]{24}$/.test(e.runId) ? e.runId : null,
       revision: typeof e.revision === 'string' && /^[a-f0-9]{24}$/.test(e.revision) ? e.revision : null,
       at: typeof e.at === 'string' ? e.at : '',
       ms: Number.isFinite(ms) === true ? ms : null,
@@ -254,6 +268,14 @@ const kbRunsOf = (history) => {
       if (host !== null) { host.status = 'error'; host.error = e.error; host.noted = true; continue }
     }
     runs.push({ ...e, noted: false })
+  }
+  const seen = new Map()
+  for (const r of runs) {
+    if (!r.sessionId) continue
+    if (r.runId) r.shared = true
+    const other = seen.get(r.sessionId)
+    if (other) { other.shared = true; r.shared = true }
+    seen.set(r.sessionId, r)
   }
   return runs.reverse()
 }
@@ -322,7 +344,7 @@ const kbAutomationHome = (tasks, nowMs, sums) => {
       if (!pending && Number.isFinite(next) && next > nowMs && next <= 8640000000000000) upcoming.push(item('scheduled', new Date(next).toISOString()))
     }
     const last = kbRunsOf(t.history)[0]
-    const failed = last && kbRunState(last, sums && sums[last.sessionId]) === 'failed'
+    const failed = last && kbRunState(last, kbRunSummary(last, sums)) === 'failed'
     if (pending) attention.push(item('approval', null))
     else if (failed) attention.push(item('failure', last.at))
     if (last && last.ms !== null && last.at && last.ms <= nowMs) recent.push(item(failed ? 'failure' : 'started', last.at))
@@ -353,7 +375,7 @@ const kbRunStats = (runs, sums) => {
   let failed = 0
   let completed = 0
   for (const r of runs) {
-    const sum = r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined
+    const sum = kbRunSummary(r, sums)
     const state = kbRunState(r, sum)
     if (state === 'failed') failed += 1
     if (state === 'completed') completed += 1
@@ -407,7 +429,7 @@ const kbRunAgo = (ms, now, locale) => {
 const kbRunCardFigures = (history, sums) => {
   const runs = kbRunsOf(history)
   const recent = runs.slice(0, 20)
-  const sumOf = (r) => (r !== null && r !== undefined && r.sessionId !== null && sums !== null && typeof sums === 'object' && sums[r.sessionId] !== undefined && sums[r.sessionId] !== null ? sums[r.sessionId] : undefined)
+  const sumOf = (r) => kbRunSummary(r, sums)
   const { completed, failed } = kbRunStats(recent, sums)
   const decided = completed + failed
   const last = runs.length > 0 ? runs[0] : null
@@ -433,7 +455,7 @@ const kbRunCardFigures = (history, sums) => {
  */
 const kbRunBars = (history, sums) => {
   const runs = kbRunsOf(history).slice(0, 10)
-  const bars = runs.map((r) => (kbRunState(r, r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined) === 'failed' ? 'bad' : 'ok')).reverse()
+  const bars = runs.map((r) => (kbRunState(r, kbRunSummary(r, sums)) === 'failed' ? 'bad' : 'ok')).reverse()
   const bad = bars.filter((b) => b === 'bad').length
   return { bars, pct: runs.length === 0 ? null : Math.round(((runs.length - bad) / runs.length) * 100) }
 }
@@ -458,7 +480,7 @@ const kbRunUses = (history, sums, limit) => {
   let latest = ''
   const add = (map, name, extra) => { if (typeof name !== 'string' || name === '') return; const e = map.get(name); if (e === undefined) map.set(name, Object.assign({ name, count: 1 }, extra)); else e.count += 1 }
   for (const r of runs) {
-    const sum = r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined
+    const sum = kbRunSummary(r, sums)
     if (sum === undefined || sum === null) continue
     read += 1
     if (sum.selected === true) chosen = true

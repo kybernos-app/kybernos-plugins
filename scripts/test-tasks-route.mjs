@@ -277,6 +277,8 @@ writeFileSync(file, good)
   } finally { Date.now = realNow }
   const queued = sessions.prompts.slice(before)
   eq('same-millisecond starts in one chat have distinct request IDs', queued.length === 2 && queued.every(a => a.sessionId === h3 && a.requestId.startsWith('kb-task-')) && queued[0].requestId !== queued[1].requestId, true)
+  const ids = onDisk().find(x => x.id === home.id).history.slice(-2).map(r => r.runId)
+  eq('each home run persists its own request suffix for journal lookup', ids.length === 2 && ids.every((id, i) => /^[a-f0-9]{24}$/.test(id) && queued[i].requestId.endsWith('-' + id)) && ids[0] !== ids[1], true)
   // the chat the person made it in
   sessions.created = 0; sessions.prompts.length = 0; perm.log.length = 0
   const chat = await mk('Made in a chat')
