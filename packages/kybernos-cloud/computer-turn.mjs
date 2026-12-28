@@ -169,8 +169,20 @@ export function createComputerTurn(deps) {
         if (typeof computer !== 'string' || !UUID.test(computer)) return { ok: false, error: 'aucun_ordinateur_choisi', hint: 'No cloud computer is chosen: the person picks one in the composer\'s menu.' }
         if (!['hybrid', 'cloud'].includes(initialMode)) throw changed
         let extras = !!(input.context || input.files?.length || input.team)
-        // Read once: what the person allowed is what is sent, even if the environment is edited while the mission is prepared.
-        const env = typeof deps.environment === 'function' ? deps.environment(targetExec) : null
+        // Read once for the mission snapshot; guard() re-reads it before every outbound boundary below,
+        // never stores it outside this run and never logs it.
+        const readEnvironment = () => {
+          const value = typeof deps.environment === 'function' ? deps.environment(targetExec) : null
+          return value !== null && typeof value === 'object' ? value : null
+        }
+        const env = readEnvironment()
+        const sameEnvironment = (a, b) => a.workspaceId === b.workspaceId && a.id === b.id && a.name === b.name && a.text === b.text && a.own === b.own
+        const environmentChanged = () => {
+          if (env === null) return false
+          let fresh = null
+          try { fresh = readEnvironment() } catch (e) { return true }
+          return fresh === null || !sameEnvironment(env, fresh)
+        }
         const allowed = (own = env === null ? '' : env.own) => !deps.allowed || deps.allowed(exec, initialMode, mission, extras, own) === true
         const local = { ok: false, error: 'home_required', hint: 'Keep this request on Home. Do not retry remotely or strip context to bypass the restriction.' }
         if (!allowed()) return env !== null && env.own !== '' && allowed('') ? { ...local, hint: 'Keep this request on Home. Something written in the environment “' + env.name + '” (its variables, script, or the instructions and notes that go with it) matches the user\'s privacy rules, which keep it on this computer. Say so, and that it is changed in the Environment tab of the workspace.' } : local
@@ -185,7 +197,7 @@ export function createComputerTurn(deps) {
         }
         // Synchronous at every outbound boundary: no await between checking and sending.
         const guard = () => {
-          if (signal?.aborted || mode() !== initialMode || deps.target(targetExec) !== computer || deps.token() !== token || selectedModel(exec) !== model || !allowed()) throw changed
+          if (signal?.aborted || mode() !== initialMode || deps.target(targetExec) !== computer || deps.token() !== token || selectedModel(exec) !== model || environmentChanged() || !allowed()) throw changed
         }
         guard()
         const kaby = await thread(token)
