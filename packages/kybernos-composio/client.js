@@ -321,7 +321,7 @@ window.__ModuleLoader__.load(((m) => {
       'composio.savedlive': { fr: 'Clé enregistrée.', en: 'Key saved.' },
       'composio.savedunchecked': { fr: 'Clé enregistrée, mais Composio ne répond pas : elle n’a pas pu être vérifiée.', en: 'Key saved, but Composio does not answer: it could not be checked.' },
       // ── the MCP servers tab ──
-      'kb.cp.tab.mcp': { fr: 'MCP, API et flux', en: 'MCP, APIs & feeds' },
+      'kb.cp.tab.mcp': { fr: 'Avancé', en: 'Advanced' },
       'kb.cp.add': { fr: 'Ajouter une connexion', en: 'Add a connection' },
       'kb.cp.add.form': { fr: 'Serveur MCP par formulaire', en: 'MCP server from a form' },
       'kb.cp.add.learn': { fr: 'Apprendre une app à Kaby', en: 'Teach Kaby an app' },
