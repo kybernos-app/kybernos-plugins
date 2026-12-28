@@ -51,6 +51,7 @@
     { "file": "30-sidebar-footer.js", "from": "// ── barre d'outils du pied de sidebar" },
     { "file": "31-settings-menu.js", "from": "// ── Settings menu: sections, order, icons" },
     { "file": "32-first-run.js", "from": "// ── The first run: one conversation with Kaby" },
+    { "file": "32a-model-seat-parts.js", "from": "// ── Model seat: the parts of its window" },
     { "file": "33-replay-welcome-tail.js", "from": "// ── « Replay welcome » under About" }
   ]
 }

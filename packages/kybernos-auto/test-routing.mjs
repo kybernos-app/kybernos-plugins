@@ -1335,6 +1335,7 @@ console.log('the routes')
   const seatR = await call('/kybernos-auto/seat', 'GET')
   check('GET /seat: the scope, the « A » list, the four constraints, the limit', seatR.status === 200 && seatR.body.ok === true && seatR.body.scope === 'all' && Array.isArray(seatR.body.whitelist) && seatR.body.max === 200 &&
     JSON.stringify(seatR.body.contraintes) === JSON.stringify({ free: true, local: false, zdr: false, europe: true }) && Array.isArray(seatR.body.models), seatR.body)
+  check('...and the routing\'s own settings, for the priority the picker shows at once', JSON.stringify(seatR.body.reglages) === JSON.stringify((await call('/kybernos-auto/routing', 'GET')).body.reglages))
   await call('/kybernos-auto/routing/settings', 'POST', { routingFreeOnly: false, routingEuOnly: false })
   const empty = await call('/kybernos-auto/routing/try', 'POST', { texte: '  ' })
   check('an empty request is refused', empty.status === 400 && empty.body.code === 'texte')

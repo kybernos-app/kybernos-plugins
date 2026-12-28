@@ -178,13 +178,14 @@ console.log('V5: catalogue, filters and reasoning defaults')
 
   const handlers = source.slice(source.indexOf('const applyRow = (row, effort)'), source.indexOf('// A model Auto cannot use at all', source.indexOf('const applyRow = (row, effort)')))
   const events = []
-  const make = () => new Function('kbSelLevels', 'events', `
+  const kept = {}
+  const make = () => new Function('kbSelLevels', 'events', 'kept', `
     const p = {}, busy = false, consent = null, KB_SEL_KYBERNOS = 'kybernos'
-    const setPopup = () => {}, setUsageOpen = () => {}, setErr = () => {}, setPhonePane = () => {}, setDraft = draft => events.push(['preview', draft.key])
+    const setPopup = () => {}, setUsageOpen = () => {}, setErr = () => {}, clearFilters = () => {}, setChoosing = on => { if (on) throw new Error('the list stays open') }, favLevelOf = row => kept[row.key] || '', setDraft = draft => events.push(['preview', draft.key].concat(draft.effort || []))
     const pickCloud = (model, free, effort) => events.push(['cloud', model.id, free, effort])
     const selectWorkerModel = (worker, model, effort) => events.push(['worker', worker.id, model.id, effort])
     ${handlers}
-    return { chooseRow, applyRow }`)(kbSelLevels, events)
+    return { chooseRow, applyRow }`)(kbSelLevels, events, kept)
   const { chooseRow, applyRow } = make()
   chooseRow(rows[0])
   check('choosing a reasoning model only previews it', events.length === 1 && events[0][0] === 'preview' && events[0][1] === rows[0].key)
@@ -197,42 +198,46 @@ console.log('V5: catalogue, filters and reasoning defaults')
   chooseRow(local[0])
   applyRow(local[0], 'high')
   check('worker review commits the chosen level to the right instance', events.length === 6 && events[4][0] === 'preview' && events[5].join() === 'worker,local,haiku,high')
-  check('picking a model never changes who picks: the strip above the list says it', !/setWho/.test(handlers))
+  kept[rows[0].key] = 'low'; chooseRow(rows[0])
+  check('picking a favorite applies the level kept with it', events[6].join() === `preview,${rows[0].key},low`)
+  kept[rows[0].key] = 'max'; chooseRow(rows[0])
+  check('...unless the model no longer offers it', events[7].join() === `preview,${rows[0].key}`)
+  check('picking a model never changes who picks', !/setWho/.test(handlers.slice(0, handlers.indexOf('const pickWho'))))
 }
 
 console.log('V5: provider menu and reasoning review')
 {
   const seat = source.slice(source.indexOf('const KbModelSeat = (props) => {'), source.indexOf("'kybers: styles of the model seat'"))
   const layout = new Function(seat.slice(seat.indexOf('const layout ='), seat.indexOf('const positionMenu =')) + '\nreturn layout')()
-  check('resize keeps the composer anchor instead of switching to the trigger', seat.includes('const resize = positionMenu') && layout({ top: 810, right: 620 }, 1100, 1440, 900).left === 170)
+  check('the window hangs above the composer, by its right edge, and resize keeps that anchor', (() => { const b = layout({ top: 810, right: 620 }, 1100, 1440, 900); return seat.includes('const resize = positionMenu') && b.up && b.left === 660 && b.width === 440 && b.top + b.room === 802 })())
   const card = { left: 12, right: 1070, top: 46, bottom: 139 }
   const panel = layout({ top: 100, right: 950 }, card.right, 1374, 810, 0, 0, card)
-  check('a top composer leaves the project pane and the footer clear', panel.left + panel.width === card.right && panel.top === 147 && panel.top + panel.height <= 800)
-  const narrow = layout(null, 860, 1440, 900, 0, 0, { left: 320, right: 860, top: 760, bottom: 880 })
-  check('a split desktop uses the actual chat width and opens above the card', narrow.left === 320 && narrow.width === 540 && narrow.top + narrow.height === 752 && seat.includes("closest('[data-composer-card]')"))
-  check('selection scrolls only the list, not the surrounding page', !seat.includes('scrollIntoView(') && seat.includes('list.scrollTop += delta'))
+  check('a top composer: the window opens under it and leaves the footer clear', !panel.up && panel.left + panel.width === card.right && panel.top === 147 && panel.top + panel.room <= 800)
+  const narrow = layout(null, 860, 1440, 900, 0, 0, { left: 320, right: 860, top: 760, bottom: 880 }, 580)
+  check('« Who does what? » is wider, never wider than the chat of a split desktop', narrow.left === 320 && narrow.width === 540 && narrow.top + narrow.room === 752 && seat.includes("closest('[data-composer-card]')"))
+  check('selection scrolls only the list, not the surrounding page', !seat.includes('scrollIntoView(') && seat.includes('list.scrollTop += '))
+  check('opening above, the window grows from its bottom edge: what is under the pointer stays there', /at\.up \? \{ top: 'auto', bottom: /.test(seat) && /maxHeight: at\.room/.test(seat))
   for (const [w, h, x, y] of [[1440, 600, 0, 0], [390, 844, 0, 0], [320, 320, 30, 240], [1024, 768, 48, 80]]) {
     check(`ten pixel gutter at ${w} by ${h} even when the trigger leaves the viewport`, [-80, h / 2, h, h + 20].every(offset => {
       const b = layout({ top: y + offset, right: x + w }, null, w, h, x, y)
-      return b.left >= x + 10 && b.top >= y + 10 && b.left + b.width <= x + w - 10 && b.top + b.height <= y + h - 10
+      return b.left >= x + 10 && b.top >= y + 10 && b.left + b.width <= x + w - 10 && b.top + b.room <= y + h - 10
     }))
   }
   const classes = [...seat.matchAll(/className:\s*'([^']+)'/g)].flatMap((m) => m[1].split(/\s+/))
   const has = (...names) => names.every((name) => classes.includes(name))
-  check('two panes and a footer replace the left worker rail', has('kbmsl-menu', 'kbmsl-v5', 'kbmsl-panes', 'kbmsl-mid', 'detail', 'foot') && !/kbmsl-rail|model-seat-rail/.test(seat))
-  check('the two-column grid becomes a full detail view on small screens',
-    /\.kbmsl-panes\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+\d+px/.test(seatCss) && /\.kbmsl-v5\.review \.detail\s*\{[^}]*display:\s*flex/.test(seatCss) && has('side', 'confirm'))
-  check('the search bar includes favorites and a provider popup with a way to the providers\' settings',
-    has('search', 'favoriteToggle', 'filter', 'popup') && seat.includes('model-seat-search') && seat.includes('aria-expanded') && seat.includes('aria-pressed') && /kbOpenSettingsPage\(\['kybernos-models'/.test(seat))
+  check('the list is drawn only where a model is being picked: not on Auto, not once one is chosen', /const listing = open && !help && !consent && \(auView \|\| \(page === null && role === 'kaby' && !full && choosing\)\)/.test(seat) && /if \(!listing\) return \{ rows: \[\]/.test(seat))
+  check('« Advanced » is a switch that opens three lines, one at a time', /role: 'switch', 'aria-checked': adv/.test(seat) && /setRole\(next === role \? '' : next\)/.test(seat) && ['kaby', 'tasks', 'make'].every(id => seat.includes(`['${id}', '`)))
+  check('the search bar has quiet filters, favorites and a provider popup with a way to the providers\' settings',
+    has('query', 'quiet', 'filter', 'popup') && seat.includes('model-seat-search') && seat.includes('model-seat-favorites') && seat.includes('aria-expanded') && seat.includes('aria-pressed') && /kbOpenSettingsPage\(\['kybernos-models'/.test(seat))
   check('the seat draws Auto Mode itself: no row injected by the Auto plugin, which still hears a confirmed model', !seat.includes('data-show-auto') && !seat.includes('kbmsl:auto-settings') && seat.includes('kbmsl:model-confirmed') && seat.includes('kbmsl:auto-changed'))
-  check('model rows keep separate pick and favorite actions', has('list', 'model', 'pick') && seat.includes('data-kbmsl-row') && seat.includes('model-seat-fav') && /chooseRow\(row\)/.test(seat))
-  check('the thinking level uses an accessible vertical slider and an explicit confirmation',
-    has('scale', 'primary') && /type: 'range'/.test(seat) && /'aria-orientation': 'vertical'/.test(seat) && seat.includes('aria-valuetext') && seat.includes('model-seat-confirm'))
+  check('model rows keep separate pick and favorite actions', has('pick') && seat.includes('data-kbmsl-row') && seat.includes('model-seat-fav') && /chooseRow\(row\)/.test(seat))
+  const levelsSrc = source.slice(source.indexOf('const KbSeatLevels = '), source.indexOf('// ── The short help'))
+  check('the thinking level is one slider with a stop for each level, and Confirm stays explicit', /type: 'range'/.test(levelsSrc) && levelsSrc.includes('aria-valuetext') && /h\(KbSeatLevels, \{ levels, value: level\.id/.test(seat) && has('primary') && seat.includes('model-seat-confirm'))
   check('keyboard navigation keeps arrows, Enter, Escape and numbered shortcuts', ['ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'metaKey', 'ctrlKey'].every((key) => seat.includes(key)))
   const exits = []
   const search = {}
-  const move = new Function('busy', 'consent', 'skillTip', 'ask', 'popup', 'searchRef', 'close',
-    seat.slice(seat.indexOf('const move ='), seat.indexOf('const paths =')) + '\nreturn move')(false, null, '', false, false, { current: search }, () => exits.push('trigger'))
+  const move = new Function('busy', 'consent', 'help', 'ask', 'popup', 'searchRef', 'close',
+    seat.slice(seat.indexOf('const move ='), seat.indexOf('const paths =')) + '\nreturn move')(false, null, false, false, false, { current: search }, () => exits.push('trigger'))
   const tab = { key: 'Tab', target: search, preventDefault: () => exits.push('prevented') }
   move(tab)
   move({ ...tab, shiftKey: true, target: {} })
@@ -266,7 +271,7 @@ console.log('the wiring (read from the shipped source)')
   check('the sign-in button opens Settings ON the models page (the Kybernos Cloud card lives there)', /kbOpenSettingsPage\(\['kybernos-models', 'models'\]\)/.test(seat))
   check('the seat draws no model list of its own: no provider endpoint is called', /fetch\('\/kybernos-models(?!\/plan-limits)/.test(seat) === false && /modelCatalog/.test(seat) === false)
   check('the search field takes the focus on open only where there is no touch screen (a phone\'s keyboard would cover half of the list)', (() => {
-    const at = seat.indexOf('searchRef.current.focus()')
+    const at = seat.indexOf('searchRef.current.focus({ preventScroll: true })')
     const before = seat.slice(Math.max(0, at - 420), at)
     return at > 0 && /pointer: coarse/.test(before) && /if \(touch === true\) return/.test(before)
   })())
@@ -437,22 +442,38 @@ console.log('a favorite keeps its thinking level (Auto Mode lot 1, 2026-12-18)')
   const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
   check('the favorites list is still written as plain strings (the team member picker reads it)', /window\.localStorage\.setItem\('kb\.model\.favorites\.v1', JSON\.stringify\(next\)\)/.test(seatSrc) && /const next = add \? \[key, \.\.\.favs\]/.test(seatSrc))
   check('the other reader of the favorites key keeps reading strings', /KBM_FAV_KEY = 'kb\.model\.favorites\.v1'/.test(source) && /filter\(\(x\) => typeof x === 'string'\)/.test(source))
-  check('starring passes the level shown for the row, unstarring drops it', /toggleSeatFav\(row\.kind, owner, model\.id, ev, shownLevel \? shownLevel\.id : ''\)/.test(seatSrc) && /keepFavLevel\(key, add \? effort \|\| '' : ''\)/.test(seatSrc))
+  check('starring passes the level shown for the row, unstarring drops it', /toggleSeatFav\(row\.kind, row\.owner, row\.model\.id, ev, shownLevel \? shownLevel\.id : ''\)/.test(seatSrc) && /keepFavLevel\(key, add \? effort \|\| '' : ''\)/.test(seatSrc))
   check('a level confirmed on a favorite is kept; a level only looked at is not', !/if \(selected\.fav\) keepFavLevel\(/.test(seatSrc) && /if \(effort && isFav\(kind, owner, id\)\) keepFavLevel\(/.test(seatSrc))
   check('choosing a favorite opens on its kept level (before the session-only memory)', /favLevelOf\(selected\) \|\| effortMemory\.current\.get\(selected\.key\)/.test(seatSrc))
   check('the row reads « ★ High »: the level beside the star', /className: 'lvl' \}, favLevel\.name/.test(seatSrc) && /\.kbmsl-v5 \.star\.leveled\{/.test(seatCss))
-  check('a favorite whose stored level the model does not offer shows a plain star', /const favLevel = fav \? rowLevels\.find\(l => l\.id === favLevelOf\(row\) && /.test(seatSrc) && /\) \|\| null : null/.test(seatSrc))
+  check('a favorite whose stored level the model does not offer shows a plain star', /const favLevel = fav \? \(here \? \[shownLevel\]\.filter\(Boolean\) : rowLevels\)\.find\(l => \(here \|\| l\.id === favLevelOf\(row\)\) && /.test(seatSrc) && /\) \|\| null : null/.test(seatSrc))
   check('...and so does a level « off » (owner, 2026-12-18: « ★ Off » read as « favorite off »)', /!\/\^\(off\|none\|minimal\)\$\/i\.test\(String\(l\.id\)\)/.test(seatSrc) && /!\/\^\(off\|none\)\$\/i\.test\(String\(l\.name\)\)/.test(seatSrc))
 }
 
-console.log('the thinking level on a phone (any model that has one)')
+console.log('the simpler window (owner, 2026-12-28): the favorites, the phone')
 {
   const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
-  const phone = seatCss.slice(seatCss.indexOf('@container picker (max-width:630px)'))
-  check('choosing any row is a draft; one with levels opens its review', /setDraft\(\{ key: row\.key \}\)\s*\n\s*if \(kbSelLevels\(row\)\.length\) setPhonePane\(true\)/.test(seatSrc))
-  check('on a phone the review takes the place of the list, and Confirm stays under both', /\.kbmsl-v5 \.detail,[^{]*\{display:none\}/.test(phone) && /\.kbmsl-v5\.review \.detail\{display:flex/.test(phone) && /\.kbmsl-v5\.review :is\(\.kbmsl-mid,\.modes\)\{display:none\}/.test(phone) && !/\.confirm[^{]*\{display:none/.test(phone))
-  check('the review has a way back', /'data-kb': 'model-seat-back', \.\.\.title\(say\(\['Retour aux modèles'/.test(seatSrc))
-  check('the phone footer opens the level of the model, or the Auto Mode settings', /className: 'mobile mobileEdit', 'data-kb': 'model-seat-mobile-details', onClick: \(\) => setPhonePane\(true\)/.test(seatSrc))
+  check('choosing a model folds the list: its thinking level takes its place, on a phone as on a computer', /setDraft\(kept && [^\n]*\n\s*clearFilters\(\); setChoosing\(false\)/.test(seatSrc) && !seatSrc.includes('setPhonePane') && !seatCss.includes('.review'))
+  check('favorites come first and keep their place while the list is open: starring a row never moves it', /rows\.filter\(r => wasFav\[r\.key\] \?\? r\.fav\)/.test(seatSrc) && /if \(!\(key in wasFav\)\) setWasFav\(/.test(seatSrc))
+  check('...a search or a filter shows the groups only', /const top = filtered \|\| query\.trim\(\) \|\| auView \? \[\]/.test(seatSrc))
+  check('the level of a favorite is set under its row, and kept at once', /favOpen === key && row\.fav && rowLevels\.length > 1 \? favBox\(row, rowLevels\)/.test(seatSrc) && /onPick: id => keepFavLevel\(favKeyOf\(row\), id\)/.test(seatSrc))
+  check('Confirm shows only when something changed, outside what scrolls', /!dirty \? null : h\('button', \{ type: 'button', className: 'primary', 'data-kb': 'model-seat-confirm'/.test(seatSrc) && /\.kbmsl-v5 \.confirm\{flex:none/.test(seatCss) && !/\.confirm[^{]*\{display:none/.test(seatCss))
+  check('a private GPU model says where the message goes', /selected\?\.owner !== KB_SEL_GPU \? null/.test(seatSrc) && seatSrc.includes('Goes straight to your GPU.'))
+  check('the phone\'s sheet takes the height the window needs', /html \.kbmsl-menu\.kbmsl-v5\[role=menu\]\{height:auto!important;max-height:94dvh!important\}/.test(seatCss))
+}
+
+console.log('the short help, played in the window')
+{
+  const src = source.slice(source.indexOf('const KB_SEAT_HELP = ['), source.indexOf('const KbSeatHelp = '))
+  const { KB_SEAT_HELP, kbSeatHelpPlan, kbSeatHelpScene } = new Function(src + '\nreturn { KB_SEAT_HELP, kbSeatHelpPlan, kbSeatHelpScene }')()
+  const plan = kbSeatHelpPlan(KB_SEAT_HELP)
+  check('eight parts, 45 seconds, each one named and told in both languages', KB_SEAT_HELP.length === 8 && plan.length === 45 && KB_SEAT_HELP.every((p) => p[0].length === 2 && p[1].length === 2 && p[1].every((t) => t.length > 20)))
+  check('every step falls inside its part', KB_SEAT_HELP.every((p) => p[3].every((s) => s[0] > 0 && s[0] < p[2])) && plan.steps.every((s, i, all) => i === 0 || s.at > all[i - 1].at))
+  const at = (name) => kbSeatHelpScene(plan, plan.starts[KB_SEAT_HELP.findIndex((p) => p[0][1] === name)] + 0.01)
+  check('it starts on Auto, and going to a part shows what the parts before it did', kbSeatHelpScene(plan, 0).auto === true && at('Filters').list === true && at('Favorites').level === 'max' && at('Advanced').fav === true && at('Confirm').part === 'make' && at('Confirm').confirm === true)
+  check('playing again starts from the first scene', JSON.stringify(kbSeatHelpScene(plan, 0)) === JSON.stringify(kbSeatHelpScene(kbSeatHelpPlan(KB_SEAT_HELP), 0)) && kbSeatHelpScene(plan, 0).fav === false)
+  const player = source.slice(source.indexOf('const KbSeatHelp = '), source.indexOf('// KB-MODELSEL-PURE-BEGIN'))
+  check('it waits for a click where the person asked for less motion, and its copy of the window cannot be reached', /setPlays\] = React\.useState\(!calm\)/.test(player) && /className: 'hMini', inert: 'true', 'aria-hidden': true/.test(player))
 }
 
 console.log('Auto Mode in the picker: the « A » badge, Select all / Deselect all, A only, the chips (lot 2, 2026-12-18)')
@@ -500,12 +521,12 @@ console.log('Auto Mode in the picker: the « A » badge, Select all / Deselect a
   check('Confirm writes the list kybernos-auto routes among (no second store); a badge alone writes nothing', /postAuto\('\/kybernos-auto\/settings', seatDraft\.scope === 'custom' \? \{ autoWhitelist: seatDraft\.explicite, autoScope: 'custom' \} : \{ autoExclude: seatDraft\.exclus \}\)/.test(seatSrc) && (seatSrc.match(/postAuto\('/g) || []).length === 3 && !/localStorage\.setItem\([^)]*auto/i.test(seatSrc))
   check('the picker reads /kybernos-auto/seat', /fetch\('\/kybernos-auto\/seat'/.test(seatSrc))
   check('the chips filter the list, always, and never write a setting (owner, 2026-12-23: « the filters do nothing »)', /onClick: \(\) => toggleChip\(k\)/.test(seatSrc) && /const toggleChip = \(k\) => setChips\(/.test(seatSrc))
-  check('the line above the list: count, A only, Select all, Deselect all', ['model-seat-auto-count', 'model-seat-a-only', 'model-seat-select-all', 'model-seat-deselect-all'].every((k) => seatSrc.includes(k)) && seatSrc.includes("'Auto can use {n} of {m}'"))
+  check('the line above the list: count, A only, Select all, Deselect all', ['model-seat-auto-count', 'model-seat-a-only', 'model-seat-select-all', 'model-seat-deselect-all'].every((k) => seatSrc.includes(k)) && seatSrc.includes("'{n} of {m}'") && seatSrc.includes("'Auto can use'"))
   check('« A only » and the chips narrow the rows shown (worker rows go when a chip is on)', /const rows = hasAuto \? choices\.rows\.filter\(row => passes\(row, chips\)\) : choices\.rows/.test(seatSrc) && /\(!row\.worker && kbSelPassChips/.test(seatSrc) && /\(!onlyA \|\| inAuto\(row\)\)/.test(seatSrc))
   check('the badge is orange when Auto Mode may use the model, grey otherwise', /\.kbmsl-v5 \.abadge\.on\{background:var\(--orange\)/.test(seatCss) && /\.kbmsl-v5 \.abadge\{[^}]*color:var\(--muted\)/.test(seatCss))
 }
 
-console.log('The « Auto Mode settings » pane on the right of the picker (lot 3, 2026-12-18)')
+console.log('The Auto Mode settings in the picker (lot 3, 2026-12-18)')
 {
   const { kbSelAutoPool, kbSelSeatState } = rules
   const st = kbSelSeatState({ ok: true, scope: 'custom', explicite: ['a/1', 'b/3', 'z/9'], whitelist: ['a/1', 'b/3', 'z/9', 'a/1'], max: 200, contraintes: { free: true }, models: [{ cle: 'a/1', free: true }, { cle: 'b/3', free: false }, { cle: 'c/4', free: true }] })
@@ -513,7 +534,7 @@ console.log('The « Auto Mode settings » pane on the right of the picker (lot 3
   check('no constraint: every « A » model the routing knows, once each', kbSelAutoPool({ ...st, contraintes: {} }) === 2)
   check('no Auto plugin: no count', kbSelAutoPool(null) === null && kbSelAutoPool({ whitelist: [] }) === null)
   const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
-  check('the pane is kybernos-auto\'s own (routing settings, triangle, decision model), drawn on the right', /const AutoPane = typeof window !== 'undefined' && typeof window\.__KB_AUTO_PANE__ === 'function'/.test(seatSrc) && /h\(AutoPane, \{ key: view \+ role, view, n: kbSelAutoPool\(seat\), rules: seat\.contraintes, saved: autoSeat\.contraintes, patch, full: full && role === 'kaby', sessionId, onChange: changePatch \}\)/.test(seatSrc))
+  check('the pane is kybernos-auto\'s own (routing settings, triangle, decision model), drawn with the picker\'s own pieces', /const AutoPane = typeof window !== 'undefined' && typeof window\.__KB_AUTO_PANE__ === 'function'/.test(seatSrc) && /h\(AutoPane, \{ key: view \+ role, view, rules: seat\.contraintes, saved: autoSeat\.contraintes, start: autoSeat\.reglages, patch, full: full && role === 'kaby', sessionId, onChange: changePatch, kit: \{ line, tip, sign, icon \}, use: canUse \}\)/.test(seatSrc))
 }
 
 console.log('Who picks, Confirm, leaving, Usage (2026-12-23)')

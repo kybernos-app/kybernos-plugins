@@ -210,14 +210,11 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
   const React = { createElement: (type, props, ...children) => ({ type, props: props || {}, children }), useState: (v) => [v, noop], useEffect: noop, useRef: (v) => ({ current: v }), Fragment: 'frag' }
   const plugin = loaded.factory((name) => (name === 'react' ? React : null))
   const P = plugin.autoPane
-  ok('the pane and its pure pieces are exported', typeof plugin.pages.autoPane === 'function' && P && typeof P.phraseAuto === 'function')
+  ok('the pane and its pure pieces are exported', typeof plugin.pages.autoPane === 'function' && P && typeof P.penchantMots === 'function')
   ok('presets: Better, Balanced, Cheaper, Faster, on the triangle\'s own weights (better, cheaper, faster)', P.PENCHANTS.map(([k]) => k).join() === 'better,balanced,cheaper,faster' && P.PENCHANTS.every(([, w]) => w.length === 3 && w[0] + w[1] + w[2] === 100))
   ok('the lean is the preset the cursor sits on', P.penchantDe([10, 80, 10]) === 'cheaper' && P.penchantDe([80, 10, 10]) === 'better' && P.penchantDe([34, 33, 33]) === 'balanced')
   ok('...else the weight that leads, balanced when all are close', P.penchantDe([20, 20, 60]) === 'faster' && P.penchantDe([40, 30, 30]) === 'balanced' && P.penchantDe([60, 35, 5]) === 'better' && P.penchantDe([5, 60, 35]) === 'cheaper')
   ok('a profile with only the old slider starts from its position (as the AI Routing page)', P.triangleDe({ biais: 2 }).join() === '100,0,0' && P.triangleDe({ biais: -2 }).join() === '0,100,0' && P.triangleDe({ triangle: [1, 2, 97] }).join() === '1,2,97')
-  ok('the sentence: the count, the constraints, the lean, every chat', P.phraseAuto(12, { free: true, europe: true, zdr: false }, 'cheaper') === 'Auto Mode picks among 12 models with the A badge (free, hosted in Europe), and leans to cheaper. For every chat.', P.phraseAuto(12, { free: true, europe: true }, 'cheaper'))
-  ok('the sentence follows the cursor itself: 50/50/0 leans to better and cheaper, 47/31/22 to better, 34/33/33 is balanced', /leans to better and cheaper\./.test(P.phraseAuto(3, {}, [50, 50, 0])) && /leans to better\./.test(P.phraseAuto(3, {}, [47, 31, 22])) && /leans to balanced\./.test(P.phraseAuto(3, {}, [34, 33, 33])), P.phraseAuto(3, {}, [50, 50, 0]))
-  ok('...one model, no constraint, or a count not known', P.phraseAuto(1, {}, 'better') === 'Auto Mode picks among 1 model with the A badge, and leans to better. For every chat.' && P.phraseAuto(null, null, 'balanced') === 'Auto Mode picks among the models with the A badge, and leans to balanced. For every chat.')
   {
     // Lot 4 (2026-12-18): « From memory » shows the rules and recipes AI Routing applies (/kybernos-auto/routing/memory), in plain words.
     const n = P.notesRoutage({ regles: [{ id: 'k:1', text: 'Les données de mes patients ne doivent jamais être gardées', rule: { when: ['health'], require: ['zdr'], check: false } }, { text: 7 }],
@@ -284,29 +281,34 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
   }
   const by = (tree, kb) => walk(tree, (nd) => nd.props && nd.props['data-kb'] === kb)
   const changes = []
-  const props = { rules: { free: true }, saved: { free: true }, patch: {}, full: true, sessionId: 's', onChange: (c) => changes.push(c) }
-  const wait = plugin.pages.autoPane({ n: 3, ...props })
-  ok('while the routing settings load: selected, sentence, rules, levels, scope, memory slot; no triangle yet', ['auto-pane-selected', 'auto-pane-summary', 'auto-pane-only', 'auto-pane-levels', 'auto-pane-scope'].every((k) => by(wait, k).length === 1) && by(wait, 'routing-triangle').length === 0 && by(wait, 'auto-pane-use').length === 0)
+  // What the picker lends the pane: one question, its « i », the sign of a rule, an icon.
+  const kit = { line: (name, answer, more) => React.createElement('div', { className: 'qr' }, name, answer, more), tip: (title, ...texts) => React.createElement('i', { 'data-kb': 'tip' }, title, texts), sign: () => null, icon: () => null }
+  const props = { rules: { free: true }, saved: { free: true }, patch: {}, full: true, sessionId: 's', kit, use: (more) => React.createElement('div', { 'data-kb': 'use' }, more), onChange: (c) => changes.push(c) }
+  // The states of the pane, in order: the settings read, a failure, the chat, the memory's notes, the demos open, the rules open, « More about Auto » open.
+  const paneWith = (states, over) => { let k = 0; const React2 = { ...React, useState: (v) => { const i = k; k += 1; return [i in states ? states[i] : v, noop] } }; return loaded.factory((name) => (name === 'react' ? React2 : null)).pages.autoPane({ ...props, ...over }) }
+  const wait = paneWith({ 6: true })
+  ok('while the routing settings load: rules, levels, scope, memory; no triangle yet', ['auto-pane-only', 'auto-pane-levels', 'auto-pane-scope', 'auto-pane-memory', 'use'].every((k) => by(wait, k).length === 1) && by(wait, 'routing-triangle').length === 0)
   by(wait, 'auto-pane-rule-europe')[0].props.onClick()
   by(wait, 'auto-pane-rule-free')[0].props.onClick()
-  by(plugin.pages.autoPane({ n: 3, ...props, rules: { free: false } }), 'auto-pane-rule-free')[0].props.onClick()
+  by(paneWith({}, { rules: { free: false } , saved: { free: true } }), 'auto-pane-add-rule')[0].props.onClick()
+  by(paneWith({ 5: true }, { rules: { free: false } }), 'auto-pane-rule-free')[0].props.onClick()
   ok('a rule is a change handed to the seat; put back to what is saved, it is no change', JSON.stringify(changes) === '[{"routingEuOnly":true},{"routingFreeOnly":false},{}]' && 'routingFreeOnly' in changes[2])
-  const forTasks = plugin.pages.autoPane({ n: 3, ...props, full: false })
-  ok('for the tasks only: the sentence says so, no « selected », no two levels', by(forTasks, 'auto-pane-selected').length === 0 && by(forTasks, 'auto-pane-levels').length === 0 && /^For the tasks, Auto Mode picks among 3/.test(textOf(by(forTasks, 'auto-pane-summary')[0])))
-  const scope = walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-scope-chat')[0]
-  ok('« This chat » is shown but not offered, and says why', scope.props.disabled === true && /Not yet/.test(scope.props.title))
+  ok('no rule on: they wait behind « Add a rule »', by(paneWith({}, { rules: {} }), 'auto-pane-only').length === 0)
+  ok('for the tasks only: no two levels', by(paneWith({ 6: true }, { full: false }), 'auto-pane-levels').length === 0)
   // With the settings read: the triangle and the decision model, as on the AI Routing page.
-  let k = 0
   const fixture = { ok: true, reglages: { decider: 'rules', mode: 'best', triangle: [10, 80, 10], localModel: 'qwen3.5:2b' }, decideurs: [], decisions: [], ollama: [], gpu: [] }
-  const React2 = { ...React, useState: (v) => { const i = k; k += 1; return [i === 0 ? fixture : (i === 4 ? [] : v), noop] } }
-  const plugin2 = loaded.factory((name) => (name === 'react' ? React2 : null))
-  const full = plugin2.pages.autoPane({ n: 7, ...props, rules: {}, saved: {} })
-  ok('with the settings: the AI Routing triangle, the presets (Cheaper on), the decision model menu', walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-lean').length === 1 && walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-lean-cheaper' && nd.props['aria-checked'] === 'true').length === 1 && walk(full, (nd) => nd.type === 'select' && nd.props['data-kb'] === 'routing-decider').length === 1)
-  ok('the sentence follows the triangle', textOf(walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-summary')[0]) === 'Auto Mode picks among 7 models with the A badge, and leans to cheaper. For every chat.')
-  ok('no routing notes yet: the empty state and « Open Memory »', walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-memory-empty').length === 1 && walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-open-memory').length === 1)
+  const full = paneWith({ 0: fixture, 3: [], 6: true }, { rules: {}, saved: {} })
+  ok('with the settings: the priority and the decision model menu', by(full, 'auto-pane-lean').length === 1 && walk(full, (nd) => nd.type === 'select' && nd.props['data-kb'] === 'routing-decider').length === 1)
+  ok('closed, « More about Auto » keeps the rest out of the way', by(paneWith({ 0: fixture, 3: [] }), 'auto-pane-more').length === 0 && by(paneWith({ 0: fixture, 3: [] }), 'auto-pane-lean').length === 1)
+  const simple = paneWith({ 0: fixture }, { view: 'simple' })
+  ok('the plain panel gets the priority only', by(simple, 'auto-pane-lean').length === 1 && by(simple, 'use').length === 0 && by(simple, 'auto-pane-more-button').length === 0)
+  const says = walk(simple, (nd) => nd.props && typeof nd.props.dire === 'function')[0].props.dire
+  ok('the words beside the triangle follow the cursor', /^Cheaper.*lowest price/.test(textOf(says([10, 80, 10]))) && /^Better and cheaper/.test(textOf(says([50, 50, 0]))) && /^Better/.test(textOf(says([47, 31, 22]))) && /^Balanced/.test(textOf(says([34, 33, 33]))))
+  ok('a corner\'s name or the middle gives the plain setting, anywhere else the cursor\'s own', P.triangleNet(110, 8).join() === '80,10,10' && P.triangleNet(30, 194).join() === '10,80,10' && P.triangleNet(190, 194).join() === '10,10,80' && P.triangleNet(112, 122).join() === '34,33,33' && P.triangleNet(60, 120) === undefined && P.triangleNet(110, 194) === undefined)
+  ok('no routing notes yet: the empty state and « Open Memory »', by(full, 'auto-pane-memory-empty').length === 1 && by(full, 'auto-pane-open-memory').length === 1)
   ok('no Mode, Sensitive data, paid image or Chat fallback in the pane (they keep their values elsewhere)', !/Best answer|Free first|Private data|Sensitive data|paid image|Chat fallback/.test(textOf(full)))
   const paneSrc = src.slice(src.indexOf('const KbAutoPane = '), src.indexOf('const KbRoutingPage = '))
-  ok('the pane uses the page\'s own Triangle and decision model menu, and writes nothing itself (the seat\'s Confirm does)', /h\(Triangle, \{ valeur: tri/.test(paneSrc) && /decideurVue\(info, reg, ecrire\)\.select/.test(paneSrc) && !/routing\/settings/.test(paneSrc) && src.indexOf("const { select: decSelect, ligne: decLigne } = decideurVue(info, reg, ecrire)") !== -1)
+  ok('the pane uses the page\'s own Triangle and decision model menu, and writes nothing itself (the seat\'s Confirm does)', /h\(Triangle, \{ valeur: triangleDe\(reg\)/.test(paneSrc) && /decideurVue\(info, reg, ecrire\)\.select/.test(paneSrc) && !/routing\/settings/.test(paneSrc) && src.indexOf("const { select: decSelect, ligne: decLigne } = decideurVue(info, reg, ecrire)") !== -1)
   ok('the seat gets the pane from here, and loses it when the plugin goes', src.indexOf('window.__KB_AUTO_PANE__ = KbAutoPane') !== -1 && src.indexOf('if (typeof window !== \'undefined\' && window.__KB_AUTO_PANE__ === KbAutoPane) delete window.__KB_AUTO_PANE__') !== -1)
 }
 

@@ -921,6 +921,8 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
       taches: rr.taches,
       // Who picks the model of a picture, a video or a sound (read by kybernos-cloud, creations.mjs).
       creations: rr.creations,
+      // The routing's own settings, for the priority: the picker shows it at once, without the slow reads of /kybernos-auto/routing.
+      reglages: rr,
       memoire: typeof routage.vueMemoire === 'function' ? routage.vueMemoire() : { regles: [], recettes: [] },
       models
     })
