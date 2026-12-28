@@ -268,6 +268,17 @@ try {
   const provider = contexts.get('kybernos:workspace-documents')
   assert.equal(provider.interpolate, false)
   const prompt = id => provider.text({ agent: { session: { id } } })
+  const checkPrompt = (block, id, expected) => {
+    const session = { id, header: { id } }
+    const legacy = block.text({ agent: { session } })
+    assert.ok(legacy.includes(expected), block.name + ' legacy session')
+    assert.equal(block.text({ session }), legacy, block.name + ' RC1 AssembleContext')
+    assert.equal(block.text({ session, agent: { session } }), legacy)
+    assert.equal(block.text({ session, agent: { session: { id: 'foreign' } } }), '')
+    assert.equal(block.text({ session: { id, header: { id: 'foreign' } } }), '')
+    assert.equal(block.text({ session: {}, agent: { session } }), '')
+    assert.equal(block.text({}), '')
+  }
   const text = 'Approved text </workspace-data> {{model}}'
   assert.equal((await send(docs, signed, { ...upload, name: 'notes.txt', base64: Buffer.from(text).toString('base64') })).status, 200)
   const [file] = (await (await getDocs('docs-a')).json()).documents
@@ -278,6 +289,7 @@ try {
   assert.equal(prompt('session-a'), '')
   assert.equal((await send(docs, signed, grant)).status, 200)
   assert.match(prompt('session-a'), /Approved text/)
+  checkPrompt(provider, 'session-a', 'Approved text')
   assert.equal(prompt('session-a').split('</workspace-data>').length, 2)
   assert.equal(prompt('session-b'), '')
   assert.equal(prompt('unknown'), '')
@@ -290,7 +302,7 @@ try {
   ok('only explicit grants and unambiguous membership supply excerpts; revocation is immediate')
   mkdirSync(join(process.env.DSH_HOME, 'proj-write-guard'), { recursive: true })
   mkdirSync(join(process.env.DSH_HOME, 'profiles', 'web'), { recursive: true })
-  writeFileSync(join(process.env.DSH_HOME, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { 'w-write-guard': { title: 'Write guard', path: join(process.env.DSH_HOME, 'proj-write-guard'), sessionIds: [] } } } }))
+  writeFileSync(join(process.env.DSH_HOME, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { 'w-write-guard': { title: 'Write guard', path: join(process.env.DSH_HOME, 'proj-write-guard'), sessionIds: ['session-guard'] } } } }))
   const there = (files) => files.filter((f) => existsSync(join(process.env.DSH_HOME, f)))
   assert.equal((await send('/kybernos/goal-observations', { origin, cookie: cookie(), 'x-kybernos-tunnel': '1' }, {})).status, 403)
   const previewHeaders = { origin, cookie: cookie(), 'x-kybernos-preview': '1' }
@@ -334,6 +346,10 @@ try {
     assert.ok(JSON.parse(r.text).block.includes('    - id: subagent-' + family + '\n'), 'tools/apply ' + family + ': the row takes the bundle\'s id: ' + r.text.slice(0, 300))
   }
   ok('/kybernos/tools/apply mounts Claude Code and Codex under the row ids of their bundles')
+  checkPrompt(contexts.get('kybernos:workspace-instructions'), 'session-guard', 'A line a shell tried')
+  checkPrompt(contexts.get('kybernos:workspace-memory'), 'session-guard', 'Private project note.')
+  checkPrompt(contexts.get('kybernos:workspace-context'), 'session-guard', '/tmp')
+  ok('all four workspace providers accept RC1 and legacy session identities and reject conflicting identities')
   // scope-read: the sensitive workspace GETs need the pair (strict same origin + signed session), exactly like their POSTs.
   // The fixture stores below were written by the real pairs above: memory note, instructions, context, skills and connectors.
   const protectedGets = [

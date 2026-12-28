@@ -12023,11 +12023,25 @@ function boot(ctx) {
       ctx.inject(['tools'], (scope) => {
         try { scope.tools.register(wsSources.tool) } catch { /* No tools on this profile. */ }
       })
+      // RC1 supplies AssembleContext.session directly. On older releases it lived on
+      // the agent. Neither shape may override a contradictory or malformed identity.
+      const workspacePromptSession = context => {
+        const direct = context?.session
+        const legacy = context?.agent?.session
+        const session = direct === undefined ? legacy : direct
+        const id = session?.id
+        if (typeof id !== 'string' || !id || id.trim() !== id) return null
+        for (const source of [direct, legacy]) {
+          if (source === undefined) continue
+          if (source?.id !== id || (source.header?.id !== undefined && source.header.id !== id)) return null
+        }
+        return id
+      }
       ctx.inject(['systemPrompt'], (scope) => {
         try {
           scope.systemPrompt.context({
             name: 'kybernos:workspace-memory', order: 149, interpolate: false,
-            text: (context) => { try { return wsMemory.promptFor(context.agent.session.id) } catch { return '' } }
+            text: (context) => { try { return wsMemory.promptFor(workspacePromptSession(context)) } catch { return '' } }
           })
         } catch { /* No system prompt on this profile. */ }
       })
@@ -12054,7 +12068,7 @@ function boot(ctx) {
             name: 'kybernos:workspace-instructions',
             order: 150,
             interpolate: false,
-            text: (context) => { try { return wsInstructions.promptFor(context.agent.session.id) } catch (e) { return '' } }
+            text: (context) => { try { return wsInstructions.promptFor(workspacePromptSession(context)) } catch (e) { return '' } }
           })
         } catch (e) { console.warn('[kybernos] workspace instructions not injected: ' + String(e && e.message ? e.message : e)) }
       })
@@ -12085,7 +12099,7 @@ function boot(ctx) {
             name: 'kybernos:workspace-documents', order: 148, interpolate: false,
             text: (context) => {
               try {
-                const id = docHosts.ownerOfSession(context.agent.session.id)
+                const id = docHosts.ownerOfSession(workspacePromptSession(context))
                 if (!id) return ''
                 const excerpts = readDocumentContext(docHome, id)
                 if (!excerpts.length) return ''
@@ -12151,7 +12165,7 @@ function boot(ctx) {
             name: 'kybernos:workspace-context',
             order: 151,
             interpolate: false,
-            text: (context) => { try { return wsContext.promptFor(context.agent.session.id) } catch (e) { return '' } }
+            text: (context) => { try { return wsContext.promptFor(workspacePromptSession(context)) } catch (e) { return '' } }
           })
         } catch (e) { console.warn('[kybernos] workspace context not injected: ' + String(e && e.message ? e.message : e)) }
       })
