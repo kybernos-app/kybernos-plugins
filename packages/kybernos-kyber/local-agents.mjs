@@ -21,6 +21,9 @@ export const agentChoices = () => {
 const isLead = (r) => typeof r.kind === 'string' && /^(team[ -]?)?lead(er)?$/i.test(r.kind)
 const routeOf = (r) => (r !== undefined && typeof r.provider === 'string' && r.provider !== '' && typeof r.model === 'string' && r.model !== '' ? { provider: r.provider, model: r.model } : null)
 
+/** The same with the thinking level of that model, when the person set one. */
+const withLevel = (r) => { const at = routeOf(r); return at !== null && typeof r.reasoningEffort === 'string' && r.reasoningEffort !== '' ? { ...at, reasoningEffort: r.reasoningEffort } : at }
+
 /** What the agent of a team's conversation is told. A team of one role IS that role; a larger one is led. */
 export function agentText (team) {
   const roles = team.roles
@@ -49,7 +52,7 @@ export function agentOf (id) {
     const team = seam()?.resolve(id) ?? null
     if (team === null || !Array.isArray(team.roles)) return { ...kaby, gone: true }
     const t = { ...team, skills: Array.isArray(team.skills) ? team.skills : [], stages: Array.isArray(team.stages) ? team.stages : [] }
-    return { id, name: t.name, gone: false, route: routeOf(t.roles.find(isLead) ?? (t.roles.length === 1 ? t.roles[0] : undefined)), text: agentText(t) }
+    return { id, name: t.name, gone: false, route: withLevel(t.roles.find(isLead) ?? (t.roles.length === 1 ? t.roles[0] : undefined)), text: agentText(t) }
   } catch (e) { return { ...kaby, gone: true } }
 }
 

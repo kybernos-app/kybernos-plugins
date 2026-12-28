@@ -14046,6 +14046,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         else if (op === 'save') return kbAgentSave(it, arg)
         else if (op === 'sheet') return kbAgentSheet(it, arg.role, state.data)
         else if (op === 'put') return kbAgentPut(it, arg.what, arg)
+        else if (op === 'trial') return kbAgentTrial(it, arg)
         else if (op === 'hear') return kbAgentHear(it, arg.id).catch(() => false)
         else if (op === 'insight') return host.call('kybers/insight', { kyberId: it.k.id, rootId: it.rootId, days: arg.days })
         else if (op === 'chat') kbStartChatWith({ id: String(it.k.id), label: String((it.k.ui || {}).name || it.k.id), mission: it.k.mission, category: null, agents: (it.k.roles || []).length })
@@ -14299,11 +14300,18 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const pref = (kbmPrefsGet(kbAgentPrefKey(it)).roles || {})[id] || {}
       const names = {}
       for (const root of (data !== null && data !== undefined && Array.isArray(data.roots) ? data.roots : [])) for (const x of root.kybers || []) names[x.id] = String((x.ui || {}).name || x.id)
+      // Each model has its own levels: they are asked of the engine for the two this agent uses. A fallback is kept by its id alone: its provider is the one that lists it.
+      const models = kbAgentModels(data)
+      const backup = role === null ? '' : String(role.fallback || '')
+      const routes = role === null ? [] : [[role.provider, role.model], [(models.find((m) => m.id === backup && m.provider === role.provider) || models.find((m) => m.id === backup) || {}).provider, backup]].map((m) => (m[0] && m[1] ? m.join('/') : ''))
+      const thinks = routes.every((m) => m === '') ? [] : (await soft(fetch(kbApiBase() + '/thinking-levels?' + routes.map((m) => 'm=' + encodeURIComponent(m)).join('&'), { credentials: 'same-origin' }).then((r) => r.json())) || {}).models || []
+      const levels = (i, asked) => { const m = thinks[i] || { levels: [], normal: '' }; return { asked: typeof asked === 'string' ? asked : '', normal: m.normal, list: (m.levels || []).map((l) => ({ id: l.id, name: KB_EFFORT_WORDS[l.id] ? kbe(KB_EFFORT_WORDS[l.id][0], KB_EFFORT_WORDS[l.id][1]) : (l.name || l.id) })) } }
       const kp = quality !== null && quality.ok === true ? quality : null
       return {
         ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: role === null ? '' : String(role.fallback || ''),
         prompt: yml === null || role === null ? null : (kbYmlRolePrompt(yml, id) !== null ? kbYmlRolePrompt(yml, id) : (typeof role.prompt === 'string' && role.prompt.length < 600 ? role.prompt : (role.prompt ? null : ''))),
-        models: kbAgentModels(data), skills: skills || [], apps: kbAgentApps(it, yml || ''), calls: calls === null ? null : kbAgentCalls(calls, agent),
+        level: levels(0, role === null ? '' : role.reasoningEffort), fallbackLevel: levels(1, role === null ? '' : role.fallbackReasoningEffort),
+        models: models, skills: skills || [], apps: kbAgentApps(it, yml || ''), calls: calls === null ? null : kbAgentCalls(calls, agent),
         voices: voices || [], voice: typeof pref.voice === 'string' ? pref.voice : '',
         kinds: { telegram: kbAgentLogo('telegram'), whatsapp: kbAgentLogo('whatsapp') }, links: links === null ? null : links.map((l) => ({ id: l.id, kind: l.kind, logo: kbAgentLogo(l.kind), label: l.label, mine: l.agent === k.id, who: l.agent === 'kaby' ? 'Kaby' : (names[l.agent] || l.agent) })),
         starters: kbStartersFromUi(k.ui).map((s) => ({ title: s.title, prompt: s.prompt })), tags: Array.isArray((k.ui || {}).tags) ? k.ui.tags.map(String) : [],
@@ -14312,6 +14320,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         quality: kp === null || typeof kp.score !== 'number' ? null : { score: kp.score, parts: [[kbe('Your approvals', 'Tes avis'), kp.kpis.approbation.pct], [kbe('Jobs finished', 'Travaux terminés'), kp.kpis.completion.pct], [kbe('Skills', 'Skills'), kp.kpis.skills.pct], [kbe('Speed', 'Rapidité'), kp.kpis.reactivite.score]].filter((x) => typeof x[1] === 'number') }, talks: talks,
       }
     }
+    /** « Try on past requests »: the requests of a trial, then its answer to one of them. Nothing is sent to anyone. */
+    const kbAgentTrial = (it, a) => fetch(kbApiBase() + (a.id ? '/agent-trial/answer' : '/agent-trial'), { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(a.id ? { id: a.id, at: a.at } : { kyberId: it.k.id, role: a.role }) }).then((r) => r.json()).catch(() => ({ ok: false }))
     /** One voice said aloud, in the words of its own language. */
     const kbAgentHear = async (it, id) => {
       const cut = String(id).indexOf('::')
@@ -14339,6 +14349,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const KB_AGENT_WRITES = {
       model: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { provider: a.provider, model: a.model } } }),
       fallback: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { fallback: a.model } } }),
+      level: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { [a.of === 'fallback' ? 'fallbackReasoningEffort' : 'reasoningEffort']: a.id } } }),
       prompt: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { prompt: a.text } } }),
       skills: (it, a) => host.call('kybers/save', { path: it.k.file, roles: {}, skills: a.names }),
       flow: (it, a) => kbAgentFlowWrite(it, a.flow, a.act),

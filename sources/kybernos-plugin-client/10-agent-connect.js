@@ -1586,6 +1586,7 @@
         else if (op === 'save') return kbAgentSave(it, arg)
         else if (op === 'sheet') return kbAgentSheet(it, arg.role, state.data)
         else if (op === 'put') return kbAgentPut(it, arg.what, arg)
+        else if (op === 'trial') return kbAgentTrial(it, arg)
         else if (op === 'hear') return kbAgentHear(it, arg.id).catch(() => false)
         else if (op === 'insight') return host.call('kybers/insight', { kyberId: it.k.id, rootId: it.rootId, days: arg.days })
         else if (op === 'chat') kbStartChatWith({ id: String(it.k.id), label: String((it.k.ui || {}).name || it.k.id), mission: it.k.mission, category: null, agents: (it.k.roles || []).length })

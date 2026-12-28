@@ -48,6 +48,7 @@ export function createStore ({ home, dir = connectDir }) {
       owner,
       session: typeof j.session === 'string' && SESSION.test(j.session) ? j.session : null,
       agent: agentIn(j),
+      route: str(j.route, 400),
       offset: Number.isSafeInteger(j.offset) && j.offset >= 0 ? j.offset : 0,
     }
   }
@@ -95,6 +96,7 @@ export function createWaStore ({ home, dir = connectDir }) {
       code: typeof j.code === 'string' && /^[0-9]{6}$/.test(j.code) ? j.code : null,
       session: typeof j.session === 'string' && SESSION.test(j.session) ? j.session : null,
       agent: agentIn(j),
+      route: str(j.route, 400),
     }
   }
   const patch = (changes) => {

@@ -24,14 +24,14 @@ const between = (s, a, b) => { const i = s.indexOf(a); const j = s.indexOf(b, i)
 const get = async (url, headers = browserHeaders()) => { let status = 200; let body = ''; const res = { setHeader () {}, writeHead (s) { status = s }, end (b) { body = String(b ?? '') } }; await screensHandler()({ method: 'GET', url, headers: { host: AUTHORITY, ...headers }, socket: { localPort: Number(AUTHORITY.split(':')[1]), remoteAddress: '127.0.0.1' } }, res); return { status, body } }
 const page = src('agents.html')
 const scripts = [...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
-const ours = src('agents.js') + '\n' + src('agents-pages.js')
+const ours = src('agents.js') + '\n' + src('agents-pages.js') + '\n' + src('agents-trial.js')
 const core = read('../kybernos-plugin/client.js')
 
 test('the page is served with a session only, holds no script of its own, and starts last', async () => {
   const r = await get(SCREENS_ROUTE + 'agents.html?app=agents&lang=fr')
   assert.equal(r.status, 200)
   assert.doesNotMatch(r.body, /<script>|\son[a-z]+=/)
-  assert.deepEqual(scripts.slice(-4), ['agents.js', 'agents-pages.js', 'kaby.js', 'comment.js'])
+  assert.deepEqual(scripts.slice(-5), ['agents.js', 'agents-pages.js', 'agents-trial.js', 'kaby.js', 'comment.js'])
   for (const f of [...scripts, 'agents.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
   assert.equal((await get(SCREENS_ROUTE + 'agents.html', {})).status, 401)
 })
