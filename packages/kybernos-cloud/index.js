@@ -60,6 +60,7 @@ import { activeServer, stateFileName, llmBase, publicProfile } from './server-pr
 import { agentsFile, readInstructions, writeInstructions } from './instructions.mjs'
 import { createKybyRoutes, pairingSupport } from './kyby.mjs'
 import { computersOf } from './computers-view.mjs'
+import { createFleetReader } from './computer-fleet.mjs'
 import { createComputerSettings } from './computer-settings.mjs'
 import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
@@ -7212,6 +7213,7 @@ const computersRoute = async () => {
   return body
 }
 
+const fleetRoute = createFleetReader({ readState, isConnected, apiCall, activeSpace: espaceActif, server: resolveApi })
 const computerSettings = createComputerSettings({ readState, isConnected, apiCall, changed: () => { computersAnswer.body = null } })
 
 // Publishing an automation to one of those computers, and reading how it went (computers-publish.mjs): the page sends the definition, the platform keeps it
@@ -7707,6 +7709,7 @@ const ROUTES = [
   { path: '/kybernos-cloud/tasks/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => cloudTasks.stop(body) },
   { path: '/kybernos-cloud/tasks/dismiss', method: 'POST', guarded: true, strict: true, session: true, run: () => cloudTasks.dismiss() },
   { path: '/kybernos-cloud/computers', method: 'GET', guarded: true, run: computersRoute },
+  { path: '/kybernos-cloud/fleet', method: 'GET', guarded: true, run: fleetRoute },
   { path: '/kybernos-cloud/computers/settings', method: 'GET', guarded: true, run: (req) => computerSettings.get(queryOf(req).get('id')) },
   { path: '/kybernos-cloud/computers/settings/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 8000, run: (req, body) => computerSettings.set(body) },
   // Sends (or takes away) automations on a computer: it writes on the person's behalf, so same origin strictly AND DSH's signed browser session.
