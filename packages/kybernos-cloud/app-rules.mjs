@@ -8,12 +8,15 @@
 //
 // The names of the apps and of the API connectors are known by kybernos-composio (`Symbol.for('kybernos.appNames')`); without it, the first word of an action is its app.
 import { kindOfAction } from './agent-limits.mjs'
+import { isConnectionId } from './connections.mjs'
 
 const MODES = ['yes', 'ask', 'no']
 const KEY = /^(?:web|(?:app|mcp|api|learn|src):[a-z0-9_][a-z0-9_.-]{0,79})$/i
 const ACTION = /^[A-Za-z0-9_][A-Za-z0-9_./-]{0,159}$/
 const AGENT = /^[a-z0-9][a-z0-9-]{0,62}$/
 const BAD = new Set(['__proto__', 'constructor', 'prototype'])
+const personalId = id => typeof id === 'string' && /^ca_[A-Za-z0-9_-]{1,120}$/.test(id)
+const accountId = id => isConnectionId(id) ? id.toLowerCase() : personalId(id) ? id : null
 const APPS_MAX = 500
 const ACTS_MAX = 600
 const LAST_MAX = 1000
@@ -30,6 +33,11 @@ const isAction = (v) => typeof v === 'string' && ACTION.test(v) && !BAD.has(v)
 export function normalizeRule (given) {
   const g = plain(given) ? given : {}
   const out = {}
+  // An unreadable restriction must never turn into unrestricted access.
+  if (g.accounts !== undefined) {
+    if (!plain(g.accounts) || Object.entries(g.accounts).some(([id, account]) => !AGENT.test(id) || BAD.has(id) || !accountId(account))) throw new Error('Invalid account restriction')
+    if (Object.keys(g.accounts).length) out.accounts = g.accounts
+  }
   if (g.who === 'pick') { out.who = 'pick'; out.pick = [...new Set((Array.isArray(g.pick) ? g.pick : []).filter((x) => typeof x === 'string' && AGENT.test(x)))].slice(0, 500) }
   if (g.writes === 'ask') out.writes = 'ask'
   const acts = Object.entries(plain(g.acts) ? g.acts : {}).filter(([a, m]) => isAction(a) && MODES.includes(m)).slice(0, ACTS_MAX)
@@ -60,14 +68,24 @@ export function usesOf (name, given, { names = {}, safe = () => false } = {}) {
     return { key: 'app:' + app, act: slug.toUpperCase(), write: kindOfAction(wordsAfter(slug, app)) !== null }
   }
   if (name === 'web_search') return [{ key: 'web', act: 'web_search', write: false }]
-  if (name === 'connections_execute') return [action(args.tool_slug)].filter(Boolean)
+  if (name === 'connections_execute') {
+    const use = action(args.tool_slug)
+    if (use && isConnectionId(args.connection_id)) use.account = args.connection_id.toLowerCase()
+    return use ? [use] : []
+  }
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name)
   if (mcp !== null) {
-    if (/^COMPOSIO_(?:MULTI_)?EXECUTE_TOOLS?$/i.test(mcp[2])) return (Array.isArray(args.tools) ? args.tools : [args]).map((t) => action(argsOf(t).tool_slug)).filter(Boolean)
+    if (/^COMPOSIO_(?:MULTI_)?EXECUTE_TOOLS?$/i.test(mcp[2])) return (Array.isArray(args.tools) ? args.tools : [args]).map(t => {
+      const entry = argsOf(t), use = action(entry.tool_slug)
+      if (use && mcp[1] === 'composio' && mcp[2] === 'COMPOSIO_MULTI_EXECUTE_TOOL' && Array.isArray(args.tools) && personalId(entry.connected_account_id)) use.account = entry.connected_account_id
+      return use
+    }).filter(Boolean)
     if (/^COMPOSIO_REMOTE_/i.test(mcp[2])) return [{ key: 'app:*', act: mcp[2].toUpperCase(), write: true }]
     if (/^COMPOSIO_/i.test(mcp[2]) || OWN_SERVERS.has(mcp[1])) return []
     const key = 'mcp:' + mcp[1]
-    return isAppKey(key) && isAction(mcp[2]) ? [{ key, act: mcp[2], write: !safe(name) && kindOfAction(mcp[2]) !== null }] : []
+    const uses = isAppKey(key) && isAction(mcp[2]) ? [{ key, act: mcp[2], write: !safe(name) && kindOfAction(mcp[2]) !== null }] : []
+    if (mcp[1] === 'composio' && isAction(mcp[2])) uses.push(action(mcp[2]))
+    return uses
   }
   if (name.startsWith('api_')) {
     let own = null
@@ -122,6 +140,14 @@ export function createAppRules ({ files, now = Date.now }) {
         if (!isAppKey(body.key)) return { ok: false, error: 'invalid_request' }
         const was = s.apps[body.key] ?? {}
         const next = { ...was }
+        if (body.account !== undefined) {
+          const { agent, account } = body
+          if (!body.key.startsWith('app:') || typeof agent !== 'string' || !AGENT.test(agent) || BAD.has(agent) || (account !== null && !accountId(account))) return { ok: false, error: 'invalid_request' }
+          next.accounts = { ...was.accounts }
+          if (account === null) delete next.accounts[agent]
+          else next.accounts[agent] = accountId(account)
+          if (Object.keys(next.accounts).length > 500) return { ok: false, error: 'too_many' }
+        }
         if (body.who !== undefined) { if (!['all', 'pick'].includes(body.who)) return { ok: false, error: 'invalid_request' }; if (body.who === 'all') { delete next.who; delete next.pick } else next.who = 'pick' }
         if (body.pick !== undefined) { if (!Array.isArray(body.pick) || body.pick.some((x) => typeof x !== 'string' || !AGENT.test(x))) return { ok: false, error: 'invalid_request' }; next.pick = body.pick }
         if (body.writes !== undefined) { if (!['ask', 'yes'].includes(body.writes)) return { ok: false, error: 'invalid_request' }; if (body.writes === 'ask') next.writes = 'ask'; else delete next.writes }
@@ -142,12 +168,14 @@ export function createAppRules ({ files, now = Date.now }) {
       let ask = null
       for (const use of uses) {
         if (use.key === 'app:*') {
+          if (Object.values(s.apps).some(r => by.some(id => Object.hasOwn(r.accounts ?? {}, id)))) return { go: 'no', why: 'account', use }
           // It does not say what it runs: with any app under a rule, the person looks at it first.
           if (Object.entries(s.apps).some(([k, r]) => k.startsWith('app:') && (r.who === 'pick' || r.writes === 'ask' || Object.values(r.acts ?? {}).some((m) => m !== 'yes')))) ask ??= use
           continue
         }
         const r = s.apps[use.key]
         if (r === undefined) continue
+        if (by.some(id => Object.hasOwn(r.accounts ?? {}, id) && accountId(r.accounts[id]) !== use.account)) return { go: 'no', why: 'account', use }
         if (r.who === 'pick' && !by.every((x) => (r.pick ?? []).includes(x))) return { go: 'no', why: 'access', use }
         const mode = r.acts?.[use.act] ?? (use.write && r.writes === 'ask' ? 'ask' : 'yes')
         if (mode === 'no') return { go: 'no', why: 'off', use }
@@ -161,7 +189,7 @@ export function createAppRules ({ files, now = Date.now }) {
       if (real.length === 0) return
       const b = fresh()
       const day = (b.days[dayOf(now())] ??= {})
-      for (const u of real) { day[u.key] = (day[u.key] ?? 0) + 1; b.last.unshift({ k: u.key, a: u.act, by: text(by, 80), at: now(), ok: ok === true }) }
+      for (const u of real) { day[u.key] = (day[u.key] ?? 0) + 1; b.last.unshift({ k: u.key, a: u.act, ...(accountId(u.account) ? { account: u.account } : {}), by: text(by, 80), at: now(), ok: ok === true }) }
       b.last.length = Math.min(b.last.length, LAST_MAX)
       try { files.calls.save({ version: 1, days: b.days, last: b.last }) } catch (e) { /* counted in memory until the next write */ }
     },
@@ -172,7 +200,7 @@ export function createAppRules ({ files, now = Date.now }) {
 export const actWords = (use) => { const app = use.key.split(':').pop(); const a = String(use.act); const words = (use.key.startsWith('app:') && use.key !== 'app:*' ? wordsAfter(a, app) : a).replace(/[_-]+/g, ' ').trim().toLowerCase(); return words === '' ? a : words }
 const both = (fr, en) => ({ en, fr })
 export const askWords = (title, who, use, shown) => both(`${title} : ${who} veut lancer « ${actWords(use)} ». ${shown}`, `${title}: ${who} wants to run « ${actWords(use)} ». ${shown}`)
-export const refusalWords = (title, who, v) => 'NOT DONE. ' + (v.why === 'access' ? 'The person does not let ' + who + ' use ' + title + '.' : v.why === 'off' ? 'The person turned « ' + actWords(v.use) + ' » off in ' + title + ', for every agent.' : v.why === 'refused' ? 'The person said no to « ' + actWords(v.use) + ' » in ' + title + ', or did not answer.' : 'The rules the person set for their apps cannot be read right now.') +
+export const refusalWords = (title, who, v) => 'NOT DONE. ' + (v.why === 'account' ? 'An explicit permitted account is required for ' + title + '. No default account can be used.' : v.why === 'access' ? 'The person does not let ' + who + ' use ' + title + '.' : v.why === 'off' ? 'The person turned « ' + actWords(v.use) + ' » off in ' + title + ', for every agent.' : v.why === 'refused' ? 'The person said no to « ' + actWords(v.use) + ' » in ' + title + ', or did not answer.' : 'The rules the person set for their apps cannot be read right now.') +
   ' Do not try another way and do not try again: go on without it, and say so in your answer. The person changes this in Apps.'
 
 /**
@@ -195,7 +223,7 @@ export function createAppGate (io) {
     const title = v.use.key === 'app:*' ? 'Composio' : io.titleOf(v.use.key)
     const who = whoOf(ids)
     if (v.go === 'no') return { kind: 'deny', reason: refusalWords(title, who, v) }
-    const mark = exec.agent.id + '|' + v.use.key + '|' + v.use.act
+    const mark = exec.agent.id + '|' + JSON.stringify(l)
     if (granted.has(mark) || await io.asksItself(exec) === true) return next()
     const said = askWords(title, who, v.use, io.shown(exec))
     if (io.policy(exec) !== 'never') {

@@ -23,6 +23,47 @@ const world = ({ policy = 'never', answer = 'allowed', asksItself = false } = {}
 const denied = (r) => r?.kind === 'deny'
 const mail = (slug = 'GMAIL_SEND_EMAIL') => ['connections_execute', { tool_slug: slug }]
 
+test('a pinned agent needs its explicit account, even in a team or a batch', async () => {
+  const { rules, call, asked, at } = world()
+  const account = '0b1c2d3e-aaaa-4bbb-8ccc-1234567890ab'
+  const other = account.replace('aaaa', 'bbbb')
+  const pin = { key: 'app:gmail', agent: 'sales', account }
+  const run = (id, connection_id) => call(id, 'connections_execute', { tool_slug: 'GMAIL_LIST_MESSAGES', connection_id })
+  assert.equal(rules.set(pin).ok, true)
+  assert.equal(rules.set({ ...pin, account: 'bad' }).ok, false)
+  assert.equal(await run('sales', account.toUpperCase()), 'ran')
+  assert.equal(await run('other', other), 'ran')
+  assert.ok(denied(await run('sales', undefined)))
+  assert.ok(denied(await run('sales+other', other)))
+  assert.ok(denied(await call('sales', 'mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL', { tools: [{ tool_slug: 'GMAIL_LIST_MESSAGES', connection_id: account }] })))
+  assert.ok(denied(await call('sales', 'mcp__composio__COMPOSIO_REMOTE_BASH_TOOL')))
+  assert.equal(asked.length, 0)
+  rules.set({ key: pin.key, who: 'pick', pick: [] })
+  assert.ok(denied(await run('sales', account)))
+  rules.set({ ...pin, account: null, who: 'all' })
+  assert.equal(await run('sales'), 'ran')
+  writeFileSync(join(at, 'app-rules.json'), JSON.stringify({ apps: { [pin.key]: { accounts: { sales: '' } } } }))
+  assert.ok(denied(await run('sales', other)))
+})
+
+test('personal account ids are case sensitive and every action in a batch must match', async () => {
+  const { rules, call } = world()
+  const batch = (...ids) => call('chat', 'mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL', { tools: ids.map(connected_account_id => ({ tool_slug: 'GMAIL_LIST_MESSAGES', connected_account_id })) })
+  assert.equal(rules.set({ key: 'app:gmail', agent: 'kaby', account: 'ca_Office' }).ok, true)
+  assert.equal(await batch('ca_Office'), 'ran')
+  assert.ok(denied(await batch('ca_Office', 'ca_office')))
+  assert.ok(denied(await batch(undefined)))
+  assert.ok(denied(await call('chat', 'mcp__composio__GMAIL_LIST_MESSAGES')))
+  assert.ok(denied(await call('chat', 'connections_execute', { tool_slug: 'GMAIL_LIST_MESSAGES', connection_id: 'ca_Office' })))
+})
+
+test('turn approval does not follow a change of account', async () => {
+  const { rules, call, asked } = world({ answer: 'allowed_turn' })
+  rules.set({ key: 'app:gmail', writes: 'ask' })
+  for (const suffix of ['aaaa', 'aaaa', 'bbbb']) await call('chat', 'connections_execute', { tool_slug: 'GMAIL_SEND_EMAIL', connection_id: `0b1c2d3e-${suffix}-4bbb-8ccc-1234567890ab` })
+  assert.equal(asked.length, 2)
+})
+
 test('what a call uses: an app, a server, an API, the web; nothing for the rest', () => {
   const u = (name, args) => usesOf(name, args, { names, safe: (t) => t === 'mcp__files__stat' })
   assert.deepEqual(u(...mail()), [{ key: 'app:gmail', act: 'GMAIL_SEND_EMAIL', write: true }])

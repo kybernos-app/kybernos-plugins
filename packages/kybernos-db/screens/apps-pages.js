@@ -7,7 +7,28 @@ const whoAll = () => [{ id: 'kaby', name: AP.agents.kaby || 'Kaby', job: aqT('To
 const whoPick = key => { const r = apRule(key); return r.who === 'pick' ? r.pick || [] : null; }, whoIs = key => { const p = whoPick(key); return !p ? 'all' : p.length === 1 && p[0] === 'kaby' && !MK.filt['some' + key] ? 'kaby' : 'some'; };
 const mayUse = (key, id) => { const p = whoPick(key); return !p || p.includes(id); };
 const whoT = key => { const p = whoPick(key), n = p ? p.filter(id => whoAll().some(a => a.id === id)).length : 0; return !p ? aqT('Kaby et tous tes agents IA', 'Kaby and all your AI agents') : n ? plu(n, aqT('choisi', 'chosen'), aqT('choisis', 'chosen')) : aqT('Personne pour l’instant', 'Nobody for now'); };
-const setWho = async (key, p) => { const all = whoAll(), every = p && all.every(a => p.includes(a.id)); const r = await setRule(!p || every ? { key, who: 'all' } : { key, who: 'pick', pick: [...new Set(p)] }); if (r !== true) toast(r); else toast(aqT('Enregistré', 'Saved')); return r === true; };
+const setWho = async (key, p) => { const r = await setRule(!p ? { key, who: 'all' } : { key, who: 'pick', pick: [...new Set(p)] }); if (r !== true) toast(r); else toast(aqT('Enregistré', 'Saved')); return r === true; };
+const accountLabel = (x, a) => a.n && x.acc.filter(b => b.n === a.n).length === 1 ? a.n : `${accT(a)} · ${a.id.slice(-6)}`;
+const accountAccess = x => {
+  const pins = apRule(x.key).accounts || {};
+  const choices = x.acc.filter(a => via() === 'kybernos' || /^ca_[A-Za-z0-9_-]{1,120}$/.test(a.id));
+  if ((!choices.length || x.acc.length < 2) && !Object.keys(pins).length) return '';
+  const row = agent => {
+    const pinned = pins[agent.id], allowed = mayUse(x.key, agent.id);
+    const options = choices.map(a => `<option value="${h(a.id)}"${a.id === pinned ? ' selected' : ''}${a.st !== 'ok' ? ' disabled' : ''}>${h(accountLabel(x, a))}${a.st === 'ok' ? '' : ' · ' + h(STL(a.st))}</option>`).join('');
+    const missing = pinned && !choices.some(a => a.id === pinned) ? `<option selected disabled>${aqT('Compte indisponible', 'Account unavailable')}</option>` : '';
+    return `<div><label class="fd" style="width:100%;min-width:0;display:grid;gap:6px;overflow-wrap:anywhere"><span>${h(agent.name)}${allowed ? '' : ' · ' + aqT('Accès désactivé', 'Access off')}</span><select class="in" style="min-width:0;width:100%" data-pin-app="${h(x.key)}" data-pin-agent="${h(agent.id)}"${allowed ? '' : ' disabled'}><option value="">${aqT('Tous les comptes', 'All accounts')}</option>${missing}${options}</select></label></div>`;
+  };
+  return sec(aqT('Compte autorisé par agent', 'Allowed account per agent'), long('pin' + x.key, whoAll(), row, '', 6), '', '', aqT('Si tu limites un agent à un compte, il doit le préciser à chaque appel. Aucun compte par défaut ni appel Composio sans compte vérifiable. Les autres restrictions restent en vigueur.', 'A restricted agent must specify that account on every call. No default or unverified Composio account. Other restrictions still apply.'));
+};
+document.addEventListener('change', async e => {
+  const field = e.target, key = field.dataset?.pinApp, agent = field.dataset?.pinAgent;
+  if (!key || !agent || field.disabled) return;
+  field.disabled = true;
+  const account = field.value || null, r = await setRule({ key, agent, account });
+  fillAll(); draw();
+  toast(r !== true ? r : (apRule(key).accounts?.[agent] ?? null) === account ? aqT('Enregistré', 'Saved') : aqT('Restriction non enregistrée', 'Restriction not saved'));
+});
 const whoS = (k, x) => {
   if (x.learned) return learnWho(x);
   const v = whoIs(x.key), key = 'w' + x.key, f = MK.filt[key + 'f'] || 'all', F9 = { all: [aqT('Tous', 'All'), () => true], on: [aqT('Choisis', 'Chosen'), a => mayUse(x.key, a.id)], ai: [aqT('Agents IA', 'AI agents'), a => a.n < 2], team: [aqT('Équipes', 'Teams'), a => a.n > 1] }, all = whoAll();
@@ -37,7 +58,27 @@ const actsS = (k, x) => {
 };
 const UI1 = { agent: 'bot', space: 'folder' };
 const usedS = x => sec(aqT('Qui s’en sert', 'Who Uses It'), long('u' + x.id, x.use, u => it(UI1[u.k], u.n, u.k === 'agent' ? aqT('Vu dans les derniers appels', 'Seen in the latest calls') : x.learned ? aqT('Vu dans les derniers usages', 'Seen in the latest uses') : aqT('Espace de travail', 'Workspace')), aqT('Personne encore. Tes agents peuvent déjà s’en servir dans un chat.', 'Nobody yet. Your agents can already use it in a chat.'), 5));
-const logS = x => sec(aqT('Derniers appels', 'Latest Calls'), long('l' + x.id, x.log, c => it(c.ok ? 'circle-check' : 'triangle-alert', x.learned ? c.a : x.acts?.find(a => a.id === c.a)?.n || actT(c.a, x.s), `${c.by}, ${agoT(c.at)}`, c.ok ? bdg(aqT('Fait', 'Done'), 'green') : bdg(aqT('Pas fait', 'Not done'), 'red')), aqT('Aucun appel pour l’instant.', 'No call yet.'), 8), '', '', aqT('Le nom de l’action, qui l’a lancée et si elle a marché. Jamais ce qui a été envoyé ni reçu.', 'The name of the action, who ran it and whether it worked. Never what was sent or received.'));
+const logS = x => {
+  const key = 'calls:' + x.key, labels = new Map((x.acc || []).map(a => [a.id, accountLabel(x, a)]));
+  const filters = [
+    ['by', aqT('Tous les agents', 'All agents'), [...new Set(x.log.map(c => c.by).filter(Boolean))].map(n => [n, n])],
+    ['account', aqT('Tous les comptes', 'All accounts'), [...new Set(x.log.map(c => c.account || ''))].map(id => [id || '-', id ? labels.get(id) || aqT('Ancien compte', 'Previous account') + ' · ' + id.slice(-6) : aqT('Non précisé', 'Unspecified')])],
+    ['ok', aqT('Tous les résultats', 'All results'), [['true', aqT('Fait', 'Done')], ['false', aqT('Pas fait', 'Not done')]]]
+  ].filter(([field, , opts]) => opts.length > 1 || field === 'account' && opts[0]?.[0] !== '-');
+  let list = x.log;
+  const controls = filters.map(([field, title, opts]) => {
+    const id = key + ':' + field, value = MK.filt[id];
+    if (value && opts.some(([v]) => v === value)) list = list.filter(c => String(c[field] ?? '-') === value);
+    return `<select class="in" data-call-filter="${h(id)}" data-list="${h(key)}" aria-label="${h(title)}"><option value="">${h(title)}</option>${opts.map(([v, n]) => `<option value="${h(v)}"${value === v ? ' selected' : ''}>${h(n)}</option>`).join('')}</select>`;
+  }).join('');
+  const row = c => it(c.ok ? 'circle-check' : 'triangle-alert', x.learned ? c.a : x.acts?.find(a => a.id === c.a)?.n || actT(c.a, x.s), [c.by, labels.get(c.account), agoT(c.at)].filter(Boolean).join(' · '), c.ok ? bdg(aqT('Fait', 'Done'), 'green') : bdg(aqT('Pas fait', 'Not done'), 'red'));
+  return sec(aqT('Derniers appels', 'Latest Calls'), (x.log.length ? `<div class="mkt">${controls}</div>` : '') + long(key, list, row, x.log.length ? aqT('Aucun appel avec ces filtres.', 'No matching calls.') : aqT('Aucun appel pour l’instant.', 'No call yet.'), 8), '', '', aqT('Jamais le contenu envoyé ou reçu.', 'No sent or received content.'));
+};
+document.addEventListener('change', e => {
+  const { callFilter, list } = e.target.dataset || {};
+  if (!callFilter) return;
+  MK.filt[callFilter] = e.target.value; MK.pg[list] = 0; MK.filt[list] = ''; draw();
+});
 const endS = (k, x, t, sub) => sec(aqT('Zone sensible', 'Danger Zone'), [it('trash-2', t, sub, btnS(`apdel:${k}|${x.id}`, aqT('Retirer', 'Remove')))]);
 const hero = (k, x, b) => `<div class="mhero"><span class="mfb">${picR(k, x, 'lg')}</span><div>${ed(`${k}|${x.id}|t`, x.t, aqT('Nom', 'Name'), 'big pen')}${ed(`${k}|${x.id}|d`, x.d, aqT('À quoi ça sert', 'What it is for'))}<div class="rowb">${b}</div></div></div>`;
 const bar1 = (k, x) => { const id = `${k}|${x.id}`, B = (t, i) => btnS('apfix:' + id, t, 'dark', i); return x.id === 'web' ? x.st === 'bad' ? note1(aqT('La recherche web ne marche pas', 'Web Search does not work'), x.why, '', 1) : x.st === 'off' ? note1(aqT('Aucun moteur n’est allumé', 'No engine is on'), aqT('Tes agents ne peuvent pas chercher sur le web.', 'Your agents cannot search the web.'), btnS(`apsee:${id}|eng`, aqT('Choisir un moteur', 'Choose an engine'), 'dark'), 1) : '' : x.st === 'off' ? note1(aqT(`${x.t} est éteint`, `${x.t} is off`), aqT('Aucun agent ne peut l’utiliser.', 'No agent can use it.'), btnS('mkflip:' + id + '|on', aqT('Allumer', 'Turn on'), 'dark')) : x.st === 'old' ? note1(aqT('L’autorisation a expiré', 'The authorization has expired'), aqT('Tes agents ne peuvent plus utiliser ce compte tant qu’il n’est pas reconnecté.', 'Agents cannot use this account until you reconnect it.'), B(aqT('Reconnecter', 'Reconnect'), 'refresh-cw'), 1) : x.st === 'fail' ? note1(aqT('La connexion a échoué', 'The connection failed'), failT(x), B(aqT('Réessayer', 'Try again'), 'refresh-cw'), 1) : x.st === 'wait' ? note1(aqT(`Termine chez ${x.t}`, `Finish at ${x.t}`), linkOf(x) ? aqT('Un onglet est ouvert pour ton accord. Cette page se met à jour toute seule.', 'A tab is open for your authorization. This page updates by itself.') : aqT('Le lien n’est plus valable. Recommence.', 'The link is no longer valid. Start again.'), B(linkOf(x) ? aqT('Ouvrir l’onglet', 'Open the tab') : aqT('Recommencer', 'Start again')) + btnS('apcancel:' + x.id, aqT('Annuler', 'Cancel')), 1) : x.st === 'bad' ? note1(aqT('Ne répond pas', 'It does not answer'), x.why, B(aqT('Tester', 'Test'), 'refresh-cw'), 1) : x.st === 'chg' ? note1(aqT('Le site a changé', 'The site changed'), aqT('Une action ne retrouve plus son chemin.', 'An action no longer finds its way.'), btnS(`apsee:${id}|act`, aqT('Revoir', 'Review'), 'dark'), 1) : ''; };
@@ -50,7 +91,7 @@ const accT = a => a.n || aqT('Compte', 'Account');
 PARTS.page.app_conn = (d, r) => { const k = 'app_conn', x = M(k, r.name); if (!x) return null; if (x.learned) return learnP(x);
   return pg(k, x, (x.st === 'ok' ? ask1(x) : '') + btnS(`apcat:${x.s}|1`, aqT('Ajouter un compte', 'Add an account'), 'soft', 'plus'), {
     gen: () => sec(aqT('Comptes', 'Accounts'), x.acc.map(a => `<div class="mkr"><i class="mic">${ic('user', 17)}</i><span>${h(accT(a))}<small>${h(a.st === 'wait' ? aqT('Termine dans l’onglet ouvert', 'Finish in the tab that opened') : a.m)}</small></span>${a.st !== 'ok' ? stB(a.st) : a.def && x.acc.length > 1 ? bdg(aqT('Par défaut', 'Default'), 'blue') : ''}${a.st === 'ok' ? '' : btnS(`apacfix:${x.id}|${a.id}`, aqT(...(FIXB[a.st] || FIXB.fail)))}<button class="ib" data-a="apaccx:${h(x.id)}|${h(a.id)}" aria-label="${aqT('Retirer', 'Remove')} ${h(accT(a))}" title="${aqT('Retirer ce compte', 'Remove this account')}">${ic('trash-2', 16)}</button></div>`), '', '', aqT('Deux comptes de la même app ? Donne-leur un nom en les connectant : tes agents choisissent par ce nom.', 'Two accounts of the same app? Name them when you connect them: your agents choose by this name.')) + endS(k, x, aqT('Retirer cette app', 'Remove this app'), aqT('Tes agents n’y ont plus accès. L’app elle-même n’est pas touchée', 'Your agents lose access. The app itself is not touched')),
-    act: ruleOk(() => actsS(k, x)), who: ruleOk(() => whoS(k, x)), log: () => usedS(x) + logS(x) }); };
+    act: ruleOk(() => actsS(k, x)), who: ruleOk(() => whoS(k, x) + accountAccess(x)), log: () => usedS(x) + logS(x) }); };
 
 /* ---------- an app shown to Kaby ---------- */
 const learnAct = (x, a) => { const y = a.a; return `<div>${`<i class="mic">${ic(a.w ? 'square-pen' : 'eye', 17)}</i>`}<span>${h(a.n)}<small>${h(y.state === 'changed' ? aqT('Le site a changé : montre-la de nouveau', 'The site changed: show it again') : a.d)}</small></span>${y.state === 'changed' ? bdg(aqT('À revoir', 'To review'), 'orange') : ''}<button class="ib" data-a="aplm:${h(x.learned.id)}|${h(a.id)}" aria-label="${aqT('Plus sur', 'More about')} ${h(a.n)}" aria-haspopup="menu">${ic('ellipsis', 16)}</button>${modeS('app_conn', x, a)}</div>`; };
