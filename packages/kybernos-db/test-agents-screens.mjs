@@ -103,6 +103,17 @@ test('its chat tells Kaby that only the person starts, pauses and frees an agent
   assert.match(ours, /kaby\(\{ skill, text: t \}\)/)
 })
 
+test('the Machines section edits size, GPU and the agent\'s monthly budget, with no provisioning control', () => {
+  assert.match(ours, /const aeMachines = r => \{/)
+  assert.match(ours, /aeSel\('machine:size', sizes, m\.size, aeT\('Taille maximale', 'Largest machine'\), off\)/)
+  assert.match(ours, /aeSel\('machine:gpu', gpus, m\.gpu, aeT\('Cartes graphiques', 'Graphics cards'\), off\)/)
+  assert.match(ours, /data-agn="\$\{h\(r\.name\)\}" data-k="agmb"/)
+  assert.match(ours, /'machine:size': \(v, r\) => aePut\(r, 'machine'/)
+  assert.match(ours, /'machine:gpu': \(v, r\) => aePut\(r, 'machine'/)
+  assert.match(ours, /Aucune machine n’est créée ni facturée ici/)
+  assert.doesNotMatch(ours, /Taille, durée et budget par machine|Size, time and budget per machine/)
+})
+
 test('the core shows these screens, waits a second for them, and keeps its gallery without them', () => {
   assert.match(read('./client.js'), /Agents: Page\.Agents, Skills: Page\.Skills\b/)
   const hub = between(core, 'const TeamsHub = (props) => {', "h('h1', { className: 'kb6-title' }, kbDomainTitle('aiteams'")

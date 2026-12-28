@@ -14,6 +14,7 @@ import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
 import { applyWorkflow, cleanStages, cleanWorkflowList, readWorkflowList } from './kyber-workflow.mjs'
 import { readRolePromptBlock } from './kyber-role-prompt.mjs'
+import { applyMachinePolicy, normalizeMachinePolicy, parseMachinePolicy } from './agent-machine-policy.mjs'
 import { artifactWorkspaces } from './artifact-workspaces.mjs'
 import { lookToTrash, moveToTrash, planTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
@@ -8923,6 +8924,8 @@ function boot(ctx) {
         const before = parseKyber(original)
         const roles = (req.roles !== null && req.roles !== undefined && typeof req.roles === 'object') ? req.roles : {}
         const b = (req.budget !== null && req.budget !== undefined && typeof req.budget === 'object' && typeof req.budget.total === 'number' && Number.isFinite(req.budget.total)) ? { total: req.budget.total, currency: typeof req.budget.currency === 'string' && req.budget.currency.length > 0 ? req.budget.currency : 'EUR', usdEur: typeof req.budget.usdEur === 'number' && Number.isFinite(req.budget.usdEur) ? req.budget.usdEur : 0.92, deadline: typeof req.budget.deadline === 'string' && req.budget.deadline.length > 0 ? req.budget.deadline : null } : null
+        // The agent's machine limits (`machine: { size, gpu }`): absent = untouched, an invalid value is refused before any write.
+        const machineReq = req.machine !== undefined && req.machine !== null ? req.machine : null
         let working = original.split('\n')
         const roleNotes = []
         const mission = typeof req.mission === 'string' ? req.mission : null
@@ -8932,6 +8935,11 @@ function boot(ctx) {
           working = res
         }
         if (b !== null) working = applyBudget(working, b)
+        if (machineReq !== null) {
+          const patched = applyMachinePolicy(working.join('\n'), machineReq)
+          if (patched.ok !== true) return patched
+          working = patched.text.split('\n')
+        }
         // `skills` : liste cochée de l'onglet Skills de la fiche Team. Absent =
         // intouché (compatibilité : les sauvegardes du Crew n'envoient pas ce
         // champ) ; tableau (même vide) = section réécrite/retirée. Plafond 24,
@@ -8971,6 +8979,13 @@ function boot(ctx) {
         if (b !== null) {
           if (after.budget === null) return { ok: false, error: 'validation: budget missing after the edit' }
           if (String(after.budget.total) !== String(b.total) || String(after.budget.usdEur) !== String(b.usdEur)) return { ok: false, error: 'validation: budget inconsistent after the edit' }
+        }
+        if (machineReq !== null) {
+          const wanted = normalizeMachinePolicy(machineReq)
+          if (wanted.ok !== true) return wanted
+          const got = parseMachinePolicy(newText)
+          if (got.invalid) return { ok: false, error: 'validation: machine settings inconsistent after the edit' }
+          if (got.size !== wanted.policy.size || got.gpu !== wanted.policy.gpu) return { ok: false, error: 'validation: machine settings inconsistent after the edit' }
         }
         if (skillsReq !== null) {
           // parseKyber expose la liste déclarée sous `skills` (`skillsDeclared`
