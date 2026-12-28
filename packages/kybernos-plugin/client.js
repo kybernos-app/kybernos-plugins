@@ -5124,15 +5124,23 @@ const KbWhereTab = (props) => {
     if (d.ok !== true && d.error !== 'no_computer') fail('oldcopy')
     finish()
   }
-  const back = async () => {
-    if (linked === null) return
+  const back = async (retry = false) => {
+    if (!linked || busy !== null) return
     busyPair[1]('back'); errPair[1](null)
-    // Taken away from the computer first: if that fails nothing changes, and the copy here is never on while the other one still is.
-    const d = await kbwPost(linked.computerId, [{ op: 'delete', ref: t.id }])
-    if (d.ok !== true && d.error !== 'no_computer') { fail(d.error); return finish() }
-    await props.link(null)
-    choicePair[1]('here')
-    finish()
+    try {
+      const intent = await host.call('kybers/tasks', { action: 'cloud-return', id: t.id, computerId: linked.computerId, linkedAt: linked.at, ...(retry === true ? { retryId: linked.returnId } : {}) })
+      if (!intent?.ok || !intent.returnId) return fail('refused')
+      if (intent.send) {
+        const d = await kbwPost(linked.computerId, [{ op: 'delete', ref: t.id }])
+        if (!d.ok) return fail(d.error)
+      }
+      const query = new URLSearchParams({ computerId: linked.computerId, verifyRemoval: t.id, returnId: intent.returnId })
+      const response = await fetch('/kybernos-cloud/computers/tasks?' + query, { cache: 'no-store', credentials: 'same-origin' })
+      const observed = response.ok ? await response.json() : null
+      if (!observed?.ok || observed.removal !== 'absent') return fail(observed?.removal === 'error' || observed?.removal === 'listed' ? 'removal_retry' : 'removal_pending')
+      if (await props.link(null) !== true) return fail('refused')
+      choicePair[1]('here')
+    } catch { fail('removal_pending') } finally { finish() }
   }
   const dot = (cls) => h('i', { className: 'kbwr-dot ' + cls })
   const fact = (icon, a, b) => h('div', { className: 'kbwr-fact' }, Icon(icon, 16), h('div', null, h('b', null, kbt(a)), h('div', { className: 'kbwr-d' }, kbt(b))))
@@ -5151,9 +5159,14 @@ const KbWhereTab = (props) => {
         typeof t.agentTeam === 'string' && t.agentTeam !== '' && !teams.some((x) => x.id === t.agentTeam) ? h('option', { value: t.agentTeam }, t.agentTeam) : null),
       h('div', { className: 'kbwr-d' }, kbt('kbwr.team.d')))
     : null
-  const err = errPair[0] === null ? null : h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'where-error' }, dot('err'), h('div', null, h('b', null, kbt(errPair[0] === 'publication_uncertain' ? 'kbwr.uncertain.title' : 'kbwr.err.title')), h('div', { className: 'kbwr-d' }, errPair[0] === 'oldcopy' ? kbt('kbwr.err.oldcopy') : kbwErrText(errPair[0]))))
+  const err = errPair[0] === null ? null : h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'where-error' }, dot('err'), h('div', null, h('b', null, kbt(['publication_uncertain', 'removal_pending'].includes(errPair[0]) ? 'kbwr.uncertain.title' : 'kbwr.err.title')), h('div', { className: 'kbwr-d' }, errPair[0] === 'oldcopy' ? kbt('kbwr.err.oldcopy') : kbwErrText(errPair[0]))))
   let body = null
-  if (choice === 'here') body = h('p', { className: 'kbwr-note', 'data-kb': 'where-local' }, kbt('kbwr.local.note'))
+  if (linked?.returnId) {
+    body = h('div', { className: 'kbwr-stack', 'data-kb': 'return-pending' },
+      h('div', { className: 'kbwr-card kbwr-warn', role: 'status' }, dot('warn'), h('span', null, kbt('kbwr.returnWaiting'))),
+      h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-check-return', disabled: busy !== null, onClick: () => back() }, kbt('kbwr.checkReturn')),
+      errPair[0] === 'removal_retry' ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-retry-return', disabled: busy !== null, onClick: () => back(true) }, kbt('kbwr.retryReturn')) : null)
+  } else if (choice === 'here') body = h('p', { className: 'kbwr-note', 'data-kb': 'where-local' }, kbt('kbwr.local.note'))
   else if (linked !== null && moving !== true) {
     const st = statePair[0] === null ? null : statePair[0].st
     const phase = kbwPhase(st, sending)

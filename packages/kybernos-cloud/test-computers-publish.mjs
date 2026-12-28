@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { definitionOf, opsOf, codeOf, routeAbsent, statesOf, runsOf, approvalsOf, createPublish, CODES, MAX_OPS } from './computers-publish.mjs'
+import { removalState, definitionOf, opsOf, codeOf, routeAbsent, statesOf, runsOf, approvalsOf, createPublish, CODES, MAX_OPS } from './computers-publish.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -261,6 +261,21 @@ ok('team automations: the pack goes first, the definition carries its digest and
     assert.deepEqual(await client.publish(request), { ok: false, error: 'publication_uncertain' })
   }
   ok('lost, incomplete, duplicate, mismatched and malformed receipts never confirm publication')
+}
+
+{
+  const rows = Array.from({ length: 60 }, (_, i) => ({ task_ref: 'row-' + i, state: 'applied' }))
+  const read = async body => createPublish({ readState: () => connected, isConnected: () => true,
+    apiCall: fakeApi([wsAnswer, { when: (path, o) => path === tasksPath && o.method === 'GET', then: { status: 200, body } }]),
+  }).states(new URLSearchParams({ computerId: COMPUTER, verifyRemoval: 'row-59' }))
+  assert.equal((await read({ tasks: rows })).removal, 'listed')
+  assert.equal((await read({ tasks: rows.slice(0, -1) })).removal, 'absent')
+  for (const body of [null, {}, { tasks: [null] }, { tasks: [rows[0], rows[0]] }, { tasks: [{ task_ref: 'row-1', state: 'odd' }] }]) {
+    assert.equal((await read(body)).removal, 'unknown')
+  }
+  assert.equal(removalState({ tasks: [{ task_ref: 'r', state: 'pending', schedule: null }] }, 'r'), 'present')
+  assert.equal(removalState({ tasks: [{ task_ref: 'r', state: 'error' }] }, 'r'), 'error')
+  ok('return checks the full list and never treats malformed, pending or failed state as removal')
 }
 
 // 6. the routes: a write is strict and signed-in, a read is a guarded GET

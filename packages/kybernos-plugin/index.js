@@ -2786,8 +2786,17 @@ function boot(ctx, workerScope) {
     // still holds a team's run to one sub-agent going.
     const kbTeamRunRoots = new Set()
     const kbRememberComputerRun = (id, taskId, ref) => { kbComputerRuns.set(id, { taskId, ref }); if (kbComputerRuns.size > 500) kbComputerRuns.delete(kbComputerRuns.keys().next().value) }
+    // A return is persisted on the existing link. A fresh server observation
+    // is short lived and consumed once, never an assertion from the browser.
+    const removalProofs = new Map()
     try {
       globalThis[Symbol.for('kybernos.automationRuns')] = Object.freeze({
+        noteRemoval: (computerId, ref, nonce, absent) => {
+          if (typeof nonce !== 'string' || !/^[a-f0-9]{32}$/.test(nonce)) return
+          removalProofs.delete(nonce)
+          if (absent === true) removalProofs.set(nonce, { computerId, ref, until: Date.now() + 15000 })
+          if (removalProofs.size > 200) removalProofs.delete(removalProofs.keys().next().value)
+        },
         /** True for a session the scheduler made for an automation run on THIS machine, or one below it (a sub-agent): nobody is there to answer a question of ours, the automation was approved as a whole. */
         local: (agent) => kbRunDepth(agent) > 0,
         /** The run an agent belongs to (itself or a session it was started under): `{ root, taskId, ref }`, or null. */
@@ -3002,6 +3011,7 @@ function boot(ctx, workerScope) {
       }).catch(() => null)
     }
     const kbFireTask = async (task, fire) => {
+      if (task.cloud?.returnId) return { refused: 'cloud removal pending' }
       const fireOpts = fire !== null && typeof fire === 'object' ? fire : {}
       // The single masked run of the lot, and it is set by `trial-start` only — never read from a wire body.
       const trialRun = fireOpts.trial === true
@@ -3534,6 +3544,19 @@ function boot(ctx, workerScope) {
         })
         return found === null ? { ok: false, error: 'not found' } : { ok: true, task: found }
       }
+      if (action === 'cloud-return') {
+        if (!human || opts.via !== 'http') return { ok: false, error: 'human required' }
+        return kbTasksMutate(async tasks => {
+          const task = tasks.find(t => t?.id === body.id)
+          const link = task?.cloud
+          if (!link || link.computerId !== body.computerId || link.at !== body.linkedAt || task.active !== false) return { ok: false, error: 'conflict' }
+          if (body.retryId !== undefined && (!link.returnId || body.retryId !== link.returnId)) return { ok: false, error: 'conflict' }
+          if (link.returnId && body.retryId === undefined) return { ok: true, returnId: link.returnId, send: false }
+          if (link.returnId) removalProofs.delete(link.returnId)
+          link.returnId = randomBytes(16).toString('hex')
+          return { ok: true, returnId: link.returnId, send: true }
+        })
+      }
       if (action === 'cloud-link') {
         const id = str(body.id)
         if (id === null) return { ok: false, error: 'id required' }
@@ -3557,6 +3580,13 @@ function boot(ctx, workerScope) {
               const had = t.cloud !== null && typeof t.cloud === 'object' ? t.cloud : null
               // Bringing back what is not linked is nothing to do.
               if (link === null && had === null) { found = t; break }
+              if (had?.returnId) {
+                const proof = removalProofs.get(had.returnId)
+                if (link !== null || !human || !proof || proof.ref !== id || proof.computerId !== had.computerId || proof.until <= Date.now()) {
+                  refusal = 'cloud removal pending'; break
+                }
+                removalProofs.delete(had.returnId)
+              }
               const cloudNo = gateNo(id)
               if (link === null) {
                 const back = had !== null && had.wasActive === true

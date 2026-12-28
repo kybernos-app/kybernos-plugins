@@ -195,6 +195,22 @@ export const approvalsOf = (body) => {
   return out
 }
 
+// The platform removes an applied delete from the full state list only after
+// the computer has also stopped reporting the schedule. Never use the clipped
+// 50-row UI view, a malformed response, a 404 or a stale schedule as proof.
+export function removalState(body, ref) {
+  if (!REF.test(ref) || !Array.isArray(body?.tasks)) return 'unknown'
+  const seen = new Set()
+  let result = 'absent'
+  for (const row of body.tasks) {
+    if (typeof row?.task_ref !== 'string' || !REF.test(row.task_ref) || seen.has(row.task_ref) ||
+        !['pending', 'applied', 'error'].includes(row.state)) return 'unknown'
+    seen.add(row.task_ref)
+    if (row.task_ref === ref) result = row.state === 'error' ? 'error' : row.state === 'applied' ? 'listed' : 'present'
+  }
+  return result
+}
+
 /** The calls of the page, against the platform with the account's token (nothing is called when nobody is connected). */
 export function createPublish ({ readState, isConnected, apiCall, installTeam }) {
   const personalWorkspace = async (token) => {
@@ -265,6 +281,14 @@ export function createPublish ({ readState, isConnected, apiCall, installTeam })
     if (ws === null) return { ok: false, error: 'no_computer' }
     const res = await apiCall(pathOf(ws, id), { method: 'GET', token: state.token, timeoutMs: 15000 })
     if (res.status !== 200) return { ok: false, error: codeOf(res.status, res.body), status: res.status }
+    const ref = query.get('verifyRemoval')
+    if (ref !== null && ref !== undefined) {
+      if (!REF.test(ref)) return { ok: false, error: 'invalid_request' }
+      const removal = removalState(res.body, ref)
+      const nonce = query.get('returnId')
+      if (nonce) globalThis[Symbol.for('kybernos.automationRuns')]?.noteRemoval?.(id, ref, nonce, removal === 'absent')
+      return { ok: true, removal }
+    }
     return { ok: true, tasks: statesOf(res.body) }
   }
 

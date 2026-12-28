@@ -401,6 +401,7 @@ const taskOnDisk = (id) => onDisk(tasksFile).find((t) => t.id === id) || null
 
 // ── 13. The fences, six actions over ─────────────────────────────────────────────────────────────────────────────────
 const bodies = {
+  'cloud-return': { id: 'st-none' },
   versions: { id: 'st-none' },
   'version-restore': { id: 'st-none' },
   'gate-check': { id: 'st-none' },
@@ -779,6 +780,31 @@ note('scheduler-history', 'skipped')
   writeFileSync(policyFile, JSON.stringify({ policies: {} }))
   const plainLink = (await api({ action: 'cloud-link', id: idD, cloud: { computerId: '0f0e0d0c-0b0a-4908-8706-050403020100', name: 'the studio Mac' } })).json
   ok('...and is published to the cloud exactly as before', plainLink.ok === true && taskOnDisk(idD).cloud !== undefined)
+  const target = plainLink.task.cloud.computerId
+  const begin = { action: 'cloud-return', id: idD, linkedAt: plainLink.task.cloud.at, computerId: target }
+  eq('a stale link cannot start a removal', (await api({ ...begin, linkedAt: 'old' })).json.error, 'conflict')
+  const intent = (await api(begin)).json
+  eq('only the first return requests a delete', intent.send, true)
+  eq('a second click after reload is read-only', (await api(begin)).json, { ...intent, send: false })
+  const finish = { action: 'cloud-link', id: idD, cloud: null, removed: true }
+  eq('a client assertion is not evidence', (await api(finish)).json.error, 'cloud removal pending')
+  eq('a manual start cannot bypass a pending return', (await api({ action: 'run-now', id: idD })).json.error, 'cloud removal pending')
+  const retry = (await api({ ...begin, retryId: intent.returnId })).json
+  eq('explicit retry rotates the intent', retry.send && retry.returnId !== intent.returnId, true)
+  eq('a stale retry cannot issue a second delete', (await api({ ...begin, retryId: intent.returnId })).json.error, 'conflict')
+  intent.returnId = retry.returnId
+  const check = globalThis[Symbol.for('kybernos.automationRuns')].noteRemoval
+  check(target, 'wrong-task', intent.returnId, true)
+  eq('the proof must match the task', (await api(finish)).json.ok, false)
+  check('wrong-computer', idD, intent.returnId, true)
+  eq('the proof must match the computer', (await api(finish)).json.ok, false)
+  check(target, idD, intent.returnId, true)
+  check(target, idD, intent.returnId, false)
+  eq('a newer contrary reading invalidates the proof', (await api(finish)).json.ok, false)
+  eq('pending removal never resumes local scheduling', taskOnDisk(idD).active, false)
+  check(target, idD, intent.returnId, true)
+  eq('a matching fresh observation permits return', (await api(finish)).json.task.active, true)
+  eq('the local task no longer carries a link', taskOnDisk(idD).cloud, undefined)
   note('ungated-run-now', 'ok')
 }
 {
