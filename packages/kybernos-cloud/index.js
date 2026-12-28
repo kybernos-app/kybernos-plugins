@@ -67,6 +67,7 @@ import { createMissionTransfer } from './mission-transfer.mjs'
 import { createCloudTasks } from './cloud-tasks.mjs'
 import { TEAM_ID, cloudRoles, leadLines, missingTeamOf, packTeam, readTeam } from './team-pack.mjs'
 import { createComputerTurn, createComputerAsks, cloudComputerTaskTool, isPaidPlan, sheetFilesFolder, computerChoiceOf, storedComputerChoice, nextComputerChoice, choiceInWorkspace, renderComputerPrompt } from './computer-turn.mjs'
+import { mountWorkspaceRequestHeaders } from './workspace-request-headers.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createSetupHost } from './setup-host.mjs'
@@ -8490,6 +8491,7 @@ export function apply(ctx) {
   try { mountRunFiles() } catch (e) { console.error('[kybernos-cloud] team run files: ' + String((e && e.message) || e)) }
   try { mountMemoryPrompt(ctx) } catch (e) { console.error('[kybernos-cloud] memory prompt: ' + String((e && e.message) || e)) }
   try { mountChatSpace(ctx) } catch (e) { console.error('[kybernos-cloud] the turns are not held to the model route: ' + String((e && e.message) || e)) }
+  try { mountWorkspaceRequestHeaders(ctx, { home: dshHome(), expectedBaseURL: () => baseUrl(readState()) }) } catch { /* Optional on engines without the transport hook. */ }
   try { mountKybyNative(ctx) } catch (e) { console.error('[kybernos-cloud] native Kaby: ' + String((e && e.message) || e)) }
   try { mountKabyJournal(ctx) } catch (e) { console.error('[kybernos-cloud] Kaby journal: ' + String((e && e.message) || e)) }
   try { mountKabyKnowledge(ctx) } catch (e) { console.error('[kybernos-cloud] Kaby knowledge: ' + String((e && e.message) || e)) }
