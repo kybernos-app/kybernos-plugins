@@ -6,7 +6,7 @@ const fe = (fr, en) => LANG === 'fr' ? fr : en;
 const AG_ROUTE = '/kybernos-cloud/agent-limits';
 /* the K of Kaby, on this app (kybernos-mobile, phone/kaby-icon.svg) */
 ICONS['kaby-comment'] = '<g transform="translate(3.1 2) scale(.555)" stroke="none"><g fill="currentColor"><path d="M0 0h13v36H0z"/><path d="M21 0h10L13 28.3V12.6zM13 22l9 14h10.500L20.300 16.800H13z"/></g><g fill="#f2372a"><circle cx="6.5" cy="7.5" r="3.4"/><circle cx="6.5" cy="18" r="3.4"/><circle cx="6.5" cy="28.5" r="3.4"/></g></g>';
-const AG = { asks: [], facts: {}, tab: 'over', of: '', edit: '', kind: 'all', teams: [], kaby: null, loaded: false, error: '', limits: null, bad: false, busy: false, print: '', asked: 0 };
+const AG = { asks: [], facts: {}, tab: 'over', of: '', edit: '', kind: 'all', teams: [], kaby: null, loaded: false, error: '', limits: null, bad: false, busy: false, print: '', asked: 0, installing: '', cloud: null, cloudRead: false };
 const agHost = (op, arg) => { const f = host('__KB_AGENTS__'); try { return f ? f(op, arg) : undefined; } catch { return undefined; } };
 const AG_STATE = [['ready', fe('Prêt', 'Ready'), 'green'], ['live', fe('Au travail', 'Working'), 'green'], ['over', fe('Budget dépensé', 'Budget spent'), 'orange'], ['nobody', fe('Sans responsable', 'No manager'), 'red'], ['paused', fe('En pause', 'Paused'), 'gray']];
 const agOpts = () => AG_STATE.map(([key, label, color]) => ({ key, label, color })), agLab = k => AG_STATE.find(x => x[0] === k)[1];
@@ -48,7 +48,7 @@ async function agCall(method, path, body, route = AG_ROUTE) {
 const agTake = r => { AG.bad = r.ok !== true; if (r.ok === true) AG.limits = r; };
 function agSee() {
   const d = agHost('read'); if (d && typeof d === 'object') Object.assign(AG, { teams: Array.isArray(d.teams) ? d.teams : [], kaby: d.kaby || null, loaded: d.loaded === true, error: d.error || '' });
-  const p = JSON.stringify([AG.teams, AG.kaby, AG.loaded, AG.error, AG.limits, AG.bad, AG.asks]); if (p === AG.print) return false; AG.print = p; agFill();
+  const p = JSON.stringify([AG.teams, AG.kaby, AG.loaded, AG.error, AG.limits, AG.bad, AG.asks, AG.installing, AG.cloud]); if (p === AG.print) return false; AG.print = p; agFill();
   if (S.page === 'doc' && S.name) { const r = rowOf(D(), S.name); if (r) S.draft = structuredClone(r); else { S.name = null; S.peek = false; } }
   return true;
 }
@@ -78,7 +78,7 @@ const agMake = (text, team) => { const skill = 'skill-ai-team-creator', t = (tea
 Object.assign(A, {
   agtab: k => { AG.tab = k; AG.edit = ''; draw(); $('#main').scrollTop = 0; }, agappr: () => { if (!agHost('approvals')) toast(fe('Ouvre « À valider » dans le menu de Kybernos.', 'Open “To approve” in the menu of Kybernos.')); }, agkaby: t => { if (!kaby({ text: t })) askKaby(t); },
   agchat: n => { const t = agOf(n); if (t) agHost('chat', { key: t.key }); }, agcall: n => { const r = agRow(n); if (r?.t && !agHost('call', { key: r.t.key, role: r.role, name: r.title })) toast(fe('Les appels ne sont pas installés ici.', 'Calls are not installed here.')); },
-  agedit: k => { AG.edit = k; draw(); const e = $('[data-agf]'); if (e) { e.focus(); e.select?.(); } }, agkind: k => { AG.kind = k; draw(); }, agtpl: id => { const x = agMkt().find(y => y.id === id); if (x) dlg(h(x.name), agTplBody(x), btnS('close', T('Close')) + (x.installed ? '' : btnS('aginst:' + id, fe('Installer', 'Install'), 'dark', 'download'))); }, aginst: id => { A.close(); agHost('install', { id }); toast(fe('Installation en cours…', 'Installing…')); setTimeout(() => { agHost('reload'); agRead(); }, 1500); },
+  agedit: k => { AG.edit = k; draw(); const e = $('[data-agf]'); if (e) { e.focus(); e.select?.(); } }, agkind: k => { AG.kind = k; draw(); }, agtpl: id => { const x = agMkt().find(y => y.id === id); if (x) dlg(h(x.name), agTplBody(x), btnS('close', T('Close')) + (x.installed ? '' : btnS('aginst:' + id, fe('Installer', 'Install'), 'dark', 'download'))); }, aginst: id => agInstallBuiltin(id), agcloudinst: slug => agCloudInstall(slug), agcloudretry: () => agCloud(1),
   agbud: n => { const t = agOf(n); if (t) { AG.tab = 'rights'; draw(); $('[data-agn]')?.focus(); } }, agmem: (a, el) => { const r = agRow(a); if (r) pop(el, mi('user', fe('Ouvrir sa fiche', 'Open its page'), `openRec:${agT('agent').name}/${a}`) + mi('file', fe('Changer ses instructions', 'Change its instructions'), `agto:mem|${a}`) + mi('gauge', fe('Changer son modèle', 'Change its model'), `agto:cap|${a}`), { w: 260, right: 1 }); },
   agopen: n => { const r = agRow(n); if (r) agHost(r.kaby ? 'kaby' : 'open', r.kaby ? undefined : { key: r.t.key, role: r.role }); },
   agpause: n => { const t = agOf(n); if (!t) return; const on = agLim(t.id).paused === undefined; agSet({ id: t.id, paused: on }, on ? fe(`${t.name} est en pause.`, `${t.name} is paused.`) : fe(`${t.name} reprend le travail.`, `${t.name} is back at work.`)); },
@@ -91,7 +91,7 @@ Object.assign(A, {
   agnew: (kind = '') => (AG.make = kind || (S.dt === agT('agent_team').name && S.page === 'doc' ? 'team' : 'agent'), dlg(AG.make === 'team' ? fe('Nouvelle équipe', 'New Team') : fe('Nouvel agent IA', 'New AI Agent'), `<label class="fd"><span>${fe('Que doit-il faire ? Une phrase suffit.', 'What should it do? One sentence is enough.')}</span><textarea class="in" id="agsay" rows="3" maxlength="600" placeholder="${fe('Il répond aux questions des clients sur leurs commandes.', 'It answers customers’ questions about their orders.')}"></textarea></label><p class="agn">${fe('Kaby te pose les questions qui manquent, puis te montre l’agent avant de le créer. Il commence en pause : tu le lances quand tu es prêt.', 'Kaby asks what is missing, then shows you the agent before making it. It starts paused: you start it when you are ready.')}</p>`,
     btnS('agmarket', fe('Voir la Marketplace', 'See the Marketplace'), 'soft', 'store') + btnS('agnew2', fe('Créer avec Kaby', 'Create with Kaby'), 'dark', 'kaby-comment'))),
   agnew2: () => { const text = $('#agsay')?.value.trim() || ''; if (!text) { $('#agsay')?.focus(); return 'keep'; } A.close(); agMake(text, AG.make === 'team'); },
-  agmarket: () => { if ($('#dlg').open) A.close(); go({ page: 'market' }); }, agmarket2: () => agHost('market'), agvoice: () => agHost('voice'), aghow: () => agHost('help'), agretry: () => { agHost('reload'); agRead(); },
+  agmarket: () => { if ($('#dlg').open) A.close(); go({ page: 'market' }); }, agvoice: () => agHost('voice'), aghow: () => agHost('help'), agretry: () => { agHost('reload'); agRead(); },
   agboss: (n, el) => { const t = agOf(n); if (!t) return; const m = agLim(t.id).manager; pop(el, mi('person', fe('Toi', 'You'), 'agboss1:' + n, { on: m === undefined }) + mi('pencil', fe('Quelqu’un d’autre…', 'Somebody else…'), 'agboss2:' + n, { on: typeof m === 'string' }) + '<hr>' + mi('pause', fe('Personne : il se met en pause', 'Nobody: it stops working'), 'agboss0:' + n, { on: m === null }), { w: 270 }); },
   agboss1: n => { const t = agOf(n); if (t) agSet({ id: t.id, manager: 'owner' }, fe('Tu en es responsable.', 'You are its manager.')); }, agboss0: n => { const t = agOf(n); if (t) agSet({ id: t.id, manager: null }, fe(`${t.name} n’a plus de responsable : il ne fait plus rien.`, `${t.name} has no manager any more: it does nothing.`)); },
   agboss2: n => { const t = agOf(n); if (!t) return; const m = agLim(t.id).manager; dlg(fe('Qui en est responsable ?', 'Who Is Its Manager?'), `<label class="fd"><span>${fe('Nom de la personne', 'Name of the person')}</span><input class="in" id="agwho" maxlength="80" value="${h(typeof m === 'string' ? m : '')}"></label><p class="agn">${fe('Cette personne en répond. Les demandes d’accord arrivent toujours ici, chez toi.', 'This person answers for it. The requests for a yes still arrive here, with you.')}</p>`, btnS('close', T('Cancel')) + btnS('agboss3:' + n, T('Save'), 'dark'), 'sm'); },
@@ -185,6 +185,7 @@ function agRuleList(r) {
 /* ---------- the page ---------- */
 function agTidy() {
   const m = $('#main'), doc = S.page === 'doc', off = l => l.forEach(q => $$(q, m).forEach(x => x.remove())); document.body.dataset.t = doc ? D().key : S.page; if (!KCHAT) $('#side [data-a=brush]')?.remove();
+  if (S.page === 'market' && !AG.cloudRead) agCloud();
   const bar = $('.hd:not(.fm) .sp', m), all = AG.teams.length > 0 && AG.teams.some(t => agLim(t.id).paused?.all === true);
   if (bar && AG.limits && AG.teams.length && (!doc || !S.name || S.peek)) bar.insertAdjacentHTML('afterend', all ? btnS('agwake', fe('Tout relancer', 'Start all again'), 'soft', 'play') : btnS('agall', fe('Tout mettre en pause', 'Pause all'), 'soft', 'pause'));
   if (AG.limits?.broken || AG.bad) { const x = AG.limits?.broken ? fe('Le fichier des règles est illisible : tes agents ne font rien tant qu’il n’est pas réparé.', 'The file of the rules cannot be read: your agents do nothing until it is repaired.') : fe('Les règles et les dépenses n’ont pas pu être lues.', 'The rules and the spending could not be read.'); (doc ? $('#body', m) : $('.ho', m))?.insertAdjacentHTML(doc ? 'beforebegin' : 'afterbegin', `<div class="agx" role="alert">${ic('triangle-alert', 17)}<span>${x}</span>${btnS('agretry', T('Try again'))}</div>`); }
@@ -198,8 +199,63 @@ const agMkt = () => { const l = agHost('templates'); return Array.isArray(l) ? l
 const agTplFace = (x, c = '') => x.members.length > 1 ? agTeamPic(agTplT(x), c) : agOne(x, x.members[0], c);
 const agTplBody = x => `<p>${h(x.mission || x.desc)}</p><h3 class="hx3"><span>${fe('Ses agents', 'Its agents')}</span></h3><div class="rl">${x.members.map(m => `<div>${agOne(x, m, 'sm')}<span>${h(m.name)}<small class="mwrap">${h(agShort(m.job))}</small></span></div>`).join('')}</div>${x.steps ? `<p class="hint">${plu(x.steps, fe('étape', 'step'))}${fe(' dans sa procédure.', ' in its procedure.')}</p>` : ''}`;
 const agHead = (i, t, n, more = '') => `<header class="hd">${burger}<h1 class="w"><i class="hi">${ic(i, 19)}</i><span>${t}</span><small class="ct0">${n}</small></h1><span class="sp"></span>${more}</header>`;
+/* ---------- the Marketplace: the trusted templates the page around gives, and the published catalogue it already reads ---------- */
+const agCloudItems = () => { const c = AG.cloud; return c && c.ok === true && Array.isArray(c.items) ? c.items.filter(x => x && typeof x === 'object' && typeof x.slug === 'string' && x.slug !== '') : []; };
+const agCloudShown = () => agCloudItems().filter(x => AG.kind === 'all' || (AG.kind === 'team') === ((Array.isArray(x.agents) ? x.agents.length : 0) > 1));
+const agCloudWhy = c => { const code = c && typeof c.raison === 'string' ? c.raison : ''; return ({ 'not-linked': fe('Aucun compte Kybernos n’est relié.', 'No Kybernos account is linked.'), 'no-connection': fe('Le catalogue n’a pas pu être joint.', 'The catalogue could not be reached.'), unavailable: fe('Le catalogue est momentanément indisponible.', 'The catalogue is unavailable for now.'), unreadable: fe('Le catalogue n’a pas pu être lu.', 'The catalogue could not be read.'), empty: fe('Le catalogue est vide pour l’instant.', 'The catalogue is empty for now.'), partial: fe('Une partie du catalogue n’a pas pu être lue.', 'Part of the catalogue could not be read.') })[code] || (c && c.ok === true ? fe('Le catalogue est vide pour l’instant.', 'The catalogue is empty for now.') : fe('Le catalogue n’a pas pu être lu.', 'The catalogue could not be read.')); };
+const agCloudCard = it => {
+  const installed = AG.teams.some(t => t.id === it.slug), busy = AG.installing === 'cloud:' + it.slug, n = Array.isArray(it.agents) ? it.agents.length : 0;
+  const color = typeof it.color === 'string' && /^#[0-9a-f]{6}$/i.test(it.color) ? it.color : '', glyph = typeof it.glyph === 'string' && it.glyph.trim() ? it.glyph.trim().slice(0, 2) : String(it.name || '').slice(0, 2);
+  return `<article class="mag" data-ag-cloud="${h(it.slug)}"><header><i class="mav"${color ? ` style="--c:${color}"` : ''} aria-hidden="true">${h(glyph)}</i><span class="sp"></span>${installed ? `<span class="bd green">${fe('Installé', 'Installed')}</span>` : ''}</header><b>${h(it.name)}</b><small>${h(it.cat || 'kybernos.app')}${it.version ? ' · v' + h(String(it.version)) : ''}${n ? ' · ' + h(plu(n, 'agent')) : ''}</small><p>${h(it.pitch || '')}</p><footer>${installed ? '' : `<button class="bt dark" data-a="agcloudinst:${h(it.slug)}"${busy ? ' disabled' : ''}>${ic('download')}<span>${h(busy ? fe('Installation…', 'Installing…') : fe('Installer', 'Install'))}</span></button>`}</footer></article>`;
+};
+const agMarketCloud = () => {
+  const c = AG.cloud;
+  if (c === null) return `<article class="mag mown" data-ag-cloud-state="reading"><header><i class="mav">${ic('globe', 21)}</i></header><b>${fe('Publiés sur Kybernos', 'Published on Kybernos')}</b><p>${fe('Lecture du catalogue…', 'Reading the catalogue…')}</p></article>`;
+  const all = agCloudItems(), l = agCloudShown();
+  if (l.length) return l.map(agCloudCard).join('');
+  return `<article class="mag mown" data-ag-cloud-state="${all.length ? 'filtered' : c.ok === true ? 'empty' : 'error'}"><header><i class="mav">${ic('globe', 21)}</i></header><b>${fe('Publiés sur Kybernos', 'Published on Kybernos')}</b><p>${h(all.length ? fe('Aucun modèle dans cette vue.', 'No template in this view.') : agCloudWhy(c))}</p>${c.ok === true ? '' : `<footer>${btnS('agcloudretry', T('Try again'), 'soft', 'refresh-cw')}</footer>`}</article>`;
+};
+const agLocalCard = x => `<article class="mag" data-ag-tpl="${h(x.id)}" data-a="agtpl:${h(x.id)}"><header>${agTplFace(x)}<span class="sp"></span>${x.installed ? `<span class="bd green">${fe('Installé', 'Installed')}</span>` : ''}</header><a href="#" data-a="agtpl:${h(x.id)}">${h(x.name)}</a><small>${h(x.category)} · ${x.members.length > 1 ? fe(`Équipe de ${x.members.length}`, `Team of ${x.members.length}`) : 'Agent'}</small><p>${h(x.desc)}</p><footer>${btnS('agtpl:' + x.id, fe('Voir le détail', 'See details'))}</footer></article>`;
+const agCreateCard = () => `<article class="mag mown"><header><i class="mav">${ic('kaby-comment', 23)}</i></header><b>${fe('Crée le tien', 'Create your own')}</b><p>${fe('Décris à Kaby ce qu’il te faut. Il prépare tout, tu vérifies, puis tu le lances.', 'Describe what you need to Kaby. It prepares everything, you check, then you start it.')}</p><footer>${AG.kind === 'team' ? '' : btnS('agnew:agent', fe('Un agent', 'An agent'), 'dark', 'user')}${AG.kind === 'one' ? '' : btnS('agnew:team', fe('Une équipe', 'A team'), 'soft', 'users')}</footer></article>`;
+/* One installation at a time, from the list the host gave; the host checks the id again before writing anything. */
+async function agInstallBuiltin(id) {
+  if (AG.installing) return false;
+  const x = agMkt().find(y => y.id === id); if (!x) { toast(fe('Ce modèle n’est pas dans le catalogue.', 'This template is not in the catalogue.')); return false; }
+  if (x.installed || AG.teams.some(t => t.id === id)) { toast(fe('Déjà installé.', 'Already installed.')); return true; }
+  AG.installing = 'local:' + id; if ($('#dlg').open) A.close(); agDraw(); toast(fe('Installation en cours…', 'Installing…'));
+  let r; try { r = await agHost('install', { id }); } catch { r = null; }
+  AG.installing = '';
+  if (r && r.ok === true) { toast(r.already ? fe('Déjà installé.', 'Already installed.') : fe(`« ${x.name} » est installé.`, `“${x.name}” is installed.`)); await agRead(); }
+  else { const why = r && typeof r.error === 'string' && r.error ? ' (' + r.error + ')' : ''; toast(fe('Installation refusée', 'Install refused') + why + '.'); await agRead(); }
+  agDraw(); return !!(r && r.ok === true);
+}
+async function agCloudInstall(slug) {
+  if (AG.installing) return false;
+  const x = agCloudItems().find(y => y.slug === slug); if (!x) { toast(fe('Ce modèle n’est pas dans le catalogue.', 'This template is not in the catalogue.')); return false; }
+  if (AG.teams.some(t => t.id === slug)) { toast(fe('Déjà installé.', 'Already installed.')); return true; }
+  AG.installing = 'cloud:' + slug; if ($('#dlg').open) A.close(); agDraw(); toast(fe('Installation en cours…', 'Installing…'));
+  let r; try { r = await agHost('cloudinstall', { slug }); } catch { r = null; }
+  AG.installing = '';
+  if (r && r.ok === true) { const rest = Array.isArray(r.aCompleter) ? r.aCompleter.filter(z => typeof z === 'string' && z).slice(0, 2).join(' · ') : ''; toast(r.already ? fe('Déjà installé.', 'Already installed.') : fe(`« ${x.name} » est installé.`, `“${x.name}” is installed.`) + (rest ? fe(' À compléter : ', ' To complete: ') + rest : '')); await agRead(); }
+  else { const why = r && typeof r.error === 'string' && r.error ? ' (' + r.error + ')' : ''; toast(fe('Installation refusée', 'Install refused') + why + '.'); await agRead(); }
+  agDraw(); return !!(r && r.ok === true);
+}
+async function agCloud(again) {
+  if (AG.cloudRead && !again) return;
+  AG.cloudRead = true;
+  if (again) { AG.cloud = null; AG.print = ''; agDraw(); }
+  let r; try { r = await agHost('cloud', again ? { fresh: true } : undefined); } catch { r = null; }
+  AG.cloud = r && typeof r === 'object' ? r : { ok: false, raison: 'unreadable', items: [] };
+  AG.print = ''; agDraw();
+}
 PARTS.pages = { ...PARTS.pages,
-  market: () => { const l = agMkt().filter(x => AG.kind === 'all' || (AG.kind === 'team') === x.members.length > 1); return agHead('store', 'Marketplace', l.length, `<div class="msg" role="group" aria-label="${fe('Quoi montrer', 'What to show')}">${[['all', fe('Tout', 'All')], ['one', 'Agents'], ['team', fe('Équipes', 'Teams')]].map(([k, t]) => `<button data-a="agkind:${k}" aria-pressed="${AG.kind === k}">${t}</button>`).join('')}</div>`) + `<div class="gl"><article class="mag mown"><header><i class="mav">${ic('kaby-comment', 23)}</i></header><b>${fe('Crée le tien', 'Create your own')}</b><p>${fe('Décris à Kaby ce qu’il te faut. Il prépare tout, tu vérifies, puis tu le lances.', 'Describe what you need to Kaby. It prepares everything, you check, then you start it.')}</p><footer>${AG.kind === 'team' ? '' : btnS('agnew:agent', fe('Un agent', 'An agent'), 'dark', 'user')}${AG.kind === 'one' ? '' : btnS('agnew:team', fe('Une équipe', 'A team'), 'soft', 'users')}</footer></article>${l.map(x => `<article class="mag" data-a="agtpl:${h(x.id)}"><header>${agTplFace(x)}<span class="sp"></span>${x.installed ? `<span class="bd green">${fe('Installé', 'Installed')}</span>` : ''}</header><a href="#" data-a="agtpl:${h(x.id)}">${h(x.name)}</a><small>${h(x.category)} · ${x.members.length > 1 ? fe(`Équipe de ${x.members.length}`, `Team of ${x.members.length}`) : 'Agent'}</small><p>${h(x.desc)}</p><footer>${btnS('agtpl:' + x.id, fe('Voir le détail', 'See details'))}</footer></article>`).join('')}<article class="mag mown"><header><i class="mav">${ic('globe', 21)}</i></header><b>${fe('Publiés par d’autres', 'Published by others')}</b><p>${fe('Les agents et les équipes partagés sur Kybernos.', 'The agents and teams shared on Kybernos.')}</p><footer>${btnS('agmarket2', fe('Voir', 'See them'))}</footer></article></div>`; },
+  market: () => {
+    const l = agMkt().filter(x => AG.kind === 'all' || (AG.kind === 'team') === x.members.length > 1), cl = agCloudShown().length, n = l.length + (AG.cloud === null || agCloudItems().length === 0 ? 0 : cl);
+    return agHead('store', 'Marketplace', n, `<div class="msg" role="group" aria-label="${fe('Quoi montrer', 'What to show')}">${[['all', fe('Tout', 'All')], ['one', 'Agents'], ['team', fe('Équipes', 'Teams')]].map(([k, t]) => `<button data-a="agkind:${k}" aria-pressed="${AG.kind === k}">${t}</button>`).join('')}</div>`)
+      + `<div class="gl" data-ag-market="local">${agCreateCard()}${l.length ? l.map(agLocalCard).join('') : `<article class="mag mown"><b>${fe('Aucun modèle dans cette vue.', 'No template in this view.')}</b><p>${fe('Change le filtre ou crée le tien avec Kaby.', 'Change the filter or create your own with Kaby.')}</p></article>`}</div>`
+      + `<div class="mqph"><div><h2>${fe('Publiés sur Kybernos', 'Published on Kybernos')}</h2><p>${fe('Les agents et les équipes partagés sur Kybernos, lus depuis son catalogue publié.', 'The agents and teams shared on Kybernos, read from its published catalogue.')}</p></div></div>`
+      + `<div class="gl" data-ag-market="cloud">${agMarketCloud()}</div>`;
+  },
   procedures: () => { const l = AG.teams.filter(t => t.steps > 0); return agHead('route', fe('Procédures', 'Procedures'), l.length) + `<div class="mfi"><div class="mcols"><div>${sect(fe('Qui fait quoi, et dans quel ordre', 'Who does what, and in which order'), l.length ? lines(l.map(t => agIt(agTeamPic(t, 'sm'), t.name, `${plu(t.steps, fe('étape', 'step'))}, ${plu(t.members.length, 'agent')}`, ic('chevron-right', 15), 'agproc:' + t.key))) : `<p class="hint">${fe('Pas encore de procédure. Ouvre une équipe pour dessiner la sienne.', 'No procedure yet. Open a team to draw its own.')}</p>`)}</div></div></div>`; },
 };
 function agHome() {

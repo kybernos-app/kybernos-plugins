@@ -1100,6 +1100,10 @@
       const marketCloudPair = React.useState(null)
       const marketCloud = marketCloudPair[0]
       const setMarketCloud = marketCloudPair[1]
+      // The same reading, for the shared screens and the actions they ask for: never trust an install request that names an item this reading did not give.
+      const marketCloudRef = React.useRef(null)
+      // One template installation at a time, even before React renders the next state.
+      const marketBusyRef = React.useRef(null)
       const hubNoticePair = React.useState('')
       const hubNotice = hubNoticePair[0]
       const setHubNotice = hubNoticePair[1]
@@ -1315,7 +1319,9 @@
           .catch(() => ({ ok: false, raison: 'no-connection' }))
           .then((j) => {
             if (vivant !== true) return
-            setMarketCloud(j !== null && typeof j === 'object' ? j : { ok: false, raison: 'unreadable' })
+            const d = j !== null && typeof j === 'object' ? j : { ok: false, raison: 'unreadable' }
+            marketCloudRef.current = d
+            setMarketCloud(d)
           })
         return () => { vivant = false }
       }, [hubTab, marketCloud])
@@ -1385,8 +1391,12 @@
                         marketBusy === it.slug ? kbt('kbui.installing') : kbt('kbui.market.cloud.install')))))
               }))))
 
-      const installTemplate = async (tpl) => {
-        if (marketBusy !== null) return
+      const installTemplate = async (tpl, opts) => {
+        if (tpl === null || typeof tpl !== 'object' || typeof tpl.id !== 'string' || tpl.id === '') return { ok: false, error: 'unknown template' }
+        if (teamsOf(state.data).some((y) => y.k.id === tpl.id)) return { ok: true, already: true, id: tpl.id, name: tpl.name }
+        if (marketBusy !== null || marketBusyRef.current !== null) return { ok: false, error: 'busy' }
+        const quiet = opts !== null && typeof opts === 'object' && opts.quiet === true
+        marketBusyRef.current = tpl.id
         setMarketBusy(tpl.id)
         const notify = (msg) => { try { setHubNotice(msg) } catch (e2) { /* pas de notice */ } }
         try {
@@ -1399,15 +1409,25 @@
           })
           const ok = res !== null && res !== undefined && res.ok === true
           if (ok === true) {
-            try { load() } catch (e) { /* rechargement */ }
-            setPreview(null)
-            setHubTab('teams')
-            notify('“' + tpl.name + '” installed — edit its prompts in AI Agent Teams')
+            try { await load(undefined, true) } catch (e) { /* rechargement */ }
+            if (!quiet) {
+              setPreview(null)
+              setHubTab('teams')
+              notify('“' + tpl.name + '” installed — edit its prompts in AI Agent Teams')
+            }
+            return { ok: true, id: tpl.id, name: tpl.name, rootId: res.rootId, path: res.path }
           } else {
-            notify('Install failed: ' + ((res && res.error) ? res.error : 'host unavailable'))
+            const error = (res && res.error) ? String(res.error) : 'host unavailable'
+            if (!quiet) notify('Install failed: ' + error)
+            return { ok: false, error: error }
           }
-        } catch (e) { notify('Install failed — host unavailable') }
-        setMarketBusy(null)
+        } catch (e) {
+          if (!quiet) notify('Install failed — host unavailable')
+          return { ok: false, error: 'host unavailable' }
+        } finally {
+          marketBusyRef.current = null
+          setMarketBusy(null)
+        }
       }
       // Cloner un kyber (28/09, gabarit) : `kybers/create` accepte name,
       const cloneKyber = async (entry) => {
@@ -1573,13 +1593,36 @@
         if (op === 'read') return { loaded: state.data !== null && state.data !== undefined, error: state.error !== null && state.error !== undefined ? String(state.error) : '', kaby: { name: kbKabyCardName(), pic: kbKabyPic(), job: kbe('Talks with you, follows your procedures and calls the right agents.', 'Parle avec toi, suit tes procédures et appelle les bons agents.') }, teams: teams.map((x) => kbAgentRow(x, liveForKyber(x.k).status, kyFavOf(x))) }
         if (op === 'kaby') set({ nav: 'kybers', view: 'kaby', kabySection: null })
         else if (op === 'voice') set({ view: 'spokesperson', spokesSection: null })
-        else if (op === 'market') { setHubTab('marketplace'); set({ view: 'marketplace' }) }
         else if (op === 'help') setHelpOpen(true)
         else if (op === 'at') { const now = arg === 'teams' ? 'teams' : 'agents'; if (state.agentsAt !== now) set({ agentsAt: now }) }
-        else if (op === 'reload') load(undefined, true)
+        else if (op === 'reload') return load(undefined, true)
         else if (op === 'approvals') return typeof window.__KB_OPEN__ === 'function' && window.__KB_OPEN__({ view: 'approvals' })
         else if (op === 'templates') return KB_MARKET_TEAMS.map((x) => ({ id: x.id, name: x.name, category: x.category, desc: x.desc, mission: x.mission, tags: x.tags, look: { color: kbHex(x.color), nodes: Array.isArray(kbIconCache[x.icon]) ? kbIconCache[x.icon] : null }, members: x.roles.map((r) => ({ id: r.id, name: r.name || r.id, job: r.prompt })), steps: x.stages.length, installed: teams.some((y) => y.k.id === x.id) }))
-        else if (op === 'install') { const tpl = KB_MARKET_TEAMS.find((x) => x.id === (arg && arg.id)); if (tpl === undefined) return false; installTemplate(tpl) }
+        else if (op === 'install') { const tpl = KB_MARKET_TEAMS.find((x) => x.id === (arg && arg.id)); return tpl === undefined ? Promise.resolve({ ok: false, error: 'unknown template' }) : installTemplate(tpl, { quiet: true }) }
+        else if (op === 'cloud') {
+          const fresh = arg !== null && typeof arg === 'object' && arg.fresh === true
+          if (!fresh && marketCloudRef.current !== null) return Promise.resolve(marketCloudRef.current)
+          const lire = (r) => r.json().catch(() => ({ ok: false, raison: 'unreadable' }))
+          return fetch('/kybernos-cloud/marketplace', { headers: { accept: 'application/json' }, credentials: 'same-origin' })
+            .then(lire)
+            .catch(() => ({ ok: false, raison: 'no-connection' }))
+            .then((j) => { const d = j !== null && typeof j === 'object' ? j : { ok: false, raison: 'unreadable' }; marketCloudRef.current = d; return d })
+        }
+        else if (op === 'cloudinstall') {
+          const slug = arg !== null && typeof arg === 'object' && typeof arg.slug === 'string' ? arg.slug : ''
+          const cat = marketCloudRef.current
+          const item = slug !== '' && cat !== null && cat.ok === true && Array.isArray(cat.items) ? cat.items.find((x) => x !== null && typeof x === 'object' && x.slug === slug) : undefined
+          if (item === undefined) return Promise.resolve({ ok: false, error: 'unknown template' })
+          if (teams.some((y) => y.k.id === slug)) return Promise.resolve({ ok: true, already: true, slug: slug })
+          return fetch('/kybernos-cloud/marketplace/install', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ slug: slug }) })
+            .then((r) => r.json().catch(() => null))
+            .catch(() => null)
+            .then(async (res) => {
+              const d = res !== null && typeof res === 'object' ? res : { ok: false, error: 'the server did not answer' }
+              if (d.ok === true) { try { await load(undefined, true) } catch (e) { /* rechargement */ } }
+              return d
+            })
+        }
         else if (op === 'apps') return kbAgentAppChoices()
         else if (it === undefined) return false
         else if (op === 'open') { kbTeamOpenAt.page = kbAgentPages()[arg.page] || (typeof arg.role === 'string' ? 'Roles' : null); open(it) }

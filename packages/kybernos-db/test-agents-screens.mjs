@@ -102,3 +102,84 @@ test('the core shows these screens, waits a second for them, and keeps its galle
   assert.deepEqual([r.key, r.name, r.live, r.fav, r.failed, r.members.length, r.members[0].job.length, r.look.nodes.length], ['/k/a', 'Nora', 'live', true, 1, 1, 600, 1])
   assert.doesNotMatch(JSON.stringify(r), /secret/)
 })
+
+test('the Marketplace stays in the module: trusted catalogues only, one install at a time, and a real answer', () => {
+  assert.doesNotMatch(ours, /setTimeout\(\(\) => \{ agHost\('reload'\)/)
+  assert.doesNotMatch(ours, /agHost\('market'\)/)
+  assert.match(ours, /const x = agMkt\(\)\.find\(y => y\.id === id\); if \(!x\)/)
+  assert.match(ours, /if \(x\.installed \|\| AG\.teams\.some\(t => t\.id === id\)\)/)
+  assert.match(ours, /await agHost\('install', \{ id \}\)/)
+  assert.match(ours, /await agHost\('cloudinstall', \{ slug \}\)/)
+  assert.match(ours, /const agCloudItems = \(\) => \{ const c = AG\.cloud; return c && c\.ok === true/)
+  // the host seam checks the built-in id against the shipped list, waits for the write and reloads before answering
+  const act2 = between(core, 'screenAct.current = (op, arg) => {', "if (hubTab === 'teams' && screens === undefined")
+  assert.match(act2, /KB_MARKET_TEAMS\.find\(\(x\) => x\.id === \(arg && arg\.id\)\)/)
+  assert.match(act2, /return tpl === undefined \? Promise\.resolve\(\{ ok: false, error: 'unknown template' \}\) : installTemplate\(tpl, \{ quiet: true \}\)/)
+  assert.match(act2, /op === 'cloud'/)
+  const inst = between(core, 'const installTemplate = async', '// Cloner un kyber')
+  assert.match(inst, /host\.call\('kybers\/create'/)
+  assert.match(inst, /teamsOf\(state\.data\)\.some\(\(y\) => y\.k\.id === tpl\.id\)/)
+  assert.match(inst, /await load\(undefined, true\)/)
+  assert.match(inst, /return \{ ok: true, id: tpl\.id/)
+  // a published install names only a slug the host's own catalogue reading returned, refuses overwrites, and reloads
+  const cloud = between(act2, "op === 'cloud'", "else if (op === 'apps')")
+  assert.match(cloud, /marketCloudRef\.current/)
+  assert.match(cloud, /cat\.items\.find\(\(x\) => .*x\.slug === slug/)
+  assert.match(cloud, /teams\.some\(\(y\) => y\.k\.id === slug\)/)
+  assert.match(cloud, /fetch\('\/kybernos-cloud\/marketplace\/install'/)
+  assert.match(cloud, /await load\(undefined, true\)/)
+  // creation stays in Kaby's skill and is never sent by the page itself
+  assert.match(ours, /const agMake = \(text, team\) => \{ const skill = 'skill-ai-team-creator'/)
+  assert.match(ours, /kaby\(\{ skill, text: t \}\)/)
+  assert.doesNotMatch(ours, /kaby\(\{[^}]*send\s*:/)
+})
+
+test('quality trend draws only real numeric days, and misses are left out', () => {
+  const pure = between(ours, 'const aeTrendPts =', '\nconst aeModel =')
+  const ctx = { aeT: (f, e) => e, h: (x) => String(x), LANG: 'en' }
+  Object.assign(ctx, runInNewContext(pure + ';({ aeTrendPts, aeMissionRows, aeSpark })', ctx))
+  const plain = (v) => JSON.parse(JSON.stringify(v))
+  const pts = ctx.aeTrendPts([
+    { day: '2026-12-03', score: 90 }, { day: '2026-12-01', score: 80 }, { day: '2026-12-02', score: null },
+    { day: 'bad', score: 99 }, { day: '2026-12-04', score: '85' }, null,
+  ])
+  assert.deepEqual(plain(pts), [{ day: '2026-12-01', score: 80 }, { day: '2026-12-03', score: 90 }])
+  assert.equal(ctx.aeSpark([]), '')
+  assert.equal(ctx.aeSpark(pts.slice(0, 1)), '')
+  const svg = ctx.aeSpark(pts)
+  assert.match(svg, /<svg class="agtr"/)
+  assert.match(svg, /aria-label="Quality trend: from 80 to 90/)
+  assert.match(svg, /<polyline points="2,34 158,4"/)
+  assert.doesNotMatch(svg, /2026-12-02/, 'a day without a score is not drawn')
+  // the figure carries the score and shows the trend only once there are two real points
+  const ctx2 = { aeOf: (r) => r.sheet, agRuns: (r) => r.runs, aeT: (f, e) => e, numF: (v) => String(v), aeTrendPts: ctx.aeTrendPts, aeSpark: ctx.aeSpark }
+  ctx2.aeQual = runInNewContext(between(ours, 'const aeQual = r =>', 'const aeMissions =') + ';aeQual', ctx2)
+  const withTrend = ctx2.aeQual({ sheet: { quality: { score: 82, tendance: [{ day: '2026-12-01', score: 80 }, { day: '2026-12-02', score: 90 }] } }, runs: 3 })
+  assert.match(withTrend, /data-ag-quality="82"/)
+  assert.match(withTrend, /data-ag-trend="2"/)
+  assert.equal(ctx2.aeQual({ sheet: { quality: { score: 82, tendance: [{ day: '2026-12-01', score: 80 }] } }, runs: 3 }).includes('data-ag-trend'), false)
+  assert.equal(ctx2.aeQual({ sheet: { quality: { score: 82, tendance: [{ day: '2026-12-01', score: 80 }] } }, runs: 0 }), '')
+})
+
+test('missions come from the run ledger only, with the role filter and no invented task', () => {
+  const pure = between(ours, 'const aeTrendPts =', '\nconst aeModel =')
+  const ctx = { aeT: (f, e) => e, h: (x) => String(x), LANG: 'en' }
+  Object.assign(ctx, runInNewContext(pure + ';({ aeTrendPts, aeMissionRows, aeSpark })', ctx))
+  const plain = (v) => JSON.parse(JSON.stringify(v))
+  const rows = [
+    { task: 'Answer two tickets', role: 'support', at: 5, outcome: 'success' },
+    { task: '   ', role: 'support', at: 4, outcome: 'success' },
+    { role: 'support', at: 3, outcome: 'success' },
+    { task: 'Write the weekly report', role: 'writer', at: 2, outcome: 'failed' },
+    null,
+  ]
+  assert.deepEqual(plain(ctx.aeMissionRows(rows, 'support').map((x) => x.task)), ['Answer two tickets'])
+  assert.deepEqual(plain(ctx.aeMissionRows(rows, '').map((x) => x.task)), ['Answer two tickets', 'Write the weekly report'])
+  assert.deepEqual(plain(ctx.aeMissionRows(null, 'support')), [])
+  assert.match(ours, /const aeMissions = r =>/)
+  assert.match(ours, /const l = aeMissionRows\(aeRuns\(r\), r\.role\)/)
+  assert.match(ours, /Reprises de l’historique réel de ses travaux\./)
+  assert.match(ours, /Aucune mission dans l’historique\./)
+  assert.match(ours, /agFigs\(\[[^\]]*\baeQual\(r\)/, 'the overview shows the quality figure')
+  assert.match(ours, /\$\{aeMissions\(r\)\}/, 'the record shows its missions')
+})

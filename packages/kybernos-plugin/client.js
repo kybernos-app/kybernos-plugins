@@ -13564,6 +13564,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const marketCloudPair = React.useState(null)
       const marketCloud = marketCloudPair[0]
       const setMarketCloud = marketCloudPair[1]
+      // The same reading, for the shared screens and the actions they ask for: never trust an install request that names an item this reading did not give.
+      const marketCloudRef = React.useRef(null)
+      // One template installation at a time, even before React renders the next state.
+      const marketBusyRef = React.useRef(null)
       const hubNoticePair = React.useState('')
       const hubNotice = hubNoticePair[0]
       const setHubNotice = hubNoticePair[1]
@@ -13779,7 +13783,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           .catch(() => ({ ok: false, raison: 'no-connection' }))
           .then((j) => {
             if (vivant !== true) return
-            setMarketCloud(j !== null && typeof j === 'object' ? j : { ok: false, raison: 'unreadable' })
+            const d = j !== null && typeof j === 'object' ? j : { ok: false, raison: 'unreadable' }
+            marketCloudRef.current = d
+            setMarketCloud(d)
           })
         return () => { vivant = false }
       }, [hubTab, marketCloud])
@@ -13849,8 +13855,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                         marketBusy === it.slug ? kbt('kbui.installing') : kbt('kbui.market.cloud.install')))))
               }))))
 
-      const installTemplate = async (tpl) => {
-        if (marketBusy !== null) return
+      const installTemplate = async (tpl, opts) => {
+        if (tpl === null || typeof tpl !== 'object' || typeof tpl.id !== 'string' || tpl.id === '') return { ok: false, error: 'unknown template' }
+        if (teamsOf(state.data).some((y) => y.k.id === tpl.id)) return { ok: true, already: true, id: tpl.id, name: tpl.name }
+        if (marketBusy !== null || marketBusyRef.current !== null) return { ok: false, error: 'busy' }
+        const quiet = opts !== null && typeof opts === 'object' && opts.quiet === true
+        marketBusyRef.current = tpl.id
         setMarketBusy(tpl.id)
         const notify = (msg) => { try { setHubNotice(msg) } catch (e2) { /* pas de notice */ } }
         try {
@@ -13863,15 +13873,25 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           })
           const ok = res !== null && res !== undefined && res.ok === true
           if (ok === true) {
-            try { load() } catch (e) { /* rechargement */ }
-            setPreview(null)
-            setHubTab('teams')
-            notify('“' + tpl.name + '” installed — edit its prompts in AI Agent Teams')
+            try { await load(undefined, true) } catch (e) { /* rechargement */ }
+            if (!quiet) {
+              setPreview(null)
+              setHubTab('teams')
+              notify('“' + tpl.name + '” installed — edit its prompts in AI Agent Teams')
+            }
+            return { ok: true, id: tpl.id, name: tpl.name, rootId: res.rootId, path: res.path }
           } else {
-            notify('Install failed: ' + ((res && res.error) ? res.error : 'host unavailable'))
+            const error = (res && res.error) ? String(res.error) : 'host unavailable'
+            if (!quiet) notify('Install failed: ' + error)
+            return { ok: false, error: error }
           }
-        } catch (e) { notify('Install failed — host unavailable') }
-        setMarketBusy(null)
+        } catch (e) {
+          if (!quiet) notify('Install failed — host unavailable')
+          return { ok: false, error: 'host unavailable' }
+        } finally {
+          marketBusyRef.current = null
+          setMarketBusy(null)
+        }
       }
       // Cloner un kyber (28/09, gabarit) : `kybers/create` accepte name,
       const cloneKyber = async (entry) => {
@@ -14037,13 +14057,36 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (op === 'read') return { loaded: state.data !== null && state.data !== undefined, error: state.error !== null && state.error !== undefined ? String(state.error) : '', kaby: { name: kbKabyCardName(), pic: kbKabyPic(), job: kbe('Talks with you, follows your procedures and calls the right agents.', 'Parle avec toi, suit tes procédures et appelle les bons agents.') }, teams: teams.map((x) => kbAgentRow(x, liveForKyber(x.k).status, kyFavOf(x))) }
         if (op === 'kaby') set({ nav: 'kybers', view: 'kaby', kabySection: null })
         else if (op === 'voice') set({ view: 'spokesperson', spokesSection: null })
-        else if (op === 'market') { setHubTab('marketplace'); set({ view: 'marketplace' }) }
         else if (op === 'help') setHelpOpen(true)
         else if (op === 'at') { const now = arg === 'teams' ? 'teams' : 'agents'; if (state.agentsAt !== now) set({ agentsAt: now }) }
-        else if (op === 'reload') load(undefined, true)
+        else if (op === 'reload') return load(undefined, true)
         else if (op === 'approvals') return typeof window.__KB_OPEN__ === 'function' && window.__KB_OPEN__({ view: 'approvals' })
         else if (op === 'templates') return KB_MARKET_TEAMS.map((x) => ({ id: x.id, name: x.name, category: x.category, desc: x.desc, mission: x.mission, tags: x.tags, look: { color: kbHex(x.color), nodes: Array.isArray(kbIconCache[x.icon]) ? kbIconCache[x.icon] : null }, members: x.roles.map((r) => ({ id: r.id, name: r.name || r.id, job: r.prompt })), steps: x.stages.length, installed: teams.some((y) => y.k.id === x.id) }))
-        else if (op === 'install') { const tpl = KB_MARKET_TEAMS.find((x) => x.id === (arg && arg.id)); if (tpl === undefined) return false; installTemplate(tpl) }
+        else if (op === 'install') { const tpl = KB_MARKET_TEAMS.find((x) => x.id === (arg && arg.id)); return tpl === undefined ? Promise.resolve({ ok: false, error: 'unknown template' }) : installTemplate(tpl, { quiet: true }) }
+        else if (op === 'cloud') {
+          const fresh = arg !== null && typeof arg === 'object' && arg.fresh === true
+          if (!fresh && marketCloudRef.current !== null) return Promise.resolve(marketCloudRef.current)
+          const lire = (r) => r.json().catch(() => ({ ok: false, raison: 'unreadable' }))
+          return fetch('/kybernos-cloud/marketplace', { headers: { accept: 'application/json' }, credentials: 'same-origin' })
+            .then(lire)
+            .catch(() => ({ ok: false, raison: 'no-connection' }))
+            .then((j) => { const d = j !== null && typeof j === 'object' ? j : { ok: false, raison: 'unreadable' }; marketCloudRef.current = d; return d })
+        }
+        else if (op === 'cloudinstall') {
+          const slug = arg !== null && typeof arg === 'object' && typeof arg.slug === 'string' ? arg.slug : ''
+          const cat = marketCloudRef.current
+          const item = slug !== '' && cat !== null && cat.ok === true && Array.isArray(cat.items) ? cat.items.find((x) => x !== null && typeof x === 'object' && x.slug === slug) : undefined
+          if (item === undefined) return Promise.resolve({ ok: false, error: 'unknown template' })
+          if (teams.some((y) => y.k.id === slug)) return Promise.resolve({ ok: true, already: true, slug: slug })
+          return fetch('/kybernos-cloud/marketplace/install', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ slug: slug }) })
+            .then((r) => r.json().catch(() => null))
+            .catch(() => null)
+            .then(async (res) => {
+              const d = res !== null && typeof res === 'object' ? res : { ok: false, error: 'the server did not answer' }
+              if (d.ok === true) { try { await load(undefined, true) } catch (e) { /* rechargement */ } }
+              return d
+            })
+        }
         else if (op === 'apps') return kbAgentAppChoices()
         else if (it === undefined) return false
         else if (op === 'open') { kbTeamOpenAt.page = kbAgentPages()[arg.page] || (typeof arg.role === 'string' ? 'Roles' : null); open(it) }
@@ -14311,6 +14354,21 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const thinks = routes.every((m) => m === '') ? [] : (await soft(fetch(kbApiBase() + '/thinking-levels?' + routes.map((m) => 'm=' + encodeURIComponent(m)).join('&'), { credentials: 'same-origin' }).then((r) => r.json())) || {}).models || []
       const levels = (i, asked) => { const m = thinks[i] || { levels: [], normal: '' }; return { asked: typeof asked === 'string' ? asked : '', normal: m.normal, list: (m.levels || []).map((l) => ({ id: l.id, name: KB_EFFORT_WORDS[l.id] ? kbe(KB_EFFORT_WORDS[l.id][0], KB_EFFORT_WORDS[l.id][1]) : (l.name || l.id) })) } }
       const kp = quality !== null && quality.ok === true ? quality : null
+      // The score, what moves it, and the real day-by-day trend the host read from its history. A day without a reading keeps a null score.
+      const qualityOf = (x) => {
+        if (x === null || typeof x !== 'object') return null
+        const score = typeof x.score === 'number' && Number.isFinite(x.score) ? x.score : null
+        const k = x.kpis !== null && typeof x.kpis === 'object' ? x.kpis : {}
+        const num = (v) => typeof v === 'number' && Number.isFinite(v) ? v : null
+        const parts = [
+          [kbe('Your approvals', 'Tes avis'), k.approbation !== null && typeof k.approbation === 'object' ? num(k.approbation.pct) : null],
+          [kbe('Jobs finished', 'Travaux terminés'), k.completion !== null && typeof k.completion === 'object' ? num(k.completion.pct) : null],
+          [kbe('Skills', 'Skills'), k.skills !== null && typeof k.skills === 'object' ? num(k.skills.pct) : null],
+          [kbe('Speed', 'Rapidité'), k.reactivite !== null && typeof k.reactivite === 'object' ? num(k.reactivite.score) : null],
+        ].filter((y) => typeof y[1] === 'number')
+        const tendance = Array.isArray(x.tendance) ? x.tendance.filter((p) => p !== null && typeof p === 'object' && typeof p.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.day) && (p.score === null || (typeof p.score === 'number' && Number.isFinite(p.score)))).map((p) => ({ day: p.day, score: p.score === null ? null : p.score })) : []
+        return score === null && parts.length === 0 && tendance.length === 0 ? null : { score: score, parts: parts, tendance: tendance }
+      }
       return {
         ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: role === null ? '' : String(role.fallback || ''),
         prompt: yml === null || role === null ? null : (kbYmlRolePrompt(yml, id) !== null ? kbYmlRolePrompt(yml, id) : (typeof role.prompt === 'string' && role.prompt.length < 600 ? role.prompt : (role.prompt ? null : ''))),
@@ -14321,7 +14379,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         starters: kbStartersFromUi(k.ui).map((s) => ({ title: s.title, prompt: s.prompt })), tags: Array.isArray((k.ui || {}).tags) ? k.ui.tags.map(String) : [],
         flows: kbAgentFlows(k, yml), yaml: yml,
         icons: KB_DEFAULT_ICONS.filter((x) => Array.isArray(kbIconCache[x])).slice(0, 36).map((x) => ({ id: x, nodes: kbIconCache[x] })), colors: KB_SWATCHES,
-        quality: kp === null || typeof kp.score !== 'number' ? null : { score: kp.score, parts: [[kbe('Your approvals', 'Tes avis'), kp.kpis.approbation.pct], [kbe('Jobs finished', 'Travaux terminés'), kp.kpis.completion.pct], [kbe('Skills', 'Skills'), kp.kpis.skills.pct], [kbe('Speed', 'Rapidité'), kp.kpis.reactivite.score]].filter((x) => typeof x[1] === 'number') }, talks: talks,
+        quality: qualityOf(kp), talks: talks,
       }
     }
     /** « Try on past requests »: the requests of a trial, then its answer to one of them. Nothing is sent to anyone. */
@@ -14406,7 +14464,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     /** One change made on those screens. `{ ok }`, with the reason when it is refused. */
     const kbAgentPut = async (it, what, arg) => Object.prototype.hasOwnProperty.call(KB_AGENT_WRITES, what) !== true ? { ok: false, error: 'unknown setting' } : kbAgentTurn(it, (now) => KB_AGENT_WRITES[what](now, arg))
-
     // ── Suggestions de conversation (fiche AI Team ▸ onglet Settings)
     // Repris de Platon : chaque suggestion est une CARTE — icône, titre,
     const KB_STARTER_MAX = 10
