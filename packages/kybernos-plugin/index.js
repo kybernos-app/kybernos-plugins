@@ -104,6 +104,7 @@ import { mountCompactionWatchdog } from './compaction-watchdog.mjs'
 import { installerSecoursContexte } from './secours-contexte.mjs'
 import { mountShellCompressor } from './shell-compress.mjs'
 import { archiveEdit, previousVersions, forgetVersions, runRevision } from './automation-versions.mjs'
+import { modelDispatchGuard } from './automation-dispatch.mjs'
 import { createAutomationWorkerScope } from './automation-worker-scope.mjs'
 import { mountToolProfiles, mountWorkerExecutionGuard, readHarnessWorkerPolicy } from './tool-profiles.mjs'
 import { setSwitch as toolsSetSwitch, switchOf as toolsSwitchOf } from './tools-patch.mjs'
@@ -3011,7 +3012,10 @@ function boot(ctx, workerScope) {
         if (no !== null) return { refused: no }
       }
       const sc = ctx.get('sessionController')
+      const limited = !task.published && !task.cloud && (await kbCallLimits()) !== null
+      if (limited && !kbMeterReady) throw new Error('Automation request meter unavailable')
       if (sc === undefined || sc === null || typeof sc.create !== 'function' || typeof sc.prompt !== 'function') {
+        if (limited) throw new Error('A limited automation needs the session controller')
         // The page starts the session later, so what it must send is kept: a webhook's prompt
         // carries the event, and two events in a row are two entries, not one flag.
         await kbTasksMutate(async (tasks) => {
@@ -3141,7 +3145,7 @@ function boot(ctx, workerScope) {
       const controller = new AbortController()
       if (fireOpts.scheduled === true && !trialRun && !homeMode && !reused) kbVaultProof.begin(task, sessionId, requestId, runWorkspace)
       let ack
-      workerScope.enqueue(sessionId, requestId, task.id)
+      workerScope.enqueue(sessionId, requestId, task.id, !task.published && !task.cloud)
       try { ack = await sc.prompt({
         requestId,
         sessionId,
@@ -3185,6 +3189,28 @@ function boot(ctx, workerScope) {
     }
     const kbAutoSettingsRead = async () => {
       try { return autoSettingsNormalize(JSON.parse(readFileSync(await kbAutoSettingsFileOf(), 'utf8'))) } catch (e) { return autoSettingsNormalize(null) }
+    }
+    // Consult the server-owned limits for each tracked local stream. Missing
+    // settings mean no opt-in. A damaged counter or unreadable file is not zero.
+    const kbCallLimits = async () => {
+      const file = await kbAutoSettingsFileOf()
+      let raw
+      try { raw = JSON.parse(readFileSync(file, 'utf8')) } catch (e) {
+        if (e.code === 'ENOENT') return null
+        throw e
+      }
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid automation settings')
+      return raw.callLimits ?? null
+    }
+    let kbMeterReady = false
+    if (typeof ctx.on === 'function') {
+      try {
+        ctx.on('llm/stream', modelDispatchGuard({
+          scope: workerScope, readLimits: kbCallLimits,
+          ledgerFile: async () => (await kbTasksFileOf()) + '.model-calls.sqlite',
+        }), { prepend: true })
+        kbMeterReady = true
+      } catch { /* a host without the hook cannot offer or launch a limited run */ }
     }
     const kbAutoSettingsWrite = async (state) => {
       const p = await kbAutoSettingsFileOf()
@@ -13559,17 +13585,33 @@ function boot(ctx, workerScope) {
         }
       } }), 'kybernos: route suggestions')
       // ── The Automations settings page: GET (what the sidebar and the page read) / POST { showNativeTasks?, paused? } ──
+      let kbSettingsSaving = false
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/automation-settings', handler: async (req, res) => {
         if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
-        if (req.method === 'GET') return sendJson(res, 200, Object.assign({ ok: true }, autoSettingsView(await kbAutoSettingsRead())))
+        if (req.method === 'GET') return sendJson(res, 200, Object.assign({ ok: true, callMeter: kbMeterReady }, autoSettingsView(await kbAutoSettingsRead())))
         { const refused = await kbTasksRefused(req); if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error }) }
         let body = null
         try { body = await readJsonBody(req, 2000) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
-        const next = autoSettingsApply(await kbAutoSettingsRead(), body)
-        if (next.ok !== true) return sendJson(res, 400, { ok: false, error: next.error })
-        try { await kbAutoSettingsWrite(next.state) } catch (e) { return sendJson(res, 500, { ok: false, error: 'write failed' }) }
-        sendJson(res, 200, Object.assign({ ok: true }, autoSettingsView(next.state)))
+        if (body?.callLimits && !kbMeterReady) return sendJson(res, 409, { ok: false, error: 'request meter unavailable' })
+        if (kbSettingsSaving) return sendJson(res, 409, { ok: false, error: 'busy' })
+        kbSettingsSaving = true
+        try {
+          const state = await kbAutoSettingsRead()
+          if (body && Object.hasOwn(body, 'expectedCallLimits')) {
+            const previous = state.callLimits ?? null
+            const expected = body.expectedCallLimits
+            if ((previous === null) !== (expected === null) || previous?.run !== expected?.run || previous?.day !== expected?.day) {
+              return sendJson(res, 409, { ok: false, error: 'conflict' })
+            }
+            delete body.expectedCallLimits
+          }
+          const next = autoSettingsApply(state, body)
+          if (!next.ok) return sendJson(res, 400, { ok: false, error: next.error })
+          await kbAutoSettingsWrite(next.state)
+          sendJson(res, 200, { ok: true, ...autoSettingsView(next.state) })
+        } catch { sendJson(res, 500, { ok: false, error: 'write failed' }) }
+        finally { kbSettingsSaving = false }
       } }), 'kybernos: route automation-settings')
       // ── How loaded the machine is and how many automation runs may start: GET /kybernos/automation-load ──────────────────────────────
       // Read-only, for the Automations page. The level, why, the runs going, the room, and how many due runs are waiting for it; no id, path

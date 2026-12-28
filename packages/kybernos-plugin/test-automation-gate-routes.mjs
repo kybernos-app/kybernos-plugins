@@ -751,9 +751,27 @@ note('scheduler-history', 'skipped')
   writeFileSync(policyFile, JSON.stringify({ policies }))
   eq('an ordinary tool remains unaffected', await checkWorker(rootAgent, 'read'), 'allow')
   await emit('agent/status', { agent: childAgent, status: 'running' })
+  const setCaps = (callLimits, extra = {}) => main.send('/kybernos/automation-settings', { origin: main.origin, cookie: sessionCookie(main.own), ...extra }, { callLimits })
+  eq('a paired phone cannot change request limits', (await setCaps({ run: 1, day: 2 }, { 'x-kybernos-tunnel': '1' })).status, 403)
+  eq('a malformed cap is refused by the host', (await setCaps({ run: 4, day: 2 })).status, 400)
+  eq('the signed-in client may cap local model attempts', (await setCaps({ run: 1, day: 2 })).json.callLimits, { run: 1, day: 2 })
+  const staleLimits = await main.send('/kybernos/automation-settings', { origin: main.origin, cookie: sessionCookie(main.own) }, { callLimits: null, expectedCallLimits: null })
+  eq('a stale settings panel cannot remove a newer request cap', staleLimits.status, 409)
+  let dispatched = 0
+  const modelCall = async (sessionId) => {
+    const dispatch = () => { dispatched++; return [{ type: 'finish', reason: { kind: 'stop' } }] }
+    const stream = main.handlers['llm/stream'].reduceRight((next, fn) => () => fn({ sessionId }, next), dispatch)()
+    for await (const event of stream) return event.reason.failure?.code || event.reason.kind
+  }
+  eq('one local attempt reaches the adapter', await modelCall(plainRun.sessionId), 'stop')
+  eq('a child cannot spend past the run ceiling', await modelCall('run-child'), 'AUTOMATION_CALL_LIMIT')
+  eq('the blocked adapter was never called', dispatched, 1)
   await claim(rootAgent, 2, 'same-turn')
   eq('a same-turn message cannot shed restrictions', await checkWorker(rootAgent, 'subagent_codex'), 'deny')
   await claim(rootAgent, 3, 'person')
+  eq('a later human turn is not debited against the run', await modelCall(plainRun.sessionId), 'stop')
+  eq('a continuing child remains limited', await modelCall('run-child'), 'AUTOMATION_CALL_LIMIT')
+  eq('clear limits explicitly', (await setCaps(null)).json.callLimits, null)
   eq('the next human turn no longer has the automation denial', await checkWorker(rootAgent, 'subagent_codex'), 'allow')
   eq('already running child retains the automation denial', await checkWorker(childAgent, 'subagent_codex'), 'deny')
   await emit('agent/disposed', { agent: childAgent })

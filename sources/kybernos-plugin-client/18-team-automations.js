@@ -1122,7 +1122,39 @@
         group(kbt('tasks.home.recent'), data.recent, true))
     }
 
+    const KbCallLimits = ({ initial, url }) => {
+      const [saved, setSaved] = React.useState(initial)
+      const [enabled, setEnabled] = React.useState(initial !== null)
+      const [run, setRun] = React.useState(String(initial?.run ?? ''))
+      const [day, setDay] = React.useState(String(initial?.day ?? ''))
+      const [phase, setPhase] = React.useState('ready')
+      const valid = !enabled || ([run, day].every(v => /^[1-9][0-9]{0,5}$/.test(v) && Number(v) <= 100000) && Number(run) <= Number(day))
+      const value = enabled ? { run: Number(run), day: Number(day) } : null
+      const same = (a, b) => (a === null) === (b === null) && a?.run === b?.run && a?.day === b?.day
+      const pending = phase === 'saving'
+      const save = async () => {
+        if (pending || !valid || same(value, saved)) return
+        setPhase('saving')
+        try {
+          const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ callLimits: value, expectedCallLimits: saved }) })
+          const j = r.ok ? await r.json() : null
+          if (!j?.ok || !same(j.callLimits, value)) { setPhase('error'); return }
+          setSaved(value); setPhase('saved')
+        } catch { setPhase('error') }
+      }
+      const field = (name, value, setValue) => h('label', null, kbt(name === 'run' ? 'tasks.calls.run' : 'tasks.calls.day'),
+        h('input', { type: 'number', min: 1, max: 100000, step: 1, inputMode: 'numeric', value, disabled: pending, 'data-kb': 'calls-' + name, onChange: e => { setValue(e.target.value); setPhase('ready') } }))
+      return h('section', { className: 'kba-card kba-rule', 'data-kb': 'call-limits' },
+        h('strong', null, kbt('tasks.calls.title')), h('p', null, kbt('tasks.calls.description')),
+        h('label', null, h('input', { type: 'checkbox', checked: enabled, disabled: pending, onChange: e => { setEnabled(e.target.checked); setPhase('ready') } }), ' ', kbt('tasks.calls.enable')),
+        enabled ? h('div', { className: 'kba-rule-controls kba-call-fields' }, field('run', run, setRun), field('day', day, setDay)) : null,
+        !valid ? h('p', { role: 'alert' }, kbt('tasks.calls.invalid')) : null,
+        !same(value, saved) ? h('button', { type: 'button', className: 'kba-btn', style: { justifySelf: 'start' }, disabled: pending || !valid, onClick: save }, kbt('tasks.calls.apply')) : null,
+        phase === 'saved' || phase === 'error' ? h('span', { role: phase === 'error' ? 'alert' : 'status' }, kbt(phase === 'error' ? 'tasks.module.error' : 'tasks.module.saved')) : null)
+    }
+
     const KbAutomationRules = ({ items, onOpen }) => {
+      const [callCaps, setCallCaps] = React.useState(undefined)
       const [limit, setLimit] = React.useState(null)
       const [saved, setSaved] = React.useState(null)
       const [phase, setPhase] = React.useState('loading')
@@ -1134,6 +1166,7 @@
           .then(r => r.ok ? r.json() : null).then(j => {
             if (controller.signal.aborted) return
             if (!j || !j.ok || !Number.isInteger(j.failureLimit)) { setPhase('unavailable'); return }
+            if (j.callMeter === true) setCallCaps(j.callLimits)
             setLimit(j.failureLimit); setSaved(j.failureLimit); setPhase('ready')
           }).catch(() => { if (!controller.signal.aborted) setPhase('error') })
         return () => controller.abort()
@@ -1157,6 +1190,7 @@
               Array.from({ length: 11 }, (_, n) => h('option', { key: n, value: n }, n === 0 ? kbt('tasks.module.off') : String(n)))),
             h('button', { type: 'button', className: 'kba-btn', disabled: phase === 'saving' || limit === saved, onClick: save }, kbt('tasks.module.save'))),
           phase === 'saved' || phase === 'error' ? h('span', { role: phase === 'error' ? 'alert' : 'status' }, kbt(phase === 'error' ? 'tasks.module.error' : 'tasks.module.saved')) : null),
+        callCaps !== undefined ? h(KbCallLimits, { initial: callCaps, url }) : null,
         h('section', { className: 'kba-card kba-jcard kba-home-group' },
           h('h2', null, kbt('tasks.module.permissions')),
           items.length === 0 ? h('div', { className: 'kba-empty' }, kbt('tasks.module.empty')) : null,

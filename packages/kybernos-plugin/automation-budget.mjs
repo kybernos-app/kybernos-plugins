@@ -1,7 +1,7 @@
 // A decision over one atomic snapshot, not an accounting ledger. The caller must
 // reserve the approved amount before dispatch. Never infer costs from token counts.
 const amount = n => Number.isSafeInteger(n) && n >= 0
-const units = new Set(['usd_micros', 'plan_bps'])
+const units = new Set(['usd_micros', 'plan_bps', 'model_calls'])
 const scopes = new Set(['globalPlan', 'agentMonthly', 'cloudMonthly'])
 const valid = (unit, n) => amount(n) && (unit !== 'plan_bps' || n <= 10000)
 export const validBudget = caps => !!caps && units.has(caps.unit) && valid(caps.unit, caps.run) &&

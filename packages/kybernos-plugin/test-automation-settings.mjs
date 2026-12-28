@@ -24,7 +24,7 @@ assert.equal(normalize({ paused: true }).showNativeTasks, false, 'a missing key 
 ok('defaults, and what a damaged file reads as')
 
 // 2. the public view carries the switches and the choice, and nothing else
-assert.deepEqual(Object.keys(publicView({ showNativeTasks: true, paused: false, secret: 'x', version: 9 })).sort(), KEYS.concat(['stableAfter', 'failureLimit']).sort())
+assert.deepEqual(Object.keys(publicView({ showNativeTasks: true, paused: false, secret: 'x', version: 9 })).sort(), KEYS.concat(['stableAfter', 'failureLimit', 'callLimits']).sort())
 ok('the public view has only the switches and the choice')
 
 // 3. apply: booleans, known keys, all or nothing
@@ -73,3 +73,8 @@ assert.equal(scheduleHeld([error], 2), false)
 assert.equal(scheduleHeld([error, { status: 'trial' }, { status: 'skipped' }, error], 2), true)
 assert.equal(scheduleHeld([error, { status: 'fired' }, error], 2), false)
 assert.equal(scheduleHeld([error, error, { status: 'queued' }], 2), false)
+
+const capped = apply({}, { callLimits: { run: 3, day: 10 } })
+assert.deepEqual(publicView(apply(capped.state, { paused: true }).state).callLimits, { run: 3, day: 10 })
+assert.equal(publicView(apply(capped.state, { callLimits: null }).state).callLimits, null)
+for (const callLimits of [true, [], {}, { run: 1 }, { run: 0, day: 1 }, { run: 2, day: 1 }, { run: 1.5, day: 2 }, { run: 1, day: 100001 }, { run: 1, day: 2, extra: true }]) assert.equal(apply({}, { callLimits }).ok, false)
