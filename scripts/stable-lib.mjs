@@ -1,10 +1,47 @@
 // The pure half of `stable.mjs`: re-pointing a DSH profile from one source tree to another, putting it back, and the small
 // bookkeeping around versions. Nothing here starts, stops or downloads anything.
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, cpSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 
 /** The profile files a change may rewrite, kept aside before it so that going back is exact. */
 export const PROFILE_FILES = ['package.json', 'pnpm-lock.yaml', join('node_modules', '.pnpm', 'lock.yaml'), 'cordis.patch.yml']
+
+/** Batch sibling sources into one cp invocation. Never retry a partially copied directory:
+ * a retry could overwrite a good snapshot with a newer version or follow a destination link. */
+export function snapshotData (home, dest, run) {
+  const skip = new Set(['backups', 'cache', 'chrome-debug', 'lifecycle', 'logs', 'profiles', 'speech-to-text', 'teams', 'kybernos'])
+  const flags = process.platform === 'darwin' ? '-cRP' : '-RP'
+  let failed = 0
+  const group = (src, target, names) => {
+    mkdirSync(target, { recursive: true, mode: 0o700 })
+    for (let i = 0; i < names.length; i += 128) {
+      const batch = names.slice(i, i + 128).map(name => join(src, name))
+      if (run('cp', [flags, ...batch, target]).status !== 0) failed += 1
+    }
+  }
+  group(home, dest, readdirSync(home).filter(name => !skip.has(name)))
+  const kb = join(home, 'kybernos')
+  if (existsSync(kb)) group(kb, join(dest, 'kybernos'), readdirSync(kb).filter(name => name !== 'moteur' && name !== 'paquets'))
+  return failed
+}
+
+/** Read the new diagnostics only, including after log rotation. */
+export function restartLog (path, offset) {
+  let fd
+  try {
+    fd = openSync(path, 'r')
+    const size = fstatSync(fd).size
+    let pos = offset > size ? 0 : offset
+    const buf = Buffer.allocUnsafe(size - pos)
+    let used = 0
+    while (pos < size) {
+      const n = readSync(fd, buf, used, size - pos, pos)
+      if (!n) break
+      pos += n; used += n
+    }
+    return buf.toString('utf8', 0, used)
+  } catch { return '' } finally { if (fd !== undefined) closeSync(fd) }
+}
 
 const LOCK_PAIR = /^(\s+)specifier: link:(.+)\n(\s+)version: link:(.+)$/gm
 

@@ -24,7 +24,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cookieDeSession } from './cdp-lib.mjs'
-import { CORE_ROUTES, mustAnswer, applyRelink, expired, installerReasons, notActivated, planRelink, pointAt, restoreProfile, saveProfile, versionRoots } from './stable-lib.mjs'
+import { CORE_ROUTES, mustAnswer, applyRelink, expired, installerReasons, notActivated, planRelink, pointAt, restoreProfile, saveProfile, snapshotData, restartLog, versionRoots } from './stable-lib.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -118,22 +118,8 @@ const gate = (dir) => {
   return { ok: true, log }
 }
 
-/** A copy of the person's data (not of the engine, the caches or the installed packages). On macOS the copy is an APFS clone: instant, no space taken. */
-const copyData = (dest) => {
-  const skip = new Set(['backups', 'cache', 'chrome-debug', 'lifecycle', 'logs', 'profiles', 'speech-to-text', 'teams'])
-  const cp = process.platform === 'darwin' ? '-cRP' : '-RP'
-  let failed = 0
-  const copy = (from, to) => { mkdirSync(dirname(to), { recursive: true }); if (run('cp', [cp, from, to]).status !== 0) failed += 1 }
-  for (const name of readdirSync(dshHome)) {
-    if (skip.has(name)) continue
-    if (name !== 'kybernos') { copy(join(dshHome, name), join(dest, name)); continue }
-    for (const sub of readdirSync(join(dshHome, name))) if (sub !== 'moteur' && sub !== 'paquets') copy(join(dshHome, name, sub), join(dest, name, sub))
-  }
-  return failed
-}
-
 const errLog = join(dshHome, 'logs', 'dsh-web.err.log')
-const logFrom = (offset) => { try { return readFileSync(errLog).subarray(offset).toString('utf8') } catch (e) { return '' } }
+const logFrom = (offset) => restartLog(errLog, offset)
 const logSize = () => { try { return statSync(errLog).size } catch (e) { return 0 } }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -295,8 +281,9 @@ const promote = async () => {
   mkdirSync(backup, { recursive: true, mode: 0o700 })
   chmodSync(root, 0o700)
   saveProfile(profileDir, join(backup, 'profile'))
-  const lost = copyData(join(backup, 'data'))
-  say('saved          : ' + backup + (lost > 0 ? ' (' + lost + ' item(s) could not be copied)' : ''))
+  const snapshotAt = Date.now()
+  const lost = snapshotData(dshHome, join(backup, 'data'), run)
+  say('saved          : ' + backup + ' in ' + (Date.now() - snapshotAt) + ' ms' + (lost > 0 ? ' (' + lost + ' incomplete copy batches)' : ''))
 
   const undo = async (why) => {
     say('✗ ' + why + ' — going back')
