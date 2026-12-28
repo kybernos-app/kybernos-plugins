@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { createAgentAccessStore } from './agent-access.mjs'
 import { creerRoutage, monterRoutesRoutage } from './index.js'
+import { createChatRouting } from './chat.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { browserHeaders, SESSION_SECRET } from './lib-session-test.mjs'
 
@@ -116,4 +117,34 @@ test('pre-step distinguishes owner and unnamed children even without auto routin
   await assert.rejects(run('manual', { parentSession: 'main' }), /access denied/)
   await run('open', { origin: 'subagent' }, 'b')
   assert.deepEqual(calls, ['main', 'open'])
+})
+
+test('a budget failure skips restricted fallbacks and rechecks grants after ranking', async () => {
+  const calls = []
+  const chain = ['start/chat', 'restricted/chat', 'alternate/private', 'alternate/chat', 'last/chat']
+  const decision = { routed: true, task: true, pick: chain[0], chain }
+  const policy = { providers: { restricted: [] }, models: { 'alternate/private': [] } }
+  const chat = createChatRouting({
+    decisions: () => ({ child: decision }), reglagesBruts: () => ({ routingDecider: 'rules' }),
+    agentAccess: () => policy, sessionOff: () => false, sains: keys => keys,
+    log () {}, note () {}, now: Date.now,
+    llm: () => ({
+      resolveModelInfo: async () => ({}),
+      async * stream ({ provider, model }) {
+        calls.push(`${provider}/${model}`)
+        if (provider === 'alternate') {
+          // A separate edit removes the remaining candidate while this attempt is in flight.
+          policy.providers.last = []
+          yield { type: 'finish', reason: { kind: 'error', failure: { code: 'SERVER', message: 'Unavailable' } } }
+          return
+        }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      }
+    })
+  })
+  const failure = { type: 'finish', reason: { kind: 'error', failure: { code: 'INVALID_REQUEST', message: 'Team budget exceeded' } } }
+  const chunks = []
+  for await (const chunk of chat.onLlmStream({ sessionId: 'child', provider: 'start', model: 'chat', messages: [] }, async function * () { yield failure })) chunks.push(chunk)
+  assert.deepEqual(calls, ['alternate/chat'])
+  assert.deepEqual(chunks, [failure])
 })
