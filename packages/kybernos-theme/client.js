@@ -1939,9 +1939,17 @@ window.__ModuleLoader__.load({
         return css.join('\n')
       }
       /** The filled fields on Kybernos's own pages (Settings, dialogs): a tone of the page and no outline. */
-      const BLOCKS_BOX = 'body :is([role="dialog"],[data-kb-pw]) :is(input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="url"],input[type="number"],input[type="password"],select,textarea)'
+      // A search bar is a drawn box that holds an icon and a bare input: the BAR is the field. Filling the input too drew a grey rectangle inside the bar (owner,
+      // 2026-12-28), so the input inside a bar stays bare and the bar takes the tone. `:where` keeps the weight of the selector as it was.
+      const BLOCKS_BARS = '.kbm-in-wrap,.kbg-search,.kb6-search-inline,.kb8-search,.kb9v-search,.kbs-search,.kbm-pk-search,.kbtb-find,.kbdb-tsearch,.kbdoc-search,.kbcl-pk-search,[class$="-nsearch"],.kbrx-search,.kbsl-isearch,.kbsu-search'
+      const BLOCKS_BARE = BLOCKS_BARS + ',.kbwk-cmd,.kbpb-addr,[class$="mem-field"],[class$="-nsay"],.kar-try,.kb-bar-presets,.kbth-hex'
+      const BLOCKS_BOX = 'body :is([role="dialog"],[data-kb-pw]) :is(input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="url"],input[type="number"],input[type="password"],select,textarea):not(:where(' + BLOCKS_BARE.split(',').map((c) => c + ' input').join(',') + '))'
+      const BLOCKS_BAR = 'body :is([role="dialog"],[data-kb-pw]) :is(' + BLOCKS_BARS + ')'
       const BLOCKS_CSS = BLOCKS_BOX + '{background-color:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);border-color:transparent}' +
-        BLOCKS_BOX + ':hover{background-color:color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent)}'
+        BLOCKS_BOX + ':hover{background-color:color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent)}' +
+        BLOCKS_BAR + '{background-color:color-mix(in srgb,var(--dsw-alias-label-primary) 8%,transparent);border-color:transparent}' +
+        BLOCKS_BAR + ':hover{background-color:color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent)}' +
+        BLOCKS_BAR + ':focus-within{border-color:var(--dsw-alias-brand-primary)}'
       /** Codex-inspired minimalist refinements for the "Pure (Codex)" preset:
        *  whisper hairline dividers, floating rounded composer card, soft blue user message pill,
        *  and airy pill navigation rows. */

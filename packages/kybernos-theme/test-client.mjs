@@ -2914,5 +2914,14 @@ section('the docs name the screen in English (A2-14)')
     check('Models dark AA: the missing-key tag and Delete read at 4.5:1 on the warm dark card (' + got.toFixed(2) + ':1)', got >= 4.5)
   }
 }
+{
+  // Owner, 2026-12-28: with the filled fields, the search bar of Models showed a grey rectangle inside its own frame. Every bar of the list exists in a client, the
+  // input inside it is left bare, and the bar itself takes the tone.
+  const bars = (/const BLOCKS_BARS = '([^']+)'/.exec(SOURCE) || [])[1].split(',')
+  const all = ['models', 'plugin', 'skills', 'hub', 'db', 'dashboards', 'documents', 'call', 'memory', 'reactions', 'slash'].map((n) => readFileSync(new URL('../kybernos-' + n + '/client.js', import.meta.url), 'utf8')).join('\n')
+  const gone = bars.filter((b) => all.indexOf(b[0] === '.' ? b.slice(1) : (/"([^"]+)"/.exec(b) || [])[1]) < 0)
+  check('filled fields: every search bar of the list is still in a client' + (gone.length ? ' (gone: ' + gone.join(' ') + ')' : ''), gone.length === 0)
+  check('filled fields: the input inside a search bar stays bare, the bar takes the tone', /textarea\):not\(:where\(' \+ BLOCKS_BARE/.test(SOURCE) && /BLOCKS_BAR \+ '\{background-color:color-mix/.test(SOURCE))
+}
 console.log('\n' + (fail === 0 ? '✓ ' : '✗ ') + pass + ' passed, ' + fail + ' failed' + (skipped > 0 ? ', ' + skipped + ' part SKIPPED (not covered)' : ''))
 process.exit(fail === 0 ? 0 : 1)
