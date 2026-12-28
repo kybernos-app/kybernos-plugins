@@ -231,6 +231,7 @@ const kbRunsOf = (history) => {
     if (e.status === 'trial' || e.status === 'skipped') continue
     const ms = new Date(e.at).getTime()
     entries.push({
+      revision: typeof e.revision === 'string' && /^[a-f0-9]{24}$/.test(e.revision) ? e.revision : null,
       at: typeof e.at === 'string' ? e.at : '',
       ms: Number.isFinite(ms) === true ? ms : null,
       sessionId: typeof e.sessionId === 'string' && e.sessionId.length > 0 ? e.sessionId : null,
@@ -242,8 +243,8 @@ const kbRunsOf = (history) => {
   entries.sort((a, b) => (a.ms === null ? Infinity : a.ms) - (b.ms === null ? Infinity : b.ms))
   const runs = []
   for (const e of entries) {
-    if (e.sessionId !== null) { runs.push({ at: e.at, ms: e.ms, sessionId: e.sessionId, via: e.via, status: e.status, error: e.error, noted: false }); continue }
-    if (e.status === 'error' && e.ms !== null) {
+    // A stamped failure is a distinct start attempt, not a legacy note on a nearby run.
+    if (e.sessionId === null && e.revision === null && e.status === 'error' && e.ms !== null) {
       let host = null
       for (let i = runs.length - 1; i >= 0; i -= 1) {
         const r = runs[i]
@@ -252,7 +253,7 @@ const kbRunsOf = (history) => {
       }
       if (host !== null) { host.status = 'error'; host.error = e.error; host.noted = true; continue }
     }
-    runs.push({ at: e.at, ms: e.ms, sessionId: null, via: e.via, status: e.status, error: e.error, noted: false })
+    runs.push({ ...e, noted: false })
   }
   return runs.reverse()
 }

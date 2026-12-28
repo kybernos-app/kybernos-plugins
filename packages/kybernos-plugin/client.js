@@ -5857,6 +5857,7 @@ const kbRunsOf = (history) => {
     if (e.status === 'trial' || e.status === 'skipped') continue
     const ms = new Date(e.at).getTime()
     entries.push({
+      revision: typeof e.revision === 'string' && /^[a-f0-9]{24}$/.test(e.revision) ? e.revision : null,
       at: typeof e.at === 'string' ? e.at : '',
       ms: Number.isFinite(ms) === true ? ms : null,
       sessionId: typeof e.sessionId === 'string' && e.sessionId.length > 0 ? e.sessionId : null,
@@ -5868,8 +5869,8 @@ const kbRunsOf = (history) => {
   entries.sort((a, b) => (a.ms === null ? Infinity : a.ms) - (b.ms === null ? Infinity : b.ms))
   const runs = []
   for (const e of entries) {
-    if (e.sessionId !== null) { runs.push({ at: e.at, ms: e.ms, sessionId: e.sessionId, via: e.via, status: e.status, error: e.error, noted: false }); continue }
-    if (e.status === 'error' && e.ms !== null) {
+    // A stamped failure is a distinct start attempt, not a legacy note on a nearby run.
+    if (e.sessionId === null && e.revision === null && e.status === 'error' && e.ms !== null) {
       let host = null
       for (let i = runs.length - 1; i >= 0; i -= 1) {
         const r = runs[i]
@@ -5878,7 +5879,7 @@ const kbRunsOf = (history) => {
       }
       if (host !== null) { host.status = 'error'; host.error = e.error; host.noted = true; continue }
     }
-    runs.push({ at: e.at, ms: e.ms, sessionId: null, via: e.via, status: e.status, error: e.error, noted: false })
+    runs.push({ ...e, noted: false })
   }
   return runs.reverse()
 }
@@ -27530,7 +27531,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       React.useEffect(() => kbRunsRead(ids, (add) => pair[1]((prev) => Object.assign({}, prev, add))), [key])
       return pair[0]
     }
-    const kbRunKey = (r, i) => (r.sessionId !== null ? r.sessionId : 'x:' + r.at + ':' + String(i))
+    const kbRunKey = (r, i) => (r.sessionId || 'x') + ':' + r.at + ':' + String(i)
+    const kbRevisionLabel = revision => typeof revision === 'string' && /^[a-f0-9]{24}$/.test(revision)
+      ? h('small', { className: 'kbrn-mono', 'data-kb': 'run-revision', title: revision }, kbt('tasks.versions.ref') + ' ' + revision.slice(0, 8)) : null
     const KB_RUN_ICONS = { bash: '>_', skill: '✦', read: '▤', write: '✎', edit: '✎', job_output: '⧗', lesson_write: '✎' }
     const kbRunIcon = (kind) => (KB_RUN_ICONS[kind] !== undefined ? KB_RUN_ICONS[kind] : String(kind).slice(0, 1).toUpperCase())
     const kbRunStateText = (state, dur, run) => {
@@ -27829,7 +27832,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         h('div', { className: 'kbrn-strip', 'data-kb': 'runs-strip' }, [[kbt('tasks.runs.stat.runs'), String(stats.runs), false], [kbt('tasks.runs.stat.failed'), String(stats.failed), stats.failed > 0], [kbt('tasks.runs.stat.median'), kbRunFmtDur(stats.median), false], [kbt('tasks.runs.stat.slowest'), kbRunFmtDur(stats.slowest), false]].map((x, k) => h('span', { key: k, className: x[2] === true ? 'bad' : '' }, x[0] + ' ', h('b', null, x[1])))),
         h('div', { className: 'kbrn-sess' }, listCol,
           h('div', { className: 'kbrn-xp' },
-            h('div', { className: 'kbrn-xph' }, h('div', { className: 'kbrn-xpt' }, h('h3', null, kbRunFmtDT(selRun.at, locale), badge), asJournal ? null : meta), openChat),
+            h('div', { className: 'kbrn-xph' }, h('div', { className: 'kbrn-xpt' }, h('h3', null, kbRunFmtDT(selRun.at, locale), badge), kbRevisionLabel(selRun.revision), asJournal ? null : meta), openChat),
             failNote, readNote,
             asJournal ? h(kbJournalShell, { key: selId, sessionId: selId, embedded: true, classic: h(React.Fragment, null, meta, stage) }) : stage,
             lessonCard)),
@@ -29727,14 +29730,14 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         } catch { /* Do not retry an uncertain create. */ }
         setPhase('failed')
       }
-      const preview = (label, data) => h('section', { className: 'kba-card kba-version' },
-        h('strong', null, label), h('span', null, data.name), h('small', null, kbScheduleLabel(data)), h('pre', null, data.prompt))
+      const preview = (label, data, revision) => h('section', { className: 'kba-card kba-version' },
+        h('strong', null, label), kbRevisionLabel(revision), h('span', null, data.name), h('small', null, kbScheduleLabel(data)), h('pre', null, data.prompt))
       return h('section', { className: 'kba-versions', 'data-kb': 'local-versions' },
         h('p', null, kbt('tasks.versions.info')),
-        !row ? h('p', null, kbt('tasks.versions.empty')) : h(React.Fragment, null,
+        !row ? h('div', null, kbRevisionLabel(history.revision), h('p', null, kbt('tasks.versions.empty'))) : h(React.Fragment, null,
           h('select', { 'aria-label': kbt('tasks.versions.previous'), value: selected, disabled: phase !== 'ready', onChange: e => setSelected(Number(e.target.value)) },
             history.versions.map((r, i) => h('option', { key: r.key, value: i }, (history.versions.length - i) + ' · ' + kbWhenOf(r.at)))),
-          h('div', { className: 'kba-version-grid' }, preview(kbt('tasks.versions.previous'), row.draft), preview(kbt('tasks.versions.current'), task)),
+          h('div', { className: 'kba-version-grid' }, preview(kbt('tasks.versions.previous'), row.draft, row.revision), preview(kbt('tasks.versions.current'), task, history.revision)),
           h('p', null, kbt('tasks.versions.note')),
           phase === 'created' || phase === 'failed' ? h('strong', { role: 'status' }, kbt(phase === 'created' ? 'tasks.versions.created' : 'tasks.versions.failed')) :
             h('button', { type: 'button', className: 'kba-btn pri', 'data-kb': 'version-copy', disabled: phase !== 'ready', onClick: copy }, kbt('tasks.versions.copy'))))

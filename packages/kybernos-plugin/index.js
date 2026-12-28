@@ -103,7 +103,7 @@ import { BUDGET_PRUNEUR, RATIO_ECONOMIE, poserEconomieContexte } from './economi
 import { mountCompactionWatchdog } from './compaction-watchdog.mjs'
 import { installerSecoursContexte } from './secours-contexte.mjs'
 import { mountShellCompressor } from './shell-compress.mjs'
-import { archiveEdit, previousVersions, forgetVersions } from './automation-versions.mjs'
+import { archiveEdit, previousVersions, forgetVersions, runRevision } from './automation-versions.mjs'
 import { createAutomationWorkerScope } from './automation-worker-scope.mjs'
 import { mountToolProfiles, mountWorkerExecutionGuard, readHarnessWorkerPolicy } from './tool-profiles.mjs'
 import { setSwitch as toolsSetSwitch, switchOf as toolsSwitchOf } from './tools-patch.mjs'
@@ -715,6 +715,7 @@ const kbMakeTrigger = (deps) => {
       lastTickError = ''
       const results = []
       for (const claim of claimed) {
+        let revision = null
         try {
           // Read again right before starting: a task deleted or paused since the claim (earlier
           // tasks of this tick take about a second each) is left alone, and the run uses its
@@ -723,17 +724,18 @@ const kbMakeTrigger = (deps) => {
           if (current === undefined || current.suggested === true) continue
           const once = current.schedule !== null && typeof current.schedule === 'object' && current.schedule.mode === 'once'
           if (once === false && current.active !== true) continue
+          if (typeof deps.revisionOf === 'function') revision = deps.revisionOf(current)
           const res = await withTimeout(Promise.resolve().then(() => fire(Object.assign({}, current))))
           // A fire the gate refused is skipped, never failed: nothing ran, the claim already moved the slot, and the next
           // slot is its next chance. Neither `fired` nor `failed` moves.
           if (res !== null && typeof res === 'object' && typeof res.refused === 'string') {
-            results.push({ id: claim.id, ok: false, skipped: res.refused })
+            results.push({ id: claim.id, revision, ok: false, skipped: res.refused })
             continue
           }
-          results.push({ id: claim.id, ok: true, res })
+          results.push({ id: claim.id, revision, ok: true, res })
           fired += 1
         } catch (e) {
-          results.push({ id: claim.id, ok: false, err: errMsg(e) })
+          results.push({ id: claim.id, revision, ok: false, err: errMsg(e) })
           failed += 1
           onError('fire ' + String(claim.id) + ': ' + errMsg(e))
         }
@@ -754,6 +756,7 @@ const kbMakeTrigger = (deps) => {
                 : skipped
                   ? { at, sessionId: null, status: 'skipped', error: r.skipped }
                   : { at, sessionId: null, status: 'error', error: r.err }
+              if (typeof r.revision === 'string') entry.revision = r.revision
               t.history = (Array.isArray(t.history) === true ? t.history : []).concat([entry]).slice(-20)
               // Nothing ran: `lastRun` stays the last real run; writing the line is what moves `updatedAt`.
               if (skipped !== true) t.lastRun = at
@@ -3166,6 +3169,7 @@ function boot(ctx, workerScope) {
     // store and the real session start.
     const kbTasksTrigger = kbMakeTrigger({
       store: kbTasksStore,
+      revisionOf: runRevision,
       fire: (task) => kbFireTask(task, { scheduled: true }),
       capacity: kbLoadCapacity,
       admit: autoLoadAdmit,
@@ -3294,7 +3298,7 @@ function boot(ctx, workerScope) {
         if (task.cloud || task.published) return { ok: false, error: 'local task required' }
         let versions
         try { versions = previousVersions(await kbTasksFileOf(), task) } catch { return { ok: false, error: 'archive unavailable' } }
-        if (action === 'versions') return { ok: true, versions, updatedAt: task.updatedAt }
+        if (action === 'versions') return { ok: true, versions, updatedAt: task.updatedAt, revision: runRevision(task) }
         const match = versions.find(row => row.key === body.key)
         if (!match || !task.updatedAt || body.expectedUpdatedAt !== task.updatedAt) return { ok: false, error: 'conflict' }
         // Use the ordinary create checks and a fresh certification. Ignore any
@@ -3676,12 +3680,14 @@ function boot(ctx, workerScope) {
         // The gate's tooth, before anything is created: a gated automation whose approval is not granted does not run.
         const gateNo = await kbGateRunRefusalTask(t)
         if (gateNo !== null) return { ok: false, error: gateNo }
+        const revision = runRevision(t)
         try {
           const res = await kbFireTask(t)
+          if (res?.refused) return { ok: false, error: res.refused }
           await kbTasksMutate(async (fresh) => {
             for (const x of fresh) {
               if (x !== null && typeof x === 'object' && x.id === id) {
-                x.history = Array.isArray(x.history) === true ? x.history.concat([{ at: new Date().toISOString(), sessionId: str(res && res.sessionId) || null, status: res && res.queued === true ? 'queued' : 'fired' }]).slice(-20) : []
+                x.history = (Array.isArray(x.history) ? x.history : []).concat([{ at: new Date().toISOString(), revision, sessionId: str(res && res.sessionId) || null, status: res && res.queued === true ? 'queued' : 'fired' }]).slice(-20)
                 x.lastRun = new Date().toISOString()
                 x.updatedAt = x.lastRun
                 break
@@ -3694,7 +3700,7 @@ function boot(ctx, workerScope) {
           await kbTasksMutate(async (fresh) => {
             for (const x of fresh) {
               if (x !== null && typeof x === 'object' && x.id === id) {
-                x.history = Array.isArray(x.history) === true ? x.history.concat([{ at: new Date().toISOString(), sessionId: null, status: 'error', error: msg }]).slice(-20) : [{ at: new Date().toISOString(), sessionId: null, status: 'error', error: msg }]
+                x.history = (Array.isArray(x.history) ? x.history : []).concat([{ at: new Date().toISOString(), revision, sessionId: null, status: 'error', error: msg }]).slice(-20)
                 break
               }
             }
@@ -13479,10 +13485,11 @@ function boot(ctx, workerScope) {
             const contentType = typeof body.contentType === 'string' ? body.contentType.slice(0, 120) : 'text/plain'
             prompt = kbHookPrompt(task.prompt, label, kbHookPayload(Buffer.from(input, 'utf8'), contentType), nonce)
           }
+          const revision = runRevision(task)
           const record = (entry) => kbTasksMutate(async (fresh) => {
             const t = fresh.find((x) => x !== null && typeof x === 'object' && x.id === task.id)
             if (t === undefined) return
-            t.history = (Array.isArray(t.history) === true ? t.history : []).concat([Object.assign({ at: new Date().toISOString(), via, job: true }, entry)]).slice(-20)
+            t.history = (Array.isArray(t.history) === true ? t.history : []).concat([Object.assign({ at: new Date().toISOString(), revision, via, job: true }, entry)]).slice(-20)
             t.lastRun = t.history[t.history.length - 1].at
             t.updatedAt = t.lastRun
           })
@@ -14195,10 +14202,11 @@ function boot(ctx, workerScope) {
           if (rate.allowed !== true) return sendJsonPublic(res, 429, { ok: false, error: 'limit reached (' + rate.limit + '/h)', retryAfter: rate.retryAfter }, { 'retry-after': String(rate.retryAfter) })
           const nonce = (await import('node:crypto')).randomBytes(6).toString('hex')
           const prompt = kbHookPrompt(task.prompt, source, kbHookPayload(body.buffer, req.headers['content-type']), nonce)
+          const revision = runRevision(task)
           const record = (entry) => kbTasksMutate(async (fresh) => {
             const t = fresh.find((x) => x !== null && typeof x === 'object' && x.id === task.id)
             if (t === undefined) return
-            t.history = (Array.isArray(t.history) === true ? t.history : []).concat([Object.assign({ at: new Date().toISOString(), via: 'webhook' }, entry)]).slice(-20)
+            t.history = (Array.isArray(t.history) === true ? t.history : []).concat([Object.assign({ at: new Date().toISOString(), revision, via: 'webhook' }, entry)]).slice(-20)
             t.lastRun = t.history[t.history.length - 1].at
             t.updatedAt = t.lastRun
           })
@@ -14211,6 +14219,7 @@ function boot(ctx, workerScope) {
             await record({ sessionId: null, status: 'error', error: errText(e).slice(0, 200) }).catch(() => null)
             return sendJsonPublic(res, 500, { ok: false, error: 'could not start the session' })
           }
+          if (fired?.refused) return sendJsonPublic(res, 403, { ok: false, error: 'approval required' })
           const sessionId = typeof fired.sessionId === 'string' ? fired.sessionId : null
           await record({ sessionId, status: fired.queued === true ? 'queued' : 'fired' }).catch(() => null)
           if (viaQuery === true) {

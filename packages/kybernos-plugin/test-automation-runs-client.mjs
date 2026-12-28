@@ -70,6 +70,11 @@ eq('no history, or something that is not a list, is no run', [m.kbRunsOf(undefin
   eq('a note is not a run in the figures either', m.kbRunStats(runs, {}).failed, 2)
 }
 {
+  const first = { at: Z(10, 8, 0), sessionId: 'earlier', status: 'fired', revision: 'a'.repeat(24) }
+  const failure = { at: Z(10, 8, 2), status: 'error', revision: 'b'.repeat(24) }
+  eq('a failed start is distinct from a previous successful dispatch', m.kbRunsOf([first, failure]).map(r => [r.sessionId, r.revision]), [[null, failure.revision], ['earlier', first.revision]])
+  eq('a legacy error note does not erase the host revision', m.kbRunsOf([first, { ...failure, revision: undefined }]).map(r => [r.noted, r.revision]), [[true, first.revision]])
+  eq('invalid revision labels are not displayed', m.kbRunsOf([{ ...first, revision: 'not a version' }])[0].revision, null)
   const alone = m.kbRunsOf([{ at: Z(10, 8, 4), status: 'error', error: 'boom' }])
   eq('a failure line with no run before it stays a line of its own', alone.map((r) => [r.sessionId, r.status, r.error]), [[null, 'error', 'boom']])
   const far = m.kbRunsOf([{ at: Z(10, 8, 0), sessionId: 'session-a', status: 'fired' }, { at: Z(10, 9, 0), status: 'error', error: 'late' }])

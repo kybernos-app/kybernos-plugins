@@ -778,7 +778,9 @@
       React.useEffect(() => kbRunsRead(ids, (add) => pair[1]((prev) => Object.assign({}, prev, add))), [key])
       return pair[0]
     }
-    const kbRunKey = (r, i) => (r.sessionId !== null ? r.sessionId : 'x:' + r.at + ':' + String(i))
+    const kbRunKey = (r, i) => (r.sessionId || 'x') + ':' + r.at + ':' + String(i)
+    const kbRevisionLabel = revision => typeof revision === 'string' && /^[a-f0-9]{24}$/.test(revision)
+      ? h('small', { className: 'kbrn-mono', 'data-kb': 'run-revision', title: revision }, kbt('tasks.versions.ref') + ' ' + revision.slice(0, 8)) : null
     const KB_RUN_ICONS = { bash: '>_', skill: '✦', read: '▤', write: '✎', edit: '✎', job_output: '⧗', lesson_write: '✎' }
     const kbRunIcon = (kind) => (KB_RUN_ICONS[kind] !== undefined ? KB_RUN_ICONS[kind] : String(kind).slice(0, 1).toUpperCase())
     const kbRunStateText = (state, dur, run) => {
@@ -1077,7 +1079,7 @@
         h('div', { className: 'kbrn-strip', 'data-kb': 'runs-strip' }, [[kbt('tasks.runs.stat.runs'), String(stats.runs), false], [kbt('tasks.runs.stat.failed'), String(stats.failed), stats.failed > 0], [kbt('tasks.runs.stat.median'), kbRunFmtDur(stats.median), false], [kbt('tasks.runs.stat.slowest'), kbRunFmtDur(stats.slowest), false]].map((x, k) => h('span', { key: k, className: x[2] === true ? 'bad' : '' }, x[0] + ' ', h('b', null, x[1])))),
         h('div', { className: 'kbrn-sess' }, listCol,
           h('div', { className: 'kbrn-xp' },
-            h('div', { className: 'kbrn-xph' }, h('div', { className: 'kbrn-xpt' }, h('h3', null, kbRunFmtDT(selRun.at, locale), badge), asJournal ? null : meta), openChat),
+            h('div', { className: 'kbrn-xph' }, h('div', { className: 'kbrn-xpt' }, h('h3', null, kbRunFmtDT(selRun.at, locale), badge), kbRevisionLabel(selRun.revision), asJournal ? null : meta), openChat),
             failNote, readNote,
             asJournal ? h(kbJournalShell, { key: selId, sessionId: selId, embedded: true, classic: h(React.Fragment, null, meta, stage) }) : stage,
             lessonCard)),

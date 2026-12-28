@@ -6,6 +6,18 @@ import { dirname, join } from 'node:path'
 import { redactSecrets } from './goal-analysis.mjs'
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+// A content reference, not a credential or approval. Derive it from the stored
+// task before adding event input. Exclude clocks, runtime state and secrets.
+export function runRevision(task) {
+  const sc = task.schedule ?? {}
+  return digest([
+    'v1', task.id, task.createdAt, task.name, task.prompt,
+    sc.mode, sc.tz, sc.cron, sc.at, task.approvals, task.runsOn,
+    task.model, task.workspaceHint, task.sessionMode, task.onPersonWrites, task.maxMinutes,
+    typeof task.agentTeam === 'string' ? task.agentTeam : task.agentTeam?.id,
+    task.agentTeam?.hash, Array.isArray(task.needs) ? [...task.needs].sort() : [],
+  ]).slice(0, 24)
+}
 const limit = 20
 const safeText = text => typeof text === 'string' && !/-----BEGIN .*PRIVATE KEY-----|\/kybernos\/hook\/|[?&](?:key|signature|code|auth)=/i.test(text) && redactSecrets(text, 8000) === text
 // Rebuild the allowlist even when reading an existing file. Never carry a hook,
@@ -28,8 +40,13 @@ function read(file, task) {
   if (!Array.isArray(rows) || rows.length > limit) throw new Error('Invalid automation archive')
   return rows.map(row => {
     const draft = definition(row.draft)
-    if (!draft || !Number.isFinite(Date.parse(row.at)) || row.key !== digest([task.id, task.createdAt, row.at, draft])) throw new Error('Invalid automation version')
-    return { key: row.key, at: row.at, draft }
+    const fields = [task.id, task.createdAt, row.at, draft]
+    if (row.revision !== undefined) {
+      if (typeof row.revision !== 'string' || !/^[0-9a-f]{24}$/.test(row.revision)) throw new Error('Invalid revision')
+      fields.push(row.revision)
+    }
+    if (!draft || !Number.isFinite(Date.parse(row.at)) || row.key !== digest(fields)) throw new Error('Invalid automation version')
+    return { key: row.key, at: row.at, draft, revision: row.revision }
   })
 }
 export function archiveEdit(file, task, next) {
@@ -39,13 +56,14 @@ export function archiveEdit(file, task, next) {
   const rows = read(file, task)
   const at = [task.updatedAt, task.createdAt, next.updatedAt].find(v => typeof v === 'string' && Number.isFinite(Date.parse(v)))
   if (!at) return
-  const key = digest([task.id, task.createdAt, at, draft])
+  const revision = runRevision(task)
+  const key = digest([task.id, task.createdAt, at, draft, revision])
   if (rows.some(row => row.key === key)) return
   const target = fileOf(file, task)
   mkdirSync(dirname(target), { recursive: true, mode: 0o700 })
   const tmp = target + '.' + randomUUID()
   try {
-    writeFileSync(tmp, JSON.stringify([{ key, at, draft }, ...rows.slice(0, limit - 1)]), { mode: 0o600, flag: 'wx' })
+    writeFileSync(tmp, JSON.stringify([{ key, at, draft, revision }, ...rows.slice(0, limit - 1)]), { mode: 0o600, flag: 'wx' })
     renameSync(tmp, target)
   } catch (e) { try { unlinkSync(tmp) } catch { /* not written */ } throw e }
 }

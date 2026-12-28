@@ -719,6 +719,9 @@ note('scheduler-history', 'skipped')
   const plainRun = (await api({ action: 'run-now', id: idD })).json
   ok('...runs exactly as before', plainRun.ok === true && typeof plainRun.sessionId === 'string', JSON.stringify(plainRun))
   eq('...starting a real session', main.sessions.length, sessionsBeforePlain + 1)
+  const revision = (await api({ action: 'versions', id: idD })).json.revision
+  eq('the manual run points at the current version', taskOnDisk(idD).history.at(-1).revision, revision)
+  ok('the task exposes a valid revision', /^[a-f0-9]{24}$/.test(revision))
   // Exercise the real event subscriptions: a queued task is not a permanent chat policy.
   const workerDir = join(home, 'kybernos-workers')
   mkdirSync(workerDir, { recursive: true })

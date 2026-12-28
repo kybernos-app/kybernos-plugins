@@ -417,6 +417,18 @@ const rig = (tasks, over) => {
   await trig.tick()
   eq('paused and deleted tasks are not fired, the fresh prompt is used', seen.join(','), 'e:new')
 }
+{ // Mutating the definition during dispatch must not relabel the finished run.
+  const r = rig([dueTask({ prompt: 'before' })], {
+    revisionOf: t => t.prompt === 'before' ? 'a'.repeat(24) : 'b'.repeat(24),
+    fire: async () => {
+      await r.store.mutate(async tasks => { tasks[0].prompt = 'after' })
+      return { sessionId: 'session' }
+    },
+  })
+  await r.trigger.tick()
+  const [saved] = await r.store.read()
+  eq('history points to the dispatched revision, not the subsequent edit', saved.prompt + ':' + saved.history[0].revision, 'after:' + 'a'.repeat(24))
+}
 { // one-time tasks fire once and switch off
   const r = rig([dueTask({ id: 'o', schedule: { mode: 'once', tz: 'UTC', at: '2026-10-05T07:00' } })])
   await r.trigger.tick(); await r.trigger.tick()

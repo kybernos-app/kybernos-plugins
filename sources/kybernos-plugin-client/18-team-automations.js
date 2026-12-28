@@ -1192,14 +1192,14 @@
         } catch { /* Do not retry an uncertain create. */ }
         setPhase('failed')
       }
-      const preview = (label, data) => h('section', { className: 'kba-card kba-version' },
-        h('strong', null, label), h('span', null, data.name), h('small', null, kbScheduleLabel(data)), h('pre', null, data.prompt))
+      const preview = (label, data, revision) => h('section', { className: 'kba-card kba-version' },
+        h('strong', null, label), kbRevisionLabel(revision), h('span', null, data.name), h('small', null, kbScheduleLabel(data)), h('pre', null, data.prompt))
       return h('section', { className: 'kba-versions', 'data-kb': 'local-versions' },
         h('p', null, kbt('tasks.versions.info')),
-        !row ? h('p', null, kbt('tasks.versions.empty')) : h(React.Fragment, null,
+        !row ? h('div', null, kbRevisionLabel(history.revision), h('p', null, kbt('tasks.versions.empty'))) : h(React.Fragment, null,
           h('select', { 'aria-label': kbt('tasks.versions.previous'), value: selected, disabled: phase !== 'ready', onChange: e => setSelected(Number(e.target.value)) },
             history.versions.map((r, i) => h('option', { key: r.key, value: i }, (history.versions.length - i) + ' · ' + kbWhenOf(r.at)))),
-          h('div', { className: 'kba-version-grid' }, preview(kbt('tasks.versions.previous'), row.draft), preview(kbt('tasks.versions.current'), task)),
+          h('div', { className: 'kba-version-grid' }, preview(kbt('tasks.versions.previous'), row.draft, row.revision), preview(kbt('tasks.versions.current'), task, history.revision)),
           h('p', null, kbt('tasks.versions.note')),
           phase === 'created' || phase === 'failed' ? h('strong', { role: 'status' }, kbt(phase === 'created' ? 'tasks.versions.created' : 'tasks.versions.failed')) :
             h('button', { type: 'button', className: 'kba-btn pri', 'data-kb': 'version-copy', disabled: phase !== 'ready', onClick: copy }, kbt('tasks.versions.copy'))))
