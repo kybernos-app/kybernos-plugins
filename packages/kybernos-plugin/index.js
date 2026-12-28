@@ -5097,13 +5097,13 @@ function boot(ctx) {
     /** The requests of the trials that are open, by id: the page then names one, and never sends words of its own. */
     const trials = new Map()
     const teamsSeam = () => globalThis[Symbol.for('kybernos.agentTeams')]
-    const isLeadRole = (r) => typeof r.kind === 'string' && /^(team[ -]?)?lead(er)?$/i.test(r.kind)
+    const isLeadRole = (r) => typeof r.kind === 'string' && /^(team[ -]?)?(lead(er)?|coordinat(?:or|eur))$/i.test(r.kind)
     /** The agent a request names: a role of a team, or without one the only role or the lead. */
     const trialAgent = (body) => {
       const req = body !== null && typeof body === 'object' ? body : {}
       const team = typeof req.kyberId === 'string' ? teamsSeam()?.resolve(req.kyberId) ?? null : null
       if (team === null) return null
-      const front = team.roles.find(isLeadRole) ?? (team.roles.length === 1 ? team.roles[0] : undefined)
+      const front = (typeof team.coordinator === 'string' && team.coordinator !== '' ? team.roles.find((r) => r.id === team.coordinator) : undefined) ?? team.roles.find(isLeadRole) ?? (team.roles.length === 1 ? team.roles[0] : undefined)
       const role = typeof req.role === 'string' && req.role !== '' ? team.roles.find((r) => r.id === req.role) : front
       return role === undefined ? null : { team, role, front: role === front }
     }
@@ -8870,6 +8870,11 @@ function boot(ctx) {
         next.hosted = hosted === true
         next.tags = tags === null ? (Array.isArray(prev.tags) === true ? prev.tags : null) : (tags.length === 0 ? null : tags)
         next.starters = starters === null ? (Array.isArray(prev.starters) === true ? prev.starters : null) : (starters.length === 0 ? null : starters)
+        // The team coordinator chosen on the Team page: a role id of that team, null when cleared or absent.
+        if (typeof req.coordinator === 'string') {
+          const coordinator = req.coordinator.trim().slice(0, 64)
+          next.coordinator = coordinator === '' ? null : coordinator
+        }
         if (req.clearAvatar === true) {
           const prevAvatar = typeof prev.avatar === 'string' ? prev.avatar : null
           if (prevAvatar !== null && prevAvatar.indexOf('.kyber-avatars/') === 0 && prevAvatar.indexOf('..') < 0) {
@@ -8878,7 +8883,7 @@ function boot(ctx) {
           next.avatar = null
           next.avatarAt = null
         }
-        const allEmpty = (next.name === null || next.name === undefined) && (next.icon === null || next.icon === undefined) && (next.color === null || next.color === undefined) && (next.category === null || next.category === undefined) && next.hosted !== true && (next.tags === null || next.tags === undefined || next.tags.length === 0) && (next.starters === null || next.starters === undefined || next.starters.length === 0) && (next.avatar === null || next.avatar === undefined) && (Array.isArray(next.workflows) !== true || next.workflows.length === 0) && (next.roleNames === null || next.roleNames === undefined)
+        const allEmpty = (next.name === null || next.name === undefined) && (next.icon === null || next.icon === undefined) && (next.color === null || next.color === undefined) && (next.category === null || next.category === undefined) && next.hosted !== true && (next.tags === null || next.tags === undefined || next.tags.length === 0) && (next.starters === null || next.starters === undefined || next.starters.length === 0) && (next.avatar === null || next.avatar === undefined) && (Array.isArray(next.workflows) !== true || next.workflows.length === 0) && (next.roleNames === null || next.roleNames === undefined) && (next.coordinator === null || next.coordinator === undefined)
         if (allEmpty === true) delete data[kyberId]
         else data[kyberId] = next
         await writeTextScoped(rootPath, uiPath, JSON.stringify(data, null, 2) + String.fromCharCode(10))

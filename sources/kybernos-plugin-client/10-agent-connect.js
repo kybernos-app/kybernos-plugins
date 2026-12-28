@@ -977,12 +977,13 @@
       const roles = Array.isArray(k.roles) === true ? k.roles : []
       return {
         key: it.rootPath + '/' + String(k.id), id: String(k.id), name: String(ui.name || k.id), mission: typeof k.mission === 'string' ? k.mission : '', category: typeof ui.category === 'string' ? ui.category : '',
+        coordinator: typeof ui.coordinator === 'string' ? ui.coordinator.slice(0, 64) : '',
         tags: Array.isArray(ui.tags) ? ui.tags.map(String) : [], at: typeof k.createdAt === 'number' && k.createdAt > 0 ? k.createdAt : 0, live: live === 'LIVE' ? 'live' : '', fav, failed: kbTeamFailedRoles(it.rootId, k),
         pic: kbHasAvatar(ui) === true ? kbAvatarUrl(it.rootId, k.id) + (ui.avatarAt ? '&v=' + encodeURIComponent(ui.avatarAt) : '') : '',
         look: { own: typeof ui.icon === 'string' && ui.icon !== '', color: kbHex(ui.color), nodes: Array.isArray(kbIconCache[ui.icon || KB_DEFAULT_ICON]) ? kbIconCache[ui.icon || KB_DEFAULT_ICON] : null },
         steps: Array.isArray(k.stages) ? k.stages.length : 0, skills: [...new Set([].concat(Array.isArray(k.skillsDeclared) ? k.skillsDeclared : [], Array.isArray(k.skills) ? k.skills : []).map((x) => typeof x === 'string' ? x : String((x !== null && typeof x === 'object' && x.name) || '')).filter((x) => x !== ''))].slice(0, 24),
         starters: (Array.isArray(ui.starters) ? ui.starters : []).map((x) => typeof x === 'string' ? x : String((x !== null && typeof x === 'object' && (x.title || x.label || x.text || x.prompt)) || '')).filter((x) => x !== '').slice(0, 12), removable: it.rootId === 'installed' && k.id !== 'digital-clone',
-        members: roles.filter((r) => r !== null && typeof r === 'object').map((r) => ({ id: String(r.id), name: String((ui.roleNames || {})[String(r.id)] || r.name || r.id), job: typeof r.prompt === 'string' ? r.prompt.slice(0, 600) : '', model: typeof r.model === 'string' ? r.model : '', fallback: typeof r.fallback === 'string' ? r.fallback : '', pic: ui.members !== null && typeof ui.members === 'object' && ui.members[String(r.id)] ? kbMemberAvatarUrl(it.rootId, k.id, String(r.id), String(ui.members[String(r.id)].avatarAt || '0')) : '' })),
+        members: roles.filter((r) => r !== null && typeof r === 'object').map((r) => ({ id: String(r.id), name: String((ui.roleNames || {})[String(r.id)] || r.name || r.id), kind: typeof r.kind === 'string' ? r.kind : '', job: typeof r.prompt === 'string' ? r.prompt.slice(0, 600) : '', model: typeof r.model === 'string' ? r.model : '', fallback: typeof r.fallback === 'string' ? r.fallback : '', pic: ui.members !== null && typeof ui.members === 'object' && ui.members[String(r.id)] ? kbMemberAvatarUrl(it.rootId, k.id, String(r.id), String(ui.members[String(r.id)].avatarAt || '0')) : '' })),
       }
     }
     /** The pages of a team's sheet those screens may open, by the names of its menu (`v9Tab`, 12-team-quality-score.js). */
@@ -991,9 +992,12 @@
     const kbAgentSave = async (it, v) => (await kbAgentTurn(it, (now) => {
       const ui = (now.k.ui !== null && now.k.ui !== undefined) ? now.k.ui : {}
       const text = (x) => typeof x === 'string' ? x : ''
-      return typeof v.mission === 'string'
-        ? host.call('kybers/save', { path: now.k.file, mission: v.mission, roles: {} })
-        : host.call('kybers/ui-save', { rootId: now.rootId, kyberId: now.k.id, name: typeof v.name === 'string' ? v.name : text(ui.name), icon: text(ui.icon), color: text(ui.color), category: typeof v.category === 'string' ? v.category : text(ui.category), hosted: ui.hosted === true })
+      if (typeof v.mission === 'string') return host.call('kybers/save', { path: now.k.file, mission: v.mission, roles: {} })
+      if (typeof v.coordinator === 'string' && v.coordinator !== '') {
+        const ids = (Array.isArray(now.k.roles) ? now.k.roles : []).map((r) => (r !== null && typeof r === 'object' ? String(r.id) : ''))
+        if (!ids.includes(v.coordinator)) return { ok: false, error: 'unknown coordinator' }
+      }
+      return host.call('kybers/ui-save', { rootId: now.rootId, kyberId: now.k.id, name: typeof v.name === 'string' ? v.name : text(ui.name), icon: text(ui.icon), color: text(ui.color), category: typeof v.category === 'string' ? v.category : text(ui.category), hosted: ui.hosted === true, ...(typeof v.coordinator === 'string' ? { coordinator: v.coordinator } : {}) })
     })).ok
     /** The screens kybernos-db draws for « AI Agents » and « Teams », when that bundle is there. */
     const kbAgentScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Agents; return typeof S === 'function' ? S : null } catch (e) { return null } }

@@ -130,17 +130,22 @@ export const TURN_MAX_MS = 15 * 60 * 1000
 
 /** Whether the person lets this agent work now (kybernos-cloud, agent-limits.mjs): null, or `paused`, `manager`, `budget`, `unreadable`. */
 const heldBack = (id) => { try { const r = globalThis[Symbol.for('kybernos.agentLimits')]?.start(id); return r?.ok === false ? r.why : null } catch (e) { return null } }
+const sayHeld = (send, say, agent, held) => send(say(held === 'budget' ? 'spent' : held === 'paused' ? 'paused' : held === 'manager' ? 'nobody' : 'unavailable', { name: agent.name }))
+const routeKey = (r) => r === null || r === undefined ? '' : String(r.provider) + '\u0000' + String(r.model)
+const isModelFailure = (failure) => typeof failure === 'string' && /^model_/.test(failure)
 
 /**
  * One message of the owner, from start to answer, for any of their own bots. `agent` is who answers (local-agents.mjs), `session` keeps its conversation's id (`get(agentId)`, `set(id, agentId)`); `send(text)` and `typing()` reach the
  * person (`send(text, { quote })` for a reply to the person's message those words come from); `say(key)` gives the bot's words in their language. The conversation is opened once, then put under « ask first » before EVERY message (a restarted Kybernos forgets
  * which conversations ask first, and one from outside never runs without asking). A step waiting for a yes is said once, the answer is what was said since this message.
+ * When the agent names a replacement model (`fallbackRoute`), it is tried at most once: first when the engine refuses the primary before the prompt, else after a model failure
+ * of the answer. The limits are checked again before that retry and the engine still decides whether the route is allowed; an identical or missing fallback is never used.
  */
 export async function runTurn ({ facade, agent = agentOf(DEFAULT_AGENT), session, send, typing = async () => {}, say, text, app = '', sleep, now = Date.now, pollMs = 1000, quietMs = 1500, gapMs = 1100 }) {
   const f = facade()
   if (f === null) { await send(say('unavailable')); return }
   const held = heldBack(agent.id)
-  if (held !== null) { await send(say(held === 'budget' ? 'spent' : held === 'paused' ? 'paused' : held === 'manager' ? 'nobody' : 'unavailable', { name: agent.name })); return }
+  if (held !== null) { await sayHeld(send, say, agent, held); return }
   let id = session.get(agent.id)
   if (id !== null && !(await f.exists(id))) id = null
   let opened = false
@@ -150,11 +155,22 @@ export async function runTurn ({ facade, agent = agentOf(DEFAULT_AGENT), session
     session.set(id, agent.id)
     opened = true
   }
-  // The agent's own model, when its conversation opens and when the person changed it since; refused or gone, the person's default answers.
-  const route = JSON.stringify(agent.route)
-  if (agent.route !== null && typeof f.model === 'function' && (opened || (typeof session.route === 'function' && session.route() !== route))) {
-    await f.model(id, agent.route)
-    session.routed?.(route)
+  // The agent's own model, when its conversation opens and when the person changed it since; the replacement is tried once when the engine refuses it.
+  // Refused or gone, the person's default answers.
+  const primary = agent.route ?? null
+  const replacement = agent.fallbackRoute && routeKey(agent.fallbackRoute) !== routeKey(primary) ? agent.fallbackRoute : null
+  const route = JSON.stringify(primary)
+  let onReplacement = false
+  if (primary !== null && typeof f.model === 'function' && (opened || (typeof session.route === 'function' && session.route() !== route))) {
+    let used = await f.model(id, primary)
+    let tag = route
+    if (used !== true && replacement !== null) {
+      const stillHeld = heldBack(agent.id)
+      if (stillHeld !== null) { await sayHeld(send, say, agent, stillHeld); return }
+      const backup = await f.model(id, replacement)
+      if (backup === true) { used = true; onReplacement = true; tag = JSON.stringify(replacement) }
+    }
+    session.routed?.(tag)
   }
   const asking = f.askFirst(id)
   if (asking.ok !== true) { await send(say('unavailable')); return }
@@ -165,33 +181,50 @@ export async function runTurn ({ facade, agent = agentOf(DEFAULT_AGENT), session
   // A reaction keeps its marker line first, so that the chat draws it as a reaction (kybernos-reactions): the brief goes after it.
   const brief = app !== '' ? BRIEF.split('{app}').join(app) : ''
   const asked = brief === '' ? text : text.startsWith('[[kb-react ') ? text + '\n\n' + brief : brief + '\n\n' + text
+  const waitForAnswer = async (from) => {
+    const t0 = now()
+    let told = ''
+    let longTold = false
+    let typingAt = 0
+    let seen = false
+    for (;;) {
+      const st = await f.state(id)
+      const waiting = st === null || st.pendingInput.length === 0 ? '' : (st.pendingInput.includes('approval') ? 'approval' : 'question')
+      const busy = st !== null && (st.running || st.queue.length > 0)
+      if (busy || waiting !== '') seen = true
+      if (waiting !== '' && told !== waiting) { told = waiting; await send(say(waiting)) }
+      if (waiting === '') told = ''
+      if (!busy && waiting === '' && (seen || now() - t0 > 5000)) {
+        await sleep(quietMs)
+        const later = await f.state(id)
+        if (later === null || (!later.running && later.queue.length === 0 && later.pendingInput.length === 0)) break
+        continue
+      }
+      if (!longTold && now() - t0 > TURN_MAX_MS) { longTold = true; await send(say('long')) }
+      if (busy && now() - typingAt > 5000) { typingAt = now(); await typing() }
+      await sleep(pollMs)
+    }
+    let events = []
+    try { events = (await f.events(id)).slice(from) } catch (e) { events = [] }
+    return answerOf(events)
+  }
   try { queued = await f.prompt(id, asked) } catch (e) { queued = false }
   if (!queued) { await send(say('failed', { why: 'prompt' })); return }
-  const t0 = now()
-  let told = ''
-  let longTold = false
-  let typingAt = 0
-  let seen = false
-  for (;;) {
-    const st = await f.state(id)
-    const waiting = st === null || st.pendingInput.length === 0 ? '' : (st.pendingInput.includes('approval') ? 'approval' : 'question')
-    const busy = st !== null && (st.running || st.queue.length > 0)
-    if (busy || waiting !== '') seen = true
-    if (waiting !== '' && told !== waiting) { told = waiting; await send(say(waiting)) }
-    if (waiting === '') told = ''
-    if (!busy && waiting === '' && (seen || now() - t0 > 5000)) {
-      await sleep(quietMs)
-      const later = await f.state(id)
-      if (later === null || (!later.running && later.queue.length === 0 && later.pendingInput.length === 0)) break
-      continue
+  let a = await waitForAnswer(before)
+  if (a.text === '' && replacement !== null && !onReplacement && isModelFailure(a.failure)) {
+    // The replacement never bypasses the person's limits, and it is tried once per turn only.
+    const again = heldBack(agent.id)
+    if (again !== null) { await sayHeld(send, say, agent, again); return }
+    if (typeof f.model === 'function' && await f.model(id, replacement) === true) {
+      session.routed?.(JSON.stringify(replacement))
+      let next = 0
+      try { next = (await f.events(id)).length } catch (e) { next = 0 }
+      let againQueued = false
+      try { againQueued = await f.prompt(id, asked) } catch (e) { againQueued = false }
+      if (!againQueued) { await send(say('failed', { why: 'prompt' })); return }
+      a = await waitForAnswer(next)
     }
-    if (!longTold && now() - t0 > TURN_MAX_MS) { longTold = true; await send(say('long')) }
-    if (busy && now() - typingAt > 5000) { typingAt = now(); await typing() }
-    await sleep(pollMs)
   }
-  let events = []
-  try { events = (await f.events(id)).slice(before) } catch (e) { events = [] }
-  const a = answerOf(events)
   if (a.text === '') { await send(say('failed', { why: a.failure !== '' ? a.failure : 'no_answer' })); return }
   // Several short messages, with « typing… » and a short pause between them, as a person would write (and under Telegram's one message a second to a chat).
   // An answer that opens with a `> ` quote answers one message of the person: the app shows it as a reply to that message (`send`'s second argument), without the quote.
