@@ -265,7 +265,8 @@ rmSync(home, { recursive: true, force: true })
   for (const k of ['kbui.instructions', 'kbwi.head', 'kbwi.lead', 'kbwi.order', 'kbwi.also', 'kbwi.also.sub', 'kbwi.save', 'kbwi.err.too-long', 'kbwi.err.folder-missing', 'kbwi.err.agents-write-failed', 'kbwi.err.generic']) {
     assert.ok(hasEntry(k), k + ' has both languages')
   }
-  assert.ok(/path: '\/kybernos\/workspace-instructions'/.test(index) && /sameOriginStrict\(req\) === false\) return sendJson\(res, 403[^\n]*\n\s*return sendJson\(res, 200, wsInstructions\.get/.test(index), 'the route is guarded on GET too (the text may be private)')
+  const instructionsRoute = index.split("path: '/kybernos/workspace-instructions'")[1].split('kybernos: route workspace-instructions')[0]
+  assert.match(instructionsRoute, /sameOriginStrict\(req\)[\s\S]*writeRefused\(req, res\)\) return[\s\S]*req.method === 'GET'[\s\S]*wsInstructions\.get/, 'private reads require both origin and signed session')
   assert.ok(/name: 'kybernos:workspace-instructions',\s*order: 150,\s*interpolate: false,/.test(index), 'the block rides the system prompt, after memory (130), literal')
   assert.ok(!/engine|patch/i.test(index.slice(index.indexOf("createWorkspaceInstructions({ home"), index.indexOf("createWorkspaceInstructions({ home") + 200)), 'no engine patch')
   ok('the page (tab, editor, no path sent) and the host (guarded route, system prompt block) are wired')

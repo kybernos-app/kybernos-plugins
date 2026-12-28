@@ -5,7 +5,7 @@
 // UI store), /pins, /share, /active-set, /avatar-save — settled for `sameOriginStrict`, which any local program passes by sending an
 // Origin header. The rule of the repo (docs/dev/route-origin-rule.md) wants the pair on a write a page drives: same origin AND the
 // signed browser-session cookie. Their caller is the person's page (client.js `fetch`/`host.call`, same origin, so the browser sends
-// the cookie itself); the GET routes keep `sameOriginStrict` alone.
+// the cookie itself). The other GET routes keep their own rule, except the sensitive workspace reads listed below.
 //
 // 2026-10-24 (interfaces audit): seven Agent Team writes were still on `sameOriginStrict` alone — /kybernos/yml-appliquer (rewrites the
 // file the Lead obeys), /ui-save, /menu-save, /insight-save, /team-portraits and /member-portrait (spend image credits) and
@@ -19,10 +19,13 @@
 // make a call with the owner's key or credits (a picture, a batch or a run of translations, a Brain suggestion, a salary estimate, a team workflow, speech). They carry the pair now. Four others that spend the owner's key
 // (/voice/transcribe, /models/audio/listen, /models/audio/probe, /tts/speak) are also called by kybernos-call's Python worker, which has no cookie: beside the signed session they accept the worker's one-run secret
 // (recette L3-03: kybernos-call/worker-token.mjs publishes the check, `callWorkerOK` in index.js asks it), never an Origin alone. The end of this file plays it with the call bundle's real credential, and with the bundle absent.
+// 2026-12-29 (scope-read): the sensitive workspace GETs — instructions, memory, skills, connectors, environments, context, sources — carry the signed session too,
+// not only an Origin. Memory and sources already did; the five others now match them. Their callers are the signed-in page (fetch/host.call, same-origin cookie and
+// Referer) or tests; a local program sending only a forged Origin is refused, and no GET may alter the private stores.
 //   node packages/kybernos-plugin/test-write-guard.mjs
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -313,8 +316,59 @@ try {
     assert.ok(JSON.parse(r.text).block.includes('    - id: subagent-' + family + '\n'), 'tools/apply ' + family + ': the row takes the bundle\'s id: ' + r.text.slice(0, 300))
   }
   ok('/kybernos/tools/apply mounts Claude Code and Codex under the row ids of their bundles')
-  // The routes that read keep their rule: i18n-job and workspace-skills / -connectors / -instructions answer a GET with the strict or lax Origin check alone.
-  for (const path of ['/kybernos/i18n-job', '/kybernos/i18n-store', '/kybernos/i18n-packs', '/kybernos/quality-feedback', '/kybernos/quality-rating', '/kybernos/workspace-skills?workspaceId=w-write-guard', '/kybernos/workspace-connectors?workspaceId=w-write-guard']) {
+  // scope-read: the sensitive workspace GETs need the pair (strict same origin + signed session), exactly like their POSTs.
+  // The fixture stores below were written by the real pairs above: memory note, instructions, context, skills and connectors.
+  const protectedGets = [
+    ['/kybernos/workspace-instructions?workspaceId=w-write-guard', 'A line a shell tried'],
+    ['/kybernos/workspace-memory?workspaceId=w-write-guard', 'Private project note.'],
+    ['/kybernos/workspace-skills?workspaceId=w-write-guard', null],
+    ['/kybernos/workspace-connectors?workspaceId=w-write-guard', null],
+    ['/kybernos/workspace-environments?workspaceId=w-write-guard', null],
+    ['/kybernos/workspace-context?workspaceId=w-write-guard', '/tmp'],
+    ['/kybernos/workspace-sources?workspaceId=w-write-guard', null],
+  ]
+  const storeFiles = [
+    'kybernos/workspace-instructions.json', 'kybernos/workspace-memory.json', 'kybernos/workspace-context.json',
+    'kybernos/workspace-sources.json', 'kybernos/workspace-environments.json', '.kyber-workspaces.json', 'proj-write-guard/AGENTS.md',
+  ]
+  const snapshotStores = () => storeFiles.map((rel) => {
+    const file = join(process.env.DSH_HOME, rel)
+    return [rel, existsSync(file) ? readFileSync(file, 'utf8') : null]
+  })
+  const storesBefore = snapshotStores()
+  for (const [path, secret] of protectedGets) {
+    assert.ok(routeOf(path.split('?')[0]) !== undefined, path + ' is mounted — the table above is stale')
+    for (const [headers, want, label] of [
+      [{}, 403, 'no Origin, no Referer and no cookie'],
+      [{ origin: 'http://evil.example', cookie: cookie() }, 403, 'a foreign Origin, even with the real cookie'],
+      [{ referer: 'http://evil.example/', cookie: cookie() }, 403, 'a foreign Referer, even with the real cookie'],
+      [{ origin }, 401, 'the right Origin and no cookie'],
+      [{ origin, cookie: forged }, 401, 'the right Origin and a forged cookie'],
+      [{ cookie: cookie() }, 403, 'the real cookie without Origin or Referer'],
+    ]) {
+      const r = await send(path, headers, {}, 'GET')
+      assert.equal(r.status, want, path + ' GET: ' + label + ' -> ' + r.status + ' ' + r.text.slice(0, 80))
+      const body = JSON.parse(r.text)
+      assert.equal(body.ok, false, path + ' GET: a refusal says ok: false')
+      if (secret !== null) assert.equal(r.text.includes(secret), false, path + ' GET: a refusal does not expose the private fixture')
+    }
+    // What a signed-in page sends on a same-origin fetch: the cookie, and the Referer (Chrome sends no Origin on a same-origin GET).
+    for (const [headers, label] of [
+      [{ referer: origin + '/', cookie: cookie() }, 'Referer and the signed cookie'],
+      [{ origin, cookie: cookie() }, 'Origin and the signed cookie'],
+    ]) {
+      const r = await send(path, headers, {}, 'GET')
+      assert.equal(r.status, 200, path + ' GET: ' + label + ' -> ' + r.status + ' ' + r.text.slice(0, 80))
+      const body = JSON.parse(r.text)
+      assert.equal(body.ok, true, path + ' GET: a signed browser gets the data: ' + r.text.slice(0, 120))
+      if (secret !== null) assert.equal(r.text.includes(secret), true, path + ' GET: the fixture data is returned to the signed browser')
+    }
+  }
+  assert.deepEqual(snapshotStores(), storesBefore, 'refused or signed GETs never alter the workspace stores')
+  ok('sensitive workspace GETs (instructions, memory, skills, connectors, environments, context, sources): signed pair required, Referer or Origin, refusals leak nothing and every GET is side-effect free')
+
+  // The other routes that read keep their rule: i18n-job, i18n-store, i18n-packs, quality-feedback and quality-rating answer a GET with the strict or lax Origin check alone.
+  for (const path of ['/kybernos/i18n-job', '/kybernos/i18n-store', '/kybernos/i18n-packs', '/kybernos/quality-feedback', '/kybernos/quality-rating']) {
     const r = await send(path, {}, {}, 'GET')
     assert.ok(r.status !== 401, path + ': a GET is not asked for the cookie: ' + r.status)
   }
@@ -323,7 +377,7 @@ try {
     const r = await send('/kybernos/widget/api/config?team=no-such-widget', {}, {}, 'GET')
     assert.ok(r.status !== 401 && r.status !== 403, 'GET /kybernos/widget/api/config stays public: ' + r.status)
   }
-  ok('the GET of i18n-job, i18n-store, i18n-packs, quality-feedback, quality-rating, workspace-skills and workspace-connectors stays a plain read (no cookie asked)')
+  ok('the GET of i18n-job, i18n-store, i18n-packs, quality-feedback and quality-rating stays a plain read (no cookie asked)')
   // The four spending routes the call worker reaches without a cookie (recette L3-03). The worker's credential is the call bundle's real one, published where the core looks for it. Each route
   // takes the signed session or this run's secret and nothing else: an Origin alone, a wrong or old secret and a secret relayed by the phone tunnel are refused, and with the bundle absent
   // (nothing published) the secret means nothing. The caller is named so the day one of them is guarded without the call side, this file says which caller broke.

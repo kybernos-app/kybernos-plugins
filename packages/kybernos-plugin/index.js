@@ -11925,26 +11925,27 @@ function boot(ctx) {
       ctx.effect(() => (process.env.KYBERNOS_NO_TEMPLATES_LOAD === '1' ? () => {} : templatesShelf.start()), 'kybernos: templates shelf load')
       // ── Skills rattachées à un projet : GET lit, POST écrit la sélection ──
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-skills', handler: async (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        // L3-06 / scope-read: which skills a project follows is read by its agents; the GET reads what it follows, the POST changes it.
+        // Both need the signed session, not only an Origin that any local program can send.
+        if (writeRefused(req, res)) return
         if (req.method === 'GET') {
           const wid = str(queryOf(req).get('workspaceId'))
           return sendJson(res, 200, await readWorkspaceSkills({ workspaceId: wid }))
         }
-        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
-        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
-        // L3-06: which skills a project follows is read by its agents, so the write needs the signed session too.
-        if (writeRefused(req, res)) return
         sendJson(res, 200, await saveWorkspaceSkills(await readJsonBody(req)))
       } }), 'kybernos: route workspace-skills')
       // ── Connectors used by a project: GET reads, POST writes the selection ──
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-connectors', handler: async (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        // L3-06 / scope-read: which apps a project may use is what its agents can reach; the GET and the POST both need the signed session.
+        if (writeRefused(req, res)) return
         if (req.method === 'GET') {
           const wid = str(queryOf(req).get('workspaceId'))
           return sendJson(res, 200, await readWorkspaceConnectors({ workspaceId: wid }))
         }
-        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
-        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
-        // L3-06: which apps a project may use is what its agents can reach, so the write needs the signed session too.
-        if (writeRefused(req, res)) return
         sendJson(res, 200, await saveWorkspaceConnectors(await readJsonBody(req)))
       } }), 'kybernos: route workspace-connectors')
       // Private workspace settings. Neither the browser nor an agent supplies a file path.
@@ -12031,15 +12032,15 @@ function boot(ctx) {
       // ── Instructions of a workspace: a text sent with the prompt of its sessions (private store, optional AGENTS.md section) ──
       const wsInstructions = createWorkspaceInstructions({ home: dshHomeSync() })
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-instructions', handler: async (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        // scope-read: the private instructions of a project are what its chats follow; the GET reads them and the POST changes them.
+        // L3-06: the text lands in the system prompt of every chat of the project and, when asked, in the project's AGENTS.md (committed, shared),
+        // and the agent has a shell: both need the signed session too, not only an Origin that any local program can send.
+        if (writeRefused(req, res)) return
         if (req.method === 'GET') {
-          if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
           return sendJson(res, 200, wsInstructions.get(str(queryOf(req).get('workspaceId'))))
         }
-        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
-        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
-        // L3-06: the text lands in the system prompt of every chat of the project and, when asked, in the project's AGENTS.md (committed, shared), and the agent has a shell:
-        // the write needs the signed session too, not only an Origin that any local program can send.
-        if (writeRefused(req, res)) return
         const body = await readJsonBody(req)
         sendJson(res, 200, wsInstructions.set({ workspaceId: body !== null && typeof body === 'object' ? str(body.workspaceId) : null, text: body !== null && typeof body === 'object' ? body.text : undefined, alsoAgents: body !== null && typeof body === 'object' && body.alsoAgents === true }))
       } }), 'kybernos: route workspace-instructions')
@@ -12115,11 +12116,12 @@ function boot(ctx) {
       } }), 'kybernos: route workspace-documents')
       const wsContext = createWorkspaceContext({ home: dshHomeSync() })
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-context', handler: async (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
-        if (req.method === 'GET') return sendJson(res, 200, wsContext.get(str(queryOf(req).get('workspaceId'))))
-        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
-        // The list lands in the system prompt of every chat of the workspace and tells the agent where to work: the write needs the signed session too.
+        // scope-read: the folders a project's chats may work in are a read of its private setup too; both GET and POST need the signed session.
         if (writeRefused(req, res)) return
+        if (req.method === 'GET') return sendJson(res, 200, wsContext.get(str(queryOf(req).get('workspaceId'))))
+        // The list lands in the system prompt of every chat of the workspace and tells the agent where to work: the write needs the signed session too.
         const body = await readJsonBody(req)
         sendJson(res, 200, wsContext.set({ workspaceId: body !== null && typeof body === 'object' ? str(body.workspaceId) : null, folders: body !== null && typeof body === 'object' ? body.folders : undefined }))
       } }), 'kybernos: route workspace-context')
@@ -12144,11 +12146,12 @@ function boot(ctx) {
       const wsEnvironmentsSeam = Object.freeze({ version: 1, forSession: (sessionId) => wsEnvironments.forSession(sessionId), briefOf: (sessionId, id) => wsEnvironments.briefOf(sessionId, id) })
       ctx.effect(() => { globalThis[WS_ENVIRONMENTS] = wsEnvironmentsSeam; return () => { if (globalThis[WS_ENVIRONMENTS] === wsEnvironmentsSeam) delete globalThis[WS_ENVIRONMENTS] } }, 'kybernos: workspace environments, lent to the cloud')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-environments', handler: async (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
-        if (req.method === 'GET') return sendJson(res, 200, wsEnvironments.get(str(queryOf(req).get('workspaceId'))))
-        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
-        // What is written here runs on a cloud computer with the next task: the write needs the signed session too.
+        // scope-read: environments carry repositories, variables and scripts of a project; the GET and the POST both need the signed session.
         if (writeRefused(req, res)) return
+        if (req.method === 'GET') return sendJson(res, 200, wsEnvironments.get(str(queryOf(req).get('workspaceId'))))
+        // What is written here runs on a cloud computer with the next task: the write needs the signed session too.
         const body = await readJsonBody(req)
         const b = body !== null && typeof body === 'object' ? body : {}
         const op = { save: () => wsEnvironments.save(b), remove: () => wsEnvironments.remove(b), choose: () => wsEnvironments.choose(b) }
