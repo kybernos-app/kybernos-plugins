@@ -40,6 +40,7 @@ import { stableStreak as autoSkillStreak, skillSlug as autoSkillSlug, skillParts
 import { chooseWorkspace as autoWsChoose, goesLast as autoWsGoesLast, idOf as autoWsIdOf, creationsFolder as autoWsCreationsFolder, DEDICATED_TITLE as AUTO_WS_TITLE, DEDICATED_DIR as AUTO_WS_DIR } from './automation-workspace.mjs'
 import { recordFeedback, exportFeedback, relayReportOf } from './feedback-box.mjs'
 import { writeGuard } from './session-guard.mjs'
+import { listDocuments, addDocument, readDocument, removeDocument } from './workspace-documents.mjs'
 import { doorVerdict } from './door-gate.mjs'
 import { ensureDoorPreset, restoreDoorPreset } from './door-preset.mjs'
 import { ensureCodeWorkerPreset } from './code-worker-preset.mjs'
@@ -7822,6 +7823,13 @@ function boot(ctx) {
         return moved
       } catch (e) { return { ok: false, code: 'io', error: errText(e) } }
     }
+    // Serialize registry removal with uploads so a new copy cannot be orphaned.
+    const fileWrites = new Map()
+    const withWorkspaceFiles = async (id, run) => {
+      const current = (fileWrites.get(id) || Promise.resolve()).then(run, run)
+      fileWrites.set(id, current)
+      try { return await current } finally { if (fileWrites.get(id) === current) fileWrites.delete(id) }
+    }
     const deleteWorkspace = async (args) => {
       try {
         const req = args !== null && args !== undefined && typeof args === 'object' ? args : {}
@@ -7830,7 +7838,13 @@ function boot(ctx) {
         if (/^[A-Za-z0-9][A-Za-z0-9 ._:-]*$/.test(workspaceId) === false) return { ok: false, error: 'invalid workspaceId' }
         const wsSvc = workspacesAt()
         if (wsSvc === undefined || wsSvc === null || typeof wsSvc.delete !== 'function') return { ok: false, error: 'workspace registry unavailable' }
-        const removed = await wsSvc.delete(workspaceId)
+        const result = await withWorkspaceFiles(workspaceId, async () => {
+          const home = await dshHome()
+          if (!home || (await listDocuments(home, workspaceId)).length) return { ok: false, error: 'workspace-documents' }
+          return { ok: true, removed: await wsSvc.delete(workspaceId) }
+        })
+        if (!result.ok) return result
+        const { removed } = result
         try {
           const home = await dshHome()
           if (home !== null) {
@@ -12041,6 +12055,37 @@ function boot(ctx) {
         } catch (e) { console.warn('[kybernos] workspace instructions not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // ── Context of a workspace: the folders it may work in (first = default), like a Claude project. Same store rules and seam as the instructions. ──
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-documents', handler: async (req, res) => {
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false })
+        if (writeRefused(req, res)) return
+        if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false })
+        const body = req.method === 'POST' ? await readJsonBody(req, 7 * 1024 * 1024) : null
+        const id = req.method === 'GET' ? queryOf(req).get('workspaceId') : body?.workspaceId
+        if (typeof id !== 'string' || !id || id.length > 160) return sendJson(res, 400, { ok: false })
+        res.setHeader('Cache-Control', 'no-store')
+        try {
+          const home = await dshHome()
+          const known = () => workspacesAt()?.list?.().some(w => autoWsIdOf(w) === id)
+          if (!home || !known()) return sendJson(res, 404, { ok: false })
+          if (req.method === 'GET') {
+            const key = queryOf(req).get('id')
+            if (key === null) return sendJson(res, 200, { ok: true, documents: await listDocuments(home, id) })
+            const { document, bytes } = await readDocument(home, id, key)
+            res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': bytes.length,
+              'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(document.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))}`,
+              'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" })
+            return res.end(bytes)
+          }
+          const ok = await withWorkspaceFiles(id, async () => {
+            if (!known()) return false
+            if (body.action === 'remove') return removeDocument(home, id, body.id)
+            if (body.action !== 'add') return false
+            await addDocument(home, id, { name: body.name, base64: body.base64 })
+            return true
+          })
+          return sendJson(res, ok ? 200 : 400, { ok })
+        } catch { return sendJson(res, req.method === 'GET' ? 404 : 400, { ok: false }) }
+      } }), 'kybernos: route workspace-documents')
       const wsContext = createWorkspaceContext({ home: dshHomeSync() })
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-context', handler: async (req, res) => {
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })

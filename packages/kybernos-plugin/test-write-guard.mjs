@@ -45,7 +45,7 @@ const routes = []
 const mountedTools = new Set()
 const service = { register: (r) => { routes.push(r); return () => {} }, registerRoute: (r) => { routes.push(r); return () => {} } }
 const ctx = new Proxy({
-  get: (name) => (name === 'webServer' ? service : (name === 'fs' ? {} : undefined)),
+  get: (name) => name === 'workspaceRegistry' ? { list: () => [{ id: 'docs-a' }, { id: 'docs-b' }], delete: () => true } : (name === 'webServer' ? service : (name === 'fs' ? {} : undefined)),
   inject: (_list, cb) => { try { cb(ctx) } catch (e) { /* a service that is not here */ } },
   effect: (fn) => { try { return fn() } catch (e) { return undefined } },
   on: () => {}, systemPrompt: { context: () => {} }, tools: { register: (tool) => { mountedTools.add(tool.name); return () => {} } }, config: {},
@@ -92,6 +92,7 @@ const WRITES = [
   ['/kybernos/create', { id: 'write-guard-test', name: 'Write guard test' }],
   ['/kybernos/workspace-ui-save', { workspaceId: 'w-write-guard', name: 'Write guard' }],
   ['/kybernos/workspace-delete', { workspaceId: 'w-write-guard' }],
+  ['/kybernos/workspace-documents', { workspaceId: 'unknown', action: 'add' }],
   // Removing an Agent Team (the folder is moved to a trash folder): the id names no team of this throw-away home, so the real pair reaches the handler and it stops at « not in your DSH home », moving nothing.
   ['/kybernos/kyber-delete', { rootId: 'installed', kyberId: 'write-guard-nobody' }],
   ['/kybernos/pins', { kind: 'workspace', op: 'add', id: 'w-write-guard' }],
@@ -214,6 +215,26 @@ try {
     assert.notEqual(real.status, 403, path + ': the real pair is not refused as foreign')
     ok(path + ': no header 403 · foreign Origin 403 · no cookie 401 · forged cookie 401 · the real pair answers')
   }
+  const docs = '/kybernos/workspace-documents'
+  const signed = { origin, cookie: cookie() }
+  const getDocs = (workspace, id = '', headers = signed) => fetch(origin + docs + '?workspaceId=' + workspace + (id ? '&id=' + id : ''), { headers })
+  const upload = { workspaceId: 'docs-a', action: 'add', name: 'Équipe.html', base64: Buffer.from('<b>test</b>').toString('base64') }
+  assert.equal((await getDocs('docs-a', '', { origin })).status, 401)
+  assert.equal((await send(docs, signed, upload)).status, 200)
+  const saved = (await (await getDocs('docs-a')).json()).documents
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].name, upload.name)
+  const key = saved[0].id
+  const download = await getDocs('docs-a', key)
+  assert.match(download.headers.get('content-disposition'), /^attachment;/)
+  assert.equal(download.headers.get('content-type'), 'application/octet-stream')
+  assert.equal(await download.text(), '<b>test</b>')
+  assert.equal((await getDocs('docs-b', key)).status, 404)
+  assert.equal((await send(docs, signed, { action: 'remove', workspaceId: 'docs-b', id: key })).status, 400)
+  assert.equal(JSON.parse((await send('/kybernos/workspace-delete', signed, { workspaceId: 'docs-a' })).text).error, 'workspace-documents')
+  assert.equal((await send(docs, signed, { action: 'remove', workspaceId: 'docs-a', id: key })).status, 200)
+  assert.deepEqual((await (await getDocs('docs-a')).json()).documents, [])
+  ok('workspace copies need a session, stay scoped, download as attachments and prevent accidental workspace removal')
   // L3-06 / L3-19. Four refusals for each, nothing written by a refused request (the files a write of the family leaves in the throw-away home), then the real pair.
   // The fixtures: DSH's workspace table with one project and its folder, and an empty profile folder.
   mkdirSync(join(process.env.DSH_HOME, 'storages'), { recursive: true })

@@ -96,6 +96,33 @@ test('a secret kept for other workspaces is not shown as used here', () => {
   assert.deepEqual(v.map((x) => [x.n, x.on, x.all, x.others]), [['Open', false, true, 0], ['Here', true, false, 1], ['There', false, false, 1]])
 })
 
+test('workspace files load without chats, and an older reply cannot overwrite an upload', async () => {
+  const pending = []
+  const box = { SPR: '/kybernos/', spOk: r => r.status === 200 && r.j.ok, spCall: (method, url) => new Promise(resolve => pending.push({ method, url, resolve })) }
+  runInNewContext(between(made, 'const NEED =', 'const spLoad =') + ';globalThis.api={NEED,READ,wsFiles}', box)
+  const { NEED, READ, wsFiles } = box.api
+  assert.ok(NEED.ctx.includes('files'))
+  const first = READ.files('x:y'), latest = READ.files('x:y')
+  assert.equal(pending[0].method, 'GET')
+  assert.equal(pending[0].url, '/kybernos/workspace-documents?workspaceId=x%3Ay')
+  pending[1].resolve({ status: 200, j: { ok: true, documents: [{ id: 'wd-new' }] } })
+  await latest
+  pending[0].resolve({ status: 200, j: { ok: true, documents: [] } })
+  await first
+  assert.equal(wsFiles.get('x:y')[0].id, 'wd-new')
+  const failed = READ.files('another')
+  pending[2].resolve({ status: 503, j: {} }); await failed
+  assert.equal(wsFiles.get('another'), null)
+})
+
+test('workspace deletion stops if local copies exist or cannot be checked', async () => {
+  for (const files of [{ status: 503, j: {} }, { status: 200, j: { ok: true, documents: [{}] } }]) {
+    const marker = { isConnected: true }, box = { M: () => ({ t: 'Test' }), h: String, btnS: String, T: String, dlg () {}, wqT: (_, en) => en, $: s => s === '#dlg' ? { open: true } : marker, SPR: '', wsFilesUrl: String, spOk: r => r.status === 200 && r.j.ok, spCall: method => method === 'POST' ? { status: 200, j: { ok: true, names: [] } } : files }
+    await runInNewContext('({' + between(pages, 'wsdel: async', 'wsupload: id') + '}).wsdel("w")', box)
+    assert.match(marker.textContent, /Could not check documents|Archive this workspace/)
+  }
+})
+
 test('what cannot be taken back asks first', () => {
   assert.match(pages, /wsenvx: [^\n]*\bsure\(/)
   assert.match(between(pages, 'wsdel: async', 'wssave: async'), /sure\(title,[\s\S]*async \(\) => \{\s*const r = await spHost\('remove', id\)/)

@@ -27,7 +27,8 @@ const V1 = {
   ctx: x => pgS(wqT('Contexte', 'Context'), wqT('Ce que Kaby et tes agents lisent avant chaque chat de cet espace.', 'What Kaby and your agents read before each chat of this workspace.')) + `<div class="mcols"><div>${sec(wqT('Instructions', 'Instructions'), rdS(x.instr, i => ed(PT(x, 'instr.text'), i.text, wqT('Écris comment travailler ici, et ce qu’il faut éviter', 'Write how to work here, and what to avoid'), 'mkl2', 7) + lines([it('file', wqT('Aussi dans AGENTS.md', 'Also in AGENTS.md'), wqT('Pour les autres outils qui travaillent dans ce dossier', 'For the other tools that work in this folder'), sw(PT(x, 'instr.alsoAgents'), i.alsoAgents, wqT('Aussi dans AGENTS.md', 'Also in AGENTS.md')))])), '', '', wqT('Ajoutées à chaque chat de cet espace.', 'Added to every chat of this workspace.'))}
     ${sec(wqT('Dossiers', 'Folders'), rdS(x.ctx, c => lines([it('folder', homeP(c.own || x.path), c.ownExists ? wqT('Dossier principal : les fichiers créés ici y vont', 'Main folder: the files made here go in it') : wqT('Introuvable sur cet ordinateur. Remets-le à cet endroit : Kybernos le retrouvera', 'Not found on this computer. Put it back there: Kybernos will find it again'), c.ownExists ? '' : btnS('wshealth:' + x.id, wqT('Vérifier', 'Check again'), 'dark')), ...c.folders.map((f, i) => it('folder', homeP(f.path), f.exists ? i ? wqT('Kaby peut y lire et y écrire', 'Kaby can read and write in it') : wqT('Lu en premier. Kaby peut y lire et y écrire', 'Read first. Kaby can read and write in it') : wqT('Introuvable sur cet ordinateur', 'Not found on this computer'), (f.exists ? i ? btnS(`wsfold1:${x.id}|${i}`, wqT('Mettre en premier', 'Put it first')) : '' : btnS(`wsfoldf:${x.id}|${i}`, wqT('Le retrouver', 'Find it again'), 'dark')) + xB(`wsfoldx:${x.id}|${i}`, homeP(f.path))))])), x.ctx && x.ctx.folders.length < x.ctx.max ? btnS('wsfold:' + x.id, wqT('Ajouter un dossier', 'Add a folder'), 'soft', 'plus') : '')}
     ${sec(wqT('Mémoire', 'Memory'), rdS(x.mem, m => lines([it('brain', wqT('L’utiliser dans les chats', 'Use it in the chats'), wqT('Kaby n’y écrit jamais tout seul', 'Kaby never writes in it by itself'), sw(PT(x, 'mem.on'), m.on, wqT('Utiliser la mémoire dans les chats', 'Use memory in the chats')))]) + (m.l.length ? long('n' + x.id, m.l.map((n, i) => ({ ...n, i })), n => `<div class="mkr"><i class="mic">${ic('lightbulb', 17)}</i><span>${ed(PT(x, `mem.l.${n.i}.x`), n.x, 'Note')}</span>${pick(PT(x, `mem.l.${n.i}.tag`), TAGS1, n.tag, wqT('Sorte de note', 'Kind of note'))}${xB(`wsnotex:${x.id}|${n.id}`, wqT('cette note', 'this note'))}</div>`, '') : '')), btnS('wsnote:' + x.id, wqT('Ajouter une note', 'Add a note'), 'soft', 'plus'), '', wqT('Une note peut aussi être une règle : « Confidentialité » limite où vont les données, « Modèle » dit quel modèle préférer.', 'A note may also be a rule: “Privacy” limits where the data goes, “Model” says which model to prefer.'))}
-    ${sec('Documents', rdS(x.docs, l => long('d' + x.id, l, f => it('file', f.name, [bytes1(f.size), f.thread && wqT(`envoyé dans « ${f.thread} »`, `sent in “${f.thread}”`), f.at && agoT(f.at)].filter(Boolean).join(', '), go1, `wsdoc:${x.id}|${f.id}`), wqT('Les fichiers que tu envoies dans les chats sont gardés ici.', 'The files you send in the chats are kept here.'))))}</div></div>`,
+    ${sec('Documents', rdS(wsFiles.get(x.id), l => long('files' + x.id, l, f => it('file', f.name, [bytes1(f.size), agoT(f.at)].join(', '), go1, `wsfile:${x.id}|${f.id}`), wqT('Ajoute un fichier sans ouvrir de chat.', 'Add a file without opening a chat.'))), btnS('wsupload:' + x.id, wqT('Ajouter un fichier', 'Add a file'), 'soft', 'upload'), wqT('Copie locale, 5 Mo maximum. Kaby ne la lit pas automatiquement.', 'Local copy, up to 5 MB. Kaby does not read it automatically.'))}
+    ${sec(wqT('Fichiers des chats', 'Chat files'), rdS(x.docs, l => long('d' + x.id, l, f => it('file', f.name, [bytes1(f.size), f.thread && wqT(`envoyé dans « ${f.thread} »`, `sent in “${f.thread}”`), f.at && agoT(f.at)].filter(Boolean).join(', '), go1, `wsdoc:${x.id}|${f.id}`), wqT('Les fichiers que tu envoies dans les chats sont gardés ici.', 'The files you send in the chats are kept here.'))))}</div></div>`,
   made: x => { const m = x.made, ks = [...new Set((m || []).map(y => mkd(y.kind)[0]))], fk = 'm' + x.id + ':f', k = ks.includes(MK.filt[fk]) ? MK.filt[fk] : 'all', q = norm(MK.filt['m' + x.id] || ''), l = (m || []).filter(y => (k === 'all' || mkd(y.kind)[0] === k) && norm(y.name).includes(q)), key = 'm' + x.id;
     return pgS(wqT('Créations', 'Creations'), wqT('Les pages, fichiers et présentations faits dans les chats de cet espace.', 'The pages, files and slides made in the chats of this workspace.')) + (m === undefined ? rdS(m) : m.length ? `<div class="mkin">${m.length > 12 ? `<label class="mkq">${ic('search', 15)}<input class="in" data-mkq="${h(key)}" value="${h(MK.filt[key] || '')}" placeholder="${wqT('Rechercher', 'Search')}" aria-label="${wqT('Rechercher dans cette liste', 'Search this list')}"></label>` : ''}<div class="mkt">${seg([['all', wqT('Toutes', 'All'), m.length], ...ks.map(y => [y, y])], k, `mkfilt:${fk}|`)}</div></div><div class="mkcg mkin">${pageOf(key, l, 12).map(y => `<button class="mkcv" data-a="wsmade:${h(y.path)}"><i style="--c:${mkd(y.kind)[2]}">${ic(mkd(y.kind)[1], 34)}${y.kind === 'image' ? `<img src="${artU(y)}" alt="" loading="lazy">` : ''}</i><b>${h(y.name)}</b><small>${mkd(y.kind)[0]}, ${agoT(y.at)}</small></button>`).join('') || `<p class="hint">${wqT('Rien avec ce mot.', 'Nothing with this word.')}</p>`}</div><div class="mkin">${pgr(key, l.length, 12)}</div>` : `<p class="hint mkin">${wqT('Rien pour l’instant. Demande à Kaby une page, un document ou une présentation dans un chat.', 'Nothing yet. Ask Kaby for a page, a document or slides in a chat.')}</p>`); },
   abil: x => pgS(wqT('Capacités', 'Abilities'), wqT('Ce que les chats de cet espace utilisent d’abord. Clique une ligne pour la lire, allume ce qui sert.', 'What the chats of this workspace use first. Click a line to read it, switch on what fits.')) + `<div class="mcols"><div>${sec('Skills', rdS(x.skills, l => long('s' + x.id, ordS('s', x, l), s => abR(x, 'skills', 'sparkles', s, (s.gone ? bdg(wqT('Introuvable', 'Not found'), 'red') : '') + sw(PT(x, `skills.${s.i}.on`), s.on, s.n)), wqT('Aucun skill sur cet ordinateur.', 'No skill on this computer.'))), (x.skills ? cntOn(x.skills) : '') + btnS('wsview:skills', wqT('Ouvrir Skills', 'Open Skills')))}
@@ -86,8 +87,14 @@ Object.assign(A, {
     const cancel = btnS('close', T('Cancel'));
     dlg(h(title), `<p id="ws-impact" role="status">${wqT('Vérification des automatisations…', 'Checking automations…')}</p>`, cancel, 'sm');
     const marker = $('#ws-impact');
-    const { status, j } = await spCall('POST', SPR + 'tasks', { action: 'workspace-impact', workspaceId: id });
+    const [{ status, j }, files] = await Promise.all([spCall('POST', SPR + 'tasks', { action: 'workspace-impact', workspaceId: id }), spCall('GET', wsFilesUrl(id))]);
     if (!marker || !marker.isConnected || !$('#dlg').open) return;
+    if (!spOk(files) || !Array.isArray(files.j.documents)) {
+      marker.textContent = wqT('Impossible de vérifier les documents. Réessaie.', 'Could not check documents. Try again.'); return;
+    }
+    if (files.j.documents.length) {
+      marker.textContent = wqT('Archive cet espace pour garder ses documents, ou retire les copies locales dans Contexte avant de le supprimer.', 'Archive this workspace to keep its documents, or remove local copies in Context before deleting it.'); return;
+    }
     if (status !== 200 || j.ok !== true || !Array.isArray(j.names) || !j.names.every(n => typeof n === 'string')) {
       marker.textContent = wqT('Impossible de vérifier les automatisations. Réessaie avant de supprimer cet espace.', 'Could not check automations. Try again before deleting this workspace.');
       return;
@@ -97,6 +104,35 @@ Object.assign(A, {
       const r = await spHost('remove', id);
       if (r === true) { SP.list.items = SP.list.items.filter(i => i.id !== id); spMake(); A.nav(T1('space').name); }
       spDone(r, wqT('Supprimé. Le dossier est intact', 'Deleted. The folder is untouched'));
+    });
+  },
+  wsupload: id => {
+    const input = document.createElement('input'); input.type = 'file';
+    input.onchange = async () => {
+      const file = input.files[0]; if (!file) return;
+      if (!file.size || file.size > 5 * 1024 * 1024) return toast(wqT('Choisis un fichier non vide de 5 Mo maximum.', 'Choose a non-empty file of up to 5 MB.'));
+      const reader = new FileReader();
+      reader.onerror = () => toast(wqT('Lecture impossible.', 'Could not read this file.'));
+      reader.onload = async () => {
+        const r = await spCall('POST', SPR + 'workspace-documents', { action: 'add', workspaceId: id, name: file.name, base64: reader.result.split(',')[1] });
+        if (!spOk(r)) return toast(wqT('Ajout impossible. Vérifie le fichier et la limite de 100 documents.', 'Could not add this file. Check the file and the 100-document limit.'));
+        MK.pg['files' + id] = 0; MK.filt['files' + id] = ''; await READ.files(id);
+        spDone(true, wqT('Copie ajoutée', 'Copy added'));
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  },
+  wsfile: a => {
+    const [x, id] = X2(a), f = wsFiles.get(x.id)?.find(y => y.id === id); if (!f) return;
+    const url = wsFilesUrl(x.id) + '&id=' + encodeURIComponent(id);
+    dlg(h(f.name), lines([it('file', wqT('Copie locale', 'Local copy'), bytes1(f.size))]), btnS('wsunfile:' + a, wqT('Retirer', 'Remove')) + `<a class="bt dark" href="${h(url)}" download="${h(f.name)}">${ic('download', 16)}<span>${wqT('Télécharger', 'Download')}</span></a>`, 'sm');
+  },
+  wsunfile: a => {
+    const [x, id] = X2(a), f = wsFiles.get(x.id)?.find(y => y.id === id); if (!f) return;
+    sure(wqT(`Retirer ${f.name} ?`, `Remove ${f.name}?`), `<p>${wqT('Seule la copie de cet espace sera supprimée. Le fichier d’origine reste intact.', 'Only the workspace copy will be deleted. The original file stays intact.')}</p>`, wqT('Retirer', 'Remove'), async () => {
+      const r = await spCall('POST', SPR + 'workspace-documents', { action: 'remove', workspaceId: x.id, id });
+      await READ.files(x.id); spDone(spOk(r), wqT('Copie retirée', 'Copy removed'));
     });
   },
   wssave: async id => { await Promise.all([READ.instr(id), READ.mem(id)]); const i = itemW(id), b = new Blob([JSON.stringify({ id, title: i.ui.name || i.title, ui: i.ui, instructions: SP.instr[id]?.text || '', notes: (SP.mem[id]?.notes || []).map(n => ({ text: n.text, tag: n.tag })) }, null, 2)], { type: 'application/json' }), u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = (norm(i.ui.name || i.title).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workspace') + '.workspace.json'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); },

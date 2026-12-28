@@ -63,8 +63,15 @@ async function spLogs(id, sids) { if (!sids.length) { if (id) SP.docs[id] = []; 
 const keepW = (k, id, r) => { SP[k][id] = spOk(r) ? r.j : SP[k][id] ?? null; };
 const itemW = id => SP.list?.items.find(x => x.id === id), oldS = (k, ms = 15000) => { const o = !(Date.now() - SP.at[k] < ms); if (o) SP.at[k] = Date.now(); return o; };
 /* what one page of a workspace shows; each answer is drawn as it comes */
-const NEED = { over: ['instr', 'mem', 'logs', 'made'], chats: ['logs'], ctx: ['instr', 'mem', 'ctx', 'logs'], made: ['made'], abil: ['skills', 'apps', 'src', 'vault', 'logs'], comp: ['env', 'pcs'], set: [] };
+const NEED = { over: ['instr', 'mem', 'logs', 'made'], chats: ['logs'], ctx: ['instr', 'mem', 'ctx', 'logs', 'files'], made: ['made'], abil: ['skills', 'apps', 'src', 'vault', 'logs'], comp: ['env', 'pcs'], set: [] };
+const wsFiles = new Map(), wsFileReads = new Map();
+const wsFilesUrl = id => SPR + 'workspace-documents?workspaceId=' + encodeURIComponent(id);
 const READ = {
+  files: async id => {
+    const token = Symbol(); wsFileReads.set(id, token);
+    const r = await spCall('GET', wsFilesUrl(id));
+    if (wsFileReads.get(id) === token) wsFiles.set(id, spOk(r) && Array.isArray(r.j.documents) ? r.j.documents : null);
+  },
   instr: async id => keepW('instr', id, await spCall('GET', SPR + 'workspace-instructions?workspaceId=' + encodeURIComponent(id))), mem: async id => keepW('mem', id, await spCall('GET', SPR + 'workspace-memory?workspaceId=' + encodeURIComponent(id))), ctx: async id => keepW('ctx', id, await spCall('GET', SPR + 'workspace-context?workspaceId=' + encodeURIComponent(id))),
   src: async id => keepW('src', id, await spCall('GET', SPR + 'workspace-sources?workspaceId=' + encodeURIComponent(id))), env: async id => keepW('env', id, await spCall('GET', SPR + 'workspace-environments?workspaceId=' + encodeURIComponent(id))), logs: id => spLogs(id, (itemW(id)?.chats || []).slice(0, 1000).map(c => c.id)), made: async id => { SP.made[id] = (spHost('made', id) || []).slice().sort((a, b) => b.at - a.at); },
   skills: async () => { SP.skills = await spHost('skills') || null; }, vault: async () => { const r = await spCall('GET', SPV + 'list'); SP.vault = spOk(r) && Array.isArray(r.j.entries) ? r.j.entries : null; },
