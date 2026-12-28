@@ -41,7 +41,8 @@
     D.documentElement.lang = cfg.lang
     D.documentElement.classList.toggle('embed', embed)
     if (D.body) D.body.classList.toggle('embed', embed)
-    if (typeof D.title === 'string' || first) D.title = (cfg.lang === 'fr' ? 'Aperçu local de la bulle — ' : 'Agent bubble local preview — ') + cfg.name
+    var title = { fr: 'Aperçu local de la bulle — ', en: 'Agent bubble local preview — ' }
+    if (typeof D.title === 'string' || first) D.title = (cfg.lang === 'fr' ? title.fr : title.en) + cfg.name
     if (first) api.mount(cfg)
     else api.update(cfg)
   }
