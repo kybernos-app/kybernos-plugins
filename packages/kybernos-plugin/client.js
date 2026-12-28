@@ -29701,6 +29701,45 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           count < items.length ? h('button', { type: 'button', className: 'kba-btn', onClick: () => setCount(count + 10) }, kbt('tasks.home.more')) : null))
     }
 
+    const KbTaskVersions = ({ task, onCreated }) => {
+      const [history, setHistory] = React.useState(null)
+      const [selected, setSelected] = React.useState(0)
+      const [phase, setPhase] = React.useState('loading')
+      const lock = React.useRef(false)
+      React.useEffect(() => {
+        let alive = true
+        host.call('kybers/tasks', { action: 'versions', id: task.id }).then(r => {
+          if (!alive) return
+          if (!r?.ok || !Array.isArray(r.versions)) { setPhase('unavailable'); return }
+          setHistory(r); setPhase('ready')
+        }).catch(() => { if (alive) setPhase('unavailable') })
+        return () => { alive = false }
+      }, [task.id])
+      if (!history) return h('div', { className: 'kba-empty', role: 'status' }, kbt(phase === 'loading' ? 'tasks.versions.loading' : 'tasks.versions.unavailable'))
+      const row = history.versions[selected]
+      const copy = async () => {
+        if (lock.current || !row || phase !== 'ready') return
+        lock.current = true
+        setPhase('saving')
+        try {
+          const r = await host.call('kybers/tasks', { action: 'version-restore', id: task.id, key: row.key, expectedUpdatedAt: history.updatedAt })
+          if (r?.ok && r.task?.active === false) { setPhase('created'); onCreated(); return }
+        } catch { /* Do not retry an uncertain create. */ }
+        setPhase('failed')
+      }
+      const preview = (label, data) => h('section', { className: 'kba-card kba-version' },
+        h('strong', null, label), h('span', null, data.name), h('small', null, kbScheduleLabel(data)), h('pre', null, data.prompt))
+      return h('section', { className: 'kba-versions', 'data-kb': 'local-versions' },
+        h('p', null, kbt('tasks.versions.info')),
+        !row ? h('p', null, kbt('tasks.versions.empty')) : h(React.Fragment, null,
+          h('select', { 'aria-label': kbt('tasks.versions.previous'), value: selected, disabled: phase !== 'ready', onChange: e => setSelected(Number(e.target.value)) },
+            history.versions.map((r, i) => h('option', { key: r.key, value: i }, (history.versions.length - i) + ' · ' + kbWhenOf(r.at)))),
+          h('div', { className: 'kba-version-grid' }, preview(kbt('tasks.versions.previous'), row.draft), preview(kbt('tasks.versions.current'), task)),
+          h('p', null, kbt('tasks.versions.note')),
+          phase === 'created' || phase === 'failed' ? h('strong', { role: 'status' }, kbt(phase === 'created' ? 'tasks.versions.created' : 'tasks.versions.failed')) :
+            h('button', { type: 'button', className: 'kba-btn pri', 'data-kb': 'version-copy', disabled: phase !== 'ready', onClick: copy }, kbt('tasks.versions.copy'))))
+    }
+
     const ScheduledTasksPage = () => {
       const tasksPair = React.useState(null)
       const tasks = tasksPair[0]
@@ -30398,7 +30437,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const viewBtns = [viewBtn('flow', 'flowView'), viewBtn('text', 'textView'), viewBtn('code', 'codeView')]
         const frame = (inner) => h('div', { className: 'kbfc kbfc-frame', 'data-kb': 'flow-frame' }, h('div', { className: 'kbfc-body' }, inner), h('div', { className: 'kbfc-tools' }, viewBtns), h('span', { className: 'kbfc-note' }, kbt('tasks.flow.hint')))
         const folderOf = (() => { const c = kbWsChoice(t.workspaceHint, kbPinsSnapshots().items); return c.kind === 'ws' ? c.name : kbt(c.kind === 'gone' ? 'tasks.ws.meta.gone' : 'tasks.ws.meta.dedicated') })()
-        const bodyEl = tab === 'overview'
+        const bodyEl = tab === 'versions' ? h(KbTaskVersions, { key: t.id + ':' + t.updatedAt, task: t, onCreated: refresh }) : tab === 'overview'
           ? h(KbAutoSheet, { key: t.id, task: t, uses: wfUses, sums: wfSums, logos: appLogos, scheduleLabel: kbScheduleLabel(t), nextRun: t.nextRun ? kbWhenOf(t.nextRun) : '', machineTz: kbMachineTz(), folderText: folderOf, steps: kbTaskSteps(t).length,
             onEditChat: () => editInChat(t), onEditText: () => { setView('text'); setTab('flow'); setNodeSel(null) }, onEdit: () => setModal(t), onWorkflow: () => setTab('flow'), onSessions: () => setTab('sessions'),
             onCreateHook: () => { setTab('flow'); genHook() }, onShowHook: () => { setTab('flow'); setNodeSel('hook') },
@@ -30448,7 +30487,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                           })))))))
         return h('div', { className: 'kba-detail' },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--dsw-alias-label-secondary)', flexWrap: 'wrap' } },
-            h('button', { type: 'button', className: 'kba-crumb', onClick: () => { setDetail(null); setNodeSel(null) } }, 'Automations'),
+            h('button', { type: 'button', className: 'kba-crumb', onClick: () => { setDetail(null); setNodeSel(null) } }, kbt('tasks.module.yours')),
             h('span', null, '/'),
             h('span', { style: { color: 'var(--dsw-alias-label-primary)' } }, kbCoreName(t, kbTplPick) || t.id)),
           h('div', { className: 'kba-dhead' },
@@ -30495,7 +30534,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           h('div', { className: 'kba-sub', role: 'tablist', 'data-kb': 'detail-tabs' },
             h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'overview' ? 'true' : 'false', className: tab === 'overview' ? 'on' : '', 'data-kb': 'tab-overview', onClick: () => setTab('overview') }, kbe('Overview')),
             h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'flow' ? 'true' : 'false', className: tab === 'flow' ? 'on' : '', 'data-kb': 'tab-flow', onClick: () => setTab('flow') }, kbt('tasks.tab.workflow')),
-            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'sessions' ? 'true' : 'false', className: tab === 'sessions' ? 'on' : '', 'data-kb': 'tab-sessions', onClick: () => setTab('sessions') }, kbt('tasks.tab.sessions').replace('{n}', String(t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' ? kbwRunsFor(cloudRunsPair[0][t.cloud.computerId], t.id).length : kbRunsOf(t.history).length)))),
+            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'sessions' ? 'true' : 'false', className: tab === 'sessions' ? 'on' : '', 'data-kb': 'tab-sessions', onClick: () => setTab('sessions') }, kbt('tasks.tab.sessions').replace('{n}', String(t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' ? kbwRunsFor(cloudRunsPair[0][t.cloud.computerId], t.id).length : kbRunsOf(t.history).length))),
+            moduleMode && !t.cloud && !t.published && !t.suggested && !kbIsReminder(t) ? h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'versions', className: tab === 'versions' ? 'on' : '', 'data-kb': 'tab-versions', onClick: () => setTab('versions') }, kbt('tasks.versions.title')) : null),
           h('div', { className: 'kba-body' }, bodyEl),
           (msg !== null ? h('div', { className: 'kba-toast', role: 'status' }, h('span', { className: 'kba-kdot ok' }), h('span', { style: { flex: 1 } }, msg), h('button', { type: 'button', 'aria-label': kbt('tasks.dismiss'), onClick: () => setMsg(null) }, '\u2715')) : null),
           (confirmAsk !== null ? h(KbConfirm, { title: confirmAsk.title, body: confirmAsk.body, confirmLabel: confirmAsk.confirmLabel, onConfirm: confirmAsk.onConfirm, onClose: () => setConfirm(null) }) : null),
@@ -45960,6 +46000,20 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-crumb{border:0;background:transparent;color:var(--dsw-alias-label-secondary);padding:0;font:inherit;font-size:13px;cursor:pointer}
 .kba-crumb:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}
 /* détail */
+.kba-versions{display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-height:0;overflow:auto;padding:2px 2px 24px;color:var(--dsw-alias-label-primary)}
+.kba-versions>*{flex:none;box-sizing:border-box;max-width:100%}
+.kba-versions p,.kba-version small{margin:0;color:var(--dsw-alias-label-secondary);line-height:1.55}
+.kba-versions select{font:inherit;background:var(--dsw-alias-bg-layer-1);color:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px}
+.kba-version-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;width:100%}
+.kba-version-grid .kba-version{display:flex;flex-direction:column;gap:8px;padding:16px;overflow-wrap:anywhere;min-width:0}
+.kba-version pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.55}
+@media(max-width:640px){
+.kba-detail:has(.kba-versions){overflow-y:auto;overflow-x:hidden}
+.kba-detail:has(.kba-versions)>*{flex:none}
+.kba-detail .kba-body:has(.kba-versions){flex:0 0 auto;min-height:auto}
+.kba-detail .kba-versions{overflow:visible}
+.kba-detail .kba-versions :is(select,button){min-height:44px}
+.kba-detail [data-kb="detail-tabs"].kba-sub:has([data-kb="tab-versions"]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;height:auto;max-height:none;box-sizing:border-box}.kba-detail [data-kb="detail-tabs"]>button{min-height:40px;justify-content:center}}
 .kba-detail{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;box-sizing:border-box;padding:16px 28px 20px}
 .kba-detail>.kba-sub{margin:0}
 .kba-dhead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;column-gap:10px}

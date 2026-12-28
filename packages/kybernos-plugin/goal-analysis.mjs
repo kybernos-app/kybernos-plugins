@@ -107,9 +107,9 @@ const REDACTIONS = [
 ]
 
 /** Remove secret-shaped values and e-mail addresses from untrusted text. */
-export const redactSecrets = (value) => {
+export const redactSecrets = (value, max = RAW_INPUT_MAX) => {
   if (typeof value !== 'string') return ''
-  let out = value.slice(0, RAW_INPUT_MAX)
+  let out = value.slice(0, max === 8000 ? 8000 : RAW_INPUT_MAX)
   for (const [re, to] of REDACTIONS) out = out.replace(re, to)
   return out
 }

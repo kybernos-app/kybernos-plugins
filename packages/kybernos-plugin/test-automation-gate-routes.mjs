@@ -401,6 +401,8 @@ const taskOnDisk = (id) => onDisk(tasksFile).find((t) => t.id === id) || null
 
 // ── 13. The fences, six actions over ─────────────────────────────────────────────────────────────────────────────────
 const bodies = {
+  versions: { id: 'st-none' },
+  'version-restore': { id: 'st-none' },
   'gate-check': { id: 'st-none' },
   'trial-start': { id: 'st-none' },
   'trial-report': { id: 'st-none' },
@@ -464,6 +466,22 @@ const fixedDraft = { name: 'Weekly report', prompt: 'Compile the weekly report a
 const fixed = (await api({ action: 'update', id: idA, task: fixedDraft })).json
 ok('step 4 — the draft is fixed', fixed.ok === true)
 ok('...and the edit voids the certification: draft, no approval, no proof, rev + 1', gateOnDisk(idA) !== null && gateOnDisk(idA).status === 'draft' && gateOnDisk(idA).approval.state === 'none' && gateOnDisk(idA).trial === null && gateOnDisk(idA).rev === 2)
+
+{
+  const before = taskOnDisk(idA)
+  const history = (await api({ action: 'versions', id: idA })).json
+  eq('one previous version is archived', history.versions.length, 1)
+  const [version] = history.versions
+  eq('only the instructions and schedule are restorable', Object.keys(version.draft).sort(), ['name', 'prompt', 'schedule'])
+  const restore = { action: 'version-restore', id: idA, key: version.key, expectedUpdatedAt: history.updatedAt }
+  eq('a stale version preview cannot be used', (await api({ ...restore, expectedUpdatedAt: 'old' })).json.error, 'conflict')
+  eq('a forged version cannot be restored', (await api({ ...restore, key: 'missing' })).json.error, 'conflict')
+  const copy = (await api({ ...restore, task: { active: true, approvals: 'auto', prompt: 'not the preview' } })).json.task
+  eq('restore creates a fresh disabled draft requiring permission', [copy.id !== idA, copy.active, copy.prompt, copy.approvals, gateOnDisk(copy.id).status], [true, false, dirtyDraft.prompt, 'ask', 'draft'])
+  eq('restoration never changes the source', taskOnDisk(idA), before)
+  eq('no run is launched on restore', main.sessions.length, 0)
+  await api({ action: 'delete', id: copy.id })
+}
 
 const cleanCheck = (await api({ action: 'gate-check', id: idA })).json
 ok('step 5 — a clean draft passes the static gate', cleanCheck.ok === true && cleanCheck.gate.status === 'static-passed')

@@ -103,6 +103,7 @@ import { BUDGET_PRUNEUR, RATIO_ECONOMIE, poserEconomieContexte } from './economi
 import { mountCompactionWatchdog } from './compaction-watchdog.mjs'
 import { installerSecoursContexte } from './secours-contexte.mjs'
 import { mountShellCompressor } from './shell-compress.mjs'
+import { archiveEdit, previousVersions, forgetVersions } from './automation-versions.mjs'
 import { createAutomationWorkerScope } from './automation-worker-scope.mjs'
 import { mountToolProfiles, mountWorkerExecutionGuard, readHarnessWorkerPolicy } from './tool-profiles.mjs'
 import { setSwitch as toolsSetSwitch, switchOf as toolsSwitchOf } from './tools-patch.mjs'
@@ -3286,6 +3287,20 @@ function boot(ctx, workerScope) {
         }
         return Object.assign({ ok: true }, listed)
       }
+      if (action === 'versions' || action === 'version-restore') {
+        if (!human || opts.via !== 'http') return { ok: false, error: 'human required' }
+        const task = (await kbTasksRead()).find(t => t && t.id === str(body.id))
+        if (!task) return { ok: false, error: 'task not found' }
+        if (task.cloud || task.published) return { ok: false, error: 'local task required' }
+        let versions
+        try { versions = previousVersions(await kbTasksFileOf(), task) } catch { return { ok: false, error: 'archive unavailable' } }
+        if (action === 'versions') return { ok: true, versions, updatedAt: task.updatedAt }
+        const match = versions.find(row => row.key === body.key)
+        if (!match || !task.updatedAt || body.expectedUpdatedAt !== task.updatedAt) return { ok: false, error: 'conflict' }
+        // Use the ordinary create checks and a fresh certification. Ignore any
+        // caller-supplied payload, activation flag, credentials and access grants.
+        return kbTasksHandle({ action: 'create', task: { ...match.draft, active: false, approvals: 'ask' } }, opts)
+      }
       if (action === 'create') {
         const clean = kbSanitizeTaskInput(body.task)
         if (clean.ok !== true) return { ok: false, error: clean.error }
@@ -3439,6 +3454,7 @@ function boot(ctx, workerScope) {
               const nx = kbComputeNextRun(merged, Date.now())
               if (kbNeverRuns(merged, nx) === true) { refusal = kbNoNextRunError(merged); break }
               merged.nextRun = nx === null ? null : new Date(nx).toISOString()
+              try { archiveEdit(await kbTasksFileOf(), t, merged) } catch { refusal = 'archive unavailable'; break }
               // Never publish a changed definition under the old approval, even
               // if a write fails or the host exits between the two stores.
               const invalidated = await kbGateMutate(async (records) => {
@@ -3607,6 +3623,7 @@ function boot(ctx, workerScope) {
                   await kbCoreLedgerWrite(autoCoreLedgerWith(lg.ledger, core, 'deletedAt', new Date().toISOString()))
                 } catch (e) { tombstone = 'the deletion of a core automation could not be recorded: ' + errText(e); break }
               }
+              forgetVersions(await kbTasksFileOf(), t)
               tasks.splice(i, 1); removed = true; break
             }
           }
