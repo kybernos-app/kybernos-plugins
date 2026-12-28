@@ -132,6 +132,8 @@ export function resolveLegacyRetries(options = {}) {
   return supportsCompactionRetries(detectDshVersion())
 }
 
+const usesRcSummaryMargin = options => /^v?0\.4\.0-rc\.1(?:\+|$)/.test(options?.engineVersion ?? detectDshVersion() ?? '')
+
 /** Tool-result pruner row: a sibling of the compaction row, inside the same isolate group. */
 export const ID_PRUNEUR = 'tool-result-pruner'
 export const NOM_PRUNEUR = '@deepseek-ai/dsh-compaction-tool-result-pruner'
@@ -462,6 +464,7 @@ export function politiquesSecuriteModeles(
 ) {
   if (!Array.isArray(models) || models.length === 0) return []
   const legacyRetries = resolveLegacyRetries(options)
+  const rcMargin = !legacyRetries && usesRcSummaryMargin(options)
   const baseRatio = typeof defaults?.thresholdRatio === 'number' && defaults.thresholdRatio > 0 && defaults.thresholdRatio <= 1
     ? defaults.thresholdRatio : RATIO_ECONOMIE
   const baseHeadroom = typeof defaults?.headroomTokens === 'number' && Number.isInteger(defaults.headroomTokens) && defaults.headroomTokens >= 0
@@ -506,12 +509,17 @@ export function politiquesSecuriteModeles(
     const safeRetain = Math.floor(messageBudget * retainRatio)
     if (retainRatio <= 0 || retainRatio >= targetRatio || safeRetain >= safeThreshold) continue
 
+    // RC1 computes pressure against the full window, then reserves a quarter
+    // of the remaining space. Keep the default minimum when it already fits.
+    const room = W - Math.floor(Math.min(W * targetRatio, W - headroomTokens))
+    const available = Math.floor(room - Math.min(32768, room / 4))
     policies.push({
       provider,
       model,
       thresholdRatio: targetRatio,
       headroomTokens,
       maxTokens,
+      ...(rcMargin && available < maxTokens ? { minSummaryTokens: available } : {}),
       retainRatio,
       ...(legacyRetries === true ? { compactionRetries: RETRIES_COMPACTION } : {}),
     })
@@ -531,8 +539,7 @@ export function poserPolitiquesModeles(definition, policies, options = {}) {
   const list = Array.isArray(policies) ? policies : []
   const overwrite = options?.overwrite === true
   const legacyRetries = resolveLegacyRetries(options)
-  const rcRescue = options.capHeadroom && !legacyRetries &&
-    /^v?0\.4\.0(?:-rc\.|\+|$)/.test(options.engineVersion ?? detectDshVersion() ?? '')
+  const rcRescue = options?.capHeadroom && !legacyRetries && usesRcSummaryMargin(options)
   let changed = 0
   for (const row of rangerCompaction(definition)) {
     const config = row.config !== null && typeof row.config === 'object' && !Array.isArray(row.config) ? row.config : {}
@@ -712,7 +719,7 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
     thresholdRatio: ratio,
     headroomTokens: HEADROOM_ECONOMIE,
     retainRatio: 0.16,
-  }, { legacyRetries })
+  }, { legacyRetries, engineVersion: options?.engineVersion })
   let rows = 0
   let planchers = 0
   let pruneurs = 0

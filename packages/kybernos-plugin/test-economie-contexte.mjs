@@ -325,6 +325,17 @@ console.log('boot-time model budget guard protects cramped and narrow-window mod
     poserPolitiquesModeles(ctx.agentPresets.definitions.get('standard').config, policies, { engineVersion: MODERN }) === 0)
 }
 
+for (const engineVersion of [LEGACY, MODERN, '0.4.0-rc.1']) {
+  const ctx = registry({ standard: preset() })
+  const models = [4096, 32768].map(contextWindow => ({ provider: 'local', model: String(contextWindow), contextWindow }))
+  await poserEconomieContexte(ctx, RATIO_ECONOMIE, BUDGET_PRUNEUR, { models, engineVersion })
+  const [tiny, large] = rangerCompaction(ctx.agentPresets.definitions.get('standard').config)[0].config.modelPolicies
+  check(`${engineVersion} preventive policy fits a 4K model with unspecified output`,
+    tiny.maxTokens === 1024 && (engineVersion === '0.4.0-rc.1'
+      ? tiny.minSummaryTokens === 768 : !('minSummaryTokens' in tiny)))
+  check(`${engineVersion} leaves the 32K summary minimum alone`, !('minSummaryTokens' in large))
+}
+
 console.log('the seam never takes the boot down')
 {
   const r = await poserEconomieContexte({}, RATIO_ECONOMIE, BUDGET_PRUNEUR, { engineVersion: MODERN })
