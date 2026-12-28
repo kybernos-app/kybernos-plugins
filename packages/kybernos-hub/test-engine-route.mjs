@@ -63,8 +63,12 @@ ok('an invalid defaultMax zone refuses every version rather than opening the old
   try {
     const zone = suiteDeps(home, { etat: () => ({}) }).zoneMoteur()
     ok('the host exposes defaultMax and testees from dsh-compat.json',
-      zone !== null && zone.defaultMax === '0.3.0-rc.3' && zone.max === '0.4.0-alpha.1' &&
-      Array.isArray(zone.testees) && zone.testees.includes('0.4.0-alpha.1') && !zone.testees.includes('0.3.0-rc.4'))
+      zone !== null && zone.defaultMax === '0.3.0-rc.3' && zone.max === '0.4.0-rc.1' &&
+      Array.isArray(zone.testees) && zone.testees.includes('0.4.0-alpha.1') && zone.testees.includes('0.4.0-rc.1') &&
+      !zone.testees.includes('0.3.0-rc.4'))
+    ok('the host accepts RC1 only by explicit selection and keeps the intermediate releases closed',
+      versionDansZone('0.4.0-rc.1', zone, { explicit: true }) && !versionDansZone('0.4.0-rc.1', zone, { explicit: false }) &&
+      ['0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.2'].every(v => !versionDansZone(v, zone)))
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -113,7 +117,7 @@ console.log('the route')
   let x = await appeler(r, E, 'POST', { confirm: true, version: '0.2.1-alpha.2' })
   ok('a hosted instance is rebuilt, never patched: 409 hosted-instance and nothing runs', x.code === 409 && x.body.error === 'hosted-instance' && lancements.length === 0, x.body)
 
-  // The shipped policy: automatic ceiling rc.3, only the literal tested alpha.1 beyond it.
+  // The previous policy fixture: automatic ceiling rc.3, only the literal tested alpha.1 beyond it.
   r = monter(deps({ zoneMoteur: () => PINNED }))
   for (const v of ['0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.2']) {
     x = await appeler(r, E, 'POST', { confirm: true, version: v })
