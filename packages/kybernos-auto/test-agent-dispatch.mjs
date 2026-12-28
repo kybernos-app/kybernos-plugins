@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createAgentAccessStore } from './agent-access.mjs'
-import { creerRoutage } from './index.js'
+import { creerRoutage, monterRoutesRoutage } from './index.js'
+import { sessionSource } from './session-guard.mjs'
+import { browserHeaders, SESSION_SECRET } from './lib-session-test.mjs'
 
 const fixture = t => {
   const home = mkdtempSync(join(tmpdir(), 'kb-model-permissions-'))
@@ -14,6 +16,43 @@ const fixture = t => {
   return { home, directory, store, file: join(directory, 'agent-access.json') }
 }
 const grants = { providers: { a: ['desk/editor'] }, models: { 'a/org/one': ['desk/writer'] } }
+
+test('access route authenticates, refuses stale edits, and preserves parent and managed rules', async t => {
+  const { home, store, file } = fixture(t)
+  const original = sessionSource.secret
+  sessionSource.secret = () => SESSION_SECRET
+  t.after(() => { sessionSource.secret = original })
+  const routes = new Map()
+  monterRoutesRoutage({ register: r => routes.set(r.path, r.handler) }, creerRoutage({ home, lecteurLocal: null }), { home })
+  const url = '/kybernos-auto/routing/access'
+  const call = async (edit, headers = browserHeaders()) => {
+    const result = {}
+    await routes.get(url)({ url, method: edit ? 'POST' : 'GET', headers, socket: { localPort: 3080 },
+      on (ev, cb) { if (ev === 'data') cb(JSON.stringify(edit)); if (ev === 'end') cb() }
+    }, { writeHead (s) { result.status = s }, end (body) { result.body = body === 'origin refused' ? body : JSON.parse(body) } })
+    return result
+  }
+  assert.equal((await call(undefined, {})).status, 401)
+  const edit = { scope: 'providers', key: 'a', blocked: true, revision: (await call()).body.revision }
+  assert.equal((await call(edit, { ...browserHeaders(), origin: 'https://other.invalid' })).status, 403)
+  assert.equal((await call(edit, { origin: 'http://127.0.0.1:3080' })).status, 401)
+  assert.equal((await call({ ...edit, key: '__proto__' })).status, 400)
+  assert.equal((await call(edit)).body.providers.a, 'blocked')
+  assert.equal((await call(edit)).body.code, 'changed')
+  edit.revision = (await call()).body.revision
+  assert.equal((await call({ ...edit, scope: 'models', key: 'a/org/one', blocked: false })).body.code, 'inherited')
+  assert.deepEqual(store.read().providers, { a: [] })
+  assert.equal((await call({ ...edit, blocked: false })).status, 200)
+  assert.deepEqual(store.read().providers, {})
+  store.write(grants)
+  const view = (await call()).body
+  assert.equal(view.providers.a, 'managed')
+  assert.ok(!JSON.stringify(view).includes('desk/'))
+  assert.equal((await call({ ...edit, revision: view.revision })).body.code, 'managed')
+  assert.deepEqual(store.read(), grants)
+  writeFileSync(file, '{')
+  assert.equal((await call(edit)).status, 503)
+})
 
 test('grants survive reopening and invalid replacements leave the file intact', t => {
   const { directory, store, file } = fixture(t)

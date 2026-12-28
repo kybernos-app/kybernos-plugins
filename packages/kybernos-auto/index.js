@@ -25,7 +25,8 @@ import { SCOPES, cleDeRoute, etendre, modelesConnus, refuserListe, scopeEnVigueu
 import { creerClesRefusees, empreinteDeCle } from './cles.mjs'
 import { installerGarde } from './garde-prive.mjs'
 import { writeGuard } from './session-guard.mjs'
-import { createAgentAccessStore } from './agent-access.mjs'
+import { createAgentAccessStore, validateAgentAccess } from './agent-access.mjs'
+import { createHash as accessHash } from 'node:crypto'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, creationGpu, lecteurJson, maxima, scoresTexte } from './scores.mjs'
 import { createLocalReader } from './local-reader.mjs'
@@ -935,6 +936,35 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (!lireOrigine(req, res)) return
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
     envoyer(res, 200, { ok: true, ...(typeof routage.vueMemoire === 'function' ? routage.vueMemoire() : { regles: [], recettes: [] }) })
+  } })
+
+  // The screen can toggle one delegated-chat restriction, never replace team grants.
+  const grants = createAgentAccessStore(join(home, 'kybernos'))
+  const revision = policy => accessHash('sha256').update(JSON.stringify(policy)).digest('hex')
+  const scopes = table => Object.fromEntries(Object.entries(table).map(([id, roles]) => [id, roles.length ? 'managed' : 'blocked']))
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/access', handler: async (req, res) => {
+    res.setHeader?.('Cache-Control', 'no-store')
+    if (!lireOrigine(req, res) || !ecritureAutorisee(req, res)) return
+    const reject = (status, code) => envoyer(res, status, { ok: false, code })
+    if (!['GET', 'POST'].includes(req.method)) return reject(405, 'method')
+    const edit = req.method === 'POST' ? await lireCorps(req, res, 4096) : undefined
+    if (edit === null) return
+    try {
+      const policy = grants.read()
+      if (edit !== undefined) {
+        const { scope, key, blocked } = edit
+        if (Object.keys(edit).sort().join(',') !== 'blocked,key,revision,scope' || !['providers', 'models'].includes(scope) ||
+            typeof key !== 'string' || typeof blocked !== 'boolean') return reject(400, 'invalid')
+        try { validateAgentAccess({ providers: {}, models: {}, [scope]: { [key]: [] } }) } catch { return reject(400, 'invalid') }
+        if (edit.revision !== revision(policy)) return reject(409, 'changed')
+        if (policy[scope][key]?.length) return reject(409, 'managed')
+        if (!blocked && scope === 'models' && Object.hasOwn(policy.providers, key.split('/')[0])) return reject(409, 'inherited')
+        if (blocked) policy[scope][key] = []
+        else delete policy[scope][key]
+        grants.write(policy)
+      }
+      envoyer(res, 200, { ok: true, revision: revision(policy), providers: scopes(policy.providers), models: scopes(policy.models) })
+    } catch { return reject(503, 'unavailable') }
   } })
 
   webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/settings', handler: async (req, res) => {
