@@ -8,7 +8,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CORE_ROUTES, mustAnswer, applyRelink, expired, installerReasons, moved, notActivated, planRelink, versionRoots } from './stable-lib.mjs'
+import { CORE_ROUTES, mustAnswer, applyRelink, expired, installerReasons, moved, notActivated, planRelink, versionRoots, snapshotData, restartLog } from './stable-lib.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const sandbox = realpathSync(mkdtempSync(join(tmpdir(), 'kb-stable-')))
@@ -25,6 +25,27 @@ const root = join(sandbox, 'stable')
 const put = (path, text) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text) }
 const git = (...argv) => { const r = spawnSync('git', ['-C', tree, ...argv], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); return r.stdout.trim() }
 const link = (path, target) => { mkdirSync(dirname(path), { recursive: true }); symlinkSync(target, path) }
+
+check('batch snapshots keep dotfiles, spaces and links; skip engines and report partial failures', () => {
+  const from = join(sandbox, 'batch source'), to = join(sandbox, 'batch target')
+  put(join(from, '.hidden'), 'kept')
+  put(join(from, 'kybernos', 'moteur', 'skip'), 'skip')
+  for (let i = 0; i < 130; ++i) put(join(from, 'kybernos', 'item ' + i), String(i))
+  link(join(from, 'shortcut'), '.hidden')
+  let calls = 0
+  assert.equal(snapshotData(from, to, (...args) => { calls++; return spawnSync(...args) }), 0)
+  assert.equal(calls, 3)
+  assert.equal(readlinkSync(join(to, 'shortcut')), '.hidden')
+  assert.equal(readFileSync(join(to, '.hidden'), 'utf8'), 'kept')
+  assert.equal(readFileSync(join(to, 'kybernos', 'item 129'), 'utf8'), '129')
+  assert.equal(existsSync(join(to, 'kybernos', 'moteur')), false)
+  assert.equal(snapshotData(from, join(sandbox, 'failed'), () => ({ status: 1 })), 3)
+})
+check('only new log bytes count; a shorter replacement log starts at zero', () => {
+  const log = join(sandbox, 'boot.log')
+  put(log, 'old\nnew'); assert.equal(restartLog(log, 4), 'new'); assert.equal(restartLog(log, 7), '')
+  put(log, 'bad'); assert.equal(restartLog(log, 7), 'bad')
+})
 
 put(join(tree, '.gitignore'), 'node_modules/\n')
 put(join(tree, 'packages', 'alpha', 'package.json'), '{"name":"@local/alpha"}\n')
