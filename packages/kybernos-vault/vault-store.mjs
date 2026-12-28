@@ -214,6 +214,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     try { secret = secretOf(e) } catch (err) { /* listed as « cannot_be_opened » */ }
     const origins = originsOf(e)
     const row = { id: e.id, kind: e.kind, name: e.name, origin: origins[0] ?? null, origins, access: accessOf(e), hint: e.hint, createdAt: e.createdAt, updatedAt: e.updatedAt, status: secret !== null ? 'ok' : 'cannot_be_opened', hasTotp: secret !== null && seedOf(secret) !== '' }
+    if (e.kind === 'apikey') row.version = e.version ?? 1
     if (e.kind === 's3' && secret !== null) {
       row.bucket = secret.bucket
       row.version = e.version ?? 1

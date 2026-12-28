@@ -6179,7 +6179,7 @@ const turnPlatform = async (method, path, body) => {
 // app's tool, a page put online, the trial shop's changes) and restarting DSH. Everything that stays inside the computer (shell, files, memory, skills, a team of agents) runs with no question.
 // The vault's tools (kybernos-vault) are asked too (2026-12-10): a secret of the person is never used on a computer without their yes, whatever the turn. The vault is not on a
 // computer today; if it ever is, its card still waits for the person (and a vault_list stays a read).
-const VAULT_ASKED_TOOLS = ['vault_http', 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_feed', 'vault_s3']
+const VAULT_ASKED_TOOLS = ['vault_http', 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_feed', 'vault_s3', 'vault_enterprise_trial']
 const DOOR_ASKED_TOOLS = new Set(['connections_execute', 'relancer_dsh', 'site_publish', 'site_remove', 'shop_stock', 'shop_define', 'shop_connect', 'shop_photo', 'shop_terms_save', ...VAULT_ASKED_TOOLS])
 const doorAsks = (name) => DOOR_ASKED_TOOLS.has(name) || name.startsWith('mcp__') || connections.bridgedKind(name) === 'ask'
 /** Whether the action a `connections_execute` call names only reads, by the server's own word. Never throws: a lookup that fails is « not a read », and the call asks. */

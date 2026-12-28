@@ -11,7 +11,7 @@ const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'index.js
 
 const vault = /const VAULT_ASKED_TOOLS = \[([^\]]*)\]/.exec(src)
 const names = vault === null ? [] : [...vault[1].matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1])
-ok('every vault tool that uses a secret is in the computer\'s « always ask » list', ['vault_http', 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_feed', 'vault_s3'].every((n) => names.includes(n)))
+ok('every vault tool that uses a secret is in the computer\'s « always ask » list', ['vault_http', 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_feed', 'vault_s3', 'vault_enterprise_trial'].every((n) => names.includes(n)))
 ok('… and that list is part of DOOR_ASKED_TOOLS', /const DOOR_ASKED_TOOLS = new Set\(\[[^\]]*\.\.\.VAULT_ASKED_TOOLS\]\)/.test(src))
 const text = /export const COMPUTER_SECRETS_TEXT = \[([\s\S]*?)\]\.join/.exec(src)
 ok('a run on a computer is told never to ask for or accept a secret in the chat, and where the secret belongs', text !== null && /Never ask the person to type or paste a password, an API key/.test(text[1]) && /Settings › Vault/.test(text[1]))
