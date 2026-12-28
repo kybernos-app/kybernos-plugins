@@ -83,6 +83,7 @@ import { createMandateStore } from './kyby-mandate-store.mjs'
 import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
 import { createAgentLimits } from './agent-limits.mjs'
+import { createAgentMachines } from './agent-machines.mjs'
 import { createAnswerLedger } from './answer-ledger.mjs'
 import { LIMITS_SEAM, createLimitsHost, jsonFile, stopWorker } from './agent-limits-host.mjs'
 import { createAppGate, createAppRules, usesOf } from './app-rules.mjs'
@@ -6845,7 +6846,30 @@ const mountTurnGate = (ctx) => {
   const gate = toolGate(ctx)
   const limited = mountAgentLimits(ctx)
   const ruled = mountAppRules(ctx)
-  ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => limited(exec, () => ruled(exec, () => gate(exec, next)))))
+  // The machine limits of the agent (agent-machines.mjs): after its pause, rules and monthly budget, so those stay the first word.
+  const machines = createAgentMachines({
+    home: () => dshHome(),
+    agentsOf: (id) => (limitsHost === null ? [] : limitsHost.agentsOf(id)),
+    chatOf: (exec) => targetSessionOfExec(exec),
+    cloudComputerOf: (chat) => {
+      const target = currentComputerChoice(chat).target
+      if (target === null || computersAnswer.body === null || !Array.isArray(computersAnswer.body.computers)) return null
+      return computersAnswer.body.computers.find((computer) => computer.id === target.computer_id) || null
+    },
+  })
+  ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => limited(exec, () => machines.gate(exec, () => ruled(exec, () => gate(exec, next))))))
+  // A role on « Mon GPU » is also a graphics card: the same policy refuses that model call for the agent.
+  ctx.on('agent/pre-step', async (payload, next) => {
+    try {
+      const id = payload?.agent?.session?.id
+      const sel = payload?.agent?.model !== undefined && typeof payload.agent.model.current === 'function' ? payload.agent.model.current() : null
+      if (sel !== null && typeof sel === 'object' && sel.provider === GPU_ROUTE) {
+        const refused = machines.modelRefusal(id)
+        if (refused !== null) throw new Error(refused)
+      }
+    } catch (e) { if (e instanceof Error && e.message.startsWith('NOT DONE.')) throw e }
+    return next()
+  })
   mountUntrusted(ctx)
   mountTurnUsage(ctx)
   mountTeamTools(ctx)

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { kbInsightLedger } from './index.js'
 import { applyWorkflow, cleanStages, readWorkflowList } from './kyber-workflow.mjs'
+import { applyMachinePolicy } from './agent-machine-policy.mjs'
 
 const core = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
 const between = (a, b) => { const i = core.indexOf(a); const j = core.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return core.slice(i, j) }
@@ -21,12 +22,13 @@ const make = (ui = {}) => {
     state.calls.push([op, a])
     if (op === 'kybers/yaml') return { ok: true, text: state.yml }
     if (op === 'kybers/save' && a.workflow) { const c = cleanStages(a.workflow.stages, ['writer', 'checker']); if (c.ok !== true) return c; const r = applyWorkflow(state.yml, { topology: a.workflow.topology, stages: c.stages }); if (r.ok !== true) return r; state.yml = r.text; return { ok: true } }
+    if (op === 'kybers/save' && a.machine) { const r = applyMachinePolicy(state.yml, a.machine); if (r.ok !== true) return r; state.yml = r.text; return { ok: true } }
     if (op === 'kybers/ui-save' && a.workflows) { state.ui = { ...state.ui, workflows: readWorkflowList(a.workflows) }; return { ok: true } }
     if (op === 'kybers/ui-save') { for (const k of ['starters', 'tags', 'name']) if (a[k] !== undefined) state.ui = { ...state.ui, [k]: a[k] }; return { ok: true } }
     if (op === 'kybers/quality') return { ok: false }
     return { ok: true } } }
   const deps = { host, kbWfTraducteur: flows, kbe: (en) => en, load: async () => { state.loads++; if (state.down) { live.error = 'down'; return } Object.assign(live, { data: read(), error: null }) }, state: live, inflight: null, kbStartersFromUi: (u) => u.starters || [], kbStarterNorm: (s) => s, kbCallAgentId: (a, b) => a + '/' + b, kbCallsRead: async () => null, kbCallsWrite: async () => ({ ok: false, error: 'no' }), kbConnectSeam: () => null, kbSkillCatalog: async () => ({}), kbttsCharger: async () => ({ engines: [] }), kbmPrefsGet: () => ({}), kbmPrefsSet: () => {}, kbConnScan: () => null, KB_DEFAULT_ICONS: [], kbIconCache: {}, KB_SWATCHES: [] }
-  const f = new Function(...Object.keys(deps), between('const kbAgentRoles =', '\n    // ── ') + ';return { kbAgentSheet, kbAgentPut, kbAgentFlows, kbYmlRolePrompt }')(...Object.values(deps))
+  const f = new Function(...Object.keys(deps), between('const kbAgentRoles =', '\n    // ── ') + ';return { kbAgentSheet, kbAgentPut, kbAgentFlows, kbYmlRolePrompt, kbYmlMachine }')(...Object.values(deps))
   return { state, it, now, ...f }
 }
 globalThis.fetch = async () => ({ ok: false })
@@ -110,6 +112,30 @@ test('a thinking level is written on the role, for its model or for its fallback
   await kbAgentPut(it, 'level', { role: 'writer', of: 'model', id: 'high' })
   await kbAgentPut(it, 'level', { role: 'writer', of: 'fallback', id: 'off' })
   assert.deepEqual(state.calls.filter(([op]) => op === 'kybers/save').map(([, a]) => a.roles), [{ writer: { reasoningEffort: 'high' } }, { writer: { fallbackReasoningEffort: 'off' } }])
+})
+
+test('the client reader of the machine block accepts the two limits and ignores anything else', () => {
+  const { kbYmlMachine } = make()
+  assert.deepEqual(kbYmlMachine('id: a\nroles:\n  - id: x\n'), { size: 'any', gpu: 'any' })
+  assert.deepEqual(kbYmlMachine('machine:\n  size: large\n  gpu: no\nroles:\n  - id: x'), { size: 'large', gpu: 'no' })
+  assert.deepEqual(kbYmlMachine('machine:\n  size: huge\n  gpu: yes\nroles:\n  - id: x'), { size: 'any', gpu: 'any' })
+  assert.deepEqual(kbYmlMachine('machine:\n  size: small\nroles:\n  - id: x'), { size: 'small', gpu: 'any' })
+})
+
+test('machine size and GPU live in the agent file, read back in its sheet, and invalid values are refused', async () => {
+  const { state, it, kbAgentPut, kbAgentSheet } = make()
+  assert.deepEqual((await kbAgentSheet(it, 'writer', null)).machine, { size: 'any', gpu: 'any' })
+  assert.deepEqual(await kbAgentPut(it, 'machine', { size: 'small', gpu: 'no' }), { ok: true })
+  assert.match(state.yml, /\nmachine:\n  size: small\n  gpu: no\n/)
+  assert.deepEqual((await kbAgentSheet(it, 'writer', null)).machine, { size: 'small', gpu: 'no' })
+  const before = state.yml
+  for (const bad of [null, {}, { size: 'huge', gpu: 'any' }, { size: 'small', gpu: 'yes' }, { size: 'small' }]) {
+    const r = await kbAgentPut(it, 'machine', bad)
+    assert.equal(r.ok, false, JSON.stringify(bad))
+  }
+  assert.equal(state.yml, before, 'a refused machine setting writes nothing')
+  assert.deepEqual(await kbAgentPut(it, 'machine', { size: 'any', gpu: 'any' }), { ok: true })
+  assert.doesNotMatch(state.yml, /^machine:/m, 'defaults remove the block')
 })
 
 test('what could not be read again is not written over', async () => {

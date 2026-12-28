@@ -14195,6 +14195,23 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       return null
     }
+    /** The agent's `machine:` block in its kyber.yml (`size`: any/small/medium/large, `gpu`: any/no). Unknown or missing values read as no limit; the host refuses invalid writes. */
+    const kbYmlMachine = (text) => {
+      const out = { size: 'any', gpu: 'any' }
+      const lines = String(text || '').replace(/\r/g, '').split('\n')
+      let inBlock = false
+      for (const line of lines) {
+        if (!inBlock) { if (/^machine:\s*(?:#.*)?$/.test(line)) inBlock = true; continue }
+        if (line.trim() === '' || /^\s*#/.test(line)) continue
+        if (!/^\s/.test(line)) break
+        const m = /^ {2}(size|gpu):\s*(.*)$/.exec(line)
+        if (m === null) continue
+        const v = m[2].replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '')
+        if (m[1] === 'size' && ['any', 'small', 'medium', 'large'].includes(v)) out.size = v
+        else if (m[1] === 'gpu' && ['any', 'no'].includes(v)) out.gpu = v
+      }
+      return out
+    }
     const kbAgentPrefKey = (it) => 'kbm.team.' + it.rootId + '.' + it.k.id
     const kbAgentVoices = async (it) => {
       const got = await kbttsCharger()
@@ -14320,6 +14337,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         kinds: { telegram: kbAgentLogo('telegram'), whatsapp: kbAgentLogo('whatsapp') }, links: links === null ? null : links.map((l) => ({ id: l.id, kind: l.kind, logo: kbAgentLogo(l.kind), label: l.label, mine: l.agent === k.id, who: l.agent === 'kaby' ? 'Kaby' : (names[l.agent] || l.agent) })),
         starters: kbStartersFromUi(k.ui).map((s) => ({ title: s.title, prompt: s.prompt })), tags: Array.isArray((k.ui || {}).tags) ? k.ui.tags.map(String) : [],
         flows: kbAgentFlows(k, yml), yaml: yml,
+        machine: kbYmlMachine(yml || ''),
         icons: KB_DEFAULT_ICONS.filter((x) => Array.isArray(kbIconCache[x])).slice(0, 36).map((x) => ({ id: x, nodes: kbIconCache[x] })), colors: KB_SWATCHES,
         quality: kp === null || typeof kp.score !== 'number' ? null : { score: kp.score, parts: [[kbe('Your approvals', 'Tes avis'), kp.kpis.approbation.pct], [kbe('Jobs finished', 'Travaux terminés'), kp.kpis.completion.pct], [kbe('Skills', 'Skills'), kp.kpis.skills.pct], [kbe('Speed', 'Rapidité'), kp.kpis.reactivite.score]].filter((x) => typeof x[1] === 'number') }, talks: talks,
       }
@@ -14354,6 +14372,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       model: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { provider: a.provider, model: a.model } } }),
       fallback: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { fallback: a.model } } }),
       level: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { [a.of === 'fallback' ? 'fallbackReasoningEffort' : 'reasoningEffort']: a.id } } }),
+      machine: (it, a) => host.call('kybers/save', { path: it.k.file, roles: {}, machine: { size: a.size, gpu: a.gpu } }),
       prompt: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { prompt: a.text } } }),
       skills: (it, a) => host.call('kybers/save', { path: it.k.file, roles: {}, skills: a.names }),
       flow: (it, a) => kbAgentFlowWrite(it, a.flow, a.act),
