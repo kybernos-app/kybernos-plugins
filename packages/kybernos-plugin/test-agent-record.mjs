@@ -11,7 +11,7 @@ const between = (a, b) => { const i = core.indexOf(a); const j = core.indexOf(b,
 const flows = new Function(between('const kbWfTraducteur = (() => {', '\n})()') + '\n})();return kbWfTraducteur')()
 const YML = ['id: content', 'mission: Publish', 'roles:', '  - id: writer', '    role: lead', '    model: m1', '    prompt: |', '      You are Maya.', '', '      - Short sentences.', '        Always.', '  - id: checker', '    role: worker', '    prompt: Reads again.', 'topology: loop', 'stages:', '  - id: draft', '    roles: [writer]', '    mode: once', '  - id: review', '    roles: [checker]', '    inputs: [draft]', '    mode: untilConverged', '    maxRounds: 3', '    adversarial: true', '    until: "nothing left to correct"', '    loopBack: draft', '  - id: publish', '    roles: [writer]', '    inputs: [review]', '    when: "the review is good"', ''].join('\n')
 
-const make = (ui = {}) => {
+const make = (ui = {}, extra = {}) => {
   const state = { yml: YML, ui: { name: 'Content', icon: 'pen', color: '#112233', category: 'Web', hosted: true, ...ui }, calls: [], loads: 0 }
   // what the core last read of the disk, taken as a copy: `it` is what the page was drawn with and never changes by itself, as in React
   const read = () => ({ roots: [{ id: 'r', path: '/k', kybers: [structuredClone({ id: 'content', file: '/k/content/kyber.yml', ui: state.ui, roles: [{ id: 'writer', model: 'm1' }, { id: 'checker', prompt: 'Reads again.' }] })] }] })
@@ -23,7 +23,7 @@ const make = (ui = {}) => {
     if (op === 'kybers/save' && a.workflow) { const c = cleanStages(a.workflow.stages, ['writer', 'checker']); if (c.ok !== true) return c; const r = applyWorkflow(state.yml, { topology: a.workflow.topology, stages: c.stages }); if (r.ok !== true) return r; state.yml = r.text; return { ok: true } }
     if (op === 'kybers/ui-save' && a.workflows) { state.ui = { ...state.ui, workflows: readWorkflowList(a.workflows) }; return { ok: true } }
     if (op === 'kybers/ui-save') { for (const k of ['starters', 'tags', 'name']) if (a[k] !== undefined) state.ui = { ...state.ui, [k]: a[k] }; return { ok: true } }
-    if (op === 'kybers/quality') return { ok: false }
+    if (op === 'kybers/quality') return extra.quality === undefined ? { ok: false } : extra.quality
     return { ok: true } } }
   const deps = { host, kbWfTraducteur: flows, kbe: (en) => en, load: async () => { state.loads++; if (state.down) { live.error = 'down'; return } Object.assign(live, { data: read(), error: null }) }, state: live, inflight: null, kbStartersFromUi: (u) => u.starters || [], kbStarterNorm: (s) => s, kbCallAgentId: (a, b) => a + '/' + b, kbCallsRead: async () => null, kbCallsWrite: async () => ({ ok: false, error: 'no' }), kbConnectSeam: () => null, kbSkillCatalog: async () => ({}), kbttsCharger: async () => ({ engines: [] }), kbmPrefsGet: () => ({}), kbmPrefsSet: () => {}, kbConnScan: () => null, KB_DEFAULT_ICONS: [], kbIconCache: {}, KB_SWATCHES: [] }
   const f = new Function(...Object.keys(deps), between('const kbAgentRoles =', '\n    // ── ') + ';return { kbAgentSheet, kbAgentPut, kbAgentFlows, kbYmlRolePrompt }')(...Object.values(deps))
@@ -135,4 +135,25 @@ test('the last runs are listed, newest first', () => {
   const line = (ts, role, outcome) => JSON.stringify({ ts, role, outcome, model: 'm' })
   const r = kbInsightLedger([line('2026-12-01T10:00:00Z', 'writer', 'ok'), line('2026-12-02T10:00:00Z', 'checker', 'failed')].join('\n'), Date.UTC(2026, 10, 30), Date.UTC(2026, 11, 5))
   assert.deepEqual(r.recent.map((x) => [x.role, x.outcome]), [['checker', 'failed'], ['writer', 'ok']])
+})
+
+test('the sheet keeps the real quality trend, day by day, and invents no reading', async () => {
+  const quality = {
+    ok: true, score: 82,
+    kpis: { approbation: { pct: 90 }, completion: { pct: 80 }, skills: { pct: 70 }, reactivite: { score: 100 } },
+    tendance: [
+      { day: '2026-12-01', score: 80 }, { day: '2026-12-02', score: null },
+      { day: '2026-12-03', score: 85 }, { day: 'not-a-day', score: 12 },
+      { day: '2026-12-04', score: '88' }, { day: '2026-12-05' }, null,
+    ],
+  }
+  const { it, kbAgentSheet } = make({}, { quality })
+  const s = await kbAgentSheet(it, 'writer', null)
+  assert.equal(s.quality.score, 82)
+  assert.deepEqual(s.quality.tendance, [{ day: '2026-12-01', score: 80 }, { day: '2026-12-02', score: null }, { day: '2026-12-03', score: 85 }])
+  assert.deepEqual(s.quality.parts.map(([name]) => name), ['Your approvals', 'Jobs finished', 'Skills', 'Speed'])
+  const empty = await make({}, { quality: { ok: true, score: null, kpis: {}, tendance: [] } }).kbAgentSheet(it, 'writer', null)
+  assert.equal(empty.quality, null)
+  const trendOnly = await make({}, { quality: { ok: true, score: null, kpis: {}, tendance: [{ day: '2026-12-01', score: 81 }, { day: '2026-12-02', score: 83 }] } }).kbAgentSheet(it, 'writer', null)
+  assert.deepEqual(trendOnly.quality, { score: null, parts: [], tendance: [{ day: '2026-12-01', score: 81 }, { day: '2026-12-02', score: 83 }] })
 })
