@@ -19,12 +19,12 @@ for (const d of T.KB_MENU_FIXED) if (d.icon !== null) entry[d.id] = d.icon
 const classic = {}
 for (const d of T.KB_MENU_FIXED) if (d.icon !== null) classic[d.icon] = d.classic
 
-ok('the one table holds the nine fixed rows, eight of them with an icon-set entry (all different)', T.KB_MENU_FIXED.length === 9 && Object.keys(entry).length === 8 && new Set(Object.values(entry)).size === 8, entry)
+ok('the one table holds the ten fixed rows, eight of them with an icon-set entry (all different)', T.KB_MENU_FIXED.length === 10 && Object.keys(entry).length === 8 && new Set(Object.values(entry)).size === 8, entry)
 ok('the old two tables are gone (one registry, not two)', !/const KB_MENU_ENTRY\b/.test(SRC) && !/const KB_MENU_CLASSIC\b/.test(SRC))
 const built = SRC.slice(SRC.indexOf('const built = {'), SRC.indexOf('const rowsShown = '))
 // Every row of the table is drawn by the menu from its line of the table (the icon, the name key): no second list of rows to keep in step.
 ok('every row of the table is built by the menu through `rowOf`, which reads the line icon from the table', T.KB_MENU_FIXED.every((d) => new RegExp("\\b" + d.id + ": \\(\\) => rowOf\\('" + d.id + "'").test(built)) && /const rowOf = \(id, badge, active, onClick, extra\) => row\(id, Icon\(kbMenuFixed\(id\)\.classic, 15\)/.test(SRC), T.KB_MENU_FIXED.map((d) => d.id))
-ok('the rows that are not in the icon-set table are the ones with no entry (documents)', T.KB_MENU_FIXED.filter((d) => d.icon === null).every((d) => d.id === 'documents'), T.KB_MENU_FIXED.filter((d) => d.icon === null).map((d) => d.id))
+ok('the rows that are not in the icon-set table are the ones with no entry (AI Agents, documents)', T.KB_MENU_FIXED.filter((d) => d.icon === null).every((d) => ['aiagents', 'documents'].includes(d.id)), T.KB_MENU_FIXED.filter((d) => d.icon === null).map((d) => d.id))
 ok('the row helper draws its icon through the registry (but for Kaby\'s own portrait)', /: kbMenuIcon\(id, ico, active === true\)/.test(SRC) && /h\('span', \{ className: 'kb4-ico' \}, iconNode\)/.test(SRC))
 ok('without a registry (or with the classic set) the line icon is returned as it was', /return fallback\n\}/.test(SRC) && /typeof svg === 'string'/.test(SRC))
 ok('the menu redraws when the set changes', /addEventListener\('kb-icons-change'/.test(SRC) && /removeEventListener\('kb-icons-change'/.test(SRC))

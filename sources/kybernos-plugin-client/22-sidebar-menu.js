@@ -60,7 +60,7 @@
     const KB_BIZ_MAX = 8
     const KB_BIZ_ID = /^[a-z][a-z0-9-]{1,23}$/
     /** The pages the core already has: a business row cannot take their id. */
-    const KB_BIZ_TAKEN = ['applications', 'pinned-app', 'gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiteams', 'deliverables', 'cloudcomputer']
+    const KB_BIZ_TAKEN = ['applications', 'pinned-app', 'gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiagents', 'aiteams', 'deliverables', 'cloudcomputer']
     const kbBizText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= max && !/[<>]/.test(v)
     /** `{ ok: true, row }` (the row as the menu keeps it) or `{ ok: false, errors }`. Never throws. */
     const kbBizCheck = (entry, taken) => {
@@ -230,6 +230,10 @@
       const t = e !== undefined && kbMenuPrefsPlain(e.label) ? e.label[lang] : undefined
       return typeof t === 'string' && t !== '' ? t : null
     }
+    // A row that came out of another one: an arrangement written before it knows only the old row, so the new one stands right before it, shown or hidden like it.
+    // kybernos-theme (`menuBorn`) reads an arrangement the same way.
+    const KB_MENU_BORN = Object.freeze([['aiagents', 'aiteams']])
+    const kbMenuWithBorn = (entries) => KB_MENU_BORN.reduce((l, [id, from]) => (l.some((e) => kbMenuPrefsPlain(e) && e.id === id) ? l : l.flatMap((e) => (kbMenuPrefsPlain(e) && e.id === from ? [{ id, shown: e.shown, order: e.order }, e] : [e]))), entries)
     /**
      * The rows the person sees, in order. `rows` is `[{ id, node }]` in the default order (the rows this install draws); `prefs` a MENU DOC or null (the default menu:
      * `rows` come back as they are). A listed row is shown or hidden by its entry and goes first, by `order`; a row that is not listed keeps its default order after
@@ -240,7 +244,7 @@
       const list = Array.isArray(rows) ? rows.filter((r) => r !== null && r !== undefined) : []
       if (prefs === null || prefs === undefined || !Array.isArray(prefs.entries)) return list.filter((r) => r.off !== true)
       const entries = new Map()
-      prefs.entries.forEach((e, i) => {
+      kbMenuWithBorn(prefs.entries).forEach((e, i) => {
         if (kbMenuPrefsPlain(e) && typeof e.id === 'string' && typeof e.shown === 'boolean' && !entries.has(e.id)) entries.set(e.id, { shown: e.shown, order: Number.isFinite(e.order) ? e.order : i, at: i })
       })
       const listed = list.filter((r) => entries.has(r.id) && entries.get(r.id).shown === true).sort((a, b) => entries.get(a.id).order - entries.get(b.id).order || entries.get(a.id).at - entries.get(b.id).at)
@@ -907,6 +911,7 @@
       // is kbMenuDefaultIds (flags: kbMenuFlags; plugin-declared rows: kbMenuDeclared, flat after Agent Teams, no pack renames them, docs/dev/business-menu.md).
       const rowOf = (id, badge, active, onClick, extra) => row(id, Icon(kbMenuFixed(id).classic, 15), badge, active, onClick, extra)
       const declared = kbMenuDeclared()
+      const onAgents = shown === 'kybers' || shown === 'gallery' || shown === 'kaby' || shown === 'teamedit' || shown === 'teaminfo' || shown === 'detail' || shown === 'marketplace' || shown === undefined || shown === null || shown === 'spokesperson'
       const built = {
         // The Cloud Computer, right under « New chat »: its state is the dot. It opens the Kaby page, which holds the computer's details.
         // Hidden for now (KB_SHOW_CLOUD_COMPUTER_ROW): the page and the new-chat card still show the computer.
@@ -926,7 +931,9 @@
         tasks: () => rowOf('tasks', (KB_TASKS_COUNT !== null && KB_TASKS_COUNT !== undefined) ? KB_TASKS_COUNT : 0, shown === 'tasks', () => openPage({ view: 'tasks' }), h(KbRowState, { k: 'tasks' })),
         connectors: () => rowOf('connectors', 0, shown === 'connectors', () => openPage({ view: 'connectors' }), h(KbRowState, { k: 'connectors' })),
         skills: () => rowOf('skills', c.skills, shown === 'skills', () => openPage({ view: 'skills' }), h(KbLearnedDot)),
-        aiteams: () => rowOf('aiteams', c.kybers, shown === 'kybers' || shown === 'gallery' || shown === 'kaby' || shown === 'teamedit' || shown === 'teaminfo' || shown === 'detail' || shown === 'marketplace' || shown === undefined || shown === null, () => openPage({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null })),
+        // Two entries of the same page (kbAgentsAt): the one that is lit is the list the page stands on.
+        aiagents: () => rowOf('aiagents', s.data === null || s.data === undefined ? 0 : c.agents + 1, onAgents && s.agentsAt !== 'teams', () => openPage(kbAgentsAt('agents'))),
+        aiteams: () => rowOf('aiteams', c.teams, onAgents && s.agentsAt === 'teams', () => openPage(kbAgentsAt('teams'))),
         // The states of the rows Creations took over (Kaby's suggestions waiting on Dashboards, an app that needs a connection) show on this row now.
         deliverables: () => rowOf('deliverables', arts.length > 0 ? kbArtCountLabel(arts.length, artsCut) : 0, shown === 'artifacts' || shown === 'artview' || (typeof shown === 'string' && kbCreationSources.folds(shown) === true), () => openPage({ view: 'artifacts' }),
           kbCreationSources.list().filter((sx) => sx.foldsRow !== null).map((sx) => h(KbRowState, { key: sx.id, k: sx.foldsRow, source: sx, onOpen: (view) => openPage({ view }) }))),
@@ -975,7 +982,7 @@
             },
             h('span', { className: 'kb4-plus' }, Icon('plus', 15)),
             h('span', { className: 'kb4-nct' }, kbt('menu.newchat'))),
-          (KB_SHOW_NEWCHAT_SPLIT === true && pickOpen === true ? kbTeamPicker(teams, sel, () => openPage({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null }), pickAnchor) : null)),
+          (KB_SHOW_NEWCHAT_SPLIT === true && pickOpen === true ? kbTeamPicker(teams, sel, () => openPage(kbAgentsAt('teams')), pickAnchor) : null)),
         // The rows, in the person's arrangement (kbMenuArrange): the default order and the rows this install draws come from kbMenuDefaultIds, the rows themselves from `built` above.
         rowsShown.map((r) => r.node),
         h(KbPinnedAppsBlock, { shown, pinnedAppId: state.pinnedAppId, openPage, artifacts: arts }),

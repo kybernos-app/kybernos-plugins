@@ -227,6 +227,8 @@
       else next[key] = true
       set({ expanded: next })
     }
+    // « AI Agents » and « Teams » are two entries of one page: `agentsAt` is the list it stands on, `agentsGo` moves each time somebody asks for one.
+    const kbAgentsAt = (at) => ({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null, agentsAt: at === 'teams' ? 'teams' : 'agents', agentsGo: (state.agentsGo || 0) + 1 })
     const openPanel = () => {
       set({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null })
       try { if (layoutSvc !== undefined && layoutSvc !== null && typeof layoutSvc.selectPanel === 'function') layoutSvc.selectPanel('kybers') } catch (e) { }

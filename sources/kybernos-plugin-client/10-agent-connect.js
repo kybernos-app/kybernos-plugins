@@ -998,6 +998,18 @@
     /** The screens kybernos-db draws for « AI Agents » and « Teams », when that bundle is there. */
     const kbAgentScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Agents; return typeof S === 'function' ? S : null } catch (e) { return null } }
     const KB_AGENT_SCREENS_TRIES = 10
+    /** Those screens (`find` reads them), asked for again while kybernos-db loads: `undefined` until known, `null` when that bundle is not there. */
+    const useKbScreens = (find) => {
+      const [at, setAt] = React.useState(() => ({ found: find(), tries: 0 }))
+      React.useEffect(() => {
+        if (at.found !== null || at.tries >= KB_AGENT_SCREENS_TRIES) return undefined
+        const timer = window.setTimeout(() => setAt((v) => ({ found: find(), tries: v.tries + 1 })), 100)
+        return () => window.clearTimeout(timer)
+      }, [at])
+      return at.found !== null ? at.found : at.tries < KB_AGENT_SCREENS_TRIES ? undefined : null
+    }
+    /** What a module needs to show the core's own conversation over its screens, or null when this page was not given the means. */
+    const kbScreenChat = (props) => (props !== null && props !== undefined && typeof props.renderSlot === 'function' ? { Chat: KbBusinessChat, runtime: { SessionProvider: props.SessionProvider, renderSlot: props.renderSlot } } : null)
     /** The face of Kaby as a picture those screens can show. Empty when it cannot be drawn: they have an icon. */
     const kbKabyPic = () => { try { const f = window.__KB_KABY_FACE__; return f ? 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(f.svg(document, f.who(), 48))) : '' } catch (e) { return '' } }
 
@@ -1103,12 +1115,7 @@
       }, [s.view])
       kbUseIconsRev()
       React.useEffect(() => { kbLoadIconNodes() }, [])
-      const [screens, setScreens] = React.useState(() => ({ found: kbAgentScreens(), tries: 0 }))
-      React.useEffect(() => {
-        if (screens.found !== null || screens.tries >= KB_AGENT_SCREENS_TRIES) return undefined
-        const timer = window.setTimeout(() => setScreens((v) => ({ found: kbAgentScreens(), tries: v.tries + 1 })), 100)
-        return () => window.clearTimeout(timer)
-      }, [screens])
+      const screens = useKbScreens(kbAgentScreens)
       const screenAct = React.useRef(() => undefined)
       React.useEffect(() => {
         const mine = (op, arg) => screenAct.current(op, arg)
@@ -1568,6 +1575,7 @@
         else if (op === 'voice') set({ view: 'spokesperson', spokesSection: null })
         else if (op === 'market') { setHubTab('marketplace'); set({ view: 'marketplace' }) }
         else if (op === 'help') setHelpOpen(true)
+        else if (op === 'at') { const now = arg === 'teams' ? 'teams' : 'agents'; if (state.agentsAt !== now) set({ agentsAt: now }) }
         else if (op === 'reload') load(undefined, true)
         else if (op === 'approvals') return typeof window.__KB_OPEN__ === 'function' && window.__KB_OPEN__({ view: 'approvals' })
         else if (op === 'templates') return KB_MARKET_TEAMS.map((x) => ({ id: x.id, name: x.name, category: x.category, desc: x.desc, mission: x.mission, tags: x.tags, look: { color: kbHex(x.color), nodes: Array.isArray(kbIconCache[x.icon]) ? kbIconCache[x.icon] : null }, members: x.roles.map((r) => ({ id: r.id, name: r.name || r.id, job: r.prompt })), steps: x.stages.length, installed: teams.some((y) => y.k.id === x.id) }))
@@ -1589,10 +1597,10 @@
         else return false
         return true
       }
-      if (hubTab === 'teams' && screens.found === null && screens.tries < KB_AGENT_SCREENS_TRIES) return h('p', { className: 'kbg-empty', role: 'status' }, kbt('kbui.loading'))
-      if (hubTab === 'teams' && screens.found !== null) {
+      if (hubTab === 'teams' && screens === undefined) return h('p', { className: 'kbg-empty', role: 'status' }, kbt('kbui.loading'))
+      if (hubTab === 'teams' && screens !== null) {
         return h('div', { className: 'kbg-root', 'data-kb-page': 'aiteams', style: { position: 'relative' } },
-          h(screens.found, { chat: props !== null && props !== undefined && typeof props.renderSlot === 'function' ? { Chat: KbBusinessChat, runtime: { SessionProvider: props.SessionProvider, renderSlot: props.renderSlot } } : null }),
+          h(screens, { chat: kbScreenChat(props), at: s.agentsAt === 'teams' ? 'teams' : 'agents', go: s.agentsGo || 0 }),
           (helpOpen === true ? h('div', { role: 'dialog', 'aria-modal': true, 'aria-label': kbt('kbui.kybers.vs.at'), 'data-kb': 'agents-help', style: { position: 'absolute', inset: 0, zIndex: 20, overflow: 'auto', padding: '20px', background: 'var(--dsw-alias-bg-base)' } }, helpPanel) : null),
           (hubNotice !== '' ? h('div', { role: 'status', className: 'kb8-pills', 'data-kb': 'agents-notice', style: { position: 'absolute', left: '20px', bottom: '16px', zIndex: 21 } }, h('button', { type: 'button', className: 'kb8-pill', title: kbt('kbui.close'), onClick: () => setHubNotice('') }, hubNotice)) : null),
           (shareItem !== null ? h(KbShareDialog, { item: shareItem, onClose: () => setShareItem(null) }) : null))

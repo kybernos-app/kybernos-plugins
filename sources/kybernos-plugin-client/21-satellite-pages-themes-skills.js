@@ -788,7 +788,7 @@
       return Object.keys(menu.labels).map((k) => k + ': ' + kbThLabel(menu.labels[k])).join(' · ')
     }
     /** The dictionary's key of the default name of each menu row a template may rename (the names the menu shows when its registry is not there). */
-    const KB_TH_ROW_KEYS = { kyber: 'kbui.kyber', tasks: 'menu.tasks', connectors: 'kbui.connecteurs', skills: 'kbui.skills', aiteams: 'menu.aiteams', deliverables: 'menu.deliverables', dashboards: 'kbui.dashboards', documents: 'kbui.documents', projects: 'menu.projects' }
+    const KB_TH_ROW_KEYS = { kyber: 'kbui.kyber', tasks: 'menu.tasks', connectors: 'kbui.connecteurs', skills: 'kbui.skills', aiagents: 'menu.aiagents', aiteams: 'menu.aiteams', deliverables: 'menu.deliverables', dashboards: 'kbui.dashboards', documents: 'kbui.documents', projects: 'menu.projects' }
     /** The default name of a menu row in the page's language: the dictionary's, or the row's id when the dictionary does not know it. */
     const kbThRowWord = (id) => {
       const k = Object.prototype.hasOwnProperty.call(KB_TH_ROW_KEYS, id) ? KB_TH_ROW_KEYS[id] : null
@@ -1333,11 +1333,17 @@
     // "Documents" stays hidden by KB_SHOW_DOCS: its page and its entry
     // only exist if the flag is raised.
     const kbPageHead = (title) => h('div', { className: 'kb6-head' }, h('h1', { className: 'kb6-title' }, title))
+    /** The screens kybernos-db draws for the skills, when that bundle is there. */
+    const kbSkillScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Skills; return typeof S === 'function' ? S : null } catch (e) { return null } }
+    // One page for the skills, wherever they are opened from: the module. The page of kybernos-skills only stands in when kybernos-db is not there.
     const KbSkillsView = (props) => {
+      const screens = useKbScreens(kbSkillScreens)
       // Session displayed by the host (same source as KybersMain): it follows the
       // session selection, so the page reloads on the right project.
       const us = (props !== null && props !== undefined) ? props.useSessions : null
       const sid = (typeof us === 'function') ? us((st) => (st.ids && st.ids.length ? st.ids[0] : null)) : null
+      if (screens === undefined) return h('p', { className: 'kbg-empty', role: 'status' }, kbt('kbui.loading'))
+      if (screens !== null) return h('div', { className: 'kbg-root', 'data-kb-page': 'skills' }, h(screens, { chat: kbScreenChat(props) }))
       // The Skills page draws its own header (title, help, bar, primary action) like Connectors: no outer title. The bar's tools go down as props.
       return h('div', { className: 'kbg-root', 'data-kb-page': 'skills' }, h(SkillsMount, { sessionId: sid, toolbar: { KbToolbar: KbToolbar, useToolbarState: useToolbarState } }))
     }

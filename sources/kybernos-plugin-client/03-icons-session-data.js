@@ -28,6 +28,7 @@ const LUCIDE = {
   kbDash: ['M4 20.5h16', 'M7 17v-5', 'M12 17V6.5', 'M17 17v-8'],
   kbDoc: ['~M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M14 3v5h5', 'M9 13h6', 'M9 17h4'],
   kbScreen: ['~M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M8 21h8', 'M12 17v4'],
+  kbAgent: ['~M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20a7.5 7.5 0 0 1 15 0', 'M19 3.5v4M17 5.5h4'],
   kbBot: ['~M7 6.5h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z', 'M7 6.5h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z', 'M12 3v3.5', 'M9 12v1.5', 'M15 12v1.5'],
   // The Tools cards: one glyph per tool.
   fileCheck: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'm9 15 2 2 4-4'],
@@ -255,6 +256,7 @@ const KB_MENU_FIXED = Object.freeze([
   Object.freeze({ id: 'tasks', icon: 'auto', classic: 'kbBolt', nameKey: 'menu.tasks' }),
   Object.freeze({ id: 'connectors', icon: 'plug', classic: 'kbApps', nameKey: 'kbui.connecteurs' }),
   Object.freeze({ id: 'skills', icon: 'skills', classic: 'kbSpark', nameKey: 'kbui.skills' }),
+  Object.freeze({ id: 'aiagents', icon: null, classic: 'kbAgent', nameKey: 'menu.aiagents' }),
   Object.freeze({ id: 'aiteams', icon: 'teams', classic: 'kbTeam', nameKey: 'menu.aiteams' }),
   Object.freeze({ id: 'deliverables', icon: 'creations', classic: 'kbCube', nameKey: 'menu.deliverables' }),
   Object.freeze({ id: 'documents', icon: null, classic: 'kbDoc', nameKey: 'kbui.documents' }),

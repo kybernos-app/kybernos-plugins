@@ -3118,12 +3118,14 @@ window.__ModuleLoader__.load({
       }
       /** The key of the page language in a row's `label`, or null (a language the labels do not cover: the default name is shown). */
       const menuLabelKey = () => { const l = lang(); const two = l === 'kybernos' ? 'fr' : String(l).slice(0, 2).toLowerCase(); return MENU_LANGS.indexOf(two) >= 0 ? two : null }
+      /** A row that came out of another one (« AI Agents » out of « Teams »): an arrangement written before it shows or hides it like the old row, right before it. The menu does the same (kbMenuWithBorn). */
+      const menuBorn = (entries) => (entries.some((e) => e.id === 'aiagents') ? entries : entries.flatMap((e) => (e.id === 'aiteams' ? [{ id: 'aiagents', shown: e.shown, order: e.order }, e] : [e])))
       /**
        * The rows as the person sees them for an arrangement (a MENU DOC or null): [{ id, icon, base, name, shown, label, listed }] in display order.
        * Listed rows come first, by `order`; the others keep their default order after them. A name is `label[page language]` or the default one.
        */
       const menuView = (doc, rows) => {
-        const ents = doc === null || doc === undefined ? [] : doc.entries
+        const ents = doc === null || doc === undefined ? [] : menuBorn(doc.entries)
         const byId = {}
         rows.forEach((r) => { byId[r.id] = r })
         const key = menuLabelKey()

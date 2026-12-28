@@ -1978,6 +1978,13 @@ section('menu: what the page shows, and how an edit changes it')
   const ids = (v) => v.map((x) => x.id).join()
   const hide = (id) => (l) => { l.find((x) => x.id === id).shown = false }
   check('the default menu shows every row of this install, in the default order', ids(T.menuView(null, R)) === 'kyber,tasks,connectors,skills,aiteams,front-desk,deliverables' && T.menuView(null, R).every((v) => v.shown && v.name === v.base))
+  // « AI Agents » came out of « Teams »: an arrangement written before it follows what the person chose for Teams.
+  const born = R.flatMap((r) => (r.id === 'aiteams' ? [{ id: 'aiagents', icon: 'kybers', name: 'Agents IA' }, r] : [r]))
+  const before = (shown) => ({ v: 1, entries: [{ id: 'aiteams', shown, order: 0 }, { id: 'kyber', shown: true, order: 1 }], unlisted: 'hide', locked: false })
+  const seen = (doc) => T.menuView(doc, born).filter((v) => v.shown).map((v) => v.id).join()
+  check('an arrangement older than « AI Agents » shows it right before Teams when Teams is shown, and hides it when Teams is hidden', seen(before(true)) === 'aiagents,aiteams,kyber' && seen(before(false)) === 'kyber', [seen(before(true)), seen(before(false))])
+  const chosen = before(true); chosen.entries.push({ id: 'aiagents', shown: false, order: 2 })
+  check('...an arrangement that names « AI Agents » itself is kept as written', seen(chosen) === 'aiteams,kyber', seen(chosen))
   const hidden = T.menuEdit(null, R, hide('skills'))
   check('hiding a row stores a FULL arrangement (one entry per row), only that row hidden, new rows shown later', hidden.entries.length === 7 && hidden.entries.filter((e) => !e.shown).map((e) => e.id).join() === 'skills' && hidden.unlisted === 'show' && hidden.locked === false, hidden)
   check('...it is not the default menu, and showing the row again gives back the default menu (null)', T.menuIsDefault(hidden, R) === false && T.menuEdit(hidden, R, (l) => { l.find((x) => x.id === 'skills').shown = true }) === null)

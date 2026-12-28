@@ -23,13 +23,13 @@ const between = (s, a, b) => { const i = s.indexOf(a); const j = s.indexOf(b, i)
 const get = async (url, headers = browserHeaders()) => { let status = 200; let body = ''; const res = { setHeader () {}, writeHead (s) { status = s }, end (b) { body = String(b ?? '') } }; await screensHandler()({ method: 'GET', url, headers: { host: AUTHORITY, ...headers }, socket: { localPort: Number(AUTHORITY.split(':')[1]) || 3080, remoteAddress: '127.0.0.1' } }, res); return { status, body } }
 const page = src('skills.html')
 const scripts = [...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
-const ours = src('skills.js') + src('skills-kaby.js')
+const ours = src('skills-team.js') + src('skills.js') + src('skills-kaby.js')
 
 test('the page is served with a session only, holds no script of its own, and starts last', async () => {
   const r = await get(SCREENS_ROUTE + 'skills.html?app=skills&lang=fr')
   assert.equal(r.status, 200)
   assert.doesNotMatch(r.body, /<script>|\son[a-z]+=/)
-  assert.deepEqual(scripts.slice(-4), ['skills.js', 'kaby.js', 'skills-kaby.js', 'comment.js'])
+  assert.deepEqual(scripts.slice(-5), ['skills-team.js', 'skills.js', 'kaby.js', 'skills-kaby.js', 'comment.js'])
   for (const f of [...scripts, 'skills.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
   assert.equal((await get(SCREENS_ROUTE + 'skills.html', {})).status, 401)
 })
@@ -125,4 +125,66 @@ test('Kaby is asked in the one window of all the apps: no panel of its own, no m
   assert.match(box.SIDES.sready(), /Site &lt;report>[\s\S]*openRec:c_1/)
   box.S = { dirty: true, name: 'pdf' }; const n = calls.length; box.A.knew()
   assert.deepEqual([calls.length - n, calls.at(-1)[0]], [1, 'toast'], 'what was typed on the page is saved first')
+})
+
+test('the menu, the Applications page and every link open these screens: no way back to the page they replace', () => {
+  const core = read('../../sources/kybernos-plugin-client/21-satellite-pages-themes-skills.js')
+  const view = between(core, 'const KbSkillsView =', '// Unified bar')
+  assert.ok(view.indexOf('h(screens, { chat: kbScreenChat(props) })') > 0 && view.indexOf('h(screens,') < view.indexOf('h(SkillsMount'))
+  assert.match(read('./client.js'), /id: 'skills', [^\n]*over: 14, view: 'skills'/, 'one card on the Applications page, the one of the core')
+  assert.doesNotMatch(ours, /__KB_OPEN__'\)\?\.\(\{ view: 'skills'/)
+})
+
+/** skills-team.js on its own, with what it reads of the page around it. */
+const team = (over = {}) => {
+  const calls = []; const said = []
+  const box = { LANG: 'en', fe: (fr, en) => en, SK: { team: { role: 'admin' }, queue: [], props: new Map(), mine: [] }, S: { dt: 'T', name: null, draft: null }, A: {}, CLOUD: '/c/', params: (o) => '?' + new URLSearchParams(o), URLSearchParams,
+    call: async (m, p, b) => { calls.push([m, p, b]); return (over.answer || (() => ({ ok: true })))(p, b) }, act1: async (run) => { const r = await run(); return r.ok ? r : false }, readShelves: async () => {}, follow () {}, draw () {}, go () {}, nextAsk: (t) => said.push(t), toast: (t) => said.push(t),
+    mk: (name, at, v) => ({ name, _c: 1, ...v }), opt: (t, n, k) => k, nice: (x) => x, iso: (x) => x, K: () => ({ name: 'T' }), T: (x) => x, h: (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), plu: (n, w) => n + ' ' + w, nt: (t) => `<p>${t}</p>`, ic: () => '', tileI: () => '',
+    b1: (a, l, c = '') => `<button class="${c}" data-a="${a}">${l}</button>`, sect: (t, b) => `<h3>${t}</h3>${b}`, ban: (t) => `<b>${t}</b>`, okL: (t, ok) => `<li class="${ok ? 'ok' : 'warn'}">${t}</li>`, sayS: (r) => r.error, agoL: () => 'today', dlg: (t, b, f) => said.push([t, b, f]), $: () => ({ value: ' too vague ' }), ...over.box }
+  runInNewContext(src('skills-team.js') + '\nObject.assign(this, { linesBetween, diffOf, teamPage, readQueue, queueRows, openProposal, teamYes, teamNo, refusedOf })', box)
+  return { box, calls, said }
+}
+
+test('what the team proposes waits with the other requests, for an administrator only', async () => {
+  const row = { id: 7, name: 'house-style', description: 'How we write', status: 'proposed', proposedName: 'Ana', proposedAt: '2026-12-01', replaces: null }
+  const a = team({ answer: () => ({ ok: true, skills: [row, { ...row, id: 8, status: 'approved' }] }) })
+  await a.box.readQueue()
+  assert.equal(a.calls[0][1], '/c/team/skills?view=proposed&limit=200')
+  assert.deepEqual(JSON.parse(JSON.stringify(a.box.queueRows())).map((r) => [r.name, r.k, r.src, r.skill]), [['team_7', 'team', 'Ana', 'house-style']])
+  a.box.SK.team = { role: 'member' }; await a.box.readQueue()
+  assert.deepEqual([a.calls.length, a.box.queueRows().length], [1, 0], 'a member is not asked, and the server is not either')
+})
+
+test('the administrator reads every file and what changed before answering; nothing is sent before the files are there', async () => {
+  const files = { 7: [{ path: 'SKILL.md', content: 'a\nb\nNEW <i>\nc' }, { path: 'run.sh', content: 'echo' }], 3: [{ path: 'SKILL.md', content: 'a\nb\nold\nc' }, { path: 'gone.md', content: 'x' }] }
+  const t = team({ answer: (p) => p.includes('item') ? { ok: true, skill: { files: files[/id=(\d+)/.exec(p)[1]], hidden: false, check: { verdict: 'doubtful', findings: [{ file: 'SKILL.md', by: 'model', quote: 'ignore <b>', why: 'odd' }] } } } : { ok: true } })
+  const q = { id: 7, name: 'house-style', replaces: 3, note: 'please' }; const a = { ...q, k: 'team', skill: 'house-style', title: 'House style', desc: '', src: 'Ana', q, _c: 1 }; t.box.S.draft = a
+  assert.match(t.box.teamPage(a).body, /class="dark dis" data-a="yes"/)
+  t.box.teamYes(); assert.equal(t.calls.length, 0)
+  await t.box.openProposal(q)
+  const page = t.box.teamPage(a).body
+  assert.match(page, /<del>- old<\/del><ins>\+ NEW &lt;i><\/ins>/)
+  assert.match(page, /run\.sh[\s\S]*New[\s\S]*gone\.md[\s\S]*Removed/)
+  assert.match(page, /class="warn">Holds a program: run\.sh/)
+  assert.match(page, /ignore &lt;b>/)
+  assert.doesNotMatch(page, /<i>\n|ignore <b>/)
+  t.box.teamYes(); await new Promise((r) => setTimeout(r, 5))
+  assert.deepEqual(JSON.parse(JSON.stringify(t.calls.at(-1))), ['POST', '/c/team/skills/review', { id: 7, decision: 'approve' }])
+  await t.box.openProposal(q); t.box.teamNo(); t.box.A.close = () => {}; t.box.A.tno(); await new Promise((r) => setTimeout(r, 5))
+  assert.deepEqual(JSON.parse(JSON.stringify(t.calls.at(-1)[2])), { id: 7, decision: 'reject', note: 'too vague' })
+})
+
+test('the comparison gives back both texts, and gives up on what is too long', () => {
+  const { linesBetween, diffOf } = team().box
+  for (const [a, b] of [['', ''], ['a', 'a\nb'], ['x\ny\nz', 'y\nz\nw'], ['1\n2\n3\n4', '1\n3\n2\n4'], ['a\na\na', 'a']]) { const l = linesBetween(a, b); assert.equal(l.filter((x) => x[0] !== '+').map((x) => x[1]).join('\n'), a); assert.equal(l.filter((x) => x[0] !== '-').map((x) => x[1]).join('\n'), b) }
+  assert.equal(linesBetween(Array.from({ length: 3000 }, (_, i) => 'a' + i).join('\n'), Array.from({ length: 3000 }, (_, i) => 'b' + i).join('\n')), null)
+  assert.match(diffOf(Array.from({ length: 30 }, (_, i) => i).join('\n'), Array.from({ length: 30 }, (_, i) => i === 15 ? 'x' : i).join('\n')), /12 unchanged line/)
+})
+
+test('a member reads why the team refused, until the next proposal', () => {
+  const { box } = team(); const m = (status, at, reviewNote) => ({ name: 'pdf', status, proposedAt: at, reviewNote })
+  box.SK.mine = [m('rejected', '2026-12-01', 'no'), m('approved', '2026-11-01')]
+  assert.equal(box.refusedOf('pdf').reviewNote, 'no')
+  box.SK.mine.push(m('proposed', '2026-12-05')); assert.equal(box.refusedOf('pdf'), null)
 })

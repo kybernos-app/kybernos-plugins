@@ -228,7 +228,9 @@ window.KB_START = async () => {
   const rows0 = rows; rows = (...x) => { const l = rows0(...x), i = l.findIndex(r => r.kaby); if (i > 0) l.unshift(...l.splice(i, 1)); return l; };
   /* one button for Kaby, a line of the menu with its name */
   const side0 = drawSide; drawSide = () => { side0(); const b = $('#side [data-a=brush]'); if (!b) return; b.className = 'mkby' + (b.classList.contains('on') ? ' on' : ''); b.querySelector('.ic')?.insertAdjacentHTML('afterend', `<span>${fe('Demander à Kaby', 'Ask Kaby')}</span>`); b.setAttribute('aria-label', fe('Demander à Kaby', 'Ask Kaby')); $('#side .ah').after(b); };
-  const draw0 = draw; draw = () => { draw0(); agTidy(); };
+  const draw0 = draw; draw = () => { draw0(); agTidy(); const at = S.page !== 'doc' ? '' : S.dt === t.name ? 'teams' : S.dt === a.name ? 'agents' : ''; if (at && at !== AG.at) agHost('at', AG.at = at); };
+  /* the menu of Kybernos has an entry for each of the two lists */
+  addEventListener('message', e => { if (e.source === parent && e.origin === location.origin && ['agents', 'teams'].includes(e.data?.kbScreenGo)) A.nav(e.data.kbScreenGo === 'teams' ? t.name : a.name); });
   A.refresh = async () => { agHost('reload'); await agRead(); draw(); toast(fe('À jour', 'Up to date')); }; A.retry = () => location.reload(); A.add = () => A.agnew(); A.save = A.act = A.del1 = A.rename = A.dup = A.kadd = () => false;
   A.dset = A.editSide = A.quick = A.cols = A.imp = () => toast(fe('Cette page garde sa forme', 'This page keeps its shape')); A.appmenu = (_, el) => { el.classList.add('up'); pop(el, mi('phone', fe('Un porte-parole au téléphone', 'A spokesperson on the phone'), 'agvoice') + '<hr>' + mi('grid-2x2', T('All apps'), 'apps'), { w: 260 }); };
   if (!KCHAT) A.brush = () => {};

@@ -52,3 +52,4 @@ button.tl{height:auto!important;padding:6px 0;align-items:center}button.tl>span:
 .skdf.out{background:var(--redb);color:var(--red)!important}.kdf{display:grid;gap:6px}.kdf .skdf{overflow-wrap:anywhere}.kdf .ic{flex:none}
 a.bt{text-decoration:none;color:var(--ink)}
 @media(min-width:761px) and (max-width:1120px){.hd :is([data-a=kimp],[data-a=kscout]) span{display:none}}
+.raw.df{white-space:pre-wrap;overflow-wrap:anywhere}pre.raw.df>*{display:block;font-style:normal;text-decoration:none;padding:0 6px;border-radius:4px}.df ins{background:var(--greenb);color:var(--green)}.df del{background:var(--redb);color:var(--red)}.df i{color:var(--ink3);padding-block:4px}.dt1 summary code{overflow-wrap:anywhere}.fs>.nt+.dt1,.fs>h3+.dt1{margin-top:0;border-top:0;padding-top:0}

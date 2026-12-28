@@ -49,7 +49,7 @@ test('the files share one page: no name is declared twice, every icon and every 
 })
 
 test('what it asks of the page around, the core answers; what an agent may do is written on one route only', () => {
-  const act = between(core, 'screenAct.current = (op, arg) => {', "if (hubTab === 'teams' && screens.found === null")
+  const act = between(core, 'screenAct.current = (op, arg) => {', "if (hubTab === 'teams' && screens === undefined")
   const ops = new Set([...ours.matchAll(/agHost\((?:r\.kaby \? )?'([a-z]+)'/g)].map((m) => m[1]))
   assert.ok(ops.size >= 10)
   for (const op of [...ops, 'open']) assert.ok(act.includes("op === '" + op + "'"), op)
@@ -92,10 +92,10 @@ test('its chat tells Kaby that only the person starts, pauses and frees an agent
 })
 
 test('the core shows these screens, waits a second for them, and keeps its gallery without them', () => {
-  assert.match(read('./client.js'), /Agents: Page\.Agents \}\)/)
+  assert.match(read('./client.js'), /Agents: Page\.Agents, Skills: Page\.Skills \}\)/)
   const hub = between(core, 'const TeamsHub = (props) => {', "h('h1', { className: 'kb6-title' }, kbDomainTitle('aiteams'")
-  assert.match(hub, /screens\.found === null && screens\.tries < KB_AGENT_SCREENS_TRIES/)
-  assert.match(hub, /h\(screens\.found, \{ chat:/)
+  assert.match(hub, /screens === undefined\) return/)
+  assert.match(hub, /h\(screens, \{ chat: kbScreenChat\(props\), at: /)
   assert.match(hub, /delete window\.__KB_AGENTS__/)
   const row = new Function('kbTeamFailedRoles', 'kbHasAvatar', 'kbAvatarUrl', 'kbHex', 'kbIconCache', 'KB_DEFAULT_ICON', between(core, 'const kbAgentRow =', '/** The screens kybernos-db draws') + ';return kbAgentRow')(() => 1, () => false, () => '', () => '#112233', { bot: [['path', { d: 'M0 0' }]] }, 'x')
   const r = row({ rootId: 'r', rootPath: '/k', k: { id: 'a', file: '/secret/path', ui: { name: 'Nora', icon: 'bot' }, roles: [{ id: 'lead', prompt: 'p'.repeat(900) }, null] } }, 'LIVE', true)
