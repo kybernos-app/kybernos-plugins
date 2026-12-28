@@ -1971,6 +1971,19 @@ window.__ModuleLoader__.load({
       // (OpenRouter: openrouter.ai/collections/free-models; NVIDIA NIM preview: build.nvidia.com/models → nim_type_preview).
       // The `logo` slug is a simple-icons name, turned into the logo the bundle ships by kbLogoLocalId; none → the initial.
       // A prefill writes nothing by itself: it proposes slug, baseURL and env variable name, and the person confirms with « Add ».
+      // Vercel Token Pass is a plan of Vercel AI Gateway (same endpoint and keys): only these nine featured models
+      // belong to it, while the gateway's model listing carries hundreds of others.
+      const TOKEN_PASS_MODELS = [
+        { id: 'moonshotai/kimi-k3', name: 'Kimi K3', contextWindow: 1000000, maxTokens: 131072, input: ['text', 'image'] },
+        { id: 'moonshotai/kimi-k3.1-pro', name: 'Kimi K3.1 Pro', contextWindow: 1000000, maxTokens: 262144, input: ['text', 'image'] },
+        { id: 'zai/glm-5.3', name: 'GLM 5.3', contextWindow: 1000000, maxTokens: 131072, input: ['text'] },
+        { id: 'zai/glm-5.3-flash', name: 'GLM 5.3 Flash', contextWindow: 1000000, maxTokens: 131000, input: ['text', 'image'] },
+        { id: 'zai/glm-5.4', name: 'GLM 5.4', contextWindow: 1048576, maxTokens: 262144, input: ['text', 'image'] },
+        { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', contextWindow: 1048576, maxTokens: 32768, input: ['text', 'image'] },
+        { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017', contextWindow: 1048576, maxTokens: 262144, input: ['text', 'image'] },
+        { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214', contextWindow: 1048576, maxTokens: 262144, input: ['text', 'image'] },
+        { id: 'amazon/ergo-1.0', name: 'Ergo 1.0', contextWindow: 1048576, maxTokens: 131072, input: ['text'] },
+      ]
       const PROV_CATALOG = [
         { id: 'openrouter', nom: 'OpenRouter', env: 'OPENROUTER_API_KEY', url: 'https://openrouter.ai/api/v1', logo: 'openrouter', libre: true },
         { id: 'nvidia', nom: 'NVIDIA NIM', env: 'NVIDIA_API_KEY', url: 'https://integrate.api.nvidia.com/v1', logo: 'nvidia', libre: true },
@@ -2003,6 +2016,7 @@ window.__ModuleLoader__.load({
         { id: 'digitalocean', nom: 'DigitalOcean', env: 'DIGITALOCEAN_ACCESS_TOKEN', url: 'https://inference.do-ai.run/v1', logo: 'digitalocean' },
         { id: 'hetzner', nom: 'Hetzner', env: 'HETZNER_API_KEY', url: 'https://inference.hetzner.com/api/v1', logo: 'hetzner' },
         { id: 'vercel', nom: 'Vercel AI Gateway', env: 'AI_GATEWAY_API_KEY', url: 'https://ai-gateway.vercel.sh/v1', logo: 'vercel' },
+        { id: 'vercel-token-pass', nom: 'Vercel Token Pass', env: 'AI_GATEWAY_API_KEY', url: 'https://ai-gateway.vercel.sh/v1', logo: 'vercel', models: TOKEN_PASS_MODELS },
         { id: 'requesty', nom: 'Requesty', env: 'REQUESTY_API_KEY', url: 'https://router.requesty.ai/v1', logo: null },
         { id: 'aihubmix', nom: 'AIHubMix', env: 'AIHUBMIX_API_KEY', url: 'https://aihubmix.com/v1', logo: null },
         { id: '302ai', nom: '302.AI', env: '302AI_API_KEY', url: 'https://api.302.ai/v1', logo: null },
@@ -2120,7 +2134,7 @@ window.__ModuleLoader__.load({
         const libres = new Set(PROV_CATALOG.filter((p) => p.libre === true).map((p) => p.id))
         const vus = new Set()
         const out = liste.map((p) => { vus.add(p.id); return { ...p, libre: libres.has(p.id) } })
-        for (const c of PROV_CATALOG) if (!vus.has(c.id)) out.push({ id: c.id, nom: c.nom, env: c.env, url: c.url, doc: '', logo: c.logo || false, libre: c.libre === true })
+        for (const c of PROV_CATALOG) if (!vus.has(c.id)) out.push({ id: c.id, nom: c.nom, env: c.env, url: c.url, doc: '', logo: c.logo || false, libre: c.libre === true, ...(Array.isArray(c.models) ? { models: c.models } : {}) })
         return out.sort((a, b) => a.nom.localeCompare(b.nom, 'en', { sensitivity: 'base' }))
       }
       const catDe = (slug) => KB_CATALOGUE.find((p) => p.id === slug) || null
@@ -5749,8 +5763,14 @@ window.__ModuleLoader__.load({
         if (String(d.key || '').trim() !== '' && typeof next.apiKeyEnv !== 'string') next.apiKeyEnv = kbPvKeyRef(slug)
         return next
       }
+      /** The curated models of a catalog entry (a provider that only serves a named subset), or null. Pure. */
+      const kbPvCuratedModels = (entry) => {
+        if (!kbPvIsObj(entry) || !Array.isArray(entry.models)) return null
+        const rows = kbPvRows(entry.models)
+        return rows.length > 0 ? rows : null
+      }
       /** Add draft → the profile to create. Pure. */
-      const kbPvNewProfile = (d) => {
+      const kbPvNewProfile = (d, entry) => {
         const slug = String(d.id || '').trim().toLowerCase()
         if (d.newSubscription && slug === 'openai-codex') {
           const models = kbPvMergeModels([], d.models)
@@ -5763,7 +5783,8 @@ window.__ModuleLoader__.load({
         // No `retryPolicy` and no empty `modelOverrides`: DSH 0.2.0-rc.2 rejects the old `{ attempts, … }` shape
         // (measured: "retryPolicy expected { mode: \"normal\", maxRetries?, … }"), and the engine's own default
         // (normal mode, bounded by the plugin's cap of 10) is what a new route should get.
-        const models = kbPvMergeModels([], d.models)
+        const curated = d.tab === 'catalog' ? kbPvCuratedModels(entry) : null
+        const models = kbPvMergeModels([], curated !== null ? curated : d.models)
         if (models.length > 0) prof.models = models
         return prof
       }
@@ -5795,7 +5816,7 @@ window.__ModuleLoader__.load({
         const taken = KBM.routes.concat(KBM.parked.map((p) => p.slug))
         const block = kbPvAddBlock(d, taken)
         if (block !== null) throw new Error(m('kb.pv.err.' + block))
-        const prof = kbPvNewProfile(d)
+        const prof = kbPvNewProfile(d, d.tab === 'catalog' ? catDe(slug) : null)
         // A route the installed catalog does not describe serves nothing until its models are
         // listed (measured on gmicloud, 08/10: the native add refuses with “resolves no models”).
         // A catalog add with a pasted key asks the endpoint over the wire — the same

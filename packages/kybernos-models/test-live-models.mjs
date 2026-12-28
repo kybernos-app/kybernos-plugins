@@ -2,7 +2,8 @@
 //
 //   node packages/kybernos-models/test-live-models.mjs
 import assert from 'node:assert/strict'
-import { endpointOk, fetchLive, keyFor, liveModels, listingUrl, pickApi, probeModel, probeProtocol, baseFor, PROBES, profileOf, readListing, freeOf, requestHeaders, resolveTarget, mergeLiveModels, refreshProviderModels, refreshAllProviders, MAX_RESPONSE_BYTES } from './live-models.mjs'
+import { endpointOk, fetchLive, keyFor, liveModels, listingUrl, pickApi, probeModel, probeProtocol, baseFor, PROBES, profileOf, readListing, curatedListing, freeOf, requestHeaders, resolveTarget, mergeLiveModels, refreshProviderModels, refreshAllProviders, MAX_RESPONSE_BYTES } from './live-models.mjs'
+import { readFileSync } from 'node:fs'
 import { kbLiveMount } from './index.js'
 import { sessionSource } from './session-guard.mjs'
 import { SESSION_SECRET, browserHeaders } from './lib-session-test.mjs'
@@ -521,5 +522,70 @@ await ok('the refresh route answers one provider and all of them, signed-in only
   assert.deepEqual(all.json.results.map((r) => r.route), ['opencode-go'])
   assert.equal((await call(h, { body: { route: '../x' } })).status, 400)
 })
+
+// ── Vercel Token Pass: a curated catalogue list on a gateway that lists hundreds of models ──
+{
+  const catalog = JSON.parse(readFileSync(new URL('./provider-catalog.json', import.meta.url), 'utf8'))
+  const tok = catalog.providers.find((p) => p.id === 'vercel-token-pass')
+  const WANT = ['moonshotai/kimi-k3', 'moonshotai/kimi-k3.1-pro', 'zai/glm-5.3', 'zai/glm-5.3-flash', 'zai/glm-5.4',
+    'deepseek/deepseek-v4.1-flash', 'deepseek/deepseek-v4.1-flash-1017', 'deepseek/deepseek-v4.1-flash-1214', 'amazon/ergo-1.0']
+
+  await ok('the catalogue ships Vercel Token Pass on the AI Gateway endpoint with exactly its nine featured models', () => {
+    assert.ok(tok !== undefined)
+    assert.equal(tok.nom, 'Vercel Token Pass')
+    assert.equal(tok.env, 'AI_GATEWAY_API_KEY')
+    assert.equal(tok.url, 'https://ai-gateway.vercel.sh/v1')
+    assert.equal(tok.logo, true)
+    assert.deepEqual(tok.models.map((m) => m.id), WANT)
+    assert.equal(curatedListing(null), null)
+    assert.equal(curatedListing({}), null)
+    assert.equal(curatedListing({ models: [] }), null)
+    assert.deepEqual(curatedListing(tok).map((m) => m.id), WANT)
+    assert.deepEqual(curatedListing(tok)[0], { id: 'moonshotai/kimi-k3', name: 'Kimi K3', contextWindow: 1000000, maxTokens: 131072, inputModalities: ['text', 'image'] })
+    assert.deepEqual(curatedListing(tok)[2], { id: 'zai/glm-5.3', name: 'GLM 5.3', contextWindow: 1000000, maxTokens: 131072, inputModalities: ['text'] })
+  })
+
+  await ok('the live answer of Vercel Token Pass is cut to the curated nine, in curated order; the gateway still answers once', async () => {
+    const full = { data: [
+      { id: 'openai/gpt-9', name: 'Elsewhere', context_window: 400000 },
+      ...tok.models.map((m) => ({ id: m.id, name: m.name, context_window: m.contextWindow, max_output_tokens: m.maxTokens, modalities: { input: m.input } })),
+      { id: 'alibaba/qwen-max', name: 'Not Token Pass' },
+    ] }
+    const { f, seen } = fakeFetch(200, full)
+    const r = await liveModels({ route: 'vercel-token-pass' }, { ...services(), entry: tok, fetch: f })
+    assert.equal(r.ok, true)
+    assert.equal(seen.length, 1)
+    assert.equal(seen[0].url, 'https://ai-gateway.vercel.sh/v1/models')
+    assert.deepEqual(r.models.map((m) => m.id), WANT)
+    assert.equal(r.models.length, 9)
+    assert.equal(r.models[0].name, 'Kimi K3')
+    assert.equal(r.models[0].contextWindow, 1000000)
+    assert.equal(r.models[0].maxTokens, 131072)
+    assert.deepEqual(r.models[0].inputModalities, ['text', 'image'])
+    assert.ok(!JSON.stringify(r).includes('openai/gpt-9'))
+  })
+
+  await ok('a refused Vercel key is still refused, never hidden behind the curated list', async () => {
+    const r = await liveModels({ route: 'vercel-token-pass' }, { ...services(), entry: tok, fetch: fakeFetch(401, { error: { message: 'bad key' } }).f })
+    assert.equal(r.ok, false)
+    assert.equal(r.error, 'refused')
+    assert.equal(r.status, 401)
+  })
+
+  await ok('the refresh of Vercel Token Pass adds only missing curated models and never the rest of the gateway', async () => {
+    const writes = []
+    const full = { data: [{ id: 'openai/gpt-9' }, { id: 'alibaba/qwen-max' }, ...tok.models.map((m) => ({ id: m.id, name: m.name }))] }
+    const r = await refreshProviderModels('vercel-token-pass', {
+      settings: refreshSettings({ 'vercel-token-pass': { apiKeyEnv: 'AI_GATEWAY_API_KEY', models: [{ id: 'moonshotai/kimi-k3', name: 'Kimi K3' }] } }),
+      credentials: refreshCredentials, entry: tok, fetch: fakeFetch(200, full).f,
+      writeModels: async (route, models, revision) => { writes.push({ route, models, revision }) },
+    })
+    assert.equal(r.status, 'ok')
+    assert.deepEqual(r.added, WANT.slice(1))
+    assert.equal(writes.length, 1)
+    assert.deepEqual(writes[0].models.map((m) => m.id), WANT)
+    assert.ok(!JSON.stringify(writes[0].models).includes('openai/gpt-9'))
+  })
+}
 
 console.log(n + ' checks passed')
