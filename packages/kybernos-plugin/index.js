@@ -11850,6 +11850,7 @@ function boot(ctx) {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
         const body = await readJsonBody(req) || {}
         if (body.op === 'prefs') return sendJson(res, 200, wsMemory.setPrefs(body))
+        if (body.op === 'edit' || body.op === 'remove') return sendJson(res, 200, wsMemory.change(body, body.op === 'remove'))
         if (body.op !== undefined && body.op !== 'add') return sendJson(res, 400, { ok: false })
         return sendJson(res, 200, wsMemory.add(body))
       } }), 'kybernos: route workspace-memory')

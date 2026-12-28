@@ -29,7 +29,7 @@ const typing1 = () => !!document.activeElement?.matches?.('#main :is(input,texta
 const reD = () => { MK.dlg && $('#dlg').open ? MK.dlg() : draw(); }, redraw = k => { reD(); if (k) $(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); };
 const askK = t => { if (!kaby({ text: t })) askKaby(t); };
 Object.assign(A, {
-  mkedit: p => { MK.open = p; draw(); const e = $(`[data-mk="${CSS.escape(p)}"]`); e?.focus(); e?.select?.(); },
+  mkedit: p => { MK.open = p; draw(); const e = $(`[data-mk="${CSS.escape(p)}"]`); e?.focus(); /* a long text is continued, a short one is replaced */ if (e?.tagName === 'TEXTAREA') e.setSelectionRange(e.value.length, e.value.length); else e?.select?.(); },
   mkflip: p => { const [o, f] = at(p); if (o) setP(p, !o[f]); },
   mkfilt: a => { const i = a.lastIndexOf('|'), k = a.slice(0, i); MK.filt[k] = a.slice(i + 1); MK.pg[k.replace(/:f$/, '')] = 0; redraw(k + a.slice(i + 1)); return 'keep'; },
   mkkaby: t => askK(t), mkgo: a => { const i = a.indexOf('|'), n = a.slice(i + 1); go({ dt: T1(a.slice(0, i)).name, name: n || undefined }); $('#main').scrollTop = 0; },

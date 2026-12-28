@@ -142,6 +142,29 @@ try {
   assert.equal(m.get('w-1', { query: 42 }).notes.length, 3, 'a non-string query is ignored, not a filter')
   ok('list/search filter by tag and query without touching the stored notes, and refuse an unknown tag')
 
+  {
+    // changing and removing, in a home of its own: the counts below stay those of the notes added above
+    const own = mkdtempSync(join(tmpdir(), 'kb-ws-memory-change-'))
+    try {
+      mkdirSync(join(own, 'storages'), { recursive: true }); writeFileSync(join(own, 'storages', 'workspace.json'), JSON.stringify(table))
+      const c = createWorkspaceMemory({ home: own, now: () => 5 })
+      c.add({ workspaceId: 'w-1', text: 'First', tag: '' }); c.add({ workspaceId: 'w-1', text: 'Second', tag: 'privacy' })
+      const id = c.get('w-1').notes.find((n) => n.text === 'First').id
+      assert.equal(c.change({ workspaceId: 'w-1', id, text: ' First,\nchanged ', tag: 'routing' }).ok, true)
+      const now = c.get('w-1').notes
+      assert.deepEqual(now.map((n) => [n.text, n.tag]).sort(), [['First, changed', 'routing'], ['Second', 'privacy']])
+      assert.equal(now.find((n) => n.text === 'First, changed').id, id)
+      assert.equal(c.change({ workspaceId: 'w-1', id, text: '  ' }).ok, false)
+      assert.equal(c.change({ workspaceId: 'w-1', id, text: 'x', tag: 'other' }).ok, false)
+      assert.equal(c.change({ workspaceId: 'w-2', id }, true).error, 'unknown-note', 'a note of another workspace is out of reach')
+      assert.equal(c.change({ workspaceId: 'nope', id }, true).error, 'unknown-workspace')
+      assert.equal(c.change({ workspaceId: 'w-1', id }, true).ok, true)
+      assert.deepEqual(c.get('w-1').notes.map((n) => n.text), ['Second'])
+      assert.equal(c.change({ workspaceId: 'w-1', id }, true).error, 'unknown-note')
+      ok('a note is changed or removed by its id, in its own workspace only')
+    } finally { rmSync(own, { recursive: true, force: true }) }
+  }
+
   // isolation: another workspace's note never crosses over
   r = m.add({ workspaceId: 'w-2', text: 'OTHER-WORKSPACE-SECRET', tag: 'privacy' })
   assert.equal(r.ok, true)

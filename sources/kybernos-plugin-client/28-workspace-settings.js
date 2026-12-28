@@ -2369,7 +2369,7 @@ video.kb6-avfull{max-height:70vh;border-radius:8px}
 /* ── Fiche « Partager » : popover ancré sous le bouton (repli centré), 380 px,
    rayon 14 ; tuiles d'icône 36 px ; badges d'état réel (Synchronisé / Local). ── */
 .kbsp-overlay{position:fixed;inset:0;z-index:90}
-.kbsp-overlay.center{display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-overlay);padding:16px}
+.kbsp-overlay.center{display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.32);padding:16px}
 .kbsp-card{box-sizing:border-box;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:flex;flex-direction:column;overflow:hidden;outline:none;color:var(--dsw-alias-label-primary)}
 .kbsp-overlay.anch .kbsp-card{position:fixed}
 .kbsp-overlay.center .kbsp-card{width:min(380px,100%);max-height:min(640px,92vh)}

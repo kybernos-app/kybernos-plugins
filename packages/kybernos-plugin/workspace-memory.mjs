@@ -7,7 +7,7 @@
 //    « unreadable », writes are refused (never overwrite what could not be read) and no block reaches a prompt.
 //  - Injected through the `systemPrompt.context` seam (no engine patch), like the workspace instructions and context,
 //    and only when the workspace's « Use memory in chats » switch is on (on by default, like the approved V2 screen).
-//  - No learning from chats: notes are only added by the person. Notes are never edited or removed here.
+//  - No learning from chats: notes are only added, changed and removed by the person.
 //
 // Everything is synchronous and guarded: a missing or broken file is « no memory », never an error in a turn.
 import { randomUUID } from 'node:crypto'
@@ -180,6 +180,32 @@ export function createWorkspaceMemory ({ home, now = () => Date.now() }) {
       if (cur.notes.length >= MAX_NOTES) return { ok: false, error: 'too-many', max: MAX_NOTES }
       const note = { id: randomUUID(), text: t, tag: g, at: now() }
       const next = [note].concat(cur.notes).slice(0, MAX_NOTES)
+      all[workspaceId] = { notes: next, useInChats: cur.useInChats, updatedAt: now() }
+      try { write(all) } catch (e) { return { ok: false, error: 'store-write-failed' } }
+      return { ok: true, workspaceId, note, count: next.length }
+    },
+    /** Changes the text or the tag of one note (what is not given stays), or removes it. The order and the date of the others do not move. */
+    change ({ workspaceId, id, text, tag }, remove = false) {
+      const w = known(workspaceId)
+      if (w === null) return { ok: false, error: 'unknown-workspace' }
+      const t = text === undefined ? undefined : cleanNoteText(text)
+      const g = tag === undefined ? undefined : cleanTag(tag)
+      if (remove !== true) {
+        if (t === undefined && g === undefined) return { ok: false, error: 'bad-text' }
+        if (t === null) return { ok: false, error: 'bad-text' }
+        if (t === '') return { ok: false, error: 'empty-text' }
+        if (t !== undefined && t.length > MAX_NOTE_CHARS) return { ok: false, error: 'too-long', max: MAX_NOTE_CHARS }
+        if (g === null) return { ok: false, error: 'bad-tag' }
+      }
+      const st = readStore()
+      if (st.ok !== true) return { ok: false, error: 'store-unreadable' }
+      const all = { ...st.data.workspaces }
+      const cur = entryOf(all, workspaceId)
+      if (Object.hasOwn(all, workspaceId) && cur.notes.length !== all[workspaceId]?.notes?.length) return { ok: false, error: 'store-unreadable' }
+      const was = cur.notes.find((n) => n.id === id)
+      if (was === undefined) return { ok: false, error: 'unknown-note' }
+      const note = remove === true ? was : { ...was, text: t === undefined ? was.text : t, tag: g === undefined ? was.tag : g }
+      const next = remove === true ? cur.notes.filter((n) => n.id !== id) : cur.notes.map((n) => (n.id === id ? note : n))
       all[workspaceId] = { notes: next, useInChats: cur.useInChats, updatedAt: now() }
       try { write(all) } catch (e) { return { ok: false, error: 'store-write-failed' } }
       return { ok: true, workspaceId, note, count: next.length }

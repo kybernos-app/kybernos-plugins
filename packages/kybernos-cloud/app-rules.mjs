@@ -170,7 +170,8 @@ export function createAppRules ({ files, now = Date.now }) {
 
 /** « GMAIL_SEND_EMAIL » in words, for the card and the answer. */
 export const actWords = (use) => { const app = use.key.split(':').pop(); const a = String(use.act); const words = (use.key.startsWith('app:') && use.key !== 'app:*' ? wordsAfter(a, app) : a).replace(/[_-]+/g, ' ').trim().toLowerCase(); return words === '' ? a : words }
-export const askWords = (title, who, use, shown) => ({ en: title + ': ' + who + ' wants to run « ' + actWords(use) + ' ». ' + shown, fr: title + ' : ' + who + ' veut lancer « ' + actWords(use) + ' ». ' + shown })
+const both = (fr, en) => ({ en, fr })
+export const askWords = (title, who, use, shown) => both(`${title} : ${who} veut lancer « ${actWords(use)} ». ${shown}`, `${title}: ${who} wants to run « ${actWords(use)} ». ${shown}`)
 export const refusalWords = (title, who, v) => 'NOT DONE. ' + (v.why === 'access' ? 'The person does not let ' + who + ' use ' + title + '.' : v.why === 'off' ? 'The person turned « ' + actWords(v.use) + ' » off in ' + title + ', for every agent.' : v.why === 'refused' ? 'The person said no to « ' + actWords(v.use) + ' » in ' + title + ', or did not answer.' : 'The rules the person set for their apps cannot be read right now.') +
   ' Do not try another way and do not try again: go on without it, and say so in your answer. The person changes this in Apps.'
 

@@ -50,7 +50,7 @@ test('the files share one page: no name is declared twice, every icon and every 
 })
 
 test('every word is there in both languages', () => {
-  for (const [f, s] of [['kit.js', kit], ['apps.js', src('apps.js')], ['apps-pages.js', src('apps-pages.js')]]) assert.doesNotMatch(s, /\bfe\((['"`])(?:(?!\1).)*\1\)/, f)
+  for (const [f, s] of [['kit.js', kit], ['apps.js', src('apps.js')], ['apps-pages.js', src('apps-pages.js')]]) assert.doesNotMatch(s, /\b(?:fe|a[pq]T)\((['"`])(?:(?!\1).)*\1\)/, f)
 })
 
 test('what it asks of the page around, the core and the Apps bundle answer', () => {
@@ -68,7 +68,7 @@ test('what it asks of the page around, the core and the Apps bundle answer', () 
 /* the lists, made from the answers of the routes */
 const lists = (over) => {
   const AP = { by: { gmail: { n: 'Gmail', d: 'Mail' } }, first: {}, test: {}, uses: {}, heard: { used: {}, items: {} }, rules: { apps: {}, n: {}, last: [] }, acts: {}, ...over }
-  const box = { AP, MK: { recs: {} }, LANG: 'en', fe: (f, e) => e, bdg: (t) => t, h: String, ic: () => '', Date, plu: (n, w) => `${n} ${w}s`, localStorage: { getItem: () => null, setItem () {} }, document: { addEventListener () {} }, M: () => null, host: () => null, fetch: () => null, setTimeout: () => 0, clearTimeout () {}, URL }
+  const box = { AP, MK: { recs: {} }, LANG: 'en', fe: (f, e) => e, apT: (f, e) => e, bdg: (t) => t, h: String, ic: () => '', Date, plu: (n, w) => `${n} ${w}s`, localStorage: { getItem: () => null, setItem () {} }, document: { addEventListener () {} }, M: () => null, host: () => null, fetch: () => null, setTimeout: () => 0, clearTimeout () {}, URL }
   runInNewContext(between(src('apps.js').replace(/^const AP = .*$/m, ''), 'const KCLOUD', '/* what each route last said is kept') + ';globalThis.out={conns:conns1(),tools:tools1(),sources:sources1(),gate:gate1(),via:via()}', box)
   return plain(box.out)
 }
@@ -101,7 +101,7 @@ test('a source shows the last thing it gave, and a read that failed', () => {
 
 test('a secret is typed in a password field, sent in one call, and never kept by the page', () => {
   const pages = src('apps-pages.js')
-  for (const l of pages.match(/fdL\('ap[vkx]', fe\([^)]*(?:key|value|Key)[^)]*\)[^)]*\)/g) || []) assert.match(l, /'password'/, l)
+  for (const l of pages.match(/fdL\('ap[vkx]', aqT\([^)]*(?:key|value|Key)[^)]*\)[^)]*\)/g) || []) assert.match(l, /'password'/, l)
   assert.doesNotMatch(ours, /localStorage\.setItem\([^)]*(?:key|secret|valOf)/i)
   // the only place that shows a secret is the answer that has just created it
   assert.equal([...pages.matchAll(/secretDlg\(r\.j\.secret/g)].length, 2)
