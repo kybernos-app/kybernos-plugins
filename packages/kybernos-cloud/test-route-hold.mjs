@@ -129,12 +129,14 @@ const post = (path, body, headers) => send('/kybernos-cloud/' + path, headers ==
 // ── the engine's events, fired by hand ────────────────────────────────────────────────────────────────────────────────────────────────────────
 const agentIn = (sid, cwd, extra = {}) => ({ id: sid, session: { id: sid, header: { cwd, ...extra } } })
 const fire = (event, payload) => { for (const h of listeners.get(event) || []) h(payload) }
-/** The pre-step waterfall: the plugin's listener gets `next`, and `trace` says when `next` was reached. */
-const preStep = async (agent, turn, step, trace) => {
-  const handler = (listeners.get('agent/pre-step') || [])[0]
-  assert.ok(handler !== undefined, 'the plugin registered a pre-step listener')
-  return handler({ agent, turn, step, messages: [], signal: new AbortController().signal }, async () => { trace.push('next'); return { kind: 'enter', messages: [] } })
+/** Run every registered guard, not just the first (which may be the GPU guard). */
+const runPreStep = async (payload, trace = []) => {
+  const handlers = listeners.get('agent/pre-step') || []
+  assert.ok(handlers.length > 0, 'the plugin registered a pre-step listener')
+  const enter = async () => { trace.push('next'); return { kind: 'enter', messages: [] } }
+  return handlers.reduceRight((next, handler) => () => handler(payload, next), enter)()
 }
+const preStep = (agent, turn, step, trace) => runPreStep({ agent, turn, step, messages: [], signal: new AbortController().signal }, trace)
 const active = () => (readState().active_workspace_id === undefined ? null : readState().active_workspace_id)
 
 let pass = 0
@@ -321,9 +323,9 @@ try {
 
   // 7. What is not what the engine sends breaks nothing.
   for (const junk of [{}, { agent: null }, { agent: {} }, { agent: { session: null } }, { agent: { session: { id: 'session-x-123' } }, turn: 1 }]) {
-    await (listeners.get('agent/pre-step') || [])[0](junk, async () => ({ kind: 'enter', messages: [] }))
+    await runPreStep(junk)
   }
-  assert.deepEqual(await (listeners.get('agent/pre-step') || [])[0](undefined, async () => ({ kind: 'enter', messages: [] })), { kind: 'enter', messages: [] })
+  assert.deepEqual(await runPreStep(undefined), { kind: 'enter', messages: [] })
   ok('events that are not what the engine sends break nothing, and the step still goes ahead')
 
   // 8. Not connected: nothing to hold.
