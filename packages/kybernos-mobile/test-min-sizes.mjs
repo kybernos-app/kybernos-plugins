@@ -86,6 +86,9 @@ ok('a segmented radio (it has a label) keeps its finger-sized minimum')
   const all = rules.find(r => r.selector.endsWith('button[data-kb="ncs-all"]'))
   assert.ok(all && all.body.includes('min-height: 46px'), 'leave room for rounding on both edges of See all')
   ok('See all has a margin for half-pixel placement next to the first card')
+  const create = rules.find(r => r.selector === '.kba-root .kb6-headrow .kb8-primary.kba-new-btn')
+  assert.ok(create && /position:\s*static !important/.test(create.body), 'Create must stay in the toolbar above the switches')
+  ok('Create does not float over automation switches on short screens')
 }
 
 console.log('\n' + pass + ' checks passed')

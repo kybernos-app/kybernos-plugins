@@ -1987,6 +1987,17 @@
     font-weight: 600;
     box-shadow: 0 10px 28px var(--kbmob-shadow) !important;
   }
+  /* A floating Create button intercepts taps on switches in the automation list. */
+  .kba-root .kb6-headrow .kb6-tb-trailing:has(> .kba-new-btn) {
+    margin-inline-start: auto;
+  }
+  .kba-root .kb6-headrow .kb8-primary.kba-new-btn {
+    position: static !important;
+    z-index: auto;
+    padding: 0 12px !important;
+    max-width: 100%;
+    box-shadow: none !important;
+  }
 
   /* SHEETS: the engine's menus and popovers (model, "+" commands, mode, folder, account, a session's actions) rise from the bottom edge, with a
    * handle; the page dims behind (.kbmob-scrim, drawn by client.js, which also closes the top one on a swipe down: --kbmob-drag is the finger).
