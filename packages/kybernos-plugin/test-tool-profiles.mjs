@@ -147,6 +147,8 @@ console.log('filter')
 {
   const code = filterFor('code', LIVE_TOOL_UNIVERSE)
   assert.ok(code !== null)
+  assert.ok(!code.allow.includes('vault_enterprise_trial'))
+  assert.ok(filterFor('code', [...LIVE_TOOL_UNIVERSE, 'vault_enterprise_trial']).allow.includes('vault_enterprise_trial'))
   const vault = ['vault_list', 'vault_http', 'vault_s3', 'vault_feed']
   const withVault = [...LIVE_TOOL_UNIVERSE, ...vault, 'maquette_comment_reply', 'phone_open', 'phone_calendar', 'connections_list', 'connections_search_tools', 'connections_execute', 'hubspot_record', 'hubspot_apply', 'show_business_view', 'make_widget', 'make_app', 'cua', 'computer_do', 'computer_exec', 'computer_write', 'computer_read', 'computer_list', 'computer_stop', 'android_status', 'android_install', 'android_app', 'android_screen', 'android_interact', 'android_logs', 'android_shell', 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_unknown']
   const mounted = filterFor('code', [...withVault, 'workspace_sources', 'workspace_device'])

@@ -15,7 +15,8 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { MIN_LENGTH } from './vault-mask.mjs'
-import { createRuns, createVaultTools, NAMES } from './vault-tools.mjs'
+import { createRuns, createVaultTools } from './vault-tools.mjs'
+import { createEnterpriseTrialTool } from './enterprise-trial.mjs'
 import { callerOf as cleanCaller } from './vault-access.mjs'
 import { createLearnedTools } from './learned-tools.mjs'
 
@@ -272,7 +273,8 @@ export function mountTools (ctx, seam, options = {}) {
     }, undefined, 'approval gate')
 
     // What a task is, and which turns nobody answers.
-    hook('session/event', (session, event) => {
+    const ownerMessages = new WeakSet()
+    const tracksTasks = hook('session/event', (session, event) => {
       try {
         // Stop: a payment request of this chat ends with the turn the owner stopped.
         if (isObj(event) && event.type === 'turn/end' && isObj(event.data) && isObj(event.data.reason) && event.data.reason.kind === 'aborted') {
@@ -284,13 +286,14 @@ export function mountTools (ctx, seam, options = {}) {
         const chat = chatRootOf(ctx, session && session.id)
         if (chat !== '' && chat === session.id) {
           vault.tasks.begin(chat)
+          ownerMessages.add(vault.tasks.epoch(chat))
           const content = event.data.content
           const text = Array.isArray(content) ? content.map(part => part?.text ?? '').join('') : content
           if (typeof text === 'string' && /^(?:révoquer le coffre|revoke vault)[.!]?$/iu.test(text.trim())) { vault.tasks.revoke(chat); options.feeds?.revokeChat(chat) }
         }
       } catch (e) { /* a message is not held up by this */ }
     }, undefined, 'task tracking')
-    hook('agent/inbox/claimed', ({ agent, message, turn } = {}) => {
+    const tracksRuns = hook('agent/inbox/claimed', ({ agent, message, turn } = {}) => {
       try {
         const sid = agentId(agent)
         runs.noteClaim(sid, turn, message)
@@ -298,7 +301,7 @@ export function mountTools (ctx, seam, options = {}) {
         if (typeof sid === 'string' && sid !== '' && via !== null) { vias.delete(sid); vias.set(sid, via); if (vias.size > 500) vias.delete(vias.keys().next().value) }
       } catch (e) { /* never break a turn */ }
     }, undefined, 'run tracking')
-    hook('agent/disposed', ({ agent } = {}) => { try { const id = agentId(agent); vault.tasks.forget(id); runs.forget(id); vias.delete(id) } catch (e) { /* gone */ } }, undefined, 'tracking clean-up')
+    const tracksDisposal = hook('agent/disposed', ({ agent } = {}) => { try { const id = agentId(agent); vault.tasks.forget(id); runs.forget(id); vias.delete(id) } catch (e) { /* gone */ } }, undefined, 'tracking clean-up')
 
     // The masking of every result, outermost: it sees what the other hooks decided, and has the last word.
     const masker = createResultMasker({ seam, log: say })
@@ -310,6 +313,17 @@ export function mountTools (ctx, seam, options = {}) {
 
     // The tools, only when someone can approve them.
     if (out.gate) {
+      const env = options.env ?? process.env
+      if (tracksTasks && tracksRuns && tracksDisposal && out.mask && !onCloudComputer(env)) {
+        const trial = createEnterpriseTrialTool({
+          ...guards, env, dir: seam.dir, hands: () => seam.hands(), tasks: vault.tasks, chatOf, approval: () => ctx.get('approval'),
+          localOwner: exec => {
+            const chat = chatOf(exec)
+            return !onCloudComputer(env) && agentId(exec.agent) === chat && vias.get(chat) === 'direct' && ownerMessages.has(vault.tasks.epoch(chat))
+          }
+        })
+        if (trial) vault.definitions[trial.name] = trial
+      }
       const register = (c) => {
         try {
           const registry = c !== undefined && c !== null && typeof c.get === 'function' ? c.get('tools') : undefined
@@ -321,7 +335,7 @@ export function mountTools (ctx, seam, options = {}) {
               own(off, 'tool ' + def.name)
             }
             out.tools = true
-            say('tools registered: ' + [...NAMES].join(', '))
+            say('tools registered: ' + Object.keys(vault.definitions).join(', '))
             // The apps the person taught (learned-tools.mjs): their tools come and go with the list. Not on a cloud computer: the browser and its sessions are on the person's own.
             if (!onCloudComputer(options.env ?? process.env)) {
               const learned = createLearnedTools({

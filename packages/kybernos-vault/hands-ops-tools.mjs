@@ -207,6 +207,14 @@ export function makeToolOps (ctx, { readS3 = readS3Config } = {}) {
       const verdict = check({ entries, entryId: a.entryId, url: a.url, caller: a.caller })
       if (verdict.ok !== true) throw notEntered(verdict.reason.en, verdict.code)
       const entry = verdict.entry
+      // An internal pin can only narrow an HTTP use. Validate in the same synchronous turn as withSecret.
+      const pin = params.trialPin
+      if (pin !== undefined) {
+        if (!pin || a.caller?.via !== 'direct' || params.caller.sub !== false || !Array.isArray(params.caller.teams) || params.caller.teams.length ||
+            origin !== 'https://api.scaleway.com' || !entry.origins?.includes(origin) || entry.kind !== 'apikey' || entry.status !== 'ok' ||
+            !Number.isSafeInteger(pin.version) || pin.version !== entry.version || pin.updatedAt !== entry.updatedAt ||
+            !Number.isSafeInteger(pin.until) || pin.until <= Date.now()) throw notEntered('Trial authorization changed.', 'trial_changed')
+      }
       let sent = false
       try {
         return await vault.withSecret(entry.id, { purpose: 'http ' + a.method + ' ' + verdict.origin, task: a.task, by: callerLabel(a.caller) }, async (secret) => {
@@ -238,7 +246,10 @@ export function makeToolOps (ctx, { readS3 = readS3Config } = {}) {
           let response
           sent = true // from here on the website may have the secret
           for (let hop = 0; ; hop += 1) {
-            response = await fetch(url, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(a.timeoutMs) })
+            const timeout = pin === undefined ? a.timeoutMs : Math.min(a.timeoutMs, pin.until - Date.now())
+            if (timeout <= 0) throw notEntered('Trial expired.', 'trial_changed')
+            response = await fetch(url, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(timeout) })
+            if (pin !== undefined) break // Not even a same-origin redirect may change a trial operation.
             if (![301, 302, 303, 307, 308].includes(response.status)) break
             const location = response.headers.get('location')
             let next = null

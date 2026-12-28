@@ -124,6 +124,7 @@ const PLANNING = { goal: [...GOAL_CONTROLS, 'create_goal'], timeline: TIMELINE_C
 /** Tool sets per profile, on top of {@link CORE_TOOLS}. `full` is the fallback: no restriction. */
 export const PROFILE_TOOLS = {
   code: [
+    'vault_enterprise_trial', // Only registered on an explicitly configured local host.
     ...PROGRESS_CONTROLS,
     // code intelligence, over local language servers (eager or on-demand) and lightweight AST/symbol repomap
     'mcp__lsp__load_tools',
