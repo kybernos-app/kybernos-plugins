@@ -1257,7 +1257,7 @@
   .kbmob-sheet > details > summary {
     padding: 14px 12px;
     line-height: 24px;
-    font-size: var(--kbmob-t-row, 16px);
+    font-size: var(--kbmob-t-row);
     cursor: pointer;
   }
   .kbmob-sheet-row svg,
