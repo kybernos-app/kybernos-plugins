@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { createStore, mountRoutes } from './usage-host.mjs'
+import { createStore, mountRoutes, resolveProjectOfSession } from './usage-host.mjs'
 import { createContextReader } from './context-insight.mjs'
 
 export const name = 'kybernos-usage'
@@ -31,6 +31,10 @@ export function apply (ctx) {
         writeFileSync(tmp, JSON.stringify(ledger), { mode: 0o600 })
         renameSync(tmp, file)
       },
+      // Asked on every observation: a chat may move between local workspaces, and the registry is the only authority.
+      resolveProject: (sessionId) => resolveProjectOfSession((name) => {
+        try { return ctx !== null && ctx !== undefined && typeof ctx.get === 'function' ? ctx.get(name) : undefined } catch (e) { return undefined }
+      }, sessionId),
     })
     const contextReader = createContextReader({ sessionsHome: join(dshHome(), 'sessions') })
     const mount = (webServer) => {
