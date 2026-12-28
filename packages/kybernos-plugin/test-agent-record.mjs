@@ -121,7 +121,7 @@ test('only the models that talk are offered', () => {
   const kbmTypeOf = new Function(between('const kbmTypeOf = ', 'const kbmFmtN') + ';return kbmTypeOf')()
   const models = new Function('kbmTypeOf', 'kbPriceOf', between('const kbAgentTalker = ', '/** What happened lately') + ';return kbAgentModels')(kbmTypeOf, () => null)
   const ids = (l) => models({ catalog: { providers: { p: l.map((id) => ({ id })) } } }).map((m) => m.id)
-  assert.deepEqual(ids(['claude-opus-5-6', 'gpt-5.2', 'text-embedding-3-large', 'gpt-image-2', 'gpt-4o-mini-tts', 'whisper-1', 'qwen3-32b', 'gpt-realtime', 'veo-3', 'llama-guard-4', 'bge-reranker', 'deepseek-ocr', 'mistral-large']), ['claude-opus-5-6', 'gpt-5.2', 'qwen3-32b', 'mistral-large'])
+  assert.deepEqual(ids(['claude-opus-5-6', 'gpt-5.2', 'text-embedding-3-large', 'gpt-image-2', 'gpt-4o-mini-tts', 'whisper-1', 'qwen3-32b', 'gpt-realtime', 'veo-3', 'llama-guard-4', 'bge-reranker', 'deepseek-ocr', 'recraft-v3', 'bytedance/seedance-1-pro', 'pixverse-v5', 'alibaba/wan-2.5-t2v', 'wan2.2', 'mai-voice-1', 'intfloat/multilingual-e5-large', 'e5-base', 'text2vec-base', 'mistral-large']), ['claude-opus-5-6', 'gpt-5.2', 'qwen3-32b', 'mistral-large'])
 })
 
 test('the last runs are listed, newest first', () => {

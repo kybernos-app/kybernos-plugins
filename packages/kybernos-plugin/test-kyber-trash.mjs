@@ -4,7 +4,7 @@
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, renameSync, cpSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { planTrash, moveToTrash, stampOf, KYBER_ID, PROTECTED_KYBERS } from './kyber-trash.mjs'
+import { lookToTrash, planTrash, moveToTrash, stampOf, KYBER_ID, PROTECTED_KYBERS } from './kyber-trash.mjs'
 
 let pass = 0
 let fail = 0
@@ -80,6 +80,22 @@ console.log('a rename that crosses a disk, and failures')
   const r = moveToTrash(planTrash({ rootId: 'installed', kyberId: 'rename-fails', installedRoot: root, now: NOW }), { ...ops, rename: () => { throw new Error('permission denied') } })
   check('any other failure of the rename is reported, the team stays', r.ok === false && r.code === 'io' && /permission denied/.test(r.error) && existsSync(join(root, 'rename-fails', 'kyber.yml')), r)
   check('a refused plan is handed back as it is (nothing is attempted)', moveToTrash({ ok: false, code: 'x', error: 'y' }, { exists: () => { throw new Error('touched') } }).code === 'x')
+}
+
+console.log('the look (name, picture, starters, tags) follows the team')
+{
+  const file = join(root, '.kyber-ui.json')
+  const io = { read: (p) => readFileSync(p, 'utf8'), write: (p, text) => writeFileSync(p, text) }
+  const looks = { 'with-look': { name: 'Nora', starters: ['Book'] }, 'other-team': { name: 'Kept' } }
+  const onDisk = () => JSON.parse(readFileSync(file, 'utf8'))
+  team('with-look', { 'kyber.yml': 'id: with-look\n' })
+  writeFileSync(file, JSON.stringify(looks))
+  const plan = planTrash({ rootId: 'installed', kyberId: 'with-look', installedRoot: root, now: NOW })
+  check('a trash that cannot be written: the look stays where it was', lookToTrash(plan, { ...io, write: () => { throw new Error('disk full') } }) === false && JSON.stringify(onDisk()) === JSON.stringify(looks))
+  moveToTrash(plan, ops)
+  check('the look of the removed team is in the trash with it', lookToTrash(plan, io) === true && JSON.stringify(JSON.parse(readFileSync(join(plan.to, 'kyber-ui.json'), 'utf8'))) === JSON.stringify({ 'with-look': looks['with-look'] }))
+  check('the looks of the other teams stay', JSON.stringify(onDisk()) === JSON.stringify({ 'other-team': { name: 'Kept' } }), onDisk())
+  check('nothing kept under that id, or a refused plan: nothing moves', lookToTrash(plan, io) === false && lookToTrash({ ok: false }, io) === false)
 }
 
 console.log('the wiring')

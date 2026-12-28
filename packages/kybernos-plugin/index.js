@@ -15,7 +15,7 @@ import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
 import { applyWorkflow, cleanStages, cleanWorkflowList, readWorkflowList } from './kyber-workflow.mjs'
 import { readRolePromptBlock } from './kyber-role-prompt.mjs'
 import { artifactWorkspaces } from './artifact-workspaces.mjs'
-import { planTrash, moveToTrash } from './kyber-trash.mjs'
+import { lookToTrash, moveToTrash, planTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { createWorkspaceMemory } from './workspace-memory.mjs'
 import { createWorkspaceSources } from './workspace-sources.mjs'
@@ -7650,6 +7650,13 @@ function boot(ctx) {
           copyDir: (a, b) => { cpSync(a, b, { recursive: true }) },
           removeDir: (p) => { rmSync(p, { recursive: true, force: true }) },
         })
+        // its name, its picture and its starters go with it, in the same line as the other writes of that file
+        if (moved.ok === true) {
+          const write = (p, text) => { const next = p + '.next'; writeFileSync(next, text); renameSync(next, p) }
+          const turn = kbUiSaveFile.then(() => lookToTrash(plan, { read: (p) => readFileSync(p, 'utf8'), write }))
+          kbUiSaveFile = turn.then(() => null, () => null)
+          await kbUiSaveFile
+        }
         // its rules and its budget (kybernos-cloud, agent-limits.mjs) do not wait for another agent of the same name
         if (moved.ok === true) { try { globalThis[Symbol.for('kybernos.agentLimits')]?.gone?.(str(req.kyberId)) } catch (e) { /* no limits here */ } }
         return moved

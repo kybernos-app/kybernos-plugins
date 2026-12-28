@@ -14224,7 +14224,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       return Object.values(out).sort((a, b) => a.name.localeCompare(b.name))
     }
     // an agent talks: a model that only makes images, voices, vectors or verdicts is not offered
-    const kbAgentTalker = (provider, id) => kbmTypeOf(id, kbPriceOf(provider, id)) === 'Chat' && !/speech|audio|realtime|-live|orpheus|playai|aqa|ocr|music|lyria/i.test(id)
+    const kbAgentTalker = (provider, id) => kbmTypeOf(id, kbPriceOf(provider, id)) === 'Chat' && !/speech|audio|realtime|-live|orpheus|playai|aqa|ocr|music|lyria|recraft|seedance|pixverse|hailuo|runway|voice|text2vec|(?:^|[/_-])(?:wan|e5)[-_.\d]/i.test(id)
     const kbAgentModels = (data) => {
       const all = data !== null && data !== undefined && data.catalog !== null && data.catalog !== undefined ? data.catalog.providers : null
       return Object.keys(all !== null && typeof all === 'object' ? all : {}).flatMap((p) => (Array.isArray(all[p]) ? all[p] : (all[p] !== null && Array.isArray((all[p] || {}).models) ? all[p].models : [])).map((m) => ({ provider: p, id: String(m.id), name: String(m.name || m.id) }))).filter((m) => kbAgentTalker(m.provider, m.id))

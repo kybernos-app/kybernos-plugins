@@ -59,3 +59,21 @@ export const moveToTrash = (plan, ops) => {
     return { ok: false, code: 'io', error: String(e !== null && e !== undefined && e.message !== undefined ? e.message : e) }
   }
 }
+
+/**
+ * The name, the picture, the starters and the tags of a team are kept beside it, in `.kyber-ui.json` of the kybers folder, under its id: they follow it to the trash, so that another team
+ * made later under the same id does not wake up with them. Written in the trash first, then taken out. `io` = { read(path), write(path, text) }, synchronous; `read` throws when there is no file.
+ * @returns {boolean} true when something was moved
+ */
+export const lookToTrash = (plan, io) => {
+  if (plan.ok !== true) return false
+  const path = plan.dir.slice(0, plan.dir.lastIndexOf('/')) + '/.kyber-ui.json'
+  try {
+    const all = JSON.parse(io.read(path))
+    if (all === null || typeof all !== 'object' || Array.isArray(all) || !Object.hasOwn(all, plan.id)) return false
+    const { [plan.id]: mine, ...others } = all
+    io.write(plan.to + '/kyber-ui.json', JSON.stringify({ [plan.id]: mine }, null, 2) + '\n')
+    io.write(path, JSON.stringify(others, null, 2) + '\n')
+    return true
+  } catch (e) { return false }
+}
