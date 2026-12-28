@@ -83,6 +83,9 @@ ok('a segmented radio (it has a label) keeps its finger-sized minimum')
   const title = rules.find(r => r.selector.endsWith('nav[aria-label] > span[tabindex="0"]'))
   assert.ok(title && title.body.includes('min-height: 44px'), 'the active chat title fills the header')
   ok('the view buttons, automation switches and active title reserve independent touch areas')
+  const all = rules.find(r => r.selector.endsWith('button[data-kb="ncs-all"]'))
+  assert.ok(all && all.body.includes('min-height: 46px'), 'leave room for rounding on both edges of See all')
+  ok('See all has a margin for half-pixel placement next to the first card')
 }
 
 console.log('\n' + pass + ' checks passed')

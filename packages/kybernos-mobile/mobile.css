@@ -1334,9 +1334,12 @@
     height: 44px;
     transform: translate(-50%, -50%);
   }
-  /* Keep the top pixel of See all below the header at the scroll limit. */
+  /* At half-pixel offsets the first card can win the last pixel of See all. */
   .kb8-ncs > .kb8-ncs-head {
-    margin-block-start: 2px;
+    height: 48px;
+  }
+  .kb8-ncs-head button[data-kb="ncs-all"] {
+    min-height: 46px !important;
   }
   /* the font size's arrows keep the shell's 17 x 12 inside their 36 px field (at 44 x 44 they spilled over the lines around), each reaching further out on its own side */
   [data-shortcut-modal="settings"] div > span:first-child + span:last-child:has(> button:first-child:nth-last-child(2) > svg[data-icon*="chevron-up"]) > button {
@@ -3248,7 +3251,7 @@
   html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] > span[tabindex="0"] {
     min-height: 44px;
     box-sizing: border-box;
-    padding-block: 8px;
+    padding-block: 4px;
   }
   html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] span {
     min-width: 0;
