@@ -47,9 +47,16 @@ sessionSource.secret = () => SESSION_SECRET
 const routes = []
 const mountedTools = new Set()
 const contexts = new Map()
+const receiptRoot = join(home, 'delivered')
+const receiptPath = join(receiptRoot, 'quote.txt')
+const receiptRows = [{ id: 'docs-a', path: receiptRoot, sessionIds: ['session-a'] }, { id: 'docs-b', sessionIds: [] }]
+const receiptStore = {
+  stat: async () => ({ sizeBytes: 120, revision: 'v1' }),
+  open: async () => ({ header: {}, read: async () => ({ events: [{ type: 'deliverables/presented', data: { files: [{ path: receiptPath }] } }] }), close () {} })
+}
 const service = { register: (r) => { routes.push(r); return () => {} }, registerRoute: (r) => { routes.push(r); return () => {} } }
 const ctx = new Proxy({
-  get: (name) => name === 'workspaceRegistry' ? { list: () => [{ id: 'docs-a' }, { id: 'docs-b' }], delete: () => true } : (name === 'webServer' ? service : (name === 'fs' ? {} : undefined)),
+  get: (name) => name === 'workspaceRegistry' ? { list: () => receiptRows, delete: () => true } : name === 'sessionPersistence' ? receiptStore : (name === 'webServer' ? service : (name === 'fs' ? {} : undefined)),
   inject: (_list, cb) => { try { cb(ctx) } catch (e) { /* a service that is not here */ } },
   effect: (fn) => { try { return fn() } catch (e) { return undefined } },
   on: () => {}, systemPrompt: { context: block => contexts.set(block.name, block) }, tools: { register: (tool) => { mountedTools.add(tool.name); return () => {} } }, config: {},
@@ -221,6 +228,17 @@ try {
   }
   const docs = '/kybernos/workspace-documents'
   const signed = { origin, cookie: cookie() }
+  mkdirSync(receiptRoot)
+  writeFileSync(receiptPath, 'test')
+  writeFileSync(join(receiptRoot, 'unrelated.txt'), 'not delivered')
+  const made = (headers = signed) => fetch(origin + '/kybernos/workspace-creations', { headers })
+  assert.equal((await made({ origin })).status, 401)
+  assert.equal((await made({ ...signed, origin: 'https://other.invalid' })).status, 403)
+  assert.deepEqual((await (await made()).json()).workspaceCreations.map(item => item.name), ['quote.txt'])
+  receiptRows[1].sessionIds.push('session-a')
+  assert.deepEqual((await (await made()).json()).workspaceCreations, [])
+  receiptRows[1].sessionIds.length = 0
+  ok('only signed workspace creation reads return uniquely owned delivered files')
   const getDocs = (workspace, id = '', headers = signed) => fetch(origin + docs + '?workspaceId=' + workspace + (id ? '&id=' + id : ''), { headers })
   const upload = { workspaceId: 'docs-a', action: 'add', name: 'Équipe.html', base64: Buffer.from('<b>test</b>').toString('base64') }
   assert.equal((await getDocs('docs-a', '', { origin })).status, 401)

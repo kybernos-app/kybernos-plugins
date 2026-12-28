@@ -16,6 +16,8 @@ import { applyWorkflow, cleanStages, cleanWorkflowList, readWorkflowList } from 
 import { readRolePromptBlock } from './kyber-role-prompt.mjs'
 import { applyMachinePolicy, normalizeMachinePolicy, parseMachinePolicy } from './agent-machine-policy.mjs'
 import { artifactWorkspaces } from './artifact-workspaces.mjs'
+import { createWorkspaceCreations } from './workspace-creations.mjs'
+import { creationResolver } from './workspace-creation-files.mjs'
 import { lookToTrash, moveToTrash, planTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { createWorkspaceMemory } from './workspace-memory.mjs'
@@ -12057,6 +12059,24 @@ function boot(ctx) {
         } catch (e) { console.warn('[kybernos] workspace instructions not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // Only a unique session binding can supply document context. Never use a path or a browser selection.
+      const readPresented = createWorkspaceCreations({ persistence })
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-creations', handler: async (req, res) => {
+        if (req.method !== 'GET') return sendJson(res, 405, { ok: false })
+        if (!sameOriginStrict(req)) return sendJson(res, 403, { ok: false })
+        if (writeRefused(req, res)) return
+        res.setHeader('Cache-Control', 'no-store')
+        try {
+          const registry = workspacesAt()
+          const snapshot = () => registry.list().map(w => ({ id: autoWsIdOf(w), sessionIds: [...(w.sessionIds || [])], path: w.path, defaultEnvironmentId: w.defaultEnvironmentId }))
+          const workspaces = snapshot()
+          const resolveArtifact = creationResolver(registry, workspaces, root => !looksLikeHomeOrSystem(root), kbReadableExt)
+          const { rows, partial } = await readPresented({ workspaces, resolveArtifact })
+          // A move during journal reads invalidates this snapshot, not just the displayed count.
+          if (JSON.stringify(workspaces) !== JSON.stringify(snapshot())) return sendJson(res, 409, { ok: false })
+          const unique = [...new Map(rows.map(row => [row.path, row])).values()]
+          return sendJson(res, 200, { ok: true, workspaceCreations: unique, partial })
+        } catch { return sendJson(res, 503, { ok: false }) }
+      } }), 'kybernos: route workspace-creations')
       const docHome = dshHomeSync()
       const docHosts = documentHosts({ home: docHome })
       ctx.inject(['systemPrompt'], (scope) => {

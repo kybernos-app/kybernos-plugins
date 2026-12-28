@@ -136,3 +136,226 @@ test('the core shows these screens only when this bundle is there, and its own p
   assert.match(core, /if \(shown === false\) return h\(s\.view === 'project' \? ProjectDetail : ProjectsHub, props\)/)
   assert.match(ALONE.spaces('Workspaces'), /Workspaces/)
 })
+
+// The core's workspace Creations come only from explicit per-chat receipts fetched
+// as GET /kybernos/workspace-creations: { sessionId, workspaceId, path, name, size, mtimeMs }.
+const spacesCore = () => {
+  const box = {
+    state: { data: { workspaceUi: {} }, view: 'project', projectId: null, projectTab: null, loading: false },
+    window: {},
+    fetches: [],
+    screens: () => null,
+    useStore: () => box.state,
+    useKbScreens: () => box.screens,
+    React: {
+      useRef: (v) => ({ current: v }),
+      useState: (v) => [typeof v === 'function' ? v() : v, () => {}],
+      useEffect: (fn) => { box.cleanup = fn() }
+    },
+    kbt: (s) => s,
+    kbe: (en) => en,
+    kbFavRead: () => ({}),
+    kbFavOn: () => false,
+    kbFavToggle: () => ({}),
+    kbIsRunsWorkspace: () => false,
+    kbWsMissing: () => false,
+    kbWsCats: () => Promise.resolve({}),
+    kbWsHealthReload: () => {},
+    kbPinsStatusSource: () => null,
+    kbPinsPick: () => null,
+    kbPinsStateOf: () => null,
+    kbPinsSubagentsRunning: () => false,
+    kbWsCatOf: () => ({ known: false }),
+    kbArtType: (name) => /\.html?$/i.test(String(name)) ? { id: 'html', label: 'Web page' } : { id: 'doc', label: 'Document' },
+    kbConnMerge: () => null,
+    kbConnRowsOf: () => ({ connRows: [] }),
+    kbAppName: (s) => s,
+    kbSpaceUi: () => ({}),
+    kbSpaceSave: async () => false,
+    kbSpaceChat: () => false,
+    kbSkillCatalog: async () => null,
+    kbOpenSettingsPage: () => {},
+    kbGoalObservations: () => null,
+    KbShareDialog: () => null,
+    ProjectDetail: () => null,
+    ProjectsHub: () => null,
+    Icon: () => null,
+    h: () => null,
+    kbScreenChat: () => null,
+    load: () => {},
+    set: () => {},
+    ctx: { get: () => null },
+    host: { call: async () => null },
+    uiWorkspaceSvc: null,
+    sessionsSvc: { list: { getSnapshot: () => ({ ids: [] }) } },
+    fetch: (url, init) => { box.fetches.push({ url, init }); return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, workspaceCreations: [], partial: false }) }) }
+  }
+  runInNewContext(core + '\n;globalThis.KbSpacesView = KbSpacesView; globalThis.kbSpaceMade = kbSpaceMade', box)
+  return box
+}
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+const renderSpaces = (box, items) => {
+  box.KbSpacesView({
+    useWorkspaces: (fn) => fn({ phase: 'ready', items }),
+    useSessions: (fn) => fn({ byId: {} })
+  })
+  return box.window.__KB_SPACES__
+}
+const spacesApi = async (box, items, creations = [], opts = {}) => {
+  const body = opts.body !== undefined ? opts.body : { ok: true, workspaceCreations: creations, partial: opts.partial === true }
+  box.fetch = (url, init) => {
+    box.fetches.push({ url, init })
+    if (opts.deferred !== undefined) return opts.deferred
+    return Promise.resolve({ ok: opts.httpOk !== false, json: () => Promise.resolve(body) })
+  }
+  if (opts.data !== undefined) box.state.data = opts.data
+  const api = renderSpaces(box, items)
+  await flush()
+  return api
+}
+const spaceItem = (list, id) => list.items.find((x) => x.id === id)
+const callSpaces = (api, op, ...args) => api(op, args)
+
+test('an empty workspace shows no folder files in Creations and zero on its card', async () => {
+  const box = spacesCore()
+  const w1 = { workspaceId: 'w1', title: 'One', sessionIds: ['s1'] }
+  const w2 = { workspaceId: 'w2', title: 'Two', sessionIds: ['s2'] }
+  const stale = { sessionId: 's1', workspaceId: 'w1', path: '/shop/stale.html', name: 'stale.html', size: 1, mtimeMs: 1 }
+  const noise = {
+    workspaceUi: {},
+    sessionId: 's1',
+    artifacts: Array.from({ length: 500 }, (_, i) => ({ path: '/shop/f' + i + '.md', name: 'f' + i + '.md', workspaceId: 'w1', size: 1, mtimeMs: i })),
+    artifactCounts: { w1: 500, w2: 500 },
+    artifactTrace: { scanRoot: '/shop' },
+    workspaceCreations: [stale]
+  }
+  const api = await spacesApi(box, [w1, w2], [], { data: noise })
+  const list = callSpaces(api, 'list')
+  assert.equal(spaceItem(list, 'w1').made, 0)
+  assert.equal(spaceItem(list, 'w2').made, 0)
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w1')), [])
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w2')), [])
+  assert.doesNotMatch(core, /artifactCounts|artifactTrace/)
+  assert.doesNotMatch(core, /state\.data\.workspaceCreations/)
+  assert.match(core, /const creations = React\.useRef\(/)
+  assert.match(core, /made: kbSpaceMade\(x, its, rows\)\.length/)
+})
+
+test('an actual creation counts and lists identically, and never crosses spaces', async () => {
+  const box = spacesCore()
+  const w1 = { workspaceId: 'w1', title: 'One', sessionIds: ['s1'] }
+  const w2 = { workspaceId: 'w2', title: 'Two', sessionIds: ['s2'] }
+  const own = { sessionId: 's1', workspaceId: 'w1', path: '/shop/plan.html', name: 'plan.html', size: 42, mtimeMs: 1234 }
+  const other = { sessionId: 's2', workspaceId: 'w2', path: '/shop/plan.html', name: 'plan.html', size: 42, mtimeMs: 5678 }
+  const stale = { sessionId: 's1', workspaceId: 'w1', path: '/shop/stale.html', name: 'stale.html', size: 1, mtimeMs: 1 }
+  const data = { workspaceUi: {}, sessionId: 's2', artifacts: [own, other], artifactCounts: { w1: 500, w2: 500 }, workspaceCreations: [stale] }
+  const api = await spacesApi(box, [w1, w2], [own, other], { data })
+  const list = callSpaces(api, 'list')
+  assert.equal(spaceItem(list, 'w1').made, 1)
+  assert.equal(spaceItem(list, 'w2').made, 1)
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w1')), [{ name: 'plan.html', path: '/shop/plan.html', size: 42, at: 1234, kind: 'html', label: 'Web page' }])
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w2')), [{ name: 'plan.html', path: '/shop/plan.html', size: 42, at: 5678, kind: 'html', label: 'Web page' }])
+})
+
+test('ambiguous chat membership fails closed: no workspace gets the creation', async () => {
+  const box = spacesCore()
+  const w1 = { workspaceId: 'w1', title: 'One', sessionIds: ['s1'] }
+  const w2 = { workspaceId: 'w2', title: 'Two', sessionIds: ['s1', 's2'] }
+  const own = { sessionId: 's1', workspaceId: 'w1', path: '/shop/plan.html', name: 'plan.html', size: 42, mtimeMs: 1234 }
+  const api = await spacesApi(box, [w1, w2], [own])
+  const list = callSpaces(api, 'list')
+  assert.equal(spaceItem(list, 'w1').made, 0)
+  assert.equal(spaceItem(list, 'w2').made, 0)
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w1')), [])
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w2')), [])
+})
+
+test('stale selection or revoked membership never attributes old creations', async () => {
+  const box = spacesCore()
+  const w1 = { workspaceId: 'w1', title: 'One', sessionIds: ['s1'] }
+  const w2 = { workspaceId: 'w2', title: 'Two', sessionIds: ['s2'] }
+  const own = { sessionId: 's1', workspaceId: 'w1', path: '/shop/plan.html', name: 'plan.html', size: 42, mtimeMs: 1234 }
+  const other = { sessionId: 's2', workspaceId: 'w2', path: '/shop/other.html', name: 'other.html', size: 9, mtimeMs: 99 }
+  // The active chat is in w2 while w1 is listed: w1 still shows only its own explicit creation.
+  let api = await spacesApi(box, [w1, w2], [own, other], { data: { workspaceUi: {}, sessionId: 's2' } })
+  let list = callSpaces(api, 'list')
+  assert.equal(spaceItem(list, 'w1').made, 1)
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w1')).map((x) => x.name), ['plan.html'])
+  assert.equal(spaceItem(list, 'w2').made, 1)
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w2')).map((x) => x.name), ['other.html'])
+
+  // The chat is revoked from w1 (or moved to w2): the old receipt belongs to neither.
+  const moved = [{ workspaceId: 'w1', title: 'One', sessionIds: [] }, { workspaceId: 'w2', title: 'Two', sessionIds: ['s1', 's2'] }]
+  api = await spacesApi(box, moved, [own], { data: { workspaceUi: {}, sessionId: 's1' } })
+  list = callSpaces(api, 'list')
+  assert.equal(spaceItem(list, 'w1').made, 0)
+  assert.equal(spaceItem(list, 'w2').made, 0)
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w1')), [])
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w2')), [])
+
+  // A workspace that left the selection has no stale list.
+  api = await spacesApi(box, [w2], [own, other], { data: { workspaceUi: {}, sessionId: 's2' } })
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w1')), [])
+  assert.equal(spaceItem(callSpaces(api, 'list'), 'w2').made, 1)
+})
+
+test('workspace creations are fetched only when the module is shown, and local polling reflects resolution', async () => {
+  const box = spacesCore()
+  const w1 = { workspaceId: 'w1', title: 'One', sessionIds: ['s1'] }
+  const own = { sessionId: 's1', workspaceId: 'w1', path: '/shop/plan.html', name: 'plan.html', size: 42, mtimeMs: 1234 }
+  const pending = []
+  box.fetch = (url, init) => { box.fetches.push({ url, init }); return new Promise((resolve) => pending.push(resolve)) }
+  const props = { useWorkspaces: (fn) => fn({ phase: 'ready', items: [w1] }), useSessions: (fn) => fn({ byId: {} }) }
+  for (const screens of [undefined, null]) {
+    box.screens = screens
+    box.KbSpacesView(props)
+    assert.equal(box.fetches.length, 0, 'no creations fetch before the module is shown')
+    assert.equal(box.window.__KB_SPACES__, undefined)
+  }
+  box.screens = () => null
+  box.KbSpacesView(props)
+  assert.equal(box.fetches.length, 1)
+  assert.deepEqual(plain(box.fetches[0]), { url: '/kybernos/workspace-creations', init: { credentials: 'same-origin', cache: 'no-store' } })
+  const api = box.window.__KB_SPACES__
+  let list = callSpaces(api, 'list')
+  assert.equal(list.creationsStatus, 'loading')
+  assert.equal(list.creationsRevision, 0)
+  assert.equal(spaceItem(list, 'w1').made, 0, 'before resolution: no guess')
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w1')), [])
+  pending.shift()({ ok: true, json: () => Promise.resolve({ ok: true, workspaceCreations: [own], partial: true }) })
+  await flush()
+  list = callSpaces(api, 'list')
+  assert.equal(list.creationsStatus, 'partial')
+  assert.equal(list.creationsRevision, 1)
+  assert.equal(spaceItem(list, 'w1').made, 1, 'polling list() reflects the resolved receipts')
+  assert.deepEqual(plain(callSpaces(api, 'made', 'w1')).map((x) => x.name), ['plan.html'], 'made(id) reflects the resolved receipts too')
+  assert.equal(list.creationsRevision, callSpaces(api, 'list').creationsRevision, 'revision is stable between fetches')
+
+  // Manual health refresh starts a new fetch: loading, then a new revision on resolution.
+  callSpaces(api, 'health')
+  assert.equal(box.fetches.length, 2)
+  list = callSpaces(api, 'list')
+  assert.equal(list.creationsStatus, 'loading')
+  assert.equal(list.creationsRevision, 1)
+  assert.equal(spaceItem(list, 'w1').made, 0)
+  pending.shift()({ ok: true, json: () => Promise.resolve({ ok: true, workspaceCreations: [own], partial: false }) })
+  await flush()
+  list = callSpaces(api, 'list')
+  assert.equal(list.creationsStatus, 'ready')
+  assert.equal(list.creationsRevision, 2)
+  assert.equal(spaceItem(list, 'w1').made, 1)
+})
+
+test('a failed or malformed creations reply fails closed with no creations', async () => {
+  const box = spacesCore()
+  const w1 = { workspaceId: 'w1', title: 'One', sessionIds: ['s1'] }
+  const own = { sessionId: 's1', workspaceId: 'w1', path: '/shop/plan.html', name: 'plan.html', size: 42, mtimeMs: 1234 }
+  for (const opts of [{ httpOk: false }, { body: { ok: false, workspaceCreations: [own] } }, { body: { ok: true, workspaceCreations: 'nope' } }]) {
+    const api = await spacesApi(box, [w1], [own], opts)
+    const list = callSpaces(api, 'list')
+    assert.equal(list.creationsStatus, 'error')
+    assert.equal(list.creationsRevision, 1)
+    assert.equal(spaceItem(list, 'w1').made, 0)
+    assert.deepEqual(plain(callSpaces(api, 'made', 'w1')), [])
+  }
+})
