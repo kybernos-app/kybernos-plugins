@@ -307,7 +307,7 @@ const DONT_ECHO = 'Never print, echo, encode or log a secret value: it is hidden
 const NEXT_CHAT = 'The browser tools were just switched on and appear only in chats opened from now on, not in this one. The sign-in is done and the browser stays signed in, but you cannot look at the page from here: tell the owner to open a new chat to carry on in the page. Do not try another way into the site (no plain fetch, no driving the owner\'s own browser or computer).'
 
 export const DESCRIPTIONS = Object.freeze({
-  vault_list: 'Lists usable entry IDs, kinds, names, websites and injectable fields. Never ask for passwords, keys or card numbers. S3 entries work only with vault_s3.',
+  vault_list: 'Lists usable entry IDs, kinds, names, websites and injectable fields. Never a value: you cannot see or ask for passwords, keys or card numbers. S3 entries work only with vault_s3.',
   vault_s3: 'Read one Scaleway Paris bucket setting with a saved S3 pair. Owner’s local chat, one approval per GET. Summary only; no objects, raw policies or writes. Never request keys in chat.',
   vault_http: 'Makes ONE HTTP request with a secret of the vault, without you ever seeing the secret. You give the entry id (or leave it out when exactly one entry is saved for the address), the request, '
     + 'and where the secret goes (`inject`: a header, a query parameter, or the body where you write {{secret}}). The vault adds the value, sends the request and hides the value in the answer. '
