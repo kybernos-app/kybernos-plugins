@@ -692,7 +692,7 @@ writeFileSync(file, good)
 
 /* ── The MCP gate: only the sessions of an ask automation, and their sub-agents ── */
 {
-  eq('the plugin installs six tools/pre-execute listeners: the MCP gate first, then the sub-agent limit, then the refusal of DSH\'s schedule_create (automation_remind is the way), then the card that asks before automation_remind sets a reminder, then the Workers execution guard, then the team model routes gate', (listeners['tools/pre-execute'] || []).length, 6)
+  eq('the plugin installs seven tools/pre-execute listeners: the MCP gate first, then the sub-agent limit, then the refusal of DSH\'s schedule_create (automation_remind is the way), then the card that asks before automation_remind sets a reminder, then the Workers execution guard, then the team model routes gate, then the thinking level of a member', (listeners['tools/pre-execute'] || []).length, 7)
   const gate = listeners['tools/pre-execute'][0]
   const ALLOW = { kind: 'allow' }
   const run = (agent, name, args) => gate({ name, arguments: args, agent, callId: 'c1' }, async () => ALLOW)

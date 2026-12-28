@@ -1141,6 +1141,7 @@ const parseKyber = (text) => {
     else if (k === 'needs') role.needs = inlineMap(v)
     else if (k === 'provider') role.provider = unquote(v)
     else if (k === 'model') role.model = unquote(v)
+    else if (k === 'reasoningEffort' || k === 'fallbackReasoningEffort') role[k] = unquote(v)
     else if (k === 'tools' || k === 'connectors') role.tools = inlineList(v)
     else if (k === 'prompt') role.prompt = unquote(v)
   }
