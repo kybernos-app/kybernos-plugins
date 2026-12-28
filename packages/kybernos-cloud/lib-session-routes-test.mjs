@@ -43,6 +43,8 @@ export const SESSION_WRITE_PATHS = new Set([
   '/kybernos-cloud/subscription/stop', '/kybernos-cloud/subscription/resume',
   // What an AI agent may do and spend is the person's decision.
   '/kybernos-cloud/agent-limits/set',
+  // What the agents may do with each app, too.
+  '/kybernos-cloud/app-rules/set',
   // The Settings page « Referral »: using somebody's code is a write on the account.
   '/kybernos-cloud/account/redeem',
   // A team's own DSH: starting a process and copying a profile.

@@ -84,6 +84,7 @@ import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
 import { createAgentLimits } from './agent-limits.mjs'
 import { LIMITS_SEAM, createLimitsHost, jsonFile, stopWorker } from './agent-limits-host.mjs'
+import { createAppGate, createAppRules } from './app-rules.mjs'
 import { createUntrustedChats, isSafeReadTool, riskOf, bringsUntrusted, opensAddress, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
 import { LIST_TEXT, UNATTENDED_NEVER, createUnattended } from './kyby-unattended.mjs'
 import { createKybyNative, isSessionId, readPointer, writePointer } from './kyby-native.mjs'
@@ -6797,13 +6798,37 @@ const mountAgentLimits = (ctx) => {
   try { globalThis[LIMITS_SEAM] = limitsHost.seam } catch (e) { /* the other bundles then start an agent as before: its tools are still held here */ }
   return limitsHost.gate
 }
+// What the person lets their agents do with each app and tool (app-rules.mjs, the module « Apps »): asked after the limits of the agent, before the gates of the chat itself; it also keeps what was used.
+const appRules = createAppRules({ files: { rules: limitsFile('app-rules.json'), calls: limitsFile('app-calls.json') } })
+const appNames = () => globalThis[Symbol.for('kybernos.appNames')] ?? {}
+const mountAppRules = (ctx) => {
+  const teams = () => globalThis[Symbol.for('kybernos.agentTeams')]?.list?.() ?? []
+  const asksNext = (exec) => !inAutomationRun(exec.agent) && computerSelf().id === ''
+  const host = createAppGate({
+    rules: appRules,
+    names: appNames,
+    safe: isSafeReadTool,
+    agentsOf: (id) => limitsHost.agentsOf(id),
+    nameOf: (id) => { try { return teams().find((t) => t.id === id)?.name ?? id } catch (e) { return id } },
+    titleOf: (key) => { const v = appRules.view(); const id = key.split(':').pop(); return v.apps[key]?.title ?? (key === 'web' ? 'Web Search' : id.charAt(0).toUpperCase() + id.slice(1)) },
+    shown: (exec) => turnApprovalSubject(exec).shown.slice(0, 500),
+    // A connected app's action is asked about by the chat's own gate, unless the server says it only reads: then the rule asks.
+    asksItself: async (exec) => asksNext(exec) && (exec.name === 'connections_execute' ? await doorRead(exec) !== true : connections.bridgedKind(String(exec.name)) === 'ask'),
+    policy: (exec) => { const approval = ctx.get('approval'); return approval === undefined || approval === null ? 'never' : approvalPolicyOf(approval, exec) },
+    ask: ({ exec, text, agent, turn }) => connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn, agent, call: { tool: exec.name, arguments: exec.arguments, sessionId: exec.agent.id } }),
+  })
+  ctx.on('tools/result', (exec, result) => { try { host.result(exec, result) } catch (e) { /* the call is not held up by this */ } })
+  ctx.on('session/event', (session, event) => { try { host.event(session, event) } catch (e) { /* the answer is not held up by this */ } })
+  return host.gate
+}
 // Kaby's work never reaches the answer of an approval (the routes, the device token, the session secret): only the person's tap on the card does
 // (approval-guard.mjs, recette UC-08). It is asked first, on every computer and in every chat, before the turn gate.
 const mountTurnGate = (ctx) => {
   const approvals = approvalDoorGate()
   const gate = toolGate(ctx)
   const limited = mountAgentLimits(ctx)
-  ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => limited(exec, () => gate(exec, next))))
+  const ruled = mountAppRules(ctx)
+  ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => limited(exec, () => ruled(exec, () => gate(exec, next)))))
   mountUntrusted(ctx)
   mountTurnUsage(ctx)
   mountTeamTools(ctx)
@@ -7658,6 +7683,9 @@ const ROUTES = [
   // What the person lets each AI agent do (agent-limits.mjs): read and set by their own page only, like the rules above.
   { path: '/kybernos-cloud/agent-limits', method: 'GET', guarded: true, strict: true, session: true, run: () => limitsHost === null ? { ok: false, error: 'unavailable' } : limitsHost.view() },
   { path: '/kybernos-cloud/agent-limits/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : limitsHost === null ? { ok: false, error: 'unavailable' } : limitsHost.set(body)) },
+  // What the person lets their agents do with each app (app-rules.mjs): read and set by the page « Apps » only.
+  { path: '/kybernos-cloud/app-rules', method: 'GET', guarded: true, strict: true, session: true, run: () => appRules.view() },
+  { path: '/kybernos-cloud/app-rules/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 60000, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : appRules.set(body)) },
   { path: '/kybernos-cloud/computers/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => computersPublish.decide(body) },
   // The sign-in by e-mail code: it signs this computer in, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/signin/code', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.sendCode(body) },
@@ -7835,6 +7863,7 @@ const ROUTES = [
   { path: '/kybernos-cloud/connections/apps', method: 'GET', guarded: true, run: connections.appsRoute },
   { path: '/kybernos-cloud/connections/logo', method: 'GET', guarded: true, raw: true, run: connections.logoRoute },
   { path: '/kybernos-cloud/connections/item', method: 'GET', guarded: true, run: connections.itemRoute },
+  { path: '/kybernos-cloud/connections/tools', method: 'GET', guarded: true, run: connections.toolsRoute },
   { path: '/kybernos-cloud/connections/link', method: 'POST', guarded: true, session: true, body: true, cap: 16384, run: connections.linkRoute },
   { path: '/kybernos-cloud/connections/delete', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: connections.deleteRoute },
   // The Publish button of Creations: the pages the person has online, what a page would send, putting it online, taking it down.

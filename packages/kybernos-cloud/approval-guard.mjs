@@ -22,6 +22,9 @@ const APPROVAL_DOORS = Object.freeze([
   // what the person lets each AI agent do: its pause, its rules, its budget and what it spent (agent-limits.mjs), and the route that writes them
   /agent-(?:limits|spend)\.json/i,
   /(?<!packages)\/kybernos-cloud\/+agent-limits(?![\w-]*\.(?:m?js|ts)\b)/i,
+  // what the person lets their agents do with each app (app-rules.mjs)
+  /app-(?:rules|calls)\.json/i,
+  /(?<!packages)\/kybernos-cloud\/+app-rules(?![\w-]*\.(?:m?js|ts)\b)/i,
   // the rights of the people and of the agents (kybernos-db/access): the file that keeps them, and the route that writes it
   /kybernos-db\/+(?:rights\.json|rights-save)/i,
   // the vault relay (vault lot 2): the server's routes of the person's computer, and the vault's own card routes on this host

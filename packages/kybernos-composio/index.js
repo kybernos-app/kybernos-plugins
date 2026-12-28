@@ -2115,6 +2115,7 @@ export function apply(ctx) {
 
 // ── Settings › Connectors: the provider choice, and API connectors from an OpenAPI spec ─────────────────────────
 const PROVIDER_ROUTE = '/kybernos/composio/provider'
+const APP_NAMES_SEAM = Symbol.for('kybernos.appNames')
 const OPENAPI_ROUTE = '/kybernos/composio/openapi'
 const SOURCES_ROUTE = '/kybernos/composio/sources'
 
@@ -2196,6 +2197,12 @@ function mountRoutes(ctx, log) {
     }
   }
   const openapi = createOpenapi({ home: resolveDshHome(), log: (m) => log('[composio] api connectors: ' + m) })
+  // Which app an action belongs to, for the rules of the page « Apps » (kybernos-cloud, app-rules.mjs): names only.
+  try {
+    const seam = Object.freeze({ app: toolkitOfTool, api: openapi.ownerOf })
+    globalThis[APP_NAMES_SEAM] = seam
+    if (typeof ctx.effect === 'function') ctx.effect(() => () => { if (globalThis[APP_NAMES_SEAM] === seam) delete globalThis[APP_NAMES_SEAM] }, 'kybernos-composio: app names')
+  } catch (e) { log('[composio] app names not published: ' + fsMessage('error', e)) }
   const sources = createSources({ home: resolveDshHome() })
   const serveSourcesSafe = async (req, res) => {
     try { await serveSources(sources, req, res) } catch (e) {

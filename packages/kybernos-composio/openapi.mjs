@@ -407,14 +407,17 @@ export const createOpenapi = ({ home, fetchFn = fetch, log = () => {} }) => {
     const store = readStore(home)
     if (store.items === undefined) return corrupt(store, home, true)
     const info = isObj(parsed.doc.info) ? parsed.doc.info : {}
+    // The page never holds a key: read again without one, the connector keeps the key it had, for the same address only.
+    const was = isObj(store.items[name]) ? store.items[name] : null
+    const kept = key === undefined && was !== null && safeUrl(was.baseUrl)?.origin === base.origin && typeof was.key === 'string' ? was.key : ''
     store.items[name] = {
       title: typeof info.title === 'string' && info.title.trim() !== '' ? info.title.trim().slice(0, 80) : base.hostname,
       specUrl: got.url,
       baseUrl: base.href.replace(/\/+$/, ''),
       auth: a,
-      key: typeof key === 'string' ? key.trim() : '',
+      key: typeof key === 'string' ? key.trim() : kept,
       operations: chosen,
-      createdAt: new Date().toISOString(),
+      createdAt: was !== null && typeof was.createdAt === 'string' ? was.createdAt : new Date().toISOString(),
     }
     try {
       const written = writeStore(home, store)
@@ -434,8 +437,12 @@ export const createOpenapi = ({ home, fetchFn = fetch, log = () => {} }) => {
         title: String(i.title || name),
         host: (() => { try { return new URL(i.baseUrl).host } catch (e) { return '' } })(),
         auth: isObj(i.auth) ? i.auth.type : 'none',
+        authName: isObj(i.auth) && typeof i.auth.name === 'string' ? i.auth.name : '',
+        url: String(i.specUrl || ''),
+        baseUrl: String(i.baseUrl || ''),
+        createdAt: String(i.createdAt || ''),
         hasKey: typeof i.key === 'string' && i.key !== '',
-        operations: (Array.isArray(i.operations) ? i.operations : []).map((o) => ({ id: o.id, method: o.method, path: o.path, write: o.write === true })),
+        operations: (Array.isArray(i.operations) ? i.operations : []).map((o) => ({ id: o.id, method: o.method, path: o.path, summary: String(o.summary || ''), write: o.write === true })),
         live: (Array.isArray(i.operations) ? i.operations : []).filter((o) => live.has(('api_' + name.replace(/-/g, '_') + '_' + o.id).slice(0, 64))).length,
       })),
     }
@@ -469,5 +476,15 @@ export const createOpenapi = ({ home, fetchFn = fetch, log = () => {} }) => {
     return { ok: true, reached: r.ok === true, status: r.status, text: r.ok === true ? r.text.slice(0, 2000) : resultText(r).slice(0, 500) }
   }
 
-  return { read, add, list, remove, test, sync, attach, detach, tools: () => Array.from(live.keys()) }
+  /** Whose operation a tool is, for the rules of the page « Apps » (kybernos-cloud, app-rules.mjs): `{ name, id, write }`, or null. */
+  const ownerOf = (tool) => {
+    const store = readStore(home)
+    for (const [name, i] of Object.entries(store.items ?? {})) {
+      const op = isObj(i) && Array.isArray(i.operations) ? i.operations.find((o) => ('api_' + name.replace(/-/g, '_') + '_' + o.id).slice(0, 64) === tool) : undefined
+      if (op !== undefined) return { name, id: op.id, write: op.write === true }
+    }
+    return null
+  }
+
+  return { read, add, list, remove, test, ownerOf, sync, attach, detach, tools: () => Array.from(live.keys()) }
 }

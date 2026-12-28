@@ -6,6 +6,7 @@
 // The tools are registered natively and not as a `dsh-mcp-client` entry because an entry's headers are fixed when it loads: it would
 // keep sending the token it started with through a re-pairing. Each call here reads the live token, and posts one JSON-RPC message
 // to the server's endpoint (stateless: no `initialize` first).
+import { actionsOf } from './app-rules.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -535,6 +536,22 @@ export const createConnections = ({ apiCall, readState, isConnected, server, pro
     if (Date.now() - bridgeAt >= BRIDGE_EVERY_MS) refreshBridge().catch(() => {})
   }
 
+  /** The actions of an app the person connected, for its page: their names and whether they only read. What an action does not change: kept for an hour. */
+  const appActions = new Map()
+  const toolsRoute = async (req) => {
+    const app = String(queryOf(req).get('toolkit') ?? '').trim().toLowerCase()
+    if (!isToolkit(app)) return { ok: false, error: 'bad_request' }
+    const kept = appActions.get(app)
+    if (kept !== undefined && Date.now() - kept.at < 3600_000) return { ok: true, actions: kept.actions }
+    const out = await call('connections_search_tools', { toolkit: app, limit: 50 })
+    if (out.ok !== true) return { ok: false, error: out.error }
+    const actions = actionsOf(out.text, app)
+    if (actions === null) return { ok: false, error: 'invalid_response' }
+    if (appActions.size >= 100) appActions.delete(appActions.keys().next().value)
+    appActions.set(app, { at: Date.now(), actions })
+    return { ok: true, actions }
+  }
+
   /** `scope.tools`, when DSH has the tools service; `null` when it goes away. */
   const attach = (toolsService) => { dropAll(); tools = toolsService; sync() }
   const detach = () => { tools = null; live.clear(); bridged.clear(); readKnown.clear(); appKnown.clear(); bridgeAt = 0 }
@@ -557,5 +574,5 @@ export const createConnections = ({ apiCall, readState, isConnected, server, pro
   /** What a tool the server published does to the world ('read', 'own', 'ask'), or null for a name that is not one of them: the gate reads it. */
   const bridgedKind = (name) => bridged.get(name) ?? null
 
-  return { listRoute, appsRoute, logoRoute, itemRoute, linkRoute, deleteRoute, toolDefs, sync, refreshBridge, bridgedKind, readAction, missingApp, attach, detach, mount, load }
+  return { listRoute, appsRoute, logoRoute, itemRoute, toolsRoute, linkRoute, deleteRoute, toolDefs, sync, refreshBridge, bridgedKind, readAction, missingApp, attach, detach, mount, load }
 }

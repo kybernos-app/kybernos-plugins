@@ -319,7 +319,7 @@ export const createSources = ({ home }) => {
       if (t.ok !== true) return { ok: false, error: t.error }
       fields = { brokerUrl: b.brokerUrl, topic: t.topic }
     } else {
-      fields = { secret: current.secret }
+      fields = { secret: input.newSecret === true ? randomBytes(24).toString('hex') : current.secret }
     }
     const item = Object.assign({}, current, fields, { name: nm.name, updatedAt: new Date().toISOString() })
     store.items[id] = item
@@ -327,7 +327,8 @@ export const createSources = ({ home }) => {
       const written = writeStore(home, store)
       if (written.ok !== true) return written
     } catch (e) { return { ok: false, error: 'store_write_failed' } }
-    return { ok: true, item: publicItem(item) }
+    // A new secret is shown once too; the old one stops working.
+    return { ok: true, item: publicItem(item), ...(current.kind === 'webhook' && input.newSecret === true ? { secret: item.secret, path: WEBHOOK_PATH } : {}) }
   }
 
   const remove = (input) => {
