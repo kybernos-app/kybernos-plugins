@@ -12,7 +12,7 @@ const src = readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)),
 const parts = src.split('// KB-AUTORUNS-BEGIN')
 if (parts.length !== 2) { console.error('exactly one KB-AUTORUNS block expected in client.js'); process.exit(1) }
 const block = parts[1].split('// KB-AUTORUNS-END')[0]
-const names = ['kbRunsOf', 'kbRunFmtDur', 'kbRunFmtBytes', 'kbRunFmtDT', 'kbRunFmtHm', 'kbRunState', 'kbRunStats', 'kbRunGraph', 'kbRunBars', 'kbRunUses', 'kbRunAgo', 'kbAutoCardPage', 'kbRunCardFigures', 'kbAutoSheetOf', 'kbAutoSheetCostOf', 'KB_ASHEET_HEAD', 'kbIsReminder', 'kbOnceDone']
+const names = ['kbRunsOf', 'kbRunFmtDur', 'kbRunFmtBytes', 'kbRunFmtDT', 'kbRunFmtHm', 'kbRunState', 'kbRunStats', 'kbRunGraph', 'kbRunBars', 'kbRunUses', 'kbRunAgo', 'kbAutomationHome', 'kbAutoCardPage', 'kbRunCardFigures', 'kbAutoSheetOf', 'kbAutoSheetCostOf', 'KB_ASHEET_HEAD', 'kbIsReminder', 'kbOnceDone']
 const m = await import('data:text/javascript,' + encodeURIComponent('const KB_RUNS_NOTE_WINDOW_MS = 600000\n' + block.replace(/^const KB_RUNS_NOTE_WINDOW_MS[^\n]*\n/m, '') + '\nexport { ' + names.join(', ') + ' }'))
 
 let fails = 0
@@ -21,6 +21,24 @@ const eq = (label, got, want) => {
   if (!ok) { fails++; console.log('FAIL', label, '| got', JSON.stringify(got), '| want', JSON.stringify(want)) } else console.log('ok  ', label)
 }
 const Z = (d, h, mi, s) => new Date(Date.UTC(2026, 9, d, h, mi, s || 0)).toISOString()
+
+{
+  const now = Date.parse(Z(12, 9, 0))
+  const tasks = [
+    { id: 'failed', history: [{ at: Z(11, 8, 0), sessionId: 'err', status: 'error' }], nextRun: Z(13, 9, 0) },
+    { id: 'pending', gate: { status: 'awaiting-approval' }, active: false, nextRun: Z(13, 9, 0) },
+    { id: 'new', history: [{ at: Z(12, 8, 0), sessionId: 'started', status: 'fired' }], nextRun: Z(12, 10, 0) },
+    { id: 'old', history: [{ at: Z(11, 8, 0), status: 'trial' }], nextRun: Z(11, 10, 0) },
+    { id: 'unknown', history: [{ status: 'skipped' }], nextRun: 'invalid' }, null,
+  ]
+  const home = m.kbAutomationHome(tasks, now)
+  eq('Home counts active separately from last result', [home.total, home.enabled], [5, 4])
+  eq('Home prioritises reviews', home.attention.map(x => x.id), ['pending', 'failed'])
+  eq('Home shows only scheduler-confirmed future dates', home.upcoming.map(x => x.id), ['new', 'failed'])
+  eq('Home never mistakes a start for success', home.recent.map(x => x.reason), ['started', 'failure'])
+  eq('Home recognises journal failure', m.kbAutomationHome(tasks, now, { started: { outcome: { state: 'failed' } } }).attention.length, 3)
+  eq('Home handles an empty list', m.kbAutomationHome([], now).total, 0)
+}
 
 /* ── History lines → runs ────────────────────────────────────────────────── */
 eq('UJ-167: a tick the gate skipped is not a run either: it has no session and must not count as a success', m.kbRunsOf([{ at: Z(10, 8, 0), status: 'skipped', sessionId: null, error: 'approval required' }]).length, 0)

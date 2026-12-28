@@ -1208,6 +1208,20 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-last.run{color:var(--dsw-alias-label-primary)}
 /* The suggested automations: a dashed card above the list, as the suggested skills. */
 /* The Journal tab: one row per automation, its name and what it did last (the words of the list). */
+@media(max-width:600px){
+.kba-root [data-kb="automations-sections"].kba-sub{flex-wrap:wrap;max-height:none;height:auto;justify-content:center}
+.kba-root [data-kb="automations-sections"].kba-sub>button{padding-inline:7px;min-height:44px}
+.kba-root>.kb6-headrow>.kb6-headcol{flex:1 1 auto;min-width:0;width:auto}
+.kba-root .kba-home{padding-bottom:64px}
+}
+.kba-home{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.kba-home .kba-home-group{padding:0;gap:0}
+.kba-home-group h2{margin:0;padding:14px 16px;font-size:1em;font-weight:650;color:var(--dsw-alias-label-primary)}
+.kba-home .kba-jname,.kba-home .kba-jwhen{overflow-wrap:anywhere}
+.kba-home .kba-jwhen{max-width:48%}
+.kba-home .kba-jrow>svg{flex:none;color:var(--kybernos-accent)}
+.kba-home .kba-btn{align-self:center;margin:8px;min-height:40px}
+.kba-home>.kba-card.kba-jrow{border:1px solid var(--dsw-alias-border-l1);flex-direction:row}
 .kba-jcard{display:flex;flex-direction:column;padding:2px 0}
 .kba-jrow{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;width:100%;min-height:52px;padding:8px 16px;border:0;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
 .kba-jrow:first-child{border-top:0}

@@ -305,6 +305,33 @@ const kbRunState = (run, sum) => {
   return 'unread'
 }
 
+// Home reads the same records as the list. A start is not a completion, and
+// only the scheduler can say when the next occurrence is due.
+const kbAutomationHome = (tasks, nowMs, sums) => {
+  const attention = [], upcoming = [], recent = []
+  let total = 0, enabled = 0
+  for (const t of Array.isArray(tasks) ? tasks : []) {
+    if (!t || typeof t.id !== 'string' || !t.id) continue
+    total++
+    const item = (reason, at) => ({ id: t.id, name: t.name || t.id, reason, at })
+    const pending = t.gate && t.gate.status === 'awaiting-approval'
+    if (t.active !== false) {
+      enabled++
+      const next = typeof t.nextRun === 'string' ? Date.parse(t.nextRun) : t.nextRun
+      if (!pending && Number.isFinite(next) && next > nowMs && next <= 8640000000000000) upcoming.push(item('scheduled', new Date(next).toISOString()))
+    }
+    const last = kbRunsOf(t.history)[0]
+    const failed = last && kbRunState(last, sums && sums[last.sessionId]) === 'failed'
+    if (pending) attention.push(item('approval', null))
+    else if (failed) attention.push(item('failure', last.at))
+    if (last && last.ms !== null && last.at && last.ms <= nowMs) recent.push(item(failed ? 'failure' : 'started', last.at))
+  }
+  upcoming.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  recent.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  attention.sort((a, b) => Number(b.reason === 'approval') - Number(a.reason === 'approval'))
+  return { total, enabled, attention, upcoming, recent }
+}
+
 // Slice before collecting journal IDs. A filter may remove the current page.
 const kbAutoCardPage = (rows, requested) => {
   const size = 20

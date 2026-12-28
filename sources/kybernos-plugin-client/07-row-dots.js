@@ -502,6 +502,8 @@ const kbPinsBoot = () => {
   obs.observe(document.body, { childList: true, subtree: true })
 }
 
+// Same timer contract as release d49d9805, without changing file access or other plugins.
+const kbTimerKey = /^v?0\.4\.0(?:-rc\.|\+|$)/.test(window.__DSH_BOOT__?.release?.version || '') ? 'std:timer' : 'timer'
 return {
   // `remote` seul : les sièges `remote.*` restent accessibles via ctx.remote
   // quand le service existe, mais ne bloquent plus le boot quand il est absent
@@ -517,7 +519,7 @@ return {
   // `startSession`/`openSession` ne faisaient RIEN, silencieusement (clic
   // « Nouvelle automation » sans effet). Déclaré, le runtime attend le
   // service avant d'activer l'entrée.
-  inject: ['timer', 'slots', 'remote', 'remote.pluginInventory', 'remote.pluginManager', 'sessions', 'workspaces', 'uiWorkspace'],
+  inject: [kbTimerKey, 'slots', 'remote', 'remote.pluginInventory', 'remote.pluginManager', 'sessions', 'workspaces', 'uiWorkspace'],
   apply(ctx) {
     kbCtx = ctx
     // Shim `settingsScope` (posé le 28/09) : dsh-relay declare ce service dans
@@ -532,7 +534,7 @@ return {
       }
     } catch (e) { /* jamais bloquant */ }
     const slots = ctx.get('slots')
-    const timerSvc = ctx.get('timer')
+    const timerSvc = ctx.get(kbTimerKey)
     if (slots === undefined) {
       console.error('[kybers] slots service unavailable: no interface')
       return

@@ -130,7 +130,7 @@ section('catalogues')
   check('theme ids are unique', dupes(T.SKINS.map((s) => s.id)).length === 0, dupes(T.SKINS.map((s) => s.id)))
   check('wallpaper ids are unique', dupes(T.WPS.map((s) => s.id)).length === 0)
   check('font ids are unique', dupes(T.FONTS.map((s) => s.id)).length === 0)
-  check('19 ready-made themes (Pure Codex + 10 + the 8 legacy packs)', T.SKINS.length === 19 && T.SKINS[0].id === 'epure', T.SKINS.length)
+  check('20 ready-made themes (Pure Codex + 11 + the 8 legacy packs)', T.SKINS.length === 20 && T.SKINS[0].id === 'epure', T.SKINS.length)
   check('every theme points at an existing wallpaper', T.SKINS.every((s) => T.WPS.some((w) => w.id === s.wp)), T.SKINS.filter((s) => !T.WPS.some((w) => w.id === s.wp)).map((s) => s.id))
   check('every wallpaper is in a known category (or is "none")', T.WPS.every((w) => w.id === 'none' || T.WPCATS.some((c) => c.id === w.cat)))
   check('every wallpaper has CSS and a valid dominant colour (or none)', T.WPS.every((w) => w.css !== '' && (w.dom === '' || T.HEX(w.dom) !== null)))
@@ -1316,11 +1316,20 @@ section('look studio: vibes, draws, panels')
 {
   const D = T.DEF
   const same = (a, b) => JSON.stringify(a).toLowerCase() === JSON.stringify(b).toLowerCase() // the sanitiser lowercases a hex colour; the page keeps an accent as typed
-  check('six vibes, each a whole look made of things that exist', T.ST_VIBES.length === 6 && T.ST_VIBES[0].id === 'epure' && T.ST_VIBES.every((v) => T.SKINS.some((x) => x.id === v.skin) && T.LD_PRESETS.some((l) => l.id === v.think) && T.LD_PACKS.some((p) => p.id === v.pack) && (v.set.iconSet === undefined || T.ICON_SET_IDS.includes(v.set.iconSet)) && (v.set.fontText === undefined || T.FONTS.some((f) => f.id === v.set.fontText)) && (v.set.wp === undefined || T.WPS.some((w) => w.id === v.set.wp))))
-  check('a vibe sets every key of a look (a vibe starts from the defaults, so it never keeps a bubble or a font of the last one)', T.ST_VIBES.every((v) => { const p = T.stVibePatch(v).state; return T.stLookKeys().every((k) => k in p) && !T.PRESET_GROUPS.a11y.some((k) => k in p) }), T.stVibePatch(T.ST_VIBES[0]).state)
+  check('seven vibes, each a whole look made of things that exist', T.ST_VIBES.length === 7 && T.ST_VIBES[0].id === 'epure' && T.ST_VIBES.every((v) => T.SKINS.some((x) => x.id === v.skin) && T.LD_PRESETS.some((l) => l.id === v.think) && T.LD_PACKS.some((p) => p.id === v.pack) && (v.set.iconSet === undefined || T.ICON_SET_IDS.includes(v.set.iconSet)) && (v.set.fontText === undefined || T.FONTS.some((f) => f.id === v.set.fontText)) && (v.set.wp === undefined || T.WPS.some((w) => w.id === v.set.wp))))
+  check('a vibe sets every key of a look; Mandarine only keeps the current light/dark choice', T.ST_VIBES.every((v) => { const p = T.stVibePatch(v).state; return T.stLookKeys().every((k) => k in p || (v.followsMode === true && k === 'mode')) && (v.followsMode !== true || !('mode' in p)) && !T.PRESET_GROUPS.a11y.some((k) => k in p) }), T.stVibePatch(T.ST_VIBES[0]).state)
   check('a vibe never touches accessibility', T.ST_VIBES.every((v) => T.PRESET_GROUPS.a11y.every((k) => !(k in T.stVibePatch(v).state))))
   check('what a vibe sets survives the sanitiser as is (no value is dropped on the way)', T.ST_VIBES.every((v) => { const p = T.stVibePatch(v).state; const ok = T.sanitiserImport(p); return Object.keys(p).filter((k) => k !== 'skin').every((k) => same(ok[k], p[k])) }), T.ST_VIBES.map((v) => { const p = T.stVibePatch(v).state; const ok = T.sanitiserImport(p); return Object.keys(p).filter((k) => k !== 'skin' && !same(ok[k], p[k])) }))
   check('the animation of a vibe is one loop and one set of words, both valid', T.ST_VIBES.every((v) => { const l = T.ldClean(T.stVibePatch(v).loop); return l.sel.length === 1 && l.sel[0] === v.think && l.pack === v.pack }))
+  const mandarine = T.ST_VIBES.find((v) => v.id === 'mandarine')
+  const mandarineSkin = T.SKINS.find((s) => s.id === 'mandarine')
+  const mandarineStyle = T.peStyle(mandarine).state
+  check('Mandarine is named the same in FR and EN, keeps the person\'s mode, and has a light and a dark palette', mandarine.fr === 'Mandarine' && mandarine.en === 'Mandarine' && T.skinPatch(mandarineSkin).mode === undefined && mandarineStyle.skin === 'mandarine' && !('mode' in mandarineStyle))
+  check('Mandarine reads in both schemes and on its accent buttons (all text levels ≥ 4.5:1)', ['light', 'dark'].every((m) => {
+    const t = T.makeTheme(m, { acc: null, ov: mandarineSkin.ov, lvl: 0, cb: false, tint: 0, dom: '' })
+    return (m === 'light' ? t.base === '#FFFBF7' : t.base === '#17120F') && ['t1', 't2', 't3', 't4'].every((k) => T.ratio(t[k], t.l1) >= 4.5) && T.ratio(t.accText, t.l1) >= 4.5 && T.ratio(t.onAcc, t.fill) >= 4.5
+  }))
+  check('the default appearance stays Kybernos dark until Mandarine is chosen', T.DEF.skin === 'dsh' && T.DEF.mode === 'dark' && T.DEF.acc === null)
   check('the six fonts of the first sight exist, and so do the three sizes', T.ST_FONTS.length === 6 && T.ST_FONTS.every((f) => T.FONTS.some((x) => x.id === f[0])) && T.ST_SIZES.map((z) => z[1]).join() === '13,15,16' && T.ST_SPEEDS.length === 3)
   const rand = (() => {
     for (const z of Object.keys(T.ST_RAND)) for (let i = 0; i < 300; i++) {
@@ -2076,15 +2085,17 @@ section('presets: what the section lists, what a tick does, how the keys move')
   const gal = T.presetRecord({ id: 'g-l', name: 'Crépuscule', source: 'gallery', at: 5, settings: { acc: '#fb923c' } })
   T.lib.presets = [mine, filed, tpl, menuMine, gal]
   const items = T.presetItems()
-  check('the section lists the six vibes, the two menus, then the templates, then mine (in the order they were added)', items.map((i) => i.key).join() === 'vibe:epure,vibe:work,vibe:dev,vibe:study,vibe:chill,vibe:night,menu:menu-complete,menu:menu-simple,rec:t-c,rec:u-b,rec:u-f,rec:u-m,rec:g-l', items.map((i) => i.key).join())
-  check('built-in = the vibes, the two shipped menus and the templates; mine = saved, imported and from the gallery', items.filter(T.presetBuiltin).map((i) => i.id).join() === 'epure,work,dev,study,chill,night,menu-complete,menu-simple,t-c' && items.filter((i) => !T.presetBuiltin(i)).map((i) => i.id).join() === 'u-b,u-f,u-m,g-l')
-  check('each item says what it holds: a vibe the appearance, a shipped menu the menu, a record what it carries', items.slice(0, 6).every((i) => i.A && !i.M) && items.slice(6, 8).every((i) => !i.A && i.M) && items.find((i) => i.id === 't-c').A && items.find((i) => i.id === 't-c').M && !items.find((i) => i.id === 'u-m').A && items.find((i) => i.id === 'u-m').M)
+  check('the section lists the seven vibes, the two menus, then the templates, then mine (in the order they were added)', items.map((i) => i.key).join() === 'vibe:epure,vibe:work,vibe:dev,vibe:study,vibe:chill,vibe:night,vibe:mandarine,menu:menu-complete,menu:menu-simple,rec:t-c,rec:u-b,rec:u-f,rec:u-m,rec:g-l', items.map((i) => i.key).join())
+  check('built-in = the vibes, the two shipped menus and the templates; mine = saved, imported and from the gallery', items.filter(T.presetBuiltin).map((i) => i.id).join() === 'epure,work,dev,study,chill,night,mandarine,menu-complete,menu-simple,t-c' && items.filter((i) => !T.presetBuiltin(i)).map((i) => i.id).join() === 'u-b,u-f,u-m,g-l')
+  check('each item says what it holds: a vibe the appearance, a shipped menu the menu, a record what it carries', items.slice(0, 7).every((i) => i.A && !i.M) && items.slice(7, 9).every((i) => !i.A && i.M) && items.find((i) => i.id === 't-c').A && items.find((i) => i.id === 't-c').M && !items.find((i) => i.id === 'u-m').A && items.find((i) => i.id === 'u-m').M)
   const by = (id) => items.find((i) => i.id === id)
   check('the ticks start as promised: the appearance on; the menu on only for what is the person’s own or shipped; a menu from a file, the gallery or a template starts UNTICKED', json(T.presetTicks(by('work'))) === json({ tA: true, tM: false, tAcc: false })
     && T.presetTicks(by('menu-simple')).tM === true && T.presetTicks(by('u-m')).tM === true && T.presetTicks(by('t-c')).tM === false && T.presetTicks(by('u-f')).tM === false)
   check('accessibility: ticked from the start only on the person’s own preset; never for what comes from outside', T.presetTicks(by('u-b')).tAcc === true && T.presetTicks(by('u-f')).tAcc === false)
   const p1 = T.presetPlan(by('work'), { tA: true, tM: false, tAcc: false }, R)
   check('a vibe applies a whole appearance and its thinking animation, and leaves the menu alone (menu: undefined)', p1.patch !== null && p1.patch.acc === '#3B82F6' && p1.loop !== null && p1.menu === undefined && p1.keep === false)
+  const pm = T.presetPlan(by('mandarine'), { tA: true, tM: false, tAcc: false }, R)
+  check('Mandarine applies its warm palette, soft shapes and animation without forcing light or dark', pm.patch.skin === 'mandarine' && pm.patch.fontText === 'dsh' && pm.patch.radius === 'soft' && pm.patch.shadow === 'soft' && pm.patch.replyBg === 'card' && !('mode' in pm.patch) && pm.loop.sel.join() === 'dots' && pm.loop.pack === 'finance')
   const p2 = T.presetPlan(by('u-b'), { tA: true, tM: false, tAcc: false }, R)
   check('without the accessibility tick the accessibility keys of a preset are NOT applied', p2.patch.acc === '#0ea5e9' && p2.patch.skin === 'u-b' && !('cbSafe' in p2.patch) && !('contrastMode' in p2.patch))
   const p3 = T.presetPlan(by('u-b'), { tA: true, tM: false, tAcc: true }, R)
@@ -2424,13 +2435,13 @@ if (React === null) {
   // ── ONE Presets section: built-in and mine, a badge each, a filter, chips for what a preset holds ──
   real.lib.presets = []; real.lib.menu = null; real.lib.updatedAt = 0
   const pagePr = render({ ...real.DEF, mode: 'dark' })
-  check('ONE Presets section: its heading, a filter All | Built-in | Mine with the counts, and one tile per preset (6 vibes + the 2 shipped menus)', count(pagePr, /data-kb="theme-presets"/g) === 1 && /<h3 class="kbth-pr-h">Préréglages<\/h3>/.test(pagePr)
-    && /data-kb="theme-preset-filter"[^>]*>(<button[^>]*role="radio"[^>]*>[^<]*<\/button>){3}/.test(pagePr.replace(/(<div[^>]*data-kb="theme-preset-filter"[^>]*>)/, '$1')) && /All|Tous 8/.test(pagePr) && count(pagePr, /data-kb="theme-preset" /g) === 8)
+  check('ONE Presets section: its heading, a filter All | Built-in | Mine with the counts, and one tile per preset (7 vibes + the 2 shipped menus)', count(pagePr, /data-kb="theme-presets"/g) === 1 && /<h3 class="kbth-pr-h">Préréglages<\/h3>/.test(pagePr)
+    && /data-kb="theme-preset-filter"[^>]*>(<button[^>]*role="radio"[^>]*>[^<]*<\/button>){3}/.test(pagePr.replace(/(<div[^>]*data-kb="theme-preset-filter"[^>]*>)/, '$1')) && /All|Tous 9/.test(pagePr) && count(pagePr, /data-kb="theme-preset" /g) === 9)
   const filterOf = (html) => [...(html.match(/<div class="kbth-seg" role="radiogroup" aria-label="[^"]*" data-kb="theme-preset-filter">(.*?)<\/div>/) || [, ''])[1].matchAll(/<button[^>]*aria-checked="(true|false)"[^>]*>([^<]*)</g)].map((m) => m[2] + (m[1] === 'true' ? '*' : ''))
-  check('...the filter says how many: « Tous 8 », « Livrés 8 », « Les miens 0 » (All is the one pressed)', filterOf(pagePr).join() === 'Tous 8*,Livrés 8,Les miens 0', filterOf(pagePr))
+  check('...the filter says how many: « Tous 9 », « Livrés 9 », « Les miens 0 » (All is the one pressed)', filterOf(pagePr).join() === 'Tous 9*,Livrés 9,Les miens 0', filterOf(pagePr))
   check('...the old pieces are gone: no row of 18 style dots, no three mode cards, no « Mes thèmes » group, no Simple / Avancé switch', !/kbth-skin|theme-mode-card|theme-st-vibe|theme-st-looks|Mes thèmes/.test(pagePr))
   const tiles = pagePr.split('data-kb="theme-preset" ').slice(1)
-  check('...each tile says where it comes from (a « Livré » badge) and what it holds (chips « Apparence » or « Menu »)', tiles.length === 8 && tiles.every((t) => /kbth-pr-src built">Livré</.test(t)) && tiles.slice(0, 6).every((t) => /kbth-pr-chip">Apparence</.test(t) && !/kbth-pr-chip">Menu</.test(t)) && tiles.slice(6).every((t) => /kbth-pr-chip">Menu</.test(t) && !/kbth-pr-chip">Apparence</.test(t)), tiles.map((t) => t.slice(0, 60)))
+  check('...each tile says where it comes from (a « Livré » badge) and what it holds (chips « Apparence » or « Menu »)', tiles.length === 9 && tiles.every((t) => /kbth-pr-src built">Livré</.test(t)) && tiles.slice(0, 7).every((t) => /kbth-pr-chip">Apparence</.test(t) && !/kbth-pr-chip">Menu</.test(t)) && tiles.slice(7).every((t) => /kbth-pr-chip">Menu</.test(t) && !/kbth-pr-chip">Apparence</.test(t)), tiles.map((t) => t.slice(0, 60)))
   check('...a built-in preset can be duplicated into Mine but is never renamed or deleted: its tile has the « … » button and the menu it opens is built from `mine` only', /data-kb="theme-preset-more"/.test(pagePr) && SOURCE.includes("!mine ? line('theme-preset-dup'") && SOURCE.includes("mine ? line('theme-preset-rename'") && SOURCE.includes("mine ? line('theme-preset-delete'"))
   check('...the menu in use is the default one: the « Complet » tile says « En cours », and the strip names it', /kbth-pr-tile use" data-kb="theme-preset" data-id="menu:menu-complete"/.test(pagePr) && /data-kb="theme-strip-m">Complet</.test(pagePr))
   check('...the strip says what is in use for the appearance and the menu, with Undo (nothing to undo yet), Reset and « Enregistrer comme préréglage… »', /data-kb="theme-strip"/.test(pagePr) && /data-kb="theme-strip-a"/.test(pagePr) && /data-kb="theme-undo" disabled/.test(pagePr) && /data-kb="theme-reset"[^>]*aria-haspopup="menu"/.test(pagePr) && /data-kb="theme-save"[^>]*>Enregistrer comme préréglage…</.test(pagePr))
@@ -2470,7 +2481,7 @@ if (React === null) {
     real.lib.presets = [mineA, mineM, tpl, gal]
     const mineState = { ...real.DEF, skin: 'u-bureau', ...mineA.settings }
     const withLib = render(mineState)
-    check('four presets of the library join the built-in ones, template first: 8 + 4 tiles, the counts say « Livrés 9 », « Les miens 3 »', count(withLib, /data-kb="theme-preset" /g) === 12 && filterOf(withLib).join() === 'Tous 12*,Livrés 9,Les miens 3', filterOf(withLib))
+    check('four presets of the library join the built-in ones, template first: 9 + 4 tiles, the counts say « Livrés 10 », « Les miens 3 »', count(withLib, /data-kb="theme-preset" /g) === 13 && filterOf(withLib).join() === 'Tous 13*,Livrés 10,Les miens 3', filterOf(withLib))
     const tileOf = (html, id) => { const at = html.indexOf('data-id="rec:' + id + '"'); const end = html.indexOf('data-kb="theme-preset" ', at + 10); return html.slice(at, end < 0 ? undefined : end) }
     check('...a preset of an added theme is built-in-like (badge « Thème ajouté », both chips); what I saved is « Les miens »; what the gallery installed says « Galerie » and counts as mine', /kbth-pr-src built">Thème ajouté</.test(tileOf(withLib, 't-cab')) && /kbth-pr-chip">Apparence</.test(tileOf(withLib, 't-cab')) && /kbth-pr-chip">Menu</.test(tileOf(withLib, 't-cab')) && /data-src="template"/.test(withLib)
       && /kbth-pr-src mine">Les miens</.test(tileOf(withLib, 'u-bureau')) && /kbth-pr-src mine">Galerie</.test(tileOf(withLib, 'g-lumen')) && /data-id="rec:g-lumen" data-src="mine"/.test(withLib))

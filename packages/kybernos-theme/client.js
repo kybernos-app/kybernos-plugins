@@ -191,6 +191,19 @@ window.__ModuleLoader__.load({
         { id: 'neutre', mode: 'light', acc: '#6114D4', wp: 'none', vis: 60, fontText: 'inter', radius: 'standard',
           ov: { 'light:base': '#FAFAFA', 'light:l1': '#FFFFFF', 'light:l2': '#F5F5F5', 'light:l3': '#FFFFFF', 'light:side': '#FFFFFF', 'light:input': '#F2F2F2', 'light:t1': '#101010' } },
         { id: 'rose', mode: 'light', acc: '#EC4899', wp: 'peche', vis: 60 },
+        // Mandarine: warm ivory and roasted-paper surfaces around the shared Kybernos orange. The
+        // two schemes are part of the same skin; it never forces light or dark on the person.
+        { id: 'mandarine', mode: null, acc: null, wp: 'none', vis: 60, fontText: 'dsh', radius: 'soft', shadow: 'soft',
+          ov: {
+            'light:base': '#FFFBF7', 'light:l1': '#FFFFFF', 'light:l2': '#FFF3E8', 'light:l3': '#FFE9D5',
+            'light:side': '#FFF6EE', 'light:input': '#FFFFFF', 'light:code': '#FFF4EA',
+            'light:t1': '#291811', 'light:t2': '#594235', 'light:t3': '#70574A', 'light:t4': '#856A5B',
+            'light:brand': '#B9470A', 'light:link': '#B9470A',
+            'dark:base': '#17120F', 'dark:l1': '#201916', 'dark:l2': '#2C211B', 'dark:l3': '#392B22',
+            'dark:side': '#110E0C', 'dark:input': '#281E19', 'dark:code': '#17120F',
+            'dark:t1': '#FAF0E8', 'dark:t2': '#DACABC', 'dark:t3': '#C1AD9E', 'dark:t4': '#AD9788',
+            'dark:brand': '#FF9854', 'dark:link': '#FF9854',
+          } },
 
         // ── Palettes inherited from “Colour Pack” v1 (former Kybernos tab) ──
         // The 8 packs are carried over unchanged — same names, same surfaces,
@@ -284,6 +297,7 @@ window.__ModuleLoader__.load({
         clair: ['Clair net', 'Clean light'],
         neutre: ['Neutre violet', 'Neutral violet'],
         rose: ['Rose', 'Rose'],
+        mandarine: ['Mandarine', 'Mandarine'],
         'kb-ember': ['Braise', 'Ember'],
         'kb-stone-cloud': ['Pierre & Nuage', 'Stone & Cloud'],
         'kb-indigo-pulse': ['Pulsation indigo', 'Indigo pulse'],
@@ -5456,21 +5470,25 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
 
       /** The keys of a look (what a theme may keep, accessibility excluded: those are needs, not a style). A vibe starts from the defaults of these. */
       const stLookKeys = () => PRESET_KEYS.filter((k) => PRESET_GROUPS.a11y.indexOf(k) < 0)
-      /** Six whole looks: a theme, an accent, a font, the tone of the sidebar, icons, how replies are framed, the pills under the message box and the thinking animation + words. */
+      /** Seven whole looks: a theme, an accent, a font, the tone of the sidebar, icons, how replies are framed, the pills under the message box and the thinking animation + words. A followsMode look keeps the person's light/dark choice. */
       const ST_VIBES = [
         { id: 'epure', fr: 'Épuré (Codex)', en: 'Pure (Codex)', dot: '#2563EB', skin: 'epure', set: { mode: 'light', fontText: 'system-ui', fs: 14, radius: 'soft', shadow: 'soft', bubbleUser: 'auto', iconSet: 'classic', wgSessions: false, wgChanges: false, wgUsage: true }, think: 'dots', pack: 'dsh' },
         { id: 'work', fr: 'Travail', en: 'Work', dot: '#3B82F6', skin: 'clair', set: { acc: '#3B82F6', fontText: 'avenir', fs: 14, sideTone: 'lighter', iconSet: 'classic', wgSessions: false, wgChanges: false, wgUsage: true }, think: 'dots', pack: 'finance' },
         { id: 'dev', fr: 'Dev', en: 'Dev', dot: '#22C55E', skin: 'oled', set: { acc: '#22C55E', fontText: 'jetbrains-mono', fs: 13, sideTone: 'darker', iconSet: 'matrice', replyBg: 'outline', bubbleUser: 'dark', wgSessions: true, wgChanges: true, wgUsage: true }, think: 'bars', pack: 'ingenierie' },
         { id: 'study', fr: 'Études', en: 'Study', dot: '#F59E0B', skin: 'papier', set: { acc: '#F59E0B', fontText: 'nunito', fs: 16, iconSet: 'kawaii', replyBg: 'card', wgSessions: false, wgChanges: false, wgUsage: true }, think: 'bunny', pack: 'education' },
         { id: 'chill', fr: 'Détente', en: 'Chill', dot: '#EC4899', skin: 'nebuleuse', set: { acc: '#EC4899', sideTone: 'tinted', iconSet: 'duotone', bubbleUser: 'accent', replyBg: 'tint', fs: 14, wgSessions: false, wgChanges: false, wgUsage: false }, think: 'jellyfish', pack: 'mer' },
-        { id: 'night', fr: 'Nuit', en: 'Night', dot: '#6366F1', skin: 'bleu', set: { acc: '#6366F1', wp: 'iespace', wpVis: 70, sideTone: 'darker', iconSet: 'aplat', fs: 13, wgSessions: false, wgChanges: false, wgUsage: true }, think: 'orbit', pack: 'science' }
+        { id: 'night', fr: 'Nuit', en: 'Night', dot: '#6366F1', skin: 'bleu', set: { acc: '#6366F1', wp: 'iespace', wpVis: 70, sideTone: 'darker', iconSet: 'aplat', fs: 13, wgSessions: false, wgChanges: false, wgUsage: true }, think: 'orbit', pack: 'science' },
+        { id: 'mandarine', fr: 'Mandarine', en: 'Mandarine', dot: '#E56B24', skin: 'mandarine', followsMode: true, set: { replyBg: 'card' }, think: 'dots', pack: 'finance' }
       ]
       /** What a vibe changes in the page's state (everything of a look, so a vibe is a whole look) and in the animation store. */
       const stVibePatch = (v) => {
         const base = {}
         stLookKeys().forEach((k) => { base[k] = DEF[k] })
         const sk = SKINS.find((x) => x.id === v.skin)
-        return { state: { ...base, ...(sk !== undefined ? skinPatch(sk) : {}), ...v.set }, loop: { sel: [v.think], pack: v.pack } }
+        const state = { ...base, ...(sk !== undefined ? skinPatch(sk) : {}), ...v.set }
+        // A whole look can support both schemes: its palette changes with light/dark while the person's preference stays untouched.
+        if (v.followsMode === true) delete state.mode
+        return { state, loop: { sel: [v.think], pack: v.pack } }
       }
       const stVibeOn = (S, v) => { const p = stVibePatch(v).state; return Object.keys(p).every((k) => settingText(S[k]) === settingText(p[k])) && ld.S.sel.length === 1 && ld.S.sel[0] === v.think && ld.S.pack === v.pack }
 

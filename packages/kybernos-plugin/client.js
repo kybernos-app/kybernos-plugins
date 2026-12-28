@@ -5931,6 +5931,33 @@ const kbRunState = (run, sum) => {
   return 'unread'
 }
 
+// Home reads the same records as the list. A start is not a completion, and
+// only the scheduler can say when the next occurrence is due.
+const kbAutomationHome = (tasks, nowMs, sums) => {
+  const attention = [], upcoming = [], recent = []
+  let total = 0, enabled = 0
+  for (const t of Array.isArray(tasks) ? tasks : []) {
+    if (!t || typeof t.id !== 'string' || !t.id) continue
+    total++
+    const item = (reason, at) => ({ id: t.id, name: t.name || t.id, reason, at })
+    const pending = t.gate && t.gate.status === 'awaiting-approval'
+    if (t.active !== false) {
+      enabled++
+      const next = typeof t.nextRun === 'string' ? Date.parse(t.nextRun) : t.nextRun
+      if (!pending && Number.isFinite(next) && next > nowMs && next <= 8640000000000000) upcoming.push(item('scheduled', new Date(next).toISOString()))
+    }
+    const last = kbRunsOf(t.history)[0]
+    const failed = last && kbRunState(last, sums && sums[last.sessionId]) === 'failed'
+    if (pending) attention.push(item('approval', null))
+    else if (failed) attention.push(item('failure', last.at))
+    if (last && last.ms !== null && last.at && last.ms <= nowMs) recent.push(item(failed ? 'failure' : 'started', last.at))
+  }
+  upcoming.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  recent.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  attention.sort((a, b) => Number(b.reason === 'approval') - Number(a.reason === 'approval'))
+  return { total, enabled, attention, upcoming, recent }
+}
+
 // Slice before collecting journal IDs. A filter may remove the current page.
 const kbAutoCardPage = (rows, requested) => {
   const size = 20
@@ -9299,6 +9326,8 @@ const kbPinsBoot = () => {
   obs.observe(document.body, { childList: true, subtree: true })
 }
 
+// Same timer contract as release d49d9805, without changing file access or other plugins.
+const kbTimerKey = /^v?0\.4\.0(?:-rc\.|\+|$)/.test(window.__DSH_BOOT__?.release?.version || '') ? 'std:timer' : 'timer'
 return {
   // `remote` seul : les sièges `remote.*` restent accessibles via ctx.remote
   // quand le service existe, mais ne bloquent plus le boot quand il est absent
@@ -9314,7 +9343,7 @@ return {
   // `startSession`/`openSession` ne faisaient RIEN, silencieusement (clic
   // « Nouvelle automation » sans effet). Déclaré, le runtime attend le
   // service avant d'activer l'entrée.
-  inject: ['timer', 'slots', 'remote', 'remote.pluginInventory', 'remote.pluginManager', 'sessions', 'workspaces', 'uiWorkspace'],
+  inject: [kbTimerKey, 'slots', 'remote', 'remote.pluginInventory', 'remote.pluginManager', 'sessions', 'workspaces', 'uiWorkspace'],
   apply(ctx) {
     kbCtx = ctx
     // Shim `settingsScope` (posé le 28/09) : dsh-relay declare ce service dans
@@ -9329,7 +9358,7 @@ return {
       }
     } catch (e) { /* jamais bloquant */ }
     const slots = ctx.get('slots')
-    const timerSvc = ctx.get('timer')
+    const timerSvc = ctx.get(kbTimerKey)
     if (slots === undefined) {
       console.error('[kybers] slots service unavailable: no interface')
       return
@@ -29599,6 +29628,34 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     }
     // </kbta-block>
 
+    // Home is a projection, never a second task store. Rows navigate only;
+    // approvals and execution stay behind the existing detail-page checks.
+    const KbAutomationHomeGroup = ({ title, rows, onOpen, activity }) => {
+      const [limit, setLimit] = React.useState(5)
+      if (rows.length === 0) return null
+      return h('section', { className: 'kba-card kba-jcard kba-home-group' },
+        h('h2', null, title),
+        rows.slice(0, limit).map((row) => {
+          const review = !activity && (row.reason === 'approval' || row.reason === 'failure')
+          const label = review ? kbt(row.reason === 'failure' ? 'tasks.home.failure' : 'tasks.home.approval') : kbWhenOf(row.at)
+          return h('button', { type: 'button', key: row.id, className: 'kba-jrow', 'data-kb': 'home-' + row.reason, onClick: () => onOpen(row) },
+            h('span', { className: 'kba-jname' }, row.name),
+            h('span', { className: 'kba-jwhen' + (row.reason === 'failure' ? ' fail' : '') }, label), Icon('chevronRight', 14))
+        }),
+        rows.length > 5 ? h('button', { type: 'button', className: 'kba-btn', onClick: () => setLimit(limit < rows.length ? limit + 10 : 5) }, kbt(limit < rows.length ? 'tasks.home.more' : 'tasks.home.less')) : null)
+    }
+    const KbAutomationHome = ({ tasks, sums, onOpen, onList }) => {
+      const data = kbAutomationHome(tasks, Date.now(), sums)
+      const group = (title, rows, activity) => h(KbAutomationHomeGroup, { title, rows, onOpen, activity })
+      return h('div', { className: 'kba-home', 'data-kb': 'automation-home' },
+        group(kbt('tasks.home.attention'), data.attention),
+        h('button', { type: 'button', className: 'kba-jrow kba-card', onClick: onList },
+          h('strong', null, kbt('tasks.home.enabled').replace('{enabled}', String(data.enabled)).replace('{total}', String(data.total))),
+          h('span', { className: 'kba-jwhen' }, kbt('tasks.tab.yours'))),
+        group(kbt('tasks.home.upcoming'), data.upcoming),
+        group(kbt('tasks.home.recent'), data.recent, true))
+    }
+
     const ScheduledTasksPage = () => {
       const tasksPair = React.useState(null)
       const tasks = tasksPair[0]
@@ -29641,7 +29698,14 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // What the journals of the runs drawn in the list say, the newest of each automation first: a run that started and then failed is « ok » in the history, and never on this page.
       const listSumPair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
       const listSums = listSumPair[0]
-      const listRuns = (Array.isArray(tasks) ? tasks : []).map((t) => kbRunsOf(t !== null && typeof t === 'object' ? t.history : null).slice(0, 10))
+      // Yours (the automations) or Discover (templates)
+      const sectionPair = React.useState('yours')
+      const section = sectionPair[0]
+      const setSection = sectionPair[1]
+      // Cards request their own visible journals. A global failure filter needs all latest verdicts.
+      const scanFailures = Array.isArray(tbAuto[0].types) && tbAuto[0].types.includes('attention')
+      const readList = detail === null && (section === 'journal' || (section === 'yours' && (boardView !== 'cards' || scanFailures)))
+      const listRuns = (readList && Array.isArray(tasks) ? tasks : []).map((t) => kbRunsOf(t !== null && typeof t === 'object' ? t.history : null).slice(0, 10))
       const listRunIds = Array.from({ length: 10 }, (x, i) => listRuns.map((r) => (r[i] !== undefined ? r[i].sessionId : null))).flat().filter((x) => x !== null)
       React.useEffect(() => kbRunsRead(listRunIds, (add) => listSumPair[1]((prev) => Object.assign({}, prev, add))), [listRunIds.join(',')])
       // The computer's load, for the banner: an automation held back by the cap is not a stopped scheduler.
@@ -29714,10 +29778,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const runSelPair = React.useState({})
       const runSel = runSelPair[0]
       const setRunSel = runSelPair[1]
-      // Yours (the automations) or Discover (templates)
-      const sectionPair = React.useState('yours')
-      const section = sectionPair[0]
-      const setSection = sectionPair[1]
       // Team: what the page knows of the team before its tab is opened (the segment's initial and count), and the request of a row of Yours
       // (« Propose to team… ») to open the tab with the Propose sheet. A server or a build without the Team routes hides the segment altogether.
       const team = kbtaUseSummary(section)
@@ -30441,6 +30501,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         }))
       // The tabs (list item 07, mockup 2026-11-24): Suggestions with its count first while something waits, then the automations (« Active » on a phone, where the tab is short), the Journal, Discover, and the Team segment.
       const autoTabs = [
+        list.length > 0 ? { id: 'home', label: kbt('tasks.home.title') } : null,
         waitingCount > 0 ? { id: 'suggestions', label: kbt('tasks.tab.suggestions').replace('{n}', String(waitingCount)) } : null,
         { id: 'yours', label: kbt(kbOnPhone() === true ? 'tasks.tab.active' : 'tasks.tab.yours') },
         list.length > 0 ? { id: 'journal', label: kbt('tasks.tab.journal') } : null,
@@ -30496,6 +30557,18 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         sugEl,
         initEl,
         (section === 'suggestions' ? (sug.length === 0 && initEl === null ? h('div', { className: 'kba-card' }, h('div', { className: 'kba-empty', 'data-kb': 'suggestions-empty' }, kbt('tasks.sug.tabempty'))) : null)
+          : section === 'home' && loadErr !== null ? kbaLoadError()
+          : section === 'home' && list.length > 0 ? h(KbAutomationHome, {
+            tasks: items.map((item) => ({ ...item._t, name: item.name })), sums: listSums, onList: () => setSection('yours'),
+            onOpen: (row) => {
+              const task = list.find((entry) => entry.id === row.id)
+              if (!task) return
+              if (row.reason === 'approval') gateSetOpen(task, true)
+              setTab(row.reason === 'failure' || row.reason === 'started' ? 'sessions' : 'overview')
+              setNodeSel(null)
+              setDetail(task.id)
+            },
+          })
           : section === 'journal' ? kbaJournal()
           : section === 'team' ? h(KbTeamAutomations, { sum: team, tasks, computers: computersPair[0].list, connected: computersPair[0].connected === true, req: proposeReq, onReq: () => setProposeReq(null), notify: toast, refreshTasks: refresh, link: cloudLink, onOpenYours: () => { setSection('yours') } }) : section === 'discover' ? h(KbDiscover, { onUse: useTemplate }) : kbListState(tasks, loadErr) === 'loading' ? (boardView === 'list' ? kbaSkeleton() : kbBoardSkeleton(boardView)) : kbListState(tasks, loadErr) === 'error' ? kbaLoadError() : (list.length === 0 || filtered.length === 0)
           ? (list.length === 0
@@ -45635,6 +45708,20 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-last.run{color:var(--dsw-alias-label-primary)}
 /* The suggested automations: a dashed card above the list, as the suggested skills. */
 /* The Journal tab: one row per automation, its name and what it did last (the words of the list). */
+@media(max-width:600px){
+.kba-root [data-kb="automations-sections"].kba-sub{flex-wrap:wrap;max-height:none;height:auto;justify-content:center}
+.kba-root [data-kb="automations-sections"].kba-sub>button{padding-inline:7px;min-height:44px}
+.kba-root>.kb6-headrow>.kb6-headcol{flex:1 1 auto;min-width:0;width:auto}
+.kba-root .kba-home{padding-bottom:64px}
+}
+.kba-home{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.kba-home .kba-home-group{padding:0;gap:0}
+.kba-home-group h2{margin:0;padding:14px 16px;font-size:1em;font-weight:650;color:var(--dsw-alias-label-primary)}
+.kba-home .kba-jname,.kba-home .kba-jwhen{overflow-wrap:anywhere}
+.kba-home .kba-jwhen{max-width:48%}
+.kba-home .kba-jrow>svg{flex:none;color:var(--kybernos-accent)}
+.kba-home .kba-btn{align-self:center;margin:8px;min-height:40px}
+.kba-home>.kba-card.kba-jrow{border:1px solid var(--dsw-alias-border-l1);flex-direction:row}
 .kba-jcard{display:flex;flex-direction:column;padding:2px 0}
 .kba-jrow{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;width:100%;min-height:52px;padding:8px 16px;border:0;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
 .kba-jrow:first-child{border-top:0}
