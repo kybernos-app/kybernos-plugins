@@ -13441,12 +13441,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const roles = Array.isArray(k.roles) === true ? k.roles : []
       return {
         key: it.rootPath + '/' + String(k.id), id: String(k.id), name: String(ui.name || k.id), mission: typeof k.mission === 'string' ? k.mission : '', category: typeof ui.category === 'string' ? ui.category : '',
+        coordinator: typeof ui.coordinator === 'string' ? ui.coordinator.slice(0, 64) : '',
         tags: Array.isArray(ui.tags) ? ui.tags.map(String) : [], at: typeof k.createdAt === 'number' && k.createdAt > 0 ? k.createdAt : 0, live: live === 'LIVE' ? 'live' : '', fav, failed: kbTeamFailedRoles(it.rootId, k),
         pic: kbHasAvatar(ui) === true ? kbAvatarUrl(it.rootId, k.id) + (ui.avatarAt ? '&v=' + encodeURIComponent(ui.avatarAt) : '') : '',
         look: { own: typeof ui.icon === 'string' && ui.icon !== '', color: kbHex(ui.color), nodes: Array.isArray(kbIconCache[ui.icon || KB_DEFAULT_ICON]) ? kbIconCache[ui.icon || KB_DEFAULT_ICON] : null },
         steps: Array.isArray(k.stages) ? k.stages.length : 0, skills: [...new Set([].concat(Array.isArray(k.skillsDeclared) ? k.skillsDeclared : [], Array.isArray(k.skills) ? k.skills : []).map((x) => typeof x === 'string' ? x : String((x !== null && typeof x === 'object' && x.name) || '')).filter((x) => x !== ''))].slice(0, 24),
         starters: (Array.isArray(ui.starters) ? ui.starters : []).map((x) => typeof x === 'string' ? x : String((x !== null && typeof x === 'object' && (x.title || x.label || x.text || x.prompt)) || '')).filter((x) => x !== '').slice(0, 12), removable: it.rootId === 'installed' && k.id !== 'digital-clone',
-        members: roles.filter((r) => r !== null && typeof r === 'object').map((r) => ({ id: String(r.id), name: String((ui.roleNames || {})[String(r.id)] || r.name || r.id), job: typeof r.prompt === 'string' ? r.prompt.slice(0, 600) : '', model: typeof r.model === 'string' ? r.model : '', fallback: typeof r.fallback === 'string' ? r.fallback : '', pic: ui.members !== null && typeof ui.members === 'object' && ui.members[String(r.id)] ? kbMemberAvatarUrl(it.rootId, k.id, String(r.id), String(ui.members[String(r.id)].avatarAt || '0')) : '' })),
+        members: roles.filter((r) => r !== null && typeof r === 'object').map((r) => ({ id: String(r.id), name: String((ui.roleNames || {})[String(r.id)] || r.name || r.id), kind: typeof r.kind === 'string' ? r.kind : '', job: typeof r.prompt === 'string' ? r.prompt.slice(0, 600) : '', model: typeof r.model === 'string' ? r.model : '', fallback: typeof r.fallback === 'string' ? r.fallback : '', pic: ui.members !== null && typeof ui.members === 'object' && ui.members[String(r.id)] ? kbMemberAvatarUrl(it.rootId, k.id, String(r.id), String(ui.members[String(r.id)].avatarAt || '0')) : '' })),
       }
     }
     /** The pages of a team's sheet those screens may open, by the names of its menu (`v9Tab`, 12-team-quality-score.js). */
@@ -13455,9 +13456,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const kbAgentSave = async (it, v) => (await kbAgentTurn(it, (now) => {
       const ui = (now.k.ui !== null && now.k.ui !== undefined) ? now.k.ui : {}
       const text = (x) => typeof x === 'string' ? x : ''
-      return typeof v.mission === 'string'
-        ? host.call('kybers/save', { path: now.k.file, mission: v.mission, roles: {} })
-        : host.call('kybers/ui-save', { rootId: now.rootId, kyberId: now.k.id, name: typeof v.name === 'string' ? v.name : text(ui.name), icon: text(ui.icon), color: text(ui.color), category: typeof v.category === 'string' ? v.category : text(ui.category), hosted: ui.hosted === true })
+      if (typeof v.mission === 'string') return host.call('kybers/save', { path: now.k.file, mission: v.mission, roles: {} })
+      if (typeof v.coordinator === 'string' && v.coordinator !== '') {
+        const ids = (Array.isArray(now.k.roles) ? now.k.roles : []).map((r) => (r !== null && typeof r === 'object' ? String(r.id) : ''))
+        if (!ids.includes(v.coordinator)) return { ok: false, error: 'unknown coordinator' }
+      }
+      return host.call('kybers/ui-save', { rootId: now.rootId, kyberId: now.k.id, name: typeof v.name === 'string' ? v.name : text(ui.name), icon: text(ui.icon), color: text(ui.color), category: typeof v.category === 'string' ? v.category : text(ui.category), hosted: ui.hosted === true, ...(typeof v.coordinator === 'string' ? { coordinator: v.coordinator } : {}) })
     })).ok
     /** The screens kybernos-db draws for « AI Agents » and « Teams », when that bundle is there. */
     const kbAgentScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Agents; return typeof S === 'function' ? S : null } catch (e) { return null } }
@@ -14304,15 +14308,19 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const pref = (kbmPrefsGet(kbAgentPrefKey(it)).roles || {})[id] || {}
       const names = {}
       for (const root of (data !== null && data !== undefined && Array.isArray(data.roots) ? data.roots : [])) for (const x of root.kybers || []) names[x.id] = String((x.ui || {}).name || x.id)
-      // Each model has its own levels: they are asked of the engine for the two this agent uses. A fallback is kept by its id alone: its provider is the one that lists it.
+      // Each model has its own levels: they are asked of the engine for the two this agent uses.
       const models = kbAgentModels(data)
-      const backup = role === null ? '' : String(role.fallback || '')
-      const routes = role === null ? [] : [[role.provider, role.model], [(models.find((m) => m.id === backup && m.provider === role.provider) || models.find((m) => m.id === backup) || {}).provider, backup]].map((m) => (m[0] && m[1] ? m.join('/') : ''))
+      // New records keep `provider/model`; an older bare id is read on the role's own provider first, else the first provider that lists it.
+      const rawBackup = role === null ? '' : String(role.fallback || '').trim()
+      const backupAt = rawBackup.indexOf('/')
+      const backup = backupAt > 0 ? rawBackup.slice(backupAt + 1) : rawBackup
+      const backupProvider = backupAt > 0 ? rawBackup.slice(0, backupAt) : ((models.find((m) => m.id === backup && m.provider === role.provider) || models.find((m) => m.id === backup) || {}).provider || '')
+      const routes = role === null ? [] : [[role.provider, role.model], [backupProvider, backup]].map((m) => (m[0] && m[1] ? m.join('/') : ''))
       const thinks = routes.every((m) => m === '') ? [] : (await soft(fetch(kbApiBase() + '/thinking-levels?' + routes.map((m) => 'm=' + encodeURIComponent(m)).join('&'), { credentials: 'same-origin' }).then((r) => r.json())) || {}).models || []
       const levels = (i, asked) => { const m = thinks[i] || { levels: [], normal: '' }; return { asked: typeof asked === 'string' ? asked : '', normal: m.normal, list: (m.levels || []).map((l) => ({ id: l.id, name: KB_EFFORT_WORDS[l.id] ? kbe(KB_EFFORT_WORDS[l.id][0], KB_EFFORT_WORDS[l.id][1]) : (l.name || l.id) })) } }
       const kp = quality !== null && quality.ok === true ? quality : null
       return {
-        ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: role === null ? '' : String(role.fallback || ''),
+        ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: backup, fallbackProvider: backupProvider,
         prompt: yml === null || role === null ? null : (kbYmlRolePrompt(yml, id) !== null ? kbYmlRolePrompt(yml, id) : (typeof role.prompt === 'string' && role.prompt.length < 600 ? role.prompt : (role.prompt ? null : ''))),
         level: levels(0, role === null ? '' : role.reasoningEffort), fallbackLevel: levels(1, role === null ? '' : role.fallbackReasoningEffort),
         models: models, skills: skills || [], apps: kbAgentApps(it, yml || ''), calls: calls === null ? null : kbAgentCalls(calls, agent),
@@ -14406,7 +14414,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     /** One change made on those screens. `{ ok }`, with the reason when it is refused. */
     const kbAgentPut = async (it, what, arg) => Object.prototype.hasOwnProperty.call(KB_AGENT_WRITES, what) !== true ? { ok: false, error: 'unknown setting' } : kbAgentTurn(it, (now) => KB_AGENT_WRITES[what](now, arg))
-
     // ── Suggestions de conversation (fiche AI Team ▸ onglet Settings)
     // Repris de Platon : chaque suggestion est une CARTE — icône, titre,
     const KB_STARTER_MAX = 10

@@ -131,15 +131,19 @@
       const pref = (kbmPrefsGet(kbAgentPrefKey(it)).roles || {})[id] || {}
       const names = {}
       for (const root of (data !== null && data !== undefined && Array.isArray(data.roots) ? data.roots : [])) for (const x of root.kybers || []) names[x.id] = String((x.ui || {}).name || x.id)
-      // Each model has its own levels: they are asked of the engine for the two this agent uses. A fallback is kept by its id alone: its provider is the one that lists it.
+      // Each model has its own levels: they are asked of the engine for the two this agent uses.
       const models = kbAgentModels(data)
-      const backup = role === null ? '' : String(role.fallback || '')
-      const routes = role === null ? [] : [[role.provider, role.model], [(models.find((m) => m.id === backup && m.provider === role.provider) || models.find((m) => m.id === backup) || {}).provider, backup]].map((m) => (m[0] && m[1] ? m.join('/') : ''))
+      // New records keep `provider/model`; an older bare id is read on the role's own provider first, else the first provider that lists it.
+      const rawBackup = role === null ? '' : String(role.fallback || '').trim()
+      const backupAt = rawBackup.indexOf('/')
+      const backup = backupAt > 0 ? rawBackup.slice(backupAt + 1) : rawBackup
+      const backupProvider = backupAt > 0 ? rawBackup.slice(0, backupAt) : ((models.find((m) => m.id === backup && m.provider === role.provider) || models.find((m) => m.id === backup) || {}).provider || '')
+      const routes = role === null ? [] : [[role.provider, role.model], [backupProvider, backup]].map((m) => (m[0] && m[1] ? m.join('/') : ''))
       const thinks = routes.every((m) => m === '') ? [] : (await soft(fetch(kbApiBase() + '/thinking-levels?' + routes.map((m) => 'm=' + encodeURIComponent(m)).join('&'), { credentials: 'same-origin' }).then((r) => r.json())) || {}).models || []
       const levels = (i, asked) => { const m = thinks[i] || { levels: [], normal: '' }; return { asked: typeof asked === 'string' ? asked : '', normal: m.normal, list: (m.levels || []).map((l) => ({ id: l.id, name: KB_EFFORT_WORDS[l.id] ? kbe(KB_EFFORT_WORDS[l.id][0], KB_EFFORT_WORDS[l.id][1]) : (l.name || l.id) })) } }
       const kp = quality !== null && quality.ok === true ? quality : null
       return {
-        ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: role === null ? '' : String(role.fallback || ''),
+        ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: backup, fallbackProvider: backupProvider,
         prompt: yml === null || role === null ? null : (kbYmlRolePrompt(yml, id) !== null ? kbYmlRolePrompt(yml, id) : (typeof role.prompt === 'string' && role.prompt.length < 600 ? role.prompt : (role.prompt ? null : ''))),
         level: levels(0, role === null ? '' : role.reasoningEffort), fallbackLevel: levels(1, role === null ? '' : role.fallbackReasoningEffort),
         models: models, skills: skills || [], apps: kbAgentApps(it, yml || ''), calls: calls === null ? null : kbAgentCalls(calls, agent),
@@ -233,4 +237,3 @@
     }
     /** One change made on those screens. `{ ok }`, with the reason when it is refused. */
     const kbAgentPut = async (it, what, arg) => Object.prototype.hasOwnProperty.call(KB_AGENT_WRITES, what) !== true ? { ok: false, error: 'unknown setting' } : kbAgentTurn(it, (now) => KB_AGENT_WRITES[what](now, arg))
-

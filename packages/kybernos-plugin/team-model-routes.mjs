@@ -1,4 +1,5 @@
-// Each member of an Agent Team runs on the model its role names in the team's `kyber.yml` (provider + model).
+// Each member of an Agent Team runs on the model its role names in the team's `kyber.yml` (provider + model), and its replacement
+// (`fallback`, bare for the role's own provider or `provider/model`) is authorized by the same rule: only routes a team names are added.
 //
 // The Team Lead starts a member with the `subagent` tool and passes that route. DSH refuses any explicit child route that its own
 // « Subagent → Model selection » setting (namespace `subagent-model-selection-settings`) does not authorize; with the setting off (the
@@ -24,8 +25,8 @@ const unquote = (v) => String(v).trim().replace(/\s+#.*$/, '').replace(/^["']|["
 const key = (r) => r.provider + '\u0000' + r.model
 const errText = (e) => (e && e.message ? String(e.message) : String(e))
 
-/** The `{ provider, model }` routes the roles of one `kyber.yml` name (both set, plain ids). A small reader for the block style the team
- *  pages write; anything else is skipped. */
+/** The `{ provider, model }` routes the roles of one `kyber.yml` name (both set, plain ids), then each role's fallback route. A small reader
+ *  for the block style the team pages write; anything else is skipped. */
 export const routesOfKyber = (text) => {
   const lines = String(text || '').replace(/\r/g, '').split('\n')
   const out = []
@@ -35,6 +36,12 @@ export const routesOfKyber = (text) => {
   let keyAt = -1
   const push = () => {
     if (cur !== null && ROUTE_PART.test(cur.provider) && ROUTE_PART.test(cur.model)) out.push({ provider: cur.provider, model: cur.model })
+    if (cur !== null && cur.fallback !== '') {
+      const at = cur.fallback.indexOf('/')
+      const provider = at > 0 ? cur.fallback.slice(0, at) : cur.provider
+      const model = at > 0 ? cur.fallback.slice(at + 1) : cur.fallback
+      if (ROUTE_PART.test(provider) && ROUTE_PART.test(model) && !(provider === cur.provider && model === cur.model)) out.push({ provider, model })
+    }
   }
   for (i = i + 1; i < lines.length; i += 1) {
     const l = lines[i]
@@ -43,14 +50,14 @@ export const routesOfKyber = (text) => {
     const item = /^(\s*)-\s+(.*)$/.exec(l)
     if (item !== null && (cur === null || item[1].length < keyAt)) {
       push()
-      cur = { provider: '', model: '' }
+      cur = { provider: '', model: '', fallback: '' }
       keyAt = item[1].length + 2
-      const inline = /^(provider|model):\s*(.+)$/.exec(item[2])
+      const inline = /^(provider|model|fallback):\s*(.+)$/.exec(item[2])
       if (inline !== null) cur[inline[1]] = unquote(inline[2])
       continue
     }
     if (cur === null || indent(l) !== keyAt) continue
-    const kv = /^\s*(provider|model):\s*(.+)$/.exec(l)
+    const kv = /^\s*(provider|model|fallback):\s*(.+)$/.exec(l)
     if (kv !== null) cur[kv[1]] = unquote(kv[2])
   }
   push()
