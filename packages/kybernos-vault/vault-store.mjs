@@ -33,6 +33,7 @@ import { cardBrand } from './vault-brand.mjs'
 import { isValidSeed, totp as totpCode } from './vault-totp.mjs'
 import { AccessError, accessOf, normalizeAccess } from './vault-access.mjs'
 import { validS3Pair, S3_OPERATIONS } from './vault-s3.mjs'
+import { automationStore } from './vault-automation.mjs'
 
 export class VaultError extends Error {
   constructor (message, code) { super(message); this.code = code }
@@ -240,6 +241,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
   }
 
   return {
+    ...automationStore({ key, doc, find, summary, save, log, now }),
     keyStoreId: keyStore.id,
     list: () => doc.entries.map(summary),
 
@@ -249,6 +251,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       const list = parseOrigins(kind, { origin, origins }) ?? []
       if (kind === 'login' && list.length === 0) throw new VaultError('A login needs a website.', 'bad_origin')
       const grants = parseAccess(access) ?? accessOf(null)
+      if (['card', 'secret'].includes(kind) && grants.some(g => g.startsWith('team:'))) throw new VaultError('This kind cannot be shared with a team.', 'bad_access')
       const e = { id: randomUUID(), kind, name: checkName(name), origin: list[0] ?? null, origins: list, access: grants, hint: hintOf(kind, secret), createdAt: now(), updatedAt: now(), ciphertext: '' }
       if (kind === 's3') checkS3(e, sealed)
       e.ciphertext = sealValue(key, binding(purposeOf(kind), e.id), JSON.stringify(sealed))
@@ -262,11 +265,14 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
      * Change the name, the websites, the note, the 2FA key, or replace the secret (its note and 2FA key stay unless given; an empty text removes them).
      * A card changes version when its number, expiry or holder changes (a pending payment then dies).
      */
-    async update (id, { name, origin, origins, access, secret, note, totp } = {}) {
+    async update (id, { name, origin, origins, access, secret, note, totp, expectedAccess, allWorkspaces } = {}) {
       const current = find(id)
       const e = { ...current } // A rejected edit must not change the in-memory name or grants.
       if (name !== undefined) e.name = checkName(name)
       const grants = parseAccess(access)
+      if (grants && ['card', 'secret'].includes(e.kind) && grants.some(g => g.startsWith('team:') && !accessOf(current).includes(g))) throw new VaultError('This kind cannot be shared with a new team.', 'bad_access')
+      if (expectedAccess !== undefined && JSON.stringify(expectedAccess) !== JSON.stringify(accessOf(current))) throw new VaultError('The access list changed.', 'changed')
+      if (grants && accessOf(current).some(g => g.startsWith('workspace:')) && !grants.some(g => g.startsWith('workspace:')) && allWorkspaces !== true) throw new VaultError('Confirm all workspaces first.', 'confirm_required')
       if (grants !== undefined) e.access = grants
       const list = parseOrigins(e.kind, { origin, origins })
       if (list !== undefined) { e.origins = list; e.origin = list[0] ?? null }
@@ -289,7 +295,8 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
         checkS3(e, unseal(e))
         if (secret === undefined) e.version = (e.version ?? 1) + 1
       }
-      e.updatedAt = now()
+      if (JSON.stringify(e.origins) !== JSON.stringify(current.origins) || JSON.stringify(e.access) !== JSON.stringify(current.access)) e.scopeVersion = (current.scopeVersion ?? 1) + 1
+      e.updatedAt = Math.max(now(), current.updatedAt + 1)
       Object.assign(current, e)
       await save()
       log('update', e)

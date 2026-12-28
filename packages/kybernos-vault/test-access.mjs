@@ -72,7 +72,12 @@ const kaby = await client.call('add', { kind: 'apikey', name: 'Kaby key', origin
 const team = await client.call('add', { kind: 'apikey', name: 'Sales key', origins: [ORIGIN], access: ['team:sales'], secret: { value: 'sales-key-value-2222' } })
 const w1 = await client.call('add', { kind: 'apikey', name: 'W1 key', origins: [ORIGIN], access: ['chats', 'team:sales', 'workspace:w1'], secret: { value: 'w1-key-value-3333' } })
 const token = await client.call('add', { kind: 'secret', name: 'Run token', secret: { value: 'run-token-4444' } })
-const card = await client.call('add', { kind: 'card', name: 'Visa', access: ['chats', 'team:sales'], secret: { holder: 'A', number: '4242424242424242', expiry: '08/39', cvv: '737', payMode: 'auto', autoLimit: 50, currency: 'EUR' } })
+const card = await client.call('add', { kind: 'card', name: 'Visa', access: ['chats'], secret: { holder: 'A', number: '4242424242424242', expiry: '08/39', cvv: '737', payMode: 'auto', autoLimit: 50, currency: 'EUR' } })
+for (const item of [token, card]) {
+  let denied
+  try { await client.call('update', { id: item.id, access: ['chats', 'team:sales'] }) } catch (e) { denied = e.code }
+  ok('Hands rejects new team grants for ' + item.kind, denied === 'bad_access')
+}
 {
   ok('a new entry is the owner\'s chats\' by default; the given list is kept', JSON.stringify(kaby.access) === '["chats"]' && JSON.stringify(team.access) === '["team:sales"]')
   let refused = null
@@ -106,7 +111,7 @@ const http = (entry, over = {}) => ({ entry, url: ORIGIN + '/x', inject: { where
   const listTeam = (await call(TOOLS.list, {})).value.entries.map((e) => e.name).sort()
   who = TEAM_W2
   const listTeamW2 = (await call(TOOLS.list, {})).value.entries.map((e) => e.name).sort()
-  ok('vault_list shows only what the caller may use (an entry kept for workspace w1 is not shown outside it)', JSON.stringify(listOwn) === '["Kaby key","Run token","Visa"]' && JSON.stringify(listTeam) === '["Sales key","Visa","W1 key"]' && JSON.stringify(listTeamW2) === '["Sales key","Visa"]', { listOwn, listTeam, listTeamW2 })
+  ok('vault_list excludes personal cards and local secrets from teams and respects workspace restrictions', JSON.stringify(listOwn) === '["Kaby key","Run token","Visa"]' && JSON.stringify(listTeam) === '["Sales key","W1 key"]' && JSON.stringify(listTeamW2) === '["Sales key"]', { listOwn, listTeam, listTeamW2 })
 
   who = TEAM
   const denied = await call(TOOLS.http, http(kaby.id))
@@ -242,13 +247,18 @@ console.log('who is calling: the host reads the engine\'s own data')
     return JSON.parse(out)
   }
   const sc = await request('/kybernos-vault/scopes')
-  const added = await request('/kybernos-vault/add', { kind: 'secret', name: 'Route secret', secret: { value: 'route-secret-5555' }, access: ['team:sales'] })
+  const added = await request('/kybernos-vault/add', { kind: 'apikey', name: 'Route key', secret: { value: 'route-secret-5555' }, access: ['team:sales'] })
+  const local = await request('/kybernos-vault/add', { kind: 'secret', name: 'Local', secret: { value: 'synthetic-only' }, access: ['team:sales'] })
+  ok('no new team grants for a local secret on add', local.error === 'bad_access')
   const bad = await request('/kybernos-vault/add', { kind: 'secret', name: 'Bad', secret: { value: 'v' }, access: ['nobody'] })
   const edited = await request('/kybernos-vault/update', { id: added.entry.id, access: ['chats'] })
   const on = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'team:sales', on: true })
   const ws = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'workspace:w1', on: true })
   const offTeam = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'team:sales', on: false })
-  const offWs = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'workspace:w1', on: false })
+  const unconfirmed = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'workspace:w1', on: false })
+  const stale = await request('/kybernos-vault/update', { id: added.entry.id, access: ['chats'], allWorkspaces: true, updatedAt: ws.entry.updatedAt })
+  ok('removing the last workspace needs explicit and current confirmation', unconfirmed.error === 'confirm_required' && stale.error === 'confirm_required')
+  const offWs = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'workspace:w1', on: false, allWorkspaces: true, updatedAt: offTeam.entry.updatedAt })
   const chatsSwitch = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'chats', on: false })
   const teamAgain = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'team:sales', on: true })
   const chatsOff = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'chats', on: false })

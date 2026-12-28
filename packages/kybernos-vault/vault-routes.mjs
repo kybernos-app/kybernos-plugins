@@ -15,6 +15,7 @@ import { originOfUrl } from './vault-checker.mjs'
 import { normalizeOrigin } from './vault-origin.mjs'
 import { paymentCard } from './vault-pay-text.mjs'
 import { AccessError, normalizeAccess, switchGrant } from './vault-access.mjs'
+import { INVENTORY, eligible, validTask } from './vault-automation.mjs'
 import { learnedChanged } from './learned-tools.mjs'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -228,7 +229,7 @@ const named = (home, uses) => {
 // On a cloud computer (vault lot 2) the person's secrets are never stored: its vault tools ask the owner's own computer (relay-host.mjs). Only these routes answer there,
 // so the page can say what the vault is and nothing is saved, revealed or imported on the machine.
 export const CLOUD_COMPUTER_ROUTES = ['/kybernos-vault/status', '/kybernos-vault/list', '/kybernos-vault/scopes', '/kybernos-vault/activity']
-export function createVaultRoutes ({ seam, guard = writeGuard, home = process.env.DSH_HOME || join(homedir(), '.dsh'), relay = null, cloudComputer = false, feeds = null } = {}) {
+export function createVaultRoutes ({ seam, guard = writeGuard, home = process.env.DSH_HOME || join(homedir(), '.dsh'), relay = null, cloudComputer = false, feeds = null, scheduler = () => globalThis[Symbol.for('kybernos.vaultAutomation')] } = {}) {
   const hands = async () => {
     if (seam === undefined || seam === null || typeof seam.hands !== 'function') throw SEAM_GONE()
     try { return await seam.hands() } catch (e) { const err = new Error('The vault could not be started.'); err.code = e?.code === 'hands_gone' ? 'hands_gone' : 'hands_unavailable'; throw err }
@@ -248,7 +249,7 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
         if (!methods.includes(method)) throw refuse('method_not_allowed', 'This route does not answer ' + method + '.')
         const refusal = guard(req)
         if (refusal !== null) { send(res, refusal.status, { ok: false, error: refusal.error === 'refused_on_phone' ? 'refused_on_phone' : (refusal.status === 401 ? 'sign_in_required' : 'refused'), message: refusal.error === 'refused_on_phone' ? 'This is only done on the computer, not through the phone.' : 'This request is not allowed.' }); return }
-        if (wantsBody) {
+        if (wantsBody && method === 'POST') {
           if (!String(req.headers?.['content-type'] ?? '').toLowerCase().startsWith('application/json')) throw refuse('json_required', 'The request must be JSON.')
           const text = await readBody(req, limit)
           try { body = text.trim() === '' ? {} : JSON.parse(text) } catch (e) { throw refuse('bad_request', 'The request is not valid JSON.') }
@@ -302,6 +303,55 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
 
   routes['/kybernos-vault/scopes'] = route(['GET'], {}, async () => readScopes(home))
 
+  routes['/kybernos-vault/notices'] = route(['GET', 'POST'], { body: true }, async ({ req, body }) => {
+    if (req.method === 'GET') return call('notices', { op: 'view' })
+    if (body.op === 'confirm' && body.confirm === true) return call('notices', { op: 'confirm' })
+    if (body.op === 'dismiss') return call('notices', { op: 'dismiss', id: checkId(body.id) })
+    throw refuse('bad_request', 'Unknown reminder.')
+  })
+
+  const catalog = async () => {
+    try {
+      const tasks = await scheduler()?.list()
+      if (!Array.isArray(tasks)) return null
+      const ids = new Set(), clean = []
+      for (const t of tasks) {
+        if (!validTask(t) || typeof t.name !== 'string' || ids.has(t.id)) return null
+        ids.add(t.id); clean.push({ id: t.id, name: t.name.slice(0, 100), workspace: t.workspace, revision: t.revision })
+      }
+      return clean
+    } catch { return null }
+  }
+  routes['/kybernos-vault/automation-access'] = route(['GET', 'POST'], { body: true }, async ({ req, body, query }) => {
+    if (req.headers?.['x-kybernos-tunnel'] !== undefined) throw refuse('refused', 'Use the owner’s computer.')
+    if (req.method === 'GET') {
+      const entryId = query.has('entry') ? checkId(query.get('entry')) : undefined
+      const taskId = query.get('task') || undefined
+      if (!!entryId === !!taskId) throw refuse('bad_request', 'Choose one item or one automation.')
+      const tasks = await catalog()
+      const entry = entryId && await kindOf(entryId)
+      const { grants } = await call('automationView', { entryId, taskId, tasks: (tasks || []).filter(t => !taskId || t.id === taskId) })
+      if (taskId) return { grants, available: tasks !== null }
+      return { grants, available: tasks !== null, action: INVENTORY.action, origin: INVENTORY.origin,
+        tasks: (tasks || []).filter(t => eligible(entry, t) && !grants.some(g => g.taskId === t.id)) }
+    }
+    const entryId = checkId(body.entryId), taskId = body.taskId
+    if (body.op === 'revoke') return call('changeAutomation', { op: 'revoke', id: checkId(body.id), entryId, taskId })
+    if (body.op !== 'allow' || body.confirm !== true || body.action !== INVENTORY.action || body.origin !== INVENTORY.origin || ![7, 30, 90].includes(body.days)) throw refuse('bad_access', 'Confirm the exact inventory read.')
+    const task = (await catalog())?.find(t => t.id === taskId)
+    if (!task || task.revision !== body.revision || task.workspace !== body.workspace) throw refuse('changed', 'The automation changed. Review it again.')
+    return call('changeAutomation', { op: 'allow', entryId, taskId, task, action: body.action, origin: body.origin, days: body.days, updatedAt: body.updatedAt, confirm: true })
+  })
+
+  function accessPatch (row, access, body) {
+    const prior = row.access ?? ['chats']
+    if (['card', 'secret'].includes(row.kind) && access.some(g => g.startsWith('team:') && !prior.includes(g))) throw refuse('bad_access', 'Cards and local secrets cannot be shared with a new team.')
+    const widening = prior.some(g => g.startsWith('workspace:')) && !access.some(g => g.startsWith('workspace:'))
+    if (widening && (body.allWorkspaces !== true || body.updatedAt !== row.updatedAt)) throw refuse('confirm_required', 'Confirm access in all workspaces on the current item.', 'access')
+    if (body.updatedAt !== undefined && body.updatedAt !== row.updatedAt) throw refuse('changed', 'This item changed. Reload it first.')
+    return { access, expectedAccess: prior, allWorkspaces: widening }
+  }
+
   routes['/kybernos-vault/activity'] = route(['GET'], {}, async ({ query }) => {
     const limit = Math.min(Math.max(parseInt(query.get('limit') ?? '100', 10) || 100, 1), 500)
     const rows = await call('activity', { limit })
@@ -320,6 +370,7 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     if (seed !== '' && kind !== 'login') throw refuse('bad_totp', 'Only a login has a 2FA key.')
     if (seed !== '') secret.authenticator = seed
     const access = checkAccess(body.access)
+    if (access) accessPatch({ kind }, access, body)
     const row = await call('add', { kind, name, origin: origins[0] ?? null, origins, ...(access !== undefined ? { access } : {}), secret, ...(note !== undefined ? { note } : {}), ...(seed !== '' ? { totp: seed } : {}) })
     return { entry: summary(row), warnings: warnings(row, { origins, note }) }
   })
@@ -331,7 +382,7 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     const params = { id }
     if (body.name !== undefined) params.name = checkName(body.name)
     const access = checkAccess(body.access)
-    if (access !== undefined) params.access = access
+    if (access !== undefined) Object.assign(params, accessPatch(row, access, body))
     let origins
     if (body.origins !== undefined) {
       if (kind !== 'login' && kind !== 'apikey') throw refuse('bad_origins', 'Only a login or an API key has a website.')
@@ -382,7 +433,7 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     if (body.on === true && row.kind === 'card' && typeof body.grant === 'string' && body.grant.startsWith('team:')) throw refuse('bad_access', 'A card is used in your own chat only, not by a team.')
     let access
     try { access = switchGrant(row.access, body.grant, body.on === true) } catch (e) { throw refuse(e instanceof AccessError ? e.code : 'bad_access', e.message) }
-    const updated = await call('update', { id, access })
+    const updated = await call('update', { id, ...accessPatch(row, access, body) })
     return { entry: summary(updated) }
   })
 
@@ -602,6 +653,14 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
   // The code travels in this one request body to Hands and is kept in Hands' memory until the payment is made or the request ends; it is in no answer.
   const REQUEST_ID = /^pay-[0-9a-f]{24}$/
   const checkRequest = (id) => { if (!isText(id) || !REQUEST_ID.test(id)) throw refuse('bad_request', 'The payment request is missing.', 'requestId'); return id }
+
+  // Home is a link to the single approval surface, never a second approval panel.
+  routes['/kybernos-vault/pay/links'] = route(['GET'], {}, async ({ req }) => {
+    if (req.headers?.['x-kybernos-tunnel'] !== undefined) return { links: [] }
+    const pending = await call('payPending', { chat: '' })
+    return { links: pending.filter(r => typeof r.chat === 'string' && r.chat && r.expiresAt > Date.now()).slice(0, 10)
+      .map(r => ({ chat: r.chat, requestId: r.requestId, expiresAt: r.expiresAt, shop: r.shop?.origin })) }
+  })
 
   routes['/kybernos-vault/pay/pending'] = route(['GET'], {}, async ({ query }) => {
     const chat = (query.get('session') ?? '').slice(0, 200)

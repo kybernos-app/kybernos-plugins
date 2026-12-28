@@ -32,6 +32,7 @@ import { SHELF_PUBLIC_BASE, createShelf, shelfVideoAnswer } from './templates-sh
 import { selectAfterConnect } from './default-model.mjs'
 import { normalize as autoSettingsNormalize, publicView as autoSettingsView, apply as autoSettingsApply, isPaused as autoSettingsPaused, scheduleHeld } from './automation-settings.mjs'
 import { createRunGuard as autoRunGuardCreate, RUN_REQUEST_PREFIX, boxLeftMs as autoRunBoxLeft } from './automation-run-guard.mjs'
+import { automationProof } from './automation-vault-proof.mjs'
 import { levelOf as autoLoadLevel, allowedAt as autoLoadAllowed, admit as autoLoadAdmit, createInflight as autoLoadInflight, maxParallelFrom as autoLoadMaxParallel, parseMeminfo as autoLoadMeminfo, memoryUnreadable as autoLoadMemoryUnreadable,guardOff as autoLoadGuardOff, forcedLevel as autoLoadForced, isSubagentTool as autoLoadIsSubagent, createSubagentGate as autoLoadSubagentGate, noteAt as autoLoadNote, refusalReason as autoLoadRefusal, freshLevel as autoLoadFresh, pressureOf as autoLoadPressure, pressureParts as autoLoadPressureParts, createHistory as autoLoadHistory, createActivity as autoLoadActivity, publicView as autoLoadView } from './automation-load.mjs'
 import { applyOp as autoApplyPublished } from './automation-published.mjs'
 import { validateDefinition as teamValidate, versionOf as teamVersionOf, packOf as teamPackOf, teamInfoOf, copyRowOf as teamCopyRow, missingAppsOf as teamMissingApps, markOf as teamMarkOf, planUpdate as teamPlanUpdate, replaceTask as teamReplaceTask, mineOf as teamMineOf, WORKSPACE_ID_RE as TEAM_WORKSPACE_ID_RE } from './automation-team.mjs'
@@ -2705,6 +2706,19 @@ function boot(ctx) {
     // What the page shows of a run: which automation, since when (`kbRunInfo`), how busy it was (`kbRunActivity`, one count per tool call of the run
     // or of its sub-agents), and, for each sub-agent seen running, which run it belongs to (`kbRunKids`: child id -> run id).
     const kbRunInfo = new Map()
+    const kbVaultProof = automationProof({
+      read: kbTasksRead,
+      workspaces: () => workspacesAt().list().map(autoWsIdOf),
+      running: (sid, id) => kbRunSessions.has(sid) && kbRunInfo.get(sid)?.taskId === id,
+      stop: (sid, taskId) => kbRunGuard.stop(sid, taskId)
+    })
+    try {
+      const key = Symbol.for('kybernos.vaultAutomation')
+      ctx.effect(() => {
+        globalThis[key] = kbVaultProof.api
+        return () => { if (globalThis[key] === kbVaultProof.api) delete globalThis[key] }
+      }, 'kybernos: scheduled Vault reads')
+    } catch { /* No seam means no unattended Vault reads. */ }
     const kbRunActivity = autoLoadActivity()
     const kbLoadHistory = autoLoadHistory()
     const kbRememberRunSession = (id, taskId) => {
@@ -2852,7 +2866,7 @@ function boot(ctx) {
             kbLoadInflight.status(id, status === 'running')
             if (kbRunSessions.has(id) === true) {
               if (status === 'running') kbRunSeen.add(id)
-              else if (kbRunSeen.delete(id) === true) kbRunSessions.delete(id)
+              else if (kbRunSeen.delete(id) === true) { kbRunSessions.delete(id); kbVaultProof.forget(id) }
             }
             // A sub-agent of a run: seen running, then idle = it ended, and its place in the sub-agent count is free again.
             if (status === 'running') { if (kbRunKids.has(id) !== true) { const w = kbRunWalk(agent); if (w.depth === 2) kbRunKids.set(id, w.root) } }
@@ -2860,7 +2874,7 @@ function boot(ctx) {
           } catch (e) { /* never break a turn */ }
         })
         ctx.on('agent/disposed', ({ agent }) => {
-          try { const id = kbAgentId(agent); kbLoadInflight.end(id); kbRunSessions.delete(id); kbRunSeen.delete(id); if (kbRunKids.delete(id) === true) kbSubagentGate.release() } catch (e) { /* gone */ }
+          try { const id = kbAgentId(agent); kbLoadInflight.end(id); kbRunSessions.delete(id); kbVaultProof.forget(id); kbRunSeen.delete(id); if (kbRunKids.delete(id) === true) kbSubagentGate.release() } catch (e) { /* gone */ }
         })
         // Lighter runs: while the machine is busy (very busy), an automation run may have one (no) sub-agent going. The call is refused with a
         // reason the model reads, not queued and not asked about: nobody is at the screen of an unattended run. A chat a person opened is never
@@ -2955,6 +2969,7 @@ function boot(ctx) {
     // request was made (its id ends with that time), else the newest of that session.
     const kbNoteRunStop = async (taskId, sessionId, why, requestId) => {
       if (why !== 'time' && why !== 'person' && why !== 'stopped') return
+      kbVaultProof.forget(sessionId)
       const tail = typeof requestId === 'string' ? requestId.slice(requestId.lastIndexOf('-') + 1) : ''
       const firedAt = /^[0-9a-z]+$/.test(tail) ? parseInt(tail, 36) : NaN
       await kbTasksMutate(async (tasks) => {
@@ -3011,6 +3026,7 @@ function boot(ctx) {
       // session that is gone (the person deleted it) is replaced by a new one, which becomes the home from then on.
       const homeMode = task.sessionMode === 'home'
       const homeId = homeMode === true && typeof task.homeSessionId === 'string' ? task.homeSessionId : ''
+      let runWorkspace = null
       let sessionId = null
       let reused = false
       if (homeId !== '') {
@@ -3018,6 +3034,7 @@ function boot(ctx) {
       }
       if (reused === false) {
         const workspaceId = await kbTaskWorkspaceId(task)
+        runWorkspace = workspaceId
         const created = await sc.create(workspaceId !== null ? { workspaceId } : {})
         sessionId = unwrap(created, 'sessionId')
         if (sessionId === null) throw new Error('session.create returned no sessionId')
@@ -3109,13 +3126,18 @@ function boot(ctx) {
       // The engine answers with the choice once it is written in the chat; only an answer that does not say so is given time (it was 750 ms for every run until 2026-12-19).
       if (modelReady !== true) await new Promise((resolve) => setTimeout(resolve, 750))
       const controller = new AbortController()
-      const ack = await sc.prompt({
+      if (fireOpts.scheduled === true && !trialRun && !homeMode && !reused) kbVaultProof.begin(task, sessionId, requestId, runWorkspace)
+      let ack
+      try { ack = await sc.prompt({
         requestId,
         sessionId,
         mode: 'queue',
         content: [{ type: 'text', text: (homeMode === true ? autoRunFrame(task.name, new Date().toISOString()) + '\n\n' : '') + (kbTeamLines.length > 0 ? kbTeamLines.join('\n\n') + '\n\n' : '') + String(task.prompt || '') }],
-      }, controller.signal)
-      if (ack !== null && typeof ack === 'object' && ack.ok === false) throw new Error(ack.error !== null && ack.error !== undefined && ack.error.message !== undefined ? String(ack.error.message) : 'prompt refused')
+      }, controller.signal) } catch (error) { kbVaultProof.forget(sessionId); throw error }
+      if (ack !== null && typeof ack === 'object' && ack.ok === false) {
+        kbVaultProof.forget(sessionId)
+        throw new Error(ack.error !== null && ack.error !== undefined && ack.error.message !== undefined ? String(ack.error.message) : 'prompt refused')
+      }
       // The person's rules over this run, only when the automation has one (a run with neither option is not watched, as before). A trial has its own supervision.
       // A team's run is boxed even when its automation says nothing: 15 minutes (the owner's choice, 2026-12-09).
       const boxMin = Number.isInteger(task.maxMinutes) === true && task.maxMinutes > 0 ? task.maxMinutes : (kbTeam !== null ? 15 : 0)
@@ -3134,7 +3156,7 @@ function boot(ctx) {
     // store and the real session start.
     const kbTasksTrigger = kbMakeTrigger({
       store: kbTasksStore,
-      fire: (task) => kbFireTask(task),
+      fire: (task) => kbFireTask(task, { scheduled: true }),
       capacity: kbLoadCapacity,
       admit: autoLoadAdmit,
       onError: (m) => { try { console.error('[kybers] scheduled tasks: ' + m) } catch (e) { /* console unavailable */ } },
@@ -3673,6 +3695,7 @@ function boot(ctx) {
         if (going.length === 0) return { ok: false, error: 'not running' }
         let stopped = 0
         for (const sid of going) {
+          kbVaultProof.forget(sid)
           const r = await kbRunGuard.stop(sid, id)
           if (r.ok === true) { stopped += 1; await kbNoteRunStop(id, sid, 'stopped', r.requestId) }
         }
