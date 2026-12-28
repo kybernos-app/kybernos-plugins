@@ -1455,6 +1455,9 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kbtd-qo{color:var(--dsw-alias-label-secondary);font-size:12.5px;line-height:1.45}
 .kbtd-ul{margin:0;padding-left:18px;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:4px}
 .kbcc{display:flex;flex-direction:column;gap:12px;min-width:0}
+.kbcc-pages{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;font-variant-numeric:tabular-nums}
+.kbcc-pages .kba-btn:disabled{opacity:.55;cursor:default}
+@media(max-width:480px){.kbcc-pages .kba-btn{min-height:44px}}
 .kbcc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:14px}
 .kbcc-card{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:calc(var(--dsw-radius-md,12px)*4/3);background:var(--dsw-alias-bg-layer-1);cursor:pointer;min-width:0}
 .kbcc-card:hover,.kbcc-card:focus-visible{border-color:var(--kybernos-accent,var(--dsw-alias-brand-primary));outline:none}

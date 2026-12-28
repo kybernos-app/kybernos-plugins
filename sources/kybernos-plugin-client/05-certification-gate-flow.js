@@ -305,6 +305,15 @@ const kbRunState = (run, sum) => {
   return 'unread'
 }
 
+// Slice before collecting journal IDs. A filter may remove the current page.
+const kbAutoCardPage = (rows, requested) => {
+  const size = 20
+  const pages = Math.max(1, Math.ceil(rows.length / size))
+  const page = Math.max(1, Math.min(requested, pages))
+  const start = (page - 1) * size
+  return { page, pages, tasks: rows.slice(start, start + size) }
+}
+
 const kbRunMedian = (values) => {
   const s = values.slice().sort((a, b) => a - b)
   return s.length === 0 ? null : s[Math.floor(s.length / 2)]
@@ -314,12 +323,15 @@ const kbRunMedian = (values) => {
 const kbRunStats = (runs, sums) => {
   const durations = []
   let failed = 0
+  let completed = 0
   for (const r of runs) {
     const sum = r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined
-    if (kbRunState(r, sum) === 'failed') failed += 1
+    const state = kbRunState(r, sum)
+    if (state === 'failed') failed += 1
+    if (state === 'completed') completed += 1
     if (sum !== undefined && sum !== null && typeof sum.durationMs === 'number' && Number.isFinite(sum.durationMs) === true) durations.push(sum.durationMs)
   }
-  return { runs: runs.length, failed, median: kbRunMedian(durations), slowest: durations.length === 0 ? null : Math.max(...durations), read: durations.length }
+  return { runs: runs.length, failed, completed, median: kbRunMedian(durations), slowest: durations.length === 0 ? null : Math.max(...durations), read: durations.length }
 }
 
 /**
@@ -360,8 +372,7 @@ const kbRunAgo = (ms, now, locale) => {
 /**
  * The figures of the card of one automation (the Cards view), from its history and from the journals that were read.
  *   runs      the runs the history holds (the host keeps the last 20)
- *   success   the share of the last 20 runs that are not failed, in percent; null when there is no run. A run counts as failed when
- *             the history says so or when its journal, if it was read, says so: a run whose journal was not read is not counted failed
+ *   success   completed / decided among the last 20 runs. An unread journal is not a success.
  *   lastAt / lastMs / lastState   the newest run: its time and how it stands (see kbRunState)
  *   lastDurationMs / tools        what the journal of the newest run says, null and empty when it was not read
  */
@@ -369,7 +380,8 @@ const kbRunCardFigures = (history, sums) => {
   const runs = kbRunsOf(history)
   const recent = runs.slice(0, 20)
   const sumOf = (r) => (r !== null && r !== undefined && r.sessionId !== null && sums !== null && typeof sums === 'object' && sums[r.sessionId] !== undefined && sums[r.sessionId] !== null ? sums[r.sessionId] : undefined)
-  const failed = recent.filter((r) => kbRunState(r, sumOf(r)) === 'failed').length
+  const { completed, failed } = kbRunStats(recent, sums)
+  const decided = completed + failed
   const last = runs.length > 0 ? runs[0] : null
   const lastSum = sumOf(last)
   const tools = []
@@ -377,7 +389,8 @@ const kbRunCardFigures = (history, sums) => {
   return {
     runs: runs.length,
     failed,
-    success: recent.length === 0 ? null : Math.round(((recent.length - failed) / recent.length) * 100),
+    decided,
+    success: decided === 0 ? null : Math.round(completed * 100 / decided),
     lastAt: last !== null ? last.at : null,
     lastMs: last !== null ? last.ms : null,
     lastState: last !== null ? kbRunState(last, lastSum) : null,

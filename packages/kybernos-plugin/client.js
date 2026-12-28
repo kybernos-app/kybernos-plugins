@@ -5931,6 +5931,15 @@ const kbRunState = (run, sum) => {
   return 'unread'
 }
 
+// Slice before collecting journal IDs. A filter may remove the current page.
+const kbAutoCardPage = (rows, requested) => {
+  const size = 20
+  const pages = Math.max(1, Math.ceil(rows.length / size))
+  const page = Math.max(1, Math.min(requested, pages))
+  const start = (page - 1) * size
+  return { page, pages, tasks: rows.slice(start, start + size) }
+}
+
 const kbRunMedian = (values) => {
   const s = values.slice().sort((a, b) => a - b)
   return s.length === 0 ? null : s[Math.floor(s.length / 2)]
@@ -5940,12 +5949,15 @@ const kbRunMedian = (values) => {
 const kbRunStats = (runs, sums) => {
   const durations = []
   let failed = 0
+  let completed = 0
   for (const r of runs) {
     const sum = r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined
-    if (kbRunState(r, sum) === 'failed') failed += 1
+    const state = kbRunState(r, sum)
+    if (state === 'failed') failed += 1
+    if (state === 'completed') completed += 1
     if (sum !== undefined && sum !== null && typeof sum.durationMs === 'number' && Number.isFinite(sum.durationMs) === true) durations.push(sum.durationMs)
   }
-  return { runs: runs.length, failed, median: kbRunMedian(durations), slowest: durations.length === 0 ? null : Math.max(...durations), read: durations.length }
+  return { runs: runs.length, failed, completed, median: kbRunMedian(durations), slowest: durations.length === 0 ? null : Math.max(...durations), read: durations.length }
 }
 
 /**
@@ -5986,8 +5998,7 @@ const kbRunAgo = (ms, now, locale) => {
 /**
  * The figures of the card of one automation (the Cards view), from its history and from the journals that were read.
  *   runs      the runs the history holds (the host keeps the last 20)
- *   success   the share of the last 20 runs that are not failed, in percent; null when there is no run. A run counts as failed when
- *             the history says so or when its journal, if it was read, says so: a run whose journal was not read is not counted failed
+ *   success   completed / decided among the last 20 runs. An unread journal is not a success.
  *   lastAt / lastMs / lastState   the newest run: its time and how it stands (see kbRunState)
  *   lastDurationMs / tools        what the journal of the newest run says, null and empty when it was not read
  */
@@ -5995,7 +6006,8 @@ const kbRunCardFigures = (history, sums) => {
   const runs = kbRunsOf(history)
   const recent = runs.slice(0, 20)
   const sumOf = (r) => (r !== null && r !== undefined && r.sessionId !== null && sums !== null && typeof sums === 'object' && sums[r.sessionId] !== undefined && sums[r.sessionId] !== null ? sums[r.sessionId] : undefined)
-  const failed = recent.filter((r) => kbRunState(r, sumOf(r)) === 'failed').length
+  const { completed, failed } = kbRunStats(recent, sums)
+  const decided = completed + failed
   const last = runs.length > 0 ? runs[0] : null
   const lastSum = sumOf(last)
   const tools = []
@@ -6003,7 +6015,8 @@ const kbRunCardFigures = (history, sums) => {
   return {
     runs: runs.length,
     failed,
-    success: recent.length === 0 ? null : Math.round(((recent.length - failed) / recent.length) * 100),
+    decided,
+    success: decided === 0 ? null : Math.round(completed * 100 / decided),
     lastAt: last !== null ? last.at : null,
     lastMs: last !== null ? last.ms : null,
     lastState: last !== null ? kbRunState(last, lastSum) : null,
@@ -27538,7 +27551,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const cost = kbAutoSheetCostOf(ids, costs)
       const stats = kbRunStats(runs, sums)
       // The verdict of a run is its journal's when it was read, the history's otherwise (kbRunState): the bars and the figures say the same.
-      const bars = runs.slice(0, 10).map((r) => (kbRunState(r, r.sessionId !== null ? sums[r.sessionId] : undefined) === 'failed' ? 'bad' : 'ok')).reverse()
+      const bars = runs.slice(0, 10).map((r) => kbRunState(r, r.sessionId !== null ? sums[r.sessionId] : undefined)).filter((state) => state === 'completed' || state === 'failed').reverse()
       const last = runs.length > 0 ? runs[0] : null
       const lastSum = last !== null && last.sessionId !== null ? sums[last.sessionId] : undefined
       const kv = (k, label, val, first) => h('div', { key: k, className: 'kba-sk' + (first === true ? ' first' : ''), 'data-kb': 'sheet-' + k },
@@ -27597,14 +27610,14 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const costCard = card('cost', 'chart', kbe('Cost'), ids.length > 0 ? kbe('last {n} sessions').replace('{n}', () => String(ids.length)) : '', null, [
         h('div', { key: 'b', className: 'kba-sheet-bigrow' }, h('span', { className: 'kba-sheet-big', 'data-kb': 'sheet-cost-total' }, costBig), h('span', { className: 'kba-sheet-note' }, costSub)),
         (calls.some((n) => n !== null) ? h('div', { key: 'c', className: 'kba-sheet-note', 'data-kb': 'sheet-calls' }, kbe('Tool calls per run') + ': ' + calls.map((n) => (n === null ? '—' : String(n))).join(' · ')) : null)])
-      const doneN = stats.runs - stats.failed
+      const doneN = stats.completed
       const runsLine = stats.runs === 0 ? kbe('Not run yet')
         : kbe('{a} of {b} completed').replace('{a}', () => String(doneN)).replace('{b}', () => String(stats.runs))
           + (stats.median !== null ? ' · ' + kbe('median') + ' ' + kbRunFmtDur(stats.median) : '')
           + (last !== null && last.at !== '' ? ' · ' + kbe('last run') + ' ' + kbRunFmtDT(last.at, locale) + (lastSum !== undefined && lastSum !== null && typeof lastSum.durationMs === 'number' ? ', ' + kbRunFmtDur(lastSum.durationMs) : '') : '')
       const recent = card('runs', 'waypoints', kbe('Recent runs'), '', btn('all-sessions', kbe('All {n} sessions').replace('{n}', () => String(stats.runs)) + ' ›', props.onSessions), [
         h('div', { key: 'l', className: 'kba-sheet-runs' },
-          (bars.length > 0 ? h('span', { className: 'kba-sheet-bars', role: 'img', 'aria-label': runsLine }, bars.map((b, i) => h('i', { key: i, className: b === 'bad' ? 'bad' : '' }))) : null),
+          (bars.length > 0 ? h('span', { className: 'kba-sheet-bars', role: 'img', 'aria-label': runsLine }, bars.map((b, i) => h('i', { key: i, className: b === 'failed' ? 'bad' : '' }))) : null),
           h('span', { className: 'kba-sheet-note', 'data-kb': 'sheet-runs-line' }, runsLine)),
         (props.steps > 0 ? h('div', { key: 's', className: 'kba-sheet-fold', 'data-kb': 'sheet-steps' },
           h('span', null, kbe('{n} steps found in the text').replace('{n}', () => String(props.steps))), h('span', { className: 'kba-sheet-note' }, kbe('indicative: what really happened is in each session')),
@@ -27925,13 +27938,19 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const locale = kbBoardLocale()
       const sumPair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
       const sums = sumPair[0]
-      const tasks = props.tasks
+      const [requested, setPage] = React.useState(1)
+      const { tasks, page, pages } = kbAutoCardPage(props.tasks, requested)
+      React.useEffect(() => { if (requested !== page) setPage(page) }, [requested, page])
       const lastIds = tasks.map((t) => { const r = kbRunsOf(t.history)[0]; return r !== undefined ? r.sessionId : null }).filter((x) => x !== null)
       const idsKey = lastIds.join(',')
       React.useEffect(() => kbRunsRead(lastIds, (add) => sumPair[1]((prev) => Object.assign({}, prev, add))), [idsKey])
       const now = Date.now()
       const runIds = (KB_MENU_STATE.get('tasks') !== null && Array.isArray(KB_MENU_STATE.get('tasks').ids) === true) ? KB_MENU_STATE.get('tasks').ids : []
       return h('div', { className: 'kbcc', 'data-kb': 'cards-view' },
+        pages > 1 ? h('div', { className: 'kbcc-pages', 'data-kb': 'card-pages' },
+          h('button', { type: 'button', className: 'kba-btn', disabled: page === 1, onClick: () => setPage(page - 1) }, kbt('tasks.flow.prev')),
+          h('span', { role: 'status' }, page + ' / ' + pages),
+          h('button', { type: 'button', className: 'kba-btn', disabled: page === pages, onClick: () => setPage(page + 1) }, kbt('tasks.flow.next'))) : null,
         h('div', { className: 'kbcc-grid' }, tasks.map((t) => {
           const f = kbRunCardFigures(t.history, sums)
           const attn = f.lastState === 'failed'
@@ -27949,7 +27968,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             weight !== null ? kbLdBlock(weight, kbt('tasks.board.chip.running')) : null,
             h('div', { className: 'kbcc-figs' },
               fig('last', f.lastMs !== null ? (kbRunAgo(f.lastMs, now, locale) || kbWhenOf(f.lastAt)) : kbt('tasks.cards.never')),
-              fig('success', f.success === null ? '—' : f.success + ' %', f.success !== null && f.success < 70),
+              fig('success', f.success === null ? '—' : f.success + ' % (' + f.decided + '/' + f.runs + ')', f.success !== null && f.success < 70),
               fig('runs', String(f.runs)),
               fig('duration', kbRunFmtDur(f.lastDurationMs))),
             h('div', { className: 'kbcc-tools' }, h('span', { className: 'kbcc-fk' }, kbt('tasks.cards.tools')),
@@ -45863,6 +45882,9 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kbtd-qo{color:var(--dsw-alias-label-secondary);font-size:12.5px;line-height:1.45}
 .kbtd-ul{margin:0;padding-left:18px;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:4px}
 .kbcc{display:flex;flex-direction:column;gap:12px;min-width:0}
+.kbcc-pages{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;font-variant-numeric:tabular-nums}
+.kbcc-pages .kba-btn:disabled{opacity:.55;cursor:default}
+@media(max-width:480px){.kbcc-pages .kba-btn{min-height:44px}}
 .kbcc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:14px}
 .kbcc-card{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:calc(var(--dsw-radius-md,12px)*4/3);background:var(--dsw-alias-bg-layer-1);cursor:pointer;min-width:0}
 .kbcc-card:hover,.kbcc-card:focus-visible{border-color:var(--kybernos-accent,var(--dsw-alias-brand-primary));outline:none}

@@ -354,7 +354,7 @@
   "tasks.cards.never": "Jamais",
   "tasks.cards.toreview": "À revoir",
   "tasks.cards.paused": "En pause",
-  "tasks.cards.hint": "Réussite : part des 20 dernières exécutions qui ne sont pas notées en échec. Durée et outils viennent du journal de la dernière exécution ; il n’y a ni jetons ni budget ici.",
+  "tasks.cards.hint": "Réussite : part des exécutions réussies parmi les résultats connus. Entre parenthèses : résultats connus / exécutions conservées (20 maximum). Durée et outils : dernière exécution.",
   "tasks.runs.stat.runs": "Exécutions",
   "tasks.runs.stat.failed": "En échec",
   "tasks.runs.stat.median": "Durée médiane",

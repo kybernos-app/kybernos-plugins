@@ -12,7 +12,7 @@ const src = readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)),
 const parts = src.split('// KB-AUTORUNS-BEGIN')
 if (parts.length !== 2) { console.error('exactly one KB-AUTORUNS block expected in client.js'); process.exit(1) }
 const block = parts[1].split('// KB-AUTORUNS-END')[0]
-const names = ['kbRunsOf', 'kbRunFmtDur', 'kbRunFmtBytes', 'kbRunFmtDT', 'kbRunFmtHm', 'kbRunState', 'kbRunStats', 'kbRunGraph', 'kbRunBars', 'kbRunUses', 'kbRunAgo', 'kbRunCardFigures', 'kbAutoSheetOf', 'kbAutoSheetCostOf', 'KB_ASHEET_HEAD', 'kbIsReminder', 'kbOnceDone']
+const names = ['kbRunsOf', 'kbRunFmtDur', 'kbRunFmtBytes', 'kbRunFmtDT', 'kbRunFmtHm', 'kbRunState', 'kbRunStats', 'kbRunGraph', 'kbRunBars', 'kbRunUses', 'kbRunAgo', 'kbAutoCardPage', 'kbRunCardFigures', 'kbAutoSheetOf', 'kbAutoSheetCostOf', 'KB_ASHEET_HEAD', 'kbIsReminder', 'kbOnceDone']
 const m = await import('data:text/javascript,' + encodeURIComponent('const KB_RUNS_NOTE_WINDOW_MS = 600000\n' + block.replace(/^const KB_RUNS_NOTE_WINDOW_MS[^\n]*\n/m, '') + '\nexport { ' + names.join(', ') + ' }'))
 
 let fails = 0
@@ -178,7 +178,18 @@ eq('a run whose journal was not read is its start alone', [m.kbRunGraph(null, fa
   ]
   const sums = { 'session-c': { outcome: { state: 'completed' }, durationMs: 35000, nodes: [{ kind: 'bash' }, { kind: 'web_search' }, { kind: 'bash' }] } }
   const f = m.kbRunCardFigures(history, sums)
-  eq('runs, failed and success: a failure note joins its run', [f.runs, f.failed, f.success], [3, 1, 67])
+  eq('runs, failed and success: a failure note joins its run', [f.runs, f.failed, f.success], [3, 1, 50])
+  eq('only two runs have a known verdict', f.decided, 2)
+  for (const state of ['open', 'stopped', 'unknown']) {
+    eq(state + ' is not success', m.kbRunCardFigures([history[history.length - 1]], { 'session-c': { outcome: { state } } }).success, null)
+  }
+  eq('unread alone is not success', m.kbRunCardFigures([history[0]], {}).success, null)
+  const rows = Array.from({ length: 500 }, (_, i) => i)
+  const pages = Array.from({ length: 25 }, (_, i) => m.kbAutoCardPage(rows, i + 1))
+  eq('500 cards in order, exactly once', pages.flatMap(p => p.tasks), rows)
+  eq('20 cards per page', pages.every(p => p.pages === 25 && p.tasks.length === 20), true)
+  eq('filter shrinks and clamps page', m.kbAutoCardPage(rows.slice(0, 21), 25).tasks, [20])
+  eq('empty page', m.kbAutoCardPage([], 9), { page: 1, pages: 1, tasks: [] })
   eq('the newest run: its time, how it stands, how long it took', [f.lastAt, f.lastState, f.lastDurationMs], [Z(12, 8, 0), 'completed', 35000])
   eq('tools are those of the newest run, once each, in order', f.tools, ['bash', 'web_search'])
   const none = m.kbRunCardFigures(history, {})

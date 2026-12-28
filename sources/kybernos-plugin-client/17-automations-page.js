@@ -828,7 +828,7 @@
       const cost = kbAutoSheetCostOf(ids, costs)
       const stats = kbRunStats(runs, sums)
       // The verdict of a run is its journal's when it was read, the history's otherwise (kbRunState): the bars and the figures say the same.
-      const bars = runs.slice(0, 10).map((r) => (kbRunState(r, r.sessionId !== null ? sums[r.sessionId] : undefined) === 'failed' ? 'bad' : 'ok')).reverse()
+      const bars = runs.slice(0, 10).map((r) => kbRunState(r, r.sessionId !== null ? sums[r.sessionId] : undefined)).filter((state) => state === 'completed' || state === 'failed').reverse()
       const last = runs.length > 0 ? runs[0] : null
       const lastSum = last !== null && last.sessionId !== null ? sums[last.sessionId] : undefined
       const kv = (k, label, val, first) => h('div', { key: k, className: 'kba-sk' + (first === true ? ' first' : ''), 'data-kb': 'sheet-' + k },
@@ -887,14 +887,14 @@
       const costCard = card('cost', 'chart', kbe('Cost'), ids.length > 0 ? kbe('last {n} sessions').replace('{n}', () => String(ids.length)) : '', null, [
         h('div', { key: 'b', className: 'kba-sheet-bigrow' }, h('span', { className: 'kba-sheet-big', 'data-kb': 'sheet-cost-total' }, costBig), h('span', { className: 'kba-sheet-note' }, costSub)),
         (calls.some((n) => n !== null) ? h('div', { key: 'c', className: 'kba-sheet-note', 'data-kb': 'sheet-calls' }, kbe('Tool calls per run') + ': ' + calls.map((n) => (n === null ? '—' : String(n))).join(' · ')) : null)])
-      const doneN = stats.runs - stats.failed
+      const doneN = stats.completed
       const runsLine = stats.runs === 0 ? kbe('Not run yet')
         : kbe('{a} of {b} completed').replace('{a}', () => String(doneN)).replace('{b}', () => String(stats.runs))
           + (stats.median !== null ? ' · ' + kbe('median') + ' ' + kbRunFmtDur(stats.median) : '')
           + (last !== null && last.at !== '' ? ' · ' + kbe('last run') + ' ' + kbRunFmtDT(last.at, locale) + (lastSum !== undefined && lastSum !== null && typeof lastSum.durationMs === 'number' ? ', ' + kbRunFmtDur(lastSum.durationMs) : '') : '')
       const recent = card('runs', 'waypoints', kbe('Recent runs'), '', btn('all-sessions', kbe('All {n} sessions').replace('{n}', () => String(stats.runs)) + ' ›', props.onSessions), [
         h('div', { key: 'l', className: 'kba-sheet-runs' },
-          (bars.length > 0 ? h('span', { className: 'kba-sheet-bars', role: 'img', 'aria-label': runsLine }, bars.map((b, i) => h('i', { key: i, className: b === 'bad' ? 'bad' : '' }))) : null),
+          (bars.length > 0 ? h('span', { className: 'kba-sheet-bars', role: 'img', 'aria-label': runsLine }, bars.map((b, i) => h('i', { key: i, className: b === 'failed' ? 'bad' : '' }))) : null),
           h('span', { className: 'kba-sheet-note', 'data-kb': 'sheet-runs-line' }, runsLine)),
         (props.steps > 0 ? h('div', { key: 's', className: 'kba-sheet-fold', 'data-kb': 'sheet-steps' },
           h('span', null, kbe('{n} steps found in the text').replace('{n}', () => String(props.steps))), h('span', { className: 'kba-sheet-note' }, kbe('indicative: what really happened is in each session')),
@@ -1215,13 +1215,19 @@
       const locale = kbBoardLocale()
       const sumPair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
       const sums = sumPair[0]
-      const tasks = props.tasks
+      const [requested, setPage] = React.useState(1)
+      const { tasks, page, pages } = kbAutoCardPage(props.tasks, requested)
+      React.useEffect(() => { if (requested !== page) setPage(page) }, [requested, page])
       const lastIds = tasks.map((t) => { const r = kbRunsOf(t.history)[0]; return r !== undefined ? r.sessionId : null }).filter((x) => x !== null)
       const idsKey = lastIds.join(',')
       React.useEffect(() => kbRunsRead(lastIds, (add) => sumPair[1]((prev) => Object.assign({}, prev, add))), [idsKey])
       const now = Date.now()
       const runIds = (KB_MENU_STATE.get('tasks') !== null && Array.isArray(KB_MENU_STATE.get('tasks').ids) === true) ? KB_MENU_STATE.get('tasks').ids : []
       return h('div', { className: 'kbcc', 'data-kb': 'cards-view' },
+        pages > 1 ? h('div', { className: 'kbcc-pages', 'data-kb': 'card-pages' },
+          h('button', { type: 'button', className: 'kba-btn', disabled: page === 1, onClick: () => setPage(page - 1) }, kbt('tasks.flow.prev')),
+          h('span', { role: 'status' }, page + ' / ' + pages),
+          h('button', { type: 'button', className: 'kba-btn', disabled: page === pages, onClick: () => setPage(page + 1) }, kbt('tasks.flow.next'))) : null,
         h('div', { className: 'kbcc-grid' }, tasks.map((t) => {
           const f = kbRunCardFigures(t.history, sums)
           const attn = f.lastState === 'failed'
@@ -1239,7 +1245,7 @@
             weight !== null ? kbLdBlock(weight, kbt('tasks.board.chip.running')) : null,
             h('div', { className: 'kbcc-figs' },
               fig('last', f.lastMs !== null ? (kbRunAgo(f.lastMs, now, locale) || kbWhenOf(f.lastAt)) : kbt('tasks.cards.never')),
-              fig('success', f.success === null ? '—' : f.success + ' %', f.success !== null && f.success < 70),
+              fig('success', f.success === null ? '—' : f.success + ' % (' + f.decided + '/' + f.runs + ')', f.success !== null && f.success < 70),
               fig('runs', String(f.runs)),
               fig('duration', kbRunFmtDur(f.lastDurationMs))),
             h('div', { className: 'kbcc-tools' }, h('span', { className: 'kbcc-fk' }, kbt('tasks.cards.tools')),

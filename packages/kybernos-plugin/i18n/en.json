@@ -354,7 +354,7 @@
   "tasks.cards.never": "Never",
   "tasks.cards.toreview": "To review",
   "tasks.cards.paused": "Paused",
-  "tasks.cards.hint": "Success: the share of the last 20 runs that are not recorded as failed. Duration and tools come from the journal of the last run; there are no tokens or budget here.",
+  "tasks.cards.hint": "Success is based on known outcomes only. Parentheses show known outcomes / retained runs (up to 20). Duration and tools refer to the latest run.",
   "tasks.runs.stat.runs": "Runs",
   "tasks.runs.stat.failed": "Failed",
   "tasks.runs.stat.median": "Median duration",
