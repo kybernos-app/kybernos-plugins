@@ -70,6 +70,19 @@ works on.
   each turn from Agent Team's host seam (`globalThis[Symbol.for('kybernos.agentTeams')].resolve(id)`) and given to the chat agent as a system prompt block, on the lead's own model when it names one.
   The lead is the team's chosen coordinator (`coordinator` in `.kyber-ui.json`), else its `kind: lead`/`coordinator` role, else its only role; a multi-role team with none is led by the chat agent. The coordinator is never listed among the roles it starts, so it cannot spawn itself or route work back to itself. When the lead names a replacement model (`fallback`, as a model id on its provider or `provider/model`), the runtime tries it once per message: when the engine refuses the primary before prompting, or after a `model_*` failure leaves no answer. The limits (`agent-limits.mjs`) are checked again before that retry, the engine still decides whether the route is allowed (`team-model-routes.mjs` adds only routes a team names), and the same route as the primary is never used.
   A team that was deleted never leaves the person without an answer: Kaby answers, and the page says so.
+- **Incoming email, Slack and phone routing** (`inbound.mjs`, 2026-12-28): opt-in per channel, off by default. On an agent's **Channels** page (or through the existing signed Connect route
+  `POST /kybernos-kyber/local/connections` with `{ inbound: { channel: 'email' | 'phone', agent, enabled: true } }`; `{ inbound: { channel, enabled: false } }`
+  turns it off; `GET` returns `inbound.channels`), the person chooses which agent handles new inbound events. The route is stored in
+  `<dsh home>/kybernos/kaby-connect/inbound/routes.json` (0600, no secret) and handled ids/sessions in `state.json` (hashed ids only, no message content).
+  The real ingress is the CRM's workspace asset-event sync (`kybernos-plugin/crm-store.mjs`, `mergeAssetEventsIntoCrm`): the server already receives
+  workspace emails, phone calls and SMS; the sync offers each **new inbound** event through `globalThis[Symbol.for('kybernos.inbound')]` (`assign` to attribute the CRM
+  activity, `notify` to run the turn). Outbound, failed, direction-less, repeated and unknown events are never routed. The chosen agent's turn goes through the same
+  `runTurn` path as a local connection: its own conversation and model, identity prompt and limits, and `askFirst` before every prompt. Nothing is sent back outside;
+  replies, calls and changes stay approval-gated in the conversation. A deleted agent, paused/budget-held agent or missing ask-first seam means no turn.
+  Only new inbound events first filed by the CRM sync after opt-in are routed (old activities are never replayed).
+  **Slack has no verified ingress on this computer yet**: enabling it is refused (`ingress_unavailable`) and no route accepts Slack events. Phone events are the server's
+  call summaries/call notes and SMS **after** the call (not live call answering, which stays with the Kybernos phone line); email and phone events only arrive when the
+  CRM sync runs. There is no new unauthenticated route; configuration uses Connect's signed-session + same-origin guard (`local-routes.mjs`). Covered by `test-inbound.mjs`.
 - **The page** (0.6.0, 2026-12-23, `ConnectPage`): a flat list of connections (what it is, who answers, where it stands), one button « New connection », and a side panel on the right (the whole width on
   a phone) for everything else: `state.lc.panel` names it (`new`, `tg`, `wa`, `mail`, `phone`, `k-telegram`, `k-whatsapp`, `app`, `browser`, `mcp`, or a connection's id). The account's two doors are rows once
   linked, as are the phones (`phoneRow`) and Kaby MCP once an assistant called (`doorRow`). A bot added but never linked is not a row: one line above the list offers to finish or remove it, and « a bot of yours »

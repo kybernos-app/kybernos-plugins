@@ -2,7 +2,7 @@
    The page around (kybernos-plugin, 10a-agent-record.js) gives the sheet of an agent and writes what changes, in the files and the bundles that already hold it. The vault, the lessons and
    Kybernos Connect answer on their own routes. What Kybernos cannot do yet is said to be for later, never shown as if it worked. */
 const aeT = (fr, en) => fe(fr, en);
-const AE = { sheet: {}, vault: null, long: {}, show: 'runs', line: Promise.resolve(), pick: null, wa: 0 };
+const AE = { sheet: {}, vault: null, long: {}, show: 'runs', line: Promise.resolve(), pick: null, wa: 0, inbound: null, inboundKey: '', inboundReading: '' };
 const aeKey = r => r.t.key + '#' + (r.role || r.t.members[0]?.id || ''), aeRole = r => r.role || r.t.members[0]?.id || '', aeOf = r => AE.sheet[aeKey(r)]?.d || null;
 const aeHere = r => S.page === 'doc' && S.name === r.name;
 async function aeRead(r, again) {
@@ -102,6 +102,39 @@ const aeCommunication = d => agSec(aeT('E-mail et Slack', 'Email and Slack'), Ob
     : aeT('Vérification des comptes…', 'Checking accounts…');
   return agIt(k === 'mail' ? 'mail' : 'message-circle', label, text, d.apps?.state === 'ok' ? btnS('aeconnect:' + k, rows.length ? aeT('Ajouter', 'Add') : aeT('Connecter', 'Connect'), 'soft', 'plus') : '');
 }), btnS('agtab:rights', aeT('Règles', 'Rules'), 'soft', 'shield-check'), aeT('Comptes partagés entre les agents. Connecter un compte ne déclenche pas de réponse automatique.', 'Accounts are shared across agents. Connecting an account does not enable automatic replies.'));
+/* Incoming routing: opt-in per channel for this agent. The host (kybernos-kyber, inbound.mjs) decides what is really routable; the page never assumes an ingress exists. */
+const AE_INBOUND = [['email', 'mail'], ['slack', 'message-circle'], ['phone', 'phone']];
+const aeInboundState = (ch, id) => ch.available !== true || ch.state === 'ingress_absent' ? 'unavailable' : ch.state === 'agent_gone' ? 'gone' : ch.enabled === true && ch.agent === id ? 'mine' : ch.enabled === true ? 'other' : 'off';
+const aeInbound = r => {
+  const key = aeKey(r), title = aeT('Routage entrant', 'Incoming routing'), dest = r.role ? r.t.name : r.title;
+  const s = AE.inboundKey === key ? AE.inbound : null;
+  if (s === null) {
+    if (AE.inboundReading !== key) {
+      AE.inboundReading = key;
+      const done = l => {
+        if (AE.inboundReading === key) AE.inboundReading = '';
+        AE.inboundKey = key; AE.inbound = l && l.ok === true && l.inbound && Array.isArray(l.inbound.channels) ? l.inbound : { error: true, channels: [] };
+        const cur = aeMe(); if (cur && aeHere(cur) && AG.tab === 'chan') agDraw();
+      };
+      aeLocal('GET').then(done, () => done(null));
+    }
+    return sect(title, aeWaitH());
+  }
+  if (s.error === true) return sect(title, aeHint(aeT('Kybernos Connect ne répond pas. Recharge la page pour réessayer.', 'Kybernos Connect is not answering. Reload the page to try again.')));
+  const label = { email: aeT('E-mail entrant', 'Incoming email'), slack: 'Slack', phone: aeT('Appels et SMS entrants', 'Incoming calls and texts') };
+  const rows = AE_INBOUND.map(([id, icon]) => {
+    const ch = s.channels.find(x => x && x.id === id) || { id, available: false, state: 'ingress_absent', enabled: false, agent: '', agentName: '' };
+    const state = aeInboundState(ch, r.t.id), mine = state === 'mine';
+    const sub = state === 'unavailable' ? aeT('Aucune arrivée vérifiée sur cet ordinateur pour l’instant.', 'No verified ingress on this computer yet.')
+      : state === 'gone' ? aeT('L’agent choisi n’existe plus : rien n’est routé.', 'The chosen agent no longer exists: nothing is routed.')
+      : mine ? aeT(`Vers ${dest}`, `To ${dest}`)
+      : state === 'other' ? aeT(`Vers ${ch.agentName || ch.agent}`, `To ${ch.agentName || ch.agent}`)
+      : aeT('Désactivé', 'Off');
+    const sw = aeSw(`aeinbound:${id}|${mine ? 0 : 1}`, mine, aeT(`Router ${label[id]} vers ${dest}`, `Route ${label[id]} to ${dest}`), state === 'unavailable');
+    return agIt(icon, label[id], sub, `<div class="mduo">${sw}</div>`);
+  });
+  return agSec(title, rows, '', aeT('Un message ou un appel entrant n’est confié à un agent que si tu l’actives ici. Il prépare sa réponse dans sa conversation ; rien n’est envoyé sans ton accord. Le téléphone est traité après l’appel, à partir du compte rendu du serveur.', 'An incoming message or call goes to an agent only when you enable it here. It prepares its reply in its conversation; nothing is sent without your approval. Phone calls are handled after the call, from the server’s summary.'));
+};
 // Keep previews private until the public widget service can accept a visitor.
 const aeDraftKey = r => 'kb.agent-bubble.v1:' + (r.t ? aeKey(r) : r.name);
 const aeDraft = r => {
@@ -188,7 +221,7 @@ const AG_VIEW = {
       + sect(aeT('Coffre', 'Vault'), !v || v.why === 'reading' ? aeWaitH() : v.l ? aeLong('va' + r.t.id, v.l, x => { const card = x.kind === 'card', on = (x.access || []).includes(id); return agIt('key-round', x.name, ({ login: aeT('Mot de passe', 'Password'), apikey: aeT('Clé d’accès', 'API key'), card: aeT('Carte bancaire, seulement dans tes propres chats', 'Bank card, only in your own chats'), secret: 'Secret' })[x.kind] || x.kind, aeSw(`aeva:${x.id}|${on ? 0 : 1}`, on, x.name, card)); }, aeT('Ton coffre est vide.', 'Your vault is empty.')) + aeHint(aeT('Chaque usage demande ton accord. L’agent ne voit jamais le secret.', 'Each use asks for your approval. The agent never sees the secret.')) : aeHint(/lock/.test(v.why) ? aeT('Le coffre est fermé. Ouvre-le dans les réglages, puis reviens.', 'The vault is locked. Open it in Settings, then come back.') : aeT('Le coffre n’est pas activé ici.', 'The vault is not switched on here.')), v?.l === null && v.why !== 'reading' ? btnS('aevar', T('Try again')) : '')); },
   chan: r => { const d = aeOf(r), me = h(r.title), mine = d?.links?.filter(x => x.mine) || []; return agPg(aeT('Canaux', 'Channels'), aeT(`Comment on joint ${me}, et la voix qu’il prend. Ce qu’il dit et fait est dans ses règles.`, `How people reach ${me}, and the voice it uses. What it may do is in its rules.`), !d ? sect('Kybernos Connect', aeWaitH()) :
     agSec('Kybernos Connect', d.links === null ? [] : [...mine.map(x => agIt(aeLogo(x.logo, AE_KIND[x.kind]?.[0] || 'send'), AE_KIND[x.kind]?.[1] || x.kind, x.label || aeT('pas encore prêt', 'not ready yet'), `<span class="bd green">${aeT('Connecté', 'Connected')}</span>${aeX('aelinkx:' + x.id, aeT('Rendre à Kaby : ', 'Give back to Kaby: ') + (x.label || x.kind))}`))], d.links === null ? '' : btnS('aelink', aeT('Ajouter', 'Add'), 'soft', 'plus'), d.links === null ? aeT('Kybernos Connect n’est pas installé ici.', 'Kybernos Connect is not installed here.') : r.role ? aeT('Une messagerie parle à toute l’équipe. Vers l’extérieur, l’agent dit toujours qu’il est une IA.', 'A messaging account talks to the whole team. Outside, the agent always says that it is an AI.') : aeT('Vers l’extérieur, il dit toujours qu’il est une IA.', 'Outside, it always says that it is an AI.'))
-    + aeCommunication(d) + aeCalls(r, d) + aeVoice(r, d) + aeBubble(r)); },
+    + aeInbound(r) + aeCommunication(d) + aeCalls(r, d) + aeVoice(r, d) + aeBubble(r)); },
   rights: r => `<div class="mrp mrpa"><div class="mqph"><div><h2>${aeT('Règles', 'Rules')}</h2><p>${r.role ? aeT('Il suit les règles de son équipe, ', 'It follows the rules of its team, ') + `<button class="lk" data-a="${h(`openRec:${agT('agent_team').name}/${r.t.key}`)}">${h(r.t.name)}</button>.` : aeT(`Ce que ${h(r.title)} peut faire, ce qu’il demande d’abord, ce qu’il ne fait jamais. Change un mot souligné.`, `What ${h(r.title)} can do, what it asks first, what it never does. Change any underlined word.`)}</p></div></div>${agRuleList(r)}</div>`,
   mem: r => { const d = aeOf(r), me = h(r.title); return agPg(aeT('Personnalité et mémoire', 'Personality and memory'), aeT(`Comment ${me} parle, et ce qu’il a appris.`, `How ${me} speaks, and what it has learned.`),
     (d && d.prompt !== null ? psPage(d) : '') + sect('Instructions', !d ? aeWaitH() : d.prompt === null ? aeHint(aeT('Ses instructions ne peuvent pas être lues ici.', 'Its instructions cannot be read here.')) : AG.edit === 'prompt' ? `<textarea class="in mtall" data-ae="prompt" rows="12" aria-label="${aeT('Ses instructions', 'Its instructions')}">${h(psRead(d.prompt).text)}</textarea><div class="rowb">${btnS('aeno', T('Cancel'))}${btnS('aeyes', T('Save'), 'dark', 'check')}</div>` : `<button class="mpv mpre" data-a="aeedit:prompt" aria-label="${aeT('Changer ses instructions', 'Change its instructions')}">${h(psRead(d.prompt).text || aeT('Écris comment il parle et ce qu’il doit savoir.', 'Write how it speaks and what it must know.'))}</button>`, !d || d.prompt === null || AG.edit === 'prompt' ? '' : btnS('aeedit:prompt', aeT('Changer', 'Change'), 'soft', 'pencil'))
@@ -302,6 +335,16 @@ Object.assign(A, {
   aesetup: id => id && aeCall({ setup: id, channels: null }), aesame: () => aeCall(c => ({ channels: c.same ? aeChans(c) : null })), aechan: id => aeCall(c => ({ off: c.off.includes(id) ? c.off.filter(x => x !== id) : [...c.off, id] })), aevis: id => aeCall({ face: id }), aehear: async () => { const r = aeMe(); if (await agHost('hear', { key: r.t.key, id: aeOf(r).voice }) !== true) toast(aeT('Cette voix ne peut pas être écoutée ici.', 'This voice cannot be played here.')); },
   aelink: () => { const r = aeMe(), n = h(r.t.name), used = (aeOf(r)?.links || []).filter(x => !x.mine); dlg(aeT(`Nouvelle connexion pour ${n}`, `New Connection for ${n}`), `<div class="rl">${[['telegram', aeT('Un bot à lui, environ une minute', 'A bot of its own, about a minute')], ['whatsapp', aeT('Un second numéro, en scannant un code', 'A second number, by scanning a code')]].map(([k, s]) => `<button data-a="aelk:${k}">${aeLogo(aeOf(r)?.kinds?.[k], AE_KIND[k][0])}<span>${AE_KIND[k][1]}<small>${s}</small></span>${ic('chevron-right', 16)}</button>`).join('')}</div>${used.length ? `<h3 class="hx3"><span>${aeT('Déjà sur cet ordinateur', 'Already on this computer')}</span></h3><div class="rl">${used.map(x => `<button data-a="aelinkon:${h(x.id)}">${aeLogo(x.logo, AE_KIND[x.kind]?.[0] || 'send')}<span>${h(x.label || AE_KIND[x.kind]?.[1] || x.kind)}<small>${h(x.who)} ${aeT('répond ici', 'answers here')}</small></span><em>${aeT('Le prendre ici', 'Use it here')}</em></button>`).join('')}</div>` : ''}`, btnS('close', T('Close')), 'sm'); },
   aelinkon: id => { A.close(); aePut(aeMe(), 'link', { id, on: true }, aeT('La connexion répond maintenant ici.', 'The connection now answers here.')); }, aelinkx: id => aePut(aeMe(), 'link', { id, on: false }, aeT('Kaby répond de nouveau ici.', 'Kaby answers here again.')),
+  aeinbound: async a => {
+    const r = aeMe(); if (!r?.t) return;
+    const [channel, on] = String(a).split('|'), want = on === '1', dest = r.role ? r.t.name : r.title;
+    let x = null;
+    try { x = await aeLocal('POST', want ? { inbound: { channel, agent: r.t.id, enabled: true } } : { inbound: { channel, enabled: false } }); } catch { x = null; }
+    if (x && x.inbound) { AE.inboundKey = aeKey(r); AE.inbound = x.inbound; AE.inboundReading = ''; }
+    if (x?.ok === true) { toast(want ? aeT(`Le routage vers ${dest} est activé.`, `Routing to ${dest} is on.`) : aeT('Le routage entrant est désactivé.', 'Incoming routing is off.')); agDraw(); return; }
+    toast(x?.error === 'ingress_unavailable' ? aeT('Ce canal n’a pas encore de réception vérifiée ici.', 'This channel has no verified ingress here yet.') : x?.error === 'unknown_agent' ? aeT('Cet agent n’est plus disponible.', 'This agent is no longer available.') : aeT('Pas enregistré. Réessaie.', 'Not saved. Try again.'));
+    if (x && x.inbound) agDraw();
+  },
   aelk: async k => {
     const r = aeMe(), n = h(r.t.name); if (k === 'telegram') return dlg('Telegram', `${aeSteps([aeT('Ouvre <b>@BotFather</b> dans Telegram, envoie <code>/newbot</code> et choisis un nom.', 'Open <b>@BotFather</b> in Telegram, send <code>/newbot</code> and pick a name.'), aeT('Colle sa réponse ici.', 'Paste its answer here.'), aeT('Ouvre ton bot et touche <b>Démarrer</b>.', 'Open your bot and tap <b>Start</b>.')])}<input class="in" id="aetk" autocomplete="off" aria-label="${aeT('Réponse de BotFather', 'Answer of BotFather')}" placeholder="${aeT('Colle la réponse de BotFather', 'Paste BotFather’s answer')}">${aeHint(aeT(`Le code reste sur cet ordinateur. ${n} répond quand il est allumé.`, `The code stays on this computer. ${n} answers while it is on.`))}<p id="aeerr" role="alert"></p>`, btnS('aelink', aeT('Retour', 'Back')) + btnS('aetk2', aeT('Relier', 'Link'), 'dark'), 'sm');
     dlg('WhatsApp', `<p class="mwarn">${ic('triangle-alert', 17)}<span>${aeT('Prends un second numéro, jamais le tien : WhatsApp peut bloquer un numéro relié ainsi.', 'Use a second number, never your main one: WhatsApp can block a number linked this way.')}</span></p>${aeSteps([aeT('Ouvre WhatsApp sur le téléphone du second numéro.', 'Open WhatsApp on the phone of the second number.'), aeT('Réglages, Appareils connectés, Connecter un appareil.', 'Settings, Linked devices, Link a device.'), aeT('Scanne le code qui s’affiche ici.', 'Scan the code shown here.')])}<div id="aewa" aria-live="polite"></div>`, btnS('aelink', aeT('Retour', 'Back')) + btnS('aewa1', aeT('Montrer le code', 'Show the code'), 'dark'), 'sm');

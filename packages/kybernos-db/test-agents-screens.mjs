@@ -39,6 +39,22 @@ test('communication choices stay within the catalog; the private widget draft is
   assert.equal(api.aeDraft({ name: 'one' }).position, 'right')
 })
 
+test('incoming email/Slack/phone routing is opt-in per agent, written only through Connect, and Slack stays unavailable', () => {
+  const ctx = { aeT: (_, en) => en }
+  const state = runInNewContext(between(ours, 'const aeInboundState =', 'const aeInbound =') + '\n;aeInboundState', ctx)
+  assert.equal(state({ available: false, state: 'ingress_absent' }, 'sales'), 'unavailable')
+  assert.equal(state({ available: true, state: 'agent_gone', enabled: true, agent: 'sales' }, 'sales'), 'gone')
+  assert.equal(state({ available: true, state: 'off', enabled: false }, 'sales'), 'off')
+  assert.equal(state({ available: true, state: 'on', enabled: true, agent: 'sales' }, 'sales'), 'mine')
+  assert.equal(state({ available: true, state: 'on', enabled: true, agent: 'support' }, 'sales'), 'other')
+  assert.match(ours, /const AE_INBOUND = \[\['email', 'mail'\], \['slack', 'message-circle'\], \['phone', 'phone'\]\]/)
+  assert.match(ours, /\+ aeInbound\(r\) \+ aeCommunication\(d\)/)
+  assert.match(ours, /aeLocal\('POST', want \? \{ inbound: \{ channel, agent: r\.t\.id, enabled: true \} \} : \{ inbound: \{ channel, enabled: false \} \}\)/)
+  assert.match(ours, /if \(x && x\.inbound\) \{ AE\.inboundKey = aeKey\(r\); AE\.inbound = x\.inbound/)
+  assert.match(ours, /state === 'unavailable'.*No verified ingress on this computer yet/)
+  assert.match(ours, /aeLocal\('GET'\)\.then\(done, \(\) => done\(null\)\)/)
+})
+
 test('the page is served with a session only, holds no script of its own, and starts last', async () => {
   const r = await get(SCREENS_ROUTE + 'agents.html?app=agents&lang=fr')
   assert.equal(r.status, 200)

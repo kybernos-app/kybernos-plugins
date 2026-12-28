@@ -204,14 +204,14 @@ export function createConnections ({ home, facade, log = () => {}, fetchImpl, sp
 }
 
 const labelOf = (c) => (c.kind === 'telegram' ? (typeof c.bot === 'string' && c.bot !== '' ? '@' + c.bot : '') : (typeof c.me === 'string' ? c.me : ''))
-/** What other bundles see: the list (no secret, no state) and the one change they may make. */
-export function publishSeam (conns, log = () => {}) {
+/** What other bundles see: the list (no secret, no state) and the one change they may make. `agentOfSession` may also cover inbound-route conversations. */
+export function publishSeam (conns, log = () => {}, agentOfSession) {
   const seam = {
     version: 1,
     /** `label` is what the person knows it by: the bot's @name or the number, '' while it is not linked yet. */
     list: () => { try { return conns.statuses().map((c) => ({ id: c.id, kind: c.kind, label: labelOf(c), agent: c.agent })) } catch (e) { return [] } },
     /** The agent a conversation of these connections belongs to, or null (the limits of an agent hold there: kybernos-cloud/agent-limits-host.mjs). */
-    agentOfSession: (sessionId) => { try { return conns.agentOfSession(sessionId) } catch (e) { return null } },
+    agentOfSession: (sessionId) => { try { return typeof agentOfSession === 'function' ? agentOfSession(sessionId) : conns.agentOfSession(sessionId) } catch (e) { return null } },
     setAgent: (id, agent) => { try { return conns.setAgent(id, agent) } catch (e) { log('agent not set: ' + String(e?.message ?? e)); return { ok: false, error: 'failed' } } },
   }
   try { globalThis[SEAM] = seam } catch (e) { /* another bundle owns it */ }

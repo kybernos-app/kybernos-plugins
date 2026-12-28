@@ -966,16 +966,28 @@ function mapAssetEventDirection (rawDir) {
   return 'Inbound'
 }
 
+/** The opt-in incoming routes seam (kybernos-kyber), read at each sync when that bundle is installed. Never required: without it the CRM works as before. */
+const inboundSeam = () => {
+  try {
+    const s = globalThis[Symbol.for('kybernos.inbound')]
+    return s !== null && s !== undefined && typeof s.assign === 'function' && typeof s.notify === 'function' ? s : null
+  } catch (e) { return null }
+}
+
 /**
  * Merges kybernos-server asset_events into the local CRM store idempotently.
  * Matches remote_address (phone or email) to existing CRM contacts; unmatched events
  * are preserved with unmatched: true so they surface in the Unmatched / Inbound feed.
+ * New inbound email/call/SMS events are also offered to the configured agent route (kybernos-kyber's `kybernos.inbound` seam):
+ * the activity carries that agent, and the chosen agent handles the event in its own conversation under its usual approvals.
  */
 export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
   const list = Array.isArray(events) ? events : []
   const nowMs = typeof opts.nowMs === 'number' ? opts.nowMs : Date.now()
   const data = readCrmData(filePath)
   const snap = snapshotCrm(data)
+  const inbound = inboundSeam()
+  const toRoute = []
 
   let added = 0
   let updated = 0
@@ -1065,6 +1077,13 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
         updated += 1
       }
     } else {
+      // Only a new inbound activity is offered to a route: a repeated sync never re-runs an event already filed, and an outbound or failed event is never routed.
+      let routed = null
+      if (inbound !== null && direction === 'Inbound' && status !== 'failed') {
+        try {
+          routed = inbound.assign({ id: rawEventId, kind: ev.kind || ev.type, direction: ev.direction, status: ev.status, remote_address: remoteAddress, subject, body_text: bodyText, created_at: createdAt, duration_seconds: ev.duration_seconds })
+        } catch (e) { routed = null }
+      }
       const created = normalizeActivity({
         id: actId,
         contactId,
@@ -1083,11 +1102,15 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
         duration,
         recordingUrl,
         unmatched: isUnmatched,
-        unhandled: direction === 'Inbound' && status !== 'failed'
+        unhandled: direction === 'Inbound' && status !== 'failed',
+        ...(routed === null ? {} : { agentId: routed.agentId, agentName: routed.agentName }),
       }, actId)
       if (created) {
         data.activities.unshift(created)
         added += 1
+        if (routed !== null) {
+          toRoute.push({ id: rawEventId, kind: ev.kind || ev.type, direction: ev.direction, status: ev.status, remote_address: remoteAddress, subject, body_text: bodyText, created_at: createdAt, duration_seconds: ev.duration_seconds })
+        }
         if (ct) {
           ct.lastTouch = time
           if (created.unhandled) ct.needsAction = true
@@ -1109,6 +1132,10 @@ export function mergeAssetEventsIntoCrm (filePath, events, opts = {}) {
     commitCrm(filePath, snap, data, { op: 'sync_asset_events', kind: 'sync', author: 'sync', label, counts: { synced: list.length, added, updated, matched, unmatched, contactsCreated } })
   }
 
+  // After the CRM write is durable: hand the new inbound events to the routed agents. Routing never throws back into the sync.
+  if (toRoute.length > 0 && inbound !== null) {
+    try { inbound.notify(toRoute) } catch (e) { /* the CRM record stays; the next event can still route */ }
+  }
   return { ok: true, synced: list.length, added, updated, matched, unmatched, contactsCreated, data }
 }
 

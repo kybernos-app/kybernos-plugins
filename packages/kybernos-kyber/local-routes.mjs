@@ -1,10 +1,11 @@
 // The Kybernos Connect page's route for the person's connections to messaging apps on this computer (local-connections.mjs):
 //
-//   GET  /kybernos-kyber/local/connections   every connection of this computer: { list: [{ id, kind, agent, state, … }] } (never a token), and the agents
-//                                            and teams one can be given to: { agents: [{ id, name, members }] }
+//   GET  /kybernos-kyber/local/connections   every connection of this computer: { list: [{ id, kind, agent, state, … }] } (never a token), the agents
+//                                            and teams one can be given to: { agents: [{ id, name, members }] }, and the opt-in incoming routes (inbound.mjs): { inbound: { channels: [...] } }
 //   POST /kybernos-kyber/local/connections   { add: 'telegram' | 'whatsapp' } a new empty one; then, with its { id }: { token } links a Telegram bot, { on: true } links a
 //                                            WhatsApp number (the answer does not wait), { off: true } unlinks, { remove: true } erases it, { agent } says who answers there,
 //                                            { muted: true | false } pauses or resumes Kaby's messages there without unlinking
+//                                            { inbound: { channel: 'email' | 'slack' | 'phone', agent, enabled: true } } chooses the agent, or { inbound: { channel, enabled: false } }
 //
 // It needs this listener's own Host, the right Origin and DSH's signed browser session (session-guard.mjs, the rule of every write in this repository), and a change never
 // comes through the phone link. Nothing here can throw out to DSH.
@@ -68,9 +69,9 @@ export function withLinks (status) {
 const withLinksIf = (st) => (st.kind === 'telegram' ? withLinks(st) : st)
 const parse = (req) => String((req.headers && req.headers['content-type']) || '').toLowerCase().startsWith('application/json')
 
-/** The route's handler; `conns` is local-connections.mjs's. Every answer carries the whole list, so the page redraws from it. */
-export function createConnectionsHandler ({ conns, log = () => {} }) {
-  const all = () => ({ ok: true, list: conns.statuses().map(withLinksIf), agents: conns.agents() })
+/** The route's handler; `conns` is local-connections.mjs's and `inbound` inbound.mjs's (optional for older callers). Every answer carries the whole list, so the page redraws from it. */
+export function createConnectionsHandler ({ conns, inbound = null, log = () => {} }) {
+  const all = () => ({ ok: true, list: conns.statuses().map(withLinksIf), agents: conns.agents(), ...(inbound !== null ? { inbound: inbound.view() } : {}) })
   return async (req, res) => {
     try {
       if (!hostOk(req)) { send(res, 403, { ok: false, error: 'origin refused' }); return }
@@ -81,6 +82,15 @@ export function createConnectionsHandler ({ conns, log = () => {} }) {
       if (method !== 'POST') { send(res, 405, { ok: false, error: 'method' }); return }
       if (!parse(req)) { send(res, 415, { ok: false, error: 'json_only' }); return }
       const body = await readJson(req)
+      if (body.inbound !== undefined) {
+        if (inbound === null) { send(res, 400, { ok: false, error: 'inbound_unavailable' }); return }
+        const r = inbound.setRoute(body.inbound)
+        if (r.ok !== true) { send(res, 400, { ok: false, error: r.error }); return }
+        const b = body.inbound !== null && typeof body.inbound === 'object' ? body.inbound : {}
+        log('inbound ' + String(b.channel) + (b.enabled === true ? ': routed to ' + String(b.agent) : ': off'))
+        send(res, 200, { ...all(), inbound: r.inbound })
+        return
+      }
       if (typeof body.add === 'string') {
         const r = conns.add(body.add)
         if (!r.ok) { send(res, 400, { ok: false, error: r.error }); return }

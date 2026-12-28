@@ -4,6 +4,7 @@
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createConnections, publishSeam } from './local-connections.mjs'
+import { createInbound, publishInboundSeam } from './inbound.mjs'
 import { turnsFacade, turnDir } from './local-turns.mjs'
 import { createConnectionsHandler, CONNECT_ROUTE } from './local-routes.mjs'
 import { mountAgentText } from './local-agents.mjs'
@@ -24,7 +25,9 @@ export function dshHome (env = process.env, osHome = homedir) {
 export function buildLocal (get, { home = dshHome, fetchImpl, spawn, install, timing } = {}) {
   const facade = turnsFacade(get, { folder: () => turnDir(home()), log })
   const conns = createConnections({ home, facade, log, ...(fetchImpl ? { fetchImpl } : {}), ...(spawn ? { spawn } : {}), ...(install ? { install } : {}), ...(timing ? { timing } : {}) })
-  return { conns, handler: createConnectionsHandler({ conns, log }) }
+  const inbound = createInbound({ home, facade, log, ...(timing ? { timing } : {}) })
+  const agentOfSession = (id) => conns.agentOfSession(id) ?? inbound.agentOfSession(id)
+  return { conns, inbound, agentOfSession, handler: createConnectionsHandler({ conns, inbound, log }) }
 }
 
 export function apply (ctx) {
@@ -43,10 +46,17 @@ export function apply (ctx) {
     else if (typeof ctx.inject === 'function') ctx.inject(['webServer'], (host) => mount(host.webServer))
     if (typeof ctx.effect === 'function') ctx.effect(() => () => { local.conns.stopAll().catch(() => {}) }, 'kybernos-kyber: connections on this computer')
     // A connection given to an agent or a team: its conversation is told who it is.
-    try { mountAgentText(ctx, (id) => local.conns.agentOfSession(id), log) } catch (e) { log('agent text not mounted: ' + String(e?.message ?? e)) }
+    try { mountAgentText(ctx, (id) => local.agentOfSession(id), log) } catch (e) { log('agent text not mounted: ' + String(e?.message ?? e)) }
     // Agent Team (another bundle) reads the list and says which agent answers where.
-    if (typeof ctx.effect === 'function') ctx.effect(() => publishSeam(local.conns, log), 'kybernos-kyber: the connections seam')
-    else publishSeam(local.conns, log)
+    if (typeof ctx.effect === 'function') ctx.effect(() => {
+      const offConns = publishSeam(local.conns, log, local.agentOfSession)
+      const offInbound = publishInboundSeam(local.inbound, log)
+      return () => { offConns(); offInbound() }
+    }, 'kybernos-kyber: the connections seam')
+    else {
+      publishSeam(local.conns, log, local.agentOfSession)
+      publishInboundSeam(local.inbound, log)
+    }
     // The bots and numbers that were on when DSH last stopped come back by themselves, a moment after the start (the engine's sessions are not there at once).
     const timer = setTimeout(() => {
       try { local.conns.startAll() } catch (e) { log('connections not started: ' + String(e?.message ?? e)) }
