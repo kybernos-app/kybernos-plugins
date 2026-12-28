@@ -13,6 +13,7 @@ const ok = (nom, cond, detail) => { total++; if (cond) console.log('  ✓ ' + no
 let def
 new Function('window', source)({ __ModuleLoader__: { load: (d) => { def = d } } })
 const T = def.factory().__test
+ok('the search field includes its padding in constrained settings rows', source.includes('.kbsu-bar > .kbsu-search{box-sizing:border-box}'))
 // Run the panel's reload callback with deferred maintenance and no network.
 {
   const body = source.split('const recharger = React.useCallback(async () => {')[1].split('}, [])')[0]

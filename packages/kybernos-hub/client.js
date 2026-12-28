@@ -1007,6 +1007,7 @@ window.__ModuleLoader__.load(((m) => {
       '.kbsu-seg button{border:0;border-radius:7px;padding:5px 11px;background:transparent;color:var(--dsw-alias-label-secondary)}',
       '.kbsu-seg button[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}',
       '.kbsu-seg .c{font:12px ui-monospace,Menlo,monospace;margin-inline-start:6px}',
+      '.kbsu-bar > .kbsu-search{box-sizing:border-box}',
       '.kbsu-search{flex:1 1 220px;min-width:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}',
       '.kbsu-search:focus-within{border-color:var(--kybernos-accent,var(--dsw-alias-brand-primary));box-shadow:0 0 0 1.5px var(--kybernos-accent,var(--dsw-alias-brand-primary))}',
       '.kbsu-search input{flex:1;min-width:0;background:transparent;border:0;color:inherit;font:inherit;padding:8px 0;outline:none}',
