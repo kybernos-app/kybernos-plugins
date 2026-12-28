@@ -55,7 +55,7 @@ try {
   const webServer = { register: (r) => { registered[r.path] = r.handler; return () => { delete registered[r.path] } } }
   const book = { created: [], sessions: [], failCreate: false, noCreate: false }
   const workspaceRegistry = {
-    list: () => [{ id: 'ws-first' }, { id: 'ws-mine' }].concat(book.created.length > 0 ? [{ id: 'ws-dedicated' }] : []),
+    list: () => [{ id: 'ws-first' }, { id: 'ws-mine' }].concat(book.created.length > 0 ? [{ id: 'ws-dedicated', path: book.created[0].path }] : []),
   }
   Object.defineProperty(workspaceRegistry, 'create', { enumerable: true, get: () => (book.noCreate === true ? undefined : async (path, title) => {
     if (book.failCreate === true) throw new Error('refused')
@@ -118,6 +118,15 @@ try {
   const t3 = await make({ workspaceHint: 'ws-deleted' })
   assert.deepEqual(await run(t3), { workspaceId: 'ws-dedicated' })
   ok('a workspace that was deleted sends the run to the dedicated one, not to whichever is first')
+  const impact = async workspaceId => (await api({ action: 'workspace-impact', workspaceId })).json
+  const before = book.created.length
+  assert.deepEqual(await impact('ws-mine'), { ok: true, names: [base.name] })
+  assert.deepEqual(await impact('ws-first'), { ok: true, names: [] })
+  // The host may also seed its own recurring tasks in the dedicated workspace.
+  assert.equal((await impact('ws-dedicated')).names.filter(n => n === base.name).length, 2)
+  assert.equal((await impact('gone')).ok, false)
+  assert.equal(book.created.length, before)
+  ok('removal preview returns only matching names, including default and missing targets, without creating anything')
 
   // the engine cannot make a workspace → what it always did
   book.noCreate = true

@@ -13220,6 +13220,22 @@ function boot(ctx) {
           // `opts` is the request's own nature, decided HERE from the authenticated request (origin + signed cookie +
           // phone fence are already passed): a wire body that says `{"human":true}` is inert, and an in-process caller
           // (an agent tool) reaches the dispatcher with a single argument, so it can never approve or start a trial.
+          // Preview only: resolving a run through kbTaskWorkspaceId would create a folder.
+          if (body.action === 'workspace-impact') {
+            const list = workspacesAt()?.list?.()
+            const id = body.workspaceId
+            const target = typeof id === 'string' && Array.isArray(list) && list.find(w => autoWsIdOf(w) === id)
+            const home = await dshHome()
+            if (!target || !home) return sendJson(res, 400, { ok: false })
+            const dedicated = target.path === joinPath(home, 'kybernos/' + AUTO_WS_DIR)
+            const names = []
+            for (const task of await kbTasksRead()) {
+              if (!task || autoIsSuggested(task)) continue
+              const pick = autoWsChoose(task.workspaceHint, list)
+              if (pick.id === id || (pick.id === null && dedicated)) names.push(String(task.name || ''))
+            }
+            return sendJson(res, 200, { ok: true, names })
+          }
           const answer = await kbTasksHandle(body, { human: true, via: 'http' })
           sendJson(res, 200, phone && answer !== null && typeof answer === 'object' && Array.isArray(answer.tasks) ? Object.assign({}, answer, { tasks: answer.tasks.map(kbWithoutHookSecret) }) : answer)
         } catch (e) {

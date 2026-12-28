@@ -97,7 +97,8 @@ test('a secret kept for other workspaces is not shown as used here', () => {
 })
 
 test('what cannot be taken back asks first', () => {
-  for (const a of ['wsdel', 'wsenvx']) assert.match(pages, new RegExp(a + ': [^\\n]*\\bsure\\('), a)
+  assert.match(pages, /wsenvx: [^\n]*\bsure\(/)
+  assert.match(between(pages, 'wsdel: async', 'wssave: async'), /sure\(title,[\s\S]*async \(\) => \{\s*const r = await spHost\('remove', id\)/)
   // the network restarts the whole computer: every way to change it goes through the same question
   assert.equal([...pages.matchAll(/pcPut\([^)]*\{ network/g)].length, 1)
   assert.match(pages, /netAsk = [^\n]*sure\([^\n]*pcPut\(e\.pc, \{ network: n \}\)/)
