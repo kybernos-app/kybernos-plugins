@@ -102,22 +102,32 @@ const aeCommunication = d => agSec(aeT('E-mail et Slack', 'Email and Slack'), Ob
     : aeT('Vérification des comptes…', 'Checking accounts…');
   return agIt(k === 'mail' ? 'mail' : 'message-circle', label, text, d.apps?.state === 'ok' ? btnS('aeconnect:' + k, rows.length ? aeT('Ajouter', 'Add') : aeT('Connecter', 'Connect'), 'soft', 'plus') : '');
 }), btnS('agtab:rights', aeT('Règles', 'Rules'), 'soft', 'shield-check'), aeT('Comptes partagés entre les agents. Connecter un compte ne déclenche pas de réponse automatique.', 'Accounts are shared across agents. Connecting an account does not enable automatic replies.'));
-// Keep previews private until the public widget service can accept a visitor.
+// The bubble draft stays in this browser. Its only integration is a private local preview:
+// no public runtime, no chat backend and no message leaves the page.
 const aeDraftKey = r => 'kb.agent-bubble.v1:' + (r.t ? aeKey(r) : r.name);
 const aeDraft = r => {
   let d; try { d = JSON.parse(localStorage.getItem(aeDraftKey(r))); } catch { /* the preview still works */ }
   return { greeting: typeof d?.greeting === 'string' ? d.greeting.slice(0, 200) : aeT('Bonjour, comment puis-je t’aider ?', 'Hi, how can I help?'), position: d?.position === 'left' ? 'left' : 'right' };
 };
+const aeBubbleQS = o => Object.keys(o).filter(k => o[k] !== undefined && o[k] !== null).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(String(o[k]))).join('&');
+const aeBubbleSavedUrl = r => 'agent-bubble-demo.html#' + aeBubbleQS({ key: aeDraftKey(r), name: r?.title || '', lang: LANG === 'fr' ? 'fr' : 'en' });
+const aeBubblePreviewHash = (r, d) => '#' + aeBubbleQS({ embed: '1', name: r?.title || '', greeting: d.greeting, position: d.position, lang: LANG === 'fr' ? 'fr' : 'en' });
+let aeBubbleT = 0;
 const aeBubble = r => {
   const d = aeDraft(r);
-  return agSec(aeT('Bulle sur un site', 'Site widget'), [agIt('globe', aeT('Aperçu privé', 'Private preview'), d.greeting, btnS('aebubble', aeT('Modifier', 'Edit'), 'soft', 'pencil'))], '', aeT('Brouillon dans ce navigateur uniquement. Le service de discussion public n’est pas disponible.', 'Draft in this browser only. The public chat service is unavailable.'));
+  return agSec(aeT('Bulle sur un site', 'Site widget'), [
+    agIt('globe', aeT('Aperçu privé', 'Private preview'), d.greeting, btnS('aebubble', aeT('Modifier', 'Edit'), 'soft', 'pencil')),
+    agIt('eye', aeT('Page de test locale', 'Local test page'), aeT('Une page d’exemple, avec le brouillon enregistré', 'An example page with the saved draft'), btnS('aebdemo', aeT('Ouvrir', 'Open'), 'soft', 'play')),
+  ], '', aeT('Brouillon dans ce navigateur uniquement. Aperçu local : aucun message n’est envoyé et aucune adresse publique n’est créée.', 'Draft in this browser only. Local preview: no message is sent and no public address is created.'));
 };
 const aeBubblePreview = () => {
-  const box = $('#aebpreview'); if (!box) return;
-  box.style.textAlign = $('#aebside').value === 'left' ? 'left' : 'right';
-  box.querySelector('span').textContent = $('#aebgreeting').value;
+  const box = $('#aebframe'), r = aeMe(); if (!box || !r) return;
+  const greeting = ($('#aebgreeting')?.value || '').trim().slice(0, 200), position = $('#aebside')?.value === 'left' ? 'left' : 'right';
+  const base = box.getAttribute('data-base') || 'agent-bubble-demo.html';
+  box.src = base + aeBubblePreviewHash(r, { greeting, position });
 };
-document.addEventListener('input', e => { if (['aebgreeting', 'aebside'].includes(e.target.id)) aeBubblePreview(); });
+document.addEventListener('input', e => { if (['aebgreeting', 'aebside'].includes(e.target.id)) { clearTimeout(aeBubbleT); aeBubbleT = setTimeout(aeBubblePreview, 160); } });
+document.addEventListener('change', e => { if (e.target.id === 'aebside') aeBubblePreview(); });
 Object.assign(A, {
   aeconnect: async k => {
     const r = aeMe(), list = await Promise.resolve(agHost('apps', {})).catch(() => null);
@@ -128,8 +138,10 @@ Object.assign(A, {
   },
   aebubble: () => {
     const r = aeMe(), d = aeDraft(r); AE.bubbleFor = aeDraftKey(r);
-    dlg(aeT('Aperçu privé', 'Private preview'), `<label class="fd mfwd">${aeT('Message d’accueil', 'Welcome message')}<textarea class="in" rows="3" maxlength="200" id="aebgreeting">${h(d.greeting)}</textarea></label><label class="fd">Position<select class="in" id="aebside">${aeOpt('left', aeT('Gauche', 'Left'), d.position === 'left')}${aeOpt('right', aeT('Droite', 'Right'), d.position === 'right')}</select></label><div class="mtrq" id="aebpreview" style="overflow-wrap:anywhere"><b>${h(r.title)}</b><br><span></span></div>`, btnS('close', T('Cancel')) + btnS('aebsave', aeT('Garder le brouillon', 'Save draft'), 'dark'), 'sm'); aeBubblePreview();
+    const frameSrc = 'agent-bubble-demo.html' + aeBubblePreviewHash(r, d);
+    dlg(aeT('Aperçu privé', 'Private preview'), `<label class="fd mfwd">${aeT('Message d’accueil', 'Welcome message')}<textarea class="in" rows="3" maxlength="200" id="aebgreeting">${h(d.greeting)}</textarea></label><label class="fd">Position<select class="in" id="aebside">${aeOpt('left', aeT('Gauche', 'Left'), d.position === 'left')}${aeOpt('right', aeT('Droite', 'Right'), d.position === 'right')}</select></label><p class="hint">${aeT('Aperçu local uniquement : essaie le panneau pour vérifier le rendu, rien n’est envoyé.', 'Local preview only: try the panel to check the layout, nothing is sent.')}</p><iframe id="aebframe" title="${aeT('Aperçu de la bulle', 'Bubble preview')}" src="${h(frameSrc)}" data-base="agent-bubble-demo.html" style="width:100%;height:320px;border:1px solid var(--line);border-radius:calc(12px*var(--rk));background:var(--soft);display:block"></iframe>`, btnS('close', T('Cancel')) + btnS('aebsave', aeT('Garder le brouillon', 'Save draft'), 'dark'), 'sm');
   },
+  aebdemo: () => { const r = aeMe(); if (r) window.open(aeBubbleSavedUrl(r), '_blank', 'noopener,noreferrer'); },
   aebsave: () => {
     const r = aeMe(), greeting = $('#aebgreeting').value.trim().slice(0, 200);
     if (!r || aeDraftKey(r) !== AE.bubbleFor || !greeting) { $('#aebgreeting').focus(); return 'keep'; }
