@@ -1057,7 +1057,7 @@ window.__ModuleLoader__.load(((m) => {
           let access = ''
           try { const a = String(chips.access !== null ? (chips.access.getAttribute('aria-label') || '') : ''); const k = a.lastIndexOf(':'); access = k >= 0 ? a.slice(k + 1).trim() : '' } catch (err) { access = '' }
           // Keep the current permission visible. Unknown levels must retain the engine's exact wording.
-          if (access === 'Workspace Write') access = kt('Peut modifier les fichiers du projet', 'Can edit workspace files')
+          if (access === 'Workspace Write' || access === "Écriture dans l'espace de travail") access = kt('Peut modifier les fichiers du projet', 'Can edit workspace files')
           add(kt('Accès', 'Access'), chips.access, access)
           if (advanced.length) entries.push({ advanced })
           openRows(kt('Ajouter au message', 'Add to the message'), entries)

@@ -1233,7 +1233,8 @@
   .kbmob-sheet-title {
     margin: 6px 8px 8px;
     font-size: 13px;
-    color: var(--dsw-alias-label-caption, currentColor);
+    font-weight: 600;
+    color: var(--dsw-alias-label-primary, currentColor);
   }
   .kbmob-sheet-row {
     display: flex;
