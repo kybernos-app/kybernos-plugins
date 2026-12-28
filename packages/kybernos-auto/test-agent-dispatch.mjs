@@ -46,11 +46,35 @@ test('host checks provider, model and revocation immediately before dispatch', a
   await assert.rejects(dispatch(), /access denied/)
   assert.equal(calls, 0)
   store.write({ ...grants, providers: {} })
+  // Even a matching display name in the routing journal cannot grant access.
+  await assert.rejects(dispatch(), /access denied/)
+  store.write({ models: {}, providers: {} })
   await dispatch()
   store.write(grants)
   await assert.rejects(dispatch(), /access denied/)
   writeFileSync(file, '{')
   await assert.rejects(dispatch(), /access denied/)
-  await dispatch('main')
-  assert.equal(calls, 2)
+  await assert.rejects(dispatch('unrecorded'), /access denied/)
+  assert.equal(calls, 1)
+})
+
+test('pre-step distinguishes owner and unnamed children even without auto routing', async t => {
+  const { home, store } = fixture(t)
+  store.write(grants)
+  const { chat } = creerRoutage({ home, lecteurLocal: null })
+  const calls = []
+  const run = async (id, header, provider = 'a') => {
+    const agent = { id, session: { id, header } }
+    await chat.onPreStep({ agent, messages: [], step: 2 }, async () => ({}))
+    for await (const chunk of chat.onLlmStream({ sessionId: id, provider, model: 'org/one', messages: [] }, async function * () {
+      calls.push(id)
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })) assert.equal(chunk.type, 'finish')
+  }
+  await run('main', { origin: 'user' })
+  await assert.rejects(run('anonymous', { origin: 'subagent' }), /access denied/)
+  await assert.rejects(run('nested', { delegationDepth: 2 }), /access denied/)
+  await assert.rejects(run('manual', { parentSession: 'main' }), /access denied/)
+  await run('open', { origin: 'subagent' }, 'b')
+  assert.deepEqual(calls, ['main', 'open'])
 })

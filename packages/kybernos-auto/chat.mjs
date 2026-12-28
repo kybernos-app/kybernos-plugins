@@ -562,12 +562,12 @@ export function createChatRouting (io) {
       const valid = value => typeof value === 'string' && value.trim() !== '' && !value.includes('/')
       const table = value => value !== null && typeof value === 'object' && !Array.isArray(value) &&
         [Object.prototype, null].includes(Object.getPrototypeOf(value))
-      if (!valid(member.team) || !valid(member.role) || !table(policy) ||
+      if (!table(policy) ||
           !table(policy.providers) || !table(policy.models)) return []
-      const agent = `${member.team}/${member.role}`
+      const agent = valid(member.team) && valid(member.role) ? `${member.team}/${member.role}` : null
       // Missing entries inherit. An empty allowlist excludes every agent.
       const permits = (rules, key) => !Object.hasOwn(rules, key) ||
-        (Array.isArray(rules[key]) && rules[key].includes(agent))
+        (agent !== null && Array.isArray(rules[key]) && rules[key].includes(agent))
       return models.filter(model => {
         const key = model?.cle
         if (typeof key !== 'string') return false
@@ -776,7 +776,7 @@ export function createChatRouting (io) {
       if (role === null || (role.modality !== null && role.modality !== undefined && role.modality !== 'text')) { memoire(id, { routed: false, cause: 'role', team: m.team, role: m.role }); return next() }
       const texte = [role.prompt || '', texteDesMessages(payload.messages)].filter((x) => x !== '').join('\n\n').slice(0, 4000)
       if (texte === '') return next()
-      const d = await decide(texte, { biais: reg.teams[m.team].biais, aide: true, member: m })
+      const d = await decide(texte, { biais: reg.teams[m.team].biais, aide: true, member: verifiedRole(id) })
       const sel = payload.modelSelection
       const from = sel !== null && sel !== undefined ? sel.provider + '/' + sel.model : null
       const chaineM = d.vue.pick === null ? [] : await joignables(d.vue.chain && d.vue.chain.length > 0 ? d.vue.chain : [d.vue.pick])
@@ -832,7 +832,7 @@ export function createChatRouting (io) {
       const reg = reglages()
       const vide = reg.mode === 'local' || reg.mode === 'private' ? null : await budgetVide()
       if (!tacheAuto(agent, payload)) return next()
-      const d = await decide(texte, { aide: true, ...(vide === true ? { budgetVide: true } : {}) })
+      const d = await decide(texte, { aide: true, member: verifiedRole(id), ...(vide === true ? { budgetVide: true } : {}) })
       const sel = payload.modelSelection
       const from = sel !== null && sel !== undefined ? sel.provider + '/' + sel.model : null
       const chaine = d.vue.pick === null ? [] : await joignables(d.vue.chain && d.vue.chain.length > 0 ? d.vue.chain : [d.vue.pick])
@@ -1250,14 +1250,19 @@ export function createChatRouting (io) {
     if (rec.raison === 'machines-aucun' && reglages().machinesSeul === true) return rec.raison
     return null
   }
-  // Only routing decisions carrying team and role identify a teammate here.
-  // This cannot authorize unrelated calls or establish identity from a display name.
+  // A routing label is a hint, never a credential. Unknown children inherit open routes only.
+  function verifiedRole (id) {
+    try { return io.verifiedRole?.(id) || {} } catch { return {} }
+  }
+
   async function allowedDispatch (id, provider, model) {
     if (io.agentAccess === undefined || !id) return true
-    const member = io.decisions()[id]
-    if (member?.team === undefined && member?.role === undefined) return true
+    const header = agentsVus.get(id)?.deref()?.session?.header
+    const child = header?.origin === 'subagent' || header?.delegationDepth > 0 || !!header?.parentSession
+    const record = io.decisions()[id]
+    if (!child && !record?.team && !record?.role && !record?.task && header) return true
     if (typeof provider !== 'string' || provider.includes('/') || !model || typeof model !== 'string') return false
-    return (await agentCandidates([{ cle: `${provider}/${model}` }], member)).length === 1
+    return (await agentCandidates([{ cle: `${provider}/${model}` }], verifiedRole(id))).length === 1
   }
 
   function onLlmStream (options, downstream) {
