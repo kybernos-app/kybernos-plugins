@@ -127,10 +127,16 @@ export function createEnterpriseTrialTool ({ env, dir, hands, tasks, chatOf, cal
       if (!cleaning && method === 'POST' && !path.endsWith('/action')) fresh()
       const timeoutMs = Math.min(15_000, remaining(cleaning))
       const request = { method, url: origin + path }
-      if (body !== undefined) {
-        const text = typeof body === 'string'
-        request.headers = { 'Content-Type': text ? 'text/plain' : 'application/json' }
-        request.body = text ? body : JSON.stringify(body)
+      if (method === 'PATCH') {
+        requireValid(path.endsWith('/user_data/cloud-init') && typeof body === 'string')
+        request.headers = { 'Content-Type': 'text/plain' }
+        request.body = body
+      } else if (method === 'POST') {
+        requireValid(body !== null && typeof body === 'object' && !Array.isArray(body))
+        request.headers = { 'Content-Type': 'application/json' }
+        request.body = JSON.stringify(body)
+      } else {
+        requireValid((method === 'GET' || method === 'DELETE') && body === undefined)
       }
       const response = await client.call('http', {
         entryId: entry.id, useId: `trial-${run}-${++counter}`, task: tasks.label(chat), caller, timeoutMs,

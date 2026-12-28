@@ -124,6 +124,11 @@ try {
   for (const c of f.calls) {
     assert.equal(new URL(c.request.url).origin, origin); assert.equal(c.entryId, id); assert.equal(c.trialPin.version, 1)
     assert.deepEqual(c.inject, { where: 'header', name: 'X-Auth-Token' })
+    if (c.request.method === 'POST') assert.deepEqual(c.request.headers, { 'Content-Type': 'application/json' })
+    if (['GET', 'DELETE'].includes(c.request.method)) {
+      assert.equal(c.request.headers, undefined)
+      assert.equal(c.request.body, undefined)
+    }
   }
   assert.deepEqual(f.writes(), [`POST ${base}/security_groups`, `POST ${base}/servers`, `PATCH ${vmPath}/user_data/cloud-init`,
     `POST ${vmPath}/action`, `POST ${vmPath}/action`, `DELETE ${groupPath}`])
