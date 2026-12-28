@@ -77,6 +77,12 @@ ok('a segmented radio (it has a label) keeps its finger-sized minimum')
   const segment = rules.find((r) => r.selector === '[data-slot="main"] button.kb6-tb-vbtn')
   assert.ok(segment !== undefined && /min-width:\s*0 !important/.test(segment.body) && /min-height:\s*0 !important/.test(segment.body), 'a segment is as large as its track lets it be')
   ok('segments, template chips and page numbers keep their drawing and reach 44 px with a pseudo-element')
+  assert.match(segment.body, /flex:\s*0 0 44px/, 'adjacent view buttons reserve separate hit areas')
+  const toggle = rules.find(r => r.selector.endsWith('.kba-rowline > .kba-toggle[role="switch"]::before'))
+  assert.ok(toggle && ['width', 'height'].every(axis => toggle.body.includes(axis + ': 44px')), 'the automation pill reaches a finger without growing its knob')
+  const title = rules.find(r => r.selector.endsWith('nav[aria-label] > span[tabindex="0"]'))
+  assert.ok(title && title.body.includes('min-height: 44px'), 'the active chat title fills the header')
+  ok('the view buttons, automation switches and active title reserve independent touch areas')
 }
 
 console.log('\n' + pass + ' checks passed')
