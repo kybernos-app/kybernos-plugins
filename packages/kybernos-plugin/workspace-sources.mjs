@@ -1,7 +1,7 @@
 // A source is a workspace reference, never a copy of the account connection.
 // Enabling it does not grant tool permissions, start a worker or capture a device.
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { readWorkspaceFeed } from './workspace-feed-read.mjs'
 
@@ -27,6 +27,7 @@ export function createWorkspaceSources ({ home, catalog = () => globalThis[Symbo
   const dir = join(home, 'kybernos')
   const file = join(dir, 'workspace-sources.json')
   const events = new Map() // Last event only. No disk, no history, no automatic inference.
+  const heard = new Map() // The same, by saved source, for the person's page « Apps »: also when no workspace listens yet.
   const pending = new Map()
   const workspaces = () => safeLoad(join(home, 'storages', 'workspace.json'))?.tables?.workspaces
   function scope (session) {
@@ -141,6 +142,7 @@ export function createWorkspaceSources ({ home, catalog = () => globalThis[Symbo
       if (mime === 'application/json') { try { JSON.parse(text) } catch { return 400 } }
       const live = catalog()?.get(cfg.id)
       if (!equal(token, live?.secret) || !versionOf(cfg) || versionOf(live) !== versionOf(cfg)) return 401
+      keep(cfg.id, text)
       const ws = workspaces() || {}; let n = 0
       for (const [wid, item] of Object.entries(store().items)) {
         if (!Object.hasOwn(ws, wid) || !Array.isArray(item?.rows)) continue
@@ -152,6 +154,34 @@ export function createWorkspaceSources ({ home, catalog = () => globalThis[Symbo
       }
       return n ? 202 : 409
     } catch (e) { return e?.message === 'request body too large' ? 413 : 400 }
+  }
+  function keep (id, text) { heard.delete(id); heard.set(id, { at: now(), text: text.slice(0, 2000) }); while (heard.size > 100) heard.delete(heard.keys().next().value) }
+  /** For the page « Apps »: what each saved source last gave, and the names of the workspaces that use each app, tool and source. Nothing is asked of a source here. */
+  function overview () {
+    const out = { ok: true, items: Object.fromEntries(heard), used: {} }
+    const ws = workspaces() || {}
+    const add = (ref, wid) => { const w = ws[wid]; const name = w?.title || w?.name || basename(String(w?.path || w?.cwd || '')); if (typeof name === 'string' && name !== '') (out.used[ref] ??= []).push(name.slice(0, 80)) }
+    try { for (const [wid, item] of Object.entries(store().items)) if (Object.hasOwn(ws, wid)) for (const r of Array.isArray(item?.rows) ? item.rows : []) if (r?.enabled === true && typeof r.ref === 'string' && !r.ref.startsWith('app:')) add(r.ref, wid) } catch { /* the list of sources of the workspaces cannot be read: said by their own page */ }
+    for (const [wid, w] of Object.entries(safeLoad(join(home, '.kyber-workspaces.json')) || {})) if (Object.hasOwn(ws, wid) && Array.isArray(w?.connectors)) for (const app of new Set(w.connectors)) if (validId(app)) add('app:' + app, wid)
+    return out
+  }
+  /** Reads one saved source now, for the person's page: the same bounded read as in a workspace, and nothing reaches a model. */
+  async function check (id, signal) {
+    if (!validId(id)) return fail('unavailable')
+    const cfg = catalog()?.get(id)
+    const kind = feedTypes.get(cfg?.kind)
+    if (!kind) return fail('unavailable')
+    if (kind === 'webhook') return heard.has(id) ? { ok: true, ...heard.get(id) } : fail('no-event')
+    const mark = 'check:' + id
+    if (pending.has(mark) || pending.size >= 8) return fail('busy')
+    const ctl = new AbortController(); pending.set(mark, ctl)
+    try {
+      const result = await read({ kind, url: kind === 'mqtt' ? cfg.brokerUrl : cfg.url, topic: cfg.topic }, { signal: signal ? AbortSignal.any([signal, ctl.signal]) : ctl.signal })
+      if (!result.ok) return result
+      if (versionOf(catalog()?.get(id) ?? {}) !== versionOf(cfg)) return fail('changed')
+      keep(id, String(result.text ?? ''))
+      return { ok: true, ...heard.get(id) }
+    } catch { return fail('unavailable') } finally { pending.delete(mark) }
   }
   async function sample (wid, id, signal) {
     const source = find(wid, id)
@@ -192,5 +222,5 @@ export function createWorkspaceSources ({ home, catalog = () => globalThis[Symbo
       return { ok: true, sources: snapshot.rows.filter(r => r.enabled).map(r => ({ id: r.id, name: r.name, kind: r.ref.split(':')[0] })) }
     }
   }
-  return { get, update, receive, tool, sample, scope }
+  return { get, update, receive, tool, sample, scope, overview, check }
 }

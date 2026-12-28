@@ -246,6 +246,11 @@ export const ALONE = Object.freeze({
     'You can never approve, refuse or stop a request, nor change the rules that say what must be asked: only the person does, with their own click on the page. Do not try, and never say that it is done.',
     'When they ask about a request, ask them to paste its words, then help them decide: what would happen, what could go wrong, what to check first.',
   ].join('\n'),
+  apps: (name) => [
+    'This conversation is the chat of the page « ' + oneLine(name) + ' », shown in a window over it: the apps, the tools (MCP servers, APIs, web search) and the sources of the person. The person sees the page while they write here. It has no database, and you do not see what it lists.',
+    'When they want to connect something: look first whether an app of the catalogue does it (connections_connect), then an MCP server or an API with an OpenAPI description. Say what it will be able to do and wait for their yes. Never ask for a password or a key in this chat: they type it on the page.',
+    'You can never change who may use an app, nor what an action may do (allowed, ask me first, off): only the person does, with their own click on the page. Do not try, and never say that it is done.',
+  ].join('\n'),
   agents: (name) => [
     'This conversation is the chat of the page « ' + oneLine(name) + ' », shown in a window over it: the AI agents and the teams of the person. The person sees the page while they write here. It has no database, and you do not see what it lists.',
     'A new agent or a new team: use the skill ai-team-creator. Ask what is missing, show what you would make, and make it only after the person said yes. It starts paused: the person starts it on this page.',

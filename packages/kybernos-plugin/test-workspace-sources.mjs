@@ -16,7 +16,7 @@ try {
     { kind: 'mqtt', name: 'Temperature', brokerUrl: 'mqtts://room.example', topic: 'room/temp' }
   ].map((item, i) => ({ ...item, id: 'src_' + i, updatedAt: 'v1' }))
   const catalog = () => ({ list: () => feeds, get: id => feeds.find(x => x.id === id) })
-  const table = { a: { sessionIds: ['one', 'either'] }, b: { sessionIds: ['two', 'either'] } }
+  const table = { a: { title: 'Shop', sessionIds: ['one', 'either'] }, b: { title: 'Care', sessionIds: ['two', 'either'] } }
   put('storages/workspace.json', { tables: { workspaces: table } })
   put('.kyber-workspaces.json', { a: { connectors: ['gmail'] } })
   put('kybernos/openapi-connectors.json', { items: { public: { key: token, operations: [{ method: 'GET', write: false }] }, writeonly: { operations: [{ method: 'POST' }] } } })
@@ -64,6 +64,11 @@ try {
   assert.equal(await send('{"count":1}'), 202); edit(second, true, 'b'); assert.equal((await run('two', second.id)).error, 'no-event')
   assert.equal(await send('{"count":2}'), 202); assert.equal((await run('one', hook.id)).untrustedData, '{"count":2}')
   edit(hook, false); edit(hook, true); assert.equal((await run('one', hook.id)).error, 'no-event'); assert.equal((await run('two', second.id)).untrustedData, '{"count":2}')
+  // the page « Apps »: what a source last gave, the workspaces that use it by name, and one read on demand; never a secret
+  const seen = ws.overview(); assert.equal(seen.items.src_1.text, '{"count":2}'); assert.ok(seen.used['webhook:src_1'].length === 2 && seen.used['app:gmail'].length === 1)
+  assert.ok(!JSON.stringify(seen).includes(token)); assert.equal((await ws.check('src_1')).text, '{"count":2}')
+  const before = count; assert.ok((await ws.check('src_3')).text.startsWith('mqtt:room/temp')); assert.equal(count, before + 1); assert.equal(ws.overview().items.src_3.text.length, 2000)
+  for (const id of ['src_99', '__proto__', '', null]) assert.equal((await ws.check(id)).ok, false)
   const file = join(home, 'kybernos', 'workspace-sources.json')
   assert.equal(statSync(file).mode & 0o777, 0o600); assert.ok(!readFileSync(file, 'utf8').includes(token))
   writeFileSync(file, '{'); assert.equal(ws.get('a').ok, false); assert.equal(ws.update({ workspaceId: 'a', rev: 0 }).ok, false); assert.equal(readFileSync(file, 'utf8'), '{')

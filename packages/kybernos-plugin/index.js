@@ -11860,6 +11860,18 @@ function boot(ctx) {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
         return sendJson(res, 200, wsSources.update(await readJsonBody(req)))
       } }), 'kybernos: route workspace-sources')
+      // What the sources of the page « Apps » last gave, and who uses them; a POST reads one now, on the person's click.
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/source-check', handler: async (req, res) => {
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        if (writeRefused(req, res)) return
+        if (req.method === 'GET') return sendJson(res, 200, wsSources.overview())
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
+        const body = await readJsonBody(req)
+        const controller = new AbortController()
+        const stop = () => controller.abort()
+        res.once?.('close', stop)
+        try { return sendJson(res, 200, await wsSources.check(str(body?.id), controller.signal)) } finally { res.off?.('close', stop) }
+      } }), 'kybernos: route source-check')
       const observations = createObservationHost({ home: dshHomeSync(), sources: wsSources, ctx, agentsSvc, goalsSvc, persistence })
       ctx.effect(() => observations.start(), 'kybernos: goal observation clock')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/goal-observations', handler: async (req, res) => {

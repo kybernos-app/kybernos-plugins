@@ -124,6 +124,7 @@ const WRITES = [
 const FAMILY = [
   ['/kybernos/workspace-memory', { workspaceId: 'w-write-guard', text: 'Private project note.' }, ['kybernos/workspace-memory.json']],
   ['/kybernos/workspace-sources', { workspaceId: 'w-write-guard', action: 'add', ref: 'app:gmail', name: 'Test source', revision: '', rev: 0 }],
+  ['/kybernos/source-check', { id: 'src_none' }],
   ['/kybernos/goal-observations', { workspaceId: 'w-write-guard', action: 'watch', id: 'invalid', rev: 0 }],
   // What the agent follows or can do.
   // A project with a folder, as DSH's workspace table lists it (set up below): the text lands in the store and, asked to, in the folder's AGENTS.md.

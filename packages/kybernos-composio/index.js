@@ -1501,15 +1501,20 @@ async function liveStates(ctx, noms) {
   } catch (e) { entries = null }
   if (entries === null) return null
   let names = []
+  const about = {}
   try {
     const list = typeof tools.schemas === 'function' ? tools.schemas() : tools.getAll()
     names = list.map((t) => (t !== null && t !== undefined ? t.name : '')).filter((n) => typeof n === 'string')
+    for (const t of list) if (t !== null && t !== undefined && typeof t.name === 'string') about[t.name] = String(t.description || '').replace(/\s+/g, ' ').trim().slice(0, 300)
   } catch (e) { names = [] }
+  const writes = (n) => { try { const f = globalThis[Symbol.for('kybernos.actionWrites')]; return typeof f === 'function' ? f(n) === true : undefined } catch (e) { return undefined } }
   const out = {}
   for (const nom of noms) {
     const e = entries.find((x) => x !== null && x !== undefined && typeof x.entryId === 'string' && (x.entryId === 'include:mcp-client-' + nom || x.entryId.endsWith(':mcp-client-' + nom)))
-    const count = names.filter((n) => n.startsWith('mcp__' + nom + '__')).length
-    out[nom] = e === undefined ? { loaded: false, tools: count } : { loaded: true, phase: String(e.fiberPhase === null || e.fiberPhase === undefined ? '' : e.fiberPhase), enabled: e.enabled !== false, tools: count }
+    const own = names.filter((n) => n.startsWith('mcp__' + nom + '__'))
+    // What the server offers, by name, for its page: the person says there what an agent may do with each (kybernos-cloud, app-rules.mjs).
+    const list = own.slice(0, 200).map((n) => ({ name: n.slice(('mcp__' + nom + '__').length), description: about[n], write: writes(n) }))
+    out[nom] = e === undefined ? { loaded: false, tools: own.length } : { loaded: true, phase: String(e.fiberPhase === null || e.fiberPhase === undefined ? '' : e.fiberPhase), enabled: e.enabled !== false, tools: own.length, list }
   }
   return out
 }

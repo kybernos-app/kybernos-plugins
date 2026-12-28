@@ -2478,6 +2478,22 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const k = 'kb.cp.src.err.' + String(word)
       return STR[k] !== undefined ? kbt(k) : kbt('kb.cp.src.err.other').replace('{code}', word === undefined || word === null ? '?' : String(word))
     }
+    /**
+     * What the screens of the module « Apps » (kybernos-db, screens/apps.js) ask of this bundle: its sentences, what the automations need, the catalogue, a pasted server, a lesson.
+     * They read and write the routes themselves; nothing here holds a key.
+     */
+    const kbCpKit = Object.freeze({
+      v: 1,
+      say: (kind, code, details) => (kind === 'cloud' ? kbCpCloudErr(code, details) : kind === 'api' ? kbCpApiErr(code) : kind === 'source' ? kbCpSrcErr(code) : kind === 'learn' ? kbLnErr(code) : kind === 'test' ? kbCpTestErr(details) : kbCpErrText(code)),
+      word: (key) => (STR[key] !== undefined ? kbt(key) : ''),
+      catalog: () => kbCpCatalog().then((l) => l.map((a) => ({ s: a.s, n: a.n, c: a.c, d: a.d, l: a.l }))),
+      paste: (text) => kbCpImportParse(text), pasted: (sv, command) => kbCpImportBody(sv, command),
+      needs: () => { const off = kbCpNeedOff(); const by = kbCpNeeds(); const kinds = kbCpNeedKinds(); return Object.keys(by).map((s) => ({ s: s, who: by[s], kind: kinds[s] === 'run' ? 'run' : 'set', off: off[s] !== undefined })) },
+      dismiss: (slug, how) => kbCpNeedDismiss(slug, how),
+      field: () => { try { const d = window.__KB_DOMAIN__; return d.connectors() } catch (e) { return [] } },
+      learn: (detail) => { kbLnTeach(detail); return true },
+      key: () => { try { window.dispatchEvent(new Event('kbcp-key')) } catch (e) { /* asked again on its own */ } },
+    })
     const SourceModal = (props) => {
       const initial = props.initial !== null && props.initial !== undefined ? props.initial : null
       const kind = initial !== null ? initial.kind : props.kind
@@ -4314,6 +4330,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
     // ── mount ─────────────────────────────────────────────────────────────────
     function apply(ctx) {
       const slots = ctx.get('slots')
+      try { ctx.effect(() => { window.__KB_APPS_KIT__ = kbCpKit; return () => { if (window.__KB_APPS_KIT__ === kbCpKit) delete window.__KB_APPS_KIT__ } }, 'composio: apps kit') } catch (e) { /* the page of before then */ }
       try { ctx.effect(() => { const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); return () => s.remove() }, 'composio: styles') } catch (e) { }
       carteMontre(ctx)
       kbfMontre(ctx)

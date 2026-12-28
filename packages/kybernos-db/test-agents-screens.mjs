@@ -92,7 +92,7 @@ test('its chat tells Kaby that only the person starts, pauses and frees an agent
 })
 
 test('the core shows these screens, waits a second for them, and keeps its gallery without them', () => {
-  assert.match(read('./client.js'), /Agents: Page\.Agents, Skills: Page\.Skills \}\)/)
+  assert.match(read('./client.js'), /Agents: Page\.Agents, Skills: Page\.Skills\b/)
   const hub = between(core, 'const TeamsHub = (props) => {', "h('h1', { className: 'kb6-title' }, kbDomainTitle('aiteams'")
   assert.match(hub, /screens === undefined\) return/)
   assert.match(hub, /h\(screens, \{ chat: kbScreenChat\(props\), at: /)

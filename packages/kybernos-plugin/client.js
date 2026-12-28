@@ -35539,8 +35539,33 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // Unified bar (28/09 template): the composio bundle is a separate module that
     // cannot see KbToolbar — we pass it the tools as props.
     // The page draws its own header (title, help, add): a second title above it said « Connectors » and « Connections » in a row.
-    const KbConnectorsView = () => h('div', { className: 'kbg-root' },
-      h(ComposioPage, { toolbar: { KbToolbar: KbToolbar, useToolbarState: useToolbarState } }))
+    /** The screens kybernos-db draws for the apps, when that bundle is there and kybernos-composio hands over its part. */
+    const kbAppScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Apps; return typeof S === 'function' && window.__KB_APPS_KIT__ ? S : null } catch (e) { return null } }
+    // One page for the apps: the module. The page of kybernos-composio stands in when one of the two bundles is not there.
+    const KbConnectorsView = (props) => {
+      const s = useStore()
+      const screens = useKbScreens(kbAppScreens)
+      const shown = screens !== undefined && screens !== null
+      // The agents of the person, for « who can use it »: names only.
+      const teams = React.useRef([])
+      teams.current = kbTeams(s.data).map((t) => ({ id: t.id, name: t.label, job: String(t.mission || t.category || '').replace(/\s+/g, ' ').trim().slice(0, 120), n: t.agents }))
+      React.useEffect(() => {
+        if (shown === false) return undefined
+        const f = (op, arg) => {
+          if (op === 'agents') return { kaby: kbKabyCardName(), list: teams.current }
+          if (op === 'agent') { set(kbAgentsAt('agents')); return true }
+          if (op === 'automations') { set({ view: 'tasks' }); return true }
+          const kit = window.__KB_APPS_KIT__
+          return kit && typeof kit[op] === 'function' ? kit[op](...(Array.isArray(arg) ? arg : [])) : undefined
+        }
+        window.__KB_APPS__ = f
+        if (state.data === null && state.loading === false) load()
+        return () => { if (window.__KB_APPS__ === f) delete window.__KB_APPS__ }
+      }, [shown])
+      if (screens === undefined) return h('p', { className: 'kbg-empty', role: 'status' }, kbt('kbui.loading'))
+      if (shown) return h('div', { className: 'kbg-root', 'data-kb-page': 'apps' }, h(screens, { chat: kbScreenChat(props) }))
+      return h('div', { className: 'kbg-root' }, h(ComposioPage, { toolbar: { KbToolbar: KbToolbar, useToolbarState: useToolbarState } }))
+    }
     const KbDocumentsView = () => h('div', { className: 'kbg-root' }, kbPageHead(kbDomainTitle('documents', kbt('kbui.documents'))), h(DocumentsPage, null))
     // ── équipes embarquées : les kybers réellement installés
     // Rien de maquette ici : la liste vient de `data.roots[].kybers`, donc de

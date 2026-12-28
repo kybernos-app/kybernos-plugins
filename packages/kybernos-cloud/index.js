@@ -84,7 +84,7 @@ import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
 import { createAgentLimits } from './agent-limits.mjs'
 import { LIMITS_SEAM, createLimitsHost, jsonFile, stopWorker } from './agent-limits-host.mjs'
-import { createAppGate, createAppRules } from './app-rules.mjs'
+import { createAppGate, createAppRules, usesOf } from './app-rules.mjs'
 import { createUntrustedChats, isSafeReadTool, riskOf, bringsUntrusted, opensAddress, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
 import { LIST_TEXT, UNATTENDED_NEVER, createUnattended } from './kyby-unattended.mjs'
 import { createKybyNative, isSessionId, readPointer, writePointer } from './kyby-native.mjs'
@@ -6817,6 +6817,10 @@ const mountAppRules = (ctx) => {
     policy: (exec) => { const approval = ctx.get('approval'); return approval === undefined || approval === null ? 'never' : approvalPolicyOf(approval, exec) },
     ask: ({ exec, text, agent, turn }) => connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn, agent, call: { tool: exec.name, arguments: exec.arguments, sessionId: exec.agent.id } }),
   })
+  // For the list of an MCP server's actions (kybernos-composio): does this one change something, as the rule counts it.
+  const writes = (tool) => usesOf(String(tool), {}, { names: appNames(), safe: isSafeReadTool })[0]?.write === true
+  globalThis[Symbol.for('kybernos.actionWrites')] = writes
+  ctx.effect?.(() => () => { if (globalThis[Symbol.for('kybernos.actionWrites')] === writes) delete globalThis[Symbol.for('kybernos.actionWrites')] }, 'kybernos-cloud: which actions change something')
   ctx.on('tools/result', (exec, result) => { try { host.result(exec, result) } catch (e) { /* the call is not held up by this */ } })
   ctx.on('session/event', (session, event) => { try { host.event(session, event) } catch (e) { /* the answer is not held up by this */ } })
   return host.gate

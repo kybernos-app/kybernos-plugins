@@ -10,7 +10,7 @@
 import { kindOfAction } from './agent-limits.mjs'
 
 const MODES = ['yes', 'ask', 'no']
-const KEY = /^(?:web|(?:app|mcp|api):[a-z0-9_][a-z0-9_.-]{0,79})$/i
+const KEY = /^(?:web|(?:app|mcp|api|learn|src):[a-z0-9_][a-z0-9_.-]{0,79})$/i
 const ACTION = /^[A-Za-z0-9_][A-Za-z0-9_./-]{0,159}$/
 const AGENT = /^[a-z0-9][a-z0-9-]{0,62}$/
 const BAD = new Set(['__proto__', 'constructor', 'prototype'])
