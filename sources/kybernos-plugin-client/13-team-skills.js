@@ -370,16 +370,14 @@
         if (s.view === 'gallery' || s.view === 'marketplace' || s.view === 'kybers' || s.view === undefined) return h(TeamsHub, props)
         if (s.view === 'kaby') return h(KbKabyAgentSheet, props)
         if (s.view === 'spokesperson') return h(KbSpokesSheet, props)
-        if (s.view === 'artifacts') return h(ArtifactsPage, props)
+        if (kbMadeIsView(s.view)) return h(KbMadeView, props)
         if (s.view === 'applications') return h(KbLauncher, props)
         if (s.view === 'pinned-app') return h(KbPinnedAppView, props)
         if (s.view === 'skills') return h(KbSkillsView, props)
-        if (s.view === 'dashboards') return h(KbDashboardsView, props)
         if (s.view === 'kyber') return h(KbKyberView, props)
         if (s.view === 'connectors') return h(KbConnectorsView, props)
         if (s.view === 'themes') return h(KbThemesGate, props)
-        // The page of kybernos-documents when it is on (its menu row): the one of the core holds examples and stays behind KB_SHOW_DOCS.
-        if (s.view === 'documents' && kbBizMenu.has('kaby-docs')) return h(KbBusinessView, Object.assign({}, props, { id: 'kaby-docs' }))
+        // The page of kybernos-documents is part of the module above when it is on (its menu row): this one holds examples and stays behind KB_SHOW_DOCS.
         if (s.view === 'documents') return h(KbDocumentsView, props)
         if (s.view === 'tasks') return h(ScheduledTasksPage, props)
         if (s.view === 'projects' || s.view === 'project') return h(KbSpacesView, props)

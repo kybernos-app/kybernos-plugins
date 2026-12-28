@@ -5374,6 +5374,69 @@ window.__ModuleLoader__.load({
                 ])
         }
 
+        /* ── one dashboard of the person, by its id: the module Creations of kybernos-db draws it in its own page (sources/kybernos-plugin-client/14l-creation-screens.js) ── */
+        // `edit` switches the layout tools on, `tick` moves when the figures are asked again, `onRev` hears each revision (saved here, or made elsewhere). Saves like the page does: each
+        // change through `save`, with the revision it started from; a dashboard changed elsewhere is read again and says so.
+        const SHOW_CHECK_MS = 6000
+        function DashboardShow ({ id, edit = false, tick = 0, onRev = null }) {
+          const rootRef = useRef(null)
+          const [st, setSt] = useState({ phase: 'loading', dash: null, rev: 0 })
+          const [fresh, setFresh] = useState(0)
+          const [note, setNote] = useState('')
+          const [flash, setFlash] = useState(null)
+          useFreshFigures(setFresh)
+          useInView(rootRef)
+          const cur = useRef(st)
+          cur.current = st
+          const job = useRef(null)
+          const timer = useRef(0)
+          const told = (rev) => { if (typeof onRev === 'function') onRev(rev) }
+          const read = async (quiet) => {
+            const r = await api('GET', 'dashboard?id=' + encodeURIComponent(id))
+            if (job.current !== null) return // the person's own change is on its way: a reading must not undo it
+            if (!r.ok) { if (quiet !== true) setSt({ phase: 'error', dash: null, rev: 0 }); return }
+            const was = cur.current
+            if (was.phase === 'ready' && was.rev === r.json.rev) return
+            setFlash(was.phase === 'ready' ? changedIds(was.dash.widgets, r.json.dashboard.widgets) : null)
+            setSt({ phase: 'ready', dash: r.json.dashboard, rev: r.json.rev })
+            told(r.json.rev)
+          }
+          const flush = async () => {
+            clearTimeout(timer.current)
+            const j = job.current
+            if (j === null) return
+            const r = await api('POST', 'save', { id, dashboard: j.dash, what: j.what, expectRev: j.rev })
+            if (job.current === j) job.current = null
+            if (r.ok) { if (job.current !== null) job.current.rev = r.json.rev; setSt((s) => Object.assign({}, s, { rev: r.json.rev })); setNote(''); told(r.json.rev) } else {
+              job.current = null
+              setNote(r.status === 409 ? kt('Ce tableau de bord a changé ailleurs : la dernière version est affichée.', 'This dashboard changed elsewhere: the latest version is shown.') : kt('L’enregistrement a échoué.', 'Saving failed.'))
+              cur.current = Object.assign({}, cur.current, { rev: -1 })
+              read(true)
+            }
+          }
+          const change = (next, what) => {
+            const s = cur.current
+            if (s.phase !== 'ready') return
+            job.current = { dash: next, what, rev: s.rev }
+            cur.current = Object.assign({}, s, { dash: next })
+            setSt(cur.current)
+            clearTimeout(timer.current)
+            timer.current = setTimeout(flush, 500)
+          }
+          useEffect(() => {
+            read(false)
+            const t = setInterval(() => { if (document.visibilityState !== 'hidden') read(true) }, SHOW_CHECK_MS)
+            return () => { clearInterval(t); flush() }
+          }, [id])
+          useEffect(() => { if (tick > 0) { clearRoutes(); setFresh((x) => x + 1); read(true) } }, [tick])
+          if (st.phase !== 'ready') return h('div', { ref: rootRef, className: 'kbdb kbdb-page', 'data-kb': 'dashboards-show', 'data-id': id }, h('p', { className: 'kbdb-empty', role: 'status', style: { padding: 24 } }, st.phase === 'loading' ? kt('Chargement…', 'Loading…') : kt('Ce tableau de bord ne s’ouvre pas pour l’instant.', 'This dashboard does not open right now.')))
+          return h('div', { ref: rootRef, className: 'kbdb kbdb-page' + (edit ? ' kbdb-editing' : ''), 'data-kb': 'dashboards-show', 'data-id': id },
+            note !== '' ? h('div', { className: 'kbdb-banner', role: 'status' }, h('span', { className: 'kbdb-dot warn' }), h('span', { className: 'sp' }, note)) : null,
+            st.dash.widgets.length === 0
+              ? h('div', { className: 'kbdb-gempty' }, h('b', null, kt('Ce tableau de bord est vide', 'This dashboard is empty')), h('span', null, kt('Dis à l’IA ce que tu veux y voir.', 'Tell the AI what you want to see here.')), h('button', { type: 'button', className: 'kbdb-btn primary', onClick: () => askAI(improveMessage(st.dash.name, id)) }, Ic('spark', 14), kt('Améliorer avec l’IA', 'Improve with AI')))
+              : h(DashboardView, { key: id, fid: id, dash: st.dash, tick: fresh, edit, flashIds: flash, onChange: change, onAsk: (kind) => { if (kind === 'add') askAI(addMessage(st.dash.name, id)) }, onRetry: () => { clearRoutes(); setFresh((x) => x + 1) } }))
+        }
+
         // ════════════════════════════════════════════════════════════════════════════
         // main
         // ════════════════════════════════════════════════════════════════════════════
@@ -5678,6 +5741,14 @@ window.__ModuleLoader__.load({
               session: () => sessionId(),
               /** One dashboard drawn inside another page, by preset id (`{ preset: 'kaby-activity' }`): the person's own copy, read-only. */
               View: DashboardEmbed,
+              /** One dashboard drawn inside another page, by its id (`{ id, edit, tick, onRev }`): the person can change its layout there. */
+              Show: DashboardShow,
+              /** The words another page needs: a name we shipped in the person's language, and what a chat starts with. */
+              word: (s) => shippedName(s),
+              askCreate: () => askAI(createMessage()),
+              askImprove: (id, name) => askAI(improveMessage(name, id)),
+              /** The dashboard `open` was asked for, once: the page that shows it takes it. */
+              wanted: () => { const id = WANT_OPEN_ID; WANT_OPEN_ID = null; return id },
               /** Open the Dashboards page on one dashboard. Returns false when the page cannot be reached. */
               open (id) {
                 WANT_OPEN_ID = typeof id === 'string' ? id : null
@@ -5695,7 +5766,7 @@ window.__ModuleLoader__.load({
           // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
           inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
           apply,
-          __test: { creationSource, launcherTile, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, parisTimeOf, hhmm, clock, rowSignatures, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody, TableBody, Widget, Thumb, cellInner, nextTableSort, resizeSize },
+          __test: { creationSource, launcherTile, DashboardsPage, DashboardEmbed, DashboardShow, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, parisTimeOf, hhmm, clock, rowSignatures, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody, TableBody, Widget, Thumb, cellInner, nextTableSort, resizeSize },
         }
       })(model, chart, sample)
     } catch (error) {

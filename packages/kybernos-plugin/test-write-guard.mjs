@@ -123,6 +123,7 @@ const WRITES = [
 // the real pair, so « nothing written » is measured on a write that does happen. The routes without one stop at the handler's own refusal in this harness (no model, no key).
 const FAMILY = [
   ['/kybernos/workspace-memory', { workspaceId: 'w-write-guard', text: 'Private project note.' }, ['kybernos/workspace-memory.json']],
+  ['/kybernos/art-keep', { op: 'empty' }, ['kybernos/creations/index.json']],
   ['/kybernos/workspace-sources', { workspaceId: 'w-write-guard', action: 'add', ref: 'app:gmail', name: 'Test source', revision: '', rev: 0 }],
   ['/kybernos/source-check', { id: 'src_none' }],
   ['/kybernos/goal-observations', { workspaceId: 'w-write-guard', action: 'watch', id: 'invalid', rev: 0 }],

@@ -2341,6 +2341,7 @@ video.kb6-avfull{max-height:70vh;border-radius:8px}
 .kb6-origin-excerpt{margin-top:4px;font-size:11.5px;line-height:1.45;color:var(--dsw-alias-label-secondary);word-break:break-word}
 .kb6-popbody{padding:16px 18px 30px;overflow-y:auto;min-height:0;flex:1}
 .kb6-popbody .kb6-frame{height:min(78vh,760px)}
+[data-kb="made-room"][data-kb-kind="made"]{border:1px solid var(--dsw-alias-border-l1);padding:14px}[data-kb="made-room"]:has(>.kb6-frame){padding:0!important;overflow:hidden!important}[data-kb="made-room"]>.kb6-frame{display:block;box-sizing:border-box;height:100%;border:0;border-radius:0}
 /* Matrice déclaré/exécuté : une ligne = un rôle, colonnes alignées. */
 .kb9-split{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:18px;width:100%;max-width:none;box-sizing:border-box;padding:var(--kb-page-pt,24px) var(--kb-page-px,28px) var(--kb-page-pb,36px);padding-left:max(var(--kb-page-px,28px),calc((100% - 1184px) / 2));padding-right:max(var(--kb-page-px,28px),calc((100% - 1184px) / 2));max-height:100%;overflow-y:auto;min-height:0}
 .kb9-tree{width:240px;flex:0 0 auto;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:18px;display:flex;flex-direction:column;padding:14px 10px 18px;gap:12px;max-height:calc(100vh - 150px)}

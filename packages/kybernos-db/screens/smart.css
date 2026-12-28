@@ -241,14 +241,14 @@ button:is(.rl>*):hover>span:first-of-type{text-decoration:underline}
 .tot .bt{white-space:nowrap;flex:none}
 @media(min-width:761px) and (max-width:1700px){.kabying .hd .seg,.kabying .lr .m time,.kabying .lr .m i{display:none}.kabying .pg:has(.bt) .tot button:first-of-type:not(.bt){display:none}}
 .prow{display:flex;align-items:center;gap:6px 12px;padding:12px 16px 0 20px;min-width:0}
-.lq{display:flex;align-items:center;gap:8px;flex:0 1 400px;min-width:150px;height:36px;padding:0 6px 0 10px;margin-left:-10px;border-radius:calc(10px*var(--rk));color:var(--ph)}
+.lq{display:flex;align-items:center;gap:8px;flex:0 9999 400px;min-width:180px;height:36px;padding:0 6px 0 10px;margin-left:-10px;border-radius:calc(10px*var(--rk));color:var(--ph)}
 .lq:hover{background:var(--soft)}
 .lq:focus-within,.lq.on{background:var(--soft);color:var(--ink2)}
 .lq:focus-within{box-shadow:0 0 0 1.5px var(--bar)}
 .lq input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--ink);text-overflow:ellipsis}
 .lq input::placeholder{color:var(--ph);opacity:1}
 .lq button{width:26px;height:26px;display:grid;place-items:center;border-radius:calc(7px*var(--rk))}
-.pinr{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.pinr{flex:1 1 auto;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .pl1{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 9px;border-radius:calc(9px*var(--rk));font-size:calc(14.5px*var(--tk));color:var(--ph);white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis}
 .pl1:hover,.pl1[aria-expanded=true]{background:var(--soft);color:var(--ink)}
 .pl1.on{background:var(--tint);color:var(--tink)}

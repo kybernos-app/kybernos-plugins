@@ -154,6 +154,8 @@ SCREEN_APPS.agents = { name: kt('Agents IA', 'AI Agents'), icon: 'users', color:
 /* « Apps »: what the agents can use, from the routes of four bundles (apps.js) */
 SCREEN_APPS.apps = { name: 'Apps', icon: 'grid-2x2', color: '#2f6f4f', tables: [], side: [], home: () => [] };
 /* « Workspaces »: one place for each subject, read from the page around and the routes of kybernos-plugin (spaces.js) */
+/* « Creations »: what Kaby makes, the dashboards and the documents (made.js) */
+SCREEN_APPS.made = { name: 'Creations', icon: 'images', color: '#c2255c', tables: [], side: [], home: () => [] };
 SCREEN_APPS.spaces = { name: 'Workspaces', icon: 'folder', color: '#1971c2', tables: [], side: [], home: () => [] };
 /* the page of notes.html (notes.js), which reads the tables a note can name when the base has them */
 SCREEN_APPS.notes = { name: 'Notes', icon: 'notepad-text', color: '#b07900', side: [['note'], ['note_board']], tables: ['contact', 'orders', 'order_line', 'product', 'support_ticket', 'project', 'property', 'knowledge_article'], home: () => [] };

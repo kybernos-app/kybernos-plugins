@@ -40,7 +40,7 @@ function rows(dn = S.dt) {
   const sv = r => kf?.t === 'Select' ? kf.o.indexOf(r[k]) : kf?.t === 'Link' ? titleOf(kf.o, r[k]) : val(r, k);
   return d.rows.filter(r => s.flt.every(f => match(d, r, f))).sort((a, b) => { const x = sv(a), y = sv(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''), undefined, { numeric: true })) * s.dir; });
 }
-const sortOpts = d => [['modified', T('Last Updated On')], ['creation', T('Created On')], [d.title, fld(d, d.title)?.l], ...(d.ref && !d.cols.includes(d.ref) ? [[d.ref, fld(d, d.ref).l]] : []), ...(d.sortBy || vf(d).filter(f => (f.list || f.n === d.sort0) && f.n !== d.title).map(f => f.n)).map(n => [n, fld(d, n)?.l || n])];
+const sortOpts = d => d.sorts ? d.sorts.map(n => [n, fld(d, n)?.l || n]) : [['modified', T('Last Updated On')], ['creation', T('Created On')], [d.title, fld(d, d.title)?.l], ...(d.ref && !d.cols.includes(d.ref) ? [[d.ref, fld(d, d.ref).l]] : []), ...(d.sortBy || vf(d).filter(f => (f.list || f.n === d.sort0) && f.n !== d.title).map(f => f.n)).map(n => [n, fld(d, n)?.l || n])];
 
 /* ---------- popovers, dialogs, toast ---------- */
 let popAt = null;

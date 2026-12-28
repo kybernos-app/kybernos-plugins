@@ -18,6 +18,7 @@ import { artifactWorkspaces } from './artifact-workspaces.mjs'
 import { lookToTrash, moveToTrash, planTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { createWorkspaceMemory } from './workspace-memory.mjs'
+import { createCreationKeep } from './creation-keep.mjs'
 import { createWorkspaceSources } from './workspace-sources.mjs'
 import { createObservationHost } from './goal-observation-host.mjs'
 import { mountWorkspaceDevice } from './workspace-device.mjs'
@@ -7166,6 +7167,7 @@ function boot(ctx) {
 
       try { await readAll() }
       catch (e) { return { ok: false, error: errText(e) } }
+      creationKeep.note(out.artifacts) // not waited for: it never throws, and the page has its list already
       return out;
     };
 
@@ -7652,6 +7654,8 @@ function boot(ctx) {
       }
       return false
     }
+    // The former versions and the trash of the creations (creation-keep.mjs). The list the page reads is what tells it that a file changed.
+    const creationKeep = createCreationKeep({ home: dshHomeSync(), log: (m) => console.error('[kybernos] creations: ' + m) })
     const cheminAutorise = async (path, options) => {
       if ((await underWorkspace(path, options)) === false) return false
       let real = null
@@ -8675,6 +8679,7 @@ function boot(ctx) {
           }
           const cmd = action === 'rename' ? 'mv' : 'cp'
           const ok = await run(cmd + ' ' + q(path) + ' ' + q(target2))
+          if (ok === true && action === 'rename') await creationKeep.renamed(path, target2)
           return ok === true ? { ok: true, path: target2, name: target2.slice(target2.lastIndexOf('/') + 1) } : { ok: false, error: cmd + ' refused' }
         }
         return { ok: false, error: 'unknown action: ' + action }
@@ -11656,6 +11661,24 @@ function boot(ctx) {
         if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
         sendJson(res, 200, await artifactAction(await readJsonBody(req)))
       } }), 'kybernos: route art-action')
+      // The versions of a creation, and the trash: GET ?path= or nothing for the trash; POST { op: 'trash' | 'back' | 'restore' | 'empty' }. A path is only taken inside the known workspaces.
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/art-keep', handler: async (req, res) => {
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        if (writeRefused(req, res)) return
+        const may = async (p) => p !== null && (await cheminAutorise(p, { strict: true })) === true
+        if (req.method === 'GET') {
+          const path = str(queryOf(req).get('path'))
+          if (path === null) return sendJson(res, 200, await creationKeep.list())
+          return sendJson(res, 200, await may(path) ? await creationKeep.versions(path) : { ok: false, error: 'not-found' })
+        }
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false })
+        const body = await readJsonBody(req) || {}
+        if (body.op === 'restore') return sendJson(res, 200, await creationKeep.restore(str(body.id), may))
+        if (body.op === 'empty') return sendJson(res, 200, await creationKeep.empty())
+        const path = str(body.path)
+        if ((body.op !== 'trash' && body.op !== 'back') || !(await may(path))) return sendJson(res, 200, { ok: false, error: 'not-found' })
+        sendJson(res, 200, body.op === 'trash' ? await creationKeep.trash(path, str(body.where) || '') : await creationKeep.back(path, str(body.id)))
+      } }), 'kybernos: route art-keep')
       // The model panel, in the chat of a subtask: loads the main chat above it, without which the engine refuses the choice (chat-wake.mjs).
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/chat-wake', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
