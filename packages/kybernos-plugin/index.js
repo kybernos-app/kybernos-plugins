@@ -13299,7 +13299,9 @@ function boot(ctx) {
             const target = typeof id === 'string' && Array.isArray(list) && list.find(w => autoWsIdOf(w) === id)
             const home = await dshHome()
             if (!target || !home) return sendJson(res, 400, { ok: false })
-            const dedicated = target.path === joinPath(home, 'kybernos/' + AUTO_WS_DIR)
+            const directory = target.defaultEnvironmentId ? docHosts.pathFor(target) : target.path
+            if (target.defaultEnvironmentId && !directory) return sendJson(res, 409, { ok: false })
+            const dedicated = directory === joinPath(home, 'kybernos/' + AUTO_WS_DIR)
             const names = []
             for (const task of await kbTasksRead()) {
               if (!task || autoIsSuggested(task)) continue

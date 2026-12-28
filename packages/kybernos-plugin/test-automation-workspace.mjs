@@ -55,7 +55,7 @@ try {
   const webServer = { register: (r) => { registered[r.path] = r.handler; return () => { delete registered[r.path] } } }
   const book = { created: [], sessions: [], failCreate: false, noCreate: false }
   const workspaceRegistry = {
-    list: () => [{ id: 'ws-first' }, { id: 'ws-mine' }].concat(book.created.length > 0 ? [{ id: 'ws-dedicated', path: book.created[0].path }] : []),
+    list: () => [{ id: 'ws-first' }, { id: 'ws-mine' }].concat(book.created.length > 0 ? [{ id: 'ws-dedicated', ...(book.env ? { defaultEnvironmentId: book.env } : { path: book.created[0].path }) }] : []),
   }
   Object.defineProperty(workspaceRegistry, 'create', { enumerable: true, get: () => (book.noCreate === true ? undefined : async (path, title) => {
     if (book.failCreate === true) throw new Error('refused')
@@ -125,6 +125,17 @@ try {
   // The host may also seed its own recurring tasks in the dedicated workspace.
   assert.equal((await impact('ws-dedicated')).names.filter(n => n === base.name).length, 2)
   assert.equal((await impact('gone')).ok, false)
+  book.env = 'env-auto'
+  mkdirSync(join(dsh, 'storages'), { recursive: true })
+  writeFileSync(join(dsh, 'storages', 'workspace.json'), JSON.stringify({
+    unit: { name: 'workspace', version: 3 }, global: { workspaceIds: ['ws-dedicated'] },
+    tables: { workspaces: { 'ws-dedicated': { defaultEnvironmentId: book.env, title: 'Automations', sessionIds: [] } },
+      environments: { 'env-auto': { resources: [{ kind: 'dir', path: book.created[0].path }] } } }
+  }))
+  assert.equal((await impact('ws-dedicated')).names.filter(n => n === base.name).length, 2)
+  book.env = 'env-missing'
+  assert.equal((await impact('ws-dedicated')).ok, false)
+  book.env = null
   assert.equal(book.created.length, before)
   ok('removal preview returns only matching names, including default and missing targets, without creating anything')
 
