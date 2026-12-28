@@ -37,6 +37,7 @@ const VOICE1 = { voice: moT('Écoute ou parle pendant les appels.', 'Listens or 
 const mlList = () => { const l = mlTryNow(() => mlS('list')); if (l && Array.isArray(l.provs)) ML.list = l; return !!ML.list; }, mlTryNow = f => { try { return f(); } catch { return undefined; } };
 const okJ = (j, f = x => x) => j && j.ok !== false ? f(j) : null;
 const MLREAD = {
+  access: async () => { const data = await mlJ('/kybernos-auto/routing/access'); ML.access = data?.ok && data.providers && data.models && typeof data.revision === 'string' ? data : null; },
   health: async () => { ML.health = okJ(await mlJ('/kybernos-sessions/brain/health'), j => new Map((j.trafic?.modeles || []).map(x => [x.cle, x]))); },
   sum: async () => { ML.sum = okJ(await mlJ('/kybernos-usage/summary?days=30')); }, ans: async () => { ML.ans = okJ(await mlJ('/kybernos-cloud/answers?days=30')); },
   rt: async () => { ML.rt = okJ(await mlJ('/kybernos-auto/routing')); }, seat: async () => { ML.seat = okJ(await mlJ('/kybernos-auto/seat')); }, mem: async () => { ML.mem = okJ(await mlJ('/kybernos-auto/routing/memory')); },
