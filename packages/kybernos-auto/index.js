@@ -25,6 +25,7 @@ import { SCOPES, cleDeRoute, etendre, modelesConnus, refuserListe, scopeEnVigueu
 import { creerClesRefusees, empreinteDeCle } from './cles.mjs'
 import { installerGarde } from './garde-prive.mjs'
 import { writeGuard } from './session-guard.mjs'
+import { createAgentAccessStore } from './agent-access.mjs'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, creationGpu, lecteurJson, maxima, scoresTexte } from './scores.mjs'
 import { createLocalReader } from './local-reader.mjs'
@@ -723,6 +724,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
   const refuseesFichier = join(home, 'kybernos', 'refused-keys.json')
   const cles = creerClesRefusees({ lire: () => lireObjet(refuseesFichier), ecrire: (o) => writeFileAtomically(refuseesFichier, JSON.stringify(o) + '\n'), empreinte: async (route) => empreinteDeCle(route, await cleActuelle(route)), now: horloge, log: journal })
   const chat = createChatRouting({
+    agentAccess: createAgentAccessStore(join(home, 'kybernos')).read,
     clesRefusees: () => cles.routes(),
     refuserCle: (route) => cles.refuser(route),
     cleMarche: (route) => cles.marche(route),

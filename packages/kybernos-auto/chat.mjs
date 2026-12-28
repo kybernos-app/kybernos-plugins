@@ -554,7 +554,7 @@ export function createChatRouting (io) {
     return { sig: { ...base, field: s.field, level: s.level, style: s.style }, via, trace }
   }
 
-  // Candidate selection only. This is not a last-mile authorization check for manual calls.
+  // The same intersection applies to ranking and each identified teammate dispatch.
   async function agentCandidates (models, member) {
     if (!member || io.agentAccess === undefined) return models
     try {
@@ -1250,10 +1250,25 @@ export function createChatRouting (io) {
     if (rec.raison === 'machines-aucun' && reglages().machinesSeul === true) return rec.raison
     return null
   }
-  /** `llm/stream`: a chat that nothing may answer gets one plain line instead of a model call, so it never falls silently on the cloud
-   *  model it was opened with (recette AR-12: « Local only » with no local model answered from Kybernos Cloud, and said nothing).
-   *  Only the chat's own turns (they carry tools); a title or another side request goes on. */
-  function onLlmStream (options, next) {
+  // Only routing decisions carrying team and role identify a teammate here.
+  // This cannot authorize unrelated calls or establish identity from a display name.
+  async function allowedDispatch (id, provider, model) {
+    if (io.agentAccess === undefined || !id) return true
+    const member = io.decisions()[id]
+    if (member?.team === undefined && member?.role === undefined) return true
+    if (typeof provider !== 'string' || provider.includes('/') || !model || typeof model !== 'string') return false
+    return (await agentCandidates([{ cle: `${provider}/${model}` }], member)).length === 1
+  }
+
+  function onLlmStream (options, downstream) {
+    const request = options
+    const next = io.agentAccess === undefined ? downstream : async function * () {
+      const id = request?.sessionId || request?.[APPEL_REEL]?.sessionId
+      if (!await allowedDispatch(id, request?.provider, request?.model)) {
+        throw new Error('Model access denied for this team role. Nothing was sent.')
+      }
+      yield * downstream()
+    }
     // A call whose personal data kybernos-pii hid comes through here a second time, with tags for names. It is judged on the REAL words, carried
     // by the call: already done when that call passed here first; done now when the masking plugin stands outside this one.
     const reel = options !== null && typeof options === 'object' ? options[APPEL_REEL] : undefined
@@ -1495,6 +1510,7 @@ export function createChatRouting (io) {
     const ok = []
     for (const c of await joignables(io.sains(rec.chain.filter((x) => { const r = x.slice(0, x.indexOf('/')); return (memeRoute ? x !== appele : r !== route) && !bas.has(r) && deja.indexOf(x) < 0 })))) {
       const coupe = c.indexOf('/')
+      if (!await allowedDispatch(id, c.slice(0, coupe), c.slice(coupe + 1))) continue
       if (protege() && (await gardeMemoire({ ...options, provider: c.slice(0, coupe), model: c.slice(coupe + 1) })) !== null) continue
       ok.push(c)
       if (ok.length >= MAX_RELEVES) break
@@ -1558,6 +1574,7 @@ export function createChatRouting (io) {
     const { maxTokens, reasoningEffort, ...reste } = options
     const rec = io.decisions()[id]
     const effort = await effortPour(vers, rec && rec.sig ? rec.sig.style : undefined)
+    if (!await allowedDispatch(id, provider, model)) return false
     const attente = []
     let ecrit = false
     try {
