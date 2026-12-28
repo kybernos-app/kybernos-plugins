@@ -59,13 +59,16 @@ export function openQueue (dir = directory) {
       if (!me) throw Error('Missing local test ticket')
       if (me.slots) return me.slots
       const active = rows.filter(row => row.slots)
-      // FIFO within each lane. A waiting heavy suite does not block a one-worker check.
+      // FIFO within each lane, with one shared line at critical pressure.
       if (rows.some(row => row.id < id && !row.slots && (limit === 1 || row.heavy === me.heavy))) return 0
-      if (me.heavy && active.some(row => row.heavy)) return 0
+      // Never preempt an existing allocation, including older three-worker runs.
+      const suiteLimit = limit >= 4 ? 2 : 1
+      const activeSuites = active.filter(row => row.heavy).length
+      if (me.heavy && activeSuites >= suiteLimit) return 0
       const used = active.reduce((sum, row) => sum + row.slots, 0)
-      const reserve = !me.heavy && rows.some(row => row.heavy && !row.slots && row.id < id) && !active.some(row => row.heavy)
+      const reserve = !me.heavy && activeSuites < suiteLimit && rows.some(row => row.heavy && !row.slots && row.id < id)
       if (used >= limit || reserve) return 0
-      const slots = Math.min(requested, me.heavy ? 3 : 1, limit - used)
+      const slots = Math.min(requested, me.heavy ? 2 : 1, limit - used)
       db.prepare('UPDATE queue SET slots=? WHERE id=?').run(slots, id)
       return slots
     }),
