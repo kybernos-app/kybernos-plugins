@@ -159,6 +159,7 @@ SCREEN_APPS.made = { name: 'Creations', icon: 'images', color: '#c2255c', tables
 /* « AI Providers & Models »: who answers, with which model, at what price (provs.js) */
 SCREEN_APPS.models = { name: 'AI Providers & Models', icon: 'cpu', color: '#3b5bdb', tables: [], side: [], home: () => [] };
 SCREEN_APPS.spaces = { name: 'Workspaces', icon: 'folder', color: '#1971c2', tables: [], side: [], home: () => [] };
+SCREEN_APPS.computers = { name: kt('Cloud et ordinateurs', 'Cloud & Computers'), icon: 'server', color: 'var(--orange)', tables: [], side: [], home: () => [] };
 /* the page of notes.html (notes.js), which reads the tables a note can name when the base has them */
 SCREEN_APPS.notes = { name: 'Notes', icon: 'notepad-text', color: '#b07900', side: [['note'], ['note_board']], tables: ['contact', 'orders', 'order_line', 'product', 'support_ticket', 'project', 'property', 'knowledge_article'], home: () => [] };
 /* the rules of the CRM, drawn inside the CRM's own page (kybernos-plugin/apps/crm): `solo`, one page without a menu */
