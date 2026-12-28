@@ -22,6 +22,7 @@ import { isLocalOrigin } from './vault-origin.mjs'
 import { allows, askedBy, callerKey, isOwnChat, lastsText, reuseMs } from './vault-access.mjs'
 import { FEED_EVERY, FEED_MAX_MS, parseFeed } from './vault-feeds.mjs'
 import { S3_OPERATIONS, S3_ORIGIN, validS3Bucket } from './vault-s3.mjs'
+import { INVENTORY, matchesRead, validTask } from './vault-automation.mjs'
 
 export const TOOLS = Object.freeze({ list: 'vault_list', http: 'vault_http', run: 'vault_run', signin: 'vault_signin', ownerSignin: 'vault_owner_signin', payPrepare: 'vault_pay_prepare', pay: 'vault_pay', feed: 'vault_feed', s3: 'vault_s3' })
 export const NAMES = new Set(Object.values(TOOLS))
@@ -100,15 +101,17 @@ export function createRuns () {
         const rpc = isObj(source) ? source.rpcId : undefined
         if (typeof rpc === 'string' && rpc.startsWith('kb-task-')) {
           runs.delete(sid)
-          runs.set(sid, { turn: Number.isFinite(turn) ? turn : null })
+          runs.set(sid, { turn: Number.isFinite(turn) ? turn : null, rpc })
           if (runs.size > MAX_CHATS) runs.delete(runs.keys().next().value)
           return
         }
         const run = runs.get(sid)
+        if (run) run.rpc = null // never reuse a scheduled permission after another inbox claim
         if (run !== undefined && (run.turn === null || (Number.isFinite(turn) && turn > run.turn))) runs.delete(sid)
       } catch (e) { /* a note is never worth a turn */ }
     },
     isRun: (sid) => typeof sid === 'string' && runs.has(sid),
+    rpc: sid => runs.get(sid)?.rpc ?? null,
     forget: (sid) => { runs.delete(sid) }
   }
 }
@@ -313,6 +316,7 @@ export const DESCRIPTIONS = Object.freeze({
     + 'and where the secret goes (`inject`: a header, a query parameter, or the body where you write {{secret}}). The vault adds the value, sends the request and hides the value in the answer. '
     + 'The address must be https (http only for an entry saved for an address on this computer) and its site must be one the entry is saved for: any other is refused and nothing is sent. '
     + 'Wait for the first read to finish before sending parallel reads. Reviewed inventory reads share approval in the owner’s chat for up to 8 hours; other eligible reads only within the task. Stop or “Revoke vault” clears grants. Writes always ask. The answer is capped. '
+    + 'A scheduled run can only use its preapproved inventory read from vault_list: exact entry id, GET, listed URL and header only, once per run. It receives a count only. Never retry a held or uncertain run. '
     + 'Results: status "done" (the website answered, look at its status code yourself: "sent" is not "worked"), "refused", "held" (a scheduled run: say what needs the owner), "not_approved", "locked", or "uncertain" (it may have reached the website: check before trying again, never repeat blindly).',
   vault_run: 'Runs ONE command (an argv list, never a shell line) with secrets of the vault in its environment, without you ever seeing them. `env` maps a variable name to a field of the entry (for example {"API_TOKEN": "value"}). '
     + DONT_ECHO + 'The secret is never on the command line, the environment holds only what you map, and the output is capped, with a timeout. The owner sees the exact command and is asked each time. '
@@ -461,7 +465,7 @@ const summaryOf = (e) => {
  * `neverAsks(exec)`: the chat's approval policy is « never ask ». `log(line)` takes one line and never a value. `browser`: the host's side of the dedicated browser (host-browser.mjs),
  * absent when the seam has none (the two sign-in tools then say so).
  */
-export function createVaultTools ({ hands, requestHttpApproval = null, requestRunApproval = null, requestBrowserApproval = null, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS, relay = null, relayPollMs = RELAY_POLL_MS, relayWaitMs = RELAY_WAIT_MS, feeds = null }) {
+export function createVaultTools ({ hands, requestHttpApproval = null, requestRunApproval = null, requestBrowserApproval = null, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS, relay = null, relayPollMs = RELAY_POLL_MS, relayWaitMs = RELAY_WAIT_MS, feeds = null, automation = null }) {
   // Provider call IDs can repeat across batches and chats. DSH creates a fresh
   // symbol per execution. Never fall back to another grant on a token miss.
   const grants = new Map()
@@ -470,6 +474,32 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
   const callHands = async (op, params, options) => (await hands()).call(op, params, options)
   const entriesNow = async () => callHands('list', {}, { timeoutMs: 15_000 })
   const resultOf = (value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }]
+
+  async function scheduled (args, exec, listing = false) {
+    const held = { ok: false, status: 'held', code: 'held', message: 'Automated access is missing, changed or revoked. Stop this step and its dependents. Do not retry.' }
+    let proof
+    const stop = async result => { try { await proof?.stop() } catch { /* the read remains denied */ } return result }
+    try {
+      const client = await hands()
+      proof = await automation.verify(exec, client, listing)
+      const caller = callerOf(exec), task = proof?.task
+      if (!validTask(task) || !proof.runId || !isUnattended(exec) || neverAsks(exec) || exec.signal?.aborted || caller?.via !== 'automation' || caller.sub !== false ||
+          !Array.isArray(caller.teams) || caller.teams.length || caller.workspace !== task.workspace) return stop(held)
+      if (listing) {
+        const { grants } = await client.call('automationView', { taskId: task.id, tasks: [task] })
+        const entries = grants.filter(g => g.state === 'active' && (!args.kind || args.kind === 'apikey') && g.item.toLowerCase().includes(String(args.query || '').toLowerCase()))
+          .map(g => ({ id: g.entryId, name: g.item, kind: 'apikey', action: g.action, url: INVENTORY.origin + INVENTORY.path, inject: { where: 'header', name: 'X-Auth-Token' } }))
+        return { ok: true, status: 'done', entries }
+      }
+      if (!matchesRead(args) || exec.name !== TOOLS.http || !exec.callId) return stop(held)
+      const result = await client.call('automationRead', { task, runId: proof.runId, token: proof.token, sessionId: proof.sessionId, caller, entryId: args.entry, action: INVENTORY.action }, { timeoutMs: 20000 })
+      if (result?.ok !== true || !Number.isSafeInteger(result.count) || result.count < 0) return stop({ ...held, code: 'inventory_failed' })
+      return { ok: true, status: 'done', count: result.count }
+    } catch (e) {
+      if (['uncertain', 'hands_gone', 'hands_timeout', 'already_used'].includes(e?.code)) return stop({ ok: false, status: 'uncertain', code: 'uncertain', message: 'The result is unknown. Do not repeat this operation.' })
+      return stop(held)
+    }
+  }
 
   /** What a call of vault_http or vault_run is, once the checker has said yes; or the refusal to hand back. */
   async function prepare (kind, args, exec) {
@@ -600,6 +630,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
   }
   async function use (kind, args, exec) {
     if (!isObj(args)) return { ok: false, status: 'error', message: 'The arguments are missing.' }
+    if (kind === 'http' && automation && isUnattended(exec)) return scheduled(structuredClone(args), exec)
     const requestApproval = approvalFor(kind)
     const native = requestApproval !== null
     const original = args
@@ -917,6 +948,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
         try {
           const a = isObj(args) ? args : {}
           if (relay !== null) return await relayList(a, exec)
+          if (automation && isUnattended(exec)) return scheduled(a, exec, true)
           const caller = callerOf(exec)
           const q = typeof a.query === 'string' ? a.query.toLowerCase() : ''
           const rows = (await entriesNow())

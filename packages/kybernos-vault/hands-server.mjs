@@ -22,6 +22,8 @@ import { BROWSER_LONG_OPS, BROWSER_OPS, makeBrowserOps } from './hands-ops-brows
 import { makePayOps, PAY_LONG_OPS, PAY_OPS } from './hands-ops-pay.mjs'
 import { makeViewOps, VIEW_OPS } from './hands-ops-view.mjs'
 import { LEARN_OPS, makeLearnOps } from './hands-ops-learn.mjs'
+import { createNotices } from './vault-notices.mjs'
+import { validTask } from './vault-automation.mjs'
 
 /** The operations that wait for a website or a process: served beside the others (`serveStream`), never in front of them. */
 export const LONG_OPS = [...TOOL_LONG_OPS, ...BROWSER_LONG_OPS, ...PAY_LONG_OPS, ...VIEW_OPS, ...LEARN_OPS]
@@ -31,7 +33,7 @@ export const MAX_LINE = 1024 * 1024
 /** What each profile may ask. `owner` is the host's own channel; `agent` is what a socket reachable from the model's side serves. */
 export const PROFILES = Object.freeze({
   // The data and tool operations belong to the owner channel only: the host holds that channel, never the `agent` socket.
-  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', 'kit', 'recover', ...DATA_OPS, ...TOOL_OPS, ...BROWSER_OPS, ...PAY_OPS, ...VIEW_OPS, ...LEARN_OPS]),
+  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', 'kit', 'recover', 'notices', 'automationView', 'changeAutomation', 'beginScheduledRead', 'endScheduledRead', ...DATA_OPS, ...TOOL_OPS, ...BROWSER_OPS, ...PAY_OPS, ...VIEW_OPS, ...LEARN_OPS]),
   agent: new Set(['status', 'list', 'activity', 'maskText', 'usesList', 'usesGet'])
 })
 
@@ -52,8 +54,16 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
     }
     return vault
   }
-  const reset = () => { vault = null; uses = null }
+  const tickets = new Map()
+  const reset = () => { vault = null; uses = null; tickets.clear() }
+  const notices = createNotices({ dir, now })
   const ctx = { dir, now, icons, browser, key: () => keyStore.getKey(), vault: ensure, uses: async () => { await ensure(); return uses } }
+  ctx.claimRead = ({ token, sessionId, runId, task }) => {
+    const proof = tickets.get(token)
+    if (!proof || proof.until <= now() || proof.sessionId !== sessionId || proof.runId !== runId || proof.task.id !== task.id || proof.task.revision !== task.revision || proof.task.workspace !== task.workspace) return false
+    tickets.delete(token)
+    return true
+  }
 
   const ops = {
     async status () {
@@ -67,6 +77,26 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
     },
     async lock () { keyStore.lock?.(); reset(); return { locked: true } },
     async list () { return (await ensure()).list() },
+    async beginScheduledRead ({ task, runId, sessionId, until }) {
+      if (!validTask(task) || typeof sessionId !== 'string' || !sessionId || !Number.isSafeInteger(until) || until <= now() || until > now() + 21600000 ||
+          typeof runId !== 'string' || !runId.startsWith('kb-task-' + task.id + '-')) throw fail('held', 'Invalid run.')
+      await ensure()
+      for (const [k, p] of tickets) if (p.until <= now()) tickets.delete(k)
+      if (tickets.size >= 500 || [...tickets.values()].some(p => p.runId === runId)) throw fail('held', 'Run already registered.')
+      const token = randomUUID()
+      tickets.set(token, { task: { ...task }, runId, sessionId, until })
+      return { token }
+    },
+    async endScheduledRead ({ token }) { tickets.delete(token); return {} },
+    async automationView (p) { return (await ensure()).automationView(p) },
+    async changeAutomation (p) { return (await ensure()).changeAutomation(p) },
+    async notices ({ op, id }) {
+      const entries = (await ensure()).list()
+      if (op === 'confirm') notices.confirm()
+      else if (op === 'dismiss' && entries.some(e => e.id === id)) notices.dismiss(id)
+      else if (op !== 'view') throw fail('bad_request', 'Unknown reminder.')
+      return notices.view(entries)
+    },
     async add (p) { return (await ensure()).add(p ?? {}) },
     async update ({ id, ...patch }) { return (await ensure()).update(id, patch) },
     async remove ({ id }) { await (await ensure()).remove(id); return {} },
@@ -83,6 +113,7 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
       mkdirSync(dir, { recursive: true, mode: 0o700 })
       const fd = openSync(join(dir, 'activity.jsonl'), 'a', 0o600)
       try { appendFileSync(fd, JSON.stringify({ id: randomUUID(), at: now(), action: 'kit', itemId: null, kind: null, origin: null }) + '\n'); fsyncSync(fd) } finally { closeSync(fd) }
+      notices.shown()
       return { kit }
     },
     // The recovery kit, the other way: the vault is opened with the key it holds (a forgotten passphrase, a Keychain or key file that was lost).
@@ -98,6 +129,7 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
           throw e
         }
         await keyStore.restore(key)
+        notices.reset()
         reset()
         const v = await ensure()
         mkdirSync(dir, { recursive: true, mode: 0o700 })

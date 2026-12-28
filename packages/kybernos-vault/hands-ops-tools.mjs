@@ -29,8 +29,9 @@ import { originMatches } from './vault-origin.mjs'
 import { UseError } from './vault-uses.mjs'
 import { allows, callerLabel, callerOf, isOwnChat } from './vault-access.mjs'
 import { S3_OPERATIONS, S3_ORIGIN, readS3Config } from './vault-s3.mjs'
+import { INVENTORY, inventoryURL, validTask } from './vault-automation.mjs'
 
-export const TOOL_OPS = ['http', 'run', 's3']
+export const TOOL_OPS = ['http', 'run', 's3', 'automationRead']
 /** The operations that wait for a website or a process: Hands serves them beside the others (hands-server.mjs `serveStream`), never in front of them. */
 export const LONG_OPS = TOOL_OPS
 
@@ -176,7 +177,7 @@ async function readCapped (response) {
   return { text: decodeUtf8(chunks), cut, bytes: size }
 }
 
-export function makeToolOps (ctx, { readS3 = readS3Config } = {}) {
+export function makeToolOps (ctx, { readS3 = readS3Config, inventoryFetch = (...args) => fetch(...args) } = {}) {
   const allowedFor = (entry, origin) => entryOrigins(entry).some((o) => originMatches(o, origin))
 
   async function s3 (p) {
@@ -198,6 +199,7 @@ export function makeToolOps (ctx, { readS3 = readS3Config } = {}) {
 
   async function http (params) {
     const a = parseHttp(params)
+    if (a.caller?.via === 'automation') throw notEntered('Scheduled calls require a dedicated read permission.', 'held')
     const vault = await ctx.vault()
     const uses = await ctx.uses()
     let origin = null
@@ -334,5 +336,28 @@ export function makeToolOps (ctx, { readS3 = readS3Config } = {}) {
     })
   }
 
-  return { http, run, s3 }
+  // No arbitrary request fields or redirects. Only the aggregate is returned to the scheduled task.
+  async function automationRead (params) {
+    const { entryId, task, caller, runId, action } = params
+    if (!validTask(task) || typeof runId !== 'string' || !/^kb-task-[a-zA-Z0-9._:-]{1,155}$/.test(runId) || !runId.startsWith('kb-task-' + task.id + '-') ||
+        Object.keys(params).some(k => !['entryId', 'task', 'caller', 'runId', 'action', 'sessionId', 'token'].includes(k))) throw notEntered('Unknown scheduled read.', 'held')
+    const vault = await ctx.vault(), uses = await ctx.uses()
+    if (!ctx.claimRead(params)) throw notEntered('Missing or expired run permission.', 'held')
+    return uses.run({ id: 'inventory:' + runId, kind: 'http', origin: INVENTORY.origin, itemId: entryId, task: task.id }, async () => {
+      let until
+      try { until = vault.automationCheck({ entryId, caller, task, action, url: inventoryURL }) } catch { throw notEntered('This scheduled read is not allowed.', 'held') }
+      return vault.withSecret(entryId, { purpose: INVENTORY.action, task: task.id, by: 'automation ws:' + task.workspace }, async secret => {
+        const remaining = until - ctx.now()
+        if (remaining <= 0) throw notEntered('Permission expired.', 'held')
+        const response = await inventoryFetch(inventoryURL, { method: 'GET', headers: { 'X-Auth-Token': secret.value }, redirect: 'manual', signal: AbortSignal.timeout(Math.min(remaining, 15000)) })
+        if (response.status !== 200) { await response.body?.cancel(); return { ok: false, code: 'inventory_failed' } }
+        const { text, cut } = await readCapped(response)
+        let count
+        try { count = !cut && JSON.parse(text).total_count } catch { /* malformed response */ }
+        if (!Number.isSafeInteger(count) || count < 0 || vault.masker()(String(count)) !== String(count)) return { ok: false, code: 'inventory_failed' }
+        return { ok: true, count }
+      })
+    })
+  }
+  return { http, run, s3, automationRead }
 }

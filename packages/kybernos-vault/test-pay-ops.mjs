@@ -108,6 +108,7 @@ try {
     ok('an entry that is not a card cannot pay', (await must('payPrepare', { cardId: login.id, amount: AMOUNT })).error.code === 'not_a_card')
     const old = await add('Old card', { expiry: '01/20' })
     ok('an expired card is refused', (await must('payPrepare', { cardId: old.id, amount: AMOUNT })).error.code === 'card_expired')
+    ok('Hands refuses scheduled payment preparation independently of the chat tool', (await must('payPrepare', { cardId: ask.id, amount: AMOUNT, caller: { via: 'automation' } })).error.code === 'held')
     ok('the owner\'s browser has no page to pay on once the tab is closed', await (async () => { await t.close(); return (await must('payPrepare', { cardId: ask.id, amount: AMOUNT })).error.code === 'no_page' })())
     ok('every refusal left the shop untouched', fx.stats.pays.length === 0)
   }
@@ -254,9 +255,10 @@ try {
       ok('another chat\'s request is not touched', (await call('payState', { requestId: b.requestId })).result.state === 'prepared' && (await call('payState', { requestId: c2.requestId })).result.state === 'prepared')
       ok('cancelling a chat cancels its requests only', (await call('payCancel', { chat: 'chat-1' })).result.cancelled === 1 && (await call('payState', { requestId: b.requestId })).result.state === 'cancelled' && (await call('payState', { requestId: c2.requestId })).result.state === 'prepared')
       await must('payApprove', { requestId: c2.requestId })
-      clock.t += 16 * 60_000
+      ok('scheduled callers cannot execute an approved request', (await must('payExecute', { requestId: c2.requestId, caller: { via: 'automation' } })).error.code === 'held')
+      clock.t += 15 * 60_000
       ok('a request nobody used in time expires, even once approved', (await call('payState', { requestId: c2.requestId })).result.state === 'expired' && (await must('payExecute', { requestId: c2.requestId })).error.code === 'expired')
-      clock.t -= 16 * 60_000
+      clock.t -= 15 * 60_000
       ok('a request that never existed is unknown', (await must('payExecute', { requestId: 'pay-nope' })).error.code === 'unknown_request')
       ok('nothing of this was typed', true)
       await t.close()

@@ -494,6 +494,10 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async (dir) => 
   await advance(10_500)
   ok('the kit leaves the page after 10 s; showing it again needs a new confirmation', !visible(root, 'KBV1-') && by(root, { 'data-act': 'kit-again' }).length === 1)
   await click(root, { 'data-act': 'close-form' })
+  await click(root, { 'data-act': 'vault-nav', 'data-v': 'home' })
+  ok('closing without confirmation keeps the backup reminder', visible(root, 'Kit shown, backup not confirmed.'))
+  await click(root, { 'data-act': 'kit' }); await click(root, { 'data-act': 'cancel-confirm' }); await click(root, { 'data-act': 'kit-written' })
+  ok('declaring a backup does not ask for a second reveal', !by(root, { 'data-kb': 'kit-reminder' }).length && requests.filter(r => r.url.endsWith('/kit')).length === 1)
 
   // the assistant's own browser
   fakeBrowser = makeFakeBrowser()
@@ -700,7 +704,7 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
   const checked = (g) => by(v, { 'data-act': 'grant', 'data-v': g })[0]?.props['aria-checked']
   const stored = async () => (await (await fakeFetch('/kybernos-vault/list')).json()).entries
   ok('the Vault header offers the five module destinations', by(v, { 'data-kb': 'vault-nav' })[0].kids.length === 5)
-  await act('menu'); await act('new', 'secret'); await type(v, 'vault-in-name', 'Test scope'); await type(v, 'vault-in-value', 'synthetic-only'); await act('grant-edit')
+  await act('menu'); await act('new', 'apikey'); await type(v, 'vault-in-name', 'Test scope'); await type(v, 'vault-in-origin0', 'https://api.example.com'); await type(v, 'vault-in-value', 'synthetic-only'); await act('grant-edit')
   await act('grant', 'chats'); await act('save')
   ok('a draft with no recipient is refused before a save request, without restoring chats', checked('chats') === false && !requests.some((r) => r.url.endsWith('/add')) && visible(v, 'Select your chats'))
   await act('grant', 'chats')
@@ -716,6 +720,8 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
   await act('save'); await settle()
   ok('save preserves choices not visible on the current pages', (await stored())[0]?.access.join() === 'chats,team:t2,workspace:w3')
   await act('grant-edit'); await act('grant-next', 'spaces'); await act('grant', 'workspace:w3')
+  ok('last workspace stays on until explicit consent', checked('workspace:w3') && visible(v, 'All workspaces'))
+  await act('cancel-confirm'); await act('grant', 'workspace:w3'); await act('confirm')
   ok('removing the last restriction restores all workspaces, not all teams', (await stored())[0]?.access.join() === 'chats,team:t2' && visible(v, 'available in all workspaces'))
   overrides.grant = () => ({ status: 403, json: { ok: false, error: 'bad_access' } })
   await act('grant', 'team:t0')
@@ -764,8 +770,9 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
     const hostAccess = async () => (await (await fakeFetch('/kybernos-vault/list')).json()).entries.find((e) => e.id === key.entry.id).access
     ok('G.25k: the item page says « Allowed for » in one summary line, with one chip per choice, each with its ✕, and an « Edit » button', by(v, { 'data-kb': 'vault-access-view' }).length === 1 && sum().includes('My chats · 1 team · 1 workspace') && by(v, { 'data-kb': 'vault-access-chosen' }).length === 3 && by(v, { 'data-act': 'grant-remove' }).length === 3 && by(v, { 'data-act': 'grant-edit' }).length === 1, sum())
     await click(v, { 'data-act': 'grant-remove', 'data-v': 'workspace:w-1' })
-    await settle()
-    ok('G.25k: a ✕ removes that choice at once, saved by the host, without opening the list or a form', JSON.stringify(await hostAccess()) === '["chats","team:sales"]' && sum().includes('everywhere') && by(v, { 'data-kb': 'vault-access-box' }).length === 0 && by(v, { 'data-kb': 'vault-in-name' }).length === 0, JSON.stringify(await hostAccess()))
+    ok('the compact chip does not silently expand scope', (await hostAccess()).includes('workspace:w-1'))
+    await click(v, { 'data-act': 'confirm' })
+    ok('G.25k: the confirmed choice is saved without opening a form', JSON.stringify(await hostAccess()) === '["chats","team:sales"]' && sum().includes('everywhere') && by(v, { 'data-kb': 'vault-access-box' }).length === 0 && by(v, { 'data-kb': 'vault-in-name' }).length === 0, JSON.stringify(await hostAccess()))
     await click(v, { 'data-act': 'grant-edit' })
     ok('G.25k: « Edit » opens the grouped list in place, the chosen ones ticked', by(v, { 'data-kb': 'vault-access-box' }).length === 1 && by(v, { 'data-act': 'grant', 'data-v': 'team:sales' })[0].props['aria-checked'] === true && by(v, { 'data-kb': 'vault-in-name' }).length === 0)
     await click(v, { 'data-act': 'grant', 'data-v': 'team:sales' })
@@ -786,6 +793,7 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
   ok('« Edit » opens the whole list in groups, the chosen ones ticked', by(root, { 'data-kb': 'vault-access-box' }).length === 1 && by(root, { 'data-kb': 'vault-access-group' }).length >= 2 && by(root, { 'data-act': 'grant', 'data-v': 'chats' })[0].props['aria-checked'] === true)
   await click(root, { 'data-act': 'grant-edit' })
   await click(root, { 'data-act': 'grant-remove', 'data-v': 'workspace:w-1' })
+  await click(root, { 'data-act': 'confirm' })
   ok('a ✕ on a chosen chip takes it away', by(root, { 'data-kb': 'vault-access-chosen' }).length === 2 && textOf(by(root, { 'data-kb': 'vault-access-summary' })[0]).includes('everywhere'))
   root.unmount()
 })
@@ -817,12 +825,47 @@ console.log('── what a cloud computer asks of this vault (vault lot 2) ─�
   r3.unmount()
 }
 
+console.log('── Vault link to a single payment panel ──')
+await withVault(dir => fileKeyStore(join(dir, 'key')), 'file', async () => {
+  const opened = []
+  let links = [{ chat: 'demo-chat', requestId: 'demo-request', expiresAt: nowMs + 8000, shop: 'demo.example' }]
+  overrides['pay/links'] = () => ({ status: 200, json: { ok: true, links } })
+  const view = T.buildPage(React, id => opened.push(id)), ui = mountRoot(() => view())
+  await settle(); await click(ui, { 'data-act': 'view-payment' })
+  ok('Home can only navigate, never send a payment', opened.join() === 'demo-chat' && !requests.some(r => r.url.endsWith('/pay/approve')) && !by(ui, { 'data-kb': 'vault-pay-yes' }).length)
+  links = []; await click(ui, { 'data-act': 'view-payment' })
+  ok('a replaced request no longer opens', opened.length === 1 && !by(ui, { 'data-act': 'view-payment' }).length)
+  ui.unmount()
+})
+
+console.log('── Vault and the automation sheet share a single grant ──')
+await withVault(dir => fileKeyStore(join(dir, 'key')), 'file', async () => {
+  const task = { id: 'st-review', revision: 'e'.repeat(64), name: 'Capacity review', workspace: 'shop' }
+  const key = Symbol.for('kybernos.vaultAutomation')
+  globalThis[key] = { list: async () => [task] }
+  try {
+    await fakeFetch('/kybernos-vault/add', { method: 'POST', body: JSON.stringify({ kind: 'apikey', name: 'Inventory', origins: ['https://api.scaleway.com'], secret: { value: 'synthetic-only' } }) })
+    const root = await page()
+    await click(root, { 'data-kb': 'vault-item' }); await click(root, { 'data-act': 'item-page', 'data-v': 'who' })
+    await click(root, { 'data-act': 'read-add' }); await click(root, { 'data-act': 'read-review' })
+    ok('the read review names the task and operation before any write', visible(root, 'Capacity review') && visible(root, 'Elastic Metal') && !requests.some(r => r.url.endsWith('/automation-access') && r.method === 'POST'))
+    await click(root, { 'data-act': 'read-allow' }); await settle()
+    ok('Vault shows the stored permission after server confirmation', by(root, { 'data-act': 'revoke-read' }).length === 1)
+    const mirror = mountRoot(() => globalThis[Symbol.for('kybernos.vaultScope')](React.createElement, { scope: 'automation', id: task.id }))
+    await settle()
+    ok('the automation sees the same read without any secret', visible(mirror, 'Inventory') && !visible(mirror, 'synthetic-only'))
+    await click(mirror, { 'data-act': 'revoke-read' }); await settle()
+    ok('the automation can revoke a grant, and it disappears in both views on reload', !by(mirror, { 'data-act': 'revoke-read' }).length && !(await (await fakeFetch('/kybernos-vault/automation-access?task=' + task.id)).json()).grants.length)
+    mirror.unmount(); root.unmount()
+  } finally { delete globalThis[key] }
+})
+
 console.log('── the payment panel beside the chat ──')
 {
   const ptext = (r) => (r.tree === null ? '' : pageText(r))
   const vis = (r, t) => ptext(r).includes(t)
   const summary = (extra = {}) => ({ card: { name: 'Test card', last4: '4242' }, shop: { origin: 'https://shop.test', url: 'https://shop.test/checkout' }, fields: [{ role: 'number', origin: 'https://shop.test' }, { role: 'cvv', origin: 'https://shop.test' }], submit: { label: 'Pay now' }, amount: { value: 49.9, currency: 'EUR' }, mode: { auto: false, reason: 'no_cvv' }, needsCvv: true, ...extra })
-  const pend = (id, extra) => ({ requestId: id, needsCvv: extra?.needsCvv ?? true, amount: { value: 49.9, currency: 'EUR' }, view: paymentCard(summary(extra)) })
+  const pend = (id, extra) => ({ requestId: id, expiresAt: nowMs + 900000, needsCvv: extra?.needsCvv ?? true, amount: { value: 49.9, currency: 'EUR' }, view: paymentCard(summary(extra)) })
   const PayPanel = T.buildPayPanel(React)
   let waiting = [pend('req-1')]
   const posted = []
@@ -887,9 +930,13 @@ console.log('── the payment panel beside the chat ──')
   ok('in French the panel speaks « tu », and says there is more than one request', fr && vis(mounted, 'Un paiement attend ton accord') && vis(mounted, '(1/2)') && vis(mounted, 'Payer 49.90 EUR à shop.test ?') && vis(mounted, 'Telegram et WhatsApp ne peuvent pas l’approuver') && !/\b(vous|votre|vos)\b/i.test(ptext(mounted)))
   resolvedLang = 'en'
 
-  waiting = [{ requestId: 'req-8', needsCvv: false, amount: null, view: paymentCard(summary({ foreign: true, formAction: 'https://pay.other.test/x', fields: [{ role: 'number', origin: 'https://pay.other.test' }], needsCvv: false, mode: { auto: false, reason: 'foreign_form' } })) }]
+  waiting = [{ requestId: 'req-8', expiresAt: nowMs + 1800, needsCvv: false, amount: null, view: paymentCard(summary({ foreign: true, formAction: 'https://pay.other.test/x', fields: [{ role: 'number', origin: 'https://pay.other.test' }], needsCvv: false, mode: { auto: false, reason: 'foreign_form' } })) }]
   await advance(1100)
   ok('a card typed on another site than the shop is a warning in the panel', by(mounted, { 'data-kb': 'vault-pay-warn' }).length === 1 && vis(mounted, 'pay.other.test'))
+  ok('the server deadline is visible', by(mounted, { 'data-kb': 'vault-pay-deadline' }).length === 1)
+  const oldYes = by(mounted, { 'data-kb': 'vault-pay-yes' })[0], beforeExpiry = posted.length
+  await advance(800); await oldYes.props.onClick()
+  ok('a stale response cannot restore an expired panel or send approval', !by(mounted, { 'data-kb': 'vault-pay' }).length && posted.length === beforeExpiry)
   ok('the panel stores nothing in the page storage and reads nothing from the URL', !/localStorage|sessionStorage|location\.(search|hash)/.test(source.slice(source.indexOf('const buildPayPanel'), source.indexOf('const mount = '))))
   mounted.unmount()
   delete overrides['pay/pending']; delete overrides['pay/approve']; delete overrides['pay/cancel']

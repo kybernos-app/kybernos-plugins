@@ -139,6 +139,7 @@ export function makeBrowserOps (ctx) {
     },
 
     async browserSignin (params = {}) {
+      if (params.caller?.via === 'automation') throw fail('held', 'Automated sign-in is unavailable.')
       need(params.entryId, 'An entry id')
       if (typeof params.useId !== 'string' || params.useId.length < 8 || params.useId.length > 200) throw fail('bad_request', 'A use id of 8 to 200 characters is required.')
       if (params.task !== undefined && (typeof params.task !== 'string' || params.task.length > 200)) throw fail('bad_request', 'The task must be text of at most 200 characters.')

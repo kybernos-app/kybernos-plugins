@@ -271,6 +271,9 @@ window.__ModuleLoader__.load({
         const quoted = name === '' ? kt('un élément', 'an item') : '“' + name + '”'
         const lines = {
           add: [kt('Tu as ajouté ' + q, 'You added ' + quoted), 'ok'],
+          automation_allow: [kt('Lecture autorisée : ' + q, 'Read allowed: ' + quoted), 'ok'],
+          automation_revoke: [kt('Accès retiré : ' + q, 'Access revoked: ' + quoted), 'warn'],
+          automation_denied: [kt('Lecture bloquée : ' + q, 'Read blocked: ' + quoted), 'warn'],
           update: [kt('Tu as modifié ' + q, 'You edited ' + quoted), ''],
           delete: [kt('Tu as supprimé ' + q, 'You deleted ' + quoted), 'warn'],
           totp: [kt('Tu as affiché un code à 6 chiffres de ' + q, 'You showed a 6-digit code of ' + quoted), ''],
@@ -292,10 +295,10 @@ window.__ModuleLoader__.load({
           line = [t, '']
         }
         if (line === undefined) line = [String(row.action || ''), '']
-        const scheduled = /sched|cron|planif/i.test(String(row.by || '') + ' ' + String(row.task || ''))
-        const byAssistant = row.action === 'use' || row.action === 'signin' || row.action === 'pay' || row.action === 'pay_refused'
+        const scheduled = /sched|cron|planif|^automation/i.test(String(row.by || '') + ' ' + String(row.task || ''))
+        const byAssistant = row.action === 'use' || row.action === 'signin' || row.action === 'pay' || row.action === 'pay_refused' || row.action === 'automation_denied'
         const by = byAssistant ? (scheduled ? kt('Tâche planifiée', 'Scheduled task') : kt('Assistant', 'Assistant')) : kt('Toi', 'You')
-        const why = byAssistant ? [row.task, row.purpose].filter((x) => typeof x === 'string' && x !== '').join(' · ') : ''
+        const why = row.purpose === 'scw-servers-par1' ? [readTitle(), row.origin].join(' · ') : byAssistant ? [row.task, row.purpose].filter((x) => typeof x === 'string' && x !== '').join(' · ') : ''
         return { text: line[0], tag: line[1], by, why }
       }
 
@@ -557,6 +560,13 @@ window.__ModuleLoader__.load({
   .kbvlt-x:hover { color: var(--dsw-alias-state-error-primary) }
   .kbvlt-accv { display: block }
   .kbvlt-accbox { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; margin-top: 6px }
+  .kbvlt-auto { display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; margin: 10px 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 12px; font-size: 13px; overflow-wrap: anywhere }
+  .kbvlt-auto .kbvlt-btn { height: auto; min-height: 34px; padding-block: 6px; white-space: normal; max-width: 100%; justify-content: center }
+  .kbvlt-line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding-block: 5px }
+  .kbvlt-line > span { flex: 1 1 140px; min-width: 0 }
+  .kbvlt-line small { display: block; color: var(--dsw-alias-label-secondary); font-size: 12px; margin-top: 3px }
+  .kbvlt-line + .kbvlt-line { border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbvlt-auto .kbvlt-err { margin: 0 }
   .kbvlt-accq { box-sizing: border-box; width: 100%; min-width: 0; font: inherit; font-size: 13px; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary) }
   .kbvlt-grp { min-width: 0; background: var(--dsw-alias-bg-layer-2); border-radius: 13px; padding: 12px }
   .kbvlt-grp h4, .kbvlt-pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; font-size: 14px; color: var(--dsw-alias-label-primary) }
@@ -609,7 +619,41 @@ window.__ModuleLoader__.load({
       `
 
       // ── the page ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-      const buildPage = (React) => {
+      const readTitle = () => kt('Scaleway · Nombre de serveurs Elastic Metal à Paris 1', 'Scaleway · Elastic Metal server count in Paris 1')
+      const grantStatus = g => (g.state === 'expired' || g.expiresAt <= Date.now()) ? kt('Expiré', 'Expired') : g.state === 'active' ? kt('Actif', 'Active') : kt('À revoir', 'Review required')
+      const readRows = (h, items, state, change, row) => {
+        const { q = '', page = 0 } = state || {}
+        const fold = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        const matches = items.filter(x => fold(x.name).includes(fold(q.trim())))
+        const n = matches.length, size = 5, index = Math.max(0, Math.min(page, Math.ceil(n / size) - 1)), start = index * size
+        return h('div', { className: 'kbvlt-accbox' },
+          items.length > 0 ? h('input', { type: 'search', className: 'kbvlt-accq', placeholder: kt('Rechercher…', 'Search…'), 'aria-label': kt('Rechercher dans les autorisations', 'Search permissions'), value: q, onChange: ev => change({ q: ev.target.value, page: 0 }) }) : null,
+          n ? matches.slice(start, start + size).map(row) : h('p', { className: 'kbvlt-hint' }, q ? kt('Aucun résultat.', 'No results.') : kt('Aucune automatisation éligible dans ces espaces.', 'No eligible automation in these workspaces.')),
+          n > size ? h('div', { className: 'kbvlt-pager' }, (start + 1) + '–' + Math.min(n, start + size) + ' / ' + n, [-1, 1].map(step => h('button', { type: 'button', key: step, className: 'kbvlt-btn sm', disabled: step < 0 ? !index : start + size >= n, 'aria-label': step < 0 ? kt('Page précédente', 'Previous page') : kt('Page suivante', 'Next page'), onClick: () => change({ q, page: index + step }) }, step < 0 ? '←' : '→'))) : null)
+      }
+      const grantRow = (h, g, revoke, disabled) => h('div', { className: 'kbvlt-line', key: g.id }, h('span', null, h('b', null, g.name), h('small', null, readTitle()), h('small', null, grantStatus(g) + ' · ' + new Date(g.expiresAt).toLocaleString(lang()) + ' · ' + g.origin)), h('button', { type: 'button', className: 'kbvlt-btn sm danger', disabled, 'data-act': 'revoke-read', onClick: () => revoke(g) }, kt('Révoquer', 'Revoke')))
+      const buildAutomationView = React => function AutomationView ({ id }) {
+        const h = React.createElement
+        const [result, setResult] = React.useState(null), [revision, refresh] = React.useState(0), [filter, setFilter] = React.useState({})
+        const [busy, setBusy] = React.useState(false), [error, setError] = React.useState(false)
+        React.useEffect(() => {
+          let live = true
+          fetch('/kybernos-vault/' + 'automation-access?task=' + encodeURIComponent(id), { cache: 'no-store', credentials: 'same-origin' }).then(r => r.json()).then(r => { if (live) setResult(r.ok && Array.isArray(r.grants) ? r.grants : null) }).catch(() => { if (live) setResult(null) })
+          return () => { live = false }
+        }, [id, revision])
+        if (!result?.length) return null
+        const revoke = async g => {
+          if (busy) return
+          setBusy(true); setError(false)
+          try {
+            const r = await fetch('/kybernos-vault/' + 'automation-access', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'revoke', entryId: g.entryId, taskId: id, id: g.id }) })
+            if (!(await r.json()).revoked) throw Error()
+            setFilter({}); refresh(n => n + 1)
+          } catch { setError(true) } finally { setBusy(false) }
+        }
+        return h('section', { className: 'kbvlt-auto', 'data-kb': 'automation-vault-reads' }, h('b', null, kt('Coffre · Lectures autorisées', 'Vault · Allowed reads')), readRows(h, result.map(g => ({ ...g, name: g.item })), filter, setFilter, g => grantRow(h, g, revoke, busy)), error ? h('span', { role: 'alert' }, kt('Révocation non confirmée. Vérifie le coffre.', 'Revocation not confirmed. Check Vault.')) : null)
+      }
+      const buildPage = (React, openChat = null) => {
         const h = React.createElement
         const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
         const { useState, useEffect, useRef, useCallback } = React
@@ -674,6 +718,14 @@ window.__ModuleLoader__.load({
           const [brForget, setBrForget] = useState(false)
           const [accessEdit, setAccessEdit] = useState(false) // « Allowed for »: the whole list is open
           const [accessLists, setAccessLists] = useState({})
+          const [widen, setWiden] = useState(null)
+          const [actions, setActions] = useState(null)
+          const [picker, setPicker] = useState(null)
+          const [reloadGrants, setReloadGrants] = useState(0)
+          const [notices, setNotices] = useState(null)
+          const [reloadNotices, setReloadNotices] = useState(0)
+          const [paymentLinks, setPaymentLinks] = useState([])
+          const savingPermission = useRef(false)
           const [grantBusy, setGrantBusy] = useState('') // the grant whose ✕ or box on the item page is being saved
           const [scopes, setScopes] = useState(null) // { teams: [{ id, name }], workspaces: [{ id, name }] } for « Allowed for », asked when a form opens
           const [lockErr, setLockErr] = useState('')
@@ -740,6 +792,53 @@ window.__ModuleLoader__.load({
             return st
           }, [])
           useEffect(() => { load() }, [load])
+          const selected = entries.find(e => e.id === sel)
+          useEffect(() => {
+            if (!openChat || pane !== 'home' || !status?.available || status.locked || status.wrongKey) { setPaymentLinks(old => old.length ? [] : old); return }
+            let current = true, timer
+            const refresh = async () => {
+              const r = await api('pay/links')
+              if (!current) return
+              const links = Array.isArray(r.links) ? r.links.filter(l => l.expiresAt > Date.now()) : []
+              setPaymentLinks(links)
+              timer = setTimeout(refresh, Math.max(100, Math.min(5000, ...links.map(l => l.expiresAt - Date.now()))))
+            }
+            refresh()
+            return () => { current = false; clearTimeout(timer) }
+          }, [pane, status])
+          const viewPayment = async link => {
+            const epoch = revealEpoch.current
+            const r = await api('pay/links')
+            if (!alive.current || epoch !== revealEpoch.current) return
+            if (!r.links?.some(l => l.chat === link.chat && l.requestId === link.requestId && l.expiresAt > Date.now())) {
+              setPaymentLinks(old => old.filter(l => l.requestId !== link.requestId)); return say2('Demande indisponible.', 'Request unavailable.')
+            }
+            try { await openChat(link.chat) } catch { say2('Ouvre la conversation pour voir la demande.', 'Open the chat to review the request.') }
+          }
+          useEffect(() => {
+            let current = true
+            setWiden(null); setPicker(null); setActions(null)
+            if (pane === 'detail' && selected?.kind === 'apikey' && !status?.locked) {
+              api('automation-access?entry=' + encodeURIComponent(sel)).then(r => {
+                if (current) setActions({ ...r, entryId: sel })
+              })
+            }
+            return () => { current = false }
+          }, [sel, pane, selected?.updatedAt, itemView, reloadGrants, status?.locked])
+          useEffect(() => {
+            let current = true
+            if (status?.available && !status.locked && !status.wrongKey && (pane === 'home' || pane === 'kit')) {
+              api('notices').then(r => { if (current) setNotices(r.ok && r.kit ? r : null) })
+            } else setNotices(null)
+            return () => { current = false }
+          }, [status, pane, reloadNotices])
+          const saveNotice = async body => {
+            const r = await api('notices', body)
+            if (!alive.current) return
+            if (!r.ok) return sayText(say(r))
+            setReloadNotices(n => n + 1)
+            if (body.op === 'confirm') navigate('home')
+          }
           const reloadActivity = async () => { const a = await api('activity?limit=300'); if (alive.current && a.ok === true) setActivity(a.activity || []) }
 
           // the width of the page decides whether the list and the item take turns (the Settings frame, not the window, is what matters)
@@ -843,7 +942,7 @@ window.__ModuleLoader__.load({
             // An S3 bucket has no sharing choice and its credentials are never put back in the form.
             const base = { access: e.kind === 's3' ? ['chats'] : (Array.isArray(e.access) && e.access.length > 0 ? e.access.slice() : ['chats']), name: e.name, user: '', pw: '', totp: '', value: '', bucket: e.kind === 's3' ? String(e.bucket || '') : '', accessKeyId: '', secretAccessKey: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', currency: e.payMode === 'auto' && e.currency ? String(e.currency) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: e.kind === 's3' ? [''] : (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
             setAccessEdit(false); setAccessLists({})
-            setForm({ kind: e.kind, id: e.id, savedBucket: e.kind === 's3' ? String(e.bucket || '') : '', values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
+            setForm({ kind: e.kind, id: e.id, updatedAt: e.updatedAt, savedBucket: e.kind === 's3' ? String(e.bucket || '') : '', values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
             // What the form shows of the saved item is read like any reveal (and written to the log): the user name, the note, a card's holder and expiry. A secret is never put back.
             const wanted = [['note', 'note']].concat(e.kind === 'login' ? [['username', 'user']] : []).concat(e.kind === 'card' ? [['holder', 'holder'], ['expiry', 'expiry']].filter((p) => base[p[1]] === '') : [])
             const got = await Promise.all(wanted.map((p) => reveal(e.id, p[0], 'view', false)))
@@ -857,14 +956,14 @@ window.__ModuleLoader__.load({
           }
           const setField = (k, v) => setForm((f) => Object.assign({}, f, { values: Object.assign({}, f.values, { [k]: v }), dirty: Object.assign({}, f.dirty, { [k]: true }), err: Object.assign({}, f.err, { [k]: undefined }) }))
           const setOrigin = (i, v) => setForm((f) => { const o = (f.values.origins || ['']).slice(); o[i] = v; return Object.assign({}, f, { values: Object.assign({}, f.values, { origins: o }), dirty: Object.assign({}, f.dirty, { origins: true }), err: Object.assign({}, f.err, { ['origin' + i]: undefined }) }) })
-          useEffect(() => { if (scopes === null) { setScopes({ teams: [], workspaces: [] }); api('scopes').then((r) => { if (alive.current && r && r.ok === true) setScopes({ teams: Array.isArray(r.teams) ? r.teams : [], workspaces: Array.isArray(r.workspaces) ? r.workspaces : [] }) }) } }, [scopes])
+          useEffect(() => { if (scopes === null) { api('scopes').then((r) => { if (alive.current) setScopes(r?.ok && Array.isArray(r.teams) && Array.isArray(r.workspaces) ? r : { teams: [], workspaces: [], failed: true }) }) } }, [scopes])
           const toggleGrant = (g) => setForm((f) => { if (f.kind === 's3') return f; const cur = Array.isArray(f.values.access) ? f.values.access : ['chats']; const next = cur.indexOf(g) >= 0 ? cur.filter((x) => x !== g) : cur.concat([g]); return Object.assign({}, f, { values: Object.assign({}, f.values, { access: next }), dirty: Object.assign({}, f.dirty, { access: true }), err: Object.assign({}, f.err, { access: undefined }) }) })
           // The item page changes « Allowed for » one grant at a time, saved at once (/kybernos-vault/grant, the same call as a team's or a workspace's Vault page): no form, nothing revealed.
-          const flipGrant = async (e, g, on) => {
+          const flipGrant = async (e, g, on, allWorkspaces = false) => {
             if (grantBusy !== '') return
             if (e.kind === 's3') { sayText(kt('Un bucket S3 reste dans tes propres conversations : il ne se partage pas.', 'An S3 bucket stays in your own chats: it is not shared.')); return }
             setGrantBusy(g)
-            const r = await api('grant', { id: e.id, grant: g, on })
+            const r = await api('grant', { id: e.id, grant: g, on, updatedAt: e.updatedAt, allWorkspaces })
             if (!alive.current) return
             setGrantBusy('')
             if (r.ok === true && r.entry) { setEntries((list) => (list || []).map((x) => (x.id === e.id ? Object.assign({}, x, r.entry) : x))); reloadActivity() } else sayText(say(r))
@@ -895,7 +994,10 @@ window.__ModuleLoader__.load({
               body = { id: f.id }
               const d = f.dirty
               if (d.name) body.name = v.name.trim()
-              if (d.access && f.kind !== 's3') body.access = v.access
+              if (d.access && f.kind !== 's3') {
+                body.access = v.access; body.updatedAt = f.updatedAt
+                body.allWorkspaces = f.allWorkspaces === true && !v.access.some(isSpaceG)
+              }
               if (f.kind === 's3') body.access = ['chats'] // owner only, whatever the saved entry used to say
               if ((f.kind === 'login' || f.kind === 'apikey') && d.origins) body.origins = origins
               if (d.note) body.note = v.note
@@ -1019,10 +1121,11 @@ window.__ModuleLoader__.load({
             if (!alive.current || epoch !== revealEpoch.current) return
             if (r.ok !== true) { sayText(say(r)); return }
             setKit({ value: r.kit, until: Date.now() + SHOW_MS })
+            setReloadNotices(n => n + 1)
             clearTimeout(timers.current.kit); timers.current.kit = setTimeout(() => { if (alive.current) setKit(null) }, SHOW_MS)
             reloadActivity()
           }
-          const doLock = async () => { const r = await api('lock', {}); if (r.ok === true) { hideAll(); setSel(null); setPane('detail'); await load() } else sayText(say(r)) }
+          const doLock = async () => { hideAll(); setConfirm(null); const r = await api('lock', {}); if (r.ok === true) { back(); setActions(null); setNotices(null); await load() } else sayText(say(r)) }
           const doUnlock = async () => {
             const input = passRef.current
             const phrase = input ? input.value : ''
@@ -1125,6 +1228,11 @@ window.__ModuleLoader__.load({
             const nameOf = (id) => { const x = entries.filter((y) => y.id === id)[0]; return x ? x.name : '' }
             return h('div', { className: 'kbvlt-act', 'data-kb': 'vault-activity' }, rows.map((r) => {
               const d = describeActivity(r, nameOf)
+              if (r.purpose === 'scw-servers-par1') {
+                const task = [...(actions?.tasks || []), ...(actions?.grants || [])].find(x => (x.taskId || x.id) === r.task)
+                const space = r.reason || String(r.by || '').split('ws:')[1]
+                d.why = [task?.name || task?.label || kt('Tâche', 'Task') + ' …' + String(r.task || '').slice(-6), scopes?.workspaces?.find(x => x.id === space)?.name, d.why].filter(Boolean).join(' · ')
+              }
               return h('div', { className: 'kbvlt-act-row', key: r.id },
                 svg('key', 'kbvlt-ico'),
                 h('span', null, d.text, h('small', null, when(r.at) + (whoLabel(r.by) !== '' ? ' · ' + whoLabel(r.by) : '') + (d.why !== '' ? ' · ' + d.why : ''))),
@@ -1147,7 +1255,7 @@ window.__ModuleLoader__.load({
               if (e.hasTotp === true && caps.totp !== false) rows.push(Row({ key: 't', e, field: 'totp', label: kt('Code à 6 chiffres (2FA)', '6-digit code (2FA)'), masked: '••• •••', kind: 'secret', mono: true }))
               rows.push(Static({ key: 'o', label: kt('Sites autorisés', 'Allowed sites') }, origins.map((o, i) => h('div', { key: i }, o))))
             }
-            if (e.kind === 'apikey') { rows.push(Row({ key: 'v', e, field: 'value', label: kt('Clé', 'Key'), masked: '••••••••••••', kind: 'secret', mono: true })); rows.push(Static({ key: 'o', label: kt('Service autorisé', 'Allowed service') }, origins.length > 0 ? origins.map((o, i) => h('div', { key: i }, o)) : kt('Aucun site : elle ne sert nulle part.', 'No site: it cannot be used anywhere.'))) }
+            if (e.kind === 'apikey') { rows.push(Row({ key: 'v', e, field: 'value', label: kt('Clé', 'Key'), masked: '••••••••••••', kind: 'secret', mono: true })); rows.push(Static({ key: 'o', label: kt('Service autorisé', 'Allowed service') }, origins.length > 0 ? origins.map((o, i) => h('div', { key: i }, o)) : kt('Aucun site autorisé pour les requêtes web.', 'No site is allowed for web requests.'))) }
             if (e.kind === 'secret') rows.push(Row({ key: 'v', e, field: 'value', label: kt('Valeur', 'Value'), masked: '••••••••••••', kind: 'secret', mono: true }))
             if (e.kind === 's3') {
               // The summary carries the bucket name only: credentials are never revealed, copied or put back in the editor.
@@ -1230,7 +1338,12 @@ window.__ModuleLoader__.load({
           const accessBody = (cur, flip, canDrop, busyG, kind) => {
             const sc = scopes || { teams: [], workspaces: [] }
             const chosen = new Set(cur)
-            const opt = (g, label) => h('button', { type: 'button', key: g, className: 'kbvlt-opt', role: 'switch', 'data-act': 'grant', 'data-v': g, 'aria-checked': chosen.has(g), disabled: busyG !== '' || (chosen.has(g) && !canDrop(g)) || (kind === 'card' && isTeamG(g) && !chosen.has(g)), onClick: () => flip(g) },
+            const personal = kind === 'card' || kind === 'secret'
+            const request = g => {
+              if (isSpaceG(g) && chosen.has(g) && cur.filter(isSpaceG).length === 1) { setWiden(g); return }
+              setWiden(null); flip(g)
+            }
+            const opt = (g, label) => h('button', { type: 'button', key: g, className: 'kbvlt-opt', role: 'switch', 'data-act': 'grant', 'data-v': g, 'aria-checked': chosen.has(g), disabled: busyG !== '' || (chosen.has(g) && !canDrop(g)) || (personal && isTeamG(g) && !chosen.has(g)), onClick: () => request(g) },
               h('span', null, label), h('span', { className: 'kbvlt-box', 'aria-hidden': 'true' }))
             const group = (id, title, placeholder) => {
               const spaces = id === 'spaces', prefix = spaces ? 'workspace:' : 'team:'
@@ -1248,7 +1361,7 @@ window.__ModuleLoader__.load({
               return h('section', { key: id, className: 'kbvlt-grp', 'data-kb': 'vault-access-group', 'data-group': id, 'aria-label': title },
                 h('h4', null, title, h('span', { className: 'kbvlt-gn', role: 'status' }, count + kt(count === 1 ? ' sélectionné' : ' sélectionnés', ' selected'))),
                 h('input', { type: 'search', className: 'kbvlt-accq', 'data-kb': 'vault-access-' + id, value: query, placeholder, 'aria-label': placeholder, onChange: (ev) => update(ev.target.value, 0) }),
-                shown.length ? shown.slice(start, start + size).map(([g, label]) => opt(g, label)) : h('p', { className: 'kbvlt-hint', role: 'status' }, kt('Aucun résultat.', 'No results.')),
+                shown.length ? shown.slice(start, start + size).map(([g, label]) => opt(g, label)) : h('p', { className: 'kbvlt-hint', role: 'status' }, scopes === null ? kt('Chargement…', 'Loading…') : sc.failed ? kt('Liste indisponible.', 'List unavailable.') : term ? kt('Aucun résultat.', 'No results.') : spaces ? kt('Aucun espace.', 'No workspaces.') : kt('Aucune Agent Team.', 'No Agent Teams.')),
                 last > 0 ? h('div', { className: 'kbvlt-pager' }, h('span', { 'aria-live': 'polite' }, (start + 1) + '–' + Math.min(shown.length, start + size) + kt(' sur ', ' of ') + shown.length), arrow(-1, kt('Page précédente', 'Previous page')), arrow(1, kt('Page suivante', 'Next page'))) : null,
                 h('p', { className: 'kbvlt-hint' }, spaces ? (count ? kt('Uniquement dans les espaces sélectionnés.', 'Available only in selected workspaces.') : kt('Sans sélection, tous les espaces sont autorisés.', 'No selection: available in all workspaces.')) : kt('L’accès inclut le responsable et les membres de chaque équipe sélectionnée.', 'Access includes the lead and members of each selected Agent Team.')))
             }
@@ -1257,12 +1370,14 @@ window.__ModuleLoader__.load({
                 h('span', { 'data-kb': 'vault-access-summary' }, accessSummary(cur)),
                 h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'grant-edit', 'aria-expanded': accessEdit ? 'true' : 'false', onClick: () => { hideAll(); setConfirm(null); setAccessEdit(!accessEdit); setAccessLists({}) } }, accessEdit ? kt('Fermer', 'Close') : kt('Modifier', 'Edit'))),
               accessEdit ? null : h('div', { className: 'kbvlt-chips', role: 'list' }, cur.map((g) => h('span', { key: g, role: 'listitem', className: 'kbvlt-chip grant on', 'data-kb': 'vault-access-chosen' }, h('span', { 'data-kb': 'vault-grant' }, grantLabel(g)),
-                canDrop(g) ? h('button', { type: 'button', className: 'kbvlt-x', 'data-act': 'grant-remove', 'data-v': g, disabled: busyG !== '', 'aria-label': kt('Retirer ', 'Remove ') + grantLabel(g), onClick: () => flip(g) }, '✕') : null))),
+                canDrop(g) ? h('button', { type: 'button', className: 'kbvlt-x', 'data-act': 'grant-remove', 'data-v': g, disabled: busyG !== '', 'aria-label': kt('Retirer ', 'Remove ') + grantLabel(g), onClick: () => request(g) }, '✕') : null))),
               accessEdit ? h('div', { className: 'kbvlt-accbox', 'data-kb': 'vault-access-box' },
                 opt('chats', kt('Mes conversations', 'My chats')),
-                kind === 'card' ? h('p', { className: 'kbvlt-hint' }, kt('Impossible d’ouvrir une carte à une nouvelle Agent Team.', 'Cards cannot be shared with new Agent Teams.')) : null,
-                kind !== 'card' || cur.some(isTeamG) ? group('teams', 'Agent Teams', kt('Rechercher une Agent Team', 'Search Agent Teams')) : null,
-                group('spaces', kt('Uniquement dans ces espaces', 'Only in These Workspaces'), kt('Rechercher un espace', 'Search workspaces'))) : null)
+                personal ? h('p', { className: 'kbvlt-hint' }, kind === 'card' ? kt('Aucun nouveau partage avec une équipe. Une automatisation ne peut jamais payer.', 'No new team access. Automations can never pay.') : kt('Secret local : une commande approuvée dans ta conversation peut l’utiliser. Aucun nouvel accès équipe.', 'Local secret: an approved command in your own chat can use it. No new team access.')) : null,
+                personal && cur.some(isTeamG) ? h('p', { className: 'kbvlt-hint' }, kt('Anciens droits conservés. Tu peux les retirer ici.', 'Existing permissions were retained. You can remove them here.')) : null,
+                !personal || cur.some(isTeamG) ? group('teams', 'Agent Teams', kt('Rechercher une Agent Team', 'Search Agent Teams')) : null,
+                group('spaces', kt('Uniquement dans ces espaces', 'Only in These Workspaces'), kt('Rechercher un espace', 'Search workspaces'))) : null,
+              widen && chosen.has(widen) ? ConfirmBar({ text: kt('Retirer le dernier espace rend cet élément utilisable dans tous les espaces, y compris les futurs. Continuer ?', 'Removing the last restriction allows use in all current and future workspaces. Continue?'), yes: kt('Tous les espaces', 'All workspaces'), onNo: () => setWiden(null), onYes: () => { setWiden(null); flip(widen, true) } }) : null)
           }
           const AccessCard = () => {
             if (form.kind === 's3') return h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-access' },
@@ -1275,10 +1390,44 @@ window.__ModuleLoader__.load({
             return h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-access' },
               h('div', { className: 'kbvlt-ff' + (err ? ' bad' : '') },
                 h('label', null, kt('Autorisé pour', 'Allowed for')),
-                accessBody(cur, toggleGrant, () => true, form.busy ? 'saving' : '', form.kind),
-                err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : h('p', { className: 'kbvlt-hint' }, kt('Une équipe ne voit cet élément que si tu la coches ici, ou si tu l’actives dans la page « Coffre » de l’équipe. Hors de ta propre conversation, chaque utilisation te demande ton accord (pour une équipe dans ta conversation : une heure au plus).', 'A team sees this item only if you tick it here, or turn it on in the team’s “Vault” page. Outside your own chat, every use asks for your approval (for a team in your chat: one hour at most).'))))
+                accessBody(cur, (g, all) => { toggleGrant(g); if (isSpaceG(g)) setForm(f => ({ ...f, allWorkspaces: all === true })) }, () => true, form.busy ? 'saving' : '', form.kind),
+                err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : h('p', { className: 'kbvlt-hint' }, kt('Ces choix s’appliquent après enregistrement. Un espace limite l’accès, il ne l’accorde pas.', 'Changes apply when you save. A workspace limits access; it does not grant it.'))))
           }
           /** « Allowed for » on the item page: the same summary, chips and box, each change saved at once. A ✕ that would leave nobody (no chats, no team) is not drawn: the host refuses it. */
+          const AutomationAccess = e => {
+            if (e.kind === 'login') return h('p', { className: 'kbvlt-hint' }, kt('Connexion automatique sans confirmation indisponible : une session web peut aussi modifier des données.', 'Unattended sign-in is unavailable: a web session could also change data.'))
+            if (e.kind !== 'apikey') return null
+            const text = kt('Automatisations', 'Automations')
+            const button = (label, fn, act, primary = false) => h('button', { type: 'button', className: 'kbvlt-btn sm' + (primary ? ' pri' : ''), disabled: !!grantBusy, 'data-act': act, onClick: fn }, label)
+            const panel = (...kids) => h('section', { className: 'kbvlt-auto', 'data-kb': 'vault-automation' }, h('b', null, text), ...kids)
+            if (!actions || actions.entryId !== e.id) return panel(kt('Chargement…', 'Loading…'))
+            if (!actions.ok || !Array.isArray(actions.grants)) return panel(kt('Accès indisponibles.', 'Permissions unavailable.'), button(kt('Réessayer', 'Retry'), () => setReloadGrants(n => n + 1), 'read-retry'))
+            const { grants, tasks, origin, action } = actions
+            const save = async body => {
+              if (savingPermission.current || grantBusy) return
+              savingPermission.current = true; setGrantBusy('automation')
+              const r = await api('automation-access', { ...body, entryId: e.id })
+              savingPermission.current = false
+              if (!alive.current) return
+              setGrantBusy(''); setReloadGrants(n => n + 1); reloadActivity()
+              if (!r.ok) return say2('Modification non confirmée. Vérifie la liste.', 'Change not confirmed. Check the list.')
+              say2(r.revoked ? 'Accès retiré.' : 'Lecture autorisée.', r.revoked ? 'Access revoked.' : 'Read allowed.')
+            }
+            const where = id => scopes?.workspaces?.find(x => x.id === id)?.name || kt('Espace', 'Workspace') + ' …' + id.slice(-6)
+            const close = button(kt('Annuler', 'Cancel'), () => setPicker(null), 'read-cancel')
+            if (picker?.task) {
+              const { task, days } = picker
+              return panel(h('b', null, task.name + ' · ' + e.name), h('span', null, readTitle()), h('span', null, origin + ' · ' + where(task.workspace) + ' · …' + task.id.slice(-6)),
+                h('p', { className: 'kbvlt-hint' }, kt('Une lecture par exécution, sans nouvelle confirmation. Seul le nombre revient. Aucune modification ni paiement.', 'One read per run without another prompt. Only the count returns. No changes or payments.')),
+                h('div', { className: 'kbvlt-chips' }, [7, 30, 90].map(d => h('button', { key: d, className: 'kbvlt-chip', type: 'button', 'aria-pressed': days === d, onClick: () => setPicker({ task, days: d }) }, d + kt(' jours', ' days')))),
+                h('small', null, kt('Fin sans renouvellement : ', 'Expires without renewal: ') + new Date(Date.now() + days * 86400000).toLocaleDateString(lang())),
+                h('div', { className: 'kbvlt-line' }, close, button(kt('Autoriser cette lecture', 'Allow this read'), () => save({ op: 'allow', taskId: task.id, revision: task.revision, workspace: task.workspace, action, origin, days, updatedAt: e.updatedAt, confirm: true }), 'read-allow', true)))
+            }
+            if (picker?.adding) return panel(readRows(h, tasks, picker, state => setPicker({ ...state, adding: true }), t => h('div', { key: t.id, className: 'kbvlt-line' }, h('span', null, t.name, h('small', null, where(t.workspace) + ' · …' + t.id.slice(-6))), button(kt('Examiner', 'Review'), () => setPicker({ task: t, days: 90 }), 'read-review'))), close)
+            const canUse = e.origins?.includes(origin) && action === 'scw-servers-par1'
+            return panel(grants.length ? readRows(h, grants.map(g => ({ ...g, name: g.label + ' · ' + where(g.workspace) })), picker, setPicker, g => grantRow(h, g, () => save({ op: 'revoke', id: g.id, taskId: g.taskId }), !!grantBusy)) : null,
+              !e.origins?.length ? kt('Ajoute d’abord un site autorisé.', 'Add an allowed site first.') : !canUse ? kt('Aucune lecture automatique validée pour ce site.', 'No reviewed scheduled read for this site.') : !actions.available ? kt('Catalogue indisponible.', 'Catalog unavailable.') : !tasks.length ? kt('Aucune autre tâche locale éligible dans ces espaces.', 'No other eligible local tasks in these workspaces.') : button(kt('Autoriser une lecture', 'Allow a read'), () => setPicker({ adding: true }), 'read-add'))
+          }
           const AccessView = ({ key, e }) => {
             if (e.kind === 's3') return h('div', { key, className: 'kbvlt-f kbvlt-accv kbvlt-s3-access', 'data-kb': 'vault-access-view' },
               h('span', { className: 'kbvlt-fl' }, kt('Autorisé pour', 'Allowed for')),
@@ -1286,14 +1435,15 @@ window.__ModuleLoader__.load({
             const cur = grantsOf(e.access)
             const who = cur.filter((g) => g === 'chats' || isTeamG(g)).length
             const canDrop = (g) => isSpaceG(g) || who > 1
-            const flip = (g) => {
+            const flip = (g, all) => {
               const on = cur.indexOf(g) < 0
               if (!on && !canDrop(g)) { sayText(kt('Il faut au moins tes conversations ou une équipe : coche-en une autre avant de retirer celle-ci.', 'At least your chats or one team is needed: tick another one before removing this one.')); return }
-              void flipGrant(e, g, on)
+              void flipGrant(e, g, on, all)
             }
             return h('div', { key, className: 'kbvlt-f kbvlt-accv', 'data-kb': 'vault-access-view' },
               h('span', { className: 'kbvlt-fl' }, kt('Autorisé pour', 'Allowed for')),
-              h('div', { className: 'kbvlt-fv' }, accessBody(cur, flip, canDrop, grantBusy, e.kind)))
+              h('div', { className: 'kbvlt-fv' }, accessBody(cur, flip, canDrop, grantBusy, e.kind)),
+              itemView === 'who' ? AutomationAccess(e) : actions?.entryId === e.id && actions.grants?.length ? h('button', { type: 'button', className: 'kbvlt-btn sm', onClick: () => { hideAll(); setConfirm(null); setItemView('who'); setAccessEdit(true) } }, kt('Automatisations : ', 'Automations: ') + actions.grants.length + ' ›') : null)
           }
 
           const Form = () => {
@@ -1398,7 +1548,8 @@ window.__ModuleLoader__.load({
               h('p', { className: 'kbvlt-hint' }, kt('Ce code est la clé du coffre : il le rouvre si tu perds la clé de cet ordinateur. Écris-le sur papier et garde-le ailleurs que sur cet ordinateur. Il ne s’affiche que 10 secondes, et c’est écrit dans le journal.', 'This code is the vault’s key: it reopens the vault if you lose this computer’s key. Write it on paper and keep it away from this computer. It only shows for 10 seconds, and it is written to the log.')),
               confirm !== null && confirm.field === 'kit' ? ConfirmBar({ text: confirmText(), yes: kt('Confirmer', 'Confirm'), onYes: showKit, onNo: () => setConfirm(null) }) : null,
               kit !== null ? h('div', { className: 'kbvlt-secret', 'data-kb': 'vault-kit' }, h('span', { className: 'kbvlt-mono' }, kit.value), h('span', { className: 'kbvlt-dsub' }, kt('masqué dans ', 'hidden in ') + view + ' s'), h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'copy-kit', onClick: async () => { if (await toClipboard(kit.value)) { clearClipboardLater(navigator.clipboard, kit.value); say2('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } } }, kt('Copier', 'Copy'))) : null,
-              kit === null && confirm === null ? h('div', { className: 'kbvlt-foot' }, h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'kit-again', onClick: () => setConfirm({ id: 'kit', field: 'kit', then: 'show' }) }, kt('Afficher à nouveau', 'Show again')), h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'close-form', onClick: back }, kt('C’est noté', 'I wrote it down'))) : null,
+              kit === null && confirm === null ? h('div', { className: 'kbvlt-foot' }, h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'kit-again', onClick: () => setConfirm({ id: 'kit', field: 'kit', then: 'show' }) }, kt('Afficher à nouveau', 'Show again'))) : null,
+              notices?.kit?.shownAt && !notices.kit.confirmedAt && !confirm ? h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'kit-written', onClick: () => { hideAll(); saveNotice({ op: 'confirm', confirm: true }) } }, kt('J’ai mis le kit à l’abri', 'I wrote it down')) : null,
               h('p', { className: 'kbvlt-hint' }, kt('Si la phrase secrète est oubliée ou si la clé de cet ordinateur est perdue, « J’ai mon kit de secours » rouvre le coffre avec ce kit.', 'If the passphrase is forgotten or this computer’s key is lost, “I have my recovery kit” reopens the vault with this kit.')))
           }
 
@@ -1511,6 +1662,13 @@ window.__ModuleLoader__.load({
               : pane === 'journal' ? h(React.Fragment, null, narrow ? h('button', { type: 'button', className: 'kbvlt-btn sm kbvlt-back', 'data-act': 'back', onClick: () => { setFilterTo('all'); back() } }, '← ', kt('Retour', 'Back')) : null, h('h2', { className: 'kbvlt-dtitle' }, kt('Journal', 'Activity')), h('p', { className: 'kbvlt-hint' }, kt('Chaque usage, affichage, modification et suppression, avec qui l’a demandé. Jamais une valeur.', 'Every use, reveal, change and deletion, with who asked. Never a value.')), ActivityList({ rows: activity, withItem: true }))
                 : Detail()
             content = h(React.Fragment, null,
+              home && openChat ? paymentLinks.filter(l => l.expiresAt > Date.now()).map(l => h('div', { key: l.requestId, className: 'kbvlt-banner' }, h('span', { className: 'grow' }, kt('Paiement en attente · ', 'Pending payment · ') + l.shop + ' · ' + new Date(l.expiresAt).toLocaleTimeString(lang())), h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'view-payment', onClick: () => viewPayment(l) }, kt('Voir la demande', 'View request')))) : null,
+              home && !first && notices?.kit && status.keySource !== 'env' && !notices.kit.confirmedAt ? h('div', { className: 'kbvlt-banner', 'data-kb': 'kit-reminder' }, h('span', { className: 'grow' }, notices.kit.shownAt ? kt('Kit affiché, sauvegarde non confirmée.', 'Kit shown, backup not confirmed.') : kt('Mets ton kit de secours à l’abri.', 'Keep your recovery kit safe.')), h('button', { type: 'button', className: 'kbvlt-btn sm', onClick: openKit }, kt('Vérifier', 'Review'))) : null,
+              home && !first && notices?.suggestions?.length ? h('section', { className: 'kbvlt-auto' }, h('b', null, kt('Kaby suggère', 'Kaby suggests')), notices.suggestions.map(s => {
+                const e = entries.find(x => x.id === s.id)
+                if (!e) return null
+                return h('div', { key: e.id, className: 'kbvlt-line' }, h('span', null, e.name, h('small', null, kt('Agent Teams autorisées : ', 'Agent Teams with access: ') + s.count)), h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'dismiss-notice', onClick: () => saveNotice({ op: 'dismiss', id: e.id }) }, kt('Non', 'No')), h('button', { type: 'button', className: 'kbvlt-btn sm', onClick: () => { select(e.id); setItemView('who'); setAccessEdit(true) } }, kt('Vérifier', 'Review')))
+              })) : null,
               home && !first ? homeStats() : null,
               h('div', { className: 'kbvlt-split' + (narrow ? ' narrow' : '') + (narrow && hasRight ? ' sel' : '') + (first ? ' kbvlt-first' : home ? ' kbvlt-home' : ''), 'data-kb': 'vault-split' },
                 h('div', { className: 'kbvlt-left' },
@@ -1560,9 +1718,9 @@ window.__ModuleLoader__.load({
         unknown_request: ['Cette demande n’existe plus.', 'This request no longer exists.'],
         refused_on_phone: ['Un paiement s’approuve sur l’ordinateur, pas depuis le téléphone.', 'A payment is approved on the computer, not from the phone.'],
         sign_in_required: ['Reconnecte-toi à Kybernos pour approuver.', 'Sign in to Kybernos to approve.'],
-        network: ['Kybernos ne répond pas. Rien n’a été payé.', 'Kybernos is not answering. Nothing was paid.']
+        network: ['Résultat inconnu. Vérifie la demande avant toute nouvelle action.', 'Result unknown. Check the request before taking another action.']
       }
-      const payError = (r) => { const m = PAY_ERR[r && r.error]; return m === undefined ? kt('La demande n’a pas pu être traitée. Rien n’a été payé.', 'The request could not be handled. Nothing was paid.') : kt(m[0], m[1]) }
+      const payError = (r) => { const m = PAY_ERR[r && r.error] ?? PAY_ERR.network; return kt(m[0], m[1]) }
       // The vault relay (vault lot 2): what the person's cloud computers ask of this vault, on the vault's own card above the message box. The words are the card the vault
       // always shows (relay-host.mjs builds them with cardFor), with who asks; « Allow » carries back the one-time value the list handed this card. Read every 5 s while it shows.
       const buildRelayCard = (React) => {
@@ -1572,7 +1730,7 @@ window.__ModuleLoader__.load({
           const [items, setItems] = React.useState([])
           const [busy, setBusy] = React.useState('')
           const [said, setSaid] = React.useState({})
-          const read = React.useCallback(() => {
+            const read = React.useCallback(() => {
             if (typeof document !== 'undefined' && document.hidden === true) return
             fetch('/kybernos-vault/' + 'relay', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j && j.ok === true && Array.isArray(j.requests)) setItems(j.requests) }).catch(() => null)
           }, [])
@@ -1634,31 +1792,49 @@ window.__ModuleLoader__.load({
           const [code, setCode] = React.useState('')
           const [err, setErr] = React.useState('')
           const [busy, setBusy] = React.useState(false)
+          const sending = React.useRef(false), generation = React.useRef(0), dismissed = React.useRef(new Set())
+          const [unknown, setUnknown] = React.useState(false)
           React.useEffect(() => {
             let alive = true
+            setReqs([]); setCode(''); setErr(''); setUnknown(false); sending.current = false; setBusy(false)
             const look = async () => {
+              if (!alive || sending.current) return
+              setReqs(prev => prev.some(r => r.expiresAt <= Date.now()) ? prev.filter(r => r.expiresAt > Date.now()) : prev)
               try { if (typeof document !== 'undefined' && document.hidden === true) return } catch (e) { /* no document */ }
+              const seq = ++generation.current
               const r = await call('pay/pending?session=' + encodeURIComponent(sessionId))
+              if (!alive || seq !== generation.current) return
               // On a cloud computer there is no vault, for good: asking every second would only be refused every second (R22-06).
               if (r.ok !== true && r.error === 'on_cloud_computer') { clearInterval(timer); return }
-              if (alive && r.ok === true && Array.isArray(r.requests)) setReqs((prev) => (JSON.stringify(prev) === JSON.stringify(r.requests) ? prev : r.requests))
+              if (r.ok !== true || !Array.isArray(r.requests)) { setReqs([]); return }
+              const fresh = r.requests.filter(x => x && x.requestId && Number.isFinite(x.expiresAt) && x.expiresAt > Date.now() && !dismissed.current.has(x.requestId))
+              setReqs(prev => JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh)
             }
             const timer = setInterval(look, 1000)
             look()
-            return () => { alive = false; clearInterval(timer) }
+            return () => { alive = false; generation.current++; clearInterval(timer) }
           }, [sessionId])
           const first = reqs[0]
           const id = first === undefined ? '' : first.requestId
           React.useEffect(() => { setCode(''); setErr('') }, [id]) // a code typed for one request is never carried to the next
-          if (first === undefined || first === null || first.view === undefined || first.view === null) return null
+          React.useEffect(() => {
+            if (!first) return undefined
+            const timer = setTimeout(() => { setReqs(prev => prev.filter(r => r.requestId !== id)); setCode('') }, Math.max(0, first.expiresAt - Date.now()))
+            return () => clearTimeout(timer)
+          }, [id, first?.expiresAt])
+          if (!first?.view || first.expiresAt <= Date.now()) return unknown ? h('p', { role: 'alert', className: 'kbvpay' }, payError({ error: 'network' })) : null
           const v = first.view
           const answer = async (kind) => {
-            if (busy) return
+            if (busy || sending.current || dismissed.current.has(id) || first.expiresAt <= Date.now()) return
             if (kind === 'approve' && first.needsCvv === true && cleanCode(code).length < 3) { setErr(kt(PAY_ERR.cvv_required[0], PAY_ERR.cvv_required[1])); return }
+            sending.current = true
+            const seq = ++generation.current
             setBusy(true); setErr('')
             const r = kind === 'approve' ? await call('pay/approve', { requestId: id, ...(first.needsCvv === true ? { cvv: cleanCode(code) } : {}) }) : await call('pay/cancel', { requestId: id })
+            if (seq !== generation.current) return
+            sending.current = false
             setBusy(false)
-            if (r.ok === true) { setCode(''); setReqs((prev) => prev.filter((x) => x.requestId !== id)); return }
+            if (r.ok === true || !PAY_ERR[r.error] || r.error === 'network') { dismissed.current.add(id); setUnknown(!r.ok); setCode(''); setReqs((prev) => prev.filter((x) => x.requestId !== id)); return }
             if (r.error !== 'bad_cvv' && r.error !== 'cvv_required') setCode('')
             setErr(payError(r))
             if (r.error === 'expired' || r.error === 'replaced' || r.error === 'cancelled' || r.error === 'unknown_request' || r.error === 'card_changed' || r.error === 'already_used') setReqs((prev) => prev.filter((x) => x.requestId !== id))
@@ -1666,6 +1842,7 @@ window.__ModuleLoader__.load({
           const more = reqs.length > 1 ? ' (1/' + reqs.length + ')' : ''
           return h('div', { 'data-kb': 'vault-pay', role: 'alertdialog', 'aria-label': tx(v.title), className: 'kbvpay' },
             h('div', { className: 'warn', 'data-kb': 'vault-pay-waiting' }, kt('Un paiement attend ton accord', 'A payment is waiting for your approval') + more),
+            h('p', { className: 'fine', 'data-kb': 'vault-pay-deadline' }, kt('Expire au plus tard à ', 'Expires no later than ') + new Date(first.expiresAt).toLocaleTimeString(lang())),
             h('h3', { 'data-kb': 'vault-pay-title' }, tx(v.title)),
             h('dl', null, v.rows.map((r) => [h('dt', { key: r.key + 't' }, tx(r.label)), h('dd', { key: r.key + 'd', 'data-row': r.key }, tx(r.value))])),
             v.why ? h('p', { 'data-kb': 'vault-pay-why' }, h('b', null, kt('Pourquoi on te demande : ', 'Why you are asked: ')), tx(v.why)) : null,
@@ -1713,6 +1890,7 @@ window.__ModuleLoader__.load({
           const [filter, setFilter] = React.useState('all')
           const [busy, setBusy] = React.useState('')
           const [msg, setMsg] = React.useState('')
+          const [expandId, setExpandId] = React.useState(null)
           React.useEffect(() => {
             let alive = true
             ;(async () => {
@@ -1731,14 +1909,17 @@ window.__ModuleLoader__.load({
           const lockedReason = (e) => {
             if (e.kind === 's3') return kt('Un bucket S3 reste dans tes propres conversations : il ne se partage pas.', 'An S3 bucket stays in your own chats: it is not shared.')
             if (scope === 'team' && e.kind === 'card') return kt('Une carte ne sert que dans ta propre conversation.', 'A card is used in your own chat only.')
+            if (scope === 'team' && e.kind === 'secret' && !isOn(e)) return kt('Ce secret local ne peut pas être partagé.', 'This local secret cannot be shared.')
             if (scope === 'chats' && isOn(e) && !grantsOfEntry(e).some((g) => g.indexOf('team:') === 0)) return kt('Seules tes conversations l’utilisent : pour l’enlever ici, ouvre-le d’abord à une équipe.', 'Only your chats use it: to turn it off here, open it to a team first.')
             return ''
           }
-          const flip = async (e) => {
+          const flip = async (e, allWorkspaces = false) => {
             if (e.kind === 's3') return
             if (busy !== '' || lockedReason(e) !== '') return
+            if (!allWorkspaces && scope === 'workspace' && isOn(e) && grantsOfEntry(e).filter(x => x.startsWith('workspace:')).length === 1) { setExpandId(e.id); return }
+            setExpandId(null)
             setBusy(e.id); setMsg('')
-            const r = await call('grant', { id: e.id, grant, on: !isOn(e) })
+            const r = await call('grant', { id: e.id, grant, on: !isOn(e), updatedAt: e.updatedAt, allWorkspaces })
             setBusy('')
             if (r.ok === true && r.entry) setEntries((list) => (list || []).map((x) => (x.id === e.id ? Object.assign({}, x, r.entry) : x)))
             else setMsg(typeof r.message === 'string' && r.message !== '' ? r.message : kt('Le changement n’a pas pu être enregistré.', 'The change could not be saved.'))
@@ -1783,6 +1964,7 @@ window.__ModuleLoader__.load({
                       h('span', { className: 'kbvlt-it-main' }, h('span', { className: 'kbvlt-it-t' }, e.name), h('span', { className: 'kbvlt-it-s' }, why !== '' ? why : sub(e))),
                       h('button', { type: 'button', role: 'switch', className: 'kbvsc-sw', 'aria-checked': on ? 'true' : 'false', 'aria-label': e.name, title: why || undefined, disabled: why !== '' || busy === e.id, 'data-kb': 'vault-scope-switch', onClick: () => flip(e) }, h('span', null)))
                   })),
+            expandId && scope === 'workspace' && rows.some(e => e.id === expandId) ? h('div', { className: 'kbvlt-confirm' }, h('span', null, rows.find(e => e.id === expandId).name, kt(' : autoriser tous les espaces actuels et futurs ?', ': allow all current and future workspaces?')), h('button', { type: 'button', className: 'kbvlt-btn', onClick: () => setExpandId(null) }, kt('Annuler', 'Cancel')), h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'scope-all', onClick: () => flip(rows.find(e => e.id === expandId), true) }, kt('Tous les espaces', 'All workspaces'))) : null,
             msg !== '' ? h('p', { className: 'kbvlt-err', role: 'alert', 'data-kb': 'vault-scope-error' }, msg) : null,
             head !== null ? null : h('p', { className: 'kbvlt-hint' }, hint),
             scope === 'team' ? h('div', { className: 'kbvsc-uses', 'data-kb': 'vault-scope-uses' },
@@ -1799,7 +1981,12 @@ window.__ModuleLoader__.load({
           const React = typeof require === 'function' ? require('react') : null
           if (React == null) return
           ctx.effect(() => { const s = document.createElement('style'); s.dataset.plugin = '@local/kybernos-vault'; s.textContent = CSS; document.head.appendChild(s); return () => s.remove() }, 'kybernos-vault: styles')
-          const Page = buildPage(React)
+          let openChat = null
+          try {
+            const service = ctx.get('uiWorkspace')
+            if (typeof service?.openSession === 'function') openChat = id => service.openSession(id)
+          } catch { /* No navigation service: keep approval in chat only. */ }
+          const Page = buildPage(React, openChat)
           ctx.effect(() => slots.inject('settings.section', () => slots.register(
             { name: 'settings.section', id: 'kybernos-vault', order: 33, label: () => kt('Coffre', 'Vault') },
             () => React.createElement(Page))), 'kybernos-vault: section')
@@ -1821,8 +2008,9 @@ window.__ModuleLoader__.load({
           // The « Vault » page of an agent, a team or a workspace (the core plugin draws its menu and head, see buildScopePanel).
           try {
             const VaultScope = buildScopePanel(React)
+            const AutomationView = buildAutomationView(React)
             const key = Symbol.for('kybernos.vaultScope')
-            ctx.effect(() => { globalThis[key] = (hh, props) => hh(VaultScope, props); return () => { try { delete globalThis[key] } catch (e) { /* gone */ } } }, 'kybernos-vault: scope page')
+            ctx.effect(() => { globalThis[key] = (hh, props) => props?.scope === 'automation' ? hh(AutomationView, { key: props.id, id: props.id }) : hh(VaultScope, props); return () => { try { delete globalThis[key] } catch (e) { /* gone */ } } }, 'kybernos-vault: scope page')
           } catch (e) { /* the page then says the vault is not switched on */ }
         } catch (e) { /* the section is optional */ }
       }

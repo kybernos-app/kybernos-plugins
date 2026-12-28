@@ -67,7 +67,7 @@ export function makePayOps (ctx) {
   }
   /** The state of a request, with the clock applied: a request nobody used in time is `expired`. */
   const stateOf = (r) => {
-    if ((r.state === 'prepared' || r.state === 'approved') && now() > r.expiresAt) { r.state = 'expired'; r.typedCvv = null }
+    if ((r.state === 'prepared' || r.state === 'approved') && now() >= r.expiresAt) { r.state = 'expired'; r.typedCvv = null }
     return r.state
   }
   const end = (r, state) => { r.state = state; r.typedCvv = null }
@@ -124,6 +124,7 @@ export function makePayOps (ctx) {
 
   return {
     async payPrepare (params = {}) {
+      if (params.caller?.via === 'automation') throw fail('held', 'Automations cannot prepare payments.')
       const a = params.amount
       if (!isObj(a) || !(typeof a.value === 'number' && a.value > 0 && a.value <= MAX_AMOUNT) || typeof a.currency !== 'string' || !/^[A-Z]{3}$/.test(a.currency)) throw refusal('bad_amount')
       if (typeof params.cardId !== 'string' || params.cardId === '') throw fail('bad_request', 'A card id is needed.')
@@ -185,6 +186,7 @@ export function makePayOps (ctx) {
       const s = stateOf(r)
       if (s !== 'prepared') throw refusal(dead[s] ?? 'not_approved')
       await cardNow(r)
+      if (stateOf(r) !== 'prepared') throw refusal(dead[r.state] ?? 'not_approved')
       if (r.needsCvv) {
         if (typeof cvv !== 'string' || !/^\d{3,4}$/.test(cvv)) throw refusal(typeof cvv === 'string' && cvv !== '' ? 'bad_cvv' : 'cvv_required')
         r.typedCvv = cvv
@@ -204,7 +206,8 @@ export function makePayOps (ctx) {
       return { cancelled: n }
     },
 
-    async payExecute ({ requestId, task } = {}) {
+    async payExecute ({ requestId, task, caller } = {}) {
+      if (caller?.via === 'automation') throw fail('held', 'Automations cannot pay.')
       const r = need(requestId)
       const vault = await ctx.vault()
       const uses = await ctx.uses()
@@ -214,6 +217,7 @@ export function makePayOps (ctx) {
       try {
         if (s !== 'prepared' && s !== 'approved') throw refusal(dead[s] ?? 'not_approved')
         const { row } = await cardNow(r)
+        if (stateOf(r) !== s) throw refusal(dead[r.state] ?? 'not_approved')
         // Without the owner's yes the payment may only go when the card's own settings say so; the sealed card decides again below.
         const early = decideMode({ card: settingOf(row), amount: r.amount, largest: true, sameOrigin: r.sameOrigin })
         if (r.state !== 'approved' && (!early.auto || r.forceAsk === true)) throw refusal('approval_needed')
@@ -239,6 +243,8 @@ export function makePayOps (ctx) {
             result = await payFill(pg, { top: r.top, card: r.card, tally: r.tally, amount: r.amount }, {
               allowInsecure,
               decide: ({ tally }) => vault.withSecret(r.cardId, { purpose: 'card', task: label }, (secret) => {
+                if (now() >= r.expiresAt) return { ok: false, reason: 'expired', message: REQUEST_MESSAGES.expired }
+                if (vault.version(r.cardId) !== r.cardVersion) return { ok: false, reason: 'card_changed', message: REQUEST_MESSAGES.card_changed }
                 const card = { payMode: secret.payMode === 'auto' ? 'auto' : 'ask', hasCvv: typeof secret.cvv === 'string', autoLimit: secret.autoLimit, currency: secret.currency }
                 const d = decideMode({ card, amount: r.amount, largest: isLargest(tally, r.amount), sameOrigin: r.sameOrigin })
                 if (!approved && (!d.auto || r.forceAsk === true)) return { ok: false, reason: 'approval_needed', message: REQUEST_MESSAGES.approval_needed }

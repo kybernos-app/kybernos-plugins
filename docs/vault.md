@@ -46,22 +46,30 @@ Each item says who may use it (decided 2026-12-10). It is kept in clear next to 
 
 - **My chats (no team)**: your conversations with Kaby where no AI Agent Team is active. A new item is for your chats only, and so is every item saved before this existed.
 - **A team**: tick it to let that AI Agent Team (its lead and its members) use the item. When several teams are active, the item must be open to each of them.
-- **Only in these workspaces** (optional): an item that names workspaces is used only from those.
-- **Where it is set.** In the item's form, and on the item's own page (2026-12-11, golden G.25k): one summary line (« My chats · 2 teams · 1 workspace »), only the chosen ones as chips, each with a ✕ that removes it at once, and « Edit » that opens the list by groups in place, every tick saved at once. The last choice that lets anyone use the item (your chats or a team) has no ✕: tick another one first.
+- **Only in these workspaces** (optional): an item that names workspaces is used only from those. Removing the last one would extend access to all current and future workspaces. Confirm that change explicitly. A stale confirmation does not apply to a changed item.
+- **Where it is set.** In the item's form, and on its own page. Search and paging are independent for teams and workspaces. The item page saves a confirmed change immediately; the form saves the draft only on Save. The last recipient cannot be removed from the item page. A new team cannot be added to a local secret or card. Existing permissions are not silently rewritten. A local secret may still be used by an explicitly approved local command in the owner’s chat; the absence of a web origin means it cannot be sent to a website.
 - The narrowest rule wins, never the sum: a team working in a workspace sees only what is open to that team and, if the item names workspaces, to that workspace. `vault_list` shows nothing else.
 
 **Who asks, and how long a yes lasts.** The vault knows where a call comes from: your own chat, a team, a sub-agent, an outside assistant through the Kaby MCP door, your Telegram or WhatsApp bot, a cloud computer or an automation.
 
 | Where the call comes from | The card | `vault_run` | A card that pays by itself |
 |---|---|---|---|
-| Your own chat (no team) | once per item and site, for the task (as before) | yes, with its card | yes, within its limit |
+| Your own chat (no team) | per action; reviewed reads may be reused within their scope, writes ask again | yes, with its card | no: the chat panel always asks |
 | A team in your chat | says which team asks; a yes lasts one hour at most and ends with your next message | refused | no: the payment panel asks |
 | A sub-agent, an outside assistant, Telegram/WhatsApp, a cloud computer | says who asks; asked again for every use | refused | no: the payment panel asks |
-| An automation | held, nothing is used (as before) | held | held |
+| A scheduled automation | held except for the exact preapproved inventory count below | held | prohibited |
 
 A yes given to Kaby is never a yes for a team, nor one team's for another. Hands, which holds the key, checks « Allowed for » and the `vault_run` rule again, whatever the host says. Every use is written to the activity log with who used it (`by`: the origin, the team, the workspace), never a value.
 
-**What is not done yet.** On a cloud computer the vault is not installed: its tools are on the computer's « always ask » list, and a run there is told never to ask for a secret in the chat; using your vault from a computer (the request comes back to your Mac) is a later step. The « Vault » tab in the team and workspace sheets is a later step too: for now « Allowed for » is set in the item's own form.
+### Pilot: a named scheduled read, not access to a key
+
+No permission is created by an upgrade. From **Who Can Use It**, an owner can grant an eligible personal local cron automation one pre-defined operation: the number of Elastic Metal servers visible to the selected Scaleway API key in `fr-par-1`. The site must be explicitly present. This is a fixed GET without redirects, custom headers, arbitrary paths or bodies. Only the integer count is returned, never server records. One call per run across all entries, enforced by a single-use ticket issued by Hands and the use ledger. Do not repeat an uncertain request. No chargeable resource is created. This does not grant browser sign-in, shell, payment, S3, or general API rights.
+
+The job must be active, use a fresh session and explicitly name an existing workspace. Shared chats, manual starts, trials, webhooks, teams, subagents and cloud jobs are not eligible. The scheduler binds the task to its new session and request, and re-reads the definition at dispatch. The trusted local host attests that identity to Hands, which verifies the separately sealed permission, workspace, operation, origin, item and expiry again. A copy has a different identity. A label change alone does not change the authorization. Review changed task definitions, keys, sites and scopes; revoke obsolete permissions before granting again. Changing an item's allowed sites or access makes its current permissions unusable even if the old values are restored.
+
+Choose 7, 30 or 90 days. There is no automatic renewal. Revoke from Vault or the automation overview. The next check refuses a revoked permission; a request already sent cannot be recalled. The host asks the scheduler to stop the matched run on refusal, not to replay it. An automation that needs anything else must request a manual decision in a separate owner interaction.
+
+The local reminder file holds only timestamps and identifiers for dismissed review suggestions. A suggestion describes existing team permissions, not an inferred period of inactivity. It never removes an item.
 
 ### Signing in for the assistant: its own browser
 
@@ -87,7 +95,7 @@ The assistant pays in two steps, with two tools: `vault_pay_prepare` reads the c
 
 - **What a request is bound to.** The card and its version (editing the card cancels the request), the shop's site, the exact checkout page, the real site of every card field (read from the browser, frame by frame), the one button that sends the form, and the amount and currency, which must be shown on the page. It asks nothing of the page and types nothing yet.
 - **You approve in a panel beside the chat**, outside what the assistant can see: the amount, the shop, the card (name and last four digits), the button, why you are asked, and the limits below. When the card has no saved code, **you type the code in that panel**: it goes to the vault and into the card form, and to no tool result, no history, no journal line, no note and no address. Approving is done **on the computer, in the Kybernos app**. Telegram and WhatsApp cannot approve a payment or take a code: they send you to the app. The phone link can see the request but cannot approve it.
-- **Without a request from you, only when the card says so**: automatic mode, a saved code, a currency, an amount at most the maximum **in that currency**, the amount is the largest the page shows (and the only currency on it), and every card field and the place the form sends it to are on the shop's own site. Every other case asks, and the panel says which. A scheduled run never pays: nobody can approve.
+- **The chat always asks**, even with a legacy automatic limit. A scheduled run cannot prepare or execute a payment. There is no second approval button on Home. The panel displays the server's deadline. A newer message, cancellation or a shorter wait timeout can end the request earlier.
 - **How the card gets in.** Inside Hands, like a password: the page's scripts are paused, the amounts are read again, the number, the expiry, the holder and the code (only if the form asks for one) are typed in one step and the form is sent, then the form is wiped if the page did not leave. The assistant sees none of it.
 - **Never paid**: when the request has expired (15 minutes), was replaced by a new one, you wrote a newer message in that chat, you pressed Stop or edited the card, it was already used, the page is no longer the prepared one, a **new or repeated amount** shows up after you looked (a surcharge, a conversion), or the page's text cannot be read. A page that needs its own scripts to send the card, sends it by a link (GET), has no single card form, or has more than one button to send it is refused with a message, before you are asked.
 - **« Sent » is not « paid ».** The result says the form was sent and what the page did; the assistant then reads the shop's page and tells you what it says. A step that was interrupted is `uncertain`: check the order before trying again.
@@ -97,7 +105,7 @@ The assistant pays in two steps, with two tools: `vault_pay_prepare` reads the c
 
 - The eye and the copy button ask first: « Confirm it is you ». This is **not Touch ID and not your Mac password**: only your Kybernos session is checked, for now. The confirmation exists so that a click is deliberate, and the action is written to the activity log.
 - A shown secret is in the page for **10 seconds**, then removed (also when you leave the item or the page).
-- A copied secret stays on the clipboard for **30 seconds**, then the page empties it (where the browser does not allow reading the clipboard, it is emptied anyway).
+- The page attempts to clear a copied secret after **30 seconds**, subject to browser permissions and the page staying open. A displayed one-time code is hidden at expiry or after ten seconds, whichever comes first.
 - Secrets are never in a URL, a log line, an error message or the activity file.
 
 ### Live feeds (« Afficher un flux en direct », 2026-12-18)
@@ -143,5 +151,5 @@ The kit is the vault key written as a code starting with `KBV1-` and ending with
 
 - **Settings › Vault › Recovery kit** shows it after the confirmation, for 10 seconds. It is not shown with the environment key store.
 - Write it on paper and keep it away from this computer. Do not photograph it, mail it or store it in a note on this computer.
-- Showing the kit is written to the activity log (« kit », no value).
+- Showing the kit is written to the activity log (« kit », no value). Closing the panel is not confirmation. The reminder stays until you explicitly say you stored the kit; recovery resets this declaration.
 - **« I have my recovery kit »** reopens the vault with the kit: on the lock screen (a forgotten passphrase) and when the key this computer holds no longer opens the vault (a lost Keychain item or key file). The kit is checked against this vault before anything is written: a typing mistake or the kit of another vault changes nothing. With the file or Keychain store the kit's key is put back (the key it replaces is kept beside, `key.replaced-<time>`); with the passphrase store it opens the vault for this session and the passphrase itself is unchanged. The activity log says « recover », never the kit.

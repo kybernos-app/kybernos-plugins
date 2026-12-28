@@ -27612,6 +27612,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // The cards share one grid (1, 2 or 3 columns by the width of the sheet). « What it can use » holds long lists of chips, so it takes a whole row.
       return h('div', { className: 'kba-sheet', 'data-kb': 'automation-sheet' },
         prompt,
+        typeof globalThis[Symbol.for('kybernos.vaultScope')] === 'function' && t.id ? globalThis[Symbol.for('kybernos.vaultScope')](h, { scope: 'automation', id: t.id }) : null,
         h('div', { className: 'kba-sheet-grid' }, when, where, who, canUse, safety, costCard, recent))
     }
     // The chat's Journal shell, set by the workflows-v2 block further down (it stays null if that block did not start): the Sessions pane reads a run with it.

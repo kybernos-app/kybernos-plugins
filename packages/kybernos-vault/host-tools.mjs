@@ -252,6 +252,24 @@ export function mountTools (ctx, seam, options = {}) {
     }
     const vault = createVaultTools({
       ...guards,
+      automation: {
+        async verify (exec, client, listing) {
+          const sessionId = chatOf(exec), rpcId = runs.rpc(sessionId)
+          if (!sessionId || !rpcId || agentId(exec.agent) !== sessionId || !tracksTasks || !tracksRuns || !tracksDisposal || !out.mask || onCloudComputer(options.env ?? process.env)) return null
+          const gate = globalThis[Symbol.for('kybernos.vaultAutomation')]
+          if (!gate) return null
+          const stop = () => runs.rpc(sessionId) === rpcId && gate.stop({ sessionId, rpcId })
+          let task
+          try { task = await gate.verify({ sessionId, rpcId }) } catch { task = null }
+          if (rpcId !== runs.rpc(sessionId) || !runs.isRun(sessionId) || vias.get(sessionId) !== 'automation') return null
+          let token
+          if (task && !listing) {
+            try { token = await gate.ticket({ sessionId, rpcId }, client) } catch { token = null }
+            if (runs.rpc(sessionId) !== rpcId || !token) return { stop }
+          }
+          return { task, runId: rpcId, sessionId, token, stop }
+        }
+      },
       hands: () => seam.hands(),
       browser: seam.browser ?? null,
       chatOf,
