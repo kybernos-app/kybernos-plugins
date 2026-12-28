@@ -82,6 +82,7 @@ roles:
   // ── host saveUi keeps, clears and validates the coordinator without clobbering ──
   {
     const host = read('packages/kybernos-plugin/index.js')
+    assert.match(host, /k\.ui = \{[^\n]*coordinator: typeof u\.coordinator === 'string' \? u\.coordinator : null/, 'the profile rereads the coordinator after a save')
     const start = host.indexOf('    const saveUi = async (args) => {')
     const end = host.indexOf('    // H-10 :', start)
     assert.ok(start > 0 && end > start, 'saveUi is found')

@@ -103,6 +103,14 @@ test('the strictest of several agents wins, an invalid block fails closed for ma
   assert.equal(parseMachinePolicy('machine:\n  gpu: yes\n').invalid, true)
 })
 
+test('a workspace team follows the host resolution, never a path supplied by a tool', () => {
+  const home = homeWith('workspace')
+  const file = join(home, 'workspace-team.yml')
+  writeFileSync(file, policyYaml('shop', 'small', 'no'))
+  const g = createAgentMachines({ home, agentsOf: () => ['shop'], teamFile: id => id === 'shop' ? file : null })
+  assert.equal(g.check({ agent: { id: 's1' }, name: 'gpu_chat', arguments: { file: 'another' } }).kind, 'deny')
+})
+
 test('a direct team mission cannot skip limits; a refusal reports the team only', () => {
   const home = homeWith('mission', { agents: { shop: policyYaml('shop', 'small', 'no') } })
   const stops = []

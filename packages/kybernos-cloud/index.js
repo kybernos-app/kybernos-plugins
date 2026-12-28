@@ -6852,6 +6852,7 @@ const mountTurnGate = (ctx) => {
     home: () => dshHome(),
     agentsOf: (id) => (limitsHost === null ? [] : limitsHost.agentsOf(id)),
     onStop: id => limitsHost?.machineStop(id),
+    teamFile: id => globalThis[Symbol.for('kybernos.agentTeams')]?.resolve?.(id)?.file,
     chatOf: (exec) => targetSessionOfExec(exec),
     cloudComputerOf: (chat) => {
       const target = currentComputerChoice(chat).target

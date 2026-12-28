@@ -63,7 +63,7 @@ const saysSize = (cap) => cap.cpu + ' CPU and ' + cap.memoryGb + ' GB of memory'
  * `chatOf(exec)` the chat root a call belongs to, `cloudComputerOf(chatRoot)` the already-known cloud computer or null.
  * `readFileSync` / `existsSync` can be replaced by tests.
  */
-export function createAgentMachines ({ home, agentsOf, chatOf, cloudComputerOf = () => null, onStop = () => {}, readFileSync: read = readFileSync, existsSync: exists = existsSync } = {}) {
+export function createAgentMachines ({ home, agentsOf, chatOf, teamFile = () => null, cloudComputerOf = () => null, onStop = () => {}, readFileSync: read = readFileSync, existsSync: exists = existsSync } = {}) {
   const stopped = (id, refusal) => {
     try { onStop(id) } catch { /* a journal failure never grants permission */ }
     return refusal
@@ -80,7 +80,9 @@ export function createAgentMachines ({ home, agentsOf, chatOf, cloudComputerOf =
   const policyOf = (id) => {
     const base = homeDir()
     if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(id) || typeof base !== 'string' || base === '') return { ...DEFAULT_MACHINE_POLICY, invalid: false, missing: true }
-    const path = join(base, 'kybers', id, 'kyber.yml')
+    // The host resolves the same team as Connect, including workspace teams. Never use a path from tool arguments.
+    const installed = join(base, 'kybers', id, 'kyber.yml')
+    const path = teamFile(id) || (exists(installed) ? installed : join(base, 'kybers', id, 'kyber.yaml'))
     const text = readText(path)
     if (text === null) return { ...DEFAULT_MACHINE_POLICY, invalid: exists(path), missing: true }
     return { ...parseMachinePolicy(text), missing: false }

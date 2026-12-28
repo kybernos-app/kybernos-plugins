@@ -87,4 +87,5 @@ textarea.med{width:100%;height:auto;padding:10px 12px;resize:vertical}input.med{
   .hd>.msg{order:10;flex:1 0 100%;justify-content:center}
   .hd>.msg button{flex:1}
   .mduo:has(.mth2)>select.med{width:100%;max-width:100%}
+  .mcols .rl>div>select.med{width:100%;max-width:100%;margin-left:0;flex-basis:100%}
 }

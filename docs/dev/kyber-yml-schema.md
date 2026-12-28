@@ -6,6 +6,10 @@ schema file. The schema is what the readers and writers below accept. Where two 
 An AI Agent Team (a « kyber ») is a folder `kybers/<id>/` that holds a `kyber.yml`. The file is plain YAML in a narrow subset: the readers
 are hand-written line readers, not a YAML library. Block style is what every writer produces and what every reader understands.
 
+## Machine limits
+
+The optional top-level `machine:` block uses two-space indentation. `size` accepts `any`, `small` (1 CPU, 2 GB), `medium` (2 CPU, 4 GB) or `large` (4 CPU, 8 GB). `gpu` accepts `any` or `no`. Both default to `any`. These are restrictions, not a provisioning request. Remote computers declare CPU and memory; cloud checks use the memory of the known shape. Under a cap an unknown size is denied. A GPU ban requires a confirmed GPU-free target. The monthly agent budget is independent of this block.
+
 ## Who reads and writes it
 
 | Code | Does | Reads or writes |
