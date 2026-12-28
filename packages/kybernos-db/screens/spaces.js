@@ -73,10 +73,19 @@ async function spLogs(id, sids) { if (!sids.length) { if (id) SP.docs[id] = []; 
 const keepW = (k, id, r) => { SP[k][id] = spOk(r) ? r.j : SP[k][id] ?? null; };
 const itemW = id => SP.list?.items.find(x => x.id === id), oldS = (k, ms = 15000) => { const o = !(Date.now() - SP.at[k] < ms); if (o) SP.at[k] = Date.now(); return o; };
 /* what one page of a workspace shows; each answer is drawn as it comes */
-const NEED = { over: ['instr', 'mem', 'logs', 'made'], chats: ['logs'], ctx: ['instr', 'mem', 'ctx', 'logs', 'files'], made: ['made'], abil: ['skills', 'apps', 'src', 'vault', 'logs'], comp: ['env', 'pcs'], set: [] };
+const NEED = { over: ['instr', 'mem', 'logs', 'made'], chats: ['logs'], ctx: ['instr', 'mem', 'ctx', 'logs', 'files'], made: ['made'], abil: ['skills', 'apps', 'src', 'vault', 'logs'], comp: ['env', 'pcs'], access: ['policy'], set: [] };
+const wsPolicies = new Map(), wsPolicyReads = new Map(), wsPolicyWrites = new Set();
+const wsPolicyPath = SPR + 'workspace-chat-policy';
 const wsFiles = new Map(), wsFileReads = new Map();
 const wsFilesUrl = id => SPR + 'workspace-documents?workspaceId=' + encodeURIComponent(id);
 const READ = {
+  policy: async id => {
+    const token = Symbol(); wsPolicyReads.set(id, token);
+    const r = await spCall('GET', wsPolicyPath + '?workspaceId=' + encodeURIComponent(id));
+    if (wsPolicyReads.get(id) !== token) return;
+    const valid = spOk(r) && ['all', 'selected', 'off'].includes(r.j.mode) && Number.isSafeInteger(r.j.rev) && Array.isArray(r.j.sessionIds);
+    wsPolicies.set(id, valid ? r.j : r.status === 403 ? 'local-only' : null);
+  },
   files: async id => {
     const token = Symbol(); wsFileReads.set(id, token);
     const r = await spCall('GET', wsFilesUrl(id));

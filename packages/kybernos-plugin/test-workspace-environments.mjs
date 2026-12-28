@@ -76,6 +76,14 @@ try {
   const t = e.briefOf('s1', b.saved).text
   assert.ok(t.includes('- one') && !t.includes('for w1'), 'only the context that was ticked')
   assert.ok(e.briefOf('s1', a.saved).text.includes('for w1'))
+  for (const allowContext of [() => false, () => { throw new Error('unreadable policy') }]) {
+    let reads = 0
+    const restricted = createWorkspaceEnvironments({ home, allowContext, instructions: () => { reads++; return 'secret' }, notes: () => { reads++; return ['secret'] } })
+    assert.equal(restricted.briefOf('s1', a.saved).workspaceId, 'w1')
+    assert.doesNotMatch(restricted.briefOf('s1', b.saved).text, /secret/)
+    assert.equal(reads, 0)
+  }
+  ok('an excluded chat never reads notes or instructions for a cloud brief')
   notes = []
   assert.ok(!e.briefOf('s1', b.saved).text.includes('- one'), 'the context is read when a task leaves')
   assert.equal(e.briefOf('s1', 'env_none'), null); assert.equal(e.briefOf('s2', b.saved), null, 'not from a chat of another workspace')

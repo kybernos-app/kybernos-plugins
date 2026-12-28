@@ -18,6 +18,7 @@ import { applyMachinePolicy, normalizeMachinePolicy, parseMachinePolicy } from '
 import { artifactWorkspaces } from './artifact-workspaces.mjs'
 import { createWorkspaceCreations } from './workspace-creations.mjs'
 import { creationResolver } from './workspace-creation-files.mjs'
+import { createWorkspaceChatPolicy } from './workspace-chat-policy.mjs'
 import { lookToTrash, moveToTrash, planTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { createWorkspaceMemory } from './workspace-memory.mjs'
@@ -12020,6 +12021,18 @@ function boot(ctx) {
       ctx.inject(['tools'], (scope) => {
         try { scope.tools.register(wsSources.tool) } catch { /* No tools on this profile. */ }
       })
+      const wsChatPolicy = createWorkspaceChatPolicy({ home: dshHomeSync() })
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-chat-policy', handler: async (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false })
+        if (!sameOriginStrict(req)) return sendJson(res, 403, { ok: false })
+        if (writeRefused(req, res)) return
+        // A tunnel or shared Gate session authenticates the machine, not its local owner.
+        const forwarded = ['x-kybernos-tunnel', 'x-kybernos-person', 'forwarded', 'x-forwarded-host', 'x-forwarded-for'].some(key => req.headers[key] !== undefined)
+        if (forwarded || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket?.remoteAddress) || !/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(req.headers.host)) return sendJson(res, 403, { ok: false, error: 'local-only' })
+        res.setHeader('Cache-Control', 'no-store')
+        const result = req.method === 'GET' ? wsChatPolicy.get(queryOf(req).get('workspaceId')) : wsChatPolicy.set(await readJsonBody(req, 512 * 1024))
+        return sendJson(res, result.ok ? 200 : result.error === 'changed' ? 409 : 400, result)
+      } }), 'kybernos: route workspace-chat-policy')
       // RC1 supplies AssembleContext.session directly. On older releases it lived on
       // the agent. Neither shape may override a contradictory or malformed identity.
       const workspacePromptSession = context => {
@@ -12032,7 +12045,7 @@ function boot(ctx) {
           if (source === undefined) continue
           if (source?.id !== id || (source.header?.id !== undefined && source.header.id !== id)) return null
         }
-        return id
+        return wsChatPolicy.allows(id) ? id : null
       }
       ctx.inject(['systemPrompt'], (scope) => {
         try {
@@ -12170,6 +12183,7 @@ function boot(ctx) {
       //    « Works on » and joins the text to a cloud task, through this seam; without it there is simply no environment. ──
       const wsEnvironments = createWorkspaceEnvironments({
         home: dshHomeSync(),
+        allowContext: sessionId => wsChatPolicy.allows(sessionId),
         instructions: (id) => { const r = wsInstructions.get(id); return r.ok === true ? r.text : '' },
         notes: (id) => { const r = wsMemory.get(id); return r.ok === true && r.useInChats !== false && Array.isArray(r.notes) ? r.notes.map((n) => n.text) : [] },
       })

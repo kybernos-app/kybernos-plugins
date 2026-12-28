@@ -23091,7 +23091,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
     /** The page of the module a tab of the old page became. Empty for a name nobody knows: the record then opens on its first page. */
     const kbSpacePageOf = (tab) => {
       if (typeof tab !== 'string' || tab === '') return ''
-      const pages = { over: 'over', chats: 'chats', ctx: 'ctx', made: 'made', abil: 'abil', comp: 'comp', set: 'set', Threads: 'chats', Deliverables: 'made', Sources: 'abil', details: 'ctx' }
+      const pages = { over: 'over', chats: 'chats', ctx: 'ctx', made: 'made', abil: 'abil', comp: 'comp', access: 'access', set: 'set', Threads: 'chats', Deliverables: 'made', Sources: 'abil', details: 'ctx' }
       const put = (names, page) => { for (const n of names) pages[n] = page }
       put([kbt('kbui.details'), kbt('kbui.instructions'), kbt('kbui.documents'), kbe('Memory', 'Mémoire')], 'ctx')
       put([kbt('kbui.objectifs')], 'chats')

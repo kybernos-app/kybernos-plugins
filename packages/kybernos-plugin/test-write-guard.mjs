@@ -290,6 +290,23 @@ try {
   assert.equal((await send(docs, signed, grant)).status, 200)
   assert.match(prompt('session-a'), /Approved text/)
   checkPrompt(provider, 'session-a', 'Approved text')
+  const policyPath = '/kybernos/workspace-chat-policy'
+  const readPolicy = headers => fetch(origin + policyPath + '?workspaceId=docs-a', { headers })
+  const changePolicy = (rev, mode, sessionIds = [], headers = signed) => send(policyPath, headers, { workspaceId: 'docs-a', rev, mode, sessionIds })
+  assert.equal((await readPolicy({ origin })).status, 401)
+  for (const key of ['x-kybernos-person', 'x-kybernos-tunnel', 'x-forwarded-for']) {
+    const remote = { ...signed, [key]: '1' }
+    assert.equal((await readPolicy(remote)).status, 403)
+    assert.equal((await changePolicy(0, 'all', [], remote)).status, 403)
+  }
+  assert.equal((await changePolicy(0, 'off')).status, 200)
+  assert.equal(prompt('session-a'), '')
+  assert.equal((await changePolicy(0, 'all')).status, 409)
+  assert.equal((await changePolicy(1, 'selected', ['session-b'])).status, 400)
+  assert.equal((await (await readPolicy(signed)).json()).mode, 'off')
+  assert.equal((await changePolicy(1, 'selected', ['session-a'])).status, 200)
+  checkPrompt(provider, 'session-a', 'Approved text')
+  ok('automatic context selection requires a signed local session, current revision and owned chats')
   assert.equal(prompt('session-a').split('</workspace-data>').length, 2)
   assert.equal(prompt('session-b'), '')
   assert.equal(prompt('unknown'), '')
@@ -349,6 +366,10 @@ try {
   checkPrompt(contexts.get('kybernos:workspace-instructions'), 'session-guard', 'A line a shell tried')
   checkPrompt(contexts.get('kybernos:workspace-memory'), 'session-guard', 'Private project note.')
   checkPrompt(contexts.get('kybernos:workspace-context'), 'session-guard', '/tmp')
+  assert.equal((await send(policyPath, signed, { workspaceId: 'w-write-guard', rev: 0, mode: 'off' })).status, 200)
+  for (const key of ['instructions', 'memory', 'context']) {
+    assert.equal(contexts.get('kybernos:workspace-' + key).text({ session: { id: 'session-guard' } }), '')
+  }
   ok('all four workspace providers accept RC1 and legacy session identities and reject conflicting identities')
   // scope-read: the sensitive workspace GETs need the pair (strict same origin + signed session), exactly like their POSTs.
   // The fixture stores below were written by the real pairs above: memory note, instructions, context, skills and connectors.
