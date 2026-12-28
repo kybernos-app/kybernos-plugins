@@ -86,13 +86,17 @@ export function turnsFacade (get, { folder, log = () => {} }) {
         }, new AbortController().signal)
         return !(ack !== null && typeof ack === 'object' && ack.ok === false)
       },
-      /** The conversation's model, `{ provider, model }`; false when the engine refuses it (the default then answers). */
+      /** The conversation's model, `{ provider, model, reasoningEffort? }`; false when the engine refuses it (the default then answers). */
       async model (sessionId, route) {
-        try {
-          if (typeof sc.selectModel !== 'function') return false
-          const r = await sc.selectModel({ sessionId, provider: route.provider, model: route.model })
-          if (r === null || typeof r !== 'object' || r.ok !== false) return true
-        } catch (e) { /* refused */ }
+        const { reasoningEffort, ...plain } = route
+        // A level this model does not have is refused with the model: the model alone is then asked for.
+        for (const wanted of reasoningEffort === undefined ? [plain] : [route, plain]) {
+          try {
+            if (typeof sc.selectModel !== 'function') return false
+            const r = await sc.selectModel({ sessionId, ...wanted })
+            if (r === null || typeof r !== 'object' || r.ok !== false) return true
+          } catch (e) { /* refused */ }
+        }
         log('the agent\'s model ' + route.provider + '/' + route.model + ' is refused: the default answers')
         return false
       },
@@ -115,7 +119,10 @@ export function turnsFacade (get, { folder, log = () => {} }) {
 /** The conversation a connection keeps, with the agent it belongs to: given to another agent, the connection has none until that one opens its own. */
 export const conversationOf = (store) => ({
   get: (agentId) => { const s = store.read(); return s.agent === agentId ? s.session : null },
-  set: (id, agentId) => store.patch({ session: id, agent: agentId }),
+  set: (id, agentId) => store.patch({ session: id, agent: agentId, route: null }),
+  /** The model and the thinking level this conversation was last given: changed on the agent since, it gets the new ones at its next message. */
+  route: () => store.read().route ?? null,
+  routed: (route) => store.patch({ route }),
 })
 
 /** How long a turn may go before the person is told it is long (it keeps going). */
@@ -136,12 +143,18 @@ export async function runTurn ({ facade, agent = agentOf(DEFAULT_AGENT), session
   if (held !== null) { await send(say(held === 'budget' ? 'spent' : held === 'paused' ? 'paused' : held === 'manager' ? 'nobody' : 'unavailable', { name: agent.name })); return }
   let id = session.get(agent.id)
   if (id !== null && !(await f.exists(id))) id = null
+  let opened = false
   if (id === null) {
     id = await f.create()
     if (id === null) { await send(say('unavailable')); return }
     session.set(id, agent.id)
-    // The team's own model, once, when its conversation opens; refused or gone, the person's default answers.
-    if (agent.route !== null && typeof f.model === 'function') await f.model(id, agent.route)
+    opened = true
+  }
+  // The agent's own model, when its conversation opens and when the person changed it since; refused or gone, the person's default answers.
+  const route = JSON.stringify(agent.route)
+  if (agent.route !== null && typeof f.model === 'function' && (opened || (typeof session.route === 'function' && session.route() !== route))) {
+    await f.model(id, agent.route)
+    session.routed?.(route)
   }
   const asking = f.askFirst(id)
   if (asking.ok !== true) { await send(say('unavailable')); return }

@@ -1978,6 +1978,13 @@ section('menu: what the page shows, and how an edit changes it')
   const ids = (v) => v.map((x) => x.id).join()
   const hide = (id) => (l) => { l.find((x) => x.id === id).shown = false }
   check('the default menu shows every row of this install, in the default order', ids(T.menuView(null, R)) === 'kyber,tasks,connectors,skills,aiteams,front-desk,deliverables' && T.menuView(null, R).every((v) => v.shown && v.name === v.base))
+  // « AI Agents » came out of « Teams »: an arrangement written before it follows what the person chose for Teams.
+  const born = R.flatMap((r) => (r.id === 'aiteams' ? [{ id: 'aiagents', icon: 'kybers', name: 'Agents IA' }, r] : [r]))
+  const before = (shown) => ({ v: 1, entries: [{ id: 'aiteams', shown, order: 0 }, { id: 'kyber', shown: true, order: 1 }], unlisted: 'hide', locked: false })
+  const seen = (doc) => T.menuView(doc, born).filter((v) => v.shown).map((v) => v.id).join()
+  check('an arrangement older than « AI Agents » shows it right before Teams when Teams is shown, and hides it when Teams is hidden', seen(before(true)) === 'aiagents,aiteams,kyber' && seen(before(false)) === 'kyber', [seen(before(true)), seen(before(false))])
+  const chosen = before(true); chosen.entries.push({ id: 'aiagents', shown: false, order: 2 })
+  check('...an arrangement that names « AI Agents » itself is kept as written', seen(chosen) === 'aiteams,kyber', seen(chosen))
   const hidden = T.menuEdit(null, R, hide('skills'))
   check('hiding a row stores a FULL arrangement (one entry per row), only that row hidden, new rows shown later', hidden.entries.length === 7 && hidden.entries.filter((e) => !e.shown).map((e) => e.id).join() === 'skills' && hidden.unlisted === 'show' && hidden.locked === false, hidden)
   check('...it is not the default menu, and showing the row again gives back the default menu (null)', T.menuIsDefault(hidden, R) === false && T.menuEdit(hidden, R, (l) => { l.find((x) => x.id === 'skills').shown = true }) === null)
@@ -2906,6 +2913,15 @@ section('the docs name the screen in English (A2-14)')
     const got = ratio(mix(hex('#f25a5a'), hex('#f2f1ec'), Number(m[1]) / 100), hex('#30302e'))
     check('Models dark AA: the missing-key tag and Delete read at 4.5:1 on the warm dark card (' + got.toFixed(2) + ':1)', got >= 4.5)
   }
+}
+{
+  // Owner, 2026-12-28: with the filled fields, the search bar of Models showed a grey rectangle inside its own frame. Every bar of the list exists in a client, the
+  // input inside it is left bare, and the bar itself takes the tone.
+  const bars = (/const BLOCKS_BARS = '([^']+)'/.exec(SOURCE) || [])[1].split(',')
+  const all = ['models', 'plugin', 'skills', 'hub', 'db', 'dashboards', 'documents', 'call', 'memory', 'reactions', 'slash'].map((n) => readFileSync(new URL('../kybernos-' + n + '/client.js', import.meta.url), 'utf8')).join('\n')
+  const gone = bars.filter((b) => all.indexOf(b[0] === '.' ? b.slice(1) : (/"([^"]+)"/.exec(b) || [])[1]) < 0)
+  check('filled fields: every search bar of the list is still in a client' + (gone.length ? ' (gone: ' + gone.join(' ') + ')' : ''), gone.length === 0)
+  check('filled fields: the input inside a search bar stays bare, the bar takes the tone', /textarea\):not\(:where\(' \+ BLOCKS_BARE/.test(SOURCE) && /BLOCKS_BAR \+ '\{background-color:color-mix/.test(SOURCE))
 }
 console.log('\n' + (fail === 0 ? '✓ ' : '✗ ') + pass + ' passed, ' + fail + ' failed' + (skipped > 0 ? ', ' + skipped + ' part SKIPPED (not covered)' : ''))
 process.exit(fail === 0 ? 0 : 1)

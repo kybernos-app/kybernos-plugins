@@ -79,9 +79,10 @@ export const parseSuggestion = (raw, packs) => {
 
 /**
  * One bounded call to the current model, its whole text. Never throws. `signal` is optional: once it aborts, the answer is « aborted » at once.
- * @returns {Promise<{ok:true,raw:string}|{ok:false,error:'no-model'|'timeout'|'failed'|'aborted'}>}
+ * `system` and `selection.reasoningEffort` are optional too; a call that names a thinking level leaves the temperature to the model, which refuses one while it thinks.
+ * @returns {Promise<{ok:true,raw:string,usage:object|null}|{ok:false,error:'no-model'|'timeout'|'failed'|'aborted'}>}
  */
-export const askModel = async ({ llm, selection, prompt, maxTokens, timeoutMs, purpose, signal }) => {
+export const askModel = async ({ llm, selection, prompt, maxTokens, temperature = 0, timeoutMs, purpose, signal, system }) => {
   if (llm === null || llm === undefined || typeof llm.stream !== 'function') return { ok: false, error: 'no-model' }
   if (selection === null || typeof selection !== 'object' || typeof selection.provider !== 'string' || typeof selection.model !== 'string') return { ok: false, error: 'no-model' }
   if (signal?.aborted) return { ok: false, error: 'aborted' }
@@ -94,6 +95,7 @@ export const askModel = async ({ llm, selection, prompt, maxTokens, timeoutMs, p
   const timer = setTimeout(stop, limit, 'timeout')
   signal?.addEventListener('abort', cancel, { once: true })
   let raw = ''
+  let usage = null
   let failed = false
   const read = (async () => {
     try {
@@ -102,12 +104,15 @@ export const askModel = async ({ llm, selection, prompt, maxTokens, timeoutMs, p
         // OpenCode routes by session. Each one-shot is its own conversation, never the active chat.
         ...(['opencode-go', 'opencode'].includes(selection.provider) ? { sessionId: randomUUID() } : {}),
         messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
-        maxTokens, temperature: 0, purpose, signal: control.signal,
+        ...(typeof system === 'string' ? { system } : {}),
+        ...(selection.reasoningEffort ? { reasoningEffort: selection.reasoningEffort } : { temperature }),
+        maxTokens, purpose, signal: control.signal,
       })
       for await (const chunk of stream) {
         if (control.signal.aborted) break
         if (chunk === null || typeof chunk !== 'object') continue
         if (chunk.type === 'text-delta' && typeof chunk.text === 'string') raw += chunk.text
+        else if (chunk.type === 'usage') usage = chunk.usage
         else if (chunk.type === 'finish' && chunk.reason !== null && typeof chunk.reason === 'object' && (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted')) failed = true
       }
     } catch (e) { failed = true }
@@ -118,7 +123,7 @@ export const askModel = async ({ llm, selection, prompt, maxTokens, timeoutMs, p
   signal?.removeEventListener('abort', cancel)
   if (first !== 'done') return { ok: false, error: first }
   if (failed) return { ok: false, error: 'failed' }
-  return { ok: true, raw }
+  return { ok: true, raw, usage }
 }
 
 /**

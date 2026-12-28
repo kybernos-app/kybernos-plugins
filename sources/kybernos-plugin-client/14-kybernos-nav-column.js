@@ -1,11 +1,15 @@
     // ── colonne 1 : navigation Kybernos
     const navCounts = (data) => {
-      const c = { kybers: 0, conns: 0, docs: 0, skills: 0 }
+      const c = { kybers: 0, teams: 0, agents: 0, conns: 0, docs: 0, skills: 0 }
       const seen = {}
       if (data !== null && data !== undefined) {
         for (const root of data.roots || []) {
           for (const k of root.kybers || []) {
             c.kybers += 1
+            // counted as the module lists them: a file with several roles is a team, and each of its members an agent
+            const n = (k.roles || []).length
+            if (n > 1) c.teams += 1
+            c.agents += Math.max(1, n)
             for (const r of (k.roles || [])) for (const t of (Array.isArray(r.tools) === true ? r.tools : [])) { if (seen[t] !== true) { seen[t] = true; c.conns += 1 } }
             c.docs += Array.isArray(k.docs) === true ? k.docs.length : 0
             c.skills += Array.isArray(k.skills) === true ? k.skills.length : 0
@@ -1402,7 +1406,7 @@
         // ── Budget : uniquement des chiffres reels, aucun graphe invente
         if (budgetRows.length === 0 && spentNow === null) {
           return emptyX({ kb: 'project-budget-empty', title: kbe('No budget set', 'Aucun budget défini'), text: kbe('A budget is set by an AI Agent Team. Once one of this project’s teams has one, its spending is followed here.', 'Un budget est défini par une équipe d’agents IA. Dès qu’une équipe de ce projet en a un, ses dépenses sont suivies ici.'),
-            action: { act: 'open-agent-teams', label: kbe('Open AI Agent Teams', 'Ouvrir les équipes d’agents IA'), run: () => { try { set({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null }) } catch (e) { /* page unavailable */ } } } })
+            action: { act: 'open-agent-teams', label: kbe('Open AI Agent Teams', 'Ouvrir les équipes d’agents IA'), run: () => { try { set(kbAgentsAt('teams')) } catch (e) { /* page unavailable */ } } } })
         }
         const cardBoxB = { flex: 1, minWidth: '220px', background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '16px', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '8px' }
         const remaining = spentNow === null ? null : Math.max(0, budgetTotal - spentNow)

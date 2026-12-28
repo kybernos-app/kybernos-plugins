@@ -2528,6 +2528,7 @@ const LUCIDE = {
   kbDash: ['M4 20.5h16', 'M7 17v-5', 'M12 17V6.5', 'M17 17v-8'],
   kbDoc: ['~M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M14 3v5h5', 'M9 13h6', 'M9 17h4'],
   kbScreen: ['~M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M8 21h8', 'M12 17v4'],
+  kbAgent: ['~M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20a7.5 7.5 0 0 1 15 0', 'M19 3.5v4M17 5.5h4'],
   kbBot: ['~M7 6.5h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z', 'M7 6.5h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z', 'M12 3v3.5', 'M9 12v1.5', 'M15 12v1.5'],
   // The Tools cards: one glyph per tool.
   fileCheck: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'm9 15 2 2 4-4'],
@@ -2755,6 +2756,7 @@ const KB_MENU_FIXED = Object.freeze([
   Object.freeze({ id: 'tasks', icon: 'auto', classic: 'kbBolt', nameKey: 'menu.tasks' }),
   Object.freeze({ id: 'connectors', icon: 'plug', classic: 'kbApps', nameKey: 'kbui.connecteurs' }),
   Object.freeze({ id: 'skills', icon: 'skills', classic: 'kbSpark', nameKey: 'kbui.skills' }),
+  Object.freeze({ id: 'aiagents', icon: null, classic: 'kbAgent', nameKey: 'menu.aiagents' }),
   Object.freeze({ id: 'aiteams', icon: 'teams', classic: 'kbTeam', nameKey: 'menu.aiteams' }),
   Object.freeze({ id: 'deliverables', icon: 'creations', classic: 'kbCube', nameKey: 'menu.deliverables' }),
   Object.freeze({ id: 'documents', icon: null, classic: 'kbDoc', nameKey: 'kbui.documents' }),
@@ -3639,6 +3641,7 @@ const parseKyber = (text) => {
     else if (k === 'needs') role.needs = inlineMap(v)
     else if (k === 'provider') role.provider = unquote(v)
     else if (k === 'model') role.model = unquote(v)
+    else if (k === 'reasoningEffort' || k === 'fallbackReasoningEffort') role[k] = unquote(v)
     else if (k === 'tools' || k === 'connectors') role.tools = inlineList(v)
     else if (k === 'prompt') role.prompt = unquote(v)
   }
@@ -10020,6 +10023,8 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
       else next[key] = true
       set({ expanded: next })
     }
+    // « AI Agents » and « Teams » are two entries of one page: `agentsAt` is the list it stands on, `agentsGo` moves each time somebody asks for one.
+    const kbAgentsAt = (at) => ({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null, agentsAt: at === 'teams' ? 'teams' : 'agents', agentsGo: (state.agentsGo || 0) + 1 })
     const openPanel = () => {
       set({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null })
       try { if (layoutSvc !== undefined && layoutSvc !== null && typeof layoutSvc.selectPanel === 'function') layoutSvc.selectPanel('kybers') } catch (e) { }
@@ -13454,6 +13459,18 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     /** The screens kybernos-db draws for « AI Agents » and « Teams », when that bundle is there. */
     const kbAgentScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Agents; return typeof S === 'function' ? S : null } catch (e) { return null } }
     const KB_AGENT_SCREENS_TRIES = 10
+    /** Those screens (`find` reads them), asked for again while kybernos-db loads: `undefined` until known, `null` when that bundle is not there. */
+    const useKbScreens = (find) => {
+      const [at, setAt] = React.useState(() => ({ found: find(), tries: 0 }))
+      React.useEffect(() => {
+        if (at.found !== null || at.tries >= KB_AGENT_SCREENS_TRIES) return undefined
+        const timer = window.setTimeout(() => setAt((v) => ({ found: find(), tries: v.tries + 1 })), 100)
+        return () => window.clearTimeout(timer)
+      }, [at])
+      return at.found !== null ? at.found : at.tries < KB_AGENT_SCREENS_TRIES ? undefined : null
+    }
+    /** What a module needs to show the core's own conversation over its screens, or null when this page was not given the means. */
+    const kbScreenChat = (props) => (props !== null && props !== undefined && typeof props.renderSlot === 'function' ? { Chat: KbBusinessChat, runtime: { SessionProvider: props.SessionProvider, renderSlot: props.renderSlot } } : null)
     /** The face of Kaby as a picture those screens can show. Empty when it cannot be drawn: they have an icon. */
     const kbKabyPic = () => { try { const f = window.__KB_KABY_FACE__; return f ? 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(f.svg(document, f.who(), 48))) : '' } catch (e) { return '' } }
 
@@ -13559,12 +13576,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }, [s.view])
       kbUseIconsRev()
       React.useEffect(() => { kbLoadIconNodes() }, [])
-      const [screens, setScreens] = React.useState(() => ({ found: kbAgentScreens(), tries: 0 }))
-      React.useEffect(() => {
-        if (screens.found !== null || screens.tries >= KB_AGENT_SCREENS_TRIES) return undefined
-        const timer = window.setTimeout(() => setScreens((v) => ({ found: kbAgentScreens(), tries: v.tries + 1 })), 100)
-        return () => window.clearTimeout(timer)
-      }, [screens])
+      const screens = useKbScreens(kbAgentScreens)
       const screenAct = React.useRef(() => undefined)
       React.useEffect(() => {
         const mine = (op, arg) => screenAct.current(op, arg)
@@ -14024,6 +14036,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         else if (op === 'voice') set({ view: 'spokesperson', spokesSection: null })
         else if (op === 'market') { setHubTab('marketplace'); set({ view: 'marketplace' }) }
         else if (op === 'help') setHelpOpen(true)
+        else if (op === 'at') { const now = arg === 'teams' ? 'teams' : 'agents'; if (state.agentsAt !== now) set({ agentsAt: now }) }
         else if (op === 'reload') load(undefined, true)
         else if (op === 'approvals') return typeof window.__KB_OPEN__ === 'function' && window.__KB_OPEN__({ view: 'approvals' })
         else if (op === 'templates') return KB_MARKET_TEAMS.map((x) => ({ id: x.id, name: x.name, category: x.category, desc: x.desc, mission: x.mission, tags: x.tags, look: { color: kbHex(x.color), nodes: Array.isArray(kbIconCache[x.icon]) ? kbIconCache[x.icon] : null }, members: x.roles.map((r) => ({ id: r.id, name: r.name || r.id, job: r.prompt })), steps: x.stages.length, installed: teams.some((y) => y.k.id === x.id) }))
@@ -14034,6 +14047,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         else if (op === 'save') return kbAgentSave(it, arg)
         else if (op === 'sheet') return kbAgentSheet(it, arg.role, state.data)
         else if (op === 'put') return kbAgentPut(it, arg.what, arg)
+        else if (op === 'trial') return kbAgentTrial(it, arg)
         else if (op === 'hear') return kbAgentHear(it, arg.id).catch(() => false)
         else if (op === 'insight') return host.call('kybers/insight', { kyberId: it.k.id, rootId: it.rootId, days: arg.days })
         else if (op === 'chat') kbStartChatWith({ id: String(it.k.id), label: String((it.k.ui || {}).name || it.k.id), mission: it.k.mission, category: null, agents: (it.k.roles || []).length })
@@ -14045,10 +14059,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         else return false
         return true
       }
-      if (hubTab === 'teams' && screens.found === null && screens.tries < KB_AGENT_SCREENS_TRIES) return h('p', { className: 'kbg-empty', role: 'status' }, kbt('kbui.loading'))
-      if (hubTab === 'teams' && screens.found !== null) {
+      if (hubTab === 'teams' && screens === undefined) return h('p', { className: 'kbg-empty', role: 'status' }, kbt('kbui.loading'))
+      if (hubTab === 'teams' && screens !== null) {
         return h('div', { className: 'kbg-root', 'data-kb-page': 'aiteams', style: { position: 'relative' } },
-          h(screens.found, { chat: props !== null && props !== undefined && typeof props.renderSlot === 'function' ? { Chat: KbBusinessChat, runtime: { SessionProvider: props.SessionProvider, renderSlot: props.renderSlot } } : null }),
+          h(screens, { chat: kbScreenChat(props), at: s.agentsAt === 'teams' ? 'teams' : 'agents', go: s.agentsGo || 0 }),
           (helpOpen === true ? h('div', { role: 'dialog', 'aria-modal': true, 'aria-label': kbt('kbui.kybers.vs.at'), 'data-kb': 'agents-help', style: { position: 'absolute', inset: 0, zIndex: 20, overflow: 'auto', padding: '20px', background: 'var(--dsw-alias-bg-base)' } }, helpPanel) : null),
           (hubNotice !== '' ? h('div', { role: 'status', className: 'kb8-pills', 'data-kb': 'agents-notice', style: { position: 'absolute', left: '20px', bottom: '16px', zIndex: 21 } }, h('button', { type: 'button', className: 'kb8-pill', title: kbt('kbui.close'), onClick: () => setHubNotice('') }, hubNotice)) : null),
           (shareItem !== null ? h(KbShareDialog, { item: shareItem, onClose: () => setShareItem(null) }) : null))
@@ -14287,11 +14301,18 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const pref = (kbmPrefsGet(kbAgentPrefKey(it)).roles || {})[id] || {}
       const names = {}
       for (const root of (data !== null && data !== undefined && Array.isArray(data.roots) ? data.roots : [])) for (const x of root.kybers || []) names[x.id] = String((x.ui || {}).name || x.id)
+      // Each model has its own levels: they are asked of the engine for the two this agent uses. A fallback is kept by its id alone: its provider is the one that lists it.
+      const models = kbAgentModels(data)
+      const backup = role === null ? '' : String(role.fallback || '')
+      const routes = role === null ? [] : [[role.provider, role.model], [(models.find((m) => m.id === backup && m.provider === role.provider) || models.find((m) => m.id === backup) || {}).provider, backup]].map((m) => (m[0] && m[1] ? m.join('/') : ''))
+      const thinks = routes.every((m) => m === '') ? [] : (await soft(fetch(kbApiBase() + '/thinking-levels?' + routes.map((m) => 'm=' + encodeURIComponent(m)).join('&'), { credentials: 'same-origin' }).then((r) => r.json())) || {}).models || []
+      const levels = (i, asked) => { const m = thinks[i] || { levels: [], normal: '' }; return { asked: typeof asked === 'string' ? asked : '', normal: m.normal, list: (m.levels || []).map((l) => ({ id: l.id, name: KB_EFFORT_WORDS[l.id] ? kbe(KB_EFFORT_WORDS[l.id][0], KB_EFFORT_WORDS[l.id][1]) : (l.name || l.id) })) } }
       const kp = quality !== null && quality.ok === true ? quality : null
       return {
         ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: role === null ? '' : String(role.fallback || ''),
         prompt: yml === null || role === null ? null : (kbYmlRolePrompt(yml, id) !== null ? kbYmlRolePrompt(yml, id) : (typeof role.prompt === 'string' && role.prompt.length < 600 ? role.prompt : (role.prompt ? null : ''))),
-        models: kbAgentModels(data), skills: skills || [], apps: kbAgentApps(it, yml || ''), calls: calls === null ? null : kbAgentCalls(calls, agent),
+        level: levels(0, role === null ? '' : role.reasoningEffort), fallbackLevel: levels(1, role === null ? '' : role.fallbackReasoningEffort),
+        models: models, skills: skills || [], apps: kbAgentApps(it, yml || ''), calls: calls === null ? null : kbAgentCalls(calls, agent),
         voices: voices || [], voice: typeof pref.voice === 'string' ? pref.voice : '',
         kinds: { telegram: kbAgentLogo('telegram'), whatsapp: kbAgentLogo('whatsapp') }, links: links === null ? null : links.map((l) => ({ id: l.id, kind: l.kind, logo: kbAgentLogo(l.kind), label: l.label, mine: l.agent === k.id, who: l.agent === 'kaby' ? 'Kaby' : (names[l.agent] || l.agent) })),
         starters: kbStartersFromUi(k.ui).map((s) => ({ title: s.title, prompt: s.prompt })), tags: Array.isArray((k.ui || {}).tags) ? k.ui.tags.map(String) : [],
@@ -14300,6 +14321,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         quality: kp === null || typeof kp.score !== 'number' ? null : { score: kp.score, parts: [[kbe('Your approvals', 'Tes avis'), kp.kpis.approbation.pct], [kbe('Jobs finished', 'Travaux terminés'), kp.kpis.completion.pct], [kbe('Skills', 'Skills'), kp.kpis.skills.pct], [kbe('Speed', 'Rapidité'), kp.kpis.reactivite.score]].filter((x) => typeof x[1] === 'number') }, talks: talks,
       }
     }
+    /** « Try on past requests »: the requests of a trial, then its answer to one of them. Nothing is sent to anyone. */
+    const kbAgentTrial = (it, a) => fetch(kbApiBase() + (a.id ? '/agent-trial/answer' : '/agent-trial'), { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(a.id ? { id: a.id, at: a.at } : { kyberId: it.k.id, role: a.role }) }).then((r) => r.json()).catch(() => ({ ok: false }))
     /** One voice said aloud, in the words of its own language. */
     const kbAgentHear = async (it, id) => {
       const cut = String(id).indexOf('::')
@@ -14327,6 +14350,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const KB_AGENT_WRITES = {
       model: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { provider: a.provider, model: a.model } } }),
       fallback: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { fallback: a.model } } }),
+      level: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { [a.of === 'fallback' ? 'fallbackReasoningEffort' : 'reasoningEffort']: a.id } } }),
       prompt: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { prompt: a.text } } }),
       skills: (it, a) => host.call('kybers/save', { path: it.k.file, roles: {}, skills: a.names }),
       flow: (it, a) => kbAgentFlowWrite(it, a.flow, a.act),
@@ -17708,7 +17732,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       [18, ['Creations', 'Créations'], 4, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9555ee\" d=\"M36 3l29 16v34L36 69 7 53V19Z\"></path><path fill=\"#6444cd\" d=\"M36 36l29-17v34L36 69Z\"></path><path fill=\"#ca89fa\" d=\"M7 19L36 3l29 16-29 17Z\"></path><path fill=\"#fff\" d=\"M33 8l4 9 10 3-10 4-4 9-4-9-9-4 9-3Z\"></path></svg>"],
       [4, "CRM", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"47\" cy=\"22\" r=\"11\" fill=\"#ffb43c\"></circle><rect x=\"30\" y=\"36\" width=\"34\" height=\"23\" rx=\"11.5\" fill=\"#ff7641\"></rect><circle cx=\"24\" cy=\"24\" r=\"13\" fill=\"#f84776\"></circle><path d=\"M5 56a19 19 0 0 1 38 0v5H12a7 7 0 0 1-7-5\" fill=\"#dc317d\"></path><path d=\"M37 38a19 19 0 0 1 6 14v7h-3a12 12 0 0 1-3-21\" fill=\"#a32474\"></path></svg>"],
       [7, "Growth Marketing", 3, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M6 57V38L27 17v19L6 57\" fill=\"#39dace\"></path><path d=\"M6 57h22l22-22H28\" fill=\"#079788\"></path><path d=\"M24 59L55 28\" stroke=\"#19be92\" stroke-width=\"14\" stroke-linecap=\"round\"></path><path d=\"M32 10h31v31Z\" fill=\"#12bc93\"></path><path d=\"M42 20l10 10-12 12-10-10\" fill=\"#007b72\"></path></svg>"],
-      [12, ['AI Agent Teams', 'Équipes d’agents IA'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"17\" cy=\"45\" r=\"10\" fill=\"#0bc6ab\"></circle><rect x=\"3\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#0bc6ab\"></rect><circle cx=\"55\" cy=\"45\" r=\"10\" fill=\"#3869ef\"></circle><rect x=\"41\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#3869ef\"></rect><circle cx=\"36\" cy=\"19\" r=\"10\" fill=\"#9042ab\"></circle><rect x=\"22\" y=\"30\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#9042ab\"></rect><path fill=\"#ffb132\" d=\"M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z\"></path></svg>"],
+      [19, ['AI Agents', 'Agents IA'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"33\" y=\"4\" width=\"6\" height=\"14\" rx=\"3\" fill=\"#263aa6\"></rect><circle cx=\"36\" cy=\"7\" r=\"5\" fill=\"#ffb132\"></circle><rect x=\"3\" y=\"31\" width=\"10\" height=\"18\" rx=\"5\" fill=\"#0bc6ab\"></rect><rect x=\"59\" y=\"31\" width=\"10\" height=\"18\" rx=\"5\" fill=\"#0bc6ab\"></rect><rect x=\"9\" y=\"16\" width=\"54\" height=\"48\" rx=\"15\" fill=\"#3869ef\"></rect><rect x=\"17\" y=\"26\" width=\"38\" height=\"26\" rx=\"11\" fill=\"#fff\"></rect><circle cx=\"28\" cy=\"39\" r=\"4.5\" fill=\"#263aa6\"></circle><circle cx=\"44\" cy=\"39\" r=\"4.5\" fill=\"#263aa6\"></circle></svg>"],
+      [12, ['Teams', 'Équipes'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><circle cx=\"17\" cy=\"45\" r=\"10\" fill=\"#0bc6ab\"></circle><rect x=\"3\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#0bc6ab\"></rect><circle cx=\"55\" cy=\"45\" r=\"10\" fill=\"#3869ef\"></circle><rect x=\"41\" y=\"56\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#3869ef\"></rect><circle cx=\"36\" cy=\"19\" r=\"10\" fill=\"#9042ab\"></circle><rect x=\"22\" y=\"30\" width=\"28\" height=\"10\" rx=\"5\" fill=\"#9042ab\"></rect><path fill=\"#ffb132\" d=\"M56 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z\"></path></svg>"],
       [13, ['Automations', 'Automatisations'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"12\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#3869ef\"></rect><rect x=\"25\" y=\"43\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#0bc6ab\"></rect><path fill=\"#ffb132\" d=\"M40 4L15 41h17L28 68l29-39H39Z\"></path><path fill=\"#f68132\" d=\"M32 41l25-12H32Z\"></path></svg>"],
       [14, ['Skills', 'Compétences'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9042ab\" d=\"M36 3l10 19 21 5-15 16 3 23-19-10-20 10 4-23L4 27l22-5Z\"></path><path fill=\"#fc6180\" d=\"M4 27l32 9 31-9-21-5L36 3 26 22Z\"></path><path fill=\"#ffb132\" d=\"M36 36l19 30-3-23 15-16Z\"></path></svg>"],
       [15, 'Apps', 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><g transform=\"rotate(45 36 36)\"><rect x=\"18\" y=\"5\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#3869ef\"></rect><rect x=\"18\" y=\"39\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#0bc6ab\"></rect><rect x=\"26\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect><rect x=\"40\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect></g></svg>"],
@@ -17875,7 +17900,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return () => { on = false }
       }, [tiles])
       const tags = [kbe('All','Tout'), kbe('Favorites','Favoris'), 'Web & commerce', kbe('Sales','Ventes'), kbe('Creation','Création'), kbe('AI','IA'), kbe('Customization','Personnalisation')]
-      const routes = {17:'kaby-docs',9:'studio',18:'artifacts',12:'gallery',13:'tasks',14:'skills',15:'connectors'}
+      const routes = {17:'kaby-docs',9:'studio',18:'artifacts',12:'gallery',13:'tasks',14:'skills',15:'connectors',19:'gallery'}
       const pin = name => pins.find(a => kbLauncherPin(a) && a.title === name)
       const studio = kbe('Help me create an app, change an existing app or create a view. Ask which one, then show a preview before any change.', 'Kaby, aide-moi à créer une app, modifier une app ou créer une vue. Demande-moi laquelle, puis utilise le constructeur de mes Tables ou, pour une app web indépendante, la compétence webapp-brief. Propose un aperçu avant toute modification.')
       const restart = kbLauncherRestart('Growth Marketing', 'http://127.0.0.1:4321')
@@ -17926,7 +17951,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         const over = tiles.find((t) => t.over === i)
         if (over) { try { if (over.ready !== null && await over.ready() === true) { await over.open(); return } } catch (e) { /* the card opens what it always did */ } }
-        if (routes[i]) { set(i === 12 ? {view:'gallery',nav:'kybers',detailPath:null,detailRoot:null} : {view:routes[i]}); return }
+        if (routes[i]) { set(i === 12 || i === 19 ? kbAgentsAt(i === 12 ? 'teams' : 'agents') : {view:routes[i]}); return }
         if (i === 16 && window.__KB_OPEN__?.chat?.(studio)) return
         let app = pin(name)
         const growth = 'http://127.0.0.1:4321/'
@@ -18401,12 +18426,16 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     // ── colonne 1 : navigation Kybernos
     const navCounts = (data) => {
-      const c = { kybers: 0, conns: 0, docs: 0, skills: 0 }
+      const c = { kybers: 0, teams: 0, agents: 0, conns: 0, docs: 0, skills: 0 }
       const seen = {}
       if (data !== null && data !== undefined) {
         for (const root of data.roots || []) {
           for (const k of root.kybers || []) {
             c.kybers += 1
+            // counted as the module lists them: a file with several roles is a team, and each of its members an agent
+            const n = (k.roles || []).length
+            if (n > 1) c.teams += 1
+            c.agents += Math.max(1, n)
             for (const r of (k.roles || [])) for (const t of (Array.isArray(r.tools) === true ? r.tools : [])) { if (seen[t] !== true) { seen[t] = true; c.conns += 1 } }
             c.docs += Array.isArray(k.docs) === true ? k.docs.length : 0
             c.skills += Array.isArray(k.skills) === true ? k.skills.length : 0
@@ -19803,7 +19832,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         // ── Budget : uniquement des chiffres reels, aucun graphe invente
         if (budgetRows.length === 0 && spentNow === null) {
           return emptyX({ kb: 'project-budget-empty', title: kbe('No budget set', 'Aucun budget défini'), text: kbe('A budget is set by an AI Agent Team. Once one of this project’s teams has one, its spending is followed here.', 'Un budget est défini par une équipe d’agents IA. Dès qu’une équipe de ce projet en a un, ses dépenses sont suivies ici.'),
-            action: { act: 'open-agent-teams', label: kbe('Open AI Agent Teams', 'Ouvrir les équipes d’agents IA'), run: () => { try { set({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null }) } catch (e) { /* page unavailable */ } } } })
+            action: { act: 'open-agent-teams', label: kbe('Open AI Agent Teams', 'Ouvrir les équipes d’agents IA'), run: () => { try { set(kbAgentsAt('teams')) } catch (e) { /* page unavailable */ } } } })
         }
         const cardBoxB = { flex: 1, minWidth: '220px', background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '16px', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '8px' }
         const remaining = spentNow === null ? null : Math.max(0, budgetTotal - spentNow)
@@ -34948,7 +34977,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       return Object.keys(menu.labels).map((k) => k + ': ' + kbThLabel(menu.labels[k])).join(' · ')
     }
     /** The dictionary's key of the default name of each menu row a template may rename (the names the menu shows when its registry is not there). */
-    const KB_TH_ROW_KEYS = { kyber: 'kbui.kyber', tasks: 'menu.tasks', connectors: 'kbui.connecteurs', skills: 'kbui.skills', aiteams: 'menu.aiteams', deliverables: 'menu.deliverables', dashboards: 'kbui.dashboards', documents: 'kbui.documents', projects: 'menu.projects' }
+    const KB_TH_ROW_KEYS = { kyber: 'kbui.kyber', tasks: 'menu.tasks', connectors: 'kbui.connecteurs', skills: 'kbui.skills', aiagents: 'menu.aiagents', aiteams: 'menu.aiteams', deliverables: 'menu.deliverables', dashboards: 'kbui.dashboards', documents: 'kbui.documents', projects: 'menu.projects' }
     /** The default name of a menu row in the page's language: the dictionary's, or the row's id when the dictionary does not know it. */
     const kbThRowWord = (id) => {
       const k = Object.prototype.hasOwnProperty.call(KB_TH_ROW_KEYS, id) ? KB_TH_ROW_KEYS[id] : null
@@ -35493,11 +35522,17 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // "Documents" stays hidden by KB_SHOW_DOCS: its page and its entry
     // only exist if the flag is raised.
     const kbPageHead = (title) => h('div', { className: 'kb6-head' }, h('h1', { className: 'kb6-title' }, title))
+    /** The screens kybernos-db draws for the skills, when that bundle is there. */
+    const kbSkillScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Skills; return typeof S === 'function' ? S : null } catch (e) { return null } }
+    // One page for the skills, wherever they are opened from: the module. The page of kybernos-skills only stands in when kybernos-db is not there.
     const KbSkillsView = (props) => {
+      const screens = useKbScreens(kbSkillScreens)
       // Session displayed by the host (same source as KybersMain): it follows the
       // session selection, so the page reloads on the right project.
       const us = (props !== null && props !== undefined) ? props.useSessions : null
       const sid = (typeof us === 'function') ? us((st) => (st.ids && st.ids.length ? st.ids[0] : null)) : null
+      if (screens === undefined) return h('p', { className: 'kbg-empty', role: 'status' }, kbt('kbui.loading'))
+      if (screens !== null) return h('div', { className: 'kbg-root', 'data-kb-page': 'skills' }, h(screens, { chat: kbScreenChat(props) }))
       // The Skills page draws its own header (title, help, bar, primary action) like Connectors: no outer title. The bar's tools go down as props.
       return h('div', { className: 'kbg-root', 'data-kb-page': 'skills' }, h(SkillsMount, { sessionId: sid, toolbar: { KbToolbar: KbToolbar, useToolbarState: useToolbarState } }))
     }
@@ -35865,7 +35900,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const KB_BIZ_MAX = 8
     const KB_BIZ_ID = /^[a-z][a-z0-9-]{1,23}$/
     /** The pages the core already has: a business row cannot take their id. */
-    const KB_BIZ_TAKEN = ['applications', 'pinned-app', 'gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiteams', 'deliverables', 'cloudcomputer']
+    const KB_BIZ_TAKEN = ['applications', 'pinned-app', 'gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiagents', 'aiteams', 'deliverables', 'cloudcomputer']
     const kbBizText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= max && !/[<>]/.test(v)
     /** `{ ok: true, row }` (the row as the menu keeps it) or `{ ok: false, errors }`. Never throws. */
     const kbBizCheck = (entry, taken) => {
@@ -36035,6 +36070,10 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const t = e !== undefined && kbMenuPrefsPlain(e.label) ? e.label[lang] : undefined
       return typeof t === 'string' && t !== '' ? t : null
     }
+    // A row that came out of another one: an arrangement written before it knows only the old row, so the new one stands right before it, shown or hidden like it.
+    // kybernos-theme (`menuBorn`) reads an arrangement the same way.
+    const KB_MENU_BORN = Object.freeze([['aiagents', 'aiteams']])
+    const kbMenuWithBorn = (entries) => KB_MENU_BORN.reduce((l, [id, from]) => (l.some((e) => kbMenuPrefsPlain(e) && e.id === id) ? l : l.flatMap((e) => (kbMenuPrefsPlain(e) && e.id === from ? [{ id, shown: e.shown, order: e.order }, e] : [e]))), entries)
     /**
      * The rows the person sees, in order. `rows` is `[{ id, node }]` in the default order (the rows this install draws); `prefs` a MENU DOC or null (the default menu:
      * `rows` come back as they are). A listed row is shown or hidden by its entry and goes first, by `order`; a row that is not listed keeps its default order after
@@ -36045,7 +36084,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const list = Array.isArray(rows) ? rows.filter((r) => r !== null && r !== undefined) : []
       if (prefs === null || prefs === undefined || !Array.isArray(prefs.entries)) return list.filter((r) => r.off !== true)
       const entries = new Map()
-      prefs.entries.forEach((e, i) => {
+      kbMenuWithBorn(prefs.entries).forEach((e, i) => {
         if (kbMenuPrefsPlain(e) && typeof e.id === 'string' && typeof e.shown === 'boolean' && !entries.has(e.id)) entries.set(e.id, { shown: e.shown, order: Number.isFinite(e.order) ? e.order : i, at: i })
       })
       const listed = list.filter((r) => entries.has(r.id) && entries.get(r.id).shown === true).sort((a, b) => entries.get(a.id).order - entries.get(b.id).order || entries.get(a.id).at - entries.get(b.id).at)
@@ -36712,6 +36751,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // is kbMenuDefaultIds (flags: kbMenuFlags; plugin-declared rows: kbMenuDeclared, flat after Agent Teams, no pack renames them, docs/dev/business-menu.md).
       const rowOf = (id, badge, active, onClick, extra) => row(id, Icon(kbMenuFixed(id).classic, 15), badge, active, onClick, extra)
       const declared = kbMenuDeclared()
+      const onAgents = shown === 'kybers' || shown === 'gallery' || shown === 'kaby' || shown === 'teamedit' || shown === 'teaminfo' || shown === 'detail' || shown === 'marketplace' || shown === undefined || shown === null || shown === 'spokesperson'
       const built = {
         // The Cloud Computer, right under « New chat »: its state is the dot. It opens the Kaby page, which holds the computer's details.
         // Hidden for now (KB_SHOW_CLOUD_COMPUTER_ROW): the page and the new-chat card still show the computer.
@@ -36731,7 +36771,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         tasks: () => rowOf('tasks', (KB_TASKS_COUNT !== null && KB_TASKS_COUNT !== undefined) ? KB_TASKS_COUNT : 0, shown === 'tasks', () => openPage({ view: 'tasks' }), h(KbRowState, { k: 'tasks' })),
         connectors: () => rowOf('connectors', 0, shown === 'connectors', () => openPage({ view: 'connectors' }), h(KbRowState, { k: 'connectors' })),
         skills: () => rowOf('skills', c.skills, shown === 'skills', () => openPage({ view: 'skills' }), h(KbLearnedDot)),
-        aiteams: () => rowOf('aiteams', c.kybers, shown === 'kybers' || shown === 'gallery' || shown === 'kaby' || shown === 'teamedit' || shown === 'teaminfo' || shown === 'detail' || shown === 'marketplace' || shown === undefined || shown === null, () => openPage({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null })),
+        // Two entries of the same page (kbAgentsAt): the one that is lit is the list the page stands on.
+        aiagents: () => rowOf('aiagents', s.data === null || s.data === undefined ? 0 : c.agents + 1, onAgents && s.agentsAt !== 'teams', () => openPage(kbAgentsAt('agents'))),
+        aiteams: () => rowOf('aiteams', c.teams, onAgents && s.agentsAt === 'teams', () => openPage(kbAgentsAt('teams'))),
         // The states of the rows Creations took over (Kaby's suggestions waiting on Dashboards, an app that needs a connection) show on this row now.
         deliverables: () => rowOf('deliverables', arts.length > 0 ? kbArtCountLabel(arts.length, artsCut) : 0, shown === 'artifacts' || shown === 'artview' || (typeof shown === 'string' && kbCreationSources.folds(shown) === true), () => openPage({ view: 'artifacts' }),
           kbCreationSources.list().filter((sx) => sx.foldsRow !== null).map((sx) => h(KbRowState, { key: sx.id, k: sx.foldsRow, source: sx, onOpen: (view) => openPage({ view }) }))),
@@ -36780,7 +36822,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             },
             h('span', { className: 'kb4-plus' }, Icon('plus', 15)),
             h('span', { className: 'kb4-nct' }, kbt('menu.newchat'))),
-          (KB_SHOW_NEWCHAT_SPLIT === true && pickOpen === true ? kbTeamPicker(teams, sel, () => openPage({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null }), pickAnchor) : null)),
+          (KB_SHOW_NEWCHAT_SPLIT === true && pickOpen === true ? kbTeamPicker(teams, sel, () => openPage(kbAgentsAt('teams')), pickAnchor) : null)),
         // The rows, in the person's arrangement (kbMenuArrange): the default order and the rows this install draws come from kbMenuDefaultIds, the rows themselves from `built` above.
         rowsShown.map((r) => r.node),
         h(KbPinnedAppsBlock, { shown, pinnedAppId: state.pinnedAppId, openPage, artifacts: arts }),

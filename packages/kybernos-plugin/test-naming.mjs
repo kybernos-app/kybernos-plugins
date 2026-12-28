@@ -50,12 +50,14 @@ const kyberLeft = (s) => {
 console.log('kybernos-plugin — one name for one object')
 
 // 1. the nav entry, the page and the right-panel tab agree
-for (const key of ['menu.aiteams', 'kbui.kybers', 'ui.team.guide', 'kbtg.kybers']) {
+// The menu names the two lists of that page (decided 2026-12-27).
+assert.deepEqual([dict.get('menu.aiagents'), dict.get('menu.aiteams')].map((v) => [v.en, v.kybernos]), [['AI Agents', 'Agents IA'], ['Teams', 'Équipes']])
+for (const key of ['kbui.kybers', 'ui.team.guide', 'kbtg.kybers']) {
   assert.equal(dict.get(key).en, 'AI Agent Teams', key)
   assert.equal(dict.get(key).kybernos, 'Équipes d’agents IA', key)
 }
 assert.equal(dict.get('kbui.marketplace.tab').en, 'Marketplace')
-ok('the sidebar entry, the page title, the right-panel tab and the chip all say « AI Agent Teams » / « Équipes d’agents IA »; the second tab says « Marketplace »')
+ok('the menu says « AI Agents » and « Teams »; the page title, the right-panel tab and the chip all say « AI Agent Teams » / « Équipes d’agents IA »; the second tab says « Marketplace »')
 
 // 2. « Kyber » is not a label, in any string of the dictionary, in either language
 // The one exception, on purpose: « Kyber » is also the name of the person's OWN assistant (ADR 0053: the one that answers them on Telegram and works on their

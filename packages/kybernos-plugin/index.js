@@ -57,7 +57,7 @@ import { kbArtifactsCut } from './art-limit.mjs'
 import { KB_OFFICE_EXTS, kbIsOfficeLock } from './art-office.mjs'
 import { defaultState as onboardingDefault, publicView as onboardingView, complete as onboardingComplete, replay as onboardingReplay, chooseDomain as onboardingChooseDomain, aboutView as onboardingAbout, ownGoalsView as onboardingOwnGoals, customFieldView as onboardingCustomField, guidanceChoice as onboardingGuidanceChoice, hasFinished as onboardingHasFinished, setGuidance as onboardingSetGuidance, setAbout as onboardingSetAbout } from './onboarding-state.mjs'
 import { proposeView } from './project-view.mjs'
-import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, fieldGuidance as onboardingFieldGuidance } from './onboarding-assist.mjs'
+import { askModel, suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, fieldGuidance as onboardingFieldGuidance } from './onboarding-assist.mjs'
 import { ORCHESTRATION_PROMPT, UI_DELIVERY_PROMPT } from './default-prompts.mjs'
 import { mountTurnDiscipline } from './turn-discipline.mjs'
 import { lookup as onboardingLookup, lookupInput as onboardingLookupInput, makePageReader as onboardingPageReader } from './onboarding-lookup.mjs'
@@ -119,6 +119,8 @@ import { installReady as installReadyLanguages, loadKeys as loadLanguagePackKeys
 // retry-policy.mjs.
 import { appliquerPlafondRetries } from './retry-policy.mjs'
 import { syncTeamModelRoutes, createSubagentRouteGate } from './team-model-routes.mjs'
+import { LEVEL_RE, createThinking, levelFor, levelsOf, rolesOfNames } from './agent-thinking.mjs'
+import { pick as pickRequests, requestsOf, trialPrompt, trialSystem } from './agent-trial.mjs'
 // ── The product's name on outbound calls (28/10/2026) ──────────────────────
 // Provider requests left with the ENGINE's attribution (`deepseek-harness/<version> (+github url)`),
 // which showed up in the providers' request logs: the brand of the engine, not of the product the
@@ -1401,6 +1403,7 @@ const parseKyber = (text) => {
     else if (k === 'provider') role.provider = unquote(v)
     else if (k === 'model') role.model = unquote(v)
     else if (k === 'fallback') role.fallback = unquote(v)
+    else if (k === 'reasoningEffort' || k === 'fallbackReasoningEffort') role[k] = unquote(v)
     else if (k === 'tools' || k === 'connectors') role.tools = inlineList(v)
     else if (k === 'prompt') role.prompt = unquote(v)
   }
@@ -5084,6 +5087,98 @@ function boot(ctx) {
       detail.sort((a, b) => b.tokens - a.tokens)
       return { usd: usd, missing: missing, detail: detail, pricedTokens: pricedTokens, priced: detail.length > 0 }
     }
+    // ── « Try on past requests » (agent-trial.mjs) ──────────────────────────
+    const TRIAL_CHATS = 8
+    const TRIAL_BYTES = 8 * 1024 * 1024
+    const TRIAL_READ_MS = 4000
+    const TRIAL_ANSWER_MS = 120000
+    /** The requests of the trials that are open, by id: the page then names one, and never sends words of its own. */
+    const trials = new Map()
+    const teamsSeam = () => globalThis[Symbol.for('kybernos.agentTeams')]
+    const isLeadRole = (r) => typeof r.kind === 'string' && /^(team[ -]?)?lead(er)?$/i.test(r.kind)
+    /** The agent a request names: a role of a team, or without one the only role or the lead. */
+    const trialAgent = (body) => {
+      const req = body !== null && typeof body === 'object' ? body : {}
+      const team = typeof req.kyberId === 'string' ? teamsSeam()?.resolve(req.kyberId) ?? null : null
+      if (team === null) return null
+      const front = team.roles.find(isLeadRole) ?? (team.roles.length === 1 ? team.roles[0] : undefined)
+      const role = typeof req.role === 'string' && req.role !== '' ? team.roles.find((r) => r.id === req.role) : front
+      return role === undefined ? null : { team, role, front: role === front }
+    }
+    const startTrial = async (body) => {
+      const agent = trialAgent(body)
+      if (agent === null) return { ok: false, error: 'unknown_agent' }
+      const { team, role, front } = agent
+      const dsh = await dshHomeOrNull()
+      const { journals } = await listIndexJournals()
+      const bare = (id) => String(id).replace(/^session-/, '')
+      const own = new Set()
+      if (dsh !== null) {
+        for (const x of kbInsightActive(joinPath(joinPath(dsh, 'kybers'), '.active'), team.id, null, null).sessions) own.add(bare(x.sessionId))
+      }
+      const connect = globalThis[Symbol.for('kybernos.connect')]
+      const temporary = (id) => (globalThis[Symbol.for('kybernos.temporarySessions')]?.keep?.(id) ?? null) !== null
+      const isOwn = (id) => front && (own.has(bare(id)) || connect?.agentOfSession?.(id) === team.id)
+      const teams = [{ id: team.id, roles: team.roles.map((r) => r.id) }]
+      const chats = []
+      const names = new Map()
+      const until = Date.now() + TRIAL_READ_MS
+      // Its own conversations first, then the work a lead gave it; the most recent of each.
+      const mine = journals.filter((j) => isOwn(j.sessionId))
+      for (const j of [...mine, ...journals.filter((x) => !mine.includes(x))]) {
+        if (chats.length >= TRIAL_CHATS || Date.now() > until) break
+        if (j.size > TRIAL_BYTES || temporary(j.sessionId)) continue
+        let events = []
+        let parent = ''
+        try {
+          const text = decodeZstdFrames(readFileSync(j.path)) ?? ''
+          events = eventsFromLogText(text)
+          parent = bare(JSON.parse(text.slice(0, text.indexOf('\n'))).parentSession ?? '')
+        } catch (e) { continue }
+        // A lead's conversation says how it named each member; it ends after theirs, so it is read before them.
+        for (const e of events) if (e.type === 'subagent/catalog' && typeof e.data?.name === 'string') names.set(e.data.childId, e.data.name)
+        const label = events.find((e) => e.type === 'subagent/descriptor')?.data?.label
+        const called = [names.get(j.sessionId), label].filter((n) => typeof n === 'string')
+        const member = typeof label === 'string'
+        // A role id alone (« support ») is this team's only in a chat where this team works: another team may have one of that name.
+        const named = member && (own.has(parent) || called.some((n) => n.toLowerCase().replace(/^\[/, '').startsWith(team.id)))
+        if (member ? !named || !rolesOfNames(called, teams).some((x) => x.role === role.id) : !mine.includes(j)) continue
+        const found = requestsOf(events, { member })
+        if (found.length > 0) chats.push(found)
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+      const requests = pickRequests(chats)
+      const id = randomUUID()
+      trials.set(id, { kyberId: team.id, role: role.id, requests })
+      if (trials.size > 20) trials.delete(trials.keys().next().value)
+      return { ok: true, id, requests: requests.map(({ at, question, answer }) => ({ at, question, answer })) }
+    }
+    const answerTrial = async (body) => {
+      const open = body !== null && typeof body === 'object' ? trials.get(body.id) : undefined
+      const request = open?.requests[body.at]
+      const agent = open === undefined ? null : trialAgent(open)
+      if (request === undefined || agent === null) return { ok: false, error: 'unknown_trial' }
+      const { team, role } = agent
+      const limits = globalThis[Symbol.for('kybernos.agentLimits')]
+      // A paused agent is tried before it is put to work; one that spent its budget is not.
+      if (limits?.start(team.id).why === 'budget') return { ok: false, error: 'budget' }
+      let selection = typeof role.provider === 'string' && typeof role.model === 'string' ? { provider: role.provider, model: role.model } : null
+      if (selection === null) try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
+      const llm = ctx.get('llm')
+      if (selection !== null) {
+        const level = levelFor(role, selection)
+        const { levels } = await levelsOf(llm, selection.provider, selection.model)
+        selection = { ...selection, ...(levels.some((l) => l.id === level) ? { reasoningEffort: level } : {}) }
+      }
+      let lessons = []
+      try {
+        lessons = readFileSync(joinPath(joinPath(dirname(team.file), 'memory'), 'lessons.jsonl'), 'utf8').split('\n').flatMap((l) => { try { const t = JSON.parse(l).text; return typeof t === 'string' && t.trim() !== '' ? [t.trim()] : [] } catch (e) { return [] } })
+      } catch (e) { /* it has learned nothing yet */ }
+      const asked = await askModel({ llm, selection, system: trialSystem(team, role, lessons), prompt: trialPrompt(request), temperature: undefined, timeoutMs: TRIAL_ANSWER_MS, purpose: 'kybernos-agent-trial' })
+      if (asked.ok !== true) return asked
+      try { limits?.spent?.(team.id, selection, asked.usage) } catch (e) { /* the answer stands */ }
+      return asked.raw.trim() === '' ? { ok: false, error: 'empty' } : { ok: true, answer: asked.raw.trim() }
+    }
     const readInsight = async (args) => {
       const req = args !== null && args !== undefined && typeof args === 'object' ? args : {}
       const kyberId = str(req.kyberId)
@@ -6537,6 +6632,8 @@ function boot(ctx) {
         provider,
         model,
         fallback: typeof role.fallback === 'string' ? role.fallback : null,
+        reasoningEffort: typeof role.reasoningEffort === 'string' ? role.reasoningEffort : null,
+        fallbackReasoningEffort: typeof role.fallbackReasoningEffort === 'string' ? role.fallbackReasoningEffort : null,
         key,
         needs: needsOut,
         status,
@@ -7233,7 +7330,9 @@ function boot(ctx) {
       }
       return [padKey + 'prompt: ' + yamlScalar(t)]
     }
-    const applyRole = (lines, roleId, provider, model, prompt, fallback) => {
+    /** The thinking levels a request sets on a role: a level of a model, or '' to go back to the model's own. */
+    const roleLevels = (r) => Object.fromEntries(['reasoningEffort', 'fallbackReasoningEffort'].filter((k) => r[k] === '' || (typeof r[k] === 'string' && LEVEL_RE.test(r[k]))).map((k) => [k, r[k]]))
+    const applyRole = (lines, roleId, provider, model, prompt, fallback, levels = {}) => {
       let rolesAt = -1
       for (let i = 0; i < lines.length; i += 1) { if (/^roles:\s*$/.test(lines[i]) === true) { rolesAt = i; break } }
       if (rolesAt < 0) return { lines, applied: false, note: 'roles section missing' }
@@ -7279,6 +7378,8 @@ function boot(ctx) {
           if (mm !== null && model !== '') { out.push(mm[1] + 'model: ' + model); continue }
           const fm = /^(\s*)fallback:\s*(.*)$/.exec(line)
           if (fm !== null && fallback !== undefined) { if (fallback === '') { /* retiré */ } else out.push(fm[1] + 'fallback: ' + fallback); continue }
+          const lm = /^(\s*)(reasoningEffort|fallbackReasoningEffort):/.exec(line)
+          if (lm !== null && levels[lm[2]] !== undefined) continue // written again below, or removed
           // prompt : remplacé (avec son bloc `|` éventuel) quand fourni.
           const pp = /^(\s*)prompt:\s*(.*)$/.exec(line)
           if (pp !== null && prompt !== undefined) {
@@ -7303,6 +7404,8 @@ function boot(ctx) {
       if (model !== '' && gotM === false) out.push(pad + 'model: ' + model)
       if (prompt !== undefined && gotPrompt === false) out.push.apply(out, serializeRolePrompt(prompt, eIndent + 2))
       if (fallback !== undefined && fallback !== '' && gotF === false) out.push(pad + 'fallback: ' + fallback)
+      const put = Object.keys(levels).filter((k) => levels[k]).map((k) => pad + k + ": '" + levels[k] + "'")
+      out.splice(1, 0, ...put)
       return { lines: lines.slice(0, ei).concat(out, lines.slice(eend)), applied: true }
     }
     // ── Racine du dépôt qui héberge le plugin ────────────────────────────────
@@ -8849,8 +8952,9 @@ function boot(ctx) {
           const model = typeof r.model === 'string' ? r.model.trim() : ''
           const prompt = typeof r.prompt === 'string' ? r.prompt : undefined
           const fallback = typeof r.fallback === 'string' ? r.fallback.trim() : undefined
-          if (provider === '' && model === '' && prompt === undefined && fallback === undefined) continue
-          const res = applyRole(working, roleId, provider, model, prompt, fallback)
+          const levels = roleLevels(r)
+          if (provider === '' && model === '' && prompt === undefined && fallback === undefined && Object.keys(levels).length === 0) continue
+          const res = applyRole(working, roleId, provider, model, prompt, fallback, levels)
           working = res.lines
           if (res.applied === false) roleNotes.push(res.note || ('role ' + roleId + ' unchanged'))
         }
@@ -8877,12 +8981,14 @@ function boot(ctx) {
           const rm = typeof r.model === 'string' ? r.model.trim() : ''
           const rfb = typeof r.fallback === 'string' ? r.fallback.trim() : undefined
           const rpr = typeof r.prompt === 'string' ? r.prompt : undefined
-          if (rp === '' && rm === '' && rpr === undefined && rfb === undefined) continue
+          const levels = roleLevels(r)
+          if (rp === '' && rm === '' && rpr === undefined && rfb === undefined && Object.keys(levels).length === 0) continue
           let found = null
           for (const rr of after.roles) { if (rr.id === roleId) { found = rr; break } }
           if (found === null) return { ok: false, error: 'validation: role ' + roleId + ' not found after the edit' }
           if (rp !== '' && found.provider !== rp) return { ok: false, error: 'validation: provider of role ' + roleId + ' inconsistent' }
           if (rm !== '' && found.model !== rm) return { ok: false, error: 'validation: model of role ' + roleId + ' inconsistent' }
+          for (const k of Object.keys(levels)) if (String(found[k] ?? '') !== levels[k]) return { ok: false, error: 'validation: thinking level of role ' + roleId + ' inconsistent' }
           if (rfb !== undefined && String(found.fallback === null || found.fallback === undefined ? '' : found.fallback) !== rfb) return { ok: false, error: 'validation: fallback of role ' + roleId + ' inconsistent' }
           if (rpr !== undefined) {
             // A block of several lines is read back exactly (parseKyber keeps a one-line summary of it); a one-line value by parseKyber.
@@ -12589,6 +12695,24 @@ function boot(ctx) {
           sessionId: q.get('sessionId'),
         }))
       } }), 'kybernos: route quality')
+      // The thinking levels of the models an agent uses: `m` = `provider/model`, twice at most. Asked of the engine, so they are the ones it accepts.
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/thinking-levels', handler: async (req, res) => {
+        if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
+        const asked = queryOf(req).getAll('m').slice(0, 2)
+        const found = await Promise.all(asked.map((m) => levelsOf(ctx.get('llm'), m.slice(0, m.indexOf('/')), m.slice(m.indexOf('/') + 1))))
+        sendJson(res, 200, { ok: true, models: found })
+      } }), 'kybernos: route thinking-levels')
+      for (const [path, run] of [['agent-trial', startTrial], ['agent-trial/answer', answerTrial]]) {
+        ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/' + path, handler: async (req, res) => {
+          if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+          if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+          // It reads past conversations and spends the person's model quota, so the signed session is needed too.
+          if (writeRefused(req, res)) return
+          let body = null
+          try { body = await readJsonBody(req, 2000) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
+          sendJson(res, 200, await run(body))
+        } }), 'kybernos: route ' + path)
+      }
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/quality-feedback', handler: async (req, res) => {
         if (req.method === 'POST') {
           if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
@@ -14988,6 +15112,12 @@ export function apply(ctx) {
                 log: (s) => console.warn('[kybers] ' + s),
             }))
         } catch (kbRoutesError) { console.warn('[kybers] team model routes gate: not mounted — ' + String(kbRoutesError && kbRoutesError.message ? kbRoutesError.message : kbRoutesError)) }
+        // The thinking level of a member, from its role (agent-thinking.mjs).
+        try {
+            const thinking = createThinking({ llm: () => ctx.get('llm'), teams: () => globalThis[Symbol.for('kybernos.agentTeams')], log: (s) => console.warn('[kybers] ' + s) })
+            ctx.on('tools/pre-execute', thinking.call)
+            ctx.on('agent/created', thinking.created)
+        } catch (kbThinkingError) { console.warn('[kybers] thinking levels: not mounted — ' + String(kbThinkingError && kbThinkingError.message ? kbThinkingError.message : kbThinkingError)) }
         if (profils.mode === 'auto') console.warn('[kybers] tool profiles: on (auto, full fallback)')
         else if (profils.mode === 'off') console.warn('[kybers] tool profiles: off (KYBERNOS_TOOL_PROFILES)')
     } catch (kbProfilsError) {

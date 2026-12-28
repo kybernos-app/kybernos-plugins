@@ -67,9 +67,9 @@ console.log('Kaby and Agent Teams have their own glyph in the sidebar')
   check('the row of Kaby and the row of Agent Teams use different line icons', entry('kyber') !== null && entry('teams') !== null && entry('kyber') !== entry('teams'), [entry('kyber'), entry('teams')])
   check('both are drawn (not a name the icon table does not know)', glyph(entry('kyber')) !== null && glyph(entry('teams')) !== null && glyph(entry('kyber')) !== glyph(entry('teams')))
   check('the Kaby row draws its classic icon', entry('kyber') === 'kbBot')
-  // the nine rows of the sidebar are distinct among themselves in the classic set too
+  // the ten rows of the sidebar are distinct among themselves in the classic set too
   const values = fixed.map((d) => d.classic)
-  check('the nine classic menu icons are all different', values.length === 9 && new Set(values).size === 9, values)
+  check('the ten classic menu icons are all different', values.length === 10 && new Set(values).size === 10, values)
 }
 
 console.log(failed === 0 ? '\nOK' : '\n' + failed + ' failure(s)')

@@ -119,9 +119,13 @@ export function createLimitsHost (io) {
     if (u === null || typeof u !== 'object') return
     const ids = agentsOf(session.id)
     if (ids.length === 0) return
+    spent(ids, e.data.message?.source ?? {}, u)
+  }
+
+  /** What one answer of these agents cost. */
+  const spent = (ids, from, u) => {
     const n = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
     const usage = { input: n(u.inputTokens), output: n(u.outputTokens), cacheRead: n(u.cacheReadTokens), cacheWrite: n(u.cacheWriteTokens) }
-    const from = e.data.message?.source ?? {}
     let usd = null
     try { usd = io.price(from.provider, from.model, usage) } catch (err) { usd = null }
     limits.note(ids, { usd: typeof usd === 'number' && Number.isFinite(usd) ? usd : null, tokens: usage.input + usage.output + usage.cacheRead + usage.cacheWrite })
@@ -141,8 +145,8 @@ export function createLimitsHost (io) {
     return r
   }
 
-  /** For another bundle, before it starts an agent: `{ ok: true }` or `{ ok: false, why: 'paused' | 'manager' | 'budget' | 'unreadable' }`. A budget that asks lets it start: the question comes with its first action. `born(id)`: an agent made from a sentence starts paused. `gone(id)`: one the person deleted leaves only a pause behind. */
-  const seam = Object.freeze({ version: 1, start: (id) => { const v = isAgentId(id) ? limits.check([id]) : { go: 'yes' }; return v.go === 'no' ? { ok: false, why: v.why } : { ok: true } }, born: (id) => limits.born(id), gone: (id) => limits.gone(id) })
+  /** For another bundle, before it starts an agent: `{ ok: true }` or `{ ok: false, why: 'paused' | 'manager' | 'budget' | 'unreadable' }`. A budget that asks lets it start: the question comes with its first action. `born(id)`: an agent made from a sentence starts paused. `gone(id)`: one the person deleted leaves only a pause behind. `spent(id, { provider, model }, usage)`: an answer it gave outside a session (a trial). */
+  const seam = Object.freeze({ version: 1, start: (id) => { const v = isAgentId(id) ? limits.check([id]) : { go: 'yes' }; return v.go === 'no' ? { ok: false, why: v.why } : { ok: true } }, born: (id) => limits.born(id), gone: (id) => limits.gone(id), spent: (id, from, usage) => { if (isAgentId(id) && from && usage) spent([id], from, usage) } })
 
   return { gate, result, event, set, view: () => limits.view(), agentsOf, seam }
 }

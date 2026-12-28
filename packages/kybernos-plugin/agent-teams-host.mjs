@@ -2,7 +2,7 @@
 // pages, client.js). Kybernos Connect asks it who a bot or a number was given to, and what that agent is told. Read-only, and the same shapes as the browser's seam:
 //
 //   list()        [{ id, name, icon, color, members, roles }]   (`roles`: their ids)
-//   resolve(id)   { id, name, mission, topology, skills, file, roles: [{ id, kind, provider, model, prompt }], stages: [{ id, roles, gate }] } or null
+//   resolve(id)   { id, name, mission, topology, skills, file, roles: [{ id, kind, provider, model, fallback, reasoningEffort, fallbackReasoningEffort, prompt }], stages: [{ id, roles, gate }] } or null
 //
 // A team is a folder with a `kyber.yml` under one of `roots()` (the first root that has an id wins, as on the Agent Teams page). `kaby` and `default` are never teams.
 // The files are read again at most every REREAD_MS; a file that cannot be read is a team that is not there. Nothing here throws.
@@ -69,7 +69,7 @@ export function createTeamsSeam ({ roots, parse, now = Date.now }) {
         topology: word(k.doc.topology, 40),
         skills: Array.isArray(k.doc.skills) ? k.doc.skills.slice(0, 40) : [],
         file: k.file,
-        roles: rolesOf(k).map((r) => ({ id: r.id, kind: word(r.kind, 64), provider: word(r.provider, 100), model: word(r.model, 200), prompt: promptOf(k, r) })),
+        roles: rolesOf(k).map((r) => ({ id: r.id, kind: word(r.kind, 64), provider: word(r.provider, 100), model: word(r.model, 200), fallback: word(r.fallback, 200), reasoningEffort: word(r.reasoningEffort, 32), fallbackReasoningEffort: word(r.fallbackReasoningEffort, 32), prompt: promptOf(k, r) })),
         stages: (Array.isArray(k.doc.stages) ? k.doc.stages : []).filter((s) => typeof s.id === 'string' && s.id !== '').map((s) => ({ id: s.id, roles: Array.isArray(s.roles) ? s.roles : [], gate: s.gate === true })),
       }
     },

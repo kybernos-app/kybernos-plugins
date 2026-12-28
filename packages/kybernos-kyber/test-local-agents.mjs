@@ -65,6 +65,10 @@ console.log('a conversation per agent')
   ok('given to a team, a new conversation opens on the team\'s model', made.length === 1 && conv.get('shop') === 'session-1' && conv.get('kaby') === null && models.join() === 'session-1:p1/m1')
   await turn('shop')
   ok('and it goes on in it', made.length === 1 && models.length === 1)
+  teams.shop = { ...TEAMS.shop, roles: [{ ...TEAMS.shop.roles[0], reasoningEffort: 'high' }, ...TEAMS.shop.roles.slice(1)] }
+  await turn('shop'); await turn('shop')
+  ok('a level the person changed since is given once, in the same conversation', made.length === 1 && models.length === 2 && JSON.parse(conv.route()).reasoningEffort === 'high')
+  teams.shop = TEAMS.shop
 }
 
 console.log('the conversation is told who it is')
@@ -89,9 +93,10 @@ console.log('the conversation is told who it is')
 console.log('the model')
 {
   const asked = []
-  const sc = { create: async () => null, prompt: async () => null, state: async () => null, selectModel: async (r) => { asked.push(r); if (r.model === 'bad') throw new Error('unknown'); return { ok: r.model !== 'no' } } }
+  const sc = { create: async () => null, prompt: async () => null, state: async () => null, selectModel: async (r) => { asked.push(r); if (r.model === 'bad') throw new Error('unknown'); return { ok: r.model !== 'no' && r.reasoningEffort !== 'none' } } }
   const f = turnsFacade((n) => (n === 'sessionController' ? sc : undefined), { folder: () => TMP })()
   ok('the engine is asked for it', await f.model('s', { provider: 'p', model: 'm' }) === true && asked[0].sessionId === 's' && asked[0].provider === 'p')
+  ok('its thinking level goes with it, and a level it refuses does not lose the model', await f.model('s', { provider: 'p', model: 'm', reasoningEffort: 'high' }) === true && asked.at(-1).reasoningEffort === 'high' && await f.model('s', { provider: 'p', model: 'm', reasoningEffort: 'none' }) === true && !('reasoningEffort' in asked.at(-1)) && asked.at(-1).model === 'm')
   ok('a model it refuses is not an error for the person', await f.model('s', { provider: 'p', model: 'no' }) === false && await f.model('s', { provider: 'p', model: 'bad' }) === false)
 }
 

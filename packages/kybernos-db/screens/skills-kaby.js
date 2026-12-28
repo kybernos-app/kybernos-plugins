@@ -18,4 +18,4 @@ Object.assign(A, {
   kwhat: id => { const f = SK.seen.find(x => x.id === id); if (!f) return; call('POST', HERE + 'learned/notice/answer', { id, answer: 'yes' }); toKaby('snew', kfe('Crée un skill avec moi. Ce que je refais souvent : ', 'Make a skill with me. What I do over and over: ') + f.label); },
 });
 /* while the window is open, what Kaby asks for shows here within seconds */
-const kHeard = was => { const n = K('ask').rows.find(a => !was.has(a.name)); if (!n || !KW.open || KW.ask || BR) return; KNEW = n.name; KW.side = 'sready'; drawKw(); };
+const kHeard = was => { const n = K('ask').rows.find(a => a.k !== 'team' && !was.has(a.name)); if (!n || !KW.open || KW.ask || BR) return; KNEW = n.name; KW.side = 'sready'; drawKw(); };

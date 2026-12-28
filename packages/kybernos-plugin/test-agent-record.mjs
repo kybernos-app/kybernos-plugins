@@ -105,6 +105,13 @@ test('a change starts from the one before it, even when the page was drawn earli
   assert.deepEqual(state.ui.starters, [{ title: 'Hey you', prompt: 'Hello', icon: 'sun' }], 'the picture follows two changes in a row')
 })
 
+test('a thinking level is written on the role, for its model or for its fallback', async () => {
+  const { state, it, kbAgentPut } = make()
+  await kbAgentPut(it, 'level', { role: 'writer', of: 'model', id: 'high' })
+  await kbAgentPut(it, 'level', { role: 'writer', of: 'fallback', id: 'off' })
+  assert.deepEqual(state.calls.filter(([op]) => op === 'kybers/save').map(([, a]) => a.roles), [{ writer: { reasoningEffort: 'high' } }, { writer: { fallbackReasoningEffort: 'off' } }])
+})
+
 test('what could not be read again is not written over', async () => {
   const { state, it, kbAgentPut } = make()
   state.down = true

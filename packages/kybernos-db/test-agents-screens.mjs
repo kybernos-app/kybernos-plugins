@@ -24,14 +24,14 @@ const between = (s, a, b) => { const i = s.indexOf(a); const j = s.indexOf(b, i)
 const get = async (url, headers = browserHeaders()) => { let status = 200; let body = ''; const res = { setHeader () {}, writeHead (s) { status = s }, end (b) { body = String(b ?? '') } }; await screensHandler()({ method: 'GET', url, headers: { host: AUTHORITY, ...headers }, socket: { localPort: Number(AUTHORITY.split(':')[1]), remoteAddress: '127.0.0.1' } }, res); return { status, body } }
 const page = src('agents.html')
 const scripts = [...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
-const ours = src('agents.js') + '\n' + src('agents-pages.js')
+const ours = src('agents.js') + '\n' + src('agents-pages.js') + '\n' + src('agents-trial.js')
 const core = read('../kybernos-plugin/client.js')
 
 test('the page is served with a session only, holds no script of its own, and starts last', async () => {
   const r = await get(SCREENS_ROUTE + 'agents.html?app=agents&lang=fr')
   assert.equal(r.status, 200)
   assert.doesNotMatch(r.body, /<script>|\son[a-z]+=/)
-  assert.deepEqual(scripts.slice(-4), ['agents.js', 'agents-pages.js', 'kaby.js', 'comment.js'])
+  assert.deepEqual(scripts.slice(-5), ['agents.js', 'agents-pages.js', 'agents-trial.js', 'kaby.js', 'comment.js'])
   for (const f of [...scripts, 'agents.css']) assert.equal((await get(SCREENS_ROUTE + f)).status, 200, f)
   assert.equal((await get(SCREENS_ROUTE + 'agents.html', {})).status, 401)
 })
@@ -49,7 +49,7 @@ test('the files share one page: no name is declared twice, every icon and every 
 })
 
 test('what it asks of the page around, the core answers; what an agent may do is written on one route only', () => {
-  const act = between(core, 'screenAct.current = (op, arg) => {', "if (hubTab === 'teams' && screens.found === null")
+  const act = between(core, 'screenAct.current = (op, arg) => {', "if (hubTab === 'teams' && screens === undefined")
   const ops = new Set([...ours.matchAll(/agHost\((?:r\.kaby \? )?'([a-z]+)'/g)].map((m) => m[1]))
   assert.ok(ops.size >= 10)
   for (const op of [...ops, 'open']) assert.ok(act.includes("op === '" + op + "'"), op)
@@ -92,10 +92,10 @@ test('its chat tells Kaby that only the person starts, pauses and frees an agent
 })
 
 test('the core shows these screens, waits a second for them, and keeps its gallery without them', () => {
-  assert.match(read('./client.js'), /Agents: Page\.Agents \}\)/)
+  assert.match(read('./client.js'), /Agents: Page\.Agents, Skills: Page\.Skills \}\)/)
   const hub = between(core, 'const TeamsHub = (props) => {', "h('h1', { className: 'kb6-title' }, kbDomainTitle('aiteams'")
-  assert.match(hub, /screens\.found === null && screens\.tries < KB_AGENT_SCREENS_TRIES/)
-  assert.match(hub, /h\(screens\.found, \{ chat:/)
+  assert.match(hub, /screens === undefined\) return/)
+  assert.match(hub, /h\(screens, \{ chat: kbScreenChat\(props\), at: /)
   assert.match(hub, /delete window\.__KB_AGENTS__/)
   const row = new Function('kbTeamFailedRoles', 'kbHasAvatar', 'kbAvatarUrl', 'kbHex', 'kbIconCache', 'KB_DEFAULT_ICON', between(core, 'const kbAgentRow =', '/** The screens kybernos-db draws') + ';return kbAgentRow')(() => 1, () => false, () => '', () => '#112233', { bot: [['path', { d: 'M0 0' }]] }, 'x')
   const r = row({ rootId: 'r', rootPath: '/k', k: { id: 'a', file: '/secret/path', ui: { name: 'Nora', icon: 'bot' }, roles: [{ id: 'lead', prompt: 'p'.repeat(900) }, null] } }, 'LIVE', true)

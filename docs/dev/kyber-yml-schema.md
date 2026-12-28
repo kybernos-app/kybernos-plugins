@@ -84,6 +84,7 @@ Any other top-level key is ignored by every reader and kept by every editor (the
 | `provider` | string | yes | see « The model of a new role » | owns it | the model's provider, e.g. `kybernos` |
 | `model` | string | yes | see below | owns it | the model id |
 | `fallback` | string | yes | never | owns it (empty removes the line) | the model to use when the first one fails |
+| `reasoningEffort`, `fallbackReasoningEffort` | string | yes | never | owns them (empty removes the line) | how long the main model and the fallback think, by the id of a level of that model; put on the member as it is created (`agent-thinking.mjs`), ignored when the model has no such level |
 | `prompt` | string | yes (block: summary) | yes, 20,000 characters at most | owns it | the role's instructions |
 | `tools` (or `connectors`) | list | yes, 12 shown | never | kept | apps the role needs; shown on the page. No code restricts a role to them |
 | `needs` | inline map `{ modality: image, tier: …, context: … }` | yes | never | kept | what the model must handle; `modality: image` marks the role as needing an image model |
@@ -156,7 +157,7 @@ The display name of a team is in `.kyber-ui.json`, not in `kyber.yml`.
 ## What the editor owns and what it keeps
 
 The editor never rewrites the file. It patches lines and checks the result with `parseKyber` before it writes (the `id` must not change;
-the mission, budget, skills, each role's provider, model, fallback and prompt must read back as sent; the workflow patch must be a fixed
+the mission, budget, skills, each role's provider, model, fallback, thinking levels and prompt must read back as sent; the workflow patch must be a fixed
 point). It writes a `.bak-<stamp>` first.
 
 - Owned (replaced, added or removed): `mission`, `budget.total|currency|usdEur|deadline`, `skills`, `topology`, each stage's `roles`, `mode`,

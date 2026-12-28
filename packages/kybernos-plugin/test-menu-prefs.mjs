@@ -24,7 +24,7 @@ const cut = (open, close) => {
 // The business-menu block and the prefs block sit side by side (the sanitizer reads KB_BIZ_ID); then the entry table and the registry.
 const BLOCKS = cut('// <kb-business-menu>', '// </kb-menu-prefs>') + '\n' + cut('// <kb-menu-surfaces>', '// </kb-menu-surfaces>') + '\n' + cut('// <kb-menu-entries>', '// </kb-menu-entries>') + '\n' + cut('// <kb-menu-registry>', '// </kb-menu-registry>')
 
-const NAMES = { 'kbui.cloudcomputer': 'Cloud computer', 'kbui.kyber': 'Kaby', 'kbui.dashboards': 'Dashboards', 'menu.tasks': 'Automations', 'kbui.connecteurs': 'Connectors', 'kbui.skills': 'Skills', 'menu.aiteams': 'Agent Teams', 'menu.deliverables': 'Creations', 'kbui.documents': 'Documents' }
+const NAMES = { 'kbui.cloudcomputer': 'Cloud computer', 'kbui.kyber': 'Kaby', 'kbui.dashboards': 'Dashboards', 'menu.tasks': 'Automations', 'kbui.connecteurs': 'Connectors', 'kbui.skills': 'Skills', 'menu.aiagents': 'AI Agents', 'menu.aiteams': 'Teams', 'menu.deliverables': 'Creations', 'kbui.documents': 'Documents' }
 /** The cut blocks on a fake window (a localStorage, the flags the real menu reads, the Creations sources) — one per scenario. */
 const build = (opts) => {
   const o = Object.assign({ cloud: false, ky: true, db: true, cp: true, docs: false, folded: new Set(), hides: () => false, domainLabel: () => null, lang: () => 'en', kaby: () => null }, opts || {})
@@ -320,10 +320,10 @@ console.log('a row declared with defaultShown: false (out of the default menu, i
 console.log('the default menu: the table, the order, the flags (no arrangement = the menu of today)')
 {
   const d = (present, declared) => M.kbMenuDefaultIds(present, declared).join()
-  check('everything drawn: Cloud computer, Kaby, Dashboards, Automations, Connectors, Skills, Agent Teams, the declared rows, Creations, Documents', d({}, ['tables', 'front-desk']) === 'cloudcomputer,kyber,dashboards,tasks,connectors,skills,aiteams,tables,front-desk,deliverables,documents')
-  check('a row the install does not draw is left out; the declared rows stay after Agent Teams', d({ cloudcomputer: false, kyber: false, documents: false }, ['tables']) === 'dashboards,tasks,connectors,skills,aiteams,tables,deliverables')
-  check('no declared row, a declared id twice, a declared id that is a fixed row: nothing doubled', d({}, []) === 'cloudcomputer,kyber,dashboards,tasks,connectors,skills,aiteams,deliverables,documents' && d({}, ['tables', 'tables', 'skills']) === 'cloudcomputer,kyber,dashboards,tasks,connectors,skills,aiteams,tables,deliverables,documents')
-  check('nothing given: the fixed rows', d(null, null) === 'cloudcomputer,kyber,dashboards,tasks,connectors,skills,aiteams,deliverables,documents')
+  check('everything drawn: Cloud computer, Kaby, Dashboards, Automations, Connectors, Skills, AI Agents, Teams, the declared rows, Creations, Documents', d({}, ['tables', 'front-desk']) === 'cloudcomputer,kyber,dashboards,tasks,connectors,skills,aiagents,aiteams,tables,front-desk,deliverables,documents')
+  check('a row the install does not draw is left out; the declared rows stay after Agent Teams', d({ cloudcomputer: false, kyber: false, documents: false }, ['tables']) === 'dashboards,tasks,connectors,skills,aiagents,aiteams,tables,deliverables')
+  check('no declared row, a declared id twice, a declared id that is a fixed row: nothing doubled', d({}, []) === 'cloudcomputer,kyber,dashboards,tasks,connectors,skills,aiagents,aiteams,deliverables,documents' && d({}, ['tables', 'tables', 'skills']) === 'cloudcomputer,kyber,dashboards,tasks,connectors,skills,aiagents,aiteams,tables,deliverables,documents')
+  check('nothing given: the fixed rows', d(null, null) === 'cloudcomputer,kyber,dashboards,tasks,connectors,skills,aiagents,aiteams,deliverables,documents')
   const flags = (o) => build(o).kbMenuFlags()
   check('the flags are today\'s: the Cloud computer needs its switch AND Kaby; Kaby needs its bundle; Dashboards its bundle and no Creations source standing in; Connectors its bundle; Documents its switch and the field not hiding it',
     same(flags({}), { cloudcomputer: false, kyber: true, dashboards: true, connectors: true, documents: false })
@@ -341,13 +341,13 @@ console.log('the entry registry the Theme page reads (window.__KB_MENU_ENTRIES__
   const reg = m.win.__KB_MENU_ENTRIES__
   check('it is published on the window: version 1, the hook, list and subscribe', reg === m.kbMenuEntries && reg.v === 1 && reg.hook === 'data-kb-row' && typeof reg.list === 'function' && typeof reg.subscribe === 'function')
   const l = reg.list()
-  check('everything drawn: nine rows, default order, { id, icon, name } with the icon-set entries and the dictionary\'s names', same(l, [
+  check('everything drawn: ten rows, default order, { id, icon, name } with the icon-set entries and the dictionary\'s names', same(l, [
     { id: 'cloudcomputer', icon: 'cloud', name: 'Cloud computer' }, { id: 'kyber', icon: 'kyber', name: 'Kaby', off: true }, { id: 'dashboards', icon: 'dash', name: 'Dashboards' },
     { id: 'tasks', icon: 'auto', name: 'Automations' }, { id: 'connectors', icon: 'plug', name: 'Connectors' }, { id: 'skills', icon: 'skills', name: 'Skills' },
-    { id: 'aiteams', icon: 'teams', name: 'Agent Teams' }, { id: 'deliverables', icon: 'creations', name: 'Creations' }, { id: 'documents', icon: null, name: 'Documents' }]), l)
+    { id: 'aiagents', icon: null, name: 'AI Agents' }, { id: 'aiteams', icon: 'teams', name: 'Teams' }, { id: 'deliverables', icon: 'creations', name: 'Creations' }, { id: 'documents', icon: null, name: 'Documents' }]), l)
   check('the list and every row in it are frozen, and nothing else is on a row', Object.isFrozen(l) && l.every((r) => Object.isFrozen(r) && Object.keys(r).every((k) => ['id', 'icon', 'name', 'off'].indexOf(k) >= 0) && (r.id !== 'kyber' || r.off === true)))
-  check('the default flags (no Cloud computer row, no Documents row, as on a normal install): seven rows', same(build().win.__KB_MENU_ENTRIES__.list().map((r) => r.id), ['kyber', 'dashboards', 'tasks', 'connectors', 'skills', 'aiteams', 'deliverables']))
-  check('without the Kaby, Dashboards and Connectors bundles: the rows that are always there', same(build({ ky: false, db: false, cp: false }).win.__KB_MENU_ENTRIES__.list().map((r) => r.id), ['tasks', 'skills', 'aiteams', 'deliverables']))
+  check('the default flags (no Cloud computer row, no Documents row, as on a normal install): eight rows', same(build().win.__KB_MENU_ENTRIES__.list().map((r) => r.id), ['kyber', 'dashboards', 'tasks', 'connectors', 'skills', 'aiagents', 'aiteams', 'deliverables']))
+  check('without the Kaby, Dashboards and Connectors bundles: the rows that are always there', same(build({ ky: false, db: false, cp: false }).win.__KB_MENU_ENTRIES__.list().map((r) => r.id), ['tasks', 'skills', 'aiagents', 'aiteams', 'deliverables']))
   check('Documents hidden by the person\'s field: not offered', !build({ docs: true, hides: (id) => id === 'documents' }).win.__KB_MENU_ENTRIES__.list().some((r) => r.id === 'documents'))
   check('every icon it gives is an icon-set entry of the theme plugin\'s eight (or null)', l.every((r) => r.icon === null || ['cloud', 'kyber', 'dash', 'teams', 'creations', 'auto', 'skills', 'plug'].indexOf(r.icon) >= 0))
 }
@@ -362,9 +362,9 @@ console.log('the entry registry the Theme page reads (window.__KB_MENU_ENTRIES__
   const drop = m.kbBizMenu.register(row('tables', { label: { en: 'Tables', fr: 'Tables FR' } }))
   check('a plugin declares a row: the registry tells (a broken listener does not stop the others)', calls.join() === 'a,c', calls)
   const l = reg.list()
-  check('the declared row is listed right after Agent Teams, with no icon-set entry and its own words', same(l.map((r) => r.id + ':' + r.icon), ['kyber:kyber', 'dashboards:dash', 'tasks:auto', 'connectors:plug', 'skills:skills', 'aiteams:teams', 'tables:null', 'deliverables:creations']) && l[6].name === 'Tables', l)
+  check('the declared row is listed right after Teams, with no icon-set entry and its own words', same(l.map((r) => r.id + ':' + r.icon), ['kyber:kyber', 'dashboards:dash', 'tasks:auto', 'connectors:plug', 'skills:skills', 'aiagents:null', 'aiteams:teams', 'tables:null', 'deliverables:creations']) && l[7].name === 'Tables', l)
   m.kbBizMenu.register(row('front-desk', { label: { en: 'Front desk' } }))
-  check('a second one follows the first', same(reg.list().map((r) => r.id).slice(6, 9), ['tables', 'front-desk', 'deliverables']))
+  check('a second one follows the first', same(reg.list().map((r) => r.id).slice(7, 10), ['tables', 'front-desk', 'deliverables']))
   m.fold('tables')
   check('a Creations source folds a row: the registry tells and the row is gone from the list', calls.length === 6 && !reg.list().some((r) => r.id === 'tables') && reg.list().some((r) => r.id === 'front-desk'), calls)
   m.unfold('tables')
@@ -390,6 +390,18 @@ console.log('the entry registry the Theme page reads (window.__KB_MENU_ENTRIES__
   check('a name that is not text leaves the id too', build().kbMenuEntryList({}, [], () => 7).every((r) => r.name === r.id) && build().kbMenuEntryList({}, [], () => '').every((r) => r.name === r.id))
 }
 
+console.log('« AI Agents » came out of « Teams »: an arrangement written before it says for both')
+{
+  const { kbMenuArrange } = build()
+  const rows = ['skills', 'aiagents', 'aiteams', 'tasks'].map((id) => ({ id }))
+  const ids = (prefs) => kbMenuArrange(rows, prefs).map((r) => r.id)
+  const e = (id, shown, order) => ({ id, shown, order })
+  check('shown right before Teams, wherever Teams was put, also when what is not listed is hidden', same(ids({ entries: [e('aiteams', true, 0), e('tasks', true, 1)], unlisted: 'hide' }), ['aiagents', 'aiteams', 'tasks']))
+  check('hidden with Teams', same(ids({ entries: [e('aiteams', false, 0)], unlisted: 'show' }), ['skills', 'tasks']))
+  check('its own entry wins', same(ids({ entries: [e('aiteams', true, 0), e('aiagents', false, 1)], unlisted: 'show' }), ['aiteams', 'skills', 'tasks']))
+  check('an arrangement that never named Teams changes nothing', same(ids({ entries: [e('tasks', true, 0)], unlisted: 'show' }), ['tasks', 'skills', 'aiagents', 'aiteams']))
+}
+
 console.log('the classic icons (lent to the Theme page) come from the same table')
 {
   const m = build()
@@ -404,8 +416,8 @@ console.log('where SalesMenu reads them (source level)')
   const built = menu.slice(menu.indexOf('const built = {'), menu.indexOf('const rowsShown = '))
   check('the menu is found', menu.length > 5000 && ret > 0 && built.length > 500)
   // Every row goes through the arranged list: they are all built before the return, in `built`, and the one list passes through kbMenuArrange.
-  check('every row call site is in the builder, none in the returned tree', count(menu.slice(ret), /\browOf?\(/g) === 0 && count(menu.slice(0, ret), /\browOf\('[a-z]+'/g) === 9 && count(built, /\browOf\('[a-z]+'/g) === 9)
-  check('the builder holds the nine fixed rows (one per line of the table) and the declared rows through the same row()', ['cloudcomputer', 'kyber', 'dashboards', 'tasks', 'connectors', 'skills', 'aiteams', 'deliverables', 'documents'].every((id) => new RegExp('\\b' + id + ': \\(\\) => rowOf\\(\'' + id + '\'').test(built)) && /for \(const r of declared\) built\[r\.id\] = \(\) => row\(r\.id, /.test(menu))
+  check('every row call site is in the builder, none in the returned tree', count(menu.slice(ret), /\browOf?\(/g) === 0 && count(menu.slice(0, ret), /\browOf\('[a-z]+'/g) === 10 && count(built, /\browOf\('[a-z]+'/g) === 10)
+  check('the builder holds the ten fixed rows (one per line of the table) and the declared rows through the same row()', ['cloudcomputer', 'kyber', 'dashboards', 'tasks', 'connectors', 'skills', 'aiagents', 'aiteams', 'deliverables', 'documents'].every((id) => new RegExp('\\b' + id + ': \\(\\) => rowOf\\(\'' + id + '\'').test(built)) && /for \(const r of declared\) built\[r\.id\] = \(\) => row\(r\.id, /.test(menu))
   check('the list is arranged ONCE, with the prefs read at this draw, over the default ids of this install', count(menu, /kbMenuArrange\(/g) === 1 && /const prefs = kbSurfaceDoc\(\)/.test(menu) && /const rowsShown = kbMenuArrange\(kbMenuDefaultIds\(kbMenuFlags\(\), declared\.map\(\(r\) => r\.id\)\)\.filter\(\(id\) => typeof built\[id\] === 'function'\)\.map\(\(id\) => \(\{ id, node: built\[id\]\(\), off: KB_MENU_DEFAULT_OFF\.indexOf\(id\) >= 0 \|\| declared\.some\(\(r\) => r\.id === id && r\.defaultShown === false\) \}\)\), prefs\)/.test(menu))
   check('the arranged rows are drawn as ONE keyed list between the new-chat button and the progress bar', count(menu.slice(ret), /rowsShown\.map\(\(r\) => r\.node\)/g) === 1 && menu.indexOf('rowsShown.map') < menu.indexOf('h(KbProgressBar'))
   const rowFn = menu.slice(menu.indexOf('const row = (id, ico, badge, active, onClick, extra) =>'), menu.indexOf('const ncCloud = '))

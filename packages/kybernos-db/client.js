@@ -1775,7 +1775,8 @@ window.__ModuleLoader__.load({
       const LOG_TAB = '@journal'
       // The modules of the Applications page this plugin shows alone, each with its own tables. `any`: every app has one (the activity log); `shop`: it needs the Products
       // module; `names`: what a table is called there; `adds`: the shipped module Kaby turns on when no app has it. Inventory shows the goods of the products as « Stock ».
-      // `over`: the card of the page this module opens from once a base has it, instead of a tile of its own (9: Creative Studio, else the video editor alone).
+      // `over`: the card of the page this module opens from once a base has it, instead of a tile of its own (9: Creative Studio, else the video editor alone; 14: Skills, the core's page `skills`).
+      // `view`: the page of the core that shows it: opened there, its row of the menu is lit.
       // `own`: its tables belong to other modules too, so only a base where its own module is on has it.
       // `page`: the file of screens/ that holds it, when it is not the shared one.
       // `screens`: the app of screens/ that shows it, in a frame, when its module is in the base (or when the database has every table of `whole`).
@@ -1817,7 +1818,7 @@ window.__ModuleLoader__.load({
         { id: 'calls', label: { en: 'Calls', fr: 'Appels' }, tables: ['meeting'], adds: 'calls', screens: 'calls', whole: ['meeting'], order: 16 },
         { id: 'creative', label: { en: 'Creative Studio', fr: 'Creative Studio' }, tables: ['creation', 'creative_asset', 'creation_export', 'campaign'], needs: ['creation'], adds: 'creative', screens: 'creative', whole: ['creation', 'creative_asset'], over: 9, order: 16 },
         { id: 'memory', label: { en: 'Memory', fr: 'Mémoire' }, tables: [LOG_TAB], any: true, free: true, order: 17 },
-        { id: 'skills', label: { en: 'Skills', fr: 'Skills' }, tables: [LOG_TAB], any: true, free: true, order: 18 },
+        { id: 'skills', label: { en: 'Skills', fr: 'Skills' }, tables: [LOG_TAB], any: true, free: true, over: 14, view: 'skills', order: 18 },
         { id: 'journal', label: { en: 'Activity Log', fr: 'Journal d’activité' }, tables: [LOG_TAB], any: true, order: 20 },
         { id: 'access', label: { en: 'Access', fr: 'Accès' }, tables: [LOG_TAB], any: true, order: 21 },
       ])
@@ -1840,7 +1841,7 @@ window.__ModuleLoader__.load({
       /** « To approve » (screens/approvals.html): what waits for the person, read from the thread of kybernos-cloud. The page of that plugin shows it (`__KB_TABLES__.Approvals`). */
       const approvalsUrl = (lang, chat) => BASE + '/screens/approvals.html' + qs(Object.assign({ app: 'approvals', lang }, chat ? { chat: 1 } : {}))
       /** « AI Agents » and « Teams » (screens/agents.html): the page of the core shows it (`__KB_TABLES__.Agents`) and gives it the rows (`__KB_AGENTS__`). */
-      const agentsUrl = (lang, chat) => BASE + '/screens/agents.html' + qs(Object.assign({ app: 'agents', lang }, chat ? { chat: 1 } : {}))
+      const agentsUrl = (lang, chat, at) => BASE + '/screens/agents.html' + qs(Object.assign({ app: 'agents', lang }, chat ? { chat: 1 } : {}, at === 'teams' ? { at } : {}))
       /** The page of a module no app holds: each has its own, the rights and the activity log share one. */
       const freeUrl = (id, lang, chat) => id === 'memory' ? memoryUrl(lang) : id === 'skills' ? skillsUrl(lang, chat) : rightsUrl(lang, id === 'journal' ? 'activity' : '')
       /** The table a module opens on in this database. */
@@ -5141,8 +5142,15 @@ window.__ModuleLoader__.load({
         /** The screens of an app, from the top of the page to the bottom of the window. They read the theme and open a chat through this window (same origin).
          *  When they keep room for a chat, the core's own conversation (`chat`) is drawn over that room: they say where it is, and when something of theirs is on top. There are two rooms:
          *  the chat of a ticket, and the window of Kaby (`room: 'kaby'`, screens/kaby.js), which comes over it. */
-        const ScreenFrame = ({ url, title = 'ALM', chat = null, onWaiting = null }) => {
+        const ScreenFrame = ({ url, title = 'ALM', chat = null, onWaiting = null, go = null }) => {
           const ref = useRef(null)
+          // `go`: `{ to, n }`, a list of these screens the menu asks for while they are open. `n` moves with each ask; the first one is in the address.
+          const asked = useRef(go === null ? 0 : go.n)
+          useEffect(() => {
+            if (go === null || asked.current === go.n) return
+            asked.current = go.n
+            try { ref.current.contentWindow.postMessage({ kbScreenGo: go.to }, window.location.origin) } catch (e) { /* the frame is gone */ }
+          }, [go === null ? 0 : go.n])
           const [tall, setTall] = useState(0)
           useEffect(() => {
             const fit = () => { try { const top = ref.current.getBoundingClientRect().top; if (top >= 0) setTall(Math.max(420, Math.floor(window.innerHeight - top - 12))) } catch (e) { /* the page is gone */ } }
@@ -5196,12 +5204,20 @@ window.__ModuleLoader__.load({
             h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
             h(ScreenFrame, { url: approvalsUrl(kt('fr', 'en'), kit !== null), title: kt('À valider', 'To approve'), chat: kit, onWaiting }))
         }
-        /** The screens of « AI Agents », drawn by the Agent Teams page of the core. `chat` as above. */
-        Page.Agents = ({ chat = null }) => {
+        /** The screens of the skills, drawn by the Skills page of the core. `chat` as above. */
+        Page.Skills = ({ chat = null }) => {
+          const kit = plain(chat) && typeof chat.Chat === 'function' ? chat : null
+          return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': 'skills' },
+            h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
+            h(ScreenFrame, { url: skillsUrl(kt('fr', 'en'), kit !== null), title: 'Skills', chat: kit }))
+        }
+        /** The screens of « AI Agents » and « Teams », drawn by the Agent Teams page of the core. `chat` as above; `at` is the list to open, `go` moves each time the menu asks for one. */
+        Page.Agents = ({ chat = null, at = 'agents', go = 0 }) => {
+          const [first] = useState(at) // the address stays: another one would load the page again
           const kit = plain(chat) && typeof chat.Chat === 'function' ? chat : null
           return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': 'agents' },
             h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
-            h(ScreenFrame, { url: agentsUrl(kt('fr', 'en'), kit !== null), title: kt('Agents IA', 'AI Agents'), chat: kit }))
+            h(ScreenFrame, { url: agentsUrl(kt('fr', 'en'), kit !== null, first), title: kt('Agents IA', 'AI Agents'), chat: kit, go: { to: at, n: go } }))
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
         Page.parts = { ScreenFrame, KabyParts, ProductsScreen, ProductCard, ProductLog, StockForm, PriceForm, NewProduct, ComboContent, TypeForm, JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, ViewSwitch, Narrow, AddForm, AppHead, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
@@ -5299,6 +5315,7 @@ window.__ModuleLoader__.load({
           plan: m.adds === undefined ? null : async () => { const r = await call('POST', '/module', { op: 'plan', id: m.adds }); return r.ok && Array.isArray(r.adds) ? { ok: true, adds: r.adds } : { ok: false, message: errorText(r) } },
           install: m.adds === undefined ? null : () => moduleSeam.add(m.adds),
           open: async () => {
+            if (m.view !== undefined && typeof window.__KB_OPEN__ === 'function' && window.__KB_OPEN__({ view: m.view }) !== false) return undefined
             const f = await find()
             if (f.db !== null) return creationSource().open({ id: f.db.id }, firstOf(m, f.db), m.id)
             if (m.free === true) return creationSource().open({ id: '' }, '', m.id)
@@ -5394,7 +5411,7 @@ window.__ModuleLoader__.load({
           // Creations lists the apps and the menu row steps aside while it does (the registry is waited for, as the menu's is).
           ctx.effect(declareIn('__KB_CREATIONS__', () => [creationSource()]), 'kybernos-db: Creations source')
           ctx.effect(declareIn('__KB_LAUNCHER__', launcherTiles), 'kybernos-db: Applications tiles')
-          ctx.effect(() => { const seam = Object.freeze({ v: 1, openRow: openRowOf, modules: moduleSeam, Approvals: Page.Approvals, Agents: Page.Agents }); window.__KB_TABLES__ = seam; return () => { if (window.__KB_TABLES__ === seam) delete window.__KB_TABLES__ } }, 'kybernos-db: a row opened from another page')
+          ctx.effect(() => { const seam = Object.freeze({ v: 1, openRow: openRowOf, modules: moduleSeam, Approvals: Page.Approvals, Agents: Page.Agents, Skills: Page.Skills }); window.__KB_TABLES__ = seam; return () => { if (window.__KB_TABLES__ === seam) delete window.__KB_TABLES__ } }, 'kybernos-db: a row opened from another page')
         } catch (e) { console.warn('[kybernos-db] page not mounted:', e) }
       }
 

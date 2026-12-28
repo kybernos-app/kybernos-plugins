@@ -102,6 +102,6 @@ test('the page of kybernos-cloud shows these screens, waits a second for them, a
   const alone = run({}, 10)
   assert.equal(alone.el.type, alone.got.Plain)
   const db = read('./client.js')
-  assert.match(db, /openRow: openRowOf, modules: moduleSeam, Approvals: Page\.Approvals, Agents: Page\.Agents \}\)/)
+  assert.match(db, /openRow: openRowOf, modules: moduleSeam, Approvals: Page\.Approvals, Agents: Page\.Agents, Skills: Page\.Skills \}\)/)
   assert.match(db, /onWaiting !== null && Number\.isInteger\(e\.data\.kbScreenWaiting\)/)
 })
