@@ -554,6 +554,29 @@ export function createChatRouting (io) {
     return { sig: { ...base, field: s.field, level: s.level, style: s.style }, via, trace }
   }
 
+  // Candidate selection only. This is not a last-mile authorization check for manual calls.
+  async function agentCandidates (models, member) {
+    if (!member || io.agentAccess === undefined) return models
+    try {
+      const policy = await io.agentAccess()
+      const valid = value => typeof value === 'string' && value.trim() !== '' && !value.includes('/')
+      const table = value => value !== null && typeof value === 'object' && !Array.isArray(value) &&
+        [Object.prototype, null].includes(Object.getPrototypeOf(value))
+      if (!valid(member.team) || !valid(member.role) || !table(policy) ||
+          !table(policy.providers) || !table(policy.models)) return []
+      const agent = `${member.team}/${member.role}`
+      // Missing entries inherit. An empty allowlist excludes every agent.
+      const permits = (rules, key) => !Object.hasOwn(rules, key) ||
+        (Array.isArray(rules[key]) && rules[key].includes(agent))
+      return models.filter(model => {
+        const key = model?.cle
+        if (typeof key !== 'string') return false
+        const slash = key.indexOf('/')
+        return slash > 0 && slash < key.length - 1 && permits(policy.providers, key.slice(0, slash)) && permits(policy.models, key)
+      })
+    } catch { return [] }
+  }
+
   /** The whole decision for one request: what was read, by whom, the pick and its chain. */
   async function decide (texte, opts = {}) {
     const reg = reglages()
@@ -569,7 +592,8 @@ export function createChatRouting (io) {
     const texteCat = horsPanne.length > 0 ? horsPanne : permis.cat
     // A picture or a video: only the models the panel gives the « A » for creations, and the GPU's beside the catalogue's.
     const media = opts.media !== null && typeof opts.media === 'object' ? opts.media : null
-    const cat = media === null ? texteCat : texteCat.concat(media.extra || []).filter((m) => !m.media || !(media.among instanceof Set) || media.among.has(m.cle))
+    const candidates = media === null ? texteCat : texteCat.concat(media.extra || []).filter((m) => !m.media || !(media.among instanceof Set) || media.among.has(m.cle))
+    const cat = await agentCandidates(candidates, opts.member)
     // The memory's notes (kybernos-memory): the #privacy rules this request falls under, and the #routing recipe of its field.
     let notes = { regles: [], recettes: [] }
     try { if (typeof io.notesMemoire === 'function') notes = io.notesMemoire() || notes } catch (e) { /* an unreadable memory changes nothing */ }
@@ -752,7 +776,7 @@ export function createChatRouting (io) {
       if (role === null || (role.modality !== null && role.modality !== undefined && role.modality !== 'text')) { memoire(id, { routed: false, cause: 'role', team: m.team, role: m.role }); return next() }
       const texte = [role.prompt || '', texteDesMessages(payload.messages)].filter((x) => x !== '').join('\n\n').slice(0, 4000)
       if (texte === '') return next()
-      const d = await decide(texte, { biais: reg.teams[m.team].biais, aide: true })
+      const d = await decide(texte, { biais: reg.teams[m.team].biais, aide: true, member: m })
       const sel = payload.modelSelection
       const from = sel !== null && sel !== undefined ? sel.provider + '/' + sel.model : null
       const chaineM = d.vue.pick === null ? [] : await joignables(d.vue.chain && d.vue.chain.length > 0 ? d.vue.chain : [d.vue.pick])
