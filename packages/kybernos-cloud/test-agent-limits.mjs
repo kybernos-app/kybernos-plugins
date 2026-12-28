@@ -294,7 +294,7 @@ test('an agent has no way to its own limits: the files and the route are behind 
   const index = readFileSync(new URL('./index.js', import.meta.url), 'utf8')
   const route = index.split('\n').find((l) => l.includes("'/kybernos-cloud/agent-limits/set'"))
   assert.match(route, /strict: true, session: true, body: true/); assert.match(route, /fromAnotherSite\(req\)/)
-  assert.match(index, /approvals\(exec, \(\) => limited\(exec, \(\) => ruled\(exec, \(\) => gate\(exec, next\)\)\)\)/)
+  assert.match(index, /approvals\(exec, \(\) => limited\(exec, \(\) => machines\.gate\(exec, \(\) => ruled\(exec, \(\) => gate\(exec, next\)\)\)\)\)/)
 })
 
 test('in « To approve », the question of a rule names its agent', async () => {

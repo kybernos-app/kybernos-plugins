@@ -96,11 +96,14 @@ const aeServices = { mail: ['gmail', 'outlook', 'outlook_mail'], slack: ['slack'
 const aeMatches = (kind, rows) => (rows || []).filter(x => aeServices[kind]?.includes(String(x.slug).toLowerCase()));
 const aeCommunication = d => agSec(aeT('E-mail et Slack', 'Email and Slack'), Object.keys(aeServices).map(k => {
   const rows = aeMatches(k, d.apps?.rows), label = k === 'mail' ? aeT('E-mail', 'Email') : 'Slack';
-  const text = rows.length ? rows.map(x => [x.name, x.who].filter(Boolean).join(' · ')).join(', ') : d.apps?.state === 'off' ? aeT('Connecte-toi à Kybernos pour gérer les comptes.', 'Sign in to Kybernos to manage accounts.') : aeT('Aucun compte connecté.', 'No account connected.');
+  const text = rows.length ? rows.map(x => [x.name, x.who].filter(Boolean).join(' · ')).join(', ')
+    : d.apps?.state === 'off' ? aeT('Connecte-toi à Kybernos pour gérer les comptes.', 'Sign in to Kybernos to manage accounts.')
+    : d.apps?.state === 'ok' ? aeT('Aucun compte connecté.', 'No account connected.')
+    : aeT('Vérification des comptes…', 'Checking accounts…');
   return agIt(k === 'mail' ? 'mail' : 'message-circle', label, text, d.apps?.state === 'ok' ? btnS('aeconnect:' + k, rows.length ? aeT('Ajouter', 'Add') : aeT('Connecter', 'Connect'), 'soft', 'plus') : '');
 }), btnS('agtab:rights', aeT('Règles', 'Rules'), 'soft', 'shield-check'), aeT('Comptes partagés entre les agents. Connecter un compte ne déclenche pas de réponse automatique.', 'Accounts are shared across agents. Connecting an account does not enable automatic replies.'));
 // Keep previews private until the public widget service can accept a visitor.
-const aeDraftKey = r => 'kb.agent-bubble.v1:' + r.name;
+const aeDraftKey = r => 'kb.agent-bubble.v1:' + (r.t ? aeKey(r) : r.name);
 const aeDraft = r => {
   let d; try { d = JSON.parse(localStorage.getItem(aeDraftKey(r))); } catch { /* the preview still works */ }
   return { greeting: typeof d?.greeting === 'string' ? d.greeting.slice(0, 200) : aeT('Bonjour, comment puis-je t’aider ?', 'Hi, how can I help?'), position: d?.position === 'left' ? 'left' : 'right' };
@@ -124,12 +127,12 @@ Object.assign(A, {
     aePick(aeT('Connecter un compte partagé', 'Connect a shared account'), 'layers', choices.map(x => ({ id: x.slug, name: x.name, logo: x.logo })), slug => aePut(r, 'app', { slug }, aeT('Termine la connexion dans la page qui s’ouvre.', 'Finish connecting on the page that opens.')));
   },
   aebubble: () => {
-    const r = aeMe(), d = aeDraft(r); AE.bubbleFor = r.name;
+    const r = aeMe(), d = aeDraft(r); AE.bubbleFor = aeDraftKey(r);
     dlg(aeT('Aperçu privé', 'Private preview'), `<label class="fd mfwd">${aeT('Message d’accueil', 'Welcome message')}<textarea class="in" rows="3" maxlength="200" id="aebgreeting">${h(d.greeting)}</textarea></label><label class="fd">Position<select class="in" id="aebside">${aeOpt('left', aeT('Gauche', 'Left'), d.position === 'left')}${aeOpt('right', aeT('Droite', 'Right'), d.position === 'right')}</select></label><div class="mtrq" id="aebpreview" style="overflow-wrap:anywhere"><b>${h(r.title)}</b><br><span></span></div>`, btnS('close', T('Cancel')) + btnS('aebsave', aeT('Garder le brouillon', 'Save draft'), 'dark'), 'sm'); aeBubblePreview();
   },
   aebsave: () => {
     const r = aeMe(), greeting = $('#aebgreeting').value.trim().slice(0, 200);
-    if (!r || r.name !== AE.bubbleFor || !greeting) { $('#aebgreeting').focus(); return 'keep'; }
+    if (!r || aeDraftKey(r) !== AE.bubbleFor || !greeting) { $('#aebgreeting').focus(); return 'keep'; }
     try { localStorage.setItem(aeDraftKey(r), JSON.stringify({ greeting, position: $('#aebside').value })); }
     catch { toast(aeT('Brouillon non enregistré.', 'Draft not saved.')); return 'keep'; }
     A.close(); draw(); toast(aeT('Brouillon enregistré ici.', 'Draft saved here.'));

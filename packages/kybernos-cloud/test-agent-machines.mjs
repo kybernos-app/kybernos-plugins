@@ -99,8 +99,19 @@ test('the strictest of several agents wins, an invalid block fails closed for ma
   assert.equal(g.call('computer_exec').kind, 'deny')
   assert.equal(g.call('bash'), 'next')
   const broken = homeWith('broken', { agents: { a: policyYaml('a', 'small', 'any') }, rawRemote: '{ not json' })
-  assert.equal(gateOf(broken, { agents: ['a'] }).call('computer_exec'), 'next', 'the tool itself says no server')
+  assert.equal(gateOf(broken, { agents: ['a'] }).call('computer_exec').kind, 'deny', 'unreadable server under a cap')
   assert.equal(parseMachinePolicy('machine:\n  gpu: yes\n').invalid, true)
+})
+
+test('a direct team mission cannot skip limits; a refusal reports the team only', () => {
+  const home = homeWith('mission', { agents: { shop: policyYaml('shop', 'small', 'no') } })
+  const stops = []
+  const g = createAgentMachines({ home, agentsOf: () => [], onStop: (...a) => stops.push(a) })
+  const r = g.gate({ agent: { id: 's1' }, name: 'cloud_computer_task', arguments: { team: 'shop', mission: 'private' } }, () => assert.fail('must not execute'))
+  assert.equal(r.kind, 'deny')
+  assert.deepEqual(stops, [['shop']])
+  assert.equal(gateOf(home, { cloud: { memoryMb: 1024, gpu: 1 } }).call('cloud_computer_task').kind, 'deny')
+  assert.equal(gateOf(home, { cloud: { memoryMb: 1024, gpu: 0 } }).call('cloud_computer_task'), 'next')
 })
 
 test('a GPU model call is refused for an agent whose GPU limit is Never, and allowed otherwise', () => {

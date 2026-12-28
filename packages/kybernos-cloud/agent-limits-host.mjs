@@ -173,7 +173,8 @@ export function createLimitsHost (io) {
   }
   const seam = Object.freeze({ version: 1, start: id => admission(id, false), trial: id => admission(id, true), born: (id) => limits.born(id), gone: (id) => limits.gone(id), spent: (id, from, usage) => { if (isAgentId(id) && from && usage) spent([id], from, usage) } })
 
-  return { gate, result, event, set, view: () => ({ ...limits.view(), internalTools: INTERNAL_TOOLS, stops: stops() }), agentsOf, seam }
+  const machineStop = id => { if (isAgentId(id)) record({ id, why: 'machine' }) }
+  return { gate, result, event, set, view: () => ({ ...limits.view(), internalTools: INTERNAL_TOOLS, stops: stops() }), agentsOf, machineStop, seam }
 }
 
 /** Stops what a session is doing. The controller refuses to cancel a member of a team or a helper (it only knows chats): those are cancelled on the engine's own agent, which ends the call under way too. */

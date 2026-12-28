@@ -63,7 +63,11 @@ const saysSize = (cap) => cap.cpu + ' CPU and ' + cap.memoryGb + ' GB of memory'
  * `chatOf(exec)` the chat root a call belongs to, `cloudComputerOf(chatRoot)` the already-known cloud computer or null.
  * `readFileSync` / `existsSync` can be replaced by tests.
  */
-export function createAgentMachines ({ home, agentsOf, chatOf, cloudComputerOf = () => null, readFileSync: read = readFileSync, existsSync: exists = existsSync } = {}) {
+export function createAgentMachines ({ home, agentsOf, chatOf, cloudComputerOf = () => null, onStop = () => {}, readFileSync: read = readFileSync, existsSync: exists = existsSync } = {}) {
+  const stopped = (id, refusal) => {
+    try { onStop(id) } catch { /* a journal failure never grants permission */ }
+    return refusal
+  }
   const homeDir = () => (typeof home === 'function' ? home() : home)
   const readText = (file) => {
     try {
@@ -76,8 +80,9 @@ export function createAgentMachines ({ home, agentsOf, chatOf, cloudComputerOf =
   const policyOf = (id) => {
     const base = homeDir()
     if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(id) || typeof base !== 'string' || base === '') return { ...DEFAULT_MACHINE_POLICY, invalid: false, missing: true }
-    const text = readText(join(base, 'kybers', id, 'kyber.yml'))
-    if (text === null) return { ...DEFAULT_MACHINE_POLICY, invalid: false, missing: true }
+    const path = join(base, 'kybers', id, 'kyber.yml')
+    const text = readText(path)
+    if (text === null) return { ...DEFAULT_MACHINE_POLICY, invalid: exists(path), missing: true }
     return { ...parseMachinePolicy(text), missing: false }
   }
 
@@ -95,7 +100,8 @@ export function createAgentMachines ({ home, agentsOf, chatOf, cloudComputerOf =
   }
 
   const remote = (size, gpu, server) => {
-    if (server === null) return null
+    if (server === null) return size === 'any' && gpu === 'any' ? null : deny('The chosen remote computer cannot be checked against this agent’s limits.')
+    if (gpu === 'no' && !Number.isFinite(server.gpu)) return deny('The chosen computer does not declare its graphics cards.')
     if (gpu === 'no' && Number(server.gpu) > 0) return deny('This agent may not use graphics cards, and its chosen remote computer has one.')
     if (size === 'any') return null
     const cap = MACHINE_SIZES[size]
@@ -124,27 +130,30 @@ export function createAgentMachines ({ home, agentsOf, chatOf, cloudComputerOf =
     const sessionId = exec.agent?.id
     if (typeof sessionId !== 'string') return null
     let ids = []
-    try { ids = typeof agentsOf === 'function' ? agentsOf(sessionId) : [] } catch (e) { ids = [] }
+    try { ids = typeof agentsOf === 'function' ? agentsOf(sessionId) : [] } catch { return deny('The agent could not be identified.') }
+    const team = exec.arguments?.team
+    if (/^(?:cloud_)?computer_task$/.test(exec.name) && typeof team === 'string') ids = [...new Set([...ids, team.trim().toLowerCase()])]
     if (!Array.isArray(ids) || ids.length === 0) return null
-    const policies = ids.map(policyOf)
-    if (policies.some((p) => p.invalid)) return deny('The machine settings of this agent cannot be read, so no machine or graphics card is used.')
     let chat = sessionId
     try { if (typeof chatOf === 'function') chat = chatOf(exec) || sessionId } catch (e) { chat = sessionId }
     const gpuUse = /^gpu_/.test(exec.name)
     const remoteUse = REMOTE_USE.test(exec.name)
     const cloudUse = CLOUD_USE.test(exec.name)
-    for (const p of policies) {
-      if (gpuUse && p.gpu === 'no') return deny('This agent may not use graphics cards.')
+    for (const id of ids) {
+      const p = policyOf(id)
+      if (p.invalid) return stopped(id, deny('The machine settings of this agent cannot be read, so no machine or graphics card is used.'))
+      if (p.size === 'any' && p.gpu === 'any') continue
+      if (gpuUse && p.gpu === 'no') return stopped(id, deny('This agent may not use graphics cards.'))
       if (remoteUse) {
         const refused = remote(p.size, p.gpu, remoteServerOf(chat))
-        if (refused !== null) return refused
+        if (refused !== null) return stopped(id, refused)
       }
       if (cloudUse) {
         let computer = null
         try { if (typeof cloudComputerOf === 'function') computer = cloudComputerOf(chat) } catch (e) { computer = null }
         const refused = cloud(p.size, computer)
-        if (refused !== null) return refused
-        if (p.gpu === 'no' && gpuUse) return deny('This agent may not use graphics cards.')
+        if (refused !== null) return stopped(id, refused)
+        if (p.gpu === 'no' && computer?.gpu !== 0) return stopped(id, deny('A computer without graphics cards is required.'))
       }
     }
     return null
@@ -152,7 +161,7 @@ export function createAgentMachines ({ home, agentsOf, chatOf, cloudComputerOf =
 
   const gate = (exec, next) => {
     let refused = null
-    try { refused = check(exec) } catch (e) { refused = null } // a broken settings file must not break every tool call
+    try { refused = check(exec) } catch { if (isUse(exec?.name)) refused = deny('The machine limits could not be checked.') }
     return refused === null ? next() : refused
   }
 
@@ -162,9 +171,11 @@ export function createAgentMachines ({ home, agentsOf, chatOf, cloudComputerOf =
     let ids = []
     try { ids = typeof agentsOf === 'function' ? agentsOf(sessionId) : [] } catch (e) { ids = [] }
     if (!Array.isArray(ids) || ids.length === 0) return null
-    const policies = ids.map(policyOf)
-    if (policies.some((p) => p.invalid)) return 'NOT DONE. The machine settings of this agent cannot be read, so no graphics card is used.'
-    if (policies.some((p) => p.gpu === 'no')) return 'NOT DONE. This agent may not use graphics cards.'
+    for (const id of ids) {
+      const p = policyOf(id)
+      if (p.invalid) return stopped(id, 'NOT DONE. The machine settings of this agent cannot be read, so no graphics card is used.')
+      if (p.gpu === 'no') return stopped(id, 'NOT DONE. This agent may not use graphics cards.')
+    }
     return null
   }
 

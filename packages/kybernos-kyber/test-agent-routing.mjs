@@ -106,6 +106,12 @@ try {
     return { state, run }
   }
 
+  for (const action of [{ type: 'tool/result' }, { type: 'assistant/message', data: { message: { content: [{ type: 'tool_call' }] } } }]) {
+    const { state, run } = harness({ agent: agentOf('solo'), onPrompt: ev => ev.push(action, failEvent()) })
+    await run()
+    assert.equal(state.prompts.length, 1, 'never repeat an action on a second model')
+    assert.deepEqual(state.modelCalls, ['p1/m1'])
+  }
   {
     const { state, run } = harness({ agent: agentOf('solo'), allowModel: (r) => r.model === 'm2', onPrompt: (ev) => ev.push(answerEvent('Réponse du secours.')) })
     await run()

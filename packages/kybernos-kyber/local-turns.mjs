@@ -206,12 +206,15 @@ export async function runTurn ({ facade, agent = agentOf(DEFAULT_AGENT), session
     }
     let events = []
     try { events = (await f.events(id)).slice(from) } catch (e) { events = [] }
-    return answerOf(events)
+    const answer = answerOf(events)
+    // Never replay a request whose tools could already have produced side effects.
+    const attempted = answer.tools > 0 || events.some(e => e?.type === 'assistant/message' && Array.isArray(e.data?.message?.content) && e.data.message.content.some(b => /^tool/i.test(b?.type)))
+    return { ...answer, attempted }
   }
   try { queued = await f.prompt(id, asked) } catch (e) { queued = false }
   if (!queued) { await send(say('failed', { why: 'prompt' })); return }
   let a = await waitForAnswer(before)
-  if (a.text === '' && replacement !== null && !onReplacement && isModelFailure(a.failure)) {
+  if (a.text === '' && !a.attempted && replacement !== null && !onReplacement && isModelFailure(a.failure)) {
     // The replacement never bypasses the person's limits, and it is tried once per turn only.
     const again = heldBack(agent.id)
     if (again !== null) { await sayHeld(send, say, agent, again); return }

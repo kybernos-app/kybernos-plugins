@@ -82,3 +82,9 @@ textarea.med{width:100%;height:auto;padding:10px 12px;resize:vertical}input.med{
 @media(max-width:560px){.mtra{grid-template-columns:minmax(0,1fr)}.mtrq,.mtra>div{max-height:none}}
 /* quality trend in the record: the real daily readings, drawn between their own min and max */
 .agtrw{width:160px;max-width:100%;margin-top:8px;color:var(--bar)}.agtr{display:block;width:100%;height:38px;overflow:visible}.agax{display:flex;justify-content:space-between;gap:6px;color:var(--ink3);font-size:calc(11.5px*var(--tk));line-height:1.25;font-variant-numeric:tabular-nums}
+@media(max-width:520px){
+  .hd:has(>.msg){height:auto;flex-wrap:wrap;padding-block:8px;row-gap:6px}
+  .hd>.msg{order:10;flex:1 0 100%;justify-content:center}
+  .hd>.msg button{flex:1}
+  .mduo:has(.mth2)>select.med{width:100%;max-width:100%}
+}

@@ -6851,10 +6851,11 @@ const mountTurnGate = (ctx) => {
   const machines = createAgentMachines({
     home: () => dshHome(),
     agentsOf: (id) => (limitsHost === null ? [] : limitsHost.agentsOf(id)),
+    onStop: id => limitsHost?.machineStop(id),
     chatOf: (exec) => targetSessionOfExec(exec),
     cloudComputerOf: (chat) => {
       const target = currentComputerChoice(chat).target
-      if (target === null || computersAnswer.body === null || !Array.isArray(computersAnswer.body.computers)) return null
+      if (target === null || computersAnswer.body === null || !Array.isArray(computersAnswer.body.computers) || Date.now() - computersAnswer.at > 8000 || computersAnswer.token !== readState().token) return null
       return computersAnswer.body.computers.find((computer) => computer.id === target.computer_id) || null
     },
   })
