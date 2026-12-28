@@ -1577,6 +1577,18 @@ window.__ModuleLoader__.load({
         .kbtb-modname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .kbtb-modsrc{flex:none;padding:1px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px}
         .kbtb-modline{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;overflow-wrap:anywhere}
+        .kbtb-modbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+        .kbtb-modfind{flex:1 1 240px;max-width:420px;min-width:0;box-sizing:border-box}
+        .kbtb-modfind input{font-size:13px}
+        .kbtb-modfind input::-webkit-search-cancel-button{display:none}
+        .kbtb-modfind:focus-within{border-color:var(--dsw-alias-brand-primary)}
+        .kbtb-findx{flex:none;display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:18px;line-height:1;cursor:pointer}
+        .kbtb-findx:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+        .kbtb-findx:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+        .kbtb-modcount{font-size:12px;color:var(--dsw-alias-label-secondary)}
+        .kbtb-modnone{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:18px;border:1px dashed var(--dsw-alias-border-l2);border-radius:14px;color:var(--dsw-alias-label-secondary)}
+        .kbtb-modnone b{color:var(--dsw-alias-label-primary);font-weight:600}
+        @media (max-width:520px){.kbtb-modfind{flex-basis:100%;max-width:none}.kbtb-modfind input{font-size:16px}.kbtb-findx{width:36px;height:36px}}
 
         .kbtb-mi2{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;border:none;border-radius:9px;background:transparent;color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer;text-align:start}
         .kbtb-mi2:hover{background:var(--dsw-alias-bg-layer-2)}
@@ -1938,6 +1950,14 @@ window.__ModuleLoader__.load({
         return { text: (spread ? kt('dès ', 'from ') : '') + fmtMoney(field, low.price), was: low.promo !== null && low.regular !== null ? fmtMoney(field, low.regular) : '' }
       }
       const foldText = (v) => String(v === null || v === undefined ? '' : v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      /** Does a module answer every word of a search? Case, accents, apostrophes and word order are ignored; extra fields (tables, source, description) match too. */
+      const moduleMatches = (m, query, extras) => {
+        const words = foldText(query).replace(/[’‘]/g, "'").split(/\s+/).filter(Boolean)
+        if (words.length === 0) return true
+        if (plain(m) !== true) return false
+        const hay = foldText([m.id, m.name].concat(Array.isArray(extras) ? extras : []).join(' ')).replace(/[’‘]/g, "'")
+        return words.every((w) => hay.includes(w))
+      }
       /** The products the bar asks for, in its order. What is archived stays out until its status is picked. `ctx` = `{ category, favs, modified(id) }`. */
       const pickProducts = (products, bar, ctx) => {
         const words = foldText(bar.query).split(/\s+/).filter((w) => w !== '')
@@ -4111,22 +4131,30 @@ window.__ModuleLoader__.load({
         const ModulesView = ({ p }) => {
           const [ask, setAsk] = useState(null)
           const [busy, setBusy] = useState(false)
+          const [query, setQuery] = useState('')
+          const searchRef = useRef(null)
           const mods = modulesOf(p.db)
           const src = MODULE_SOURCE()
           const label = (key) => { const o = p.db.objects.find((x) => x.key === key) || (p.db.archivedObjects || []).find((x) => x.key === key); return o ? o.label : key }
+          const tablesOf = (m) => (m.objects || []).map(label)
+          const srcOf = (m) => (m.source === 'app' && (p.db.templates || []).includes(m.id) ? src.shipped : src[m.source] || m.source)
+          const lineOf = (m) => { const tables = tablesOf(m); return tables.length > 0 ? tables.join(' · ') : m.source === 'core' ? kt('Contacts et notes, partagés par tous les modules', 'Contacts and notes, shared by every module') : kt('Ajoute des champs aux contacts', 'Adds fields to the contacts') }
+          const q = query.trim()
+          const shown = mods.filter((m) => moduleMatches(m, query, [srcOf(m), lineOf(m)].concat(tablesOf(m))))
+          const countText = q === '' ? '' : shown.length === 0 ? kt('Aucun module ne correspond.', 'No module matches.') : shown.length === 1 ? kt('1 module trouvé', '1 module found') : kt(shown.length + ' modules trouvés', shown.length + ' modules found')
+          const clearSearch = () => { setQuery(''); try { if (searchRef.current !== null) searchRef.current.focus() } catch (e) { /* focus is a courtesy */ } }
           const needing = (m) => mods.filter((x) => x.state === 'active' && (x.requires || []).includes(m.id)).map((x) => x.name)
           const run = async (m, op) => { setBusy(true); try { await p.setModule(p.db.id, m.id, op) } finally { setBusy(false); setAsk(null) } }
           const card = (m) => {
             const on = m.state === 'active'
             const core = m.source === 'core'
-            const tables = (m.objects || []).map(label)
             return h('article', { key: m.id, className: 'kbtb-mod' + (on ? '' : ' off'), 'data-kb': 'modules-card', 'data-id': m.id, 'data-state': m.state },
               h('div', { className: 'kbtb-modtop' },
-                h('span', { className: 'kbtb-modname' }, h('b', null, m.name), h('span', { className: 'kbtb-modsrc' }, m.source === 'app' && (p.db.templates || []).includes(m.id) ? src.shipped : src[m.source] || m.source)),
+                h('span', { className: 'kbtb-modname' }, h('b', null, m.name), h('span', { className: 'kbtb-modsrc' }, srcOf(m))),
                 core ? h('span', { className: 'kbtb-note faint' }, kt('Toujours actif', 'Always on'))
                   : m.state === 'removed' ? h('button', { type: 'button', className: 'kbtb-tx', 'data-kb': 'modules-back', disabled: busy, onClick: () => run(m, 'on') }, svg('restore', 14), kt('Remettre', 'Put back'))
                     : h('button', { type: 'button', role: 'switch', className: 'kbtb-sw' + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', 'aria-label': (on ? kt('Ranger ', 'Turn off ') : kt('Activer ', 'Turn on ')) + m.name, disabled: busy, 'data-kb': 'modules-switch', onClick: () => (on ? setAsk({ m, op: 'off' }) : run(m, 'on')) }, h('i'))),
-              h('p', { className: 'kbtb-modline' }, tables.length > 0 ? tables.join(' · ') : core ? kt('Contacts et notes, partagés par tous les modules', 'Contacts and notes, shared by every module') : kt('Ajoute des champs aux contacts', 'Adds fields to the contacts')),
+              h('p', { className: 'kbtb-modline' }, lineOf(m)),
               h('div', { className: 'kbtb-modtop' },
                 h('span', { className: 'kbtb-note faint' }, (m.state === 'archived' ? kt('Rangé · ', 'Off · ') : m.state === 'removed' ? kt('Retiré · ', 'Removed · ') : '') + 'v' + m.version),
                 !core && m.state !== 'removed' ? h('button', { type: 'button', className: 'kbtb-tx bad', 'data-kb': 'modules-rollback', disabled: busy, onClick: () => setAsk({ m, op: 'rollback' }) }, kt('Retirer ce module…', 'Remove this module…')) : null))
@@ -4146,8 +4174,18 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'kbtb-btn ' + (back ? 'danger' : 'primary'), disabled: busy, 'data-kb': 'modules-confirm', onClick: () => run(ask.m, ask.op) }, back ? kt('Retirer', 'Remove') : kt('Ranger', 'Turn off'))))
           })()
           return h('section', { className: 'kbtb-relations', 'data-kb': 'tables-modules', 'aria-label': kt('Modules', 'Modules') },
+            h('div', { className: 'kbtb-modbar' },
+              h('div', { className: 'kbtb-find kbtb-modfind', role: 'search', 'aria-label': kt('Rechercher dans les modules', 'Search modules') },
+                svg('search', 14),
+                h('input', { ref: searchRef, type: 'search', value: query, 'data-kb': 'modules-search', 'aria-label': kt('Rechercher un module', 'Search modules'), placeholder: kt('Rechercher un module…', 'Search modules…'), autoComplete: 'off', spellCheck: false, enterKeyHint: 'search',
+                  onChange: (e) => setQuery(e.target.value), onKeyDown: (e) => { if (e.key === 'Escape' && query !== '') { e.preventDefault(); e.stopPropagation(); clearSearch() } } }),
+                query !== '' ? h('button', { type: 'button', className: 'kbtb-findx', 'data-kb': 'modules-search-clear', 'aria-label': kt('Effacer la recherche', 'Clear search'), title: kt('Effacer la recherche', 'Clear search'), onMouseDown: (e) => e.preventDefault(), onClick: clearSearch }, '×') : null),
+              countText === '' ? null : h('span', { className: 'kbtb-modcount', role: 'status', 'aria-live': 'polite', 'data-kb': 'modules-count' }, countText)),
             h('p', { className: 'kbtb-sub' }, kt('Ta base est faite de modules. Range ceux qui ne te servent pas, ou demande à Kaby d’en créer un sur mesure.', 'Your base is made of modules. Turn off the ones you do not use, or ask Kaby to make one to measure.')),
-            h('div', { className: 'kbtb-mods' }, mods.map(card)),
+            shown.length > 0 ? h('div', { className: 'kbtb-mods', 'data-kb': 'modules-grid' }, shown.map(card)) : h('div', { className: 'kbtb-modnone', 'data-kb': 'modules-empty' },
+              h('b', null, kt('Aucun module ne correspond.', 'No module matches.')),
+              h('span', null, kt('Essaie un autre nom ou efface la recherche.', 'Try another name or clear the search.')),
+              q !== '' ? h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'modules-empty-clear', onClick: clearSearch }, kt('Effacer la recherche', 'Clear search')) : null),
             h('button', { type: 'button', className: 'kbtb-link flat', 'data-kb': 'modules-ask', onClick: () => p.askKaby(moduleAskText(p.db)) }, svg('sparkle', 13), kt('Créer un module avec Kaby', 'Make a module with Kaby')),
             dlg)
         }
@@ -5461,7 +5499,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { rightsUrl, memoryUrl, skillsUrl, approvalsUrl, agentsUrl, appsUrl, spacesUrl, madeUrl, modelsUrl, freeUrl, ownScreens, canRenew, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { rightsUrl, memoryUrl, skillsUrl, approvalsUrl, agentsUrl, appsUrl, spacesUrl, madeUrl, modelsUrl, freeUrl, ownScreens, canRenew, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, moduleMatches, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)
