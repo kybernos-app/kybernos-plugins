@@ -103,6 +103,7 @@ import { BUDGET_PRUNEUR, RATIO_ECONOMIE, poserEconomieContexte } from './economi
 import { mountCompactionWatchdog } from './compaction-watchdog.mjs'
 import { installerSecoursContexte } from './secours-contexte.mjs'
 import { mountShellCompressor } from './shell-compress.mjs'
+import { createAutomationWorkerScope } from './automation-worker-scope.mjs'
 import { mountToolProfiles, mountWorkerExecutionGuard, readHarnessWorkerPolicy } from './tool-profiles.mjs'
 import { setSwitch as toolsSetSwitch, switchOf as toolsSwitchOf } from './tools-patch.mjs'
 import { computerUseState, setComputerUse } from './computer-use-switch.mjs'
@@ -2030,7 +2031,7 @@ export function kbInsightActive(dir, kyberId, from, to) {
   return out
 }
 // KB-INSIGHT-CORE-END
-function boot(ctx) {
+function boot(ctx, workerScope) {
     const fs = ctx.get('fs')
     if (fs === undefined) {
       console.error('[kybers] fs service unavailable: nothing to read')
@@ -2699,6 +2700,11 @@ function boot(ctx) {
     // The sessions the scheduler created for a run (a webhook and "Run now" go through the same door), kept to tell an automation run, and
     // its sub-agents, from a chat a person opened. Bounded like `kbAskSessions`. `kbRunKids` are the sub-agent sessions seen running.
     const kbRunSessions = new Set()
+    if (typeof ctx.on === 'function') {
+      ctx.on('agent/inbox/claimed', workerScope.claim)
+      ctx.on('agent/status', workerScope.status)
+      ctx.on('agent/disposed', ({ agent }) => workerScope.dispose(agent))
+    }
     // A run session is a run for ONE turn: once the engine has seen it running and then reports it idle (or disposes it), it is forgotten
     // (bug hunt 2026-12-09, automations-01). A `sessionMode: 'home'` run reuses the person's own chat: kept for ever, that chat stayed « an
     // automation run » and the cloud gate skipped its anti-injection and connector questions there. Same rule as `kbLoadInflight`.
@@ -3128,13 +3134,15 @@ function boot(ctx) {
       const controller = new AbortController()
       if (fireOpts.scheduled === true && !trialRun && !homeMode && !reused) kbVaultProof.begin(task, sessionId, requestId, runWorkspace)
       let ack
+      workerScope.enqueue(sessionId, requestId, task.id)
       try { ack = await sc.prompt({
         requestId,
         sessionId,
         mode: 'queue',
         content: [{ type: 'text', text: (homeMode === true ? autoRunFrame(task.name, new Date().toISOString()) + '\n\n' : '') + (kbTeamLines.length > 0 ? kbTeamLines.join('\n\n') + '\n\n' : '') + String(task.prompt || '') }],
-      }, controller.signal) } catch (error) { kbVaultProof.forget(sessionId); throw error }
+      }, controller.signal) } catch (error) { workerScope.cancel(requestId); kbVaultProof.forget(sessionId); throw error }
       if (ack !== null && typeof ack === 'object' && ack.ok === false) {
+        workerScope.cancel(requestId)
         kbVaultProof.forget(sessionId)
         throw new Error(ack.error !== null && ack.error !== undefined && ack.error.message !== undefined ? String(ack.error.message) : 'prompt refused')
       }
@@ -15073,6 +15081,7 @@ export function apply(ctx) {
         try { console.warn('[kybers] app identity: failed — ' + errText(e)) } catch (e2) { /* console indisponible */ }
     }
     mountExecutionPolicy(ctx)
+    const workerScope = createAutomationWorkerScope(id => ctx.get('sessions')?.get?.(id))
     // Context emergency (14/12/2026): a compaction summary that dies on 413 payload_too_large is shrunk
     // durably and retried through the engine's compaction/summary-error seam — no engine patch.
     try {
@@ -15086,8 +15095,8 @@ export function apply(ctx) {
     // echouer l'entree du plugin (ce qui coupe la GUI) mais seulement laisser
     // tomber les routes /kybernos/*, avec l'erreur tracee pour correction.
     try {
-        if (ctx.get('fs') !== undefined) boot(ctx)
-        else ctx.inject(['fs'], (hostCtx) => boot(hostCtx))
+        if (ctx.get('fs') !== undefined) boot(ctx, workerScope)
+        else ctx.inject(['fs'], (hostCtx) => boot(hostCtx, workerScope))
     } catch (kbBootError) {
         try {
             console.error('[kybers] start failed — /kybernos/* routes not mounted', kbBootError)
@@ -15186,7 +15195,8 @@ export function apply(ctx) {
     try {
         const workerPolicyFor = (_agent, scopeInfo) => readHarnessWorkerPolicy(scopeInfo)
         const profils = mountToolProfiles(ctx, { workerPolicyFor })
-        mountWorkerExecutionGuard(ctx, { workerPolicyFor })
+        // Session tool visibility stays unchanged; only runtime denials follow the current turn.
+        mountWorkerExecutionGuard(ctx, { workerPolicyFor, automationScope: workerScope.resolve })
         // Last of the plugin's tools/pre-execute listeners: a `subagent` call naming a team role's route is authorized first (team-model-routes.mjs).
         try {
             ctx.on('tools/pre-execute', createSubagentRouteGate({

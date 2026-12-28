@@ -701,6 +701,43 @@ note('scheduler-history', 'skipped')
   const plainRun = (await api({ action: 'run-now', id: idD })).json
   ok('...runs exactly as before', plainRun.ok === true && typeof plainRun.sessionId === 'string', JSON.stringify(plainRun))
   eq('...starting a real session', main.sessions.length, sessionsBeforePlain + 1)
+  // Exercise the real event subscriptions: a queued task is not a permanent chat policy.
+  const workerDir = join(home, 'kybernos-workers')
+  mkdirSync(workerDir, { recursive: true })
+  const policyFile = join(workerDir, 'harness.json')
+  const policies = { default: { deny: ['hermes'] }, 'preset:standard': { deny: ['gemini'] }, automation: { deny: ['codex'] }, ['automation:' + idD]: { allow: ['codex'], deny: ['claude-code'] } }
+  writeFileSync(policyFile, JSON.stringify({ policies }))
+  const rootAgent = { session: { id: plainRun.sessionId, header: { agentPreset: 'standard' } } }
+  const childAgent = { session: { id: 'run-child', header: { parentSession: plainRun.sessionId } } }
+  const emit = async (name, data) => { for (const handler of main.handlers[name] || []) await handler(data) }
+  const checkWorker = async (agent, name) => {
+    for (const fn of main.handlers['tools/pre-execute']) {
+      const answer = await fn({ agent, name, args: {} }, async () => ({ kind: 'allow' }))
+      if (answer?.kind === 'deny') return answer.kind
+    }
+    return 'allow'
+  }
+  const rpcId = main.prompts.at(-1).requestId
+  const claim = (agent, turn, rpcId) => emit('agent/inbox/claimed', { agent, turn, message: { source: { rpcId } } })
+  await claim(rootAgent, 1, 'kb-task-unrelated')
+  eq('a lookalike request does not acquire a task scope', await checkWorker(rootAgent, 'subagent_codex'), 'allow')
+  await claim(rootAgent, 2, rpcId)
+  for (const driver of ['codex', 'claude_code', 'hermes', 'gemini']) {
+    eq('automation denies ' + driver + ' across all policy layers', await checkWorker(rootAgent, 'subagent_' + driver), 'deny')
+  }
+  writeFileSync(policyFile, '{')
+  eq('a corrupt policy holds external automation workers', await checkWorker(rootAgent, 'subagent_codex'), 'deny')
+  writeFileSync(policyFile, JSON.stringify({ policies }))
+  eq('an ordinary tool remains unaffected', await checkWorker(rootAgent, 'read'), 'allow')
+  await emit('agent/status', { agent: childAgent, status: 'running' })
+  await claim(rootAgent, 2, 'same-turn')
+  eq('a same-turn message cannot shed restrictions', await checkWorker(rootAgent, 'subagent_codex'), 'deny')
+  await claim(rootAgent, 3, 'person')
+  eq('the next human turn no longer has the automation denial', await checkWorker(rootAgent, 'subagent_codex'), 'allow')
+  eq('already running child retains the automation denial', await checkWorker(childAgent, 'subagent_codex'), 'deny')
+  await emit('agent/disposed', { agent: childAgent })
+  eq('disposal clears child scope', await checkWorker(childAgent, 'subagent_codex'), 'allow')
+  writeFileSync(policyFile, JSON.stringify({ policies: {} }))
   const plainLink = (await api({ action: 'cloud-link', id: idD, cloud: { computerId: '0f0e0d0c-0b0a-4908-8706-050403020100', name: 'the studio Mac' } })).json
   ok('...and is published to the cloud exactly as before', plainLink.ok === true && taskOnDisk(idD).cloud !== undefined)
   note('ungated-run-now', 'ok')

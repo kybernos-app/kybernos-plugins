@@ -259,6 +259,9 @@ export function mergeDiscoveredModels (existing, discovered, modelSelection = tr
   return sanitizeModels(merged, modelSelection)
 }
 
+// A per-automation scope may narrow access only; never carry an allow override.
+const validPolicyScope = scope => /^(default|automation|automation:st-[A-Za-z0-9_-]{1,108}|preset:[A-Za-z0-9_.:-]{1,64})$/.test(scope)
+
 export function normalizeHarness (raw, now = new Date()) {
   if (raw === null || raw === undefined || typeof raw !== 'object') return emptyHarness(now)
   const base = emptyHarness(now)
@@ -318,12 +321,12 @@ export function normalizeHarness (raw, now = new Date()) {
   }
   if (raw.policies !== null && typeof raw.policies === 'object' && !Array.isArray(raw.policies)) {
     for (const [scope, pol] of Object.entries(raw.policies)) {
-      if (!/^(default|automation|preset:[A-Za-z0-9_.:-]{1,64})$/.test(scope)) continue
+      if (!validPolicyScope(scope)) continue
       if (pol === null || typeof pol !== 'object') continue
       const cleanList = (arr) => Array.isArray(arr)
         ? [...new Set(arr.map((x) => String(x ?? '').trim()).filter((x) => /^[a-z0-9_-]{1,64}$/.test(x)))].slice(0, 32)
         : []
-      base.policies[scope] = { allow: cleanList(pol.allow), deny: cleanList(pol.deny) }
+      base.policies[scope] = { allow: scope.startsWith('automation:') ? [] : cleanList(pol.allow), deny: cleanList(pol.deny) }
     }
   }
   if (Array.isArray(raw.favorites)) {
@@ -541,12 +544,19 @@ export function updateScopePolicy (harness, { scope, allow, deny, expectedRevisi
     return { ok: false, error: 'revision-conflict', revision: harness.revision }
   }
   const sc = String(scope ?? '').trim()
-  if (!/^(default|automation|preset:[A-Za-z0-9_.:-]{1,64})$/.test(sc)) {
+  if (!validPolicyScope(sc)) {
     return { ok: false, error: 'unsupported-scope' }
   }
   const clean = (arr) => Array.isArray(arr)
     ? [...new Set(arr.map((x) => String(x ?? '').trim()).filter((x) => /^[a-z0-9_-]{1,64}$/.test(x)))].slice(0, 32)
     : []
+  if (sc.startsWith('automation:')) {
+    if (expectedRevision !== harness.revision) return { ok: false, error: 'revision-conflict', revision: harness.revision }
+    if ((allow !== undefined && (!Array.isArray(allow) || allow.length)) || !Array.isArray(deny) ||
+        deny.length > 32 || deny.some(name => typeof name !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(name))) {
+      return { ok: false, error: 'deny-only-scope' }
+    }
+  }
   const nextPolicies = { ...harness.policies, [sc]: { allow: clean(allow), deny: clean(deny) } }
   return {
     ok: true,

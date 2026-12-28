@@ -963,30 +963,42 @@ export const readHarnessWorkerPolicy = (scopeInfo, dshHome) => {
     const scopes = scopeInfo !== null && scopeInfo !== undefined && Array.isArray(scopeInfo.scopes) ? scopeInfo.scopes : ['default']
     const root = typeof dshHome === 'string' && dshHome !== '' ? dshHome : (process.env.DSH_HOME || join(homedir(), '.dsh'))
     const filePath = join(root, 'kybernos-workers', 'harness.json')
+    const automated = scopes.includes('automation')
     let mtimeMs = -1
-    try { mtimeMs = statSync(filePath).mtimeMs } catch (e) { mtimeMs = -1 }
+    try { mtimeMs = statSync(filePath).mtimeMs } catch (e) {
+      if (automated && e.code !== 'ENOENT') return { unavailable: true }
+    }
     let parsed = null
     if (mtimeMs < 0) {
       harnessPolicyCache = { path: filePath, mtimeMs: -1, data: null }
-    } else if (harnessPolicyCache.path === filePath && harnessPolicyCache.mtimeMs === mtimeMs) {
+    } else if (!automated && harnessPolicyCache.path === filePath && harnessPolicyCache.mtimeMs === mtimeMs) {
       parsed = harnessPolicyCache.data
     } else {
       try { parsed = JSON.parse(readFileSync(filePath, 'utf8')) } catch (e) { parsed = null }
       harnessPolicyCache = { path: filePath, mtimeMs, data: parsed }
     }
     const policies = parsed !== null && typeof parsed === 'object' && parsed.policies !== null && typeof parsed.policies === 'object' ? parsed.policies : null
+    if (automated && mtimeMs >= 0 && (!policies || Array.isArray(policies))) return { unavailable: true }
     let allow = []
     let deny = []
     if (policies !== null) {
       for (const sc of scopes) {
         const pol = policies[sc]
+        if (automated && pol !== undefined && (!pol || typeof pol !== 'object' || Array.isArray(pol))) return { unavailable: true }
         if (pol !== null && pol !== undefined && typeof pol === 'object') {
           const a = Array.isArray(pol.allow) ? pol.allow : []
           const d = Array.isArray(pol.deny) ? pol.deny : []
+          // A task-specific exception must not override a broader revocation.
+          if (automated) {
+            if (pol.deny !== undefined && (!Array.isArray(pol.deny) || pol.deny.some(name => typeof name !== 'string' || !name))) return { unavailable: true }
+            for (const worker of d) deny.push(worker)
+            continue
+          }
           if (a.length > 0 || d.length > 0) { allow = a.slice(); deny = d.slice(); break }
         }
       }
     }
+    if (automated) return deny.length ? { allow: [], deny: [...new Set(deny)] } : null
     // Also expose the user's explicitly selected Composer external worker (if not denied by scope policy).
     try {
       const activePath = join(root, 'kybernos-workers', 'active-worker.json')
@@ -1021,6 +1033,7 @@ export function mountWorkerExecutionGuard(ctx, options = {}) {
         if (exec !== null && exec !== undefined && isWorkerTool(exec.name)) {
           const scopeInfo = resolveProvenAgentScope(exec.agent, options)
           const policy = options.workerPolicyFor(exec.agent, scopeInfo)
+          if (policy?.unavailable === true) return { kind: 'deny', reason: 'Automation worker policy unavailable.' }
           const denied = policy !== null && policy !== undefined ? normalizeWorkerSet(policy.deny) : new Set()
           if (denied.has(exec.name)) {
             return {
