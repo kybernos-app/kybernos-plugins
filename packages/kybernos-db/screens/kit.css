@@ -20,7 +20,8 @@ select.mkp{flex:none;max-width:46%;min-height:32px;padding:4px 8px;border-radius
 .cnote{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;margin-bottom:14px;border-radius:calc(12px*var(--rk));background:var(--tint);color:var(--tink);max-width:860px}.cnote>span{flex:1;min-width:180px}
 .mkt label{display:flex;align-items:center;gap:8px}
 .mkt label .mkp{min-width:112px}
-.mkt .msg{max-width:100%;flex-wrap:wrap;height:auto}
+.mkt .msg,.msg.wrp:has(>[data-a^="mkfilt:loc:f|"]){max-width:100%;flex-wrap:wrap;height:auto}
+.msg.wrp>[data-a^="mkfilt:loc:f|"]{max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:30px;height:auto}
 @media(max-width:760px){.hd:not(.fm)>.bt:is(.dark,.soft):has(.ic){font-size:0;gap:0;padding:0;width:44px;justify-content:center;flex:none}}
 .mkok{display:flex;align-items:center;gap:8px}.mkok svg{color:#2b8a3e;flex:none}
 .msw:disabled{opacity:.45;cursor:default}
