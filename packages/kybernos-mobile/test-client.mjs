@@ -211,7 +211,8 @@ console.log('the home\'s « + » sheet and the keyboard')
   dom.modeButton = Object.assign(Object.create(null), { textContent: 'Plan', querySelector: () => null, getAttribute: () => null })
   const orig = dom.doc.querySelector
   dom.doc.querySelector = (sel) => (sel === '[data-slot="conversation.hero.agentPreset"]' ? slot : (sel === '[data-kb-beta]' ? null : orig(sel)))
-  dom.doc.querySelectorAll = () => []
+  const shield = { getAttribute: () => 'Access, current: Workspace Write', querySelector: (q) => q.includes('chevron-down') ? {} : null }
+  dom.doc.querySelectorAll = (sel) => sel === '[data-composer-card] button' ? [shield] : []
   const plugin = load(dom).factory()
   plugin.apply({ effect: (fn) => fn() })
   const plus = { querySelector: (sel) => (/plus/.test(sel) ? {} : null), cloneNode: () => ({}) }
@@ -224,6 +225,10 @@ console.log('the home\'s « + » sheet and the keyboard')
   const sheet = dom.body.children.find((c) => c.className === 'kbmob-sheet')
   check('a tap on « + » opens the sheet of ours', sheet !== undefined)
   check('the sheet shows the current machine without the dropdown arrow', sheet?.children.some((row) => row.children.some((v) => v.textContent === 'Hybrid · Home')))
+  const advanced = sheet?.children.find((e) => e.tag === 'details')
+  check('advanced choices start closed and retain the mode', advanced && !advanced.open && !advanced.hasAttribute('open') && advanced.children[0].tag === 'summary' && advanced.children.some((row) => row.children.some((v) => v.textContent === 'Plan')))
+  check('the first level spells out write access without changing it', sheet?.children.some((row) => row.children.some((v) => ['Can edit workspace files', 'Peut modifier les fichiers du projet'].includes(v.textContent))))
+  check('the sheet title describes the plus action', ['Add to the message', 'Ajouter au message'].includes(sheet?.children[0].textContent))
   check('the composer lets go of the focus when the sheet opens, so the keyboard does not rise over it', field.blurs === 1 && dom.doc.activeElement === dom.body, field.blurs)
   const guard = dom.listeners.filter((l) => l.ev === 'focusin' && l.cap === true).pop()   // the sheet's own, the last one added (the composer's guard is always there, first)
   check('while the sheet is open a focus that comes back to a text field is taken away again', guard !== undefined && (() => { dom.doc.activeElement = field; guard.fn({}); return dom.doc.activeElement === dom.body && field.blurs === 2 })())

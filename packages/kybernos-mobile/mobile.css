@@ -1253,6 +1253,12 @@
   .kbmob-sheet-row:active {
     background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .2));
   }
+  .kbmob-sheet > details > summary {
+    padding: 14px 12px;
+    line-height: 24px;
+    font-size: var(--kbmob-t-row, 16px);
+    cursor: pointer;
+  }
   .kbmob-sheet-row svg,
   .kbmob-sheet-noico {
     flex: none;
@@ -2080,12 +2086,12 @@
   }
   .kbmob-sheet-val {
     margin-left: auto;
-    padding-left: 12px;
-    overflow: hidden;
+    padding-block: 6px;
+    overflow-wrap: anywhere;
+    text-align: end;
     color: var(--kbmob-dim);
     font-size: var(--kbmob-fs-body);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
   }
   .kbmob-sheet-tag {
     margin-left: 8px;

@@ -938,9 +938,14 @@ window.__ModuleLoader__.load(((m) => {
               const sep = document.createElement('div')
               sep.className = 'kbmob-sheet-sep'
               panel.appendChild(sep)
+            } else if (en.advanced) {
+              const details = document.createElement('details')
+              const summary = document.createElement('summary')
+              summary.textContent = kt('Avancé', 'Advanced')
+              details.appendChild(summary)
+              for (const item of en.advanced) details.appendChild(row(item.label, item.icon, item.run, item.value, item.now))
+              panel.appendChild(details)
             } else if (typeof en.head === 'string') {
-              // a section's name, in small capitals: the sheet holds two kinds of thing since 2026-11-25 (what you add to the message, and this
-              // conversation's own settings), and without a name the four rows read as one list of four unrelated buttons.
               const head = document.createElement('div')
               head.className = 'kbmob-sheet-head'
               head.textContent = en.head
@@ -1018,9 +1023,8 @@ window.__ModuleLoader__.load(((m) => {
           const chips = home ? homeChips() : { mode: null, folder: null, access: chatAccess() }
           if (chips === null) return false
           const entries = []
-          const add = (label, el, value) => { if (el !== null && el !== undefined) entries.push({ label, icon: iconOf(el), value, run: () => { try { el.click() } catch (err) { /* the chip went away */ } } }) }
-          // The sheet answers the « + » first (what the person came for), then this conversation's own settings, under their own name.
-          entries.push({ head: kt('Ajouter au message', 'Add to the message') })
+          const advanced = []
+          const add = (label, el, value, group = entries) => { if (el !== null && el !== undefined) group.push({ label, icon: iconOf(el), value, run: () => { try { el.click() } catch (err) { /* the chip went away */ } } }) }
           entries.push({
             label: kt('Fichiers et commandes', 'Files and commands'),
             icon: iconOf(plusButton),
@@ -1029,19 +1033,19 @@ window.__ModuleLoader__.load(((m) => {
               try { plusButton.click() } catch (err) { /* the button went away */ } finally { bypass = false }
             }
           })
+          add(kt('Dossier', 'Folder'), chips.folder, chipText(chips.folder))
           entries.push({ sep: true })
           entries.push({ head: kt('Cette conversation', 'This conversation') })
-          add(kt('Dossier', 'Folder'), chips.folder, chipText(chips.folder))
-          add(kt('Mode', 'Mode'), chips.mode, chipText(chips.mode))
+          add(kt('Mode', 'Mode'), chips.mode, chipText(chips.mode), advanced)
           const machine = machineButton(plusButton.closest?.('[data-composer-card]'))
           if (machine) entries.push({
-            label: kt('Machine', 'Machine'), value: chipText(machine).replace(/\s*▾$/, ''),
+            label: kt('Ordinateur', 'Computer'), value: chipText(machine).replace(/\s*▾$/, ''),
             icon: svgOf(['M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z', 'M12 17v4M8 21h8'], 22),
             run: () => { if (machine.isConnected) machine.click() }
           })
           const goalSession = machine?.getAttribute?.('data-kb-goal-session')
-          if (goalSession && typeof window.__KB_PREPARE_GOAL__ === 'function') entries.push({
-            label: kt('Pilote automatique', 'Autopilot'), value: '/goal', now: true,
+          if (goalSession && typeof window.__KB_PREPARE_GOAL__ === 'function') advanced.push({
+            label: kt('Définir un objectif', 'Set a goal'), now: true,
             icon: svgOf(['M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Z', 'M16 8l-2.5 5.5L8 16l2.5-5.5Z'], 22),
             run: () => {
               if (!machine.isConnected || machine.getAttribute('data-kb-goal-session') !== goalSession) return
@@ -1052,8 +1056,11 @@ window.__ModuleLoader__.load(((m) => {
           // the shield says "<label>, current: <value>" in the page's language: the part after the colon is the value
           let access = ''
           try { const a = String(chips.access !== null ? (chips.access.getAttribute('aria-label') || '') : ''); const k = a.lastIndexOf(':'); access = k >= 0 ? a.slice(k + 1).trim() : '' } catch (err) { access = '' }
+          // Keep the current permission visible. Unknown levels must retain the engine's exact wording.
+          if (access === 'Workspace Write') access = kt('Peut modifier les fichiers du projet', 'Can edit workspace files')
           add(kt('Accès', 'Access'), chips.access, access)
-          openRows(home ? kt('Nouvelle conversation', 'New chat') : kt('Ce chat', 'This chat'), entries)
+          if (advanced.length) entries.push({ advanced })
+          openRows(kt('Ajouter au message', 'Add to the message'), entries)
           return true
         }
         const onPlus = (e) => {
