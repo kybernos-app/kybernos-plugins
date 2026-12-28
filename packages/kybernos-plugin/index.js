@@ -30,7 +30,7 @@ import { publishTeamsSeam } from './agent-teams-host.mjs'
 import { workspaceHealthRows, requestedWorkspaceId } from './workspace-health.mjs'
 import { SHELF_PUBLIC_BASE, createShelf, shelfVideoAnswer } from './templates-shelf.mjs'
 import { selectAfterConnect } from './default-model.mjs'
-import { normalize as autoSettingsNormalize, publicView as autoSettingsView, apply as autoSettingsApply, isPaused as autoSettingsPaused } from './automation-settings.mjs'
+import { normalize as autoSettingsNormalize, publicView as autoSettingsView, apply as autoSettingsApply, isPaused as autoSettingsPaused, scheduleHeld } from './automation-settings.mjs'
 import { createRunGuard as autoRunGuardCreate, RUN_REQUEST_PREFIX, boxLeftMs as autoRunBoxLeft } from './automation-run-guard.mjs'
 import { levelOf as autoLoadLevel, allowedAt as autoLoadAllowed, admit as autoLoadAdmit, createInflight as autoLoadInflight, maxParallelFrom as autoLoadMaxParallel, parseMeminfo as autoLoadMeminfo, memoryUnreadable as autoLoadMemoryUnreadable,guardOff as autoLoadGuardOff, forcedLevel as autoLoadForced, isSubagentTool as autoLoadIsSubagent, createSubagentGate as autoLoadSubagentGate, noteAt as autoLoadNote, refusalReason as autoLoadRefusal, freshLevel as autoLoadFresh, pressureOf as autoLoadPressure, pressureParts as autoLoadPressureParts, createHistory as autoLoadHistory, createActivity as autoLoadActivity, publicView as autoLoadView } from './automation-load.mjs'
 import { applyOp as autoApplyPublished } from './automation-published.mjs'
@@ -646,7 +646,7 @@ const kbMakeTrigger = (deps) => {
     const timer = setTimeout(() => reject(new Error('timed out after ' + fireTimeoutMs + ' ms')), fireTimeoutMs)
     promise.then((v) => { clearTimeout(timer); resolve(v) }, (e) => { clearTimeout(timer); reject(e) })
   })
-  const tick = async () => {
+  const tick = async (hold = null) => {
     if (busy === true) return { fired: 0, failed: 0, skipped: 'busy' }
     busy = true
     let fired = 0
@@ -681,6 +681,8 @@ const kbMakeTrigger = (deps) => {
             }
             continue
           }
+          // Held slots stay due; the rule does not consume a one-time task.
+          if (typeof hold === 'function' && hold(t)) continue
           dueList.push({ t, dueMs: due })
         }
         // The cap: `admit` names which due runs may start now, oldest first. The others are not touched, so they are still due on the
@@ -3216,8 +3218,9 @@ function boot(ctx) {
     }
     // « Pause all » holds the tick, not the store: nothing is lost, and what came due fires once at the first tick after it is off.
     const kbTasksTick = async () => {
-      if (autoSettingsPaused(await kbAutoSettingsRead()) === true) { kbLoadCapacity().catch(() => null); return { fired: 0, paused: true } }
-      const r = await kbTasksTrigger.tick()
+      const settings = await kbAutoSettingsRead()
+      if (autoSettingsPaused(settings) === true) { kbLoadCapacity().catch(() => null); return { fired: 0, paused: true } }
+      const r = await kbTasksTrigger.tick(settings.failureLimit ? task => scheduleHeld(task.history, settings.failureLimit) : null)
       if (r !== null && typeof r === 'object' && Number.isSafeInteger(r.held) === true) {
         if (r.held > 0 && r.held !== kbLoadHeld) { try { console.warn('[kybers] scheduled tasks: ' + r.held + ' run(s) waiting for the machine') } catch (e) { /* console */ } }
         kbLoadHeld = r.held

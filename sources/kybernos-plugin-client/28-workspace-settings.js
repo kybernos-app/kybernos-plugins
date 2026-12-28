@@ -1212,7 +1212,13 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-root [data-kb="automations-sections"].kba-sub{flex-wrap:wrap;max-height:none;height:auto;justify-content:center}
 .kba-root [data-kb="automations-sections"].kba-sub>button{padding-inline:7px;min-height:44px}
 .kba-root>.kb6-headrow>.kb6-headcol{flex:1 1 auto;min-width:0;width:auto}
-.kba-root .kba-home{padding-bottom:64px}
+.kba-root [data-kb="automations-module"].kba-sub{flex-wrap:wrap!important;height:auto;max-height:none;max-width:100%}
+.kba-root .kba-rule{display:grid;gap:12px;padding:16px;align-items:start}
+.kba-rule p{margin:0;color:var(--dsw-alias-label-secondary);line-height:1.5}
+.kba-rule-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kba-rule-controls select{background:var(--dsw-alias-bg-layer-1);color:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font:inherit;padding:6px}
+@media(max-width:680px){.kba-root [data-kb="automations-module"].kba-sub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;box-sizing:border-box}.kba-root [data-kb="automations-module"].kba-sub>button{padding-inline:3px;white-space:normal;overflow-wrap:anywhere;min-height:44px;justify-content:center;font-size:13px}}
+.kba-home{padding-bottom:64px}
 }
 .kba-home{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .kba-home .kba-home-group{padding:0;gap:0}

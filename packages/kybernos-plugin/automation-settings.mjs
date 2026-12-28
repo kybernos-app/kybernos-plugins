@@ -22,6 +22,22 @@ export const KEYS = ['showNativeTasks', 'paused', 'autoSkill']
 export const STABLE_CHOICES = [3, 5, 10, 20]
 export const DEFAULT_STABLE_AFTER = 5
 
+// Zero is explicitly off. Count only errors the scheduler actually recorded;
+// a fired session is not proof of success or of failure.
+export const validFailureLimit = n => Number.isInteger(n) && n >= 0 && n <= 10
+export const scheduleHeld = (history, limit) => {
+  if (!validFailureLimit(limit)) return true
+  if (!limit || !Array.isArray(history)) return false
+  let errors = 0
+  for (let i = history.length - 1; i >= 0; --i) {
+    const entry = history[i]
+    if (entry?.status === 'trial' || entry?.status === 'skipped') continue
+    if (entry?.status !== 'error') break
+    if (++errors >= limit) return true
+  }
+  return false
+}
+
 /** What a fresh install starts from. */
 export const defaults = () => ({ version: AUTOMATION_SETTINGS_VERSION, showNativeTasks: false, paused: false, autoSkill: true, stableAfter: DEFAULT_STABLE_AFTER })
 
@@ -31,13 +47,14 @@ export const normalize = (raw) => {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return base
   for (const key of KEYS) if (typeof raw[key] === 'boolean') base[key] = raw[key]
   if (STABLE_CHOICES.indexOf(raw.stableAfter) >= 0) base.stableAfter = raw.stableAfter
+  if (validFailureLimit(raw.failureLimit)) base.failureLimit = raw.failureLimit
   return base
 }
 
 /** What GET answers: only the keys the page reads. */
 export const publicView = (state) => {
   const s = normalize(state)
-  return { showNativeTasks: s.showNativeTasks, paused: s.paused, autoSkill: s.autoSkill, stableAfter: s.stableAfter }
+  return { failureLimit: s.failureLimit ?? 0, showNativeTasks: s.showNativeTasks, paused: s.paused, autoSkill: s.autoSkill, stableAfter: s.stableAfter }
 }
 
 /**
@@ -49,6 +66,10 @@ export const apply = (state, patch) => {
   const keys = Object.keys(patch)
   if (keys.length === 0) return { ok: false, error: 'nothing to change' }
   for (const key of keys) {
+    if (key === 'failureLimit') {
+      if (!validFailureLimit(patch[key])) return { ok: false, error: 'failureLimit must be an integer from 0 to 10' }
+      continue
+    }
     if (key === 'stableAfter') {
       if (STABLE_CHOICES.indexOf(patch[key]) < 0) return { ok: false, error: 'stableAfter must be ' + STABLE_CHOICES.join(', ') }
       continue

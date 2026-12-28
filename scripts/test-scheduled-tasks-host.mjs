@@ -346,6 +346,19 @@ const rig = (tasks, over) => {
   const trigger = mod.kbMakeTrigger(Object.assign({ store, now: () => T0, fire: async (t) => { fired.push(t.id); return { sessionId: 's-' + t.id } }, onError: (msg) => errors.push(msg) }, over || {}))
   return { m, store, trigger, fired, errors }
 }
+{
+  const { scheduleHeld } = await import('../packages/kybernos-plugin/automation-settings.mjs')
+  const task = dueTask({ schedule: { mode: 'once' }, history: [{ status: 'error' }, { status: 'error' }] })
+  const r = rig([task, dueTask({ id: 'other' })])
+  await r.trigger.tick(t => scheduleHeld(t.history, 2))
+  eq('a held task does not consume capacity or prevent other work', r.fired.join(','), 'other')
+  const [held] = await r.store.read()
+  eq('the exact one-off slot stays due', held.nextRun, task.nextRun)
+  eq('the rule does not deactivate the task', held.active, true)
+  await r.trigger.tick()
+  await r.trigger.tick()
+  eq('release claims the one-off exactly once', r.fired.join(','), 'other,t1')
+}
 { // the normal path
   const r = rig([dueTask()])
   const a = await r.trigger.tick()

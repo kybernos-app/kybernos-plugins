@@ -1122,6 +1122,50 @@
         group(kbt('tasks.home.recent'), data.recent, true))
     }
 
+    const KbAutomationRules = ({ items, onOpen }) => {
+      const [limit, setLimit] = React.useState(null)
+      const [saved, setSaved] = React.useState(null)
+      const [phase, setPhase] = React.useState('loading')
+      const [count, setCount] = React.useState(10)
+      const url = '/kybernos/automation-settings'
+      React.useEffect(() => {
+        const controller = new AbortController()
+        fetch(url, { cache: 'no-store', credentials: 'same-origin', signal: controller.signal })
+          .then(r => r.ok ? r.json() : null).then(j => {
+            if (controller.signal.aborted) return
+            if (!j || !j.ok || !Number.isInteger(j.failureLimit)) { setPhase('unavailable'); return }
+            setLimit(j.failureLimit); setSaved(j.failureLimit); setPhase('ready')
+          }).catch(() => { if (!controller.signal.aborted) setPhase('error') })
+        return () => controller.abort()
+      }, [])
+      const save = async () => {
+        if (phase === 'saving' || limit === null || limit === saved) return
+        setPhase('saving')
+        try {
+          const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ failureLimit: limit }) })
+          const j = r.ok ? await r.json() : null
+          if (!j || !j.ok || j.failureLimit !== limit) { setPhase('error'); return }
+          setSaved(limit); setPhase('saved')
+        } catch (e) { setPhase('error') }
+      }
+      return h('div', { className: 'kba-home', 'data-kb': 'automation-rules' },
+        phase === 'unavailable' || phase === 'loading' ? null : h('section', { className: 'kba-card kba-rule' },
+          h('strong', null, kbt('tasks.module.schedules')),
+          h('p', null, kbt('tasks.module.hold')),
+          limit === null ? null : h('div', { className: 'kba-rule-controls' },
+            h('select', { 'aria-label': kbt('tasks.module.hold'), value: limit, disabled: phase === 'saving', onChange: e => { setLimit(Number(e.target.value)); setPhase('ready') } },
+              Array.from({ length: 11 }, (_, n) => h('option', { key: n, value: n }, n === 0 ? kbt('tasks.module.off') : String(n)))),
+            h('button', { type: 'button', className: 'kba-btn', disabled: phase === 'saving' || limit === saved, onClick: save }, kbt('tasks.module.save'))),
+          phase === 'saved' || phase === 'error' ? h('span', { role: phase === 'error' ? 'alert' : 'status' }, kbt(phase === 'error' ? 'tasks.module.error' : 'tasks.module.saved')) : null),
+        h('section', { className: 'kba-card kba-jcard kba-home-group' },
+          h('h2', null, kbt('tasks.module.permissions')),
+          items.length === 0 ? h('div', { className: 'kba-empty' }, kbt('tasks.module.empty')) : null,
+          items.slice(0, count).map(a => h('button', { type: 'button', className: 'kba-jrow', key: a.id, onClick: () => onOpen(a.id) },
+            h('span', { className: 'kba-jname' }, a.name),
+            h('span', { className: 'kba-jwhen' }, kbt(a._t.approvals === 'auto' ? 'tasks.module.auto' : 'tasks.module.ask')))),
+          count < items.length ? h('button', { type: 'button', className: 'kba-btn', onClick: () => setCount(count + 10) }, kbt('tasks.home.more')) : null))
+    }
+
     const ScheduledTasksPage = () => {
       const tasksPair = React.useState(null)
       const tasks = tasksPair[0]
@@ -1164,8 +1208,9 @@
       // What the journals of the runs drawn in the list say, the newest of each automation first: a run that started and then failed is « ok » in the history, and never on this page.
       const listSumPair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
       const listSums = listSumPair[0]
-      // Yours (the automations) or Discover (templates)
-      const sectionPair = React.useState('yours')
+      // Keep navigation stable across refreshes and preserve the original page without Tables.
+      const [moduleMode] = React.useState(() => typeof window !== 'undefined' && !!window.__KB_TABLES__)
+      const sectionPair = React.useState(moduleMode ? 'home' : 'yours')
       const section = sectionPair[0]
       const setSection = sectionPair[1]
       // Cards request their own visible journals. A global failure filter needs all latest verdicts.
@@ -1973,6 +2018,11 @@
         list.length > 0 ? { id: 'journal', label: kbt('tasks.tab.journal') } : null,
         { id: 'discover', label: kbt('tasks.tab.discover') },
       ]
+      const moduleTabs = ['home', 'yours', 'journal', 'rules', 'discover', 'settings'].map((id) => ({ id, label: kbt(id === 'home' ? 'tasks.home.title' : 'tasks.module.' + id) }))
+      const moduleSection = section === 'team' ? 'yours' : section === 'suggestions' ? 'home' : section
+      const moduleExtra = moduleSection === 'home' && waitingCount > 0
+        ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'section-suggestions', 'aria-pressed': section === 'suggestions', onClick: () => setSection(section === 'suggestions' ? 'home' : 'suggestions') }, kbt('tasks.tab.suggestions').replace('{n}', String(waitingCount)))
+        : moduleSection === 'yours' && team.phase !== 'absent' ? h(KbTabsBar, { dataKb: 'automation-ownership', value: section === 'team' ? 'team' : 'personal', onChange: () => setSection('yours'), tabs: [{ id: 'personal', label: kbt('tasks.tab.yours') }], extra: [kbtaSegment(team, section, () => setSection('team'))] }) : null
       // The Journal: what each automation did last, newest first, in the words of the list (a paused or failed one says so); a row opens the automation on its sessions.
       const kbaJournal = () => h('div', { className: 'kba-card kba-lcard kba-jcard', 'data-kb': 'automations-journal' },
         kbJournalOrder(items).map((a) => h('button', { key: a.id, type: 'button', className: 'kba-jrow', 'data-kb': 'journal-row', onClick: () => { setDetail(a.id); setTab('sessions'); setNodeSel(null) } },
@@ -1991,7 +2041,7 @@
               // The empty « Yours » tab already shows the home the « ? » would open: there the button would do nothing visible, so it is not drawn (UJ-15).
               // On a phone the home below is cut down to its three doors and its button, and the words that were around them wait behind this « ? ».
               (list.length === 0 && section === 'yours' ? (kbOnPhone() ? kbPagePill('automations', kbt('tasks.subtitle'), kbDomainTitle('tasks', kbt('tasks.title'))) : null) : h(KbHelpButton, { open: guide === true, dataKb: 'automation-help', title: kbt('tasks.help'), onClick: () => setGuide(guide === false) })))),
-          h(KbSettingsGear, { page: 'kybernos-automations', dataKb: 'automations-settings' }),
+          moduleMode ? null : h(KbSettingsGear, { page: 'kybernos-automations', dataKb: 'automations-settings' }),
           h(KbModuleActions, { id: 'tasks', title: kbDomainTitle('tasks', kbt('tasks.title')) }),
           (list.length > 0 && section === 'yours'
             ? h(KbToolbar, {
@@ -2012,17 +2062,21 @@
               total: items.length, shown: filtered.length,
               trailing: autoActions,
             })
-            : h('div', { className: 'kb6-headacts' }, autoActions))),
+            : section === 'rules' || section === 'settings' ? null : h('div', { className: 'kb6-headacts' }, autoActions))),
         // Aide ( ? ) : l'accueil onboarding rouvre AU-DESSUS de la liste, sur chaque onglet ;
         // seul l'onglet « Yours » vide l'a déjà à l'écran (et n'a alors pas de « ? »).
         (guide === true && !(list.length === 0 && section === 'yours') ? kbaOnboard(true) : null),
         h('div', { className: 'kbld-row' },
-          h(KbTabsBar, { dataKb: 'automations-sections', value: section, onChange: setSection, tabs: autoTabs, extra: [kbtaSegment(team, section, () => setSection('team'))] }),
+          moduleMode ? h(KbTabsBar, { dataKb: 'automations-module', value: moduleSection, onChange: setSection, tabs: moduleTabs }) : h(KbTabsBar, { dataKb: 'automations-sections', value: section, onChange: setSection, tabs: autoTabs, extra: [kbtaSegment(team, section, () => setSection('team'))] }),
           h(KbLoadStrip, { load: machineLoadPair[0], computers: computersPair[0].list, computersAt: computersPair[0].at })),
-        // Barre unifiée (comme Projets et Kybers) : les anciens chips
+        moduleMode ? moduleExtra : null,
         sugEl,
         initEl,
         (section === 'suggestions' ? (sug.length === 0 && initEl === null ? h('div', { className: 'kba-card' }, h('div', { className: 'kba-empty', 'data-kb': 'suggestions-empty' }, kbt('tasks.sug.tabempty'))) : null)
+          : section === 'settings' ? h(KbAutomationsSettings)
+          : moduleMode && section !== 'discover' && section !== 'team' && loadErr !== null ? kbaLoadError()
+          : moduleMode && (section === 'rules' || section === 'journal') && tasks === null ? kbaSkeleton()
+          : section === 'rules' ? h(KbAutomationRules, { items, onOpen: (id) => { setDetail(id); setTab('overview'); setNodeSel(null) } })
           : section === 'home' && loadErr !== null ? kbaLoadError()
           : section === 'home' && list.length > 0 ? h(KbAutomationHome, {
             tasks: items.map((item) => ({ ...item._t, name: item.name })), sums: listSums, onList: () => setSection('yours'),
@@ -2035,7 +2089,7 @@
               setDetail(task.id)
             },
           })
-          : section === 'journal' ? kbaJournal()
+          : section === 'journal' ? (list.length === 0 ? h('div', { className: 'kba-empty' }, kbt('tasks.module.noRuns')) : kbaJournal())
           : section === 'team' ? h(KbTeamAutomations, { sum: team, tasks, computers: computersPair[0].list, connected: computersPair[0].connected === true, req: proposeReq, onReq: () => setProposeReq(null), notify: toast, refreshTasks: refresh, link: cloudLink, onOpenYours: () => { setSection('yours') } }) : section === 'discover' ? h(KbDiscover, { onUse: useTemplate }) : kbListState(tasks, loadErr) === 'loading' ? (boardView === 'list' ? kbaSkeleton() : kbBoardSkeleton(boardView)) : kbListState(tasks, loadErr) === 'error' ? kbaLoadError() : (list.length === 0 || filtered.length === 0)
           ? (list.length === 0
             ? kbaOnboard(false)
