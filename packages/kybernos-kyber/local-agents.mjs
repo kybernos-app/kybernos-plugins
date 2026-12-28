@@ -4,7 +4,12 @@
 // of its own whose agent is told: the team's mission, its roles with their instructions, its stages; and it runs on the lead's own model when the team names one. Everything else
 // (« ask first » before every message, the door's rules, the owner alone is answered) is the same as Kaby's.
 //
+// Replacement and coordination: the role that leads is the team's chosen coordinator, else its `kind: lead` role, else its only role; a multi-role team with none is still led
+// by the chat agent. The lead's `fallback` (and its thinking level) is given to the runtime as `fallbackRoute`; the coordinator is never one of the roles it may start,
+// so routing cannot loop back to itself. Limits and the engine's route permission stay checked before every attempt (local-turns.mjs).
+//
 // A team that was deleted, or a DSH without Agent Team, never leaves the person without an answer: Kaby answers, and the page says so (`gone`).
+import { coordinatorRoleOf, fallbackRouteOf, roleRoute, rolesOfTeam, withLevel } from './agent-routing.mjs'
 export const DEFAULT_AGENT = 'kaby'
 export const KABY = 'Kaby'
 const TEAMS = Symbol.for('kybernos.agentTeams')
@@ -18,17 +23,15 @@ export const agentChoices = () => {
   try { return (seam()?.list() ?? []).filter((a) => a !== null && typeof a === 'object' && typeof a.id === 'string' && a.id !== DEFAULT_AGENT).slice(0, 200).map((a) => ({ id: a.id, name: typeof a.name === 'string' && a.name !== '' ? a.name.slice(0, 80) : a.id, members: Number.isInteger(a.members) ? a.members : 0, ...(typeof a.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(a.color) ? { color: a.color } : {}) })) } catch (e) { return [] }
 }
 
-const isLead = (r) => typeof r.kind === 'string' && /^(team[ -]?)?lead(er)?$/i.test(r.kind)
-const routeOf = (r) => (r !== undefined && typeof r.provider === 'string' && r.provider !== '' && typeof r.model === 'string' && r.model !== '' ? { provider: r.provider, model: r.model } : null)
-
-/** The same with the thinking level of that model, when the person set one. */
-const withLevel = (r) => { const at = routeOf(r); return at !== null && typeof r.reasoningEffort === 'string' && r.reasoningEffort !== '' ? { ...at, reasoningEffort: r.reasoningEffort } : at }
+const routeOf = (r) => roleRoute(r)
+/** The role's route with the thinking level of that model, when the person set one. */
+const leadRoute = (r) => withLevel(routeOf(r), r?.reasoningEffort)
 
 /** What the agent of a team's conversation is told. A team of one role IS that role; a larger one is led. */
 export function agentText (team) {
-  const roles = team.roles
-  const lead = roles.find(isLead) ?? (roles.length === 1 ? roles[0] : null)
-  const members = roles.filter((r) => r !== lead)
+  const roles = rolesOfTeam(team)
+  const lead = coordinatorRoleOf(team)
+  const members = roles.filter((r) => lead === null || r.id !== lead.id)
   // The instructions share what is left, so that one very long role never pushes the others out.
   const budget = Math.max(400, Math.floor((TEXT_MAX - 3000) / Math.max(1, roles.length)))
   const cut = (s) => { const t = String(s ?? '').trim(); return t.length <= budget ? t : t.slice(0, budget) + '\n[… the rest is in ' + team.file + ']' }
@@ -38,21 +41,23 @@ export function agentText (team) {
   if (team.skills.length > 0) out.push('Skills of this ' + (members.length > 0 ? 'team' : 'agent') + ', to load when they help: ' + team.skills.join(', ') + '.')
   if (members.length > 0) {
     out.push('Answer a simple message yourself, in a few lines. For real work, use the team: start one sub-agent per role that is needed with the subagent tool, its `description` set to the role id exactly, the role\'s instructions and its part of the work in `prompt`, and its model when one is given (if the tool refuses the model, start the role without it). Then answer the person yourself with the result.')
+    if (lead !== null) out.push('You are the coordinator of this team. ' + (String(team.coordinator ?? '').trim() !== '' ? 'The person chose ' + lead.id + ' as its coordinator. ' : '') + 'Route each part of the work to the right role; never start yourself as a member, and never route work back to yourself.')
     out.push('The roles:\n' + members.map((r) => '- ' + r.id + (r.kind !== null && r.kind !== '' ? ' (' + r.kind + ')' : '') + (routeOf(r) !== null ? ', provider ' + r.provider + ', model ' + r.model : '') + (cut(r.prompt) !== '' ? '\n' + cut(r.prompt) : '')).join('\n'))
     if (team.stages.length > 0) out.push('The order of the work: ' + team.stages.map((s) => s.id + ' (' + s.roles.join(', ') + (s.gate ? '; the person says yes before it goes on' : '') + ')').join(', then ') + '.')
   }
   return out.join('\n\n')
 }
 
-/** The agent of a connection, at this instant: `{ id, name, gone, route, text }`. `gone`: it was given to a team that is not there any more, so Kaby answers (`id` is then Kaby's). */
+/** The agent of a connection, at this instant: `{ id, name, gone, route, fallbackRoute, coordinator, text }`. `gone`: it was given to a team that is not there any more, so Kaby answers (`id` is then Kaby's). */
 export function agentOf (id) {
-  const kaby = { id: DEFAULT_AGENT, name: KABY, gone: false, route: null, text: '' }
+  const kaby = { id: DEFAULT_AGENT, name: KABY, gone: false, route: null, fallbackRoute: null, coordinator: '', text: '' }
   if (typeof id !== 'string' || id === DEFAULT_AGENT) return kaby
   try {
     const team = seam()?.resolve(id) ?? null
     if (team === null || !Array.isArray(team.roles)) return { ...kaby, gone: true }
     const t = { ...team, skills: Array.isArray(team.skills) ? team.skills : [], stages: Array.isArray(team.stages) ? team.stages : [] }
-    return { id, name: t.name, gone: false, route: withLevel(t.roles.find(isLead) ?? (t.roles.length === 1 ? t.roles[0] : undefined)), text: agentText(t) }
+    const lead = coordinatorRoleOf(t)
+    return { id, name: t.name, gone: false, route: leadRoute(lead), fallbackRoute: fallbackRouteOf(lead), coordinator: lead?.id ?? '', text: agentText(t) }
   } catch (e) { return { ...kaby, gone: true } }
 }
 

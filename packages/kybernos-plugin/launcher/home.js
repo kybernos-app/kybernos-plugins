@@ -7,7 +7,81 @@ const ROUTE = '/kybernos/launcher'
 const FACES = '/kybernos-adaptive-ui/faces'
 const NARROW = 730 // px: under it, the page has the phone's four columns
 const FRESH = 30000 // ms between two readings of the widgets and of what Kaby may have moved, while the page is in front
-const plain = (v) => String(v).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+const plain = (v) => String(v === null || v === undefined ? '' : v).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘]/g, "'")
+
+// Match what someone wants to do as well as the tile's title. Never index a pinned URL or a record.
+const uses = {
+  'core:4': ['Follow up with customers, contacts and leads', 'Relancer les clients, contacts et prospects'],
+  'core:7': ['Track marketing campaigns and acquisition', 'Suivre les campagnes marketing et l’acquisition'],
+  'core:9': ['Create images and videos', 'Créer des images et des vidéos'],
+  'core:12': ['Delegate work to a team of agents', 'Déléguer une mission à une équipe d’agents'],
+  'core:13': ['Schedule recurring tasks', 'Planifier des tâches récurrentes'],
+  'core:14': ['Find a skill for Kaby', 'Trouver une compétence pour Kaby'],
+  'core:15': ['Browse apps built on your tables', 'Parcourir les applications de tes tables'],
+  'core:16': ['Build an app or a view', 'Créer une application ou une vue'],
+  'core:17': ['Find files and folders', 'Retrouver des fichiers et des dossiers'],
+  'core:18': ['Browse your creations', 'Retrouver tes créations'],
+  products: ['Manage stock, inventory and prices', 'Gérer le stock, l’inventaire et les prix'],
+  orders: ['Pack and ship orders', 'Préparer les colis et expédier les commandes'],
+  contacts: ['Find customers and suppliers', 'Retrouver les clients et les fournisseurs'],
+  invoicing: ['Issue invoices and track payments', 'Émettre des factures et suivre les paiements'],
+  expenses: ['Track receipts and expenses', 'Suivre les reçus et les notes de frais'],
+  appointments: ['Manage bookings and calendars', 'Gérer les réservations et le calendrier'],
+  purchases: ['Order from suppliers', 'Commander aux fournisseurs'],
+  projects: ['Plan tasks and deadlines', 'Planifier les tâches et les échéances'],
+  quotes: ['Prepare a sales proposal', 'Préparer une offre commerciale'],
+  website: ['Build a web page', 'Créer une page web'],
+}
+const purpose = (a) => a.extra ? [] : uses[a.id.replace(/^(tile|demo):/, '')] ?? []
+/** The applications that answer every word of a query, by name, label or task, ignoring accents and case. */
+export function findApps (apps, query) {
+  const words = plain(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  if (!words.length) return String(query === null || query === undefined ? '' : query).trim() ? [] : apps
+  return apps.filter((a) => {
+    const text = plain([a.name, a.label, ...purpose(a)].join(' '))
+    return words.every((w) => text.includes(w))
+  })
+}
+
+// The catalogue's top search, shared by the arranged page and the plain list. It never changes the layout, folders, favourites or mock-ups.
+export function searchView ({ React, kbe }, apps, query, change) {
+  const h = React.createElement
+  const label = kbe('Search by name or task', 'Rechercher par nom ou par usage')
+  const clearLabel = kbe('Clear search', 'Effacer la recherche')
+  const field = h('div', { className: 'kh-find', role: 'search', 'aria-label': kbe('Search the catalogue', 'Rechercher dans le catalogue') },
+    h('svg', { viewBox: '0 0 24 24', width: 17, height: 17, fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': true }, h('circle', { cx: 10, cy: 10, r: 7 }), h('path', { d: 'M15 15l6 6' })),
+    h('input', {
+      type: 'search', value: query, autoComplete: 'off', maxLength: 100, spellCheck: false, enterKeyHint: 'search',
+      'data-kb': 'apps-search', 'aria-label': label, placeholder: label, 'aria-controls': String(query || '').trim() === '' ? undefined : 'kh-search-results',
+      onChange: (e) => change(e.target.value),
+      onKeyDown: (e) => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); change(''); try { e.currentTarget.focus() } catch (err) { /* focus is a courtesy */ } } },
+    }),
+    query ? h('button', {
+      type: 'button', className: 'kh-find-x', 'data-kb': 'apps-search-clear', 'aria-label': clearLabel, title: clearLabel,
+      onMouseDown: (e) => e.preventDefault(),
+      onClick: (e) => {
+        const box = e.currentTarget.parentElement
+        const input = box ? box.querySelector('input[type="search"]') : null
+        change('')
+        try { if (input !== null) input.focus() } catch (err) { /* focus is a courtesy */ }
+      },
+    }, h('span', { 'aria-hidden': 'true' }, '×')) : null)
+  if (String(query || '').trim() === '') return { field, results: null }
+  const hits = findApps(apps, query)
+  const status = hits.length === 0
+    ? kbe('No match. Try “stock” or “contacts”.', 'Aucun résultat. Essaie « stock » ou « contacts ».')
+    : hits.length === 1 ? kbe('1 application', '1 application') : hits.length + kbe(' applications', ' applications')
+  const results = h('div', { id: 'kh-search-results', className: 'kh-hits', 'data-kb': 'apps-search-results', 'data-empty': hits.length === 0 ? 'true' : 'false' },
+    h('p', { role: 'status', 'aria-live': 'polite', 'data-kb': 'apps-search-status' }, status),
+    hits.map((a) => {
+      const [en, fr] = purpose(a)
+      return h('button', { key: a.id, type: 'button', 'data-kh-app': a.id, 'data-kb': 'apps-search-result', onClick: a.open },
+        a.src ? h('img', { src: a.src, alt: '' }) : h('span', { style: { color: a.tint } }, a.icon),
+        h('span', null, h('strong', null, a.name), en ? h('small', null, kbe(en, fr)) : null),
+        h('span', null, a.label || kbe('Open', 'Ouvrir')))
+    }))
+  return { field, results }
+}
 
 async function ask (url, body) {
   const r = await fetch(url, { credentials: 'same-origin', ...(body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) })
@@ -58,7 +132,7 @@ export function makeHome ({ React, kbe: say }) {
     w?.html && (w.examples || w.incomplete) ? h('i', { className: 'khh-mark' }, w.examples === 'all' ? kbe('Sample data', 'Données d’exemple') : w.examples ? kbe('Partly samples', 'En partie des exemples') : kbe('Not all rows', 'Lignes incomplètes')) : null)
 
   let last = 0 // the page left to look at a mock-up is the one found again
-  return function KbHome ({ apps, showAll, chat }) {
+  return function KbHome ({ apps, showAll, chat, search }) {
     const root = useRef(null)
     const [doc, setDoc] = useState(null) // the layout shown
     const [can, setCan] = useState({ undo: false, failed: false })
@@ -380,10 +454,11 @@ export function makeHome ({ React, kbe: say }) {
       h('header', null, h('h2', null, 'Applications'),
         ed ? null : h(Seg, { of: [['page', kbe('My page', 'Ma page')], ['all', kbe('All', 'Toutes')]], value: 'page', pick: (v) => { if (v === 'all') showAll() }, label: kbe('Display', 'Affichage') }),
         h('span', { className: 'khh-gap' }),
+        ed || !search || !search.field ? null : search.field,
         ed ? h(React.Fragment, null, h('button', { type: 'button', className: 'khh-btn', disabled: !can.undo, onClick: undo }, kbe('Undo', 'Annuler')), h('button', { type: 'button', className: 'khh-btn', 'aria-pressed': adding, onClick: () => setAdding(!adding) }, kbe('Add', 'Ajouter')), h('button', { type: 'button', className: 'khh-btn main', onClick: leave }, kbe('Done', 'Terminé')))
           : h('button', { type: 'button', className: 'khh-btn', disabled: !doc || can.unread, onClick: () => setEd(true) }, kbe('Edit', 'Modifier'))),
       can.unread ? h('p', { className: 'khh-note', role: 'status' }, kbe('Your arrangement could not be read. Here are all your apps; reload to try again.', 'Ta disposition n’a pas pu être lue. Voici toutes tes applications ; recharge la page pour réessayer.')) : null,
-      h('div', { className: 'khh-mid' },
+      (!ed && search && search.results) || h('div', { className: 'khh-mid' },
         h('div', { className: 'khh-stage' },
           h('div', { className: 'khh-view' }, h('div', { className: 'khh-strip', 'data-kbmob-fit': '', style: { transform: `translateX(${-100 * page}%)` } }, pages.map((p) => {
             const items = scr.items.filter((i) => i.p === p)

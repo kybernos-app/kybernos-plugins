@@ -38,6 +38,11 @@ const some = new Map([['kybernos-plugin-vet', {}], ['notes', {}]])
 const f = (o) => T.filtrerPlugins({ plugins: L, requete: '', genre: '', attention: false, installes: some, ...o }).map((p) => p.id).join()
 ok('no filter lists everything, in the order given', f({}) === 'acme/vet-clinic,local/notes,acme/old')
 ok('search finds by name, id, description and author, in any case', f({ requete: 'CABINET' }) === 'local/notes' && f({ requete: 'acme/old' }) === 'acme/old' && f({ requete: 'for vets' }) === 'acme/vet-clinic' && f({ requete: 'software' }) === 'acme/vet-clinic,local/notes,acme/old' && f({ requete: 'nothing like this' }) === '')
+{
+  const accented = [P({ id: 'local/donnees', package: 'donnees', name: 'Société Données', description: 'L’atelier des fiches', author: { id: 'a', name: 'Élodie' } })]
+  const ask = (requete) => T.filtrerPlugins({ plugins: accented, requete, genre: '', attention: false, installes: some }).map((p) => p.id).join()
+  ok('plugin search ignores accents, apostrophes and word order, in every searched field', ask('societe donnees') === 'local/donnees' && ask('donnees SOCIETE') === 'local/donnees' && ask("l'atelier") === 'local/donnees' && ask('elodie') === 'local/donnees' && ask('?!') === '', ask('societe donnees'))
+}
 ok('« Needs attention » keeps the plugins that need something', f({ attention: true }) === 'local/notes,acme/old')
 ok('a kind chip keeps one kind', f({ genre: 'Field of work' }) === 'acme/vet-clinic,acme/old' && f({ genre: 'Data' }) === 'local/notes')
 ok('the kinds present, in a stable order, without repeats', T.genresPlugins(L).map((g) => g.cle).join() === 'Data,Field of work')

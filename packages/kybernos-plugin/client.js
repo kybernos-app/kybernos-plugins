@@ -13441,12 +13441,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const roles = Array.isArray(k.roles) === true ? k.roles : []
       return {
         key: it.rootPath + '/' + String(k.id), id: String(k.id), name: String(ui.name || k.id), mission: typeof k.mission === 'string' ? k.mission : '', category: typeof ui.category === 'string' ? ui.category : '',
+        coordinator: typeof ui.coordinator === 'string' ? ui.coordinator.slice(0, 64) : '',
         tags: Array.isArray(ui.tags) ? ui.tags.map(String) : [], at: typeof k.createdAt === 'number' && k.createdAt > 0 ? k.createdAt : 0, live: live === 'LIVE' ? 'live' : '', fav, failed: kbTeamFailedRoles(it.rootId, k),
         pic: kbHasAvatar(ui) === true ? kbAvatarUrl(it.rootId, k.id) + (ui.avatarAt ? '&v=' + encodeURIComponent(ui.avatarAt) : '') : '',
         look: { own: typeof ui.icon === 'string' && ui.icon !== '', color: kbHex(ui.color), nodes: Array.isArray(kbIconCache[ui.icon || KB_DEFAULT_ICON]) ? kbIconCache[ui.icon || KB_DEFAULT_ICON] : null },
         steps: Array.isArray(k.stages) ? k.stages.length : 0, skills: [...new Set([].concat(Array.isArray(k.skillsDeclared) ? k.skillsDeclared : [], Array.isArray(k.skills) ? k.skills : []).map((x) => typeof x === 'string' ? x : String((x !== null && typeof x === 'object' && x.name) || '')).filter((x) => x !== ''))].slice(0, 24),
         starters: (Array.isArray(ui.starters) ? ui.starters : []).map((x) => typeof x === 'string' ? x : String((x !== null && typeof x === 'object' && (x.title || x.label || x.text || x.prompt)) || '')).filter((x) => x !== '').slice(0, 12), removable: it.rootId === 'installed' && k.id !== 'digital-clone',
-        members: roles.filter((r) => r !== null && typeof r === 'object').map((r) => ({ id: String(r.id), name: String((ui.roleNames || {})[String(r.id)] || r.name || r.id), job: typeof r.prompt === 'string' ? r.prompt.slice(0, 600) : '', model: typeof r.model === 'string' ? r.model : '', fallback: typeof r.fallback === 'string' ? r.fallback : '', pic: ui.members !== null && typeof ui.members === 'object' && ui.members[String(r.id)] ? kbMemberAvatarUrl(it.rootId, k.id, String(r.id), String(ui.members[String(r.id)].avatarAt || '0')) : '' })),
+        members: roles.filter((r) => r !== null && typeof r === 'object').map((r) => ({ id: String(r.id), name: String((ui.roleNames || {})[String(r.id)] || r.name || r.id), kind: typeof r.kind === 'string' ? r.kind : '', job: typeof r.prompt === 'string' ? r.prompt.slice(0, 600) : '', model: typeof r.model === 'string' ? r.model : '', fallback: typeof r.fallback === 'string' ? r.fallback : '', pic: ui.members !== null && typeof ui.members === 'object' && ui.members[String(r.id)] ? kbMemberAvatarUrl(it.rootId, k.id, String(r.id), String(ui.members[String(r.id)].avatarAt || '0')) : '' })),
       }
     }
     /** The pages of a team's sheet those screens may open, by the names of its menu (`v9Tab`, 12-team-quality-score.js). */
@@ -13455,9 +13456,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const kbAgentSave = async (it, v) => (await kbAgentTurn(it, (now) => {
       const ui = (now.k.ui !== null && now.k.ui !== undefined) ? now.k.ui : {}
       const text = (x) => typeof x === 'string' ? x : ''
-      return typeof v.mission === 'string'
-        ? host.call('kybers/save', { path: now.k.file, mission: v.mission, roles: {} })
-        : host.call('kybers/ui-save', { rootId: now.rootId, kyberId: now.k.id, name: typeof v.name === 'string' ? v.name : text(ui.name), icon: text(ui.icon), color: text(ui.color), category: typeof v.category === 'string' ? v.category : text(ui.category), hosted: ui.hosted === true })
+      if (typeof v.mission === 'string') return host.call('kybers/save', { path: now.k.file, mission: v.mission, roles: {} })
+      if (typeof v.coordinator === 'string' && v.coordinator !== '') {
+        const ids = (Array.isArray(now.k.roles) ? now.k.roles : []).map((r) => (r !== null && typeof r === 'object' ? String(r.id) : ''))
+        if (!ids.includes(v.coordinator)) return { ok: false, error: 'unknown coordinator' }
+      }
+      return host.call('kybers/ui-save', { rootId: now.rootId, kyberId: now.k.id, name: typeof v.name === 'string' ? v.name : text(ui.name), icon: text(ui.icon), color: text(ui.color), category: typeof v.category === 'string' ? v.category : text(ui.category), hosted: ui.hosted === true, ...(typeof v.coordinator === 'string' ? { coordinator: v.coordinator } : {}) })
     })).ok
     /** The screens kybernos-db draws for « AI Agents » and « Teams », when that bundle is there. */
     const kbAgentScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Agents; return typeof S === 'function' ? S : null } catch (e) { return null } }
@@ -13564,6 +13568,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const marketCloudPair = React.useState(null)
       const marketCloud = marketCloudPair[0]
       const setMarketCloud = marketCloudPair[1]
+      // The same reading, for the shared screens and the actions they ask for: never trust an install request that names an item this reading did not give.
+      const marketCloudRef = React.useRef(null)
+      // One template installation at a time, even before React renders the next state.
+      const marketBusyRef = React.useRef(null)
       const hubNoticePair = React.useState('')
       const hubNotice = hubNoticePair[0]
       const setHubNotice = hubNoticePair[1]
@@ -13779,7 +13787,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           .catch(() => ({ ok: false, raison: 'no-connection' }))
           .then((j) => {
             if (vivant !== true) return
-            setMarketCloud(j !== null && typeof j === 'object' ? j : { ok: false, raison: 'unreadable' })
+            const d = j !== null && typeof j === 'object' ? j : { ok: false, raison: 'unreadable' }
+            marketCloudRef.current = d
+            setMarketCloud(d)
           })
         return () => { vivant = false }
       }, [hubTab, marketCloud])
@@ -13849,8 +13859,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                         marketBusy === it.slug ? kbt('kbui.installing') : kbt('kbui.market.cloud.install')))))
               }))))
 
-      const installTemplate = async (tpl) => {
-        if (marketBusy !== null) return
+      const installTemplate = async (tpl, opts) => {
+        if (tpl === null || typeof tpl !== 'object' || typeof tpl.id !== 'string' || tpl.id === '') return { ok: false, error: 'unknown template' }
+        if (teamsOf(state.data).some((y) => y.k.id === tpl.id)) return { ok: true, already: true, id: tpl.id, name: tpl.name }
+        if (marketBusy !== null || marketBusyRef.current !== null) return { ok: false, error: 'busy' }
+        const quiet = opts !== null && typeof opts === 'object' && opts.quiet === true
+        marketBusyRef.current = tpl.id
         setMarketBusy(tpl.id)
         const notify = (msg) => { try { setHubNotice(msg) } catch (e2) { /* pas de notice */ } }
         try {
@@ -13863,15 +13877,25 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           })
           const ok = res !== null && res !== undefined && res.ok === true
           if (ok === true) {
-            try { load() } catch (e) { /* rechargement */ }
-            setPreview(null)
-            setHubTab('teams')
-            notify('“' + tpl.name + '” installed — edit its prompts in AI Agent Teams')
+            try { await load(undefined, true) } catch (e) { /* rechargement */ }
+            if (!quiet) {
+              setPreview(null)
+              setHubTab('teams')
+              notify('“' + tpl.name + '” installed — edit its prompts in AI Agent Teams')
+            }
+            return { ok: true, id: tpl.id, name: tpl.name, rootId: res.rootId, path: res.path }
           } else {
-            notify('Install failed: ' + ((res && res.error) ? res.error : 'host unavailable'))
+            const error = (res && res.error) ? String(res.error) : 'host unavailable'
+            if (!quiet) notify('Install failed: ' + error)
+            return { ok: false, error: error }
           }
-        } catch (e) { notify('Install failed — host unavailable') }
-        setMarketBusy(null)
+        } catch (e) {
+          if (!quiet) notify('Install failed — host unavailable')
+          return { ok: false, error: 'host unavailable' }
+        } finally {
+          marketBusyRef.current = null
+          setMarketBusy(null)
+        }
       }
       // Cloner un kyber (28/09, gabarit) : `kybers/create` accepte name,
       const cloneKyber = async (entry) => {
@@ -14037,13 +14061,36 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (op === 'read') return { loaded: state.data !== null && state.data !== undefined, error: state.error !== null && state.error !== undefined ? String(state.error) : '', kaby: { name: kbKabyCardName(), pic: kbKabyPic(), job: kbe('Talks with you, follows your procedures and calls the right agents.', 'Parle avec toi, suit tes procédures et appelle les bons agents.') }, teams: teams.map((x) => kbAgentRow(x, liveForKyber(x.k).status, kyFavOf(x))) }
         if (op === 'kaby') set({ nav: 'kybers', view: 'kaby', kabySection: null })
         else if (op === 'voice') set({ view: 'spokesperson', spokesSection: null })
-        else if (op === 'market') { setHubTab('marketplace'); set({ view: 'marketplace' }) }
         else if (op === 'help') setHelpOpen(true)
         else if (op === 'at') { const now = arg === 'teams' ? 'teams' : 'agents'; if (state.agentsAt !== now) set({ agentsAt: now }) }
-        else if (op === 'reload') load(undefined, true)
+        else if (op === 'reload') return load(undefined, true)
         else if (op === 'approvals') return typeof window.__KB_OPEN__ === 'function' && window.__KB_OPEN__({ view: 'approvals' })
         else if (op === 'templates') return KB_MARKET_TEAMS.map((x) => ({ id: x.id, name: x.name, category: x.category, desc: x.desc, mission: x.mission, tags: x.tags, look: { color: kbHex(x.color), nodes: Array.isArray(kbIconCache[x.icon]) ? kbIconCache[x.icon] : null }, members: x.roles.map((r) => ({ id: r.id, name: r.name || r.id, job: r.prompt })), steps: x.stages.length, installed: teams.some((y) => y.k.id === x.id) }))
-        else if (op === 'install') { const tpl = KB_MARKET_TEAMS.find((x) => x.id === (arg && arg.id)); if (tpl === undefined) return false; installTemplate(tpl) }
+        else if (op === 'install') { const tpl = KB_MARKET_TEAMS.find((x) => x.id === (arg && arg.id)); return tpl === undefined ? Promise.resolve({ ok: false, error: 'unknown template' }) : installTemplate(tpl, { quiet: true }) }
+        else if (op === 'cloud') {
+          const fresh = arg !== null && typeof arg === 'object' && arg.fresh === true
+          if (!fresh && marketCloudRef.current !== null) return Promise.resolve(marketCloudRef.current)
+          const lire = (r) => r.json().catch(() => ({ ok: false, raison: 'unreadable' }))
+          return fetch('/kybernos-cloud/marketplace', { headers: { accept: 'application/json' }, credentials: 'same-origin' })
+            .then(lire)
+            .catch(() => ({ ok: false, raison: 'no-connection' }))
+            .then((j) => { const d = j !== null && typeof j === 'object' ? j : { ok: false, raison: 'unreadable' }; marketCloudRef.current = d; return d })
+        }
+        else if (op === 'cloudinstall') {
+          const slug = arg !== null && typeof arg === 'object' && typeof arg.slug === 'string' ? arg.slug : ''
+          const cat = marketCloudRef.current
+          const item = slug !== '' && cat !== null && cat.ok === true && Array.isArray(cat.items) ? cat.items.find((x) => x !== null && typeof x === 'object' && x.slug === slug) : undefined
+          if (item === undefined) return Promise.resolve({ ok: false, error: 'unknown template' })
+          if (teams.some((y) => y.k.id === slug)) return Promise.resolve({ ok: true, already: true, slug: slug })
+          return fetch('/kybernos-cloud/marketplace/install', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ slug: slug }) })
+            .then((r) => r.json().catch(() => null))
+            .catch(() => null)
+            .then(async (res) => {
+              const d = res !== null && typeof res === 'object' ? res : { ok: false, error: 'the server did not answer' }
+              if (d.ok === true) { try { await load(undefined, true) } catch (e) { /* rechargement */ } }
+              return d
+            })
+        }
         else if (op === 'apps') return kbAgentAppChoices()
         else if (it === undefined) return false
         else if (op === 'open') { kbTeamOpenAt.page = kbAgentPages()[arg.page] || (typeof arg.role === 'string' ? 'Roles' : null); open(it) }
@@ -14195,6 +14242,23 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       return null
     }
+    /** The agent's `machine:` block in its kyber.yml (`size`: any/small/medium/large, `gpu`: any/no). Unknown or missing values read as no limit; the host refuses invalid writes. */
+    const kbYmlMachine = (text) => {
+      const out = { size: 'any', gpu: 'any' }
+      const lines = String(text || '').replace(/\r/g, '').split('\n')
+      let inBlock = false
+      for (const line of lines) {
+        if (!inBlock) { if (/^machine:\s*(?:#.*)?$/.test(line)) inBlock = true; continue }
+        if (line.trim() === '' || /^\s*#/.test(line)) continue
+        if (!/^\s/.test(line)) break
+        const m = /^ {2}(size|gpu):\s*(.*)$/.exec(line)
+        if (m === null) continue
+        const v = m[2].replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '')
+        if (m[1] === 'size' && ['any', 'small', 'medium', 'large'].includes(v)) out.size = v
+        else if (m[1] === 'gpu' && ['any', 'no'].includes(v)) out.gpu = v
+      }
+      return out
+    }
     const kbAgentPrefKey = (it) => 'kbm.team.' + it.rootId + '.' + it.k.id
     const kbAgentVoices = async (it) => {
       const got = await kbttsCharger()
@@ -14304,15 +14368,34 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const pref = (kbmPrefsGet(kbAgentPrefKey(it)).roles || {})[id] || {}
       const names = {}
       for (const root of (data !== null && data !== undefined && Array.isArray(data.roots) ? data.roots : [])) for (const x of root.kybers || []) names[x.id] = String((x.ui || {}).name || x.id)
-      // Each model has its own levels: they are asked of the engine for the two this agent uses. A fallback is kept by its id alone: its provider is the one that lists it.
+      // Each model has its own levels: they are asked of the engine for the two this agent uses.
       const models = kbAgentModels(data)
-      const backup = role === null ? '' : String(role.fallback || '')
-      const routes = role === null ? [] : [[role.provider, role.model], [(models.find((m) => m.id === backup && m.provider === role.provider) || models.find((m) => m.id === backup) || {}).provider, backup]].map((m) => (m[0] && m[1] ? m.join('/') : ''))
+      // New records keep `provider/model`; an older bare id is read on the role's own provider first, else the first provider that lists it.
+      const rawBackup = role === null ? '' : String(role.fallback || '').trim()
+      const backupAt = rawBackup.indexOf('/')
+      const backup = backupAt > 0 ? rawBackup.slice(backupAt + 1) : rawBackup
+      const backupProvider = backupAt > 0 ? rawBackup.slice(0, backupAt) : ((models.find((m) => m.id === backup && m.provider === role.provider) || models.find((m) => m.id === backup) || {}).provider || '')
+      const routes = role === null ? [] : [[role.provider, role.model], [backupProvider, backup]].map((m) => (m[0] && m[1] ? m.join('/') : ''))
       const thinks = routes.every((m) => m === '') ? [] : (await soft(fetch(kbApiBase() + '/thinking-levels?' + routes.map((m) => 'm=' + encodeURIComponent(m)).join('&'), { credentials: 'same-origin' }).then((r) => r.json())) || {}).models || []
       const levels = (i, asked) => { const m = thinks[i] || { levels: [], normal: '' }; return { asked: typeof asked === 'string' ? asked : '', normal: m.normal, list: (m.levels || []).map((l) => ({ id: l.id, name: KB_EFFORT_WORDS[l.id] ? kbe(KB_EFFORT_WORDS[l.id][0], KB_EFFORT_WORDS[l.id][1]) : (l.name || l.id) })) } }
       const kp = quality !== null && quality.ok === true ? quality : null
+      // The score, what moves it, and the real day-by-day trend the host read from its history. A day without a reading keeps a null score.
+      const qualityOf = (x) => {
+        if (x === null || typeof x !== 'object') return null
+        const score = typeof x.score === 'number' && Number.isFinite(x.score) ? x.score : null
+        const k = x.kpis !== null && typeof x.kpis === 'object' ? x.kpis : {}
+        const num = (v) => typeof v === 'number' && Number.isFinite(v) ? v : null
+        const parts = [
+          [kbe('Your approvals', 'Tes avis'), k.approbation !== null && typeof k.approbation === 'object' ? num(k.approbation.pct) : null],
+          [kbe('Jobs finished', 'Travaux terminés'), k.completion !== null && typeof k.completion === 'object' ? num(k.completion.pct) : null],
+          [kbe('Skills', 'Skills'), k.skills !== null && typeof k.skills === 'object' ? num(k.skills.pct) : null],
+          [kbe('Speed', 'Rapidité'), k.reactivite !== null && typeof k.reactivite === 'object' ? num(k.reactivite.score) : null],
+        ].filter((y) => typeof y[1] === 'number')
+        const tendance = Array.isArray(x.tendance) ? x.tendance.filter((p) => p !== null && typeof p === 'object' && typeof p.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.day) && (p.score === null || (typeof p.score === 'number' && Number.isFinite(p.score)))).map((p) => ({ day: p.day, score: p.score === null ? null : p.score })) : []
+        return score === null && parts.length === 0 && tendance.length === 0 ? null : { score: score, parts: parts, tendance: tendance }
+      }
       return {
-        ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: role === null ? '' : String(role.fallback || ''),
+        ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: backup, fallbackProvider: backupProvider,
         prompt: yml === null || role === null ? null : (kbYmlRolePrompt(yml, id) !== null ? kbYmlRolePrompt(yml, id) : (typeof role.prompt === 'string' && role.prompt.length < 600 ? role.prompt : (role.prompt ? null : ''))),
         level: levels(0, role === null ? '' : role.reasoningEffort), fallbackLevel: levels(1, role === null ? '' : role.fallbackReasoningEffort),
         models: models, skills: skills || [], apps: kbAgentApps(it, yml || ''), calls: calls === null ? null : kbAgentCalls(calls, agent),
@@ -14320,8 +14403,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         kinds: { telegram: kbAgentLogo('telegram'), whatsapp: kbAgentLogo('whatsapp') }, links: links === null ? null : links.map((l) => ({ id: l.id, kind: l.kind, logo: kbAgentLogo(l.kind), label: l.label, mine: l.agent === k.id, who: l.agent === 'kaby' ? 'Kaby' : (names[l.agent] || l.agent) })),
         starters: kbStartersFromUi(k.ui).map((s) => ({ title: s.title, prompt: s.prompt })), tags: Array.isArray((k.ui || {}).tags) ? k.ui.tags.map(String) : [],
         flows: kbAgentFlows(k, yml), yaml: yml,
+        machine: kbYmlMachine(yml || ''),
         icons: KB_DEFAULT_ICONS.filter((x) => Array.isArray(kbIconCache[x])).slice(0, 36).map((x) => ({ id: x, nodes: kbIconCache[x] })), colors: KB_SWATCHES,
-        quality: kp === null || typeof kp.score !== 'number' ? null : { score: kp.score, parts: [[kbe('Your approvals', 'Tes avis'), kp.kpis.approbation.pct], [kbe('Jobs finished', 'Travaux terminés'), kp.kpis.completion.pct], [kbe('Skills', 'Skills'), kp.kpis.skills.pct], [kbe('Speed', 'Rapidité'), kp.kpis.reactivite.score]].filter((x) => typeof x[1] === 'number') }, talks: talks,
+        quality: qualityOf(kp), talks: talks,
       }
     }
     /** « Try on past requests »: the requests of a trial, then its answer to one of them. Nothing is sent to anyone. */
@@ -14354,6 +14438,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       model: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { provider: a.provider, model: a.model } } }),
       fallback: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { fallback: a.model } } }),
       level: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { [a.of === 'fallback' ? 'fallbackReasoningEffort' : 'reasoningEffort']: a.id } } }),
+      machine: (it, a) => host.call('kybers/save', { path: it.k.file, roles: {}, machine: { size: a.size, gpu: a.gpu } }),
       prompt: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { prompt: a.text } } }),
       skills: (it, a) => host.call('kybers/save', { path: it.k.file, roles: {}, skills: a.names }),
       flow: (it, a) => kbAgentFlowWrite(it, a.flow, a.act),
@@ -14406,7 +14491,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     /** One change made on those screens. `{ ok }`, with the reason when it is refused. */
     const kbAgentPut = async (it, what, arg) => Object.prototype.hasOwnProperty.call(KB_AGENT_WRITES, what) !== true ? { ok: false, error: 'unknown setting' } : kbAgentTurn(it, (now) => KB_AGENT_WRITES[what](now, arg))
-
     // ── Suggestions de conversation (fiche AI Team ▸ onglet Settings)
     // Repris de Platon : chaque suggestion est une CARTE — icône, titre,
     const KB_STARTER_MAX = 10
@@ -17871,12 +17955,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
 `
     // The page arranged like a phone (launcher/, served by the host: client.js is at its 4 MB cap). While it loads: nothing; if it cannot load: the list below, as before.
     let kbHome = null
-    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Kaby: KbKabyMode, tokens: kbPinTokens }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
+    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), search: m.searchView, Demo: d.makeDemo({ React, kbe, Kaby: KbKabyMode, tokens: kbPinTokens }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
     const kbSvgSrc = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg)
     const KbLauncher = (runtime) => {
       const pins = useKbPinnedApps()
       const [home, setHome] = React.useState(kbHome === null ? 'loading' : 'ready')
       const [list, setList] = React.useState(false)
+      const [query, setQuery] = React.useState('')
       React.useEffect(() => { let on = true; kbHomeLoad().then(() => { if (on) setHome('ready') }, () => { if (on) setHome('none') }); return () => { on = false } }, [])
       const [tag, filter] = React.useState(0)
       const [fav, star] = React.useState(() => {
@@ -18005,23 +18090,25 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // The modules that are not built yet: mock-ups to click through, apart from what works (launcher/demos.js).
       const demos = home === 'ready' ? kbHome.DEMOS.filter((d) => !tiles.some((t) => t.id === d.id)) : [] // a module that is there takes the place of its mock-up
       if (demo !== null && home === 'ready') return h('div',{className:'khh','data-kb-pw-full':''},h(kbHome.Demo,{ runtime, sessions: sessionsSvc, workspace: uiWorkspaceSvc, id: demo, open: showDemo, module: (to) => { if (tiles.some((t) => t.id === to)) { showDemo(null); void open([to]) } }, close: () => showDemo(null) }))
+      const catalog = () => all.map((card) => {
+        const label = status(card[0],card[1])
+        const install = typeof card[0] === 'string' && empty[card[0]] === 'install'
+        return { id: typeof card[0] === 'number' ? 'core:' + card[0] : 'tile:' + card[0], name: card[1], src: kbSvgSrc(card[3]), label, ...(install ? { install: true } : {}), off: label !== '' && !install, open: () => open(card) }
+      }).concat(demos.map((d) => ({ id: 'demo:' + d.id, name: kbe(d.en, d.fr), src: kbHome.demoSrc(d), label: kbe('Mock-up','Maquette'), demo: true, open: () => showDemo(d.id) })), pins.filter((a) => !kbLauncherPin(a) && kbPinnedSafeUrl(a.url)).map((a) => ({ id: 'pin:' + a.id, name: a.title, icon: kbPinnedIconOf(a), tint: kbPinnedColorOf(a), extra: true, open: () => set({view:'pinned-app',pinnedAppId:a.id}) })))
+      const placed = home === 'ready' ? catalog() : []
+      const search = home === 'ready' ? kbHome.search({ React, kbe }, placed, query, setQuery) : {}
       if (!item && !list && home !== 'none') {
-        const placed = all.map((card) => {
-          const label = status(card[0],card[1])
-          const install = typeof card[0] === 'string' && empty[card[0]] === 'install'
-          return { id: typeof card[0] === 'number' ? 'core:' + card[0] : 'tile:' + card[0], name: card[1], src: kbSvgSrc(card[3]), label, ...(install ? { install: true } : {}), off: label !== '' && !install, open: () => open(card) }
-        }).concat(demos.map((d) => ({ id: 'demo:' + d.id, name: kbe(d.en, d.fr), src: kbHome.demoSrc(d), label: kbe('Mock-up','Maquette'), demo: true, open: () => showDemo(d.id) })), pins.filter((a) => !kbLauncherPin(a) && kbPinnedSafeUrl(a.url)).map((a) => ({ id: 'pin:' + a.id, name: a.title, icon: kbPinnedIconOf(a), tint: kbPinnedColorOf(a), extra: true, open: () => set({view:'pinned-app',pinnedAppId:a.id}) })))
-        return h(React.Fragment, null, h('style', null, kbLauncherCss), h('div',{'data-kb-pw-full':'',style:{boxSizing:'border-box',width:'100%',height:'100%',minHeight:0}},home === 'ready' ? h(kbHome.Home,{ apps: placed, showAll: () => setList(true), chat }) : null), installBox)
+        return h(React.Fragment, null, h('style', null, kbLauncherCss), h('div',{'data-kb-pw-full':'',style:{boxSizing:'border-box',width:'100%',height:'100%',minHeight:0}},home === 'ready' ? h(kbHome.Home,{ apps: placed, showAll: () => { filter(0); setList(true) }, chat, search }) : null), installBox)
       }
       return h('div',{className:'khla'}, h('style',null,kbLauncherCss), h('main',null,
-        h('div',{className:'khla-top'},h('h2',null,'Applications'),item || home === 'none' ? null : h('button',{className:'khla-back',onClick:()=>setList(false)},kbe('My page','Ma page'))),
+        h('div',{className:'khla-top'},h('h2',null,'Applications'),item || home === 'none' ? null : h('button',{className:'khla-back',onClick:()=>setList(false)},kbe('My page','Ma page')), item ? null : search.field),
         item ? h('section',null,h('h3',null,item[1]+' · '+status(detail,item[1])),
           h('p',null,detail === 16 ? studio : stopped(item[1])),
           h('div',{className:'khla-acts'},
             detail === 7 ? h('button',{className:'khla-back',onClick:()=>open(item)},kbe('Retry','Réessayer')) : null,
             detail === 7 ? h('button',{className:'khla-back',onClick:()=>{ window.__KB_OPEN__?.chat?.(restart) }},kbe('Ask Kaby to start it','Demander à Kaby de la démarrer')) : null,
             h('button',{className:'khla-back',onClick:()=>show(null)},kbe('Back to applications','Retour aux applications')))) :
-        h('div',{className:'khla-grid'},cards.length === 0 ? h('p',{style:{gridColumn:'1/-1',textAlign:'center'}},kbe('Select a star to add a favorite.','Sélectionne une étoile pour ajouter un favori.')) : cards.map(card=>{
+        search.results || h('div',{className:'khla-grid'},cards.length === 0 ? h('p',{style:{gridColumn:'1/-1',textAlign:'center'}},kbe('Select a star to add a favorite.','Sélectionne une étoile pour ajouter un favori.')) : cards.map(card=>{
           const [i,name,,svg] = card
           const label = status(i,name), active = fav.includes(i)
           const install = typeof i === 'string' && empty[i] === 'install'
@@ -18032,9 +18119,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               star(next); try { localStorage.setItem('kb.launcher.stars',JSON.stringify(next)) } catch (e) { /* in-memory only */ }
             }},active ? '★' : '☆'))
         })),
-        item || demos.length === 0 || tag !== 0 ? null : h('div',{className:'khla-apart'},h('h2',null,kbe('Mock-ups','Maquettes')),h('p',null,kbe('Not built yet. Click through them and say what you want changed.','Pas encore développées. Parcours-les et dis ce que tu veux changer.')),
+        item || search.results || demos.length === 0 || tag !== 0 ? null : h('div',{className:'khla-apart'},h('h2',null,kbe('Mock-ups','Maquettes')),h('p',null,kbe('Not built yet. Click through them and say what you want changed.','Pas encore développées. Parcours-les et dis ce que tu veux changer.')),
           h('div',{className:'khla-grid'},demos.map((d) => h('div',{key:d.id,className:'khla-tile'},h('button',{className:'khla-open','data-kh-app':'demo:'+d.id,onClick:()=>showDemo(d.id)},h('span',{className:'khla-pic'},h('img',{src:kbHome.demoSrc(d),alt:''})),kbe(d.en,d.fr)))))),
-        item ? null : h('nav',{'aria-label':kbe('Filters','Filtres')},tags.map((t,i)=>i > 1 && !all.some((c) => c[2] === i) ? null : h('button',{key:i,'aria-pressed':tag===i,onClick:()=>filter(i)},t)))), installBox )
+        item || search.results ? null : h('nav',{'aria-label':kbe('Filters','Filtres')},tags.map((t,i)=>i > 1 && !all.some((c) => c[2] === i) ? null : h('button',{key:i,'aria-pressed':tag===i,onClick:()=>filter(i)},t)))), installBox )
     }
     const KbPinnedAppsBlock = (props) => {
       try {

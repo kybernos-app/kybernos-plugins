@@ -6,6 +6,10 @@ schema file. The schema is what the readers and writers below accept. Where two 
 An AI Agent Team (a « kyber ») is a folder `kybers/<id>/` that holds a `kyber.yml`. The file is plain YAML in a narrow subset: the readers
 are hand-written line readers, not a YAML library. Block style is what every writer produces and what every reader understands.
 
+## Machine limits
+
+The optional top-level `machine:` block uses two-space indentation. `size` accepts `any`, `small` (1 CPU, 2 GB), `medium` (2 CPU, 4 GB) or `large` (4 CPU, 8 GB). `gpu` accepts `any` or `no`. Both default to `any`. These are restrictions, not a provisioning request. Remote computers declare CPU and memory; cloud checks use the memory of the known shape. Under a cap an unknown size is denied. A GPU ban requires a confirmed GPU-free target. The monthly agent budget is independent of this block.
+
 ## Who reads and writes it
 
 | Code | Does | Reads or writes |
@@ -83,7 +87,7 @@ Any other top-level key is ignored by every reader and kept by every editor (the
 | `kind` (or `role`) | string | yes | from the request's `role`, 40 characters | kept | what the role is. `lead` is the team lead (Kaby on a cloud computer). Other values are free text |
 | `provider` | string | yes | see « The model of a new role » | owns it | the model's provider, e.g. `kybernos` |
 | `model` | string | yes | see below | owns it | the model id |
-| `fallback` | string | yes | never | owns it (empty removes the line) | the model to use when the first one fails |
+| `fallback` | string | yes | never | owns it (empty removes the line) | the replacement model: a model id on the role's provider, or `provider/model`; never the primary route. The Agent page writes `provider/model`; Kybernos Connect tries it once per request after the primary is refused or a model failure leaves no answer, after checking the agent's limits again |
 | `reasoningEffort`, `fallbackReasoningEffort` | string | yes | never | owns them (empty removes the line) | how long the main model and the fallback think, by the id of a level of that model; put on the member as it is created (`agent-thinking.mjs`), ignored when the model has no such level |
 | `prompt` | string | yes (block: summary) | yes, 20,000 characters at most | owns it | the role's instructions |
 | `tools` (or `connectors`) | list | yes, 12 shown | never | kept | apps the role needs; shown on the page. No code restricts a role to them |
@@ -149,7 +153,7 @@ At the root of the kybers folder (one file for every team of that root, keyed by
 
 | File | What |
 |---|---|
-| `.kyber-ui.json` | `{ "<id>": { name, icon, color, category, hosted, tags, starters, workflows, avatar, avatarAt, members, portraitSheet } }`: the display name and look, conversation starters (10 at most), the draft workflows (`cleanWorkflowList`: 12 at most; the entry `main` names the workflow `kyber.yml` holds, the others are drafts nothing runs), the team picture and the portraits |
+| `.kyber-ui.json` | `{ "<id>": { name, icon, color, category, hosted, tags, starters, workflows, avatar, avatarAt, members, portraitSheet, coordinator } }`: the display name and look, conversation starters (10 at most), the draft workflows (`cleanWorkflowList`: 12 at most; the entry `main` names the workflow `kyber.yml` holds, the others are drafts nothing runs), the team picture and the portraits, and the role id of the team coordinator chosen on the Team page (absent or unknown: the `kind: lead` role, else the only role, else the chat agent) |
 | `.kyber-avatars/` | the pictures, base64 files named `<id>.<ext>.b64` and `<id>-<role>.png.b64` |
 
 The display name of a team is in `.kyber-ui.json`, not in `kyber.yml`.
@@ -195,7 +199,7 @@ computer travels as a pack of files (`team-pack.mjs`), not through these tables.
 - **Per-role MCP servers.** A role has `tools`, a list of names. There is no key for an MCP server, its address or its credentials.
 - **The run rules.** How stages are run is in the `kyber-selection`, `kyber-topology` and `kyber-routing` skills, outside this repository.
 - **A budget limit.** `budget` is shown, not enforced. The limits that hold (pause, rules, monthly budget) are the person's, outside this file, which an agent may edit: `kybernos-cloud/agent-limits.mjs`.
-- **A team's display name and look.** They are in `.kyber-ui.json`.
+- **A team's display name and look, and its chosen coordinator.** They are in `.kyber-ui.json`; a role's `kind: lead` (or `coordinator`) still works when no coordinator is chosen. The coordinator is the role that answers and routes work in Kybernos Connect, never one of the roles it may start.
 - **A team for an automation.** An automation names its AI Agent Team in `tasks.json` (`agentTeam`, set by the `team-set` action), not in `kyber.yml`.
 
 ## A complete example

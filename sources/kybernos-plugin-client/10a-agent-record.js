@@ -22,6 +22,23 @@
       }
       return null
     }
+    /** The agent's `machine:` block in its kyber.yml (`size`: any/small/medium/large, `gpu`: any/no). Unknown or missing values read as no limit; the host refuses invalid writes. */
+    const kbYmlMachine = (text) => {
+      const out = { size: 'any', gpu: 'any' }
+      const lines = String(text || '').replace(/\r/g, '').split('\n')
+      let inBlock = false
+      for (const line of lines) {
+        if (!inBlock) { if (/^machine:\s*(?:#.*)?$/.test(line)) inBlock = true; continue }
+        if (line.trim() === '' || /^\s*#/.test(line)) continue
+        if (!/^\s/.test(line)) break
+        const m = /^ {2}(size|gpu):\s*(.*)$/.exec(line)
+        if (m === null) continue
+        const v = m[2].replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '')
+        if (m[1] === 'size' && ['any', 'small', 'medium', 'large'].includes(v)) out.size = v
+        else if (m[1] === 'gpu' && ['any', 'no'].includes(v)) out.gpu = v
+      }
+      return out
+    }
     const kbAgentPrefKey = (it) => 'kbm.team.' + it.rootId + '.' + it.k.id
     const kbAgentVoices = async (it) => {
       const got = await kbttsCharger()
@@ -131,15 +148,34 @@
       const pref = (kbmPrefsGet(kbAgentPrefKey(it)).roles || {})[id] || {}
       const names = {}
       for (const root of (data !== null && data !== undefined && Array.isArray(data.roots) ? data.roots : [])) for (const x of root.kybers || []) names[x.id] = String((x.ui || {}).name || x.id)
-      // Each model has its own levels: they are asked of the engine for the two this agent uses. A fallback is kept by its id alone: its provider is the one that lists it.
+      // Each model has its own levels: they are asked of the engine for the two this agent uses.
       const models = kbAgentModels(data)
-      const backup = role === null ? '' : String(role.fallback || '')
-      const routes = role === null ? [] : [[role.provider, role.model], [(models.find((m) => m.id === backup && m.provider === role.provider) || models.find((m) => m.id === backup) || {}).provider, backup]].map((m) => (m[0] && m[1] ? m.join('/') : ''))
+      // New records keep `provider/model`; an older bare id is read on the role's own provider first, else the first provider that lists it.
+      const rawBackup = role === null ? '' : String(role.fallback || '').trim()
+      const backupAt = rawBackup.indexOf('/')
+      const backup = backupAt > 0 ? rawBackup.slice(backupAt + 1) : rawBackup
+      const backupProvider = backupAt > 0 ? rawBackup.slice(0, backupAt) : ((models.find((m) => m.id === backup && m.provider === role.provider) || models.find((m) => m.id === backup) || {}).provider || '')
+      const routes = role === null ? [] : [[role.provider, role.model], [backupProvider, backup]].map((m) => (m[0] && m[1] ? m.join('/') : ''))
       const thinks = routes.every((m) => m === '') ? [] : (await soft(fetch(kbApiBase() + '/thinking-levels?' + routes.map((m) => 'm=' + encodeURIComponent(m)).join('&'), { credentials: 'same-origin' }).then((r) => r.json())) || {}).models || []
       const levels = (i, asked) => { const m = thinks[i] || { levels: [], normal: '' }; return { asked: typeof asked === 'string' ? asked : '', normal: m.normal, list: (m.levels || []).map((l) => ({ id: l.id, name: KB_EFFORT_WORDS[l.id] ? kbe(KB_EFFORT_WORDS[l.id][0], KB_EFFORT_WORDS[l.id][1]) : (l.name || l.id) })) } }
       const kp = quality !== null && quality.ok === true ? quality : null
+      // The score, what moves it, and the real day-by-day trend the host read from its history. A day without a reading keeps a null score.
+      const qualityOf = (x) => {
+        if (x === null || typeof x !== 'object') return null
+        const score = typeof x.score === 'number' && Number.isFinite(x.score) ? x.score : null
+        const k = x.kpis !== null && typeof x.kpis === 'object' ? x.kpis : {}
+        const num = (v) => typeof v === 'number' && Number.isFinite(v) ? v : null
+        const parts = [
+          [kbe('Your approvals', 'Tes avis'), k.approbation !== null && typeof k.approbation === 'object' ? num(k.approbation.pct) : null],
+          [kbe('Jobs finished', 'Travaux terminés'), k.completion !== null && typeof k.completion === 'object' ? num(k.completion.pct) : null],
+          [kbe('Skills', 'Skills'), k.skills !== null && typeof k.skills === 'object' ? num(k.skills.pct) : null],
+          [kbe('Speed', 'Rapidité'), k.reactivite !== null && typeof k.reactivite === 'object' ? num(k.reactivite.score) : null],
+        ].filter((y) => typeof y[1] === 'number')
+        const tendance = Array.isArray(x.tendance) ? x.tendance.filter((p) => p !== null && typeof p === 'object' && typeof p.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.day) && (p.score === null || (typeof p.score === 'number' && Number.isFinite(p.score)))).map((p) => ({ day: p.day, score: p.score === null ? null : p.score })) : []
+        return score === null && parts.length === 0 && tendance.length === 0 ? null : { score: score, parts: parts, tendance: tendance }
+      }
       return {
-        ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: role === null ? '' : String(role.fallback || ''),
+        ok: true, role: id, provider: role === null ? '' : String(role.provider || ''), model: role === null ? '' : String(role.model || ''), fallback: backup, fallbackProvider: backupProvider,
         prompt: yml === null || role === null ? null : (kbYmlRolePrompt(yml, id) !== null ? kbYmlRolePrompt(yml, id) : (typeof role.prompt === 'string' && role.prompt.length < 600 ? role.prompt : (role.prompt ? null : ''))),
         level: levels(0, role === null ? '' : role.reasoningEffort), fallbackLevel: levels(1, role === null ? '' : role.fallbackReasoningEffort),
         models: models, skills: skills || [], apps: kbAgentApps(it, yml || ''), calls: calls === null ? null : kbAgentCalls(calls, agent),
@@ -147,8 +183,9 @@
         kinds: { telegram: kbAgentLogo('telegram'), whatsapp: kbAgentLogo('whatsapp') }, links: links === null ? null : links.map((l) => ({ id: l.id, kind: l.kind, logo: kbAgentLogo(l.kind), label: l.label, mine: l.agent === k.id, who: l.agent === 'kaby' ? 'Kaby' : (names[l.agent] || l.agent) })),
         starters: kbStartersFromUi(k.ui).map((s) => ({ title: s.title, prompt: s.prompt })), tags: Array.isArray((k.ui || {}).tags) ? k.ui.tags.map(String) : [],
         flows: kbAgentFlows(k, yml), yaml: yml,
+        machine: kbYmlMachine(yml || ''),
         icons: KB_DEFAULT_ICONS.filter((x) => Array.isArray(kbIconCache[x])).slice(0, 36).map((x) => ({ id: x, nodes: kbIconCache[x] })), colors: KB_SWATCHES,
-        quality: kp === null || typeof kp.score !== 'number' ? null : { score: kp.score, parts: [[kbe('Your approvals', 'Tes avis'), kp.kpis.approbation.pct], [kbe('Jobs finished', 'Travaux terminés'), kp.kpis.completion.pct], [kbe('Skills', 'Skills'), kp.kpis.skills.pct], [kbe('Speed', 'Rapidité'), kp.kpis.reactivite.score]].filter((x) => typeof x[1] === 'number') }, talks: talks,
+        quality: qualityOf(kp), talks: talks,
       }
     }
     /** « Try on past requests »: the requests of a trial, then its answer to one of them. Nothing is sent to anyone. */
@@ -181,6 +218,7 @@
       model: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { provider: a.provider, model: a.model } } }),
       fallback: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { fallback: a.model } } }),
       level: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { [a.of === 'fallback' ? 'fallbackReasoningEffort' : 'reasoningEffort']: a.id } } }),
+      machine: (it, a) => host.call('kybers/save', { path: it.k.file, roles: {}, machine: { size: a.size, gpu: a.gpu } }),
       prompt: (it, a) => host.call('kybers/save', { path: it.k.file, roles: { [a.role]: { prompt: a.text } } }),
       skills: (it, a) => host.call('kybers/save', { path: it.k.file, roles: {}, skills: a.names }),
       flow: (it, a) => kbAgentFlowWrite(it, a.flow, a.act),
@@ -233,4 +271,3 @@
     }
     /** One change made on those screens. `{ ok }`, with the reason when it is refused. */
     const kbAgentPut = async (it, what, arg) => Object.prototype.hasOwnProperty.call(KB_AGENT_WRITES, what) !== true ? { ok: false, error: 'unknown setting' } : kbAgentTurn(it, (now) => KB_AGENT_WRITES[what](now, arg))
-

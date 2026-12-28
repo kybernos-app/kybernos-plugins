@@ -14,6 +14,7 @@ import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
 import { applyWorkflow, cleanStages, cleanWorkflowList, readWorkflowList } from './kyber-workflow.mjs'
 import { readRolePromptBlock } from './kyber-role-prompt.mjs'
+import { applyMachinePolicy, normalizeMachinePolicy, parseMachinePolicy } from './agent-machine-policy.mjs'
 import { artifactWorkspaces } from './artifact-workspaces.mjs'
 import { lookToTrash, moveToTrash, planTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
@@ -5096,13 +5097,13 @@ function boot(ctx) {
     /** The requests of the trials that are open, by id: the page then names one, and never sends words of its own. */
     const trials = new Map()
     const teamsSeam = () => globalThis[Symbol.for('kybernos.agentTeams')]
-    const isLeadRole = (r) => typeof r.kind === 'string' && /^(team[ -]?)?lead(er)?$/i.test(r.kind)
+    const isLeadRole = (r) => typeof r.kind === 'string' && /^(team[ -]?)?(lead(er)?|coordinat(?:or|eur))$/i.test(r.kind)
     /** The agent a request names: a role of a team, or without one the only role or the lead. */
     const trialAgent = (body) => {
       const req = body !== null && typeof body === 'object' ? body : {}
       const team = typeof req.kyberId === 'string' ? teamsSeam()?.resolve(req.kyberId) ?? null : null
       if (team === null) return null
-      const front = team.roles.find(isLeadRole) ?? (team.roles.length === 1 ? team.roles[0] : undefined)
+      const front = (typeof team.coordinator === 'string' && team.coordinator !== '' ? team.roles.find((r) => r.id === team.coordinator) : undefined) ?? team.roles.find(isLeadRole) ?? (team.roles.length === 1 ? team.roles[0] : undefined)
       const role = typeof req.role === 'string' && req.role !== '' ? team.roles.find((r) => r.id === req.role) : front
       return role === undefined ? null : { team, role, front: role === front }
     }
@@ -5162,7 +5163,8 @@ function boot(ctx) {
       const { team, role } = agent
       const limits = globalThis[Symbol.for('kybernos.agentLimits')]
       // A paused agent is tried before it is put to work; one that spent its budget is not.
-      if (limits?.start(team.id).why === 'budget') return { ok: false, error: 'budget' }
+      const admission = limits?.trial ? limits.trial(team.id) : limits?.start(team.id)
+      if (admission?.ok === false && admission.why !== 'paused') return { ok: false, error: admission.why }
       let selection = typeof role.provider === 'string' && typeof role.model === 'string' ? { provider: role.provider, model: role.model } : null
       if (selection === null) try { selection = ctx.get('agentDefaultModel').currentSelection() } catch (e) { selection = null }
       const llm = ctx.get('llm')
@@ -6794,7 +6796,7 @@ function boot(ctx) {
         if (uiMap !== null && typeof uiMap === 'object') {
           for (const k of root.kybers) {
             const u = uiMap[k.id]
-            if (u !== null && u !== undefined && typeof u === 'object') k.ui = { name: typeof u.name === 'string' ? u.name : null, icon: typeof u.icon === 'string' ? u.icon : null, color: typeof u.color === 'string' ? u.color : null, category: typeof u.category === 'string' ? u.category : null, hosted: u.hosted === true, tags: Array.isArray(u.tags) === true ? u.tags.filter((t) => typeof t === 'string') : [], starters: kbStartersRead(u.starters), avatar: typeof u.avatar === 'string' ? u.avatar : null, avatarAt: typeof u.avatarAt === 'string' ? u.avatarAt : null, members: kbUiMembersRead(u.members), roleNames: kbRoleNamesRead(u.roleNames), workflows: readWorkflowList(u.workflows), portraitSheet: (u.portraitSheet !== null && u.portraitSheet !== undefined && typeof u.portraitSheet === 'object') ? { rel: str(u.portraitSheet.rel), at: str(u.portraitSheet.at), size: str(u.portraitSheet.size), model: str(u.portraitSheet.model), separator: (typeof u.portraitSheet.separator === 'number' ? u.portraitSheet.separator : null), people: kbPeopleRead(u.portraitSheet.people) } : null }
+            if (u !== null && u !== undefined && typeof u === 'object') k.ui = { name: typeof u.name === 'string' ? u.name : null, icon: typeof u.icon === 'string' ? u.icon : null, color: typeof u.color === 'string' ? u.color : null, category: typeof u.category === 'string' ? u.category : null, hosted: u.hosted === true, tags: Array.isArray(u.tags) === true ? u.tags.filter((t) => typeof t === 'string') : [], starters: kbStartersRead(u.starters), avatar: typeof u.avatar === 'string' ? u.avatar : null, avatarAt: typeof u.avatarAt === 'string' ? u.avatarAt : null, members: kbUiMembersRead(u.members), roleNames: kbRoleNamesRead(u.roleNames), coordinator: typeof u.coordinator === 'string' ? u.coordinator : null, workflows: readWorkflowList(u.workflows), portraitSheet: (u.portraitSheet !== null && u.portraitSheet !== undefined && typeof u.portraitSheet === 'object') ? { rel: str(u.portraitSheet.rel), at: str(u.portraitSheet.at), size: str(u.portraitSheet.size), model: str(u.portraitSheet.model), separator: (typeof u.portraitSheet.separator === 'number' ? u.portraitSheet.separator : null), people: kbPeopleRead(u.portraitSheet.people) } : null }
           }
         }
       } catch (e) { /* sidecar d identite optionnel */ }
@@ -8868,6 +8870,11 @@ function boot(ctx) {
         next.hosted = hosted === true
         next.tags = tags === null ? (Array.isArray(prev.tags) === true ? prev.tags : null) : (tags.length === 0 ? null : tags)
         next.starters = starters === null ? (Array.isArray(prev.starters) === true ? prev.starters : null) : (starters.length === 0 ? null : starters)
+        // The team coordinator chosen on the Team page: a role id of that team, null when cleared or absent.
+        if (typeof req.coordinator === 'string') {
+          const coordinator = req.coordinator.trim().slice(0, 64)
+          next.coordinator = coordinator === '' ? null : coordinator
+        }
         if (req.clearAvatar === true) {
           const prevAvatar = typeof prev.avatar === 'string' ? prev.avatar : null
           if (prevAvatar !== null && prevAvatar.indexOf('.kyber-avatars/') === 0 && prevAvatar.indexOf('..') < 0) {
@@ -8876,7 +8883,7 @@ function boot(ctx) {
           next.avatar = null
           next.avatarAt = null
         }
-        const allEmpty = (next.name === null || next.name === undefined) && (next.icon === null || next.icon === undefined) && (next.color === null || next.color === undefined) && (next.category === null || next.category === undefined) && next.hosted !== true && (next.tags === null || next.tags === undefined || next.tags.length === 0) && (next.starters === null || next.starters === undefined || next.starters.length === 0) && (next.avatar === null || next.avatar === undefined) && (Array.isArray(next.workflows) !== true || next.workflows.length === 0) && (next.roleNames === null || next.roleNames === undefined)
+        const allEmpty = (next.name === null || next.name === undefined) && (next.icon === null || next.icon === undefined) && (next.color === null || next.color === undefined) && (next.category === null || next.category === undefined) && next.hosted !== true && (next.tags === null || next.tags === undefined || next.tags.length === 0) && (next.starters === null || next.starters === undefined || next.starters.length === 0) && (next.avatar === null || next.avatar === undefined) && (Array.isArray(next.workflows) !== true || next.workflows.length === 0) && (next.roleNames === null || next.roleNames === undefined) && (next.coordinator === null || next.coordinator === undefined)
         if (allEmpty === true) delete data[kyberId]
         else data[kyberId] = next
         await writeTextScoped(rootPath, uiPath, JSON.stringify(data, null, 2) + String.fromCharCode(10))
@@ -8922,6 +8929,8 @@ function boot(ctx) {
         const before = parseKyber(original)
         const roles = (req.roles !== null && req.roles !== undefined && typeof req.roles === 'object') ? req.roles : {}
         const b = (req.budget !== null && req.budget !== undefined && typeof req.budget === 'object' && typeof req.budget.total === 'number' && Number.isFinite(req.budget.total)) ? { total: req.budget.total, currency: typeof req.budget.currency === 'string' && req.budget.currency.length > 0 ? req.budget.currency : 'EUR', usdEur: typeof req.budget.usdEur === 'number' && Number.isFinite(req.budget.usdEur) ? req.budget.usdEur : 0.92, deadline: typeof req.budget.deadline === 'string' && req.budget.deadline.length > 0 ? req.budget.deadline : null } : null
+        // The agent's machine limits (`machine: { size, gpu }`): absent = untouched, an invalid value is refused before any write.
+        const machineReq = req.machine !== undefined && req.machine !== null ? req.machine : null
         let working = original.split('\n')
         const roleNotes = []
         const mission = typeof req.mission === 'string' ? req.mission : null
@@ -8931,6 +8940,11 @@ function boot(ctx) {
           working = res
         }
         if (b !== null) working = applyBudget(working, b)
+        if (machineReq !== null) {
+          const patched = applyMachinePolicy(working.join('\n'), machineReq)
+          if (patched.ok !== true) return patched
+          working = patched.text.split('\n')
+        }
         // `skills` : liste cochée de l'onglet Skills de la fiche Team. Absent =
         // intouché (compatibilité : les sauvegardes du Crew n'envoient pas ce
         // champ) ; tableau (même vide) = section réécrite/retirée. Plafond 24,
@@ -8970,6 +8984,13 @@ function boot(ctx) {
         if (b !== null) {
           if (after.budget === null) return { ok: false, error: 'validation: budget missing after the edit' }
           if (String(after.budget.total) !== String(b.total) || String(after.budget.usdEur) !== String(b.usdEur)) return { ok: false, error: 'validation: budget inconsistent after the edit' }
+        }
+        if (machineReq !== null) {
+          const wanted = normalizeMachinePolicy(machineReq)
+          if (wanted.ok !== true) return wanted
+          const got = parseMachinePolicy(newText)
+          if (got.invalid) return { ok: false, error: 'validation: machine settings inconsistent after the edit' }
+          if (got.size !== wanted.policy.size || got.gpu !== wanted.policy.gpu) return { ok: false, error: 'validation: machine settings inconsistent after the edit' }
         }
         if (skillsReq !== null) {
           // parseKyber expose la liste déclarée sous `skills` (`skillsDeclared`

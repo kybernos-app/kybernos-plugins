@@ -558,6 +558,17 @@ window.__ModuleLoader__.load(((m) => {
     /** Pure. Does this module have an update to offer? A locked card offers nothing, whatever its switched-off bundle holds. */
     const aMettreAJour = (m, b) => b !== undefined && typeof b.version === 'string' && comparerVersions(b.version, m.version) < 0 && !verrouillee(m, b)
 
+    /** Pure. Lower case, accents and curly apostrophes folded: what the searches compare. */
+    const foldSearch = (v) => String(v === null || v === undefined ? '' : v).toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '').replace(/[’‘]/g, "'")
+    const searchWords = (v) => foldSearch(v).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+    const hasAllWords = (text, terms) => { const hay = foldSearch(text); return terms.every((w) => hay.indexOf(w) >= 0) }
+    /** Pure. An empty search matches everything; otherwise every typed word must be in the text. */
+    const matchesSearch = (text, query) => {
+      if (String(query === null || query === undefined ? '' : query).trim() === '') return true
+      const terms = searchWords(query)
+      return terms.length > 0 && hasAllWords(text, terms)
+    }
+
     /** Pure. Filter + search. `filtre` is all | featured | installed | available | updates; `famille` ('' = every family).
      *  It keeps the order it is given, except Featured, which follows the catalogue's rank (`vedette`). `installes` is a
      *  Map name → bundle. */
@@ -566,15 +577,13 @@ window.__ModuleLoader__.load(((m) => {
     /** Pure. The modules a person sees in the counts and in « All »: every module once technical ones are shown, the others otherwise. */
     const modulesVus = (modules, techniques) => techniques === true ? modules : modules.filter((m) => !estTechnique(m))
     const filtrer = ({ modules, filtre, requete, installes, famille, techniques }) => {
-      const q = String(requete || '').trim().toLowerCase()
+      const searching = String(requete || '').trim() !== ''
       const out = modules.filter((m) => {
         if (famille !== undefined && famille !== '' && m.famille !== famille) return false
         // A technical module stays out of sight unless technical modules are shown, a search names it, or it has an update waiting.
-        if (estTechnique(m) && techniques !== true && q === '' && filtre !== 'updates') return false
-        if (q !== '') {
-          const hay = (m.id + ' ' + titreDe(m) + ' ' + m.promesse.fr + ' ' + m.promesse.en).toLowerCase()
-          if (hay.indexOf(q) < 0) return false
-        }
+        if (estTechnique(m) && techniques !== true && !searching && filtre !== 'updates') return false
+        const promesse = m.promesse || {}
+        if (!matchesSearch([m.id, titreDe(m), promesse.fr, promesse.en].join(' '), requete)) return false
         const b = installes.get(m.nom)
         if (filtre === 'featured') return typeof m.vedette === 'number' && !verrouillee(m, b)
         if (filtre === 'installed') return estInstalle(m, installes)
@@ -653,12 +662,10 @@ window.__ModuleLoader__.load(((m) => {
     }
     /** Pure. Search and the kind / « Needs attention » chips. `installes` is a Map package name → DSH bundle. */
     const filtrerPlugins = ({ plugins, requete, genre, attention, installes }) => {
-      const q = String(requete || '').trim().toLowerCase()
       return plugins.filter((p) => {
         if (attention === true && !etatPlugin(p, installes.get(p.package)).attention) return false
         if (genre !== undefined && genre !== '' && genrePlugin(p)[1] !== genre) return false
-        if (q === '') return true
-        return (p.id + ' ' + p.name + ' ' + (p.description || '') + ' ' + (p.author && p.author.name ? p.author.name : '')).toLowerCase().indexOf(q) >= 0
+        return matchesSearch([p.id, p.name, p.description || '', p.author && p.author.name ? p.author.name : ''].join(' '), requete)
       })
     }
     /** Pure. The counts the sub-bar says. */
@@ -1001,7 +1008,12 @@ window.__ModuleLoader__.load(((m) => {
       '.kbsu-seg button[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}',
       '.kbsu-seg .c{font:12px ui-monospace,Menlo,monospace;margin-inline-start:6px}',
       '.kbsu-search{flex:1 1 220px;min-width:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}',
+      '.kbsu-search:focus-within{border-color:var(--kybernos-accent,var(--dsw-alias-brand-primary));box-shadow:0 0 0 1.5px var(--kybernos-accent,var(--dsw-alias-brand-primary))}',
       '.kbsu-search input{flex:1;min-width:0;background:transparent;border:0;color:inherit;font:inherit;padding:8px 0;outline:none}',
+      '.kbsu-search input::-webkit-search-cancel-button{display:none}',
+      '.kbsu-clear{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;margin-inline-end:-6px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:18px;line-height:1}',
+      '.kbsu-clear:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
+      '.kbsu-clear:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
       // the browser's default placeholder is a mid grey: 3.4:1 on the dark layer
       '.kbsu-search input::placeholder{color:var(--dsw-alias-label-secondary)}',
       '.kbsu-summary{font-size:12.5px;color:var(--dsw-alias-label-tertiary);min-height:1.4em}',
@@ -1212,6 +1224,7 @@ window.__ModuleLoader__.load(((m) => {
       '@media (max-width:700px){.kbsu-cols{grid-template-columns:1fr}.kbsu-fgrid{grid-template-columns:1fr}}',
       '@media print{.kbsu-crumb,.kbsu-hact,.kbsu-tabs,.kbsu-ov,.kbsu-bar,.kbsu-filt,.kbsu-head{display:none!important}.kbsu-cols{grid-template-columns:1fr}.kbsu-panel,.kbsu-hero{border:1px solid var(--dsw-alias-border-l2);box-shadow:none;break-inside:avoid}}',
       '.kbsu-empty{padding:24px;text-align:center;color:var(--dsw-alias-label-tertiary);border:1px dashed var(--dsw-alias-border-l2);border-radius:12px}',
+      '.kbsu-search-empty{display:flex;flex-direction:column;align-items:center;gap:10px}',
       // view toggle, order line, screen-reader announcements
       '.kbsu-seg.view button{display:inline-flex;align-items:center;gap:6px}',
       '.kbsu-subbar{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;align-items:baseline}',
@@ -1243,6 +1256,7 @@ window.__ModuleLoader__.load(((m) => {
       '.kbsu-list{container-type:inline-size}',
       '@container (max-width:860px){.kbsu-rowmain{row-gap:4px}.kbsu-rowmain::after{content:"";order:1;flex:0 0 100%;height:0}.kbsu-rowname{flex-basis:120px}.kbsu-mv{order:1}.kbsu-famcol{order:2;flex:0 1 auto}.kbsu-row .kbsu-st{order:2;flex:1 1 auto}.kbsu-rowact{order:2;min-width:0}}',
       '@media (max-width:520px){.kbsu-headr{align-items:flex-start}.kbsu-meta{justify-content:flex-start}}',
+      '@media (max-width:520px){.kbsu-bar>.kbsu-search{flex-basis:100%}.kbsu-clear{width:36px;height:36px;margin-inline-end:-8px}}',
       // ── Plugins made by other people ──
       '.kbsu-grid.one{grid-template-columns:minmax(0,1fr)}',
       '.kbsu-pcard.dim{opacity:.9}',
@@ -1972,6 +1986,7 @@ window.__ModuleLoader__.load(((m) => {
         const [confirmerMaj, setConfirmerMaj] = React.useState(false)
         const [tacheMaj, setTacheMaj] = React.useState(null)
         const [requete, setRequete] = React.useState('')
+        const searchRef = React.useRef(null)
         const [occupes, setOccupes] = React.useState({})
         const [notes, setNotes] = React.useState({})
         const [enAttente, setEnAttente] = React.useState({})
@@ -2500,7 +2515,14 @@ window.__ModuleLoader__.load(((m) => {
         const dshVersion = charge.maint && charge.maint.global ? charge.maint.global : null
 
         const viewButton = (id, libelle, court, icone) => h('button', { key: id, type: 'button', 'data-kb': 'suite-view-' + id, 'aria-pressed': view === id ? 'true' : 'false', 'aria-label': libelle, title: libelle, onClick: () => chooseView(id) }, ic(icone), court)
-        const aucun = h('div', { className: 'kbsu-empty' }, kt('Aucun module ne correspond.', 'No module matches.'))
+        const clearSearch = () => { setRequete(''); setResume(''); try { if (searchRef.current !== null) searchRef.current.focus() } catch (e) { /* focus is a courtesy */ } }
+        const rechercheActive = String(requete || '').trim() !== ''
+        const resultCount = rechercheActive && !enPlugins
+          ? (visibles.length === 0 ? kt('Aucun module ne correspond.', 'No module matches.') : visibles.length === 1 ? kt('1 module trouvé', '1 module found') : kt(visibles.length + ' modules trouvés', visibles.length + ' modules found'))
+          : null
+        const aucun = h('div', { className: 'kbsu-empty kbsu-search-empty', 'data-kb': 'suite-empty' },
+          kt('Aucun module ne correspond.', 'No module matches.'),
+          rechercheActive ? h('button', { type: 'button', className: 'kbsu-btn sm', 'data-kb': 'suite-empty-clear', onClick: clearSearch }, kt('Effacer la recherche', 'Clear search')) : null)
         const orderLine = custom ? (orderSaved ? kt('Ordre personnalisé, enregistré dans ce navigateur', 'Custom order, saved in this browser') : kt('Ordre personnalisé, non enregistré (stockage du navigateur indisponible)', 'Custom order, not saved (browser storage unavailable)')) : kt('Ordre par défaut', 'Default order')
 
         // The page's description lives in its « ? » card (the loading skeleton above has no button, so it keeps the line).
@@ -2542,7 +2564,10 @@ window.__ModuleLoader__.load(((m) => {
             // The Plugins page is one list: the module filters belong to the Suite's page (they were the same bar on both).
             pluginsPage && enPlugins ? null : h('div', { className: 'kbsu-seg', role: 'group', 'aria-label': kt('Filtre', 'Filter') },
               segment('featured', kt('À la une', 'Featured'), nbVedettes), segment('all', kt('Tous', 'All'), vus.length), segment('installed', kt('Installés', 'Installed'), nbInstalles), segment('available', kt('Disponibles', 'Available'), nbDisponibles), segment('updates', kt('Mises à jour', 'Updates'), nbMaj), registre !== null ? segment('plugins', 'Plugins', registre.plugins.length) : null),
-            h('label', { className: 'kbsu-search' }, ic('search'), h('input', { type: 'search', value: requete, placeholder: enPlugins ? kt('Rechercher dans tes plugins…', 'Search your plugins…') : kt('Rechercher un module…', 'Search a module…'), 'aria-label': enPlugins ? kt('Rechercher dans tes plugins', 'Search your plugins') : kt('Rechercher un module', 'Search a module'), onChange: (e) => { setRequete(e.target.value); setResume('') } })),
+            h('div', { className: 'kbsu-search', role: 'search', 'aria-label': enPlugins ? kt('Rechercher dans tes plugins', 'Search your plugins') : kt('Rechercher dans le catalogue', 'Search the catalogue') },
+              ic('search'),
+              h('input', { ref: searchRef, type: 'search', value: requete, 'data-kb': 'suite-search', autoComplete: 'off', spellCheck: false, enterKeyHint: 'search', placeholder: enPlugins ? kt('Rechercher dans tes plugins…', 'Search your plugins…') : kt('Rechercher un module…', 'Search a module…'), 'aria-label': enPlugins ? kt('Rechercher dans tes plugins', 'Search your plugins') : kt('Rechercher un module', 'Search a module'), onChange: (e) => { setRequete(e.target.value); setResume('') }, onKeyDown: (e) => { if (e.key === 'Escape' && requete !== '') { e.preventDefault(); e.stopPropagation(); clearSearch() } } }),
+              requete !== '' ? h('button', { type: 'button', className: 'kbsu-clear', 'data-kb': 'suite-search-clear', 'aria-label': kt('Effacer la recherche', 'Clear search'), title: kt('Effacer la recherche', 'Clear search'), onMouseDown: (e) => e.preventDefault(), onClick: clearSearch }, h('span', { 'aria-hidden': 'true' }, '×')) : null),
             h('span', { className: 'kbsu-right' },
               filtre === 'featured' ? null : h('div', { className: 'kbsu-seg view', role: 'group', 'aria-label': kt('Affichage', 'View') },
                 viewButton('grid', kt('Vue en grille', 'Grid view'), kt('Grille', 'Grid'), 'grid'), viewButton('list', kt('Vue en liste', 'List view'), kt('Liste', 'List'), 'list')),
@@ -2551,7 +2576,7 @@ window.__ModuleLoader__.load(((m) => {
           detail !== null || groupeVu !== null ? null : (enPlugins ? h('div', { className: 'kbsu-subbar' },
             h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite', 'data-kb': 'plugins-summary' }, cptPlugins.total + (cptPlugins.total === 1 ? kt(' plugin · ', ' plugin · ') : kt(' plugins · ', ' plugins · ')) + cptPlugins.actifs + kt(' actif(s) · des données seulement, aucun programme', ' on · data only, no program')),
             h('span', { className: 'kbsu-st' }, kt('Aucun ne peut empêcher Kybernos de démarrer.', 'None of them can stop Kybernos from starting.'))) : h('div', { className: 'kbsu-subbar' },
-            h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite' }, resume || (nbInstalles + kt(' installés · ', ' installed · ') + nbDisponibles + kt(' disponibles', ' available') + (nbVerrouillees > 0 ? ' · ' + nbVerrouillees + kt(' expérimentaux', ' experimental') : '') + (nbMaj > 0 ? ' · ' + nbMaj + kt(' mise(s) à jour', ' update(s)') : ''))),
+            h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite', 'data-kb': 'suite-summary' }, resume || resultCount || (nbInstalles + kt(' installés · ', ' installed · ') + nbDisponibles + kt(' disponibles', ' available') + (nbVerrouillees > 0 ? ' · ' + nbVerrouillees + kt(' expérimentaux', ' experimental') : '') + (nbMaj > 0 ? ' · ' + nbMaj + kt(' mise(s) à jour', ' update(s)') : ''))),
             h('span', { className: 'kbsu-st' + (custom && !orderSaved ? ' warn' : ''), 'data-kb': 'suite-order-status' }, orderLine),
             nbTechniques > 0 ? h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-tech-toggle', 'aria-pressed': techniques ? 'true' : 'false', onClick: basculerTechniques },
               techniques ? kt('Masquer les modules techniques', 'Hide technical modules') : kt('Afficher les modules techniques (', 'Show technical modules (') + nbTechniques + ')') : null)),
@@ -2852,6 +2877,6 @@ window.__ModuleLoader__.load(((m) => {
 
     const demarrer = (ctx) => { apply(ctx); try { appliquerSuite(ctx) } catch (e) { /* optional */ } }
 
-    return { name: NAME, inject: [], apply: demarrer, __test: { modulesOutils, listeSites, OUTILS, plainNativeWords, markEngineMenus, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, poserInterrupteur, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, resoudreBundles, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
+    return { name: NAME, inject: [], apply: demarrer, __test: { modulesOutils, listeSites, OUTILS, plainNativeWords, markEngineMenus, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, poserInterrupteur, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, resoudreBundles, etatCarte, verrouillee, estInstalle, estDisponible, signe, foldSearch, searchWords, matchesSearch, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
   }
 }))

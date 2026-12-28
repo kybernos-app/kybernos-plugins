@@ -14,6 +14,8 @@
 
 export const KINDS = Object.freeze(['send', 'pay', 'remove', 'change', 'files', 'commands', 'web', 'screen', 'machine'])
 const MODES = ['yes', 'ask', 'no']
+// Denials only: removing one never grants a capability the session lacks.
+export const INTERNAL_TOOLS = Object.freeze(['read', 'glob', 'grep', 'write', 'edit', 'apply_patch', 'bash', 'web_search', 'web_fetch', 'subagent', 'subagent_fork', 'connections_execute'])
 const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,62}$/
 /** One yes past the budget lets the agent go on for this share of it, then it asks again. */
 export const EXTRA_SHARE = 0.25
@@ -32,6 +34,8 @@ export function normalizeLimit (given) {
   if (g.manager === null) out.manager = null; else if (typeof g.manager === 'string' && g.manager.trim() !== '') out.manager = g.manager.replace(/\s+/g, ' ').trim().slice(0, 80)
   const rules = Object.fromEntries(KINDS.filter((k) => plain(g.rules) && (g.rules[k] === 'ask' || g.rules[k] === 'no')).map((k) => [k, g.rules[k]]))
   if (Object.keys(rules).length > 0) out.rules = rules
+  const blocked = INTERNAL_TOOLS.filter(name => Array.isArray(g.blockedTools) && g.blockedTools.includes(name))
+  if (blocked.length) out.blockedTools = blocked
   if (plain(g.budget) && amount(g.budget.usd) > 0) out.budget = { usd: Math.min(g.budget.usd, 1e6), then: g.budget.then === 'ask' ? 'ask' : 'stop' }
   return out
 }
@@ -129,6 +133,12 @@ export function createAgentLimits ({ files, now = Date.now }) {
       } else {
         if (!isAgentId(body.id)) return { ok: false, error: 'invalid_request' }
         const l = { ...(agents[body.id] ?? {}) }
+        if (body.tool !== undefined || body.blocked !== undefined) {
+          if (!INTERNAL_TOOLS.includes(body.tool) || typeof body.blocked !== 'boolean') return { ok: false, error: 'invalid_request' }
+          const names = new Set(l.blockedTools)
+          if (body.blocked) names.add(body.tool); else names.delete(body.tool)
+          l.blockedTools = [...names]
+        }
         if (body.paused !== undefined) {
           if (typeof body.paused !== 'boolean') return { ok: false, error: 'invalid_request' }
           if (body.paused) l.paused = { at: now() }; else delete l.paused
@@ -186,18 +196,20 @@ export function createAgentLimits ({ files, now = Date.now }) {
     /**
      * May these agents do this? `{ go: 'yes' }`, or `{ go: 'no' | 'ask', id, why }`, `why` being `unreadable`, `paused`, `manager`, `budget` or a kind. Without `kind`, whether they may start or go on at all.
      */
-    check (ids, kind = null) {
+    check (ids, kind = null, { tool, trial = false } = {}) {
       if (ids.length === 0) return { go: 'yes' }
       const { agents, broken } = read()
       if (broken) return { go: 'no', id: ids[0], why: 'unreadable' }
       const of = ids.map((id) => [id, agents[id] ?? {}])
       const first = (test) => of.find(([id, l]) => test(l, id))?.[0]
       let id = first((l) => l.paused !== undefined)
-      if (id !== undefined) return { go: 'no', id, why: 'paused' }
+      if (!trial && id !== undefined) return { go: 'no', id, why: 'paused' }
       id = first((l) => l.manager === null)
       if (id !== undefined) return { go: 'no', id, why: 'manager' }
-      id = first((l, x) => over(x, l) && l.budget.then === 'stop')
+      id = first((l, x) => over(x, l) && (trial || l.budget.then === 'stop'))
       if (id !== undefined) return { go: 'no', id, why: 'budget' }
+      id = first(l => l.blockedTools?.includes(tool))
+      if (id !== undefined) return { go: 'no', id, why: 'tool' }
       if (kind !== null) { id = first((l) => l.rules?.[kind] === 'no'); if (id !== undefined) return { go: 'no', id, why: kind } }
       id = first((l, x) => over(x, l))
       if (id !== undefined) return { go: 'ask', id, why: 'budget' }
@@ -226,6 +238,7 @@ export function agentsOfName (name, { teams, active }) {
 // ── the words ───────────────────────────────────────────────────────────────────────────────────────────────
 
 const ACTS = {
+  tool: ['use this internal tool', 'utiliser cet outil interne'],
   send: ['send or publish something', 'envoyer ou publier quelque chose'], pay: ['spend money', 'dépenser de l’argent'], remove: ['delete something', 'supprimer quelque chose'], change: ['change something in an app', 'modifier quelque chose dans une app'],
   files: ['change a file on this computer', 'modifier un fichier sur cet ordinateur'], commands: ['run a command', 'lancer une commande'], web: ['use the web', 'aller sur le web'], screen: ['use the screen', 'utiliser l’écran'], machine: ['use a cloud computer', 'utiliser un ordinateur cloud'],
 }

@@ -950,12 +950,13 @@
 `
     // The page arranged like a phone (launcher/, served by the host: client.js is at its 4 MB cap). While it loads: nothing; if it cannot load: the list below, as before.
     let kbHome = null
-    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), Demo: d.makeDemo({ React, kbe, Kaby: KbKabyMode, tokens: kbPinTokens }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
+    const kbHomeLoad = () => (kbHome !== null ? Promise.resolve(kbHome) : Promise.all([import('/kybernos-technique/launcher/home.js'), import('/kybernos-technique/launcher/demos.js')]).then(([m, d]) => (kbHome = { Home: m.makeHome({ React, kbe }), search: m.searchView, Demo: d.makeDemo({ React, kbe, Kaby: KbKabyMode, tokens: kbPinTokens }), DEMOS: d.DEMOS, demoSrc: d.demoSrc })))
     const kbSvgSrc = (svg) => 'data:image/svg+xml,' + encodeURIComponent(svg)
     const KbLauncher = (runtime) => {
       const pins = useKbPinnedApps()
       const [home, setHome] = React.useState(kbHome === null ? 'loading' : 'ready')
       const [list, setList] = React.useState(false)
+      const [query, setQuery] = React.useState('')
       React.useEffect(() => { let on = true; kbHomeLoad().then(() => { if (on) setHome('ready') }, () => { if (on) setHome('none') }); return () => { on = false } }, [])
       const [tag, filter] = React.useState(0)
       const [fav, star] = React.useState(() => {
@@ -1084,23 +1085,25 @@
       // The modules that are not built yet: mock-ups to click through, apart from what works (launcher/demos.js).
       const demos = home === 'ready' ? kbHome.DEMOS.filter((d) => !tiles.some((t) => t.id === d.id)) : [] // a module that is there takes the place of its mock-up
       if (demo !== null && home === 'ready') return h('div',{className:'khh','data-kb-pw-full':''},h(kbHome.Demo,{ runtime, sessions: sessionsSvc, workspace: uiWorkspaceSvc, id: demo, open: showDemo, module: (to) => { if (tiles.some((t) => t.id === to)) { showDemo(null); void open([to]) } }, close: () => showDemo(null) }))
+      const catalog = () => all.map((card) => {
+        const label = status(card[0],card[1])
+        const install = typeof card[0] === 'string' && empty[card[0]] === 'install'
+        return { id: typeof card[0] === 'number' ? 'core:' + card[0] : 'tile:' + card[0], name: card[1], src: kbSvgSrc(card[3]), label, ...(install ? { install: true } : {}), off: label !== '' && !install, open: () => open(card) }
+      }).concat(demos.map((d) => ({ id: 'demo:' + d.id, name: kbe(d.en, d.fr), src: kbHome.demoSrc(d), label: kbe('Mock-up','Maquette'), demo: true, open: () => showDemo(d.id) })), pins.filter((a) => !kbLauncherPin(a) && kbPinnedSafeUrl(a.url)).map((a) => ({ id: 'pin:' + a.id, name: a.title, icon: kbPinnedIconOf(a), tint: kbPinnedColorOf(a), extra: true, open: () => set({view:'pinned-app',pinnedAppId:a.id}) })))
+      const placed = home === 'ready' ? catalog() : []
+      const search = home === 'ready' ? kbHome.search({ React, kbe }, placed, query, setQuery) : {}
       if (!item && !list && home !== 'none') {
-        const placed = all.map((card) => {
-          const label = status(card[0],card[1])
-          const install = typeof card[0] === 'string' && empty[card[0]] === 'install'
-          return { id: typeof card[0] === 'number' ? 'core:' + card[0] : 'tile:' + card[0], name: card[1], src: kbSvgSrc(card[3]), label, ...(install ? { install: true } : {}), off: label !== '' && !install, open: () => open(card) }
-        }).concat(demos.map((d) => ({ id: 'demo:' + d.id, name: kbe(d.en, d.fr), src: kbHome.demoSrc(d), label: kbe('Mock-up','Maquette'), demo: true, open: () => showDemo(d.id) })), pins.filter((a) => !kbLauncherPin(a) && kbPinnedSafeUrl(a.url)).map((a) => ({ id: 'pin:' + a.id, name: a.title, icon: kbPinnedIconOf(a), tint: kbPinnedColorOf(a), extra: true, open: () => set({view:'pinned-app',pinnedAppId:a.id}) })))
-        return h(React.Fragment, null, h('style', null, kbLauncherCss), h('div',{'data-kb-pw-full':'',style:{boxSizing:'border-box',width:'100%',height:'100%',minHeight:0}},home === 'ready' ? h(kbHome.Home,{ apps: placed, showAll: () => setList(true), chat }) : null), installBox)
+        return h(React.Fragment, null, h('style', null, kbLauncherCss), h('div',{'data-kb-pw-full':'',style:{boxSizing:'border-box',width:'100%',height:'100%',minHeight:0}},home === 'ready' ? h(kbHome.Home,{ apps: placed, showAll: () => { filter(0); setList(true) }, chat, search }) : null), installBox)
       }
       return h('div',{className:'khla'}, h('style',null,kbLauncherCss), h('main',null,
-        h('div',{className:'khla-top'},h('h2',null,'Applications'),item || home === 'none' ? null : h('button',{className:'khla-back',onClick:()=>setList(false)},kbe('My page','Ma page'))),
+        h('div',{className:'khla-top'},h('h2',null,'Applications'),item || home === 'none' ? null : h('button',{className:'khla-back',onClick:()=>setList(false)},kbe('My page','Ma page')), item ? null : search.field),
         item ? h('section',null,h('h3',null,item[1]+' · '+status(detail,item[1])),
           h('p',null,detail === 16 ? studio : stopped(item[1])),
           h('div',{className:'khla-acts'},
             detail === 7 ? h('button',{className:'khla-back',onClick:()=>open(item)},kbe('Retry','Réessayer')) : null,
             detail === 7 ? h('button',{className:'khla-back',onClick:()=>{ window.__KB_OPEN__?.chat?.(restart) }},kbe('Ask Kaby to start it','Demander à Kaby de la démarrer')) : null,
             h('button',{className:'khla-back',onClick:()=>show(null)},kbe('Back to applications','Retour aux applications')))) :
-        h('div',{className:'khla-grid'},cards.length === 0 ? h('p',{style:{gridColumn:'1/-1',textAlign:'center'}},kbe('Select a star to add a favorite.','Sélectionne une étoile pour ajouter un favori.')) : cards.map(card=>{
+        search.results || h('div',{className:'khla-grid'},cards.length === 0 ? h('p',{style:{gridColumn:'1/-1',textAlign:'center'}},kbe('Select a star to add a favorite.','Sélectionne une étoile pour ajouter un favori.')) : cards.map(card=>{
           const [i,name,,svg] = card
           const label = status(i,name), active = fav.includes(i)
           const install = typeof i === 'string' && empty[i] === 'install'
@@ -1111,9 +1114,9 @@
               star(next); try { localStorage.setItem('kb.launcher.stars',JSON.stringify(next)) } catch (e) { /* in-memory only */ }
             }},active ? '★' : '☆'))
         })),
-        item || demos.length === 0 || tag !== 0 ? null : h('div',{className:'khla-apart'},h('h2',null,kbe('Mock-ups','Maquettes')),h('p',null,kbe('Not built yet. Click through them and say what you want changed.','Pas encore développées. Parcours-les et dis ce que tu veux changer.')),
+        item || search.results || demos.length === 0 || tag !== 0 ? null : h('div',{className:'khla-apart'},h('h2',null,kbe('Mock-ups','Maquettes')),h('p',null,kbe('Not built yet. Click through them and say what you want changed.','Pas encore développées. Parcours-les et dis ce que tu veux changer.')),
           h('div',{className:'khla-grid'},demos.map((d) => h('div',{key:d.id,className:'khla-tile'},h('button',{className:'khla-open','data-kh-app':'demo:'+d.id,onClick:()=>showDemo(d.id)},h('span',{className:'khla-pic'},h('img',{src:kbHome.demoSrc(d),alt:''})),kbe(d.en,d.fr)))))),
-        item ? null : h('nav',{'aria-label':kbe('Filters','Filtres')},tags.map((t,i)=>i > 1 && !all.some((c) => c[2] === i) ? null : h('button',{key:i,'aria-pressed':tag===i,onClick:()=>filter(i)},t)))), installBox )
+        item || search.results ? null : h('nav',{'aria-label':kbe('Filters','Filtres')},tags.map((t,i)=>i > 1 && !all.some((c) => c[2] === i) ? null : h('button',{key:i,'aria-pressed':tag===i,onClick:()=>filter(i)},t)))), installBox )
     }
     const KbPinnedAppsBlock = (props) => {
       try {

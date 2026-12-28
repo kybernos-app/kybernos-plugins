@@ -8,7 +8,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { descendantsOf, stopTurn } from './turn-stop.mjs'
-import { agentsOfName, askText, isAgentId, kindOf, refusal } from './agent-limits.mjs'
+import { INTERNAL_TOOLS, KINDS, agentsOfName, askText, isAgentId, kindOf, refusal } from './agent-limits.mjs'
 
 export const LIMITS_SEAM = Symbol.for('kybernos.agentLimits')
 const DEPTH = 8
@@ -37,6 +37,23 @@ export const jsonFile = (path) => ({
  */
 export function createLimitsHost (io) {
   const { limits } = io
+  const reasons = new Set([...KINDS, 'tool', 'manager', 'budget', 'paused', 'unreadable'])
+  // Never store arguments, session IDs, user text or connector names.
+  const stops = () => {
+    try {
+      const rows = io.log?.load()?.rows ?? []
+      return rows.slice(0, 100).filter(x => isAgentId(x?.id) && Number.isFinite(x.at) && reasons.has(x.why))
+        .map(({ id, at, why, tool }) => ({ id, at, why, tool: INTERNAL_TOOLS.includes(tool) ? tool : '' }))
+    } catch { return [] }
+  }
+  const record = ({ id, why }, name) => {
+    const tool = INTERNAL_TOOLS.includes(name) ? name : ''
+    try { io.log?.save({ version: 1, rows: [{ id, at: Date.now(), why, tool }, ...stops().slice(0, 99)] }) } catch { /* a failed write cannot turn a denial into permission */ }
+  }
+  const deny = (v, name) => {
+    record(v, name)
+    return { kind: 'deny', reason: refusal(nameOf(v.id), v.why) }
+  }
   /** « Until this work ends »: session + agent + rule, forgotten when that session's turn ends. */
   const granted = new Map()
   /** A budget question the engine's own card asks: its yes is known when the call has run. */
@@ -83,10 +100,12 @@ export function createLimitsHost (io) {
     if (ids.length === 0 && started.length === 0) return next()
     // A paused or spent agent is not started, whoever asks for it; the rules are about what an agent does, so they look at the one that calls.
     const start = limits.check(started)
-    const v = start.go !== 'yes' ? start : limits.check(ids, kindOf(name, exec.arguments, { safe: io.safe }))
+    const action = kindOf(name, exec.arguments, { safe: io.safe })
+    const caller = limits.check(ids, action, { tool: name })
+    const v = start.go === 'no' || (start.go === 'ask' && caller.go !== 'no') ? start : caller
     if (v.go === 'yes') return next()
     const who = nameOf(v.id)
-    if (v.go === 'no') return { kind: 'deny', reason: refusal(who, v.why) }
+    if (v.go === 'no') return deny(v, name)
     if (v.why !== 'budget' && (granted.has(exec.agent.id + '|' + v.id + '|' + v.why) || io.asksItself(exec) === true)) return next()
     const text = askText(who, v.why, v.why === 'budget' ? '' : io.shown(exec))
     if (io.policy(exec) !== 'never') {
@@ -97,12 +116,12 @@ export function createLimitsHost (io) {
       return { kind: 'ask', reason: text.en, displayReason: text }
     }
     const outcome = await io.ask({ exec, text, agent: who, turn: v.why !== 'budget' })
-    if (outcome !== 'allowed' && outcome !== 'allowed_turn') return { kind: 'deny', reason: refusal(who, v.why) }
+    if (outcome !== 'allowed' && outcome !== 'allowed_turn') return deny(v, name)
     if (v.why === 'budget') limits.extend(v.id)
     if (outcome === 'allowed_turn') { granted.set(exec.agent.id + '|' + v.id + '|' + v.why, exec.agent.id); if (granted.size > 500) granted.delete(granted.keys().next().value) }
     // The person may have been away for a while: a pause, or a rule changed meanwhile, holds.
-    const again = limits.check([...started, ...ids], kindOf(name, exec.arguments, { safe: io.safe }))
-    return again.go === 'no' ? { kind: 'deny', reason: refusal(nameOf(again.id), again.why) } : next()
+    const again = limits.check([...started, ...ids], action, { tool: name })
+    return again.go === 'no' ? deny(again, name) : next()
   }
 
   const result = (exec) => {
@@ -142,13 +161,20 @@ export function createLimitsHost (io) {
     const given = body !== null && typeof body === 'object' ? body : {}
     const r = limits.set(given.all === 'pause' ? { all: 'pause', ids: io.teams().map((t) => t.id) } : given)
     if (r.ok === true && (given.all === 'pause' || given.paused === true || given.manager === null)) await stopWork(Object.keys(r.agents).filter((id) => (r.agents[id].paused !== undefined || r.agents[id].manager === null) && (given.all === 'pause' || id === given.id)))
-    return r
+    return r.ok ? { ...r, internalTools: INTERNAL_TOOLS, stops: stops() } : r
   }
 
   /** For another bundle, before it starts an agent: `{ ok: true }` or `{ ok: false, why: 'paused' | 'manager' | 'budget' | 'unreadable' }`. A budget that asks lets it start: the question comes with its first action. `born(id)`: an agent made from a sentence starts paused. `gone(id)`: one the person deleted leaves only a pause behind. `spent(id, { provider, model }, usage)`: an answer it gave outside a session (a trial). */
-  const seam = Object.freeze({ version: 1, start: (id) => { const v = isAgentId(id) ? limits.check([id]) : { go: 'yes' }; return v.go === 'no' ? { ok: false, why: v.why } : { ok: true } }, born: (id) => limits.born(id), gone: (id) => limits.gone(id), spent: (id, from, usage) => { if (isAgentId(id) && from && usage) spent([id], from, usage) } })
+  const admission = (id, trial) => {
+    const v = isAgentId(id) ? limits.check([id], null, { trial }) : { go: 'yes' }
+    if (v.go !== 'no') return { ok: true }
+    record(v)
+    return { ok: false, why: v.why }
+  }
+  const seam = Object.freeze({ version: 1, start: id => admission(id, false), trial: id => admission(id, true), born: (id) => limits.born(id), gone: (id) => limits.gone(id), spent: (id, from, usage) => { if (isAgentId(id) && from && usage) spent([id], from, usage) } })
 
-  return { gate, result, event, set, view: () => limits.view(), agentsOf, seam }
+  const machineStop = id => { if (isAgentId(id)) record({ id, why: 'machine' }) }
+  return { gate, result, event, set, view: () => ({ ...limits.view(), internalTools: INTERNAL_TOOLS, stops: stops() }), agentsOf, machineStop, seam }
 }
 
 /** Stops what a session is doing. The controller refuses to cancel a member of a team or a helper (it only knows chats): those are cancelled on the engine's own agent, which ends the call under way too. */

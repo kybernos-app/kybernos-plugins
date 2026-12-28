@@ -43,6 +43,16 @@ ok('every other filter still keeps the order it is given', T.filtrer({ modules: 
 ok('the family filter keeps one family', T.filtrer({ modules: mods, filtre: 'all', requete: '', installes, techniques: true, famille: 'data' }).map((m) => m.id).join() === 'dsh-db-viewer,kybernos-db,kybernos-knowledge' && T.filtrer({ modules: mods, filtre: 'all', requete: '', installes, techniques: true, famille: '' }).length === mods.length && T.filtrer({ modules: mods, filtre: 'all', requete: '', installes, techniques: true }).length === mods.length)
 ok('a family and Featured combine; a family with no featured module is empty', T.filtrer({ modules: mods, filtre: 'featured', requete: '', installes, famille: 'models' }).map((m) => m.id).join() === 'kybernos-models,kybernos-auto' && T.filtrer({ modules: mods, filtre: 'featured', requete: '', installes, famille: 'cloud' }).map((m) => m.id).join() === 'kybernos-memory' && T.filtrer({ modules: mods, filtre: 'featured', requete: '', installes, famille: 'base' }).length === 0)
 ok('search finds a module by its human title, not only by its id', T.filtrer({ modules: mods, filtre: 'all', requete: 'AI routing', installes }).map((m) => m.id).join() === 'kybernos-auto' && T.filtrer({ modules: mods, filtre: 'all', requete: '3d modeller', installes }).map((m) => m.id).join() === 'kybernos-modeleur')
+{
+  const accented = [
+    { id: 'x-1', nom: '@local/x-1', titre: 'Modèle Économique', promesse: { fr: 'Sécurité et données de l’atelier', en: 'Safety and workshop data' } },
+    { id: 'x-2', nom: '@local/x-2', titre: 'Another module', promesse: { fr: 'Autre chose', en: 'Something else' } },
+  ]
+  const ids = (requete, list = accented) => T.filtrer({ modules: list, filtre: 'all', requete, installes: new Map(), techniques: true }).map((m) => m.id).join()
+  ok('search ignores case, accents and word order, and reads both French and English', ids('modele economique') === 'x-1' && ids('ECONOMIQUE modele') === 'x-1' && ids('securite DONNEES') === 'x-1' && ids('atelier') === 'x-1' && ids('SAFETY workshop') === 'x-1', ids('modele economique'))
+  ok('a punctuation-only search finds nothing instead of pretending to be empty', ids('?!') === '' && ids('   ') === 'x-1,x-2')
+  ok('a missing promise never breaks a search', T.matchesSearch('Modèle', 'modele') && !T.matchesSearch('Autre', 'modele') && T.filtrer({ modules: [{ id: 'x', nom: '@local/x', titre: 'Sans promesse' }], filtre: 'all', requete: 'sans', installes: new Map() }).length === 1)
+}
 ok('Installed and Available still split the catalogue', T.filtrer({ modules: mods, filtre: 'installed', requete: '', installes, techniques: true }).length === 20 && T.filtrer({ modules: mods, filtre: 'available', requete: '', installes, techniques: true }).length === mods.length - 20)
 
 console.log('in development: the locked « Experimental » card')
@@ -198,6 +208,8 @@ console.log('Kybernos Essentials: nine small modules under one card (owner decis
   ok('estGroupe tells a group from a module', T.estGroupe({ groupe: groupes[0], membres: [] }) && !T.estGroupe(mods[0]) && !T.estGroupe(null))
   ok('the page draws the group card, its count, its open button and a way back', /'data-kb': 'suite-groupe'/.test(source) && /'data-kb': 'suite-groupe-compte'/.test(source) && /'data-kb': 'suite-groupe-ouvrir'/.test(source) && /'data-kb': 'suite-groupe-retour'/.test(source))
 }
+
+ok('top search: labelled region and field, clear button with Escape and focus back, live count, empty clear and phone sizing', has("role: 'search'") && has("'data-kb': 'suite-search'") && has("'data-kb': 'suite-search-clear'") && has("'data-kb': 'suite-empty-clear'") && has("e.key === 'Escape' && requete !== ''") && has("'data-kb': 'suite-summary'") && has("searchRef.current.focus()") && has("'.kbsu-search input::-webkit-search-cancel-button{display:none}'") && has("'.kbsu-search:focus-within{border-color:var(--kybernos-accent,var(--dsw-alias-brand-primary));box-shadow:0 0 0 1.5px var(--kybernos-accent,var(--dsw-alias-brand-primary))}'") && /\.kbsu-bar>\.kbsu-search\{flex-basis:100%\}\.kbsu-clear\{width:36px;height:36px/.test(source))
 
 ok('Free LLMs and Ollama open AI Providers and Models on their filter of the Providers tab (2026-12-07, 2026-12-08)', /'kybernos-free-llms': 'kybernos-models'/.test(source) && /'kybernos-modeles-locaux': 'kybernos-models'/.test(source) && /const ONGLETS = \{ 'kybernos-free-llms': \['kybernos\.models\.tab', 'kybernos-models:tab', 'free'\], 'kybernos-modeles-locaux': \['kybernos\.models\.tab', 'kybernos-models:tab', 'local'\] \}/.test(source))
 
