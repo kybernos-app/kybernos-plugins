@@ -1,0 +1,50 @@
+// Add only to a caller-selected ALM project. Never create a live database, edit
+// an existing case, copy real inputs, or mark a result as passed here.
+const title = 'Automations V3'
+const rows = [
+  ['NAV', 'smoke', 'Six destinations', 'Open Automations from Applications and visit each section.', 'Home, Automations, Runs, Rules, Templates and Settings render without errors. A build without Tables retains the original navigation.', 'Screen captures with and without Tables, browser errors.'],
+  ['MOBILE', 'journey', 'French mobile layout', 'At 390 px in French, open Rules and scroll through permissions in both schemes.', 'Six tabs remain legible. No floating action obscures a permission.', 'Light and dark captures at 390 px.'],
+  ['THEME', 'journey', 'Shared Mandarine appearance', 'Apply Mandarine twice in Settings, switch mode, reload and reopen Automations.', 'No duplicate preset. The selected mode persists and the same accent appears in both pages.', 'Active preset count, computed accents and screenshots.'],
+  ['PAGES', 'deep', 'Bounded card reads', 'Use 500 tasks and inspect the first two pages, then filter to three tasks.', '20 cards per full page. Only visible cards request journals in the unfiltered cards view. The filtered page is reachable.', 'Network request IDs and visible card counts.'],
+  ['RESULT', 'journey', 'Known verdicts only', 'Mix a completed, failed, stopped, pending and unread run.', '50% of two known results. No result is claimed if neither outcome is known.', 'Card and run summary with matching counts.'],
+  ['HOLD', 'critical', 'Consecutive scheduler errors', 'Set a limit of two, save and reopen. Simulate two scheduler errors on a one-off and a second eligible job. Disable the rule.', 'The first slot stays due, the other job runs, and the held slot is released once only.', 'Isolated scheduler log, stored rule and launch counts.'],
+  ['BUDGET', 'critical', 'Concurrent reservations', 'In a temporary ledger race ten processes against room for three. Reopen and replay an admitted effect.', 'Three admissions, seven denials. Restart cannot create a second reservation for a replay.', 'Reservation test output and decision counts.'],
+  ['MIDNIGHT', 'critical', 'Midnight and uncertain charges', 'Keep an unconfirmed charge across midnight; attempt an incomplete settlement and a retry.', 'The lifetime run limit still applies. Unknown receipts cannot release headroom or permit a duplicate.', 'Charge decisions before and after the date change.'],
+  ['WORKERS', 'critical', 'Cumulative worker denial', 'Deny different workers at default, preset, automation and task levels, and request each on a claimed automation turn.', 'All four are denied. A task allow cannot widen access. Corrupt policy data blocks external delegation.', 'Pre-execute decisions in the isolated host.'],
+  ['HANDOFF', 'critical', 'Human handoff and child isolation', 'Queue a scheduled prompt in a shared chat, claim it, start a child and claim a subsequent human turn.', 'The initial human turn is unaffected. The child retains the restriction after handoff until disposed.', 'Event sequence and per-agent decisions.'],
+  ['REVISION', 'critical', 'Stale worker policy edits', 'Save a task restriction, then submit an older revision and a malformed deny list.', 'Neither request clears the restriction; the first reports a revision conflict.', 'Worker store before and after both attempts.'],
+  ['VAULT', 'critical', 'Scoped Vault reads', 'Use isolated dummy credentials and a stub transport. Change workspace or task after approval and try to replay the same ticket.', 'Only the reviewed read may proceed once. Scope changes, replay and payments are refused.', 'Redacted audit decisions and stub request count.'],
+]
+export const automationCases = rows.map(([suffix, level, title, action, expected, proof], i) => ({
+  ref: 'AUTO-V3-' + suffix, title, position: i + 1, action, expected, proof, level,
+  priority: level === 'critical' ? 'p1' : 'p2', state: 'ready',
+}))
+
+export function registerAutomationCases(db, project) {
+  return db.together(() => {
+    if (!project || !db.list('project').some(r => r.id === project)) return { ok: false, error: 'unknown-project' }
+    const matches = db.list('test_scenario').filter(r => r.values.title === title && r.values.project === project)
+    if (matches.length > 1) return { ok: false, error: 'ambiguous-scenario' }
+    const existing = new Map(db.list('test_case').map(r => [r.values.ref, r.values]))
+    let scenario = matches[0]?.id
+    for (const row of automationCases) {
+      const previous = existing.get(row.ref)
+      if (previous && (!scenario || previous.scenario !== scenario || Object.entries(row).some(([k, v]) => previous[k] !== v))) {
+        return { ok: false, error: 'case-conflict', ref: row.ref }
+      }
+    }
+    if (!scenario) {
+      const result = db.create('test_scenario', { title, project }, 'automation-v3')
+      if (!result.ok) return result
+      scenario = result.record.id
+    }
+    let added = 0
+    for (const row of automationCases) {
+      if (existing.has(row.ref)) continue
+      const result = db.create('test_case', { ...row, scenario }, 'automation-v3')
+      if (!result.ok) return result
+      added++
+    }
+    return { ok: true, added, scenario }
+  })
+}
