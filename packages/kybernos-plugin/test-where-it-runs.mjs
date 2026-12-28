@@ -16,7 +16,16 @@ const cli = readFileSync(join(here, 'client.js'), 'utf8')
 const from = cli.indexOf('// <kbwr-core>')
 const to = cli.indexOf('// </kbwr-core>')
 assert.ok(from > 0 && to > from, 'the rules are where the test looks for them')
-const mod = await import('data:text/javascript,' + encodeURIComponent(cli.slice(from, to) + '\nexport { kbwDirty, kbwCount, kbwBlock, kbwPhase, kbwDefaultPick, kbwDefinition, kbwLinkedIds, kbwRunsFor, kbwRunLast, kbwRunBad, kbwRunningNow, kbwSpan, kbwHistoryOf, kbwCanAsk, kbwPending, kbwAnswered }'))
+const mod = await import('data:text/javascript,' + encodeURIComponent(cli.slice(from, to) + '\nexport { kbwUncertain, kbwDirty, kbwCount, kbwBlock, kbwPhase, kbwDefaultPick, kbwDefinition, kbwLinkedIds, kbwRunsFor, kbwRunLast, kbwRunBad, kbwRunningNow, kbwSpan, kbwHistoryOf, kbwCanAsk, kbwPending, kbwAnswered }'))
+const { applyOp } = await import('./automation-published.mjs')
+for (const field of ['callLimits', 'budget', 'failureLimit']) {
+  const tasks = [{ id: 'existing', published: { ref: 'ref' }, active: false }]
+  const previous = JSON.stringify(tasks)
+  const unsupported = { approvals: 'auto', [field]: { run: 1 } }
+  assert.deepEqual(applyOp(tasks, 'put', 'ref', unsupported, {}), { ok: false, code: 'invalid_task' })
+  assert.equal(JSON.stringify(tasks), previous, 'a refusal preserves the computer copy')
+  assert.deepEqual(applyOp(tasks, 'delete', 'ref', unsupported, {}), { ok: true, state: 'applied', removed: 1 })
+}
 const HOME = '3f2a1c10-0000-4000-8000-000000000001'
 const PROS = '3f2a1c10-0000-4000-8000-000000000002'
 const linkedTask = (o) => ({ id: 'st-1', name: 'Collecteur', prompt: 'Collect', schedule: { mode: 'cron', cron: '0 3 * * *', tz: 'UTC' }, approvals: 'auto', active: false, updatedAt: '2026-10-23T10:00:00.000Z', cloud: { computerId: HOME, name: 'Home', at: '2026-10-23T10:00:00.000Z', wasActive: true }, ...(o || {}) })
@@ -29,6 +38,10 @@ assert.equal(mod.kbwCount([linkedTask(), linkedTask({ id: 'st-2' }), linkedTask(
 assert.equal(mod.kbwCount(null, HOME), 0)
 const computers = [{ id: PROS, name: 'Prospection', isHome: false, state: 'asleep' }, { id: HOME, name: 'Home', isHome: true, state: 'awake' }]
 const canAsk = (c) => ({ ...c, capabilities: ['ask_approvals'] })
+for (const key of ['callLimits', 'budget', 'failureLimit']) assert.equal(mod.kbwBlock(linkedTask({ [key]: 1 }), computers, true), 'local_limits')
+for (const error of ['publication_uncertain', 'unreachable', 'unknown', undefined]) assert.equal(mod.kbwUncertain({ ok: false, error }), true)
+assert.equal(mod.kbwUncertain({ ok: false, error: 'not_allowed' }), false)
+assert.equal(mod.kbwUncertain({ ok: true }), false)
 assert.equal(mod.kbwBlock(linkedTask({ approvals: 'auto' }), computers, true), null)
 assert.equal(mod.kbwBlock(linkedTask({ approvals: 'ask' }), computers, true), 'old', 'an automation that asks first cannot go to computers that cannot ask (an image from before)')
 assert.equal(mod.kbwBlock(linkedTask({ approvals: undefined }), computers, true), 'old', 'anything that is not auto asks first')
@@ -132,6 +145,8 @@ const before = (src, a, b, label) => { const x = src.indexOf(a); const y = src.i
 const publish = body('publish')
 before(publish, "props.link({ computerId: to.id", "kbwPost(to.id, [{ op: 'put'", 'publish: the copy here is paused BEFORE the definition is sent')
 assert.ok(/if \(r\.ok !== true\) \{ await props\.link\(null\); fail\(r\.error\) \}/.test(publish), 'publish: a refusal brings the copy here back')
+before(publish, 'if (kbwUncertain(r))', 'await props.link(null)', 'uncertain publication keeps the local copy paused before any rollback')
+assert.ok(publish.includes("if (kbwUncertain(r)) { fail('publication_uncertain'); return finish() }"))
 const back = body('back')
 before(back, "kbwPost(linked.computerId, [{ op: 'delete'", 'await props.link(null)', 'back: taken away from the computer BEFORE the copy here comes back')
 assert.ok(/if \(d\.ok !== true && d\.error !== 'no_computer'\) \{ fail\(d\.error\); return finish\(\) \}/.test(back), 'back: if it cannot be taken away, nothing changes')

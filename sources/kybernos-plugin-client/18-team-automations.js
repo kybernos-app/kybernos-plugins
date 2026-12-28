@@ -733,7 +733,8 @@
             if (linked !== true) cloudErr = kbwErrText('refused')
             else {
               const r = await kbwPost(target.id, [{ op: 'put', ref: j.taskId, task: kbwDefinition(like, wantOn) }])
-              if (r.ok !== true) { await props.link(j.taskId, null); cloudErr = kbwErrText(r.error) }
+              if (kbwUncertain(r)) cloudErr = kbwErrText('publication_uncertain')
+              else if (r.ok !== true) { await props.link(j.taskId, null); cloudErr = kbwErrText(r.error) }
             }
           }
           if (alive.current !== true) return
@@ -779,6 +780,7 @@
           ? h('select', { key: 'sel', className: 'kbta-input kbta-select', 'aria-label': kbt('kbwr.cloud'), 'data-kb': 'ti-computer', value: chosenId === null ? '' : chosenId, onChange: (e) => setPickId(e.target.value) }, candidates.map((c) => h('option', { key: c.id, value: c.id }, c.name)))
           : null,
         h('div', { key: 'wh', className: 'kbwr-d kbta-whyline', 'data-kb': 'ti-where-hint' }, cloudOk !== true && block !== null ? kbt('kbwr.block.' + block) : whereHint),
+        place === 'cloud' ? h('div', { key: 'local-rules', className: 'kbwr-d' }, kbt('kbwr.localRules')) : null,
         kbtaLab(kbt('kbta.i.asks'), { key: 'l4' }),
         h('div', { key: 'ak', className: 'kbwr-opts', role: 'radiogroup', 'aria-label': kbt('kbta.i.asks') },
           askOpt('ask', kbt('kbta.i.ask'), kbt('kbta.i.ask.b'), true),

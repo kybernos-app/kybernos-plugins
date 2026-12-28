@@ -791,6 +791,7 @@ const kbwBlock = (t, computers, connected) => {
   if (t === null || t === undefined || typeof t !== 'object') return 'none'
   // Said before anything else: a cloud computer has no door for a webhook yet (the platform serves no `POST /v1/hooks/{id}`), so the automation would be paused here and never start there.
   if (t.schedule !== null && t.schedule !== undefined && typeof t.schedule === 'object' && t.schedule.mode === 'webhook') return 'webhook'
+  if (t.callLimits != null || t.budget != null || t.failureLimit != null) return 'local_limits'
   if (connected !== true) return 'off'
   if (!Array.isArray(computers) || computers.length === 0) return 'none'
   if (t.approvals !== 'auto' && computers.some(kbwCanAsk) !== true) return 'old'
@@ -852,6 +853,8 @@ const kbwRunningNow = (computer, ref) => {
   const x = l !== null && Array.isArray(l.runningTasks) ? l.runningTasks.find((r) => r !== null && typeof r === 'object' && r.taskRef === ref) : undefined
   return x !== undefined && Number.isFinite(Date.parse(x.startedAt)) ? x : null
 }
+// Only a definite rejection permits a rollback of the local pause.
+const kbwUncertain = result => result?.ok !== true && (!result?.error || ['publication_uncertain', 'unreachable', 'unknown'].includes(result.error))
 // </kbwr-core>
 // When a run will happen, in the person's zone and language, as the board writes it.
 const kbwWhen = (iso) => {
@@ -866,7 +869,14 @@ const kbwErrText = (code) => {
   return text === key ? kbt('kbwr.err.other').replace('{code}', String(code)) : text
 }
 const kbwPost = (computerId, ops) => fetch('/kybernos-cloud/computers/publish', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ computerId, ops }) })
-  .then((r) => r.json()).then((j) => (j !== null && typeof j === 'object' ? j : { ok: false, error: 'unreachable' })).catch(() => ({ ok: false, error: 'unreachable' }))
+  .then(async r => {
+    const result = await r.json()
+    if (r.status >= 500 || r.status === 408 || typeof result?.ok !== 'boolean') return { ok: false, error: 'publication_uncertain' }
+    if (!result.ok) return kbwUncertain(result) ? { ok: false, error: 'publication_uncertain' } : result
+    const pending = new Set(ops.map(op => op.ref))
+    if (!r.ok || !Array.isArray(result.ops) || result.ops.length !== ops.length || !result.ops.every(o => o?.state === 'pending' && pending.delete(o.ref))) return { ok: false, error: 'publication_uncertain' }
+    return result
+  }).catch(() => ({ ok: false, error: 'publication_uncertain' }))
 // « Where it runs » of an automation: this computer or a cloud computer, the publishing, and how it went. It is drawn inside the Where card of the Overview sheet
 // (`bare`: the card already says what it is), handed to the sheet by the page, because the sheet itself never calls the host.
 const KbWhereTab = (props) => {
@@ -915,10 +925,11 @@ const KbWhereTab = (props) => {
   const wasOn = linked !== null ? linked.wasActive === true : t.active !== false
   const publish = async (to) => {
     busyPair[1]('publish'); errPair[1](null)
-    // Paused here first: a failure then brings it back, never the other way round (two copies running).
+    // Pause before dispatch. A lost acknowledgement must leave the local copy paused.
     const l = await props.link({ computerId: to.id, name: to.name })
     if (l !== true) { fail('refused'); return finish() }
     const r = await kbwPost(to.id, [{ op: 'put', ref: t.id, task: kbwDefinition(t, wasOn) }])
+    if (kbwUncertain(r)) { fail('publication_uncertain'); return finish() }
     if (r.ok !== true) { await props.link(null); fail(r.error) } else { movingPair[1](false); choicePair[1]('cloud') }
     finish()
   }
@@ -969,7 +980,7 @@ const KbWhereTab = (props) => {
         typeof t.agentTeam === 'string' && t.agentTeam !== '' && !teams.some((x) => x.id === t.agentTeam) ? h('option', { value: t.agentTeam }, t.agentTeam) : null),
       h('div', { className: 'kbwr-d' }, kbt('kbwr.team.d')))
     : null
-  const err = errPair[0] === null ? null : h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'where-error' }, dot('err'), h('div', null, h('b', null, kbt('kbwr.err.title')), h('div', { className: 'kbwr-d' }, errPair[0] === 'oldcopy' ? kbt('kbwr.err.oldcopy') : kbwErrText(errPair[0]))))
+  const err = errPair[0] === null ? null : h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'where-error' }, dot('err'), h('div', null, h('b', null, kbt(errPair[0] === 'publication_uncertain' ? 'kbwr.uncertain.title' : 'kbwr.err.title')), h('div', { className: 'kbwr-d' }, errPair[0] === 'oldcopy' ? kbt('kbwr.err.oldcopy') : kbwErrText(errPair[0]))))
   let body = null
   if (choice === 'here') body = h('p', { className: 'kbwr-note', 'data-kb': 'where-local' }, kbt('kbwr.local.note'))
   else if (linked !== null && moving !== true) {
@@ -1008,7 +1019,7 @@ const KbWhereTab = (props) => {
       return h('button', { key: c.id, type: 'button', role: 'radio', 'aria-checked': on ? 'true' : 'false', disabled: stale, className: 'kbwr-opt' + (on ? ' on' : ''), 'data-kb': 'where-opt', 'data-kb-id': c.id, onClick: () => pickPair[1](c.id) },
         h('i', { className: 'kbwr-radio' + (on ? ' on' : '') }),
         h('span', { className: 'kbwr-optt' },
-          h('span', { className: 'kbwr-optn' }, c.name, c.isHome === true ? h('span', { className: 'kbld-chip' }, 'Default') : null),
+          h('span', { className: 'kbwr-optn' }, c.name, c.isHome === true ? h('span', { className: 'kbld-chip' }, kbt('kbwr.defaultComputer')) : null),
           h('span', { className: 'kbwr-d' }, stale ? kbt('kbwr.opt.old') : here ? kbt('kbwr.opt.here') : n === 0 ? kbt('kbwr.opt.0') : n === 1 ? kbt('kbwr.opt.1') : kbt('kbwr.opt.N').replace('{n}', String(n)))),
         h('span', { className: 'kbld-chip', 'data-kbld-level': c.state === 'awake' ? 'ok' : 'asleep' }, h('i', { className: 'kbld-dot' }), c.state === 'awake' ? kbt('kbwr.awake') : kbt('kbld.st.' + c.state)))
     })
@@ -1017,6 +1028,7 @@ const KbWhereTab = (props) => {
       h('div', { className: 'kbwr-opts', role: 'radiogroup', 'aria-label': kbt('kbwr.cloud') }, options),
       computers.length < 2 ? h('p', { className: 'kbwr-d' }, kbt('kbwr.more')) : null,
       facts,
+      h('div', { className: 'kbwr-card kbwr-warn', 'data-kb': 'where-local-rules' }, dot('warn'), h('span', null, kbt('kbwr.localRules'))),
       h('div', { className: 'kbwr-actions' },
         h('button', { type: 'button', className: 'kba-btn kbwr-pri', 'data-kb': 'where-publish', disabled: busy !== null || target === undefined || same, onClick: () => (moving === true ? move(target) : publish(target)) },
           busy === 'publish' || busy === 'move' ? kbt('kbwr.step.send') : (moving === true ? kbt('kbwr.move') : kbt('kbwr.publish')).replace('{name}', target === undefined ? '' : target.name)),

@@ -18,7 +18,7 @@ export const CODES = Object.freeze([
   'not_connected', 'invalid_request', 'invalid_tasks', 'invalid_definition', 'no_computer', 'not_allowed',
   'approval_path_missing', 'computer_deleting', 'owner_left', 'run_hours_exhausted', 'budget', 'failed_runs', 'owner_locked',
   'too_many_pending', 'rate_limited', 'tasks_unavailable', 'unreachable', 'refused', 'late', 'unknown',
-  'team_unknown', 'team_unpackable', 'team_installing', 'team_missing',
+  'team_unknown', 'team_unpackable', 'team_installing', 'team_missing', 'local_limits', 'publication_uncertain',
 ])
 
 const clip = (value, max) => {
@@ -33,6 +33,8 @@ const clip = (value, max) => {
  */
 export const definitionOf = (raw) => {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'invalid_definition' }
+  // Never silently strip a definition-bound restriction the receiver cannot enforce.
+  if (raw.callLimits != null || raw.budget != null || raw.failureLimit != null) return { ok: false, error: 'local_limits' }
   if (raw.approvals !== 'auto' && raw.approvals !== 'ask') return { ok: false, error: 'approval_path_missing' }
   const name = typeof raw.name === 'string' ? clip(raw.name.trim(), 120) : ''
   const prompt = typeof raw.prompt === 'string' ? clip(raw.prompt.trim(), 8000) : ''
@@ -208,24 +210,49 @@ export function createPublish ({ readState, isConnected, apiCall, installTeam })
     const state = readState()
     if (!isConnected(state)) return { ok: false, error: 'not_connected' }
     if (body === null || typeof body !== 'object' || typeof body.computerId !== 'string' || UUID.test(body.computerId) !== true) return { ok: false, error: 'invalid_request' }
-    // A team's automation: the page names the team by its id; its pack is put on the computer first, and the definition carries the digest the computer checks.
-    if (Array.isArray(body.ops)) {
-      for (const o of body.ops) {
-        if (o === null || typeof o !== 'object' || o.op !== 'put' || o.task === null || typeof o.task !== 'object' || typeof o.task.team !== 'string') continue
-        if (typeof installTeam !== 'function') return { ok: false, error: 'team_unpackable' }
-        const on = await installTeam({ computer: body.computerId, team: o.task.team })
-        if (on === null || typeof on !== 'object' || on.ok !== true) return { ok: false, error: on !== null && typeof on === 'object' && CODES.indexOf(on.error) >= 0 ? on.error : 'team_unpackable' }
-        o.task = { ...o.task, team: on.team }
-      }
+    // Validate the entire batch before installing even one team. Keep the
+    // original request intact, including when a pack cannot be installed.
+    if (!Array.isArray(body.ops) || body.ops.length > MAX_OPS) return { ok: false, error: 'invalid_request' }
+    const teams = new Map()
+    const prepared = body.ops.map((op, index) => {
+      if (op?.op !== 'put' || typeof op.task?.team !== 'string') return op
+      const { team, ...task } = op.task
+      teams.set(index, team)
+      return { ...op, task }
+    })
+    const parsed = opsOf(prepared)
+    if (!parsed.ok) return parsed
+    for (const [index, team] of teams) {
+      if (!TEAM_ID_RE.test(team)) return { ok: false, error: 'invalid_definition', index }
     }
-    const parsed = opsOf(body.ops)
-    if (parsed.ok !== true) return parsed.index === undefined ? { ok: false, error: parsed.error } : { ok: false, error: parsed.error, index: parsed.index }
+    for (const [index, team] of teams) {
+      if (typeof installTeam !== 'function') return { ok: false, error: 'team_unpackable' }
+      const on = await installTeam({ computer: body.computerId, team })
+      if (on?.ok !== true) return { ok: false, error: CODES.includes(on?.error) ? on.error : 'team_unpackable' }
+      if (on.team?.id !== team) return { ok: false, error: 'team_unpackable' }
+      const checked = definitionOf({ ...parsed.ops[index].body, team: on.team })
+      if (!checked.ok) return { ok: false, error: checked.error, index }
+      parsed.ops[index].body = checked.def
+    }
     const ws = await personalWorkspace(state.token)
     if (ws === null) return { ok: false, error: 'no_computer' }
-    const res = await apiCall(pathOf(ws, body.computerId), { method: 'PUT', token: state.token, body: { ops: parsed.ops }, timeoutMs: 25000 })
-    if (res.status !== 202) return { ok: false, error: codeOf(res.status, res.body), status: res.status }
-    const sent = res.body !== null && typeof res.body === 'object' && Array.isArray(res.body.ops) ? res.body.ops : []
-    return { ok: true, ops: sent.filter((o) => o !== null && typeof o === 'object' && typeof o.task_ref === 'string' && REF.test(o.task_ref) === true).map((o) => ({ ref: o.task_ref, state: 'pending' })) }
+    // A lost response is not a refusal. In particular the caller must not
+    // reactivate a local schedule when its remote copy may already exist.
+    const uncertain = { ok: false, error: 'publication_uncertain' }
+    let res
+    try { res = await apiCall(pathOf(ws, body.computerId), { method: 'PUT', token: state.token, body: { ops: parsed.ops }, timeoutMs: 25000 }) }
+    catch { return uncertain }
+    if (res?.status !== 202) {
+      if (!(res?.status >= 400 && res.status < 500 && res.status !== 408) && !(res?.status === 503 && res.body?.error === 'tasks_unavailable')) return uncertain
+      return { ok: false, error: codeOf(res.status, res.body), status: res.status }
+    }
+    const sent = res.body?.ops
+    if (!Array.isArray(sent) || sent.length !== parsed.ops.length) return uncertain
+    const pending = new Set(parsed.ops.map(op => op.task_ref))
+    for (const receipt of sent) {
+      if (receipt?.state !== 'pending' || !pending.delete(receipt.task_ref)) return uncertain
+    }
+    return { ok: true, ops: sent.map(o => ({ ref: o.task_ref, state: 'pending' })) }
   }
 
   /** `computerId` → `{ ok: true, tasks: [{ ref, state, code, schedule }] }` or `{ ok: false, error }`. */
