@@ -385,6 +385,24 @@ window.__ModuleLoader__.load({
   .kbvlt-badge.bad { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary) }
   .kbvlt-page { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px }
   .kbvlt-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+  .kbvlt-page .kbvlt-head h1 { margin: 0; font-size: 23px; line-height: 1.25 }
+  .kbvlt-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--dsw-alias-border-l1); padding-bottom: 9px }
+  .kbvlt-nav button { font: inherit; font-size: 13px; font-weight: 500; border: 0; cursor: pointer; color: var(--dsw-alias-label-secondary); background: transparent; padding: 8px 10px; border-radius: 9px }
+  .kbvlt-nav button:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kbvlt-nav button[aria-current] { background: var(--dsw-alias-bg-layer-3); color: var(--dsw-alias-label-primary); font-weight: 650 }
+  .kbvlt-stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(122px,100%),1fr)); gap: 10px }
+  .kbvlt-stats > div { background: var(--dsw-alias-bg-layer-1); border-radius: 14px; border: 1px solid var(--dsw-alias-border-l1); padding: 12px; display: grid; gap: 5px; color: var(--dsw-alias-label-secondary); font-size: 13px }
+  .kbvlt-stats strong { color: var(--dsw-alias-label-primary); font-size: 24px; font-weight: 650; line-height: 1.1 }
+  .kbvlt-page .kbvlt-stitle { font-size: 15px; font-weight: 650; margin: 0; color: var(--dsw-alias-label-primary) }
+  .kbvlt-left .kbvlt-stitle { margin: 14px 14px 0 }
+  .kbvlt-split.kbvlt-home { min-height: 0; grid-template-columns: repeat(2, minmax(0,1fr)) }
+  .kbvlt-page.narrow .kbvlt-split.kbvlt-home { grid-template-columns: minmax(0,1fr) }
+  .kbvlt-page.narrow .kbvlt-home .kbvlt-left { border: 0; border-bottom: 1px solid var(--dsw-alias-border-l1) }
+  .kbvlt-page .kbvlt-split.kbvlt-first { display: block; min-height: 0 }
+  .kbvlt-page .kbvlt-split.kbvlt-first .kbvlt-left { display: none }
+  .kbvlt-page .kbvlt-split.kbvlt-first .kbvlt-chips { justify-content: center; gap: 8px }
+  .kbvlt-page .kbvlt-split.kbvlt-first .kbvlt-btn { min-height: 36px }
+  .kbvlt-page.narrow .kbvlt-right { padding: 13px }
   .kbvlt-h1 { display: flex; align-items: center; gap: 8px }
   .kbvlt-h1f { font-size: 20px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px }
   .kbvlt-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-inline-start: auto; position: relative }
@@ -460,7 +478,7 @@ window.__ModuleLoader__.load({
   .kbvlt-link-danger { align-self: flex-start; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-state-error-primary); cursor: pointer; padding: 2px 0 }
   .kbvlt-empty { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 26px 20px; color: var(--dsw-alias-label-secondary) }
   .kbvlt-empty p { margin: 0 }
-  .kbvlt-menu { position: absolute; top: 38px; inset-inline-end: 0; z-index: 4; min-width: 210px; padding: 6px; border-radius: 14px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); display: flex; flex-direction: column; gap: 2px }
+  .kbvlt-menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 4; min-width: 210px; padding: 6px; border-radius: 14px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3); display: flex; flex-direction: column; gap: 2px }
   .kbvlt-menu button { display: flex; align-items: center; gap: 10px; border: 0; background: transparent; font: inherit; font-size: 13px; color: inherit; padding: 7px 8px; border-radius: 9px; cursor: pointer; text-align: start }
   .kbvlt-menu button:hover { background: var(--dsw-alias-interactive-bg-hover) }
   .kbvlt-form-top { display: flex; align-items: center; gap: 8px }
@@ -514,7 +532,9 @@ window.__ModuleLoader__.load({
   .kbvlt-split.narrow:not(.sel) .kbvlt-right { display: none }
   .kbvlt-split:not(.narrow) .kbvlt-back { display: none }
   .kbvlt-back { align-self: flex-start }
-  .kbvlt-page.narrow .kbvlt-acts { margin-inline-start: 0; width: 100% }
+  .kbvlt-page.narrow .kbvlt-acts { margin-inline-start: auto; justify-content: flex-end }
+  .kbvlt-split.narrow:is(.kbvlt-first,.kbvlt-home) .kbvlt-right { display: flex }
+  .kbvlt-page.narrow .kbvlt-home .kbvlt-left { border-inline-end: 0 }
   /* the payment panel beside the chat (lot 5): drawn in the composer's dock, outside the page above */
   [data-composer-dock]:has([data-kb='vault-pay']) { flex-wrap: wrap }
   .kbvpay { flex: 1 1 100%; min-width: 0; box-sizing: border-box; margin: 8px auto; width: 100%; max-width: var(--dsh-chat-content-width, 720px); padding: 14px 16px; border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); display: flex; flex-direction: column; gap: 10px; font-size: 12.5px }
@@ -535,15 +555,35 @@ window.__ModuleLoader__.load({
   .kbvlt-chip.grant.on { display: inline-flex; align-items: center; gap: 4px; cursor: default; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2) }
   .kbvlt-x { border: 0; background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 10px; padding: 0 0 0 2px; cursor: pointer; line-height: 1 }
   .kbvlt-x:hover { color: var(--dsw-alias-state-error-primary) }
-  .kbvlt-accbox { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 8px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); max-height: 320px; overflow-y: auto }
-  .kbvlt-accq { font: inherit; font-size: 13px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); outline: 0 }
-  .kbvlt-grp summary { cursor: pointer; font-size: 12px; color: var(--dsw-alias-label-secondary); padding: 4px 2px; display: flex; gap: 8px; align-items: center }
-  .kbvlt-gn { margin-inline-start: auto; color: var(--dsw-alias-label-tertiary); font-size: 11.5px }
-  .kbvlt-opts { display: flex; flex-direction: column }
-  .kbvlt-opt { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); padding: 5px 6px; border-radius: 8px; cursor: pointer; text-align: start }
+  .kbvlt-accv { display: block }
+  .kbvlt-accbox { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; margin-top: 6px }
+  .kbvlt-accq { box-sizing: border-box; width: 100%; min-width: 0; font: inherit; font-size: 13px; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary) }
+  .kbvlt-grp { min-width: 0; background: var(--dsw-alias-bg-layer-2); border-radius: 13px; padding: 12px }
+  .kbvlt-grp h4, .kbvlt-pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; font-size: 14px; color: var(--dsw-alias-label-primary) }
+  .kbvlt-gn { margin-inline-start: auto; font-size: 12px; font-weight: 500; border-radius: 6px; background: var(--dsw-alias-bg-layer-1); padding: 3px 7px }
+  .kbvlt-pager { justify-content: flex-end; color: var(--dsw-alias-label-secondary); font-size: 13px; font-variant-numeric: tabular-nums; margin: 5px 0 0 }
+  .kbvlt-pager button { min-width: 34px; min-height: 32px; justify-content: center }
+  .kbvlt-opt { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 9px; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--dsw-alias-label-primary); min-height: 43px; padding: 6px 2px; cursor: pointer; text-align: start; overflow-wrap: anywhere }
+  .kbvlt-opt + .kbvlt-opt { border-top: 1px solid var(--dsw-alias-border-l2) }
   .kbvlt-opt:hover { background: var(--dsw-alias-interactive-bg-hover) }
-  .kbvlt-box { width: 16px; height: 16px; flex: none; border-radius: 5px; border: 1px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2)); display: inline-flex; align-items: center; justify-content: center; font-size: 11px }
-  .kbvlt-opt[aria-checked='true'] .kbvlt-box { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
+  .kbvlt-box { box-sizing: border-box; width: 38px; height: 23px; flex: none; border-radius: 20px; padding: 3px; background: var(--dsw-alias-label-tertiary) }
+  .kbvlt-box::after { content: ''; display: block; width: 17px; height: 17px; border-radius: 50%; background: var(--dsw-alias-bg-layer-1) }
+  .kbvlt-opt[aria-checked='true'] .kbvlt-box { background: var(--dsw-alias-brand-primary, var(--dsw-alias-label-primary)) }
+  .kbvlt-opt[aria-checked='true'] .kbvlt-box::after { margin-inline-start: auto }
+  .kbvlt-chip.grant { max-width: 100%; height: auto; min-height: 26px; white-space: normal; overflow-wrap: anywhere }
+  .kbvlt-page .kbvlt-opt { box-sizing: border-box; min-width: 0 }
+  .kbvlt-page .kbvlt-opt > span:first-child { min-width: 0; overflow-wrap: anywhere }
+  .kbvlt-page .kbvlt-opt:disabled { cursor: default }
+  .kbvlt-page .kbvlt-opt:disabled .kbvlt-box { opacity: .65 }
+  .kbvlt-page .kbvlt-ff .kbvlt-accq { padding: 6px 10px; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2) }
+  @media (max-width: 700px) {
+    .kbvlt-page .kbvlt-nav:not(#kb-x):not(#kb-y) { display: flex !important; flex-wrap: wrap !important; overflow: visible !important; mask-image: none !important }
+    /* A whole row is already a touch target; the phone layer's extra hit area would overlap its neighbours. */
+    .kbvlt-page .kbvlt-opt:not(#kb-x):not(#kb-y)::before { content: none !important }
+    .kbvlt-page .kbvlt-opt { min-height: 44px }
+    .kbvlt-page .kbvlt-accv { padding: 8px }
+    .kbvlt-page .kbvlt-acc-sum { flex-wrap: wrap }
+  }
   .kbvsc { display: flex; flex-direction: column; gap: 10px; max-width: 760px }
   .kbvsc-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
   .kbvsc-search { flex: 1; min-width: 200px; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary) }
@@ -614,7 +654,8 @@ window.__ModuleLoader__.load({
           const [filter, setFilter] = useState('all')
           const [search, setSearch] = useState('')
           const [sel, setSel] = useState(null)
-          const [pane, setPane] = useState('detail') // detail | form | import | kit | journal | doc
+          const [pane, setPane] = useState('home')
+          const [itemView, setItemView] = useState('overview')
           const [form, setForm] = useState(null)
           const [menu, setMenu] = useState(false)
           const [help, setHelp] = useState(false)
@@ -632,7 +673,7 @@ window.__ModuleLoader__.load({
           const [brName, setBrName] = useState('')
           const [brForget, setBrForget] = useState(false)
           const [accessEdit, setAccessEdit] = useState(false) // « Allowed for »: the whole list is open
-          const [accessQ, setAccessQ] = useState('')
+          const [accessLists, setAccessLists] = useState({})
           const [grantBusy, setGrantBusy] = useState('') // the grant whose ✕ or box on the item page is being saved
           const [scopes, setScopes] = useState(null) // { teams: [{ id, name }], workspaces: [{ id, name }] } for « Allowed for », asked when a form opens
           const [lockErr, setLockErr] = useState('')
@@ -655,7 +696,9 @@ window.__ModuleLoader__.load({
 
           // ── what leaves the page: shown secrets after SHOW_MS or on any navigation ─────────────────────────────────────────────
           const hideKey = (key) => { clearTimeout(timers.current['s' + key]); delete timers.current['s' + key]; setShown((s) => { if (s[key] === undefined) return s; const n = Object.assign({}, s); delete n[key]; return n }) }
+          const revealEpoch = useRef(0)
           const hideAll = () => {
+            revealEpoch.current++ // A delayed reply must never re-show a value after leaving its page.
             for (const k of Object.keys(timers.current)) if (k.charAt(0) === 's' || k === 'kit') clearTimeout(timers.current[k])
             for (const k of Object.keys(timers.current)) if (k.charAt(0) === 's' || k === 'kit') delete timers.current[k]
             setShown({}); setKit(null)
@@ -750,41 +793,56 @@ window.__ModuleLoader__.load({
             const key = keyed(e.id, field)
             if (shown[key] !== undefined) { hideKey(key); return }
             if (needConfirm(field)) { setConfirm({ id: e.id, field, then: 'show' }); return }
+            const epoch = revealEpoch.current
             const r = await reveal(e.id, field, 'show', false)
+            if (!alive.current || epoch !== revealEpoch.current) return
             if (r.ok === true) { display(key, r.value); reloadActivity() } else sayText(say(r))
           }
           const onCopy = async (e, field) => {
             if (needConfirm(field)) { setConfirm({ id: e.id, field, then: 'copy' }); return }
+            const epoch = revealEpoch.current
             const r = await reveal(e.id, field, 'copy', false)
+            if (!alive.current || epoch !== revealEpoch.current) return
             if (r.ok !== true) { sayText(say(r)); return }
             if (await toClipboard(r.value)) { clearClipboardLater(navigator.clipboard, r.value); say2('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } else say2('Copie impossible : sélectionne le texte à la main.', 'Copy failed: select the text by hand.')
             reloadActivity()
           }
           const runConfirmed = async () => {
+            const epoch = revealEpoch.current
             const c = confirm
             if (c === null) return
             setConfirm(null)
             if (c.field === 'totp') {
               const r = await api('totp', { id: c.id, confirm: true })
+              if (!alive.current || epoch !== revealEpoch.current) return
               if (r.ok !== true) { if (r.error === 'not_implemented') { setCaps((x) => Object.assign({}, x, { totp: false })); say2('Les codes 2FA ne sont pas encore disponibles dans cette version.', '2FA codes are not available in this version yet.') } else sayText(say(r)); return }
               if (c.then === 'copy') { if (await toClipboard(r.code)) { clearClipboardLater(navigator.clipboard, r.code); say2('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } } else display(keyed(c.id, 'totp'), { code: r.code, expiresIn: r.expiresIn, at: Date.now(), until: Date.now() + Math.min(SHOW_MS, r.expiresIn * 1000) }, Math.min(SHOW_MS, r.expiresIn * 1000))
               reloadActivity(); return
             }
             const r = await reveal(c.id, c.field, c.then === 'copy' ? 'copy' : 'show', true)
+            if (!alive.current || epoch !== revealEpoch.current) return
             if (r.ok !== true) { sayText(say(r)); return }
             if (c.then === 'copy') { if (await toClipboard(r.value)) { clearClipboardLater(navigator.clipboard, r.value); say2('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } else say2('Copie impossible : sélectionne le texte à la main.', 'Copy failed: select the text by hand.') } else display(keyed(c.id, c.field), r.value)
             reloadActivity()
           }
 
-          const select = (id) => { setSel(id); setPane('detail'); setForm(null); setImp(null); setAccessEdit(false); setAccessQ(''); if (filter === 'journal') setFilter('all') }
+          const select = (id) => { setSel(id); setPane('detail'); setItemView('overview'); setForm(null); setImp(null); setAccessEdit(false); setAccessLists({}); if (filter === 'journal') setFilter('all') }
           const back = () => { setSel(null); setPane('detail'); setForm(null); setImp(null); importText.current = null }
-          const setFilterTo = (f) => { setFilter(f); setMenu(false); if (f === 'journal') { setPane('journal'); setSel(null); reloadActivity() } else if (pane === 'journal') setPane('detail') }
+          const setFilterTo = (f) => { setFilter(f); setMenu(false); if (f === 'journal') { back(); setPane('journal'); reloadActivity() } else if (pane === 'journal' || pane === 'home') setPane('detail') }
+          const navigate = (to) => {
+            hideAll(); setConfirm(null); setDelAsk(false); setMenu(false); setAccessEdit(false); setAccessLists({}); setSearch(''); setFilter('all'); back()
+            if (to === 'browser') return openBrowser()
+            if (to === 'doc') return openDoc()
+            if (to === 'journal') return setFilterTo('journal')
+            if (to === 'home') reloadActivity()
+            setPane(to)
+          }
 
-          const newForm = (kind) => { setMenu(false); setSel(null); setAccessEdit(false); setAccessQ(''); setForm({ kind, id: null, savedBucket: '', values: { access: ['chats'], name: '', user: '', pw: '', totp: '', value: '', bucket: '', accessKeyId: '', secretAccessKey: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
+          const newForm = (kind) => { setMenu(false); setSel(null); setAccessEdit(false); setAccessLists({}); setForm({ kind, id: null, savedBucket: '', values: { access: ['chats'], name: '', user: '', pw: '', totp: '', value: '', bucket: '', accessKeyId: '', secretAccessKey: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
           const openEdit = async (e) => {
             // An S3 bucket has no sharing choice and its credentials are never put back in the form.
             const base = { access: e.kind === 's3' ? ['chats'] : (Array.isArray(e.access) && e.access.length > 0 ? e.access.slice() : ['chats']), name: e.name, user: '', pw: '', totp: '', value: '', bucket: e.kind === 's3' ? String(e.bucket || '') : '', accessKeyId: '', secretAccessKey: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', currency: e.payMode === 'auto' && e.currency ? String(e.currency) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: e.kind === 's3' ? [''] : (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
-            setAccessEdit(false); setAccessQ('')
+            setAccessEdit(false); setAccessLists({})
             setForm({ kind: e.kind, id: e.id, savedBucket: e.kind === 's3' ? String(e.bucket || '') : '', values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
             // What the form shows of the saved item is read like any reveal (and written to the log): the user name, the note, a card's holder and expiry. A secret is never put back.
             const wanted = [['note', 'note']].concat(e.kind === 'login' ? [['username', 'user']] : []).concat(e.kind === 'card' ? [['holder', 'holder'], ['expiry', 'expiry']].filter((p) => base[p[1]] === '') : [])
@@ -818,6 +876,10 @@ window.__ModuleLoader__.load({
             if (f === null || f.busy || f.loading) return
             const editing = f.id !== null
             const E = validate(f.kind, f.values, editing, new Date(), { bucket: f.savedBucket || '' })
+            if (f.kind !== 's3' && !grantsOf(f.values.access).some((g) => g === 'chats' || isTeamG(g))) {
+              E.access = kt('Sélectionne tes conversations ou au moins une Agent Team.', 'Select your chats or at least one Agent Team.')
+              setAccessEdit(true)
+            }
             if (Object.keys(E).length > 0) { setForm(Object.assign({}, f, { err: E })); return }
             const v = f.values
             const origins = (v.origins || []).map((o) => String(o).trim()).filter(Boolean)
@@ -863,7 +925,7 @@ window.__ModuleLoader__.load({
               return
             }
             const id = r.entry && r.entry.id
-            setForm(null); setPane('detail'); setSel(id || null)
+            select(id || null)
             // A login or a key was saved: its site is asked for its icon (once, by the host) when the list comes back. The page asks again for this site even if it asked before.
             const savedOrigin = origins.length > 0 ? readOrigin(origins[0]) : null
             if (id && savedOrigin !== null && caps.icons !== false) { iconAsked.current[savedOrigin] = undefined; setIcons((m) => { if (m[savedOrigin] !== null) return m; const n = Object.assign({}, m); delete n[savedOrigin]; return n }) }
@@ -951,8 +1013,10 @@ window.__ModuleLoader__.load({
           const brForgetNow = async () => { setBrForget(false); await brAct('forget', { confirm: true }, ['Les sessions du navigateur sont oubliées.', 'The browser’s sessions are forgotten.']) }
           const openKit = () => { setMenu(false); setSel(null); setForm(null); setPane('kit'); setConfirm({ id: 'kit', field: 'kit', then: 'show' }) }
           const showKit = async () => {
+            const epoch = revealEpoch.current
             setConfirm(null)
             const r = await api('kit', { confirm: true })
+            if (!alive.current || epoch !== revealEpoch.current) return
             if (r.ok !== true) { sayText(say(r)); return }
             setKit({ value: r.kit, until: Date.now() + SHOW_MS })
             clearTimeout(timers.current.kit); timers.current.kit = setTimeout(() => { if (alive.current) setKit(null) }, SHOW_MS)
@@ -1104,15 +1168,18 @@ window.__ModuleLoader__.load({
                 : kt('Je te demande à chaque paiement.', 'I ask you for each payment.')))
             }
             rows.push(Row({ key: 'note', e, field: 'note', label: 'Note', masked: '••••••••', kind: 'note' }))
-            rows.push(AccessView({ key: 'acc', e }))
+            const tabs = [['overview', kt('Aperçu', 'Overview')], ['who', kt('Qui peut l’utiliser ?', 'Who Can Use It')], ['log', kt('Activité', 'Activity')], ['settings', kt('Réglages', 'Settings')]]
+            const itemPage = (id) => { hideAll(); setConfirm(null); setDelAsk(false); setItemView(id); setAccessEdit(id === 'who'); setAccessLists({}); if (id === 'log') reloadActivity() }
             const b = brandOfEntry(e)
             return h(React.Fragment, null,
               narrow ? h('button', { type: 'button', className: 'kbvlt-btn sm kbvlt-back', 'data-act': 'back', onClick: back }, '← ', kt('Retour', 'Back')) : null,
               h('div', { className: 'kbvlt-dhead' }, h(Tile, { entry: e, big: true, icons }), h('div', { style: { flex: 1, minWidth: 0 } }, h('h2', { className: 'kbvlt-dtitle', 'data-kb': 'vault-title' }, e.name), h('span', { className: 'kbvlt-dsub' }, kindLabel(e.kind) + (origins[0] ? ' · ' + hostOf(origins[0]) : (e.kind === 'card' && b ? ' · ' + b.name : (e.kind === 's3' && e.bucket ? ' · ' + e.bucket : ''))))), h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'edit', onClick: () => openEdit(e) }, kt('Modifier', 'Edit'))),
               e.status === 'cannot_be_opened' ? h('div', { className: 'kbvlt-banner warn' }, h(Badge, { tone: 'bad' }, kt('Fermé', 'Locked out')), h('span', { className: 'grow' }, kt('Cet élément ne s’ouvre pas avec la clé actuelle.', 'This item cannot be opened with the current key.'))) : null,
-              h('div', { className: 'kbvlt-fcard' }, rows),
-              h('div', null, h('p', { className: 'kbvlt-gt', style: { marginInline: 0 } }, kt('Activité de cet élément', 'Activity of this item')), ActivityList({ rows: mine, withItem: false })),
-              delAsk
+              h('nav', { className: 'kbvlt-nav', 'aria-label': kt('Fiche', 'Item') }, tabs.map(([id, title]) => h('button', { type: 'button', key: id, 'data-act': 'item-page', 'data-v': id, 'aria-current': itemView === id ? 'page' : undefined, onClick: () => itemPage(id) }, title))),
+              itemView === 'overview' || itemView === 'who' ? h('div', { className: 'kbvlt-fcard' }, itemView === 'overview' ? rows : null, AccessView({ key: 'acc', e })) : null,
+              itemView === 'log' || itemView === 'overview' ? h('div', null, h('p', { className: 'kbvlt-gt', style: { marginInline: 0 } }, kt('Activité de cet élément', 'Activity of this item')), ActivityList({ rows: itemView === 'log' ? activity.filter((r) => r.itemId === e.id) : mine.slice(0, 3), withItem: false })) : null,
+              itemView === 'settings' ? h('p', { className: 'kbvlt-hint' }, kt('Utilise Modifier pour changer les informations de cette fiche. La suppression est définitive.', 'Use Edit to change this item. Deletion is permanent.')) : null,
+              itemView !== 'overview' && itemView !== 'settings' ? null : delAsk
                 ? ConfirmBar({ danger: true, text: e.kind === 's3'
                   ? kt('Retirer cette fiche du coffre ? Le bucket et les clés chez Scaleway ne seront pas modifiés.', 'Remove this entry from the vault? This does not change the bucket or keys at Scaleway.')
                   : kt('Supprimer « ' + e.name + ' » pour de bon ? Les tâches qui s’en servaient demanderont un autre accès.', 'Delete “' + e.name + '” for good? Tasks that used it will need another access.'), yes: kt('Supprimer', 'Delete'), onYes: doDelete, onNo: () => setDelAsk(false) })
@@ -1141,7 +1208,7 @@ window.__ModuleLoader__.load({
           }
 
           // « Allowed for » (vault-access.mjs): the owner's chats, a team, a workspace. Ids that the computer no longer has stay listed so that a save does not drop them silently.
-          const grantsOf = (a) => (Array.isArray(a) && a.length > 0 ? a : ['chats'])
+          const grantsOf = (a) => (Array.isArray(a) ? a : ['chats'])
           const grantLabel = (g) => {
             if (g === 'chats') return kt('Mes conversations (sans équipe)', 'My chats (no team)')
             const sc = scopes || { teams: [], workspaces: [] }
@@ -1149,9 +1216,7 @@ window.__ModuleLoader__.load({
             if (g.indexOf('workspace:') === 0) { const id = g.slice(10); const w = sc.workspaces.filter((x) => x.id === id)[0]; return kt('Espace « ', 'Workspace “') + (w ? w.name : id.slice(0, 12)) + kt(' »', '”') }
             return g
           }
-          // Compact (Miled 2026-12-10: a long list of teams and workspaces filled the form): one summary line, the chosen grants as chips with ✕, and « Edit » opens the
-          // whole list in a box with a search and three groups (chats, teams, workspaces), the chosen ones first. A long list never pushes the form down.
-          // The same look on the item page (golden G.25k), where a ✕ or a box is saved at once.
+          // Keep the compact summary on the form and overview. Each picker has its own cursor and query.
           const isTeamG = (g) => g.indexOf('team:') === 0
           const isSpaceG = (g) => g.indexOf('workspace:') === 0
           const accessSummary = (cur) => {
@@ -1162,33 +1227,42 @@ window.__ModuleLoader__.load({
               nS === 0 ? kt('partout', 'everywhere') : (nS === 1 ? kt('1 espace', '1 workspace') : kt(nS + ' espaces', nS + ' workspaces'))].filter((x) => x !== null).join(' · ')
           }
           /** The summary line with « Edit », the chips (each with its ✕ when `canDrop` says so), or the open box. `flip(g)` adds or removes one grant. */
-          const accessBody = (cur, flip, canDrop, busyG) => {
+          const accessBody = (cur, flip, canDrop, busyG, kind) => {
             const sc = scopes || { teams: [], workspaces: [] }
-            const all = ['chats'].concat(sc.teams.map((t) => 'team:' + t.id)).concat(sc.workspaces.map((w) => 'workspace:' + w.id))
-            for (const g of cur) if (all.indexOf(g) < 0) all.push(g)
-            const ql = accessQ.trim().toLowerCase()
-            const opt = (g) => h('button', { type: 'button', key: g, className: 'kbvlt-opt', role: 'checkbox', 'data-act': 'grant', 'data-v': g, 'aria-checked': cur.indexOf(g) >= 0, disabled: busyG !== '', onClick: () => flip(g) },
-              h('span', { className: 'kbvlt-box', 'aria-hidden': 'true' }, cur.indexOf(g) >= 0 ? '✓' : ''), grantLabel(g))
-            const group = (id, title, list) => {
-              const shown = list.filter((g) => ql === '' || grantLabel(g).toLowerCase().indexOf(ql) >= 0)
-              const on = shown.filter((g) => cur.indexOf(g) >= 0)
-              const rest = shown.filter((g) => cur.indexOf(g) < 0)
-              if (list.length === 0) return null
-              return h('details', { key: id, className: 'kbvlt-grp', open: ql !== '' || id !== 'spaces' || on.length > 0, 'data-kb': 'vault-access-group' },
-                h('summary', null, title, h('span', { className: 'kbvlt-gn' }, list.filter((g) => cur.indexOf(g) >= 0).length + ' / ' + list.length)),
-                shown.length === 0 ? h('p', { className: 'kbvlt-hint' }, kt('Rien ne correspond.', 'Nothing matches.')) : h('div', { className: 'kbvlt-opts' }, on.concat(rest).map(opt)))
+            const chosen = new Set(cur)
+            const opt = (g, label) => h('button', { type: 'button', key: g, className: 'kbvlt-opt', role: 'switch', 'data-act': 'grant', 'data-v': g, 'aria-checked': chosen.has(g), disabled: busyG !== '' || (chosen.has(g) && !canDrop(g)) || (kind === 'card' && isTeamG(g) && !chosen.has(g)), onClick: () => flip(g) },
+              h('span', null, label), h('span', { className: 'kbvlt-box', 'aria-hidden': 'true' }))
+            const group = (id, title, placeholder) => {
+              const spaces = id === 'spaces', prefix = spaces ? 'workspace:' : 'team:'
+              const names = new Map((spaces ? sc.workspaces : sc.teams).map((item) => [prefix + item.id, item.name]))
+              const checked = cur.filter(spaces ? isSpaceG : isTeamG)
+              for (const g of checked) if (!names.has(g)) names.set(g, grantLabel(g))
+              const { query = '', page = 0 } = accessLists[id] || {}
+              const update = (query, page) => setAccessLists((prev) => ({ ...prev, [id]: { query, page } }))
+              const fold = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+              const term = fold(query.trim()), size = 2
+              const shown = [...names].filter(([, label]) => fold(label).includes(term))
+              const last = Math.max(0, Math.ceil(shown.length / size) - 1), index = Math.min(page, last), start = index * size
+              const arrow = (step, text) => h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': step < 0 ? 'grant-prev' : 'grant-next', 'data-v': id, 'aria-label': text + ' · ' + title, disabled: step < 0 ? index === 0 : index === last, onClick: () => update(query, index + step) }, step < 0 ? '←' : '→')
+              const count = checked.length
+              return h('section', { key: id, className: 'kbvlt-grp', 'data-kb': 'vault-access-group', 'data-group': id, 'aria-label': title },
+                h('h4', null, title, h('span', { className: 'kbvlt-gn', role: 'status' }, count + kt(count === 1 ? ' sélectionné' : ' sélectionnés', ' selected'))),
+                h('input', { type: 'search', className: 'kbvlt-accq', 'data-kb': 'vault-access-' + id, value: query, placeholder, 'aria-label': placeholder, onChange: (ev) => update(ev.target.value, 0) }),
+                shown.length ? shown.slice(start, start + size).map(([g, label]) => opt(g, label)) : h('p', { className: 'kbvlt-hint', role: 'status' }, kt('Aucun résultat.', 'No results.')),
+                last > 0 ? h('div', { className: 'kbvlt-pager' }, h('span', { 'aria-live': 'polite' }, (start + 1) + '–' + Math.min(shown.length, start + size) + kt(' sur ', ' of ') + shown.length), arrow(-1, kt('Page précédente', 'Previous page')), arrow(1, kt('Page suivante', 'Next page'))) : null,
+                h('p', { className: 'kbvlt-hint' }, spaces ? (count ? kt('Uniquement dans les espaces sélectionnés.', 'Available only in selected workspaces.') : kt('Sans sélection, tous les espaces sont autorisés.', 'No selection: available in all workspaces.')) : kt('L’accès inclut le responsable et les membres de chaque équipe sélectionnée.', 'Access includes the lead and members of each selected Agent Team.')))
             }
             return h(React.Fragment, null,
               h('div', { className: 'kbvlt-acc-sum' },
                 h('span', { 'data-kb': 'vault-access-summary' }, accessSummary(cur)),
-                h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'grant-edit', 'aria-expanded': accessEdit ? 'true' : 'false', onClick: () => { setAccessEdit(!accessEdit); setAccessQ('') } }, accessEdit ? kt('Fermer', 'Close') : kt('Modifier', 'Edit'))),
+                h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'grant-edit', 'aria-expanded': accessEdit ? 'true' : 'false', onClick: () => { hideAll(); setConfirm(null); setAccessEdit(!accessEdit); setAccessLists({}) } }, accessEdit ? kt('Fermer', 'Close') : kt('Modifier', 'Edit'))),
               accessEdit ? null : h('div', { className: 'kbvlt-chips', role: 'list' }, cur.map((g) => h('span', { key: g, role: 'listitem', className: 'kbvlt-chip grant on', 'data-kb': 'vault-access-chosen' }, h('span', { 'data-kb': 'vault-grant' }, grantLabel(g)),
                 canDrop(g) ? h('button', { type: 'button', className: 'kbvlt-x', 'data-act': 'grant-remove', 'data-v': g, disabled: busyG !== '', 'aria-label': kt('Retirer ', 'Remove ') + grantLabel(g), onClick: () => flip(g) }, '✕') : null))),
               accessEdit ? h('div', { className: 'kbvlt-accbox', 'data-kb': 'vault-access-box' },
-                all.length > 6 ? h('input', { className: 'kbvlt-accq', value: accessQ, autoFocus: true, placeholder: kt('Chercher une équipe ou un espace…', 'Search a team or a workspace…'), 'aria-label': kt('Chercher une équipe ou un espace', 'Search a team or a workspace'), onChange: (ev) => setAccessQ(ev.target.value) }) : null,
-                group('chats', kt('Conversations', 'Chats'), ['chats']),
-                group('teams', kt('Équipes', 'Teams'), all.filter(isTeamG)),
-                group('spaces', kt('Seulement dans ces espaces (facultatif)', 'Only in these workspaces (optional)'), all.filter(isSpaceG))) : null)
+                opt('chats', kt('Mes conversations', 'My chats')),
+                kind === 'card' ? h('p', { className: 'kbvlt-hint' }, kt('Impossible d’ouvrir une carte à une nouvelle Agent Team.', 'Cards cannot be shared with new Agent Teams.')) : null,
+                kind !== 'card' || cur.some(isTeamG) ? group('teams', 'Agent Teams', kt('Rechercher une Agent Team', 'Search Agent Teams')) : null,
+                group('spaces', kt('Uniquement dans ces espaces', 'Only in These Workspaces'), kt('Rechercher un espace', 'Search workspaces'))) : null)
           }
           const AccessCard = () => {
             if (form.kind === 's3') return h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-access' },
@@ -1201,7 +1275,7 @@ window.__ModuleLoader__.load({
             return h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-access' },
               h('div', { className: 'kbvlt-ff' + (err ? ' bad' : '') },
                 h('label', null, kt('Autorisé pour', 'Allowed for')),
-                accessBody(cur, toggleGrant, () => true, ''),
+                accessBody(cur, toggleGrant, () => true, form.busy ? 'saving' : '', form.kind),
                 err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : h('p', { className: 'kbvlt-hint' }, kt('Une équipe ne voit cet élément que si tu la coches ici, ou si tu l’actives dans la page « Coffre » de l’équipe. Hors de ta propre conversation, chaque utilisation te demande ton accord (pour une équipe dans ta conversation : une heure au plus).', 'A team sees this item only if you tick it here, or turn it on in the team’s “Vault” page. Outside your own chat, every use asks for your approval (for a team in your chat: one hour at most).'))))
           }
           /** « Allowed for » on the item page: the same summary, chips and box, each change saved at once. A ✕ that would leave nobody (no chats, no team) is not drawn: the host refuses it. */
@@ -1219,7 +1293,7 @@ window.__ModuleLoader__.load({
             }
             return h('div', { key, className: 'kbvlt-f kbvlt-accv', 'data-kb': 'vault-access-view' },
               h('span', { className: 'kbvlt-fl' }, kt('Autorisé pour', 'Allowed for')),
-              h('div', { className: 'kbvlt-fv' }, accessBody(cur, flip, canDrop, grantBusy)))
+              h('div', { className: 'kbvlt-fv' }, accessBody(cur, flip, canDrop, grantBusy, e.kind)))
           }
 
           const Form = () => {
@@ -1397,7 +1471,20 @@ window.__ModuleLoader__.load({
                 h('p', { className: 'kbvlt-note' }, kt('La version complète de ce texte est le fichier docs/vault.md du dépôt ouvert.', 'The full version of this text is the file docs/vault.md of the open repository.'))))
           }
 
-          // ── the page ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+          // Home uses only the summaries already loaded. Never treat a truncated log as a weekly total.
+          const homeStats = () => {
+            const stat = (title, value) => h('div', { key: title }, h('span', null, title), h('strong', null, value))
+            return h('div', { className: 'kbvlt-stats', 'data-kb': 'vault-stats' },
+              stat(kt('Éléments', 'Items'), entries.length),
+              stat(kt('Identifiants', 'Logins'), entries.filter((e) => e.kind === 'login').length),
+              stat(kt('Accès équipe', 'Team access'), entries.filter((e) => grantsOf(e.access).some(isTeamG)).length),
+              stat(kt('Accès limité par espace', 'Workspace limits'), entries.filter((e) => grantsOf(e.access).some(isSpaceG)).length))
+          }
+          const navigation = () => {
+            const current = pane === 'kit' ? 'doc' : pane === 'form' || pane === 'import' ? 'detail' : pane
+            const tabs = [['home', kt('Accueil', 'Home')], ['detail', kt('Éléments', 'Items')], ['journal', kt('Activité', 'Activity')], ['browser', kt('Navigateur de Kaby', 'Kaby’s Browser')], ['doc', kt('Sécurité', 'Security')]]
+            return h('nav', { className: 'kbvlt-nav', 'aria-label': kt('Coffre', 'Vault'), 'data-kb': 'vault-nav' }, tabs.map(([id, title]) => h('button', { type: 'button', key: id, 'aria-current': current === id ? 'page' : undefined, 'data-act': id === 'browser' ? 'browser' : id === 'journal' ? 'filter' : 'vault-nav', 'data-v': id, disabled: busy || !!form?.busy || !!imp?.busy, onClick: () => navigate(id) }, title)))
+          }
           const addMenu = menu ? h('div', { className: 'kbvlt-menu', 'data-kb': 'vault-add-menu' }, KINDS.map((k) => h('button', { type: 'button', key: k, 'data-act': 'new', 'data-v': k, onClick: () => newForm(k) }, h('span', { className: 'kbvlt-ico' }, svg(KIND_ICON[k])), kindLabel(k)))) : null
           let content
           if (status === null) content = h('div', { className: 'kbvlt-empty', 'data-kb': 'vault-loading' }, h('p', null, kt('Chargement…', 'Loading…')))
@@ -1417,16 +1504,20 @@ window.__ModuleLoader__.load({
               RecoverBox())
           } else {
             const rows = visibleEntries(entries, filter, search)
-            const hasRight = pane !== 'detail' || sel !== null
-            const right = pane === 'doc' ? DocPane() : pane === 'browser' ? BrowserPane() : pane === 'form' && form !== null ? Form() : pane === 'import' && imp !== null ? ImportPane() : pane === 'kit' ? KitPane()
+            const home = pane === 'home', first = (home || pane === 'detail') && entries.length === 0
+            const hasRight = !home && (pane !== 'detail' || sel !== null)
+            const right = home && !first ? h(React.Fragment, null, h('h2', { className: 'kbvlt-stitle' }, kt('Activité récente', 'Recent activity')), ActivityList({ rows: activity.slice(0, 5), withItem: true }))
+              : pane === 'doc' ? DocPane() : pane === 'browser' ? BrowserPane() : pane === 'form' && form !== null ? Form() : pane === 'import' && imp !== null ? ImportPane() : pane === 'kit' ? KitPane()
               : pane === 'journal' ? h(React.Fragment, null, narrow ? h('button', { type: 'button', className: 'kbvlt-btn sm kbvlt-back', 'data-act': 'back', onClick: () => { setFilterTo('all'); back() } }, '← ', kt('Retour', 'Back')) : null, h('h2', { className: 'kbvlt-dtitle' }, kt('Journal', 'Activity')), h('p', { className: 'kbvlt-hint' }, kt('Chaque usage, affichage, modification et suppression, avec qui l’a demandé. Jamais une valeur.', 'Every use, reveal, change and deletion, with who asked. Never a value.')), ActivityList({ rows: activity, withItem: true }))
                 : Detail()
             content = h(React.Fragment, null,
-              h('div', { className: 'kbvlt-split' + (narrow ? ' narrow' : '') + (narrow && hasRight ? ' sel' : ''), 'data-kb': 'vault-split' },
+              home && !first ? homeStats() : null,
+              h('div', { className: 'kbvlt-split' + (narrow ? ' narrow' : '') + (narrow && hasRight ? ' sel' : '') + (first ? ' kbvlt-first' : home ? ' kbvlt-home' : ''), 'data-kb': 'vault-split' },
                 h('div', { className: 'kbvlt-left' },
+                  home ? h('h2', { className: 'kbvlt-stitle' }, kt('Dernières modifications', 'Recently updated')) : null,
                   h('div', { className: 'kbvlt-searchrow' },
                     h('div', { className: 'kbvlt-searchbox' }, /* the role keeps the phone layer from reading this pair as « a setting and its control » (two lines) */ h('span', { role: 'presentation' }, svg('search')), h('input', { 'data-kb': 'vault-search', value: search, placeholder: kt('Rechercher dans le coffre…', 'Search the vault…'), 'aria-label': kt('Rechercher dans le coffre', 'Search the vault'), onChange: (ev) => setSearch(ev.target.value) })),
-                    h('div', { className: 'kbvlt-chips' }, FILTERS.map((f) => h('button', { type: 'button', key: f[0], className: 'kbvlt-chip', 'aria-pressed': filter === f[0], 'data-act': 'filter', 'data-v': f[0], onClick: () => setFilterTo(f[0]) }, f[1]() + (f[0] === 'all' ? ' (' + entries.length + ')' : ''))))),
+                    h('div', { className: 'kbvlt-chips' }, FILTERS.filter(([id]) => id !== 'journal').map((f) => h('button', { type: 'button', key: f[0], className: 'kbvlt-chip', 'aria-pressed': filter === f[0], 'data-act': 'filter', 'data-v': f[0], onClick: () => setFilterTo(f[0]) }, f[1]() + (f[0] === 'all' ? ' (' + entries.length + ')' : ''))))),
                   h('div', { className: 'kbvlt-list', 'data-kb': 'vault-list' },
                     entries.length === 0 ? null // the pane beside says it, with the ways to add the first one
                       : rows.length === 0 ? h('div', { className: 'kbvlt-empty' }, h('p', null, kt('Rien ne correspond.', 'Nothing matches.')))
@@ -1444,10 +1535,10 @@ window.__ModuleLoader__.load({
               helpTitle(),
               unlockedUi ? h('div', { className: 'kbvlt-acts', 'data-kb-pop': '1' },
                 h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'import', disabled: status.available !== true || caps.importCsv === false, title: caps.importCsv === false ? kt('L’import n’est pas encore disponible dans cette version.', 'Import is not available in this version yet.') : '', onClick: startImport }, caps.importCsv === false ? kt('Import indisponible', 'Import not available') : kt('Importer un CSV', 'Import a CSV')),
-                h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'browser', disabled: status.available !== true, title: kt('Ouvre le navigateur à part où Kaby se connecte avec tes identifiants, sans les voir', 'Opens the separate browser where Kaby signs in with your logins, without seeing them'), onClick: openBrowser }, kt('Navigateur de Kaby', 'Kaby’s browser')),
                 status.available === true && status.keySource !== 'env' ? h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'kit', onClick: openKit }, kt('Kit de secours', 'Recovery kit')) : null,
                 h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'menu', 'aria-expanded': menu, disabled: status.available !== true, onClick: () => setMenu(!menu) }, svg('plus'), ' ' + kt('Ajouter', 'Add')),
                 addMenu) : null),
+            unlockedUi && status.available === true && !status.wrongKey ? navigation() : null,
             status !== null ? KeyBanner() : null,
             content)
         }
