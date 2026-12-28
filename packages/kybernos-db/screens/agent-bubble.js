@@ -56,7 +56,8 @@
     + '.kab-send:hover{background:#275b47}'
     + '.kab-status{min-height:1.3em;margin:0;font-size:11.5px;line-height:1.4;color:#5b3b00;overflow-wrap:anywhere}'
     + '.kab-note{margin:0;padding:9px 16px;border-top:1px solid #e7ece9;color:#5c6b63;font-size:11px;line-height:1.35;background:#fafcfb;flex:none}'
-    + '@media (max-width:480px){.kab-panel{inset:0;width:100%;height:100%;border-radius:0}:host([data-open="true"]) .kab-launcher{display:none}}'
+    + '@media (max-width:480px){.kab-panel,:host([data-side="left"]) .kab-panel{inset:0;width:100%;height:100%;border-radius:0}:host([data-open="true"]) .kab-launcher{display:none}}'
+    + '@media (prefers-color-scheme:dark){.kab-panel,.kab-body{background:#1b2420;color:#f5faf7}.kab-greeting{background:#314b40;color:#f4faf6}.kab-input{background:#242f2a;color:#fff;border-color:#789688}.kab-input::placeholder{color:#c1d3c9}.kab-status{color:#ffd69a}.kab-note{background:#202d27;color:#c3d6cb;border-color:#485c53}}'
     + '@media (prefers-reduced-motion:no-preference){.kab-panel:not([hidden]){animation:kabrise .18s ease-out}@keyframes kabrise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}'
 
   var state = { mounted: false, host: null, root: null, cfg: null, open: false, launcher: null, panel: null, closeBtn: null, title: null, badge: null, greeting: null, form: null, input: null, sendBtn: null, status: null, note: null, onKey: null }
