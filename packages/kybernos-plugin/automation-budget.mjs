@@ -13,8 +13,9 @@ export function budgetPreflight(snapshot) {
   const { caps, used, estimate, remaining } = snapshot ?? {}
   const stop = reason => ({ action: 'stop', reason })
   if (!validBudget(caps)) return stop('invalid_caps')
+  // A run can span midnight: its lifetime charge may exceed today’s usage.
   if (snapshot.metered !== true || used?.unit !== caps.unit || estimate?.unit !== caps.unit ||
-      !amount(used.run) || !amount(used.day) || used.run > used.day || !amount(estimate.value) ||
+      !amount(used.run) || !amount(used.day) || !amount(estimate.value) ||
       !remaining || typeof remaining !== 'object' || Array.isArray(remaining)) return stop('unmetered')
   const exceeded = []
   for (const key of ['run', 'day']) if (estimate.value > caps[key] - used[key]) exceeded.push(key)
