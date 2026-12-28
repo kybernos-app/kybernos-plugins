@@ -901,6 +901,10 @@ let healthyGateText = null
   eq('a gate action answers the machine-readable code', [checked.ok, checked.code, checked.error], [false, 'gate-corrupt', 'gate store unreadable'])
   const ran = (await api({ action: 'run-now', id: idB })).json
   eq('a run path answers the readable string, with no code', [ran.ok, ran.error, ran.code], [false, 'gate store unreadable', undefined])
+  const taskBeforeBrokenEdit = readFileSync(tasksFile, 'utf8')
+  const brokenEdit = (await api({ action: 'update', id: idB, task: { ...fixedDraft, prompt: 'Changed while the approval store cannot be read.' } })).json
+  eq('an edit cannot survive an unreadable approval store', [brokenEdit.ok, brokenEdit.error], [false, 'gate store unreadable'])
+  ok('a refused edit leaves all task definitions untouched', readFileSync(tasksFile, 'utf8') === taskBeforeBrokenEdit)
   ok('the file is left untouched', readFileSync(gatesFile, 'utf8') === '{')
   const copies = readdirSync(join(home, 'kybernos')).filter((f) => f.startsWith('gates.json.corrupt-'))
   ok('a private copy of the corrupt gate file is kept, once', copies.length === 1, JSON.stringify(copies))

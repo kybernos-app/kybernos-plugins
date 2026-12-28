@@ -266,6 +266,17 @@ writeFileSync(file, good)
   const all = onDisk(); all.find((x) => x.id === home.id).homeSessionId = 'gone-1'; writeFileSync(file, JSON.stringify(all, null, 2))
   const h3 = (await api({ action: 'run-now', id: home.id })).json.sessionId
   eq('a session the person deleted is replaced by a new home', h3 !== 'gone-1' && onDisk().find((x) => x.id === home.id).homeSessionId === h3 && sessions.created === 2, true)
+  // The host can enqueue two turns before its clock advances. Worker scopes
+  // must not collide, even in a shared chat with the same task and session.
+  const realNow = Date.now
+  const frozen = realNow()
+  const before = sessions.prompts.length
+  try {
+    Date.now = () => frozen
+    for (let i = 0; i < 2; i++) await api({ action: 'run-now', id: home.id })
+  } finally { Date.now = realNow }
+  const queued = sessions.prompts.slice(before)
+  eq('same-millisecond starts in one chat have distinct request IDs', queued.length === 2 && queued.every(a => a.sessionId === h3 && a.requestId.startsWith('kb-task-')) && queued[0].requestId !== queued[1].requestId, true)
   // the chat the person made it in
   sessions.created = 0; sessions.prompts.length = 0; perm.log.length = 0
   const chat = await mk('Made in a chat')

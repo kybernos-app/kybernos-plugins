@@ -3027,7 +3027,8 @@ function boot(ctx, workerScope) {
         const v = res.value !== undefined && res.value !== null ? res.value : res
         return typeof v[field] === 'string' ? v[field] : null
       }
-      const requestId = RUN_REQUEST_PREFIX + String(task.id) + '-' + Date.now().toString(36)
+      // Webhook bursts and concurrent manual starts can share a millisecond.
+      const requestId = RUN_REQUEST_PREFIX + String(task.id) + '-' + randomBytes(12).toString('hex')
       // `sessionMode: 'home'`: the runs happen in ONE session, posted as messages: the chat the automation was made in, or the session its first run created. A
       // session that is gone (the person deleted it) is replaced by a new one, which becomes the home from then on.
       const homeMode = task.sessionMode === 'home'
@@ -3409,8 +3410,8 @@ function boot(ctx, workerScope) {
         // The sanitizer defaults `active: true`, so an edit body that omits `active` switches an automation on: that is
         // the same activation transition as `toggle`, judged by the same predicate, and refusal writes nothing.
         const gateState = await kbGateRead()
-        let gateRecord = null
-        if (gateState.ok === true) gateRecord = gateState.records.find((r) => r !== null && typeof r === 'object' && r.automationId === id) || null
+        if (gateState.ok !== true) return { ok: false, error: 'gate store unreadable' }
+        const gateRecord = gateState.records.find((r) => r !== null && typeof r === 'object' && r.automationId === id) || null
         const expectedUpdatedAt = str(body.expectedUpdatedAt)
         let updated = null
         let refusal = null
@@ -3438,6 +3439,19 @@ function boot(ctx, workerScope) {
               const nx = kbComputeNextRun(merged, Date.now())
               if (kbNeverRuns(merged, nx) === true) { refusal = kbNoNextRunError(merged); break }
               merged.nextRun = nx === null ? null : new Date(nx).toISOString()
+              // Never publish a changed definition under the old approval, even
+              // if a write fails or the host exits between the two stores.
+              const invalidated = await kbGateMutate(async (records) => {
+                const pos = records.findIndex(r => r?.automationId === id)
+                if (pos < 0) return gateRecord === null
+                if (!gateRecord || records[pos].rev !== gateRecord.rev) return false
+                const draft = kbGateDemoteAfterEdit(records[pos], merged.updatedAt)
+                if (!draft) return false
+                records[pos] = kbGateStored(draft)
+                return true
+              })
+              if (!invalidated.ok) { refusal = invalidated.error || 'gate store unreadable'; break }
+              if (!invalidated.result) { conflict = t; break }
               tasks[i] = merged
               updated = merged
               break
@@ -3447,20 +3461,6 @@ function boot(ctx, workerScope) {
         if (conflict !== null) return { ok: false, error: 'conflict', message: 'This automation was changed in another window. Reload before saving.', task: conflict }
         if (frequentUpdate !== null) return frequentUpdate
         if (refusal !== null) return { ok: false, error: refusal }
-        // An edit voids the certification: the record goes back to `draft`, its checks and its proof cleared, its
-        // revision raised, so an approved draft cannot be edited into a different one under the same approval.
-        if (updated !== null && gateRecord !== null) {
-          await kbGateMutate(async (records) => {
-            const at = new Date().toISOString()
-            for (let i = 0; i < records.length; i += 1) {
-              if (records[i] !== null && typeof records[i] === 'object' && records[i].automationId === id) {
-                const next = kbGateDemoteAfterEdit(records[i], at)
-                if (next !== null) records[i] = kbGateStored(next)
-                break
-              }
-            }
-          })
-        }
         return updated === null ? { ok: false, error: 'task not found' } : { ok: true, task: updated }
       }
       // The person published this automation to a cloud computer, or brought it back: the copy on this computer is paused while the automation lives there (two
