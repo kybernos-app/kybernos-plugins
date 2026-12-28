@@ -156,6 +156,8 @@ SCREEN_APPS.apps = { name: 'Apps', icon: 'grid-2x2', color: '#2f6f4f', tables: [
 /* « Workspaces »: one place for each subject, read from the page around and the routes of kybernos-plugin (spaces.js) */
 /* « Creations »: what Kaby makes, the dashboards and the documents (made.js) */
 SCREEN_APPS.made = { name: 'Creations', icon: 'images', color: '#c2255c', tables: [], side: [], home: () => [] };
+/* « AI Providers & Models »: who answers, with which model, at what price (provs.js) */
+SCREEN_APPS.models = { name: 'AI Providers & Models', icon: 'cpu', color: '#3b5bdb', tables: [], side: [], home: () => [] };
 SCREEN_APPS.spaces = { name: 'Workspaces', icon: 'folder', color: '#1971c2', tables: [], side: [], home: () => [] };
 /* the page of notes.html (notes.js), which reads the tables a note can name when the base has them */
 SCREEN_APPS.notes = { name: 'Notes', icon: 'notepad-text', color: '#b07900', side: [['note'], ['note_board']], tables: ['contact', 'orders', 'order_line', 'product', 'support_ticket', 'project', 'property', 'knowledge_article'], home: () => [] };

@@ -371,6 +371,7 @@
         if (s.view === 'kaby') return h(KbKabyAgentSheet, props)
         if (s.view === 'spokesperson') return h(KbSpokesSheet, props)
         if (kbMadeIsView(s.view)) return h(KbMadeView, props)
+        if (s.view === 'ai-models') return h(KbModelsView, props)
         if (s.view === 'applications') return h(KbLauncher, props)
         if (s.view === 'pinned-app') return h(KbPinnedAppView, props)
         if (s.view === 'skills') return h(KbSkillsView, props)
@@ -816,6 +817,7 @@
       [13, ['Automations', 'Automatisations'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"12\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#3869ef\"></rect><rect x=\"25\" y=\"43\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#0bc6ab\"></rect><path fill=\"#ffb132\" d=\"M40 4L15 41h17L28 68l29-39H39Z\"></path><path fill=\"#f68132\" d=\"M32 41l25-12H32Z\"></path></svg>"],
       [14, ['Skills', 'Compétences'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9042ab\" d=\"M36 3l10 19 21 5-15 16 3 23-19-10-20 10 4-23L4 27l22-5Z\"></path><path fill=\"#fc6180\" d=\"M4 27l32 9 31-9-21-5L36 3 26 22Z\"></path><path fill=\"#ffb132\" d=\"M36 36l19 30-3-23 15-16Z\"></path></svg>"],
       [15, 'Apps', 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><g transform=\"rotate(45 36 36)\"><rect x=\"18\" y=\"5\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#3869ef\"></rect><rect x=\"18\" y=\"39\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#0bc6ab\"></rect><rect x=\"26\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect><rect x=\"40\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect></g></svg>"],
+      [20, ['AI Providers & Models', 'Fournisseurs IA et modèles'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M22 6v10M36 6v10M50 6v10M22 56v10M36 56v10M50 56v10M6 22h10M6 36h10M6 50h10M56 22h10M56 36h10M56 50h10\" stroke=\"#263aa6\" stroke-width=\"6\" stroke-linecap=\"round\"></path><rect x=\"13\" y=\"13\" width=\"46\" height=\"46\" rx=\"12\" fill=\"#3869ef\"></rect><path d=\"M36 21l4 11 11 4-11 4-4 11-4-11-11-4 11-4Z\" fill=\"#ffb43c\"></path></svg>"],
       [16, "App Studio", 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"8\" width=\"60\" height=\"56\" rx=\"8\" fill=\"#9042ab\"></rect><rect x=\"6\" y=\"8\" width=\"60\" height=\"15\" rx=\"6\" fill=\"#fc6180\"></rect><circle cx=\"15\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><circle cx=\"22\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><rect x=\"14\" y=\"29\" width=\"15\" height=\"28\" rx=\"3\" fill=\"#fff\"></rect><rect x=\"35\" y=\"29\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#ffb132\"></rect><rect x=\"35\" y=\"46\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#0bc6ab\"></rect></svg>"]
     ]
     // <kb-launcher-tiles>
@@ -979,7 +981,7 @@
         return () => { on = false }
       }, [tiles])
       const tags = [kbe('All','Tout'), kbe('Favorites','Favoris'), 'Web & commerce', kbe('Sales','Ventes'), kbe('Creation','Création'), kbe('AI','IA'), kbe('Customization','Personnalisation')]
-      const routes = {17:'kaby-docs',9:'studio',18:'artifacts',12:'gallery',13:'tasks',14:'skills',15:'connectors',19:'gallery'}
+      const routes = {17:'kaby-docs',9:'studio',18:'artifacts',12:'gallery',13:'tasks',14:'skills',15:'connectors',19:'gallery',20:'ai-models'}
       const pin = name => pins.find(a => kbLauncherPin(a) && a.title === name)
       const studio = kbe('Help me create an app, change an existing app or create a view. Ask which one, then show a preview before any change.', 'Kaby, aide-moi à créer une app, modifier une app ou créer une vue. Demande-moi laquelle, puis utilise le constructeur de mes Tables ou, pour une app web indépendante, la compétence webapp-brief. Propose un aperçu avant toute modification.')
       const restart = kbLauncherRestart('Growth Marketing', 'http://127.0.0.1:4321')
@@ -1030,6 +1032,7 @@
         }
         const over = tiles.find((t) => t.over === i)
         if (over) { try { if (over.ready !== null && await over.ready() === true) { await over.open(); return } } catch (e) { /* the card opens what it always did */ } }
+        if (i === 20) { if (kbOpenModels('page|home') !== true) kbOpenSettingsPage(['kybernos-models', 'models']); return }
         if (routes[i]) { set(i === 12 || i === 19 ? kbAgentsAt(i === 12 ? 'teams' : 'agents') : {view:routes[i]}); return }
         if (i === 16 && window.__KB_OPEN__?.chat?.(studio)) return
         let app = pin(name)

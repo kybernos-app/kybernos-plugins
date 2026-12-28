@@ -1380,8 +1380,11 @@ const kbSettingsPopupOf = (names) => {
 // </kb-settings-popups>
 // Set by the window itself (KbSettingsPopup) while it is mounted: `(id) => boolean`, false when the section is not there.
 let kbSettingsPopupOpen = null
+// Set by the module « AI Providers & Models » (14m-model-screens.js): `(names) => boolean`, true when it took the page.
+let kbModelsPageOpen = null
 const kbOpenSettingsPage = (names) => {
   try {
+    if (kbModelsPageOpen !== null && kbModelsPageOpen(names) === true) return
     const popup = kbSettingsPopupOf(names)
     if (popup !== null && kbSettingsPopupOpen !== null && kbSettingsPopupOpen(popup) === true) return
     if (kbOpenDshSettings() !== true) return
@@ -17289,6 +17292,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (s.view === 'kaby') return h(KbKabyAgentSheet, props)
         if (s.view === 'spokesperson') return h(KbSpokesSheet, props)
         if (kbMadeIsView(s.view)) return h(KbMadeView, props)
+        if (s.view === 'ai-models') return h(KbModelsView, props)
         if (s.view === 'applications') return h(KbLauncher, props)
         if (s.view === 'pinned-app') return h(KbPinnedAppView, props)
         if (s.view === 'skills') return h(KbSkillsView, props)
@@ -17734,6 +17738,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       [13, ['Automations', 'Automatisations'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"12\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#3869ef\"></rect><rect x=\"25\" y=\"43\" width=\"41\" height=\"17\" rx=\"8\" fill=\"#0bc6ab\"></rect><path fill=\"#ffb132\" d=\"M40 4L15 41h17L28 68l29-39H39Z\"></path><path fill=\"#f68132\" d=\"M32 41l25-12H32Z\"></path></svg>"],
       [14, ['Skills', 'Compétences'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path fill=\"#9042ab\" d=\"M36 3l10 19 21 5-15 16 3 23-19-10-20 10 4-23L4 27l22-5Z\"></path><path fill=\"#fc6180\" d=\"M4 27l32 9 31-9-21-5L36 3 26 22Z\"></path><path fill=\"#ffb132\" d=\"M36 36l19 30-3-23 15-16Z\"></path></svg>"],
       [15, 'Apps', 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><g transform=\"rotate(45 36 36)\"><rect x=\"18\" y=\"5\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#3869ef\"></rect><rect x=\"18\" y=\"39\" width=\"36\" height=\"28\" rx=\"13\" fill=\"#0bc6ab\"></rect><rect x=\"26\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect><rect x=\"40\" y=\"27\" width=\"6\" height=\"18\" rx=\"3\" fill=\"#263aa6\"></rect></g></svg>"],
+      [20, ['AI Providers & Models', 'Fournisseurs IA et modèles'], 5, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><path d=\"M22 6v10M36 6v10M50 6v10M22 56v10M36 56v10M50 56v10M6 22h10M6 36h10M6 50h10M56 22h10M56 36h10M56 50h10\" stroke=\"#263aa6\" stroke-width=\"6\" stroke-linecap=\"round\"></path><rect x=\"13\" y=\"13\" width=\"46\" height=\"46\" rx=\"12\" fill=\"#3869ef\"></rect><path d=\"M36 21l4 11 11 4-11 4-4 11-4-11-11-4 11-4Z\" fill=\"#ffb43c\"></path></svg>"],
       [16, "App Studio", 6, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 72 72\"><rect x=\"6\" y=\"8\" width=\"60\" height=\"56\" rx=\"8\" fill=\"#9042ab\"></rect><rect x=\"6\" y=\"8\" width=\"60\" height=\"15\" rx=\"6\" fill=\"#fc6180\"></rect><circle cx=\"15\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><circle cx=\"22\" cy=\"15\" r=\"2\" fill=\"#fff\"></circle><rect x=\"14\" y=\"29\" width=\"15\" height=\"28\" rx=\"3\" fill=\"#fff\"></rect><rect x=\"35\" y=\"29\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#ffb132\"></rect><rect x=\"35\" y=\"46\" width=\"23\" height=\"11\" rx=\"3\" fill=\"#0bc6ab\"></rect></svg>"]
     ]
     // <kb-launcher-tiles>
@@ -17897,7 +17902,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return () => { on = false }
       }, [tiles])
       const tags = [kbe('All','Tout'), kbe('Favorites','Favoris'), 'Web & commerce', kbe('Sales','Ventes'), kbe('Creation','Création'), kbe('AI','IA'), kbe('Customization','Personnalisation')]
-      const routes = {17:'kaby-docs',9:'studio',18:'artifacts',12:'gallery',13:'tasks',14:'skills',15:'connectors',19:'gallery'}
+      const routes = {17:'kaby-docs',9:'studio',18:'artifacts',12:'gallery',13:'tasks',14:'skills',15:'connectors',19:'gallery',20:'ai-models'}
       const pin = name => pins.find(a => kbLauncherPin(a) && a.title === name)
       const studio = kbe('Help me create an app, change an existing app or create a view. Ask which one, then show a preview before any change.', 'Kaby, aide-moi à créer une app, modifier une app ou créer une vue. Demande-moi laquelle, puis utilise le constructeur de mes Tables ou, pour une app web indépendante, la compétence webapp-brief. Propose un aperçu avant toute modification.')
       const restart = kbLauncherRestart('Growth Marketing', 'http://127.0.0.1:4321')
@@ -17948,6 +17953,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         const over = tiles.find((t) => t.over === i)
         if (over) { try { if (over.ready !== null && await over.ready() === true) { await over.open(); return } } catch (e) { /* the card opens what it always did */ } }
+        if (i === 20) { if (kbOpenModels('page|home') !== true) kbOpenSettingsPage(['kybernos-models', 'models']); return }
         if (routes[i]) { set(i === 12 || i === 19 ? kbAgentsAt(i === 12 ? 'teams' : 'agents') : {view:routes[i]}); return }
         if (i === 16 && window.__KB_OPEN__?.chat?.(studio)) return
         let app = pin(name)
@@ -23206,6 +23212,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
       React.useEffect(() => {
         if (shown === false) return undefined
         const act = async (action, path, name) => {
+          if (action === 'delete') return { ok: false, error: '' }
           const r = await host.call('kybers/art-action', Object.assign({ action: action, path: path }, name === undefined ? {} : { name: name })).catch(() => null)
           if (r === null || r === undefined || r.ok !== true) return { ok: false, error: r !== null && r !== undefined ? String(r.error || '') : '' }
           if (action !== 'reveal') await load(undefined, true)
@@ -23293,6 +23300,115 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
         popup === null ? null : h(KbArtPopup, { path: popup.path, name: popup.name, onClose: () => setPopup(null) }),
         share === null ? null : h(KbShareDialog, { item: share, onClose: () => setShare(null) }),
         pub === null ? null : h(KbPublishDialog, { item: pub, onClose: () => setPub(null) }))
+    }
+    // ── AI Providers & Models, for the screens of kybernos-db
+    // The page is a module of kybernos-db (screens/models.html). What the providers and the models are is read and written through the seam of kybernos-models (`__KB_MODEL_SCREEN__`); what only
+    // this page knows (the chats and their workspace, the agents, the favourites, a new chat with a model) goes through `window.__KB_MODELS_PAGE__(op, args)`. Without either bundle the pages of
+    // Settings stand in, as before.
+    const kbModelScreens = () => { try { const S = window.__KB_TABLES__ && window.__KB_TABLES__.Models; return typeof S === 'function' && typeof window.__KB_MODEL_SCREEN__ === 'function' ? S : null } catch (e) { return null } }
+    const KB_MODEL_PAGES = { 'kybernos-models': 'prov|', 'kybernos-workers': 'prov|', 'kybernos-auto-page': 'page|automode' }
+    const KB_MODEL_FAVS = 'kb.model.favorites.v1'
+    let kbModelsWant = { to: 'page|home', n: 0 }
+    /** Opens the module on `to` (« table|id » or « page|name »); false when its screens are not there. */
+    const kbOpenModels = (to) => {
+      if (kbModelScreens() === null) return false
+      kbModelsWant = { to: to, n: kbModelsWant.n + 1 }
+      if (document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])') !== null) kbCloseSettings()
+      set({ view: 'ai-models', modelsGo: kbModelsWant.n })
+      return true
+    }
+    // A link that asks for one of these pages of Settings opens the module; what the page of before was told in the session (which of its tabs) is kept.
+    ctx.effect(() => {
+      const go = (names) => {
+        const id = (Array.isArray(names) ? names : [names])[0]
+        if (!Object.hasOwn(KB_MODEL_PAGES, String(id))) return false
+        let to = KB_MODEL_PAGES[id]
+        try { const tab = window.sessionStorage.getItem('kybernos.models.tab'); if (tab === 'local') to = 'page|local'; if (tab === 'models') to = 'mod|'; if (tab !== null && kbModelScreens() !== null) window.sessionStorage.removeItem('kybernos.models.tab') } catch (e) { /* no storage */ }
+        return kbOpenModels(to)
+      }
+      kbModelsPageOpen = go
+      const onClick = (ev) => {
+        const cell = ev.target instanceof Element ? ev.target.closest('nav button') : null
+        if (cell === null) return
+        let key = null
+        try { key = kbNavKeyOf(cell) } catch (e) { key = null }
+        if (key !== null && Object.hasOwn(KB_MODEL_PAGES, key) && go([key])) { ev.preventDefault(); ev.stopImmediatePropagation() }
+      }
+      document.addEventListener('click', onClick, true)
+      return () => { if (kbModelsPageOpen === go) kbModelsPageOpen = null; document.removeEventListener('click', onClick, true) }
+    }, 'kybers: AI Providers and Models open in their module')
+    // The model of a chat is the engine's own directory, as for the selector under the message.
+    let kbModelDirs = null
+    try { ctx.inject(['modelDirectories', 'remote.session'], (scope) => { kbModelDirs = scope.modelDirectories; scope.effect(() => () => { kbModelDirs = null }) }) } catch (e) { /* an engine without it: the chat opens with its usual model */ }
+    const kbFavModels = () => { try { const l = JSON.parse(window.localStorage.getItem(KB_MODEL_FAVS) || '[]'); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : [] } catch (e) { return [] } }
+    const KbModelsView = (props) => {
+      const s = useStore()
+      const screens = useKbScreens(kbModelScreens)
+      const shown = screens !== undefined && screens !== null
+      const pick = (use) => (typeof use === 'function' ? use((st) => st) : null)
+      const live = React.useRef({})
+      live.current = { snapW: pick(props.useWorkspaces), snapS: pick(props.useSessions) }
+      const want = typeof s.modelsGo === 'number' ? kbModelsWant : { to: 'page|home', n: 0 }
+      React.useEffect(() => {
+        if (shown === false) return undefined
+        const ops = {
+          /** The chats behind the lines of Usage: their title and their workspace. */
+          chats: () => {
+            const S = live.current.snapS || {}
+            const W = live.current.snapW
+            const out = {}
+            for (const w of (W !== null && W !== undefined && Array.isArray(W.items) ? W.items : [])) for (const id of (Array.isArray(w.sessionIds) ? w.sessionIds : [])) out[id] = { t: String(((S.byId || {})[id] || {}).displayTitle || ''), w: String(w.name || w.title || ''), id: w.workspaceId }
+            return out
+          },
+          agents: () => {
+            const out = {}
+            for (const root of (state.data && Array.isArray(state.data.roots) ? state.data.roots : [])) for (const k of (Array.isArray(root.kybers) ? root.kybers : [])) out[String(k.id || '')] = k.ui && typeof k.ui.name === 'string' && k.ui.name !== '' ? k.ui.name : String(k.id || '')
+            return out
+          },
+          favourites: kbFavModels,
+          favourite: async (provider, model) => {
+            const key = 'llm|' + provider + '|' + model
+            const l = kbFavModels()
+            const add = l.indexOf(key) < 0
+            // Where the workers keep the favourites for every device, they are told first, as the selector does.
+            try {
+              const st = await fetch('/kybernos-workers/harness', { cache: 'no-store', headers: { accept: 'application/json' } }).then((r) => r.json())
+              const hs = st && st.harness ? st.harness : st
+              if (hs && typeof hs.revision === 'number' && Array.isArray(hs.favorites) && hs.favorites.some((f) => f.kind === 'llm' && f.ownerId === provider && f.modelId === model) !== add) {
+                const r = await fetch('/kybernos-workers/harness/policy', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ kind: 'favorite', targetKind: 'llm', ownerId: provider, modelId: model, expectedRevision: hs.revision }) }).then((q) => q.json())
+                if (!r || r.ok !== true) return null
+              }
+            } catch (e) { /* no workers: the favourites live here */ }
+            const next = add ? [key].concat(l).slice(0, 64) : l.filter((x) => x !== key)
+            try { window.localStorage.setItem(KB_MODEL_FAVS, JSON.stringify(next)) } catch (e) { return null }
+            return add
+          },
+          /** A new chat with this model chosen. */
+          chat: (provider, model) => {
+            let before = []
+            try { before = sessionsSvc.list.getSnapshot().ids.slice() } catch (e) { before = [] }
+            if (kbShellStartSession() !== true) return false
+            set({ view: null })
+            const choose = (sid) => {
+              if (kbModelDirs === null || typeof kbModelDirs.directoryFor !== 'function') return
+              const dir = kbModelDirs.directoryFor(sid)
+              if (dir === null || dir === undefined) return
+              Promise.resolve(dir.load()).then(() => dir.select({ provider: provider, model: model })).then(() => fetch('/kybernos-auto/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: sid, on: false }) })).catch(() => { /* the chat keeps its model: the selector shows it */ })
+            }
+            kbAwaitNewSession(before, choose, () => { /* the chat opened without telling its id: its selector is there */ })
+            return true
+          },
+          openChat: (sid) => { try { uiWorkspaceSvc.openSession(sid); return true } catch (e) { return false } },
+          open: (view) => { if (view === 'memory') return kbOpenSettingsPage(['kybernos-memory', 'memory & lessons']); set(view === 'agents' ? kbAgentsAt('agents') : { view: view }); return true },
+        }
+        const f = (op, args) => (Object.hasOwn(ops, op) ? ops[op](...(Array.isArray(args) ? args : [])) : undefined)
+        window.__KB_MODELS_PAGE__ = f
+        if (state.data === null && state.loading === false) load()
+        return () => { if (window.__KB_MODELS_PAGE__ === f) delete window.__KB_MODELS_PAGE__ }
+      }, [shown])
+      if (screens === undefined) return h('p', { className: 'kbg-empty', role: 'status' }, kbt('kbui.loading'))
+      if (shown === false) return h('div', { className: 'kbg-root', 'data-kb-page': 'ai-models' }, h('p', { className: 'kbg-empty' }, h('button', { type: 'button', className: 'btn', onClick: () => kbOpenSettingsPage(['kybernos-models', 'models']) }, kbe('Open in Settings', 'Ouvrir dans les Réglages'))))
+      return h('div', { className: 'kbg-root', 'data-kb-page': 'ai-models' }, h(screens, { chat: kbScreenChat(props), go: { to: want.to, n: want.n } }))
     }
     // ── typage des livrables ──
     // `tint` et `color` etaient lus par KbArtCard mais absents de cette table :

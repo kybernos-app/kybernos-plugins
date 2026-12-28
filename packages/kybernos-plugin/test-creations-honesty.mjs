@@ -67,7 +67,10 @@ const rules = mk('en')
   const gate = body.indexOf("if (action === 'delete' && kbArtDeleteOk(a.name, typeof window.confirm === 'function' ? (m) => window.confirm(m) : null) !== true) return")
   assert.ok(gate > 0, 'doAction asks (window.confirm) and returns unless the answer is a yes')
   assert.ok(gate < body.indexOf('const payload = { action: action, path: a.path }'), 'the question comes before the payload is built and posted')
-  assert.equal(src.split("host.call('kybers/art-action'").length - 1, 1, 'doAction is the only caller of art-action in the page')
+  // The module « Creations » calls it too, and never to delete: its trash keeps the file.
+  const s0 = src.indexOf('const act = async (action, path, name) => {')
+  assert.match(src.slice(s0, src.indexOf("host.call('kybers/art-action'", s0)), /if \(action === 'delete'\) return/, 'the module of creations cannot delete with it')
+  assert.equal(src.split("host.call('kybers/art-action'").length - 1, 2, 'doAction and the module of creations are the only callers of art-action in the page')
   assert.match(src, /item\('delete', 'trash', kbt\('kbui\.delete'\), true, \(\) => \{ setOpen\(false\); onAction\('delete', a\) \}\)/, 'the menu item goes through onAction (doAction), never to the host directly')
   ok('T2-03: doAction asks before it posts « delete » to art-action; the menu item has no other way to the host')
 }

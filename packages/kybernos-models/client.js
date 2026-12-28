@@ -6687,6 +6687,527 @@ window.__ModuleLoader__.load({
       const ModelsGlyph = (props) => Ic(
         'key',
         props !== null && typeof props === 'object' && typeof props.size === 'number' ? props.size : 18)
+      // KB-SCREEN-SEAM-BEGIN
+      // ── The module « AI Providers & Models » (screens/models.html of kybernos-db) ───────────────────────
+      // It reads and writes through `window.__KB_MODEL_SCREEN__(op, args)`: the same reads and writes as the page above, told as plain records. A refusal is thrown as a
+      // sentence the screen shows. `say(fr, en)` gives the few sentences of this part in the language of the app.
+      const kbsSay = (fr, en) => (kbIsFr() ? fr : en)
+      // What the page above keeps in its drawers: the lists the providers answered (so that a model turned off stays in sight), the subscriptions, the workers, the services of the calls.
+      const KBS = { cands: {}, readAt: {}, bad: {}, bare: {}, subs: {}, extra: {}, extraScore: {}, workers: null, profile: null, gpu: null, calls: null, cloud: null, ready: false, busy: null, at: 0 }
+      // A subscription and the key of the same maker are one provider with two ways in. The record takes the id of the maker.
+      const KBS_MAKER = { 'claude-local': 'anthropic', 'openai-codex': 'openai', 'gemini-local': 'google', 'qwen-local': 'alibaba', 'opencode-local': 'opencode' }
+      const KBS_NAME = { anthropic: 'Claude', openai: 'ChatGPT', google: 'Gemini', alibaba: 'Qwen', opencode: 'OpenCode', 'agy-local': 'Antigravity', 'hermes-local': 'Hermes', 'zcode-local': 'ZCode' }
+      const KBS_WORKER = { 'claude-local': 'claude-code', 'openai-codex': 'codex', 'agy-local': 'agy' }
+      const kbsMaker = (route) => { const r = kbProvOf(route); return Object.prototype.hasOwnProperty.call(KBS_MAKER, r) ? KBS_MAKER[r] : r }
+      const kbsSubsOf = (id) => subscriptions.filter((s) => s.id === id || KBS_MAKER[s.id] === id)[0] || null
+      const kbsWorkerOf = (sub) => (sub === chatRoute ? KBS_WORKER[chatRoute] : (KBS_WORKER[sub] || (subscriptionFor(sub) || {}).worker || null))
+      const kbsRow = (sub) => (Array.isArray(KBS.workers) ? KBS.workers.filter((w) => w.id === kbsWorkerOf(sub))[0] || null : null)
+      const kbsJson = async (path, body) => {
+        try {
+          const res = await fetch(path, body === undefined ? { cache: 'no-store', headers: { accept: 'application/json' } } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+          return await res.json()
+        } catch (e) { return null }
+      }
+      const kbsSub = async (provider, action, more) => {
+        const data = await kbsJson('/kybernos-models/subscriptions', { provider, action, ...(more || {}) })
+        if (data === null || data.ok !== true) throw new Error(m(action === 'status' ? 'kb.chat.error' : 'kb.sub.fail'))
+        KBS.subs[provider] = { ...data, at: Date.now() }
+        kbmNotify()
+        return KBS.subs[provider]
+      }
+      const kbsLogo = (id) => {
+        if (id === chatRoute) return 'openai'
+        const e = kbLogoEntree(id)
+        if (e !== null) return e.id
+        const s = logoSlugDe(id)
+        return s === null ? '' : kbLogoLocalId(s, KB_CATALOGUE) || ''
+      }
+      const kbsCode = (route) => { const p = kbMOBJ(KBM.userProviders)[route]; const e = catDe(route); return kbPvKeyState(kbPvIsObj(p) ? p : undefined, e !== null ? e.env : undefined, KBM.keys) }
+      const kbsMain = (p) => (KBM.routes.indexOf(p) >= 0 ? p : null)
+      const kbsParked = (p) => KBM.parked.some((x) => x !== null && typeof x === 'object' && x.slug === p) && KBM.routes.indexOf(p) < 0
+      const kbsDs = (p) => kbDsCardsOf(KBM.ds, KBM.dsDir, KBM.baseRows).filter((c) => c.provider === p)[0] || null
+
+      // ── a model as a record ──
+      const KBS_FACTS = LIMITS.concat(PRICING, META).map((f) => f.k)
+      const kbsText = (v) => (v === undefined || v === null ? '' : String(v))
+      const kbsModel = (mo, p, on, more) => {
+        const under = (k) => (mo.remote[k] !== undefined ? mo.remote[k] : mo.baseCtl[k])
+        const f = {}
+        const pub = {}
+        for (const k of KBS_FACTS) { f[k] = kbsText(kbmVal(mo, k)); pub[k] = kbsText(under(k)) }
+        const cap = {}
+        for (const c of CAPS) cap[c.k] = kbmVal(mo, c.k) === true
+        // What the provider itself declares is not a correction of the person: only a value that differs from the public one, or that nothing public says, is.
+        const ov = Object.keys(mo.ov).filter((k) => k !== 'name' && k.slice(0, 2) !== '__' && (kbmIsWired(k) !== true || (mo.remote[k] !== undefined && kbsText(mo.remote[k]) !== kbsText(mo.ov[k]))))
+        const key = mo.route + '/' + mo.id
+        const score = KBM.scoreOf[key] !== undefined ? KBM.scoreOf[key] : KBS.extraScore[key]
+        return {
+          id: key, route: mo.route, m: mo.id, p, t: mo.name || mo.id, on: on === true, type: kbsText(kbmVal(mo, 'type')) || 'chat', made: mo.kind === 'creation', f, pub, cap, ov,
+          levels: Array.isArray(mo.remote.reasoningLevels) ? mo.remote.reasoningLevels.slice() : [], known: Object.keys(mo.remote).length > 0, read: mo.synced === true, score: typeof score === 'number' ? score : null,
+          price: mo.kind === 'creation' ? kbsText(mo.baseCtl.unitPrice) : '', unit: mo.kind === 'creation' ? kbsText(mo.baseCtl.unit) : '', free: kbModelTier(mo) === 'free',
+          mine: false, fix: false, lock: true, error: mo.error || '', ...(more || {}),
+        }
+      }
+      /** A model that is not a row of settings.yaml (a subscription, DeepSeek, one that is turned off): kept here so that what models.dev says of it is read once. */
+      const kbsExtra = (route, id, name, base) => {
+        const key = route + '/' + id
+        if (KBS.extra[key] === undefined) KBS.extra[key] = kbmMakeModel({ route, id, name: name || id, kind: 'local', baseCtl: base || {} }, key)
+        KBS.extra[key].name = name || id
+        if (base) KBS.extra[key].baseCtl = base
+        return KBS.extra[key]
+      }
+      const kbsCandBase = (c) => ({ ...(c.contextWindow !== undefined ? { context: String(c.contextWindow) } : {}), ...(c.maxTokens !== undefined ? { outputLimit: String(c.maxTokens) } : {}), ...(Array.isArray(c.input) ? { textIn: c.input.indexOf('text') >= 0, vision: c.input.indexOf('image') >= 0 } : {}) })
+      /** Everything a provider serves or could serve, `on` telling the ones in the chat. */
+      const kbsModelsOf = (p) => {
+        const out = []
+        const seen = new Set()
+        const add = (r) => { if (seen.has(r.id) !== true) { seen.add(r.id); out.push(r) } }
+        const locked = kbMParkBlock(p, KBM.userProviders, KBM.baseProviders) !== null
+        for (const mo of KBM.models) {
+          if (mo.id === '' || kbsMaker(mo.route) !== p) continue
+          const mine = kbProvOf(mo.route) !== mo.route
+          add(kbsModel(mo, p, true, { mine, fix: mo.kind !== 'creation', lock: mo.kind === 'creation' || (mine !== true && (locked || kbMParkBlock(mo.route, KBM.userProviders, KBM.baseProviders) !== null)) }))
+        }
+        const sub = kbsSubsOf(p)
+        if (sub !== null && kbPvIsObj(KBS.subs[sub.id]) && Array.isArray(KBS.subs[sub.id].models)) {
+          const st = KBS.subs[sub.id]
+          const chosen = Array.isArray(st.selected) ? st.selected : []
+          for (const x of st.models) if (kbPvIsObj(x) && typeof x.id === 'string') add(kbsModel(kbsExtra(sub.id, x.id, x.name), p, st.enabled === true && chosen.indexOf(x.id) >= 0, { lock: st.connected !== true, plan: true }))
+        }
+        const ds = kbsDs(p)
+        if (ds !== null && KBM.ds[ds.ns] !== undefined) {
+          const now = kbDsRows(kbMOBJ(KBM.ds[ds.ns].value).models)
+          const all = now.concat(kbDsRows(kbMOBJ(KBM.ds[ds.ns].base).models).filter((r) => now.every((x) => x.id !== r.id)))
+          for (const r of all) if (typeof r.id === 'string' && r.id !== '') add(kbsModel(kbsExtra(p, r.id, r.name, { ...kbsCandBase({ contextWindow: r.contextWindow, maxTokens: r.maxTokens }), textIn: true, vision: kbDsHasImage(r) }), p, now.indexOf(r) >= 0, { lock: KBM.writable !== true }))
+        }
+        if (p === 'kybernos-gpu' && kbPvIsObj(KBS.gpu) && Array.isArray(KBS.gpu.models)) {
+          const chosen = Array.isArray(KBS.gpu.selected) ? KBS.gpu.selected : []
+          for (const x of KBS.gpu.models) add(kbsModel(kbsExtra(p, x.id, x.name, kbsCandBase(x)), p, KBS.gpu.enabled === true && chosen.indexOf(x.id) >= 0, { lock: false }))
+        }
+        for (const route of [p].concat(p === 'openai' ? [chatRoute] : [])) {
+          const cands = Array.isArray(KBS.cands[route]) ? KBS.cands[route] : []
+          // A provider that declares no list serves the ones its own catalogue describes.
+          const bare = KBM.routes.indexOf(route) >= 0 && KBM.models.every((mo) => mo.route !== route)
+          for (const c of cands) if (KBM.models.every((mo) => mo.id !== c.id || kbProvOf(mo.route) !== route)) add(kbsModel(kbsExtra(route, c.id, c.name, kbsCandBase(c)), p, bare && c.undescribed !== true, { lock: locked || KBM.routes.indexOf(route) < 0, fix: false }))
+        }
+        return out
+      }
+
+      // ── a provider as a record ──
+      const kbsSubState = (id) => {
+        if (id === chatRoute) return KBM.routes.indexOf(chatRoute) >= 0 ? 'ok' : (kbsParked(chatRoute) ? 'off' : 'none')
+        const s = subscriptionFor(id)
+        const row = kbsRow(id)
+        if (s.tasksOnly === true) return row !== null && row.connexion === true ? 'ok' : (row !== null && row.installe === true ? 'todo' : 'none')
+        if (KBM.local.indexOf(id) >= 0) { const st = KBS.subs[id]; return kbPvIsObj(st) && st.connected === false ? 'todo' : 'ok' }
+        const st = KBS.subs[id]
+        return (kbPvIsObj(st) ? st.installed === true : row !== null && row.installe === true) ? 'todo' : 'none'
+      }
+      const kbsKeyState = (p) => {
+        if (kbsParked(p)) return 'off'
+        if (kbsMain(p) === null) return 'none'
+        if (KBS.bad[p] === true) return 'bad'
+        return kbsCode(p) === 'missing' ? 'todo' : 'ok'
+      }
+      const kbsProvider = (p, kind, st, more) => {
+        const prof = kbMOBJ(kbMOBJ(KBM.userProviders)[p])
+        const entry = catDe(p)
+        const custom = kbsMain(p) !== null && pvIsCustom(p)
+        const lock = kbsMain(p) === null ? null : kbMParkBlock(p, KBM.userProviders, KBM.baseProviders)
+        return { id: p, t: KBS_NAME[p] || pvLabel(p), kind, st, use: 'text', logo: kbsLogo(p), url: typeof prof.baseURL === 'string' ? prof.baseURL : '', proto: typeof prof.api === 'string' ? prof.api : 'openai-completions', custom, key: kbsCode(p), route: kbsMain(p) !== null,
+          doc: entry !== null && typeof entry.doc === 'string' ? entry.doc : '', lock: lock || '', sub: '', tasks: false, ways: [], note: '', quota: '', getKey: '', readAt: KBS.readAt[p] || 0, ...(more || {}) }
+      }
+      const kbsProviders = () => {
+        const out = []
+        const done = new Set()
+        const push = (x) => { if (done.has(x.id) !== true) { done.add(x.id); out.push(x) } }
+        const cloud = kbPvIsObj(KBS.cloud) ? KBS.cloud : null
+        const gone = cloud !== null && kbPvIsObj(cloud.state) && (cloud.state.models_off === true || cloud.models_off === true)
+        if (cloud !== null || KBM.routes.indexOf('kybernos') >= 0) push(kbsProvider('kybernos', 'kyb', cloud !== null && cloud.connected !== true ? 'none' : (gone ? 'off' : 'ok'), { t: 'Kybernos Models', logo: '' }))
+        if (kbPvIsObj(KBS.gpu)) push(kbsProvider('kybernos-gpu', 'kyb', KBS.gpu.connected === true && KBS.gpu.configured === true ? (KBS.gpu.enabled === true ? 'ok' : 'off') : 'none', { t: 'Kybernos GPU', logo: '' }))
+        const best = (l) => ['bad', 'ok', 'todo', 'off', 'none'].filter((s) => l.indexOf(s) >= 0)[0] || 'none'
+        for (const s of [subscriptions[0], { id: chatRoute, app: 'Codex', nom: 'ChatGPT' }].concat(subscriptions.slice(2), [subscriptions[1]])) {
+          const maker = KBS_MAKER[s.id]
+          const p = maker || s.id
+          const free = maker !== undefined ? KB_FREE_KEYS.filter((e) => e.id === maker)[0] : undefined
+          const ways = [{ k: 'sub', id: s.id, app: s.app, st: kbsSubState(s.id) }].concat(maker === undefined ? [] : [{ k: 'api', id: maker, app: '', st: kbsKeyState(maker) }])
+          push(kbsProvider(p, 'sub', best(ways.map((w) => w.st)), { sub: s.id, app: s.app, worker: kbsWorkerOf(s.id) || '', tasks: kbsRow(s.id) !== null, tasksOnly: s.tasksOnly === true, ways, logo: s.id === 'zcode-local' ? kbsLogo('zai') : kbsLogo(p), getKey: free !== undefined ? free.cle : '', freeKey: free !== undefined }))
+        }
+        for (const c of kbDsCardsOf(KBM.ds, KBM.dsDir, KBM.baseRows)) {
+          const off = kbDsBaseOff(KBM.baseRows, c.provider)
+          const own = c.ns === 'llm-deepseek'
+          push(kbsProvider(c.provider, own ? 'key' : 'dsh', off ? 'off' : (own && KBM.dsKey.configured === false ? (KBS.bad[c.provider] === true ? 'bad' : 'none') : 'ok'), { t: own ? 'DeepSeek' : c.name, logo: kbsLogo('deepseek'), ds: c.ns, route: true,
+            key: own ? (KBM.dsKey.configured === true ? 'ok' : (KBM.dsKey.configured === false ? 'missing' : 'unknown')) : 'none', url: own ? kbsText(kbMOBJ(kbMOBJ(KBM.ds[c.ns]).value).baseURL) : '', noOff: kbDsBaseKnown(KBM.baseRows, c.provider) !== true, doc: 'https://platform.deepseek.com' }))
+        }
+        const mine = kbProvRoutes().filter((r) => KB_MANAGED_ROUTES.indexOf(r) < 0 && r !== chatRoute)
+        for (const p of mine) push(kbsProvider(p, { local: 'local', free: 'free' }[kbPvTier(p, kbMOBJ(KBM.userProviders)[p])] || 'key', kbsKeyState(p)))
+        for (const x of kbMParkedShown(KBM.parked, KBM.routes)) if (KBS_MAKER[x.slug] === undefined && kbCompanionOf(x.slug, KBM.routes.concat(KBM.parked.map((y) => y.slug))) === null) push(kbsProvider(x.slug, { local: 'local', free: 'free' }[kbPvTier(x.slug, {})] || 'key', 'off'))
+        for (const e of KB_FREE_KEYS) push(kbsProvider(e.id, 'free', 'none', { t: e.nom }))
+        for (const x of out) {
+          const e = KB_FREE_KEYS.filter((y) => y.id === x.id)[0]
+          if (e !== undefined && x.kind === 'free') { x.quota = m('kb.fk.' + e.id + '.quota'); x.note = m('kb.fk.' + e.id + '.note'); x.getKey = e.cle }
+        }
+        const calls = kbPvIsObj(KBS.calls) ? KBS.calls : null
+        for (const s of calls !== null && Array.isArray(calls.keyServices) ? calls.keyServices : []) {
+          const word = (v) => (kbPvIsObj(v) ? v[kbIsFr() ? 'fr' : 'en'] || v.en || '' : String(v || ''))
+          const fields = (Array.isArray(s.fields) ? s.fields : []).map((f) => ({ name: f.name, label: word(f.label) || f.name, secret: f.kind === 'secret', set: kbPvIsObj(calls.keys) && kbPvIsObj(calls.keys[f.name]) && calls.keys[f.name].set === true }))
+          push(kbsProvider('call-' + s.id, 'call', fields.length > 0 && fields.every((f) => f.set) ? 'ok' : (fields.some((f) => f.set) ? 'todo' : 'none'), { t: word(s.name) || s.id, note: word(s.note), call: s.id, use: { listen: 'voice', speak: 'voice', face: 'face', line: 'line' }[s.slot] || 'voice', logo: kbsLogo(s.id), fields, test: Boolean(s.test), doc: typeof s.url === 'string' ? s.url : '', key: '' }))
+        }
+        return out
+      }
+      const kbsList = () => {
+        const provs = kbsProviders()
+        const mods = []
+        // A model shows once, under the provider it answers for.
+        for (const p of provs) if (p.use === 'text' && p.st !== 'none') for (const x of kbsModelsOf(p.id)) mods.push(x)
+        return { ready: KBS.ready === true && KBM.loading !== true, error: KBM.loadError || '', writable: KBM.writable !== false, provs, mods, syncAt: KBM.syncAt || 0, scoresAt: kbsText(KBM.scoresAt || KBM.scoreAtSeen), scoresBusy: KBM.scoresRunning === true,
+          catalogue: KB_CATALOGUE.length, account: kbPvIsObj(KBS.cloud) ? { connected: KBS.cloud.connected === true, state: kbMOBJ(KBS.cloud.state) } : null, gpu: KBS.gpu, protos: PV_PROTOS.map((x) => x[0]), profile: KBS.profile || '' }
+      }
+      const kbsScoresExtra = async () => {
+        const l = Object.values(KBS.extra).filter((mo) => KBS.extraScore[mo.route + '/' + mo.id] === undefined)
+        if (l.length === 0) return
+        const alias = (r) => KBS_MAKER[r] || (/^deepseek-/.test(r) ? 'deepseek' : r)
+        const body = await kbsJson('/kybernos-models/scores/list', { models: l.map((mo) => ({ key: alias(mo.route) + '/' + mo.id, name: mo.name })) })
+        if (body === null || body.ok !== true || !kbPvIsObj(body.scores)) return
+        for (const mo of l) KBS.extraScore[mo.route + '/' + mo.id] = body.scores[alias(mo.route) + '/' + mo.id] === undefined ? null : body.scores[alias(mo.route) + '/' + mo.id]
+        kbmNotify()
+      }
+      /** What models.dev knows of the models kept here, under the name of their maker (four at a time, from the index of the host). */
+      const kbsSyncExtra = async () => {
+        const todo = Object.values(KBS.extra).filter((mo) => mo.synced !== true && mo.loading !== true && mo.tried !== true)
+        let next = 0
+        const one = async () => {
+          while (next < todo.length) {
+            const mo = todo[next]
+            next += 1
+            mo.tried = true
+            const route = KBS_MAKER[mo.route] || (/^deepseek-/.test(mo.route) ? 'deepseek' : mo.route)
+            const body = await kbsJson('/kybernos-models/modelsdev?route=' + encodeURIComponent(route) + '&id=' + encodeURIComponent(mo.id))
+            if (body !== null && body.ok !== false) { mo.synced = true; mo.remote = kbPvIsObj(body.match) ? { ...body.match } : {} }
+          }
+        }
+        if (todo.length > 0) { await Promise.all([one(), one(), one(), one()]); kbmNotify() }
+      }
+      /** What the page above asks for card by card, read together when the module opens, then at most once a minute unless `force`. */
+      const kbsRead = async (force) => {
+        if (KBS.busy !== null) return KBS.busy
+        if (force !== true && KBS.ready === true && Date.now() - KBS.at < 60000) return true
+        KBS.busy = (async () => {
+          if (force === true || KBM.models.length === 0 || KBM.writable === null) await kbMLoad()
+          const [workers, gpu, calls, cloud] = await Promise.all([kbsJson('/kybernos-workers/state'), kbsJson('/kybernos-cloud/gpu/provider?summary=1'), kbsJson('/kybernos-call/status'), kbsJson('/kybernos-cloud/status'),
+            KB_CATALOGUE === PROV_CATALOG ? kbQuickCatalogue() : null, ...KBM.local.map((id) => kbsSub(id, 'status').catch(() => null))])
+          KBS.workers = workers !== null && workers.ok === true && Array.isArray(workers.workers) ? workers.workers : null
+          KBS.profile = workers !== null && typeof workers.profil === 'string' ? workers.profil : null
+          KBS.calls = calls !== null && calls.ok !== false ? calls : null
+          KBS.cloud = cloud !== null && cloud.ok === true ? cloud : null
+          KBS.gpu = gpu !== null && gpu.ok === true ? { ...gpu, models: KBS.gpu !== null && Array.isArray(KBS.gpu.models) ? KBS.gpu.models : [], selected: KBS.gpu !== null && Array.isArray(KBS.gpu.selected) ? KBS.gpu.selected : [] } : null
+          if (KBS.gpu !== null && KBS.gpu.enabled === true) { try { KBS.gpu = await gpuRequest('load') } catch (e) { /* the summary stands */ } }
+          // A provider that declares no list: the engine's own catalogue says what it serves.
+          for (const route of KBM.routes) if (KBM.models.every((mo) => mo.route !== route) && KBS.bare[route] !== true) {
+            KBS.bare[route] = true
+            const out = await kbFetchEngine(kbMApi(), { provider: route }).catch(() => null)
+            if (out !== null && out.kind === 'found' && KBS.cands[route] === undefined) KBS.cands[route] = out.models
+          }
+          KBS.ready = true
+          KBS.at = Date.now()
+          kbmNotify()
+          kbsList()
+          void kbMScoreListLoad(force === true)
+          void kbMSyncBackground()
+          void kbsSyncExtra()
+          void kbsScoresExtra()
+          return true
+        })().finally(() => { KBS.busy = null })
+        return KBS.busy
+      }
+
+      // ── what a provider says when it is asked ──
+      const kbsProbe = async (p, key) => {
+        const d = { ...pvEditDraft(p), key: key || '' }
+        const res = await kbSheetCheck(kbMApi(), kbFetchProbe(p, d), { keyed: key !== '' || kbsCode(p) === 'ok' })
+        if (key === '' && kbsMain(p) !== null) KBS.bad[p] = res.ck === 'refused'
+        if (res.cands !== null) { KBS.cands[p] = res.cands; KBS.readAt[p] = Date.now() }
+        kbmNotify()
+        return { ck: res.ck, n: res.cands === null ? 0 : res.cands.length, error: res.err ? m(res.err.key, res.err.vars) : '' }
+      }
+      const kbsRefuse = (r) => { throw new Error(kbsSay('Le fournisseur refuse cette clé' + (r.status ? ' (' + r.status + ')' : ''), 'The provider refuses this key' + (r.status ? ' (' + r.status + ')' : ''))) }
+      /** Writes the models a provider shows in the chat. `next(pick, list)` changes the ticks. */
+      const kbsPick = async (route, next) => {
+        const served = new Set(KBM.models.filter((mo) => mo.route === route).map((mo) => mo.id))
+        const own = KBM.models.filter((mo) => mo.route === route).map((mo) => ({ id: mo.id, name: mo.name !== mo.id ? mo.name : undefined }))
+        const cands = Array.isArray(KBS.cands[route]) ? KBS.cands[route].slice() : []
+        for (const o of own) if (cands.every((c) => c.id !== o.id)) cands.push(o)
+        if (served.size === 0) for (const c of cands) if (c.undescribed !== true) served.add(c.id)
+        const pick = {}
+        for (const id of served) pick[id] = true
+        next(pick, cands)
+        if (Object.keys(pick).length === 0) throw new Error(kbsSay('Garde au moins un modèle, ou éteins le fournisseur', 'Keep at least one model, or turn the provider off'))
+        KBS.cands[route] = cands
+        const d = { ...pvEditDraft(route), cands, pick }
+        return kbPvSaveSmart(route, { ...d, models: kbSheetModels(d) })
+      }
+      const kbsShow = async (ids, on) => {
+        const by = {}
+        for (const id of ids) { const i = id.indexOf('/'); const r = id.slice(0, i); if (by[r] === undefined) by[r] = []; by[r].push(id.slice(i + 1)) }
+        for (const route of Object.keys(by)) {
+          const l = by[route]
+          if (route === 'kybernos-gpu') { await kbsGpu((s) => (on ? s.concat(l.filter((x) => s.indexOf(x) < 0)) : s.filter((x) => l.indexOf(x) < 0))); continue }
+          if (subscriptionFor(route)) {
+            const st = await kbsSub(route, 'status')
+            const sel = on ? st.selected.concat(l.filter((x) => st.selected.indexOf(x) < 0)) : st.selected.filter((x) => l.indexOf(x) < 0)
+            if (sel.length === 0) throw new Error(kbsSay('Garde au moins un modèle, ou éteins le fournisseur', 'Keep at least one model, or turn the provider off'))
+            await kbsSub(route, 'save', { enabled: true, selected: sel }); await kbMLoad(); continue
+          }
+          const ds = kbsDs(route)
+          if (ds !== null) {
+            const view = KBM.ds[ds.ns]
+            const now = kbDsRows(kbMOBJ(view.value).models)
+            const base = kbDsRows(kbMOBJ(view.base).models)
+            const rows = on ? now.concat(base.filter((r) => l.indexOf(r.id) >= 0 && now.every((x) => x.id !== r.id))) : now.filter((r) => l.indexOf(r.id) < 0)
+            if (rows.length === 0) throw new Error(kbsSay('Garde au moins un modèle, ou éteins le fournisseur', 'Keep at least one model, or turn the provider off'))
+            await kbDsSave(ds.ns, { rows, touched: true }); continue
+          }
+          if (kbProvOf(route) !== route) { for (const x of l) await kbCompanionRemove(kbProvOf(route), x); continue }
+          await kbsPick(route, (pick) => { for (const x of l) { if (on) pick[x] = true; else delete pick[x] } })
+        }
+        await kbMSyncBackground()
+        return true
+      }
+      const kbsGpu = async (change, enabled) => {
+        const now = await gpuRequest('load')
+        const selected = change(now.selected)
+        const on = enabled === undefined ? now.enabled : enabled
+        const pick = on && selected.length === 0 ? now.models.map((x) => x.id) : selected
+        if (on && pick.length === 0) throw new Error(m('kb.gpu.empty'))
+        KBS.gpu = await gpuRequest('save', { scope: now.scope, enabled: on, selected: pick })
+        await kbMLoad()
+        return true
+      }
+      const kbsSwitch = async (p, on) => {
+        if (p === 'kybernos') { const r = await kbsJson('/kybernos-cloud/models/provider', { enabled: on }); if (r === null || r.ok !== true) throw new Error(m('kb.models.error')); await kbsRead(true); return true }
+        if (p === 'kybernos-gpu') { await kbsGpu((s) => s, on); return true }
+        const ds = kbsDs(p)
+        if (ds !== null) { await kbBaseSet(p, on); return true }
+        const x = kbsProviders().filter((y) => y.id === p)[0]
+        const sub = x !== undefined && x.sub !== '' ? x.sub : null
+        if (sub !== null && x.tasksOnly === true) return kbsTasks(p, on, false)
+        // Off: every way in. On: what was turned off.
+        if (sub !== null && sub !== chatRoute && (on !== true ? KBM.local.indexOf(sub) >= 0 : kbsParked(p) !== true)) await kbsSubOn(sub, on)
+        for (const r of (sub === chatRoute ? [chatRoute, p] : [p])) {
+          if (on !== true && KBM.routes.indexOf(r) >= 0) await kbMDisable(r)
+          else if (on === true && kbsParked(r)) await kbMEnable(r)
+        }
+        await kbMLoad()
+        return true
+      }
+      const kbsSubOn = async (sub, on) => {
+        const st = await kbsSub(sub, 'status')
+        const ids = (Array.isArray(st.models) ? st.models : []).map((x) => x.id)
+        const kept = (Array.isArray(st.selected) ? st.selected : []).filter((x) => ids.length === 0 || ids.indexOf(x) >= 0)
+        const selected = on && kept.length === 0 ? ids.slice(0, 100) : kept
+        if (on && !(st.installed === true && st.connected === true && st.supported === true)) throw new Error(kbsSay('Il reste une étape à finir', 'One step is left to finish'))
+        if (on && selected.length === 0) throw new Error(m('kb.sub.empty'))
+        await kbsSub(sub, 'save', { enabled: on, selected })
+        await kbsSub(sub, 'status')
+        await kbMLoad()
+        return true
+      }
+      const kbsTasks = async (p, expose, bg) => {
+        const x = kbsProviders().filter((y) => y.id === p)[0]
+        if (x === undefined || x.worker === '') return false
+        const row = await workerRow(x.worker)
+        if (row === null) throw new Error(m('kb.cli.tasks.ko'))
+        if (row.ligne != null && row.ligne.nous !== true) throw new Error(kbsSay('Cette ligne a été écrite à la main dans ton profil : elle se change là-bas', 'This line was written by hand in your profile: change it there'))
+        let r = { ok: true }
+        if (x.tasksOnly === true) r = await workerPost('/kybernos/tools/apply', { family: x.worker, profile: row.profil, action: expose ? (row.desactivee ? 'enable' : 'install') : 'disable' })
+        else {
+          if (expose && row.connexion !== true) r = await workerPost('/kybernos-workers/activate', { worker: x.worker, profile: row.profil })
+          if (r.ok === true) r = await workerPost('/kybernos-workers/policy', { worker: x.worker, expose, background: expose && bg === true, profile: row.profil })
+        }
+        const s = await kbsJson('/kybernos-workers/state')
+        if (s !== null && s.ok === true && Array.isArray(s.workers)) KBS.workers = s.workers
+        kbmNotify()
+        if (r.ok !== true) throw new Error(m('kb.cli.tasks.ko'))
+        return true
+      }
+      const kbsMo = (id) => KBM.models.filter((mo) => mo.route + '/' + mo.id === id)[0] || null
+      const kbsOps = {
+        list: kbsList,
+        read: kbsRead,
+        subscribe: (fn) => { KBM.listeners.add(fn); return () => { KBM.listeners.delete(fn) } },
+        /** What the page of one provider shows beside the list: its subscription, its worker. */
+        provider: async (p) => {
+          const x = kbsProviders().filter((y) => y.id === p)[0]
+          if (x === undefined) return null
+          const row = x.worker ? await workerRow(x.worker) : null
+          if (x.sub !== '' && x.sub !== chatRoute && x.tasksOnly !== true) await kbsSub(x.sub, 'status').catch(() => null)
+          let chat = null
+          if (x.sub === chatRoute) chat = await accountRequest('status').catch(() => null)
+          if (p === 'kybernos-gpu' && x.st !== 'none') { try { KBS.gpu = await gpuRequest('load') } catch (e) { /* the summary stands */ } }
+          void kbsSyncExtra(); void kbsScoresExtra()
+          const st = kbPvIsObj(KBS.subs[x.sub]) ? KBS.subs[x.sub] : null
+          const s = subscriptionFor(x.sub) || {}
+          return { sub: x.sub === chatRoute ? (chat === null ? null : { installed: true, supported: true, connected: chat.connected === true, enabled: KBM.routes.indexOf(chatRoute) >= 0, quotas: [], account: true, available: chat.available !== false }) : st, login: s.login || '', keyHint: s.keyHint ? m(s.keyHint) : '', keyed: Boolean(s.key),
+            worker: row === null ? null : { connected: row.connexion === true, installed: row.installe === true, locked: row.ligne != null && row.ligne.nous !== true, task: row.connexion === true && (x.tasksOnly === true || (row.ligne != null && row.ligne.expose === true)), bg: row.ligne != null && row.ligne.arrierePlan === true,
+              cmd: kbPvIsObj(row.install) && row.install.possible === true ? row.install.cmd : '', doc: kbPvIsObj(row.install) ? row.install.doc || '' : '', job: row.job || null } }
+        },
+        catalogue: async () => { const c = await kbQuickCatalogue(); const has = new Set(KBM.routes.concat(KBM.parked.map((x) => x.slug))); return c.providers.filter((x) => x.usable).map((x) => ({ id: x.id, t: x.nom, logo: x.logoId || '', free: x.libre, has: has.has(x.id), top: c.popular.indexOf(x.id) >= 0 })) },
+        probe: (p) => { const ds = kbsDs(p); if (ds !== null || KB_MANAGED_ROUTES.indexOf(p) >= 0) return kbsRead(true).then(() => ({ ck: 'ok', n: 0, error: '' })); return kbsProbe(p, '') },
+        /** The models a provider has now against the ones already known. */
+        refresh: async (p) => {
+          const before = kbsModelsOf(p)
+          const had = new Set(before.map((x) => x.id))
+          const sub = kbsSubsOf(p)
+          let r = { ck: 'ok', error: '' }
+          if (KB_MANAGED_ROUTES.indexOf(p) >= 0 || kbsDs(p) !== null) await kbsRead(true)
+          else {
+            if (sub !== null && KBS.subs[sub.id] !== undefined && KBS.subs[sub.id].connected === true) await kbsSub(sub.id, 'status')
+            if (p === 'openai' && kbsMain(chatRoute) !== null) r = await kbsProbe(chatRoute, '')
+            if (kbsMain(p) !== null) r = await kbsProbe(p, '')
+          }
+          void kbsSyncExtra(); void kbsScoresExtra()
+          return { ck: r.ck, error: r.error, fresh: kbsModelsOf(p).filter((x) => had.has(x.id) !== true).map((x) => x.t) }
+        },
+        /** Checks a key without spending anything (the list of the provider), then stores it. A refused key is not stored. */
+        key: async (p, key) => {
+          const typed = String(key || '').trim()
+          if (typed === '') throw new Error(m('kb.fk.err.nokey'))
+          const ds = kbsDs(p)
+          if (ds !== null) { const r = await kbDsSave(ds.ns, { key: typed }); if (r.keyOk === false) throw new Error(m('kb.pv.saved.key.ko')); KBS.bad[p] = false; return { ck: 'unknown', n: 0 } }
+          const s = kbsSubsOf(p)
+          const free = KB_FREE_KEYS.filter((e) => e.id === p)[0]
+          if (kbsParked(p)) await kbMEnable(p)
+          if (kbsMain(p) === null) {
+            if (free !== undefined && s === null) { const r = await kbFreeConnect(free, typed); KBS.bad[p] = false; return { ck: r.proof === 'fail' ? 'unknown' : 'ok', n: r.n } }
+            const entry = catDe(p)
+            const chk = await kbSheetCheck(kbMApi(), { provider: p, apiKey: typed, ...(entry !== null && entry.url ? { baseURL: entry.url } : {}) }, { keyed: true })
+            if (chk.ck === 'refused') kbsRefuse(chk)
+            const r = await kbQuickKey(p, typed)
+            if (r.ok !== true) throw new Error(m('kb.models.error') + ' (' + r.reason + ')')
+            if (chk.cands !== null) KBS.cands[p] = chk.cands
+            KBS.bad[p] = false
+            return { ck: chk.ck, n: KBM.models.filter((mo) => mo.route === p).length }
+          }
+          const chk = await kbSheetCheck(kbMApi(), kbFetchProbe(p, { ...pvEditDraft(p), key: typed }), { keyed: true })
+          if (chk.ck === 'refused') kbsRefuse(chk)
+          const out = await kbPvSaveSmart(p, { ...pvEditDraft(p), key: typed, models: undefined })
+          if (out.keyOk === false) throw new Error(m('kb.pv.saved.key.ko'))
+          if (chk.cands !== null) { KBS.cands[p] = chk.cands; KBS.readAt[p] = Date.now() }
+          KBS.bad[p] = false
+          return { ck: chk.ck, n: chk.cands === null ? 0 : chk.cands.length }
+        },
+        cliKey: async (p, key) => { const s = kbsSubsOf(p); if (s === null || !s.key) return false; if (await kbPvCredential(kbMApi(), s.key, String(key).trim()) !== true) throw new Error(m('kb.cli.key.fail')); await kbsSub(s.id, 'status'); return true },
+        switch: kbsSwitch,
+        subOn: (p, on) => { const s = kbsSubsOf(p); return s === null ? false : kbsSubOn(s.id, on) },
+        subCheck: (p) => { const s = kbsSubsOf(p); return s === null ? null : kbsSub(s.id, 'status') },
+        install: async (p) => {
+          const x = kbsProviders().filter((y) => y.id === p)[0]
+          const row = x === undefined || x.worker === '' ? null : await workerRow(x.worker)
+          if (row === null || !kbPvIsObj(row.install) || row.install.possible !== true) throw new Error(m('kb.cli.install.ko', { app: x === undefined ? '' : x.app }))
+          const r = await workerPost('/kybernos-workers/install', { worker: x.worker, command: row.install.cmd })
+          if (r.ok !== true && r.error !== 'already-installed') throw new Error(m('kb.cli.install.ko', { app: x.app }))
+          return true
+        },
+        tasks: kbsTasks,
+        login: (action, id) => accountRequest(action, id),
+        /** ChatGPT is signed in: its models come into the chat as the page above adds them. */
+        loginDone: async () => {
+          if (kbsParked(chatRoute)) { await kbMEnable(chatRoute); return true }
+          if (kbsMain(chatRoute) !== null) { await kbMLoad(); return true }
+          const out = await kbFetchEngine(kbMApi(), { provider: chatRoute })
+          await kbPvCreate({ tab: 'catalog', newSubscription: true, prov: chatRoute, id: chatRoute, name: chatName, url: '', key: '', models: out.kind === 'found' ? out.models.map(kbFetchAdopt) : [] })
+          return true
+        },
+        rename: (p, t) => kbPvSaveSmart(p, { ...pvEditDraft(p), name: t, models: undefined }),
+        address: async (p, url) => { const ds = kbsDs(p); if (ds !== null) return kbDsSave(ds.ns, { url }); return kbPvSaveSmart(p, { ...pvEditDraft(p), url, models: undefined }) },
+        proto: (p, proto) => kbPvSaveSmart(p, { ...pvEditDraft(p), proto, models: undefined }),
+        remove: async (p) => {
+          const x = kbsProviders().filter((y) => y.id === p)[0]
+          if (x !== undefined && x.sub !== '' && x.sub !== chatRoute && x.tasksOnly !== true && KBS.subs[x.sub] !== undefined) await kbsSub(x.sub, 'delete')
+          for (const r of (x !== undefined && x.sub === chatRoute ? [chatRoute, p] : [p])) {
+            if (kbsParked(r)) await kbMEnable(r)
+            if (KBM.routes.indexOf(r) >= 0) await kbPvDelete(r)
+            delete KBS.cands[r]; delete KBS.bad[r]
+          }
+          await kbMLoad()
+          return true
+        },
+        /** A provider with an address of the person's own. Its models are read there; without a list, `model` names the one to use. */
+        create: async (o) => {
+          const url = String(o.url || '').trim()
+          const probe = { baseURL: url.replace(/\/+$/, ''), api: o.proto || 'openai-completions', ...(o.key ? { apiKey: o.key } : {}) }
+          const chk = await kbSheetCheck(kbMApi(), probe, { keyed: Boolean(o.key) })
+          if (chk.ck === 'refused') kbsRefuse(chk)
+          const rows = (chk.cands || []).map(kbFetchAdopt).map((r) => { delete r.outside; return r })
+          if (o.model && rows.every((r) => r.id !== o.model)) rows.unshift({ id: o.model, name: '' })
+          if (rows.length === 0) return { need: 'model', error: chk.err ? m(chk.err.key, chk.err.vars) : '' }
+          let id = String(o.name || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'provider'
+          const has = KBM.routes.concat(KBM.parked.map((x) => x.slug), KB_CATALOGUE.map((x) => x.id))
+          for (let i = 2, b = id; has.indexOf(id) >= 0; i += 1) id = b + '-' + i
+          const r = await kbPvCreate({ tab: 'custom', id, name: o.name, url, proto: o.proto || 'openai-completions', key: o.key || '', models: rows })
+          return { id: r.slug, n: rows.length }
+        },
+        show: kbsShow,
+        /** Every model of a provider at once; `on` false keeps the first one, as a provider that shows nothing is a provider that is off. */
+        all: async (p, on) => {
+          const l = kbsModelsOf(p).filter((x) => x.lock !== true && x.mine !== true)
+          if (on) return kbsShow(l.filter((x) => x.on !== true).map((x) => x.id), true)
+          const shown = l.filter((x) => x.on === true)
+          return shown.length < 2 ? true : kbsShow(shown.slice(1).map((x) => x.id), false)
+        },
+        defaults: async (p) => {
+          const ds = kbsDs(p)
+          if (ds !== null) return kbDsSave(ds.ns, { restoreModels: true })
+          await kbPvSaveSmart(p, { ...pvEditDraft(p), restoreModels: true, models: [] })
+          const out = await kbFetchEngine(kbMApi(), { provider: p })
+          if (out.kind === 'found') { const l = Array.isArray(KBS.cands[p]) ? KBS.cands[p].filter((c) => out.models.every((x) => x.id !== c.id)).map((c) => ({ ...c, undescribed: true })) : []; KBS.cands[p] = out.models.concat(l) }
+          kbmNotify()
+          return true
+        },
+        /** A model the provider has and does not list: asked for one word first, then added. */
+        addModel: async (p, id) => {
+          const name = String(id).trim()
+          if (kbsModelsOf(p).some((x) => x.m === name && x.on)) throw new Error(m('kb.sh.c.dup'))
+          const st = await kbSheetProbe(p, name)
+          if (st === 'fail') throw new Error(kbsSay('Aucune réponse de ce modèle : vérifie son nom', 'No answer from this model: check its name'))
+          const known = (KBS.cands[p] || []).some((c) => c.id === name)
+          if (known) await kbsPick(p, (pick) => { pick[name] = true })
+          else { const d = pvEditDraft(p); const rows = d.hadModels === true ? d.models : KBM.models.filter((mo) => mo.route === p).map((mo) => ({ id: mo.id, name: '' })); if (d.hadModels === true) await kbPvSaveSmart(p, { ...d, models: rows.concat([{ id: name, name: '' }]), touched: true }); else { await kbCompanionAdd(kbMApi(), p, [{ id: name, name: '' }]); await kbMLoad() } }
+          void kbMSyncBackground()
+          return st
+        },
+        dropModel: (id) => { const i = id.indexOf('/'); return kbCompanionRemove(kbProvOf(id.slice(0, i)), id.slice(i + 1)) },
+        /** One fact of a model corrected (`null`: back to the public one). */
+        setModel: async (id, k, v) => {
+          const mo = kbsMo(id)
+          if (mo === null) throw new Error(kbsSay('Ce modèle ne se modifie pas ici', 'This model is not edited here'))
+          const before = { ...mo.ov }
+          const back = v === null || kbsText(v) === kbsText(mo.remote[k] !== undefined ? mo.remote[k] : mo.baseCtl[k])
+          const next = { ...mo.ov }
+          if (back) delete next[k]; else next[k] = v
+          mo.ov = next
+          if (k === 'name') mo.name = v === null || v === '' ? mo.id : v
+          if (await kbMPersist(mo, k, back ? null : v) !== true) { mo.ov = before; if (k === 'name') mo.name = before.name || mo.id; const why = mo.error; mo.error = null; kbmNotify(); throw new Error(why || m('kb.models.error')) }
+          kbmNotify()
+          return true
+        },
+        scores: async (id) => {
+          const mo = kbsMo(id) || KBS.extra[id] || null
+          if (mo === null) return null
+          if (mo.scores === undefined || mo.scores === null) await kbMScoresLoad(kbsMo(id) !== null ? mo : Object.assign(mo, {}), false)
+          return kbPvIsObj(mo.scores) ? mo.scores : null
+        },
+        scoresRead: async () => { const r = await kbMScoresStart(); KBS.extraScore = {}; await kbsScoresExtra(); return r },
+        callKeys: async (patch) => { const r = await kbsJson('/kybernos-call/keys', { patch }); if (r === null || r.ok === false) throw new Error(r !== null && typeof r.error === 'string' ? r.error : m('kb.models.error')); const c = await kbsJson('/kybernos-call/status'); if (c !== null) KBS.calls = c; kbmNotify(); return true },
+        callTest: async (service) => { const r = await kbsJson('/kybernos-call/test', { service }); if (r === null || r.ok !== true) throw new Error(r !== null && typeof r.error === 'string' ? r.error : m('kb.models.error')); return true },
+        cloud: (what) => {
+          if (what === 'account') { if (window.dispatchEvent(new CustomEvent('kybernos-cloud:account', { cancelable: true, detail: { section: 'computers' } }))) window.dispatchEvent(new CustomEvent('kybernos-cloud:open')); return true }
+          window.dispatchEvent(new CustomEvent('kybernos-cloud:open'))
+          return true
+        },
+      }
+      const kbsSeam = (op, args) => (Object.prototype.hasOwnProperty.call(kbsOps, op) ? kbsOps[op](...(Array.isArray(args) ? args : [])) : undefined)
+      // KB-SCREEN-SEAM-END
       const ModelsMain = () => h('div', {
         className: 'kbm-page',
         'data-kb': 'kybernos-models-page',
@@ -6717,6 +7238,11 @@ window.__ModuleLoader__.load({
             try { window.__KB_MODELS__ = seam } catch (e) { /* no window */ }
             return () => { try { if (window.__KB_MODELS__ === seam) delete window.__KB_MODELS__ } catch (e) { /* no window */ } }
           }, 'kybernos-models: wizard seam')
+          // The module « AI Providers & Models » of kybernos-db works through this one (KB-SCREEN-SEAM above).
+          ctx.effect(() => {
+            try { window.__KB_MODEL_SCREEN__ = kbsSeam } catch (e) { /* no window */ }
+            return () => { try { if (window.__KB_MODEL_SCREEN__ === kbsSeam) delete window.__KB_MODEL_SCREEN__ } catch (e) { /* no window */ } }
+          }, 'kybernos-models: screen seam')
           // Three seats on the native Models page: the Kybernos Cloud card
           // BEFORE the provider list (seat settings.models.header that
           // the harness declares in its Models section), the detailed catalogue

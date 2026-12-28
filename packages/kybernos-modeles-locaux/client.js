@@ -229,6 +229,8 @@ window.__ModuleLoader__.load({
         return text
       }
 
+      const kbUseWord = (u) => m('kml.use.' + u)
+
       // A built-in entry points at a string above; a catalogue entry carries its own { fr, en }.
       const descDe = (mod) => {
         if (typeof mod.desc === 'string') return m(mod.desc)
@@ -948,7 +950,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'kml-uses', role: 'group', 'aria-label': m('kml.usage'), 'data-kml': 'usages' },
             ['tout'].concat(KML_USES).filter((u) => u === 'tout' || cartes.some((mod) => mod.use === u)).map((u) => h('button', {
               key: u, type: 'button', className: 'kbm-pill kbm-pill-interactive' + (usage === u ? ' kbm-pill-active' : ''), 'data-kml-use': u, 'aria-pressed': String(usage === u), onClick: () => setUsage(u),
-            }, m('kml.use.' + u)))),
+            }, kbUseWord(u)))),
           h('div', { className: 'kbpv-cards kml-liste', 'data-kml': 'cartes' }, montrees.map(rangeeDe)),
           lmstudio.present === true && lmstudio.server !== true && (usage === 'tout' || usage === 'chat') ? h('p', { className: 'kml-scan-source', 'data-kml': 'lmstudio' }, m('kml.lm.arrete')) : null,
           h('button', { type: 'button', className: 'kml-fold', 'data-kml': 'plus', 'aria-expanded': String(plus), onClick: () => setPlus(!plus) },
@@ -1071,7 +1073,9 @@ window.__ModuleLoader__.load({
             /** @returns {Promise<{ok:true}|{ok:false,reason:string}>} reason is a code */
       const kbConnect = async (id) => {
         const mod = CATALOGUE.find((x) => x.id === id)
-        if (mod === undefined) return { ok: false, reason: 'unknown_model' }
+        return mod === undefined ? { ok: false, reason: 'unknown_model' } : kbWire(mod, ROUTE_LOCALE)
+      }
+      const kbWire = async (mod, route, base) => {
         const api = kbMApi()
         if (api === null || api.settings === null) return { ok: false, reason: 'unavailable' }
         try {
@@ -1083,8 +1087,8 @@ window.__ModuleLoader__.load({
           if (vue === undefined) return { ok: false, reason: 'unavailable' }
           const value = vue.value && typeof vue.value === 'object' ? vue.value : {}
           const providers = value.providers && typeof value.providers === 'object' ? value.providers : {}
-          const existing = providers[ROUTE_LOCALE] && typeof providers[ROUTE_LOCALE] === 'object' ? providers[ROUTE_LOCALE] : null
-          const done = await api.settings.mutate(KB_NS, [{ op: 'set', path: ['providers', ROUTE_LOCALE], value: kbBuildProfile(existing, mod) }], typeof vue.revision === 'number' ? vue.revision : undefined)
+          const existing = providers[route] && typeof providers[route] === 'object' ? providers[route] : null
+          const done = await api.settings.mutate(KB_NS, [{ op: 'set', path: ['providers', route], value: kbBuildProfile(existing, mod, base) }], typeof vue.revision === 'number' ? vue.revision : undefined)
           return done !== null && done !== undefined && done.ok === true ? { ok: true } : { ok: false, reason: 'write_refused' }
         } catch (e) { return { ok: false, reason: 'refused' } }
       }
@@ -1102,6 +1106,23 @@ window.__ModuleLoader__.load({
               connect: kbConnect,
               // The Ollama screen: since 2026-12-08 it is the « Local » filter of Settings › AI Providers and Models › Providers.
               Panel,
+              // The page « This Computer » of AI Providers & Models (kybernos-db, screens/provs-pages.js) draws the same cards with the same words: which model fits,
+              // what it is for, why an install failed or was refused, what a Hugging Face link holds.
+              cards: (ramGo) => {
+                const etat = (mod) => (typeof ramGo === 'number' ? kbEtat(mod, ramGo) : 'inconnu')
+                const card = (mod) => ({
+                  id: mod.id, target: mod.cible === undefined ? mod.id : mod.cible, use: mod.use || '', for: mod.use ? kbUseWord(mod.use) : '', engine: mod.engine === 'onnx' ? 'ONNX' : 'Ollama', gb: mod.tailleGo, reco: mod.reco === true,
+                  about: typeof mod.role === 'string' ? m(mod.role) : (mod.role !== undefined ? descDe({ desc: mod.role }) : descDe(mod)), fits: etat(mod) !== 'lourd', chats: mod.engine !== 'onnx' && (mod.use === undefined || mod.use === 'chat' || mod.use === 'vision'),
+                })
+                return kbCartes(CATALOGUE.concat(PETITS), etat).map(card).concat(CATALOGUE.filter((mod) => mod.use === undefined).map((mod) => ({ ...card(mod), reco: false })))
+              },
+              // A model of this computer goes into the chat: one of the list, one read from Hugging Face, or one LM Studio holds.
+              wire: (id, lmstudio) => kbWire(lmstudio === true ? { id, input: ['text'] } : (CATALOGUE.find((x) => x.id === id) || { id, input: ['text'] }), lmstudio === true ? ROUTE_LMSTUDIO : ROUTE_LOCALE, lmstudio === true ? BASE_LMSTUDIO : undefined),
+              adopt: kbAdopter,
+              same: kbMemeModele,
+              link: parseHF,
+              why: (line) => { const c = kbCauseEchec(line); return c.cle !== null ? m(c.cle) : c.brut },
+              refused: (code) => { const cle = kbRefusInstall(code); return cle === null ? '' : m(cle) },
             }
             try { window.__KB_LOCAL__ = seam; window.dispatchEvent(new Event('kybernos-local:ready')) } catch (e) { /* no window */ }
             return () => { try { if (window.__KB_LOCAL__ === seam) delete window.__KB_LOCAL__ } catch (e) { /* no window */ } }

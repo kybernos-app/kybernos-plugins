@@ -47,6 +47,7 @@
       React.useEffect(() => {
         if (shown === false) return undefined
         const act = async (action, path, name) => {
+          if (action === 'delete') return { ok: false, error: '' }
           const r = await host.call('kybers/art-action', Object.assign({ action: action, path: path }, name === undefined ? {} : { name: name })).catch(() => null)
           if (r === null || r === undefined || r.ok !== true) return { ok: false, error: r !== null && r !== undefined ? String(r.error || '') : '' }
           if (action !== 'reveal') await load(undefined, true)

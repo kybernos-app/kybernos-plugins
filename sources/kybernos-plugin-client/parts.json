@@ -30,6 +30,7 @@
     { "file": "14j-workspace-environment.js", "from": "// ── Workspace environments panel" },
     { "file": "14k-workspace-screens.js", "from": "// ── Workspaces, for the screens of kybernos-db" },
     { "file": "14l-creation-screens.js", "from": "// ── Creations, Dashboards and Documents, for the screens of kybernos-db" },
+    { "file": "14m-model-screens.js", "from": "// ── AI Providers & Models, for the screens of kybernos-db" },
     { "file": "15-deliverables-renderers.js", "from": "// ── typage des livrables ──" },
     { "file": "16-miniapp-runtime.js", "from": "// ── Runtime MiniApp générique" },
     { "file": "17-automations-page.js", "from": "// ── Page Tâches planifiées" },

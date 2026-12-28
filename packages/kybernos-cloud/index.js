@@ -83,6 +83,7 @@ import { createMandateStore } from './kyby-mandate-store.mjs'
 import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
 import { createAgentLimits } from './agent-limits.mjs'
+import { createAnswerLedger } from './answer-ledger.mjs'
 import { LIMITS_SEAM, createLimitsHost, jsonFile, stopWorker } from './agent-limits-host.mjs'
 import { createAppGate, createAppRules, usesOf } from './app-rules.mjs'
 import { createUntrustedChats, isSafeReadTool, riskOf, bringsUntrusted, opensAddress, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
@@ -6771,6 +6772,17 @@ const mountTurnUsage = (ctx) => {
 const limitsFile = (name) => jsonFile(() => join(dshHome(), 'kybernos', name))
 const agentLimits = createAgentLimits({ files: { limits: limitsFile('agent-limits.json'), spend: limitsFile('agent-spend.json') } })
 let limitsHost = null
+// Who used which model, for the page « Usage » (answer-ledger.mjs).
+const answers = createAnswerLedger({ file: limitsFile('answer-ledger.json') })
+const noteAnswer = (ctx, session, event) => {
+  const u = event?.type === 'assistant/message' ? event.data?.usage : null
+  if (u === null || u === undefined || typeof u !== 'object' || typeof session?.id !== 'string') return
+  const from = event.data.message?.source ?? {}
+  const price = globalThis[Symbol.for('kybernos.usdOf')]
+  let usd = null
+  try { usd = typeof price === 'function' ? price(from.provider, from.model, { input: u.inputTokens || 0, output: u.outputTokens || 0, cacheRead: u.cacheReadTokens || 0, cacheWrite: u.cacheWriteTokens || 0 }) : null } catch (e) { usd = null }
+  answers.note({ chat: chatRootOf(ctx, session.id), agent: limitsHost.agentsOf(session.id)[0], provider: from.provider, model: from.model, usage: u, usd })
+}
 const mountAgentLimits = (ctx) => {
   const sessions = () => ctx.get('sessions')
   const teams = () => globalThis[Symbol.for('kybernos.agentTeams')]
@@ -6795,6 +6807,7 @@ const mountAgentLimits = (ctx) => {
   })
   ctx.on('tools/result', (exec) => { try { limitsHost.result(exec) } catch (e) { /* the call is not held up by this */ } })
   ctx.on('session/event', (session, event) => { try { limitsHost.event(session, event) } catch (e) { /* the answer is not held up by this */ } })
+  ctx.on('session/event', (session, event) => { try { noteAnswer(ctx, session, event) } catch (e) { /* the answer is not held up by this */ } })
   try { globalThis[LIMITS_SEAM] = limitsHost.seam } catch (e) { /* the other bundles then start an agent as before: its tools are still held here */ }
   return limitsHost.gate
 }
@@ -7685,6 +7698,7 @@ const ROUTES = [
   { path: '/kybernos-cloud/approvals/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => approvalsThread.stop(body) },
   { path: '/kybernos-cloud/approvals/rules', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : approvalsThread.setRules(body, threadPerson(req))) },
   // What the person lets each AI agent do (agent-limits.mjs): read and set by their own page only, like the rules above.
+  { path: '/kybernos-cloud/answers', method: 'GET', guarded: true, strict: true, session: true, run: (req) => answers.view(Number(queryOf(req).get('days')) || 30) },
   { path: '/kybernos-cloud/agent-limits', method: 'GET', guarded: true, strict: true, session: true, run: () => limitsHost === null ? { ok: false, error: 'unavailable' } : limitsHost.view() },
   { path: '/kybernos-cloud/agent-limits/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : limitsHost === null ? { ok: false, error: 'unavailable' } : limitsHost.set(body)) },
   // What the person lets their agents do with each app (app-rules.mjs): read and set by the page « Apps » only.

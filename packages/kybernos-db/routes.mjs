@@ -434,7 +434,7 @@ export const siteHandler = (site) => async (req, res) => {
 /** The files of screens/, by name: nothing else of that folder is served. */
 export const SCREEN_FILES = {
   '': ['index.html', 'text/html; charset=utf-8'],
-  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'samples', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'qr', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'talks', 'publish', 'supply', 'goods', 'making', 'view3d', 'plant', 'care', 'till', 'money', 'money-invoice', 'money-services', 'money-expense', 'money-bank', 'money-books', 'rules', 'skills', 'skills-team', 'skills-kaby', 'approvals', 'agents', 'agents-pages', 'agents-trial', 'kit', 'apps', 'apps-pages', 'spaces', 'spaces-pages', 'made', 'made-pages', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
+  ...Object.fromEntries(['icons', 'texts', 'model', 'display', 'app', 'search', 'board', 'comment', 'kaby', 'samples', 'rights', 'activity', 'knowledge', 'helpdesk', 'helpdesk-smart', 'creative', 'creative-tools', 'creative-image', 'creative-sound', 'creative-video', 'memory', 'smart', 'dash', 'commerce', 'ideas', 'estate', 'work', 'planning', 'team', 'projects', 'hours', 'leave', 'payroll', 'qr', 'contracts', 'recruiting', 'fleet', 'resources', 'events', 'courses', 'talks', 'publish', 'supply', 'goods', 'making', 'view3d', 'plant', 'care', 'till', 'money', 'money-invoice', 'money-services', 'money-expense', 'money-bank', 'money-books', 'rules', 'skills', 'skills-team', 'skills-kaby', 'approvals', 'agents', 'agents-pages', 'agents-trial', 'kit', 'apps', 'apps-pages', 'spaces', 'spaces-pages', 'made', 'made-pages', 'provs', 'provs-pages', 'notes', 'notes-editor', 'notes-graph', 'notes-board', 'notes-scene'].map((n) => [n + '.js', [n + '.js', 'text/javascript; charset=utf-8']])),
   'screens.css': ['screens.css', 'text/css; charset=utf-8'],
   'smart.css': ['smart.css', 'text/css; charset=utf-8'],
   'planning.css': ['planning.css', 'text/css; charset=utf-8'],
@@ -456,6 +456,7 @@ export const SCREEN_FILES = {
   'apps.html': ['apps.html', 'text/html; charset=utf-8'],
   'spaces.html': ['spaces.html', 'text/html; charset=utf-8'],
   'made.html': ['made.html', 'text/html; charset=utf-8'],
+  'models.html': ['models.html', 'text/html; charset=utf-8'],
   'kit.css': ['kit.css', 'text/css; charset=utf-8'],
   'notes.html': ['notes.html', 'text/html; charset=utf-8'],
   'notes.css': ['notes.css', 'text/css; charset=utf-8'],

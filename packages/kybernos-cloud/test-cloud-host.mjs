@@ -823,6 +823,8 @@ try {
     '/kybernos-cloud/computers/settings', '/kybernos-cloud/computers/settings/set',
     // What the person lets each AI agent do (agent-limits.mjs).
     '/kybernos-cloud/agent-limits', '/kybernos-cloud/agent-limits/set',
+    // Which model answered in which chat, for whom, day by day (answer-ledger.mjs).
+    '/kybernos-cloud/answers',
     // What the person lets their agents do with each app, and the actions of a connected app (app-rules.mjs).
     '/kybernos-cloud/app-rules', '/kybernos-cloud/app-rules/set', '/kybernos-cloud/connections/tools',
     // Sharing with Kybernos (lot 8): the person's shares, sending one (checked by the server first), withdrawing it, the community catalogue and its install counter.

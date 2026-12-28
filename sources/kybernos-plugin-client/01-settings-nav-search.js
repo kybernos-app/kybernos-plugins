@@ -576,8 +576,11 @@ const kbSettingsPopupOf = (names) => {
 // </kb-settings-popups>
 // Set by the window itself (KbSettingsPopup) while it is mounted: `(id) => boolean`, false when the section is not there.
 let kbSettingsPopupOpen = null
+// Set by the module « AI Providers & Models » (14m-model-screens.js): `(names) => boolean`, true when it took the page.
+let kbModelsPageOpen = null
 const kbOpenSettingsPage = (names) => {
   try {
+    if (kbModelsPageOpen !== null && kbModelsPageOpen(names) === true) return
     const popup = kbSettingsPopupOf(names)
     if (popup !== null && kbSettingsPopupOpen !== null && kbSettingsPopupOpen(popup) === true) return
     if (kbOpenDshSettings() !== true) return
