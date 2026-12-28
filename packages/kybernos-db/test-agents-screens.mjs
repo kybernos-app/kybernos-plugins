@@ -27,6 +27,18 @@ const scripts = [...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
 const ours = src('agents.js') + '\n' + src('agents-pages.js') + '\n' + src('agents-trial.js')
 const core = read('../kybernos-plugin/client.js')
 
+test('communication choices stay within the catalog; the private widget draft is scoped to one agent', () => {
+  const rows = [{ slug: 'GMAIL' }, { slug: 'slack' }, { slug: 'unknown' }]
+  const context = { localStorage: { getItem: k => k.endsWith(':one') ? '{"greeting":"Hello","position":"left"}' : null }, aeT: (_, en) => en }
+  const api = runInNewContext(between(ours, 'const aeServices =', 'const aeBubble =') + '\n;({ aeMatches, aeDraft })', context)
+  assert.deepEqual(api.aeMatches('mail', rows), [rows[0]])
+  assert.deepEqual(api.aeMatches('slack', rows), [rows[1]])
+  assert.equal(api.aeDraft({ name: 'one' }).greeting, 'Hello')
+  assert.equal(api.aeDraft({ name: 'two' }).position, 'right')
+  context.localStorage.getItem = () => '{'
+  assert.equal(api.aeDraft({ name: 'one' }).position, 'right')
+})
+
 test('the page is served with a session only, holds no script of its own, and starts last', async () => {
   const r = await get(SCREENS_ROUTE + 'agents.html?app=agents&lang=fr')
   assert.equal(r.status, 200)
