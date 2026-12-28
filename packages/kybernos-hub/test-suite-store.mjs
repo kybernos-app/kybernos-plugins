@@ -13,6 +13,33 @@ const ok = (nom, cond, detail) => { total++; if (cond) console.log('  ✓ ' + no
 let def
 new Function('window', source)({ __ModuleLoader__: { load: (d) => { def = d } } })
 const T = def.factory().__test
+// Run the panel's reload callback with deferred maintenance and no network.
+{
+  const body = source.split('const recharger = React.useCallback(async () => {')[1].split('}, [])')[0]
+  const makeReload = new Function('gestionnaire', 'lireJson', 'setCharge', 'deballer', 'modulesOutils', `return async () => {${body}}`)
+  const pending = []
+  const read = async url => {
+    if (url === '/kybernos-maintenance/state') return new Promise(resolve => pending.push(resolve))
+    return url === '/kybernos-hub/suite' ? { ok: true, modules: [] } : null
+  }
+  let state = { etat: 'loading' }
+  const reload = makeReload(() => null, read, value => { state = typeof value === 'function' ? value(state) : value }, T.deballer, () => [])
+  const tick = () => new Promise(resolve => setImmediate(resolve))
+  const first = reload()
+  await tick()
+  ok('the catalogue renders with unknown compatibility before maintenance responds', state.etat === 'ok' && state.maint === null)
+  const second = reload()
+  await tick()
+  const current = state.suite
+  pending[1]({ global: 'current' })
+  await second
+  await tick()
+  ok('the compatibility result enriches the current catalogue', state.maint?.global === 'current' && state.suite === current)
+  pending[0]({ global: 'stale' })
+  await first
+  await tick()
+  ok('a stale response cannot replace the current verdict', state.maint?.global === 'current' && state.suite === current)
+}
 const bil = (o) => o !== null && typeof o === 'object' && typeof o.fr === 'string' && o.fr.length > 8 && typeof o.en === 'string' && o.en.length > 8
 
 console.log('the catalogue says what the page draws')

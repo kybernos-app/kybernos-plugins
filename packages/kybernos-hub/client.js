@@ -2036,9 +2036,10 @@ window.__ModuleLoader__.load(((m) => {
             if (deballer(premier) !== null) return premier
             return Promise.resolve().then(() => mgr.listBundles()).catch(() => null)
           }
-          const [suite, maint, rep, tools, coffre, reg, brou] = await Promise.all([
+          // A slow version check must not hold the catalogue on its loading screen.
+          const maintenance = lireJson('/kybernos-maintenance/state')
+          const [suite, rep, tools, coffre, reg, brou] = await Promise.all([
             lireJson('/kybernos-hub/suite'),
-            lireJson('/kybernos-maintenance/state'),
             lireBundles(),
             lireJson('/kybernos/tools/state'),
             lireJson('/kybernos-vault/browser/status'),
@@ -2049,9 +2050,13 @@ window.__ModuleLoader__.load(((m) => {
           const bundles = deballer(rep)
           const registre = reg !== null && reg.ok === true && Array.isArray(reg.plugins) && Array.isArray(reg.points) ? Object.assign({}, reg, { plugins: reg.plugins.map(enFrancais) }) : null
           const brouillons = registre !== null && brou !== null && brou.ok === true && Array.isArray(brou.drafts) ? brou.drafts : []
-          if (suite === null || suite.ok !== true) { setCharge({ etat: 'error', suite: null, bundles, maint, registre: null, brouillons: [] }); return }
+          if (suite === null || suite.ok !== true) { setCharge({ etat: 'error', suite: null, bundles, maint: null, registre: null, brouillons: [] }); return }
           suite.modules = modulesOutils(tools, coffre).concat(suite.modules)
-          setCharge({ etat: 'ok', suite, bundles, maint, registre, brouillons })
+          setCharge({ etat: 'ok', suite, bundles, maint: null, registre, brouillons })
+          // Compatibility stays unknown until this particular catalogue gets a verdict.
+          maintenance.then(result => {
+            if (result !== null) setCharge(current => current.suite === suite ? { ...current, maint: result } : current)
+          })
         }, [])
 
         React.useEffect(() => {
