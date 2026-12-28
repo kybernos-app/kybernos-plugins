@@ -1347,6 +1347,9 @@ const kbHome = () => {
   return (f !== null && typeof f.home === 'string' && f.home.length > 0) ? f.home : null
 }
 const kbScope = (sid) => (typeof sid === 'string' && sid.length > 0) ? sid : kbSid
+// DSH 0.4 moved the timer to the standard service namespace.
+const kbRcContracts = /^v?0\.4\.0(?:-rc\.|\+|$)/.test(globalThis.window?.__DSH_BOOT__?.release?.version || '')
+const kbTimerKey = kbRcContracts ? 'std:timer' : 'timer'
 const kbWf = () => ((kbCtx !== null && kbCtx !== undefined && kbCtx.remote !== null && kbCtx.remote !== undefined && kbCtx.remote.workspaceFiles !== null && kbCtx.remote.workspaceFiles !== undefined) ? kbCtx.remote.workspaceFiles : null)
 
 const kbReadText = async (wf, path, limit) => {
@@ -1665,4 +1668,3 @@ const kbWfCards = (graphe) => graphe.noeuds.map((d) => {
   const label = adv === true ? kbe('adversarial') : kbe(nt.b)
   return { id: String(d.id), trg: false, kind: adv === true ? KB_WF_ADV.k : nt.k, icon: adv === true ? KB_WF_ADV.g : nt.g, title: String(d.label === undefined ? '?' : d.label), kindLabel: label, sub: roles, chips: [roles !== '' ? roles : mode], st: null, desc: mode, cells: [], tip: roles + (roles !== '' ? ' · ' : '') + mode }
 })
-

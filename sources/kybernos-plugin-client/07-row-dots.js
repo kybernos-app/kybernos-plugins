@@ -517,7 +517,7 @@ return {
   // `startSession`/`openSession` ne faisaient RIEN, silencieusement (clic
   // « Nouvelle automation » sans effet). Déclaré, le runtime attend le
   // service avant d'activer l'entrée.
-  inject: ['timer', 'slots', 'remote', 'remote.pluginInventory', 'remote.pluginManager', 'sessions', 'workspaces', 'uiWorkspace'],
+  inject: [kbTimerKey, 'slots', 'remote', 'remote.pluginInventory', 'remote.pluginManager', 'sessions', 'workspaces', 'uiWorkspace'],
   apply(ctx) {
     kbCtx = ctx
     // Shim `settingsScope` (posé le 28/09) : dsh-relay declare ce service dans
@@ -532,7 +532,7 @@ return {
       }
     } catch (e) { /* jamais bloquant */ }
     const slots = ctx.get('slots')
-    const timerSvc = ctx.get('timer')
+    const timerSvc = ctx.get(kbTimerKey)
     if (slots === undefined) {
       console.error('[kybers] slots service unavailable: no interface')
       return

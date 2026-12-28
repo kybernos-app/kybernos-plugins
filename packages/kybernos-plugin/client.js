@@ -3850,6 +3850,9 @@ const kbHome = () => {
   return (f !== null && typeof f.home === 'string' && f.home.length > 0) ? f.home : null
 }
 const kbScope = (sid) => (typeof sid === 'string' && sid.length > 0) ? sid : kbSid
+// DSH 0.4 moved the timer to the standard service namespace.
+const kbRcContracts = /^v?0\.4\.0(?:-rc\.|\+|$)/.test(globalThis.window?.__DSH_BOOT__?.release?.version || '')
+const kbTimerKey = kbRcContracts ? 'std:timer' : 'timer'
 const kbWf = () => ((kbCtx !== null && kbCtx !== undefined && kbCtx.remote !== null && kbCtx.remote !== undefined && kbCtx.remote.workspaceFiles !== null && kbCtx.remote.workspaceFiles !== undefined) ? kbCtx.remote.workspaceFiles : null)
 
 const kbReadText = async (wf, path, limit) => {
@@ -4168,7 +4171,6 @@ const kbWfCards = (graphe) => graphe.noeuds.map((d) => {
   const label = adv === true ? kbe('adversarial') : kbe(nt.b)
   return { id: String(d.id), trg: false, kind: adv === true ? KB_WF_ADV.k : nt.k, icon: adv === true ? KB_WF_ADV.g : nt.g, title: String(d.label === undefined ? '?' : d.label), kindLabel: label, sub: roles, chips: [roles !== '' ? roles : mode], st: null, desc: mode, cells: [], tip: roles + (roles !== '' ? ' · ' : '') + mode }
 })
-
 // ── The AI Agent Teams seam (`kybernos.agentTeams`)
 // What another plugin (Kybernos Connect, which routes a messaging connection to an agent) may know of the person's teams: their ids,
 // names, look and, for one team, its mission and its roles' routes. Filled from the teams the page last loaded (`kybers/load`); nothing
@@ -9301,7 +9303,7 @@ return {
   // `startSession`/`openSession` ne faisaient RIEN, silencieusement (clic
   // « Nouvelle automation » sans effet). Déclaré, le runtime attend le
   // service avant d'activer l'entrée.
-  inject: ['timer', 'slots', 'remote', 'remote.pluginInventory', 'remote.pluginManager', 'sessions', 'workspaces', 'uiWorkspace'],
+  inject: [kbTimerKey, 'slots', 'remote', 'remote.pluginInventory', 'remote.pluginManager', 'sessions', 'workspaces', 'uiWorkspace'],
   apply(ctx) {
     kbCtx = ctx
     // Shim `settingsScope` (posé le 28/09) : dsh-relay declare ce service dans
@@ -9316,7 +9318,7 @@ return {
       }
     } catch (e) { /* jamais bloquant */ }
     const slots = ctx.get('slots')
-    const timerSvc = ctx.get('timer')
+    const timerSvc = ctx.get(kbTimerKey)
     if (slots === undefined) {
       console.error('[kybers] slots service unavailable: no interface')
       return
