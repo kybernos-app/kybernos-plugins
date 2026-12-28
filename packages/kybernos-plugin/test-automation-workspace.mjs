@@ -139,14 +139,22 @@ try {
   assert.equal(book.created.length, before)
   ok('removal preview returns only matching names, including default and missing targets, without creating anything')
 
-  // the engine cannot make a workspace → what it always did
+  // A missing destination may not implicitly grant the first workspace's context.
+  const refuseUnscoped = async () => {
+    const count = book.sessions.length
+    const task = await make()
+    const reply = (await api({ action: 'run-now', id: task.id })).json
+    assert.equal(reply.ok, false)
+    assert.match(reply.error, /Automation workspace unavailable/)
+    assert.equal(book.sessions.length, count)
+  }
   book.noCreate = true
-  assert.deepEqual(await run(await make()), { workspaceId: 'ws-first' })
+  await refuseUnscoped()
   book.noCreate = false
   book.failCreate = true
-  assert.deepEqual(await run(await make()), { workspaceId: 'ws-first' })
+  await refuseUnscoped()
   book.failCreate = false
-  ok('when the dedicated workspace cannot be made (an older registry, a refusal) the first workspace is used, as before: a run is never lost')
+  ok('when the dedicated workspace is unavailable no session is created in another project')
 
   // the route keeps, sets, clears and refuses
   const set = (await api({ action: 'update', id: t1.id, task: Object.assign({}, base, { workspaceHint: 'ws-mine' }) })).json
@@ -213,8 +221,8 @@ assert.equal(exportFn.indexOf('workspace'), -1, 'an exported file never carries 
 ok('the form, the detail line, the copy and the export are wired the right way')
 const host = readFileSync(join(here, 'index.js'), 'utf8')
 assert.ok(/kbTaskWorkspaceId = async \(task\) => \{[\s\S]{0,600}autoWsChoose\(task\.workspaceHint, list\)/.test(host), 'the host chooses with the shared rule')
-assert.ok(host.includes('return autoWsIdOf(list[0])'), 'the first workspace stays the last resort')
-ok('the host chooses with the shared rule and keeps the first workspace as the last resort')
+assert.ok(!host.includes('return autoWsIdOf(list[0])'), 'list order is not authority')
+ok('the host chooses with the shared rule and never borrows the first workspace')
 // UJ-136: Creations of a chat that is an automation run reads the last normal chat's folder, not the run's own.
 {
   const dir = '/h/.dsh/kybernos/automations'

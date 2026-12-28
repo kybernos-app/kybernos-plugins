@@ -2577,8 +2577,7 @@ function boot(ctx) {
     // par le client (startSession + prefill draft) à son prochain poll.
     // Where a run lands (automation-workspace.mjs): the workspace the automation names, else ONE dedicated workspace, « Automations »,
     // which adopts <dsh home>/kybernos/automations (created on first use; `create` returns the existing workspace for a folder it
-    // already owns, so asking every time is safe). Only when the engine cannot create one (an older registry, an unwritable folder)
-    // does it keep what it always did: the first workspace of the list.
+    // already owns). If that fails, never borrow another project's folders or private prompt.
     const kbDedicatedWorkspaceId = async (w) => {
       if (typeof w.create !== 'function') return null
       try {
@@ -2605,10 +2604,7 @@ function boot(ctx) {
         const list = w.list()
         const pick = autoWsChoose(task.workspaceHint, list)
         if (pick.id !== null) return pick.id
-        const dedicated = await kbDedicatedWorkspaceId(w)
-        if (dedicated !== null) return dedicated
-        if (Array.isArray(list) === false || list.length === 0) return null
-        return autoWsIdOf(list[0])
+        return await kbDedicatedWorkspaceId(w)
       } catch (e) { return null }
     }
     // The sessions this plugin started for an automation set to `ask`: the MCP gate below applies to them
@@ -3056,8 +3052,9 @@ function boot(ctx) {
       }
       if (reused === false) {
         const workspaceId = await kbTaskWorkspaceId(task)
+        if (workspaceId === null) throw new Error('Automation workspace unavailable. Choose a workspace or restore the Automations folder.')
         runWorkspace = workspaceId
-        const created = await sc.create(workspaceId !== null ? { workspaceId } : {})
+        const created = await sc.create({ workspaceId })
         sessionId = unwrap(created, 'sessionId')
         if (sessionId === null) throw new Error('session.create returned no sessionId')
         if (homeMode === true) {
