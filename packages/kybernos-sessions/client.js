@@ -2564,53 +2564,6 @@ window.__ModuleLoader__.load(((m) => {
     // a switch would only be GUI decoration.
     let kbCtx = null
 
-    /** The CONFIGURED models, read from the harness settings service — the same
-     *  source as the Models page, so never copied here. Each route carries
-     *  EITHER `models[]` OR `modelOverrides.<id>`: the harness refuses both
-     *  together. Returns `null` if the list is unreadable (and not `[]`, which means
-     *  « no model configured »): mixing the two up would make people think of an
-     *  empty harness. */
-    const kbModeles = () => {
-      try {
-        const svc = (kbCtx === null || typeof kbCtx.get !== 'function') ? null : kbCtx.get('remote.settings')
-        if (svc === null || svc === undefined || typeof svc.describe !== 'function') return Promise.resolve(null)
-        return svc.describe().then((resp) => {
-          if (resp === null || resp === undefined || resp.ok !== true) return null
-          const v = (resp.value === null || resp.value === undefined) ? {} : resp.value
-          const ns = (Array.isArray(v.namespaces) ? v.namespaces : []).filter((n) => n !== null && n !== undefined && n.ns === 'llm-pi-ai')[0]
-          if (ns === undefined) return []
-          const prov = (ns.value !== null && ns.value !== undefined && typeof ns.value.providers === 'object') ? ns.value.providers : {}
-          const vus = {}
-          const out = []
-          // `entree`: the declared modalities (a wired field of the catalogue). The
-          // health probe uses it so as not to ping an image model with
-          // text — the Study model setting ignores this field.
-          const ajouter = (route, id, entree) => {
-            if (typeof route !== 'string' || route.length === 0 || typeof id !== 'string' || id.length === 0) return
-            const cle = route + '/' + id
-            if (vus[cle] === true) return
-            vus[cle] = true
-            out.push({ route, id, cle, entree: Array.isArray(entree) ? entree : null })
-          }
-          for (const route of Object.keys(prov)) {
-            const prof = (prov[route] !== null && typeof prov[route] === 'object') ? prov[route] : {}
-            for (const mo of (Array.isArray(prof.models) ? prof.models : [])) {
-              if (mo !== null && typeof mo === 'object') ajouter(route, mo.id, mo.input)
-            }
-            const ov = (prof.modelOverrides !== null && typeof prof.modelOverrides === 'object') ? prof.modelOverrides : {}
-            for (const id of Object.keys(ov)) {
-              const ro = (ov[id] !== null && typeof ov[id] === 'object') ? ov[id] : {}
-              ajouter(route, id, ro.input)
-            }
-          }
-          out.sort((a, b) => (a.route === b.route
-            ? (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0))
-            : (a.route < b.route ? -1 : 1)))
-          return out
-        }).catch(() => null)
-      } catch (e) { return Promise.resolve(null) }
-    }
-
     // ── « Kybernos only » organisation of the Settings dialog (variant D) ──
     // Zero core patch: the nav is put back in order INSIDE the DOM (the observ-
     // er heals it when the shell redraws it), « My space » is hidden
@@ -2911,21 +2864,20 @@ window.__ModuleLoader__.load(((m) => {
     // ═══════════════════════════════════════════════════════════════════════════
     // Model health — what the "study model" reports.
     //
-    // The `brain` setting (Kybernos Settings) names the study model. When it is set, the configured models are
-    // probed on the host (one real, tiny call each); a model that no longer answers is reported. Setting empty =
-    // nobody is watching: no alert, even when the host is silent — we do not shout about a watch nobody asked for.
+    // The health of a model is what happened the last time it was used, read by the host in the journal of the calls (traffic-health.mjs):
+    // nothing calls a model just to see whether it answers. A model whose last use failed is reported.
     //
-    // This bundle owns the PROBE and the state, and draws nothing. The alert lives in the AI Providers and Models tab
+    // This bundle owns the READING and the state, and draws nothing. The alert lives in the AI Providers and Models tab
     // only (user rule, 26/09/2026): kybernos-models renders it there, as a chip on the tab bar. The two bundles
     // meet on a small public contract, so neither imports the other:
     //   · `window.__kybernosHealth` = { version: 1, get(), recheck(), hide() } — `get()` is the view below, or
-    //     `null` when there is nothing to say; `recheck()` forces a new probe; `hide()` silences it for one hour;
+    //     `null` when there is nothing to say; `recheck()` asks each model in alert once, for the person who pressed; `hide()` silences it for one hour;
     //   · a `kybernos-health` event on `window`, fired after every change (read `get()` again).
     // Either bundle may be absent: without the chip nothing is drawn, without this bus the chip stays hidden.
     // ═══════════════════════════════════════════════════════════════════════════
-    const SANTE_INTERVALLE = 18000000 // re-probe every 5 hours
+    const SANTE_INTERVALLE = 300000 // the journal is read again every 5 minutes
     let santeEtat = null // last verdict from the host
-    let santeEnCours = null // one probe at a time, shared
+    let santeEnCours = null // one reading at a time, shared
     let santeVerifie = false // a forced re-check is running
     // "Hide" lasts one hour and survives a reload: without that, a page refresh would bring back the alert that
     // was just dismissed.
@@ -2999,44 +2951,26 @@ window.__ModuleLoader__.load(((m) => {
       } catch (e) { /* no event support: the chip reads get() when it mounts */ }
     }
 
-    /** Probes the host. Resolves `null` when there is nothing to say (no study model, silent service, unreadable
-     *  list) — never an exception. */
+    /** The verdict of the banner from what the host read in the journal of the calls: each model as it was the last time it was used. Pure. */
+    const santeDuTrafic = (t) => (t === null || t === undefined || typeof t !== 'object' || !Array.isArray(t.alertes) ? null
+      : { actif: true, total: Number(t.total) || 0, tousEnEchec: t.tousEnEchec === true && t.total > 1, verifieA: typeof t.verifieA === 'string' ? t.verifieA : null, alertes: t.alertes })
+
+    /** Reads the health of the models. Nothing calls a model by itself (owner, 2026-12-28: a check spends tokens): the reading is what happened at the last
+     *  use of each. `force` is the person's « Check again »: the models in alert, and only those, get one tiny real call. Resolves `null` when there is
+     *  nothing to say (silent host, unreadable answer), never an exception. */
     const kbSanteSonde = (force) => {
-      // Hiding also stops the probe: an hour without an alert is an hour without real calls — a reading costs
-      // tokens and rate limit.
-      if (force !== true && santeEstTaise()) return Promise.resolve(null)
       if (santeEnCours !== null) return santeEnCours
       santeEnCours = (async () => {
         try {
-          const lire = await fetch('/kybernos-sessions/settings', { method: 'GET' })
-          if (!lire.ok) return null
-          const reg = await lire.json()
-          // Nobody is watching when the Study model in force is none (set to None, or Automatic with nothing connected): no probe.
-          // An older host does not say what is in force: then the old rule, a model picked by the person is watching.
-          const brain = (reg !== null && typeof reg === 'object' && reg.reglages !== undefined && typeof reg.reglages.brain === 'string') ? reg.reglages.brain : ''
-          const actif = reg !== null && typeof reg === 'object' && reg.etude !== null && typeof reg.etude === 'object'
-            ? reg.etude.actif === true
-            : (brain !== '' && brain !== 'none')
-          if (!actif) return null
-          const tous = await kbModeles()
-          if (tous === null || tous.length === 0) return null
-          // Only models that can answer a TEXT message are probed: an image, audio or video model declared without
-          // text input cannot answer a ping, and its silence would say nothing useful — counting it as "not
-          // answering" would be a false witness. An EMPTY list = modality not declared (measured: the 14 text
-          // models of the Groq/zai/ollama profile do not declare `input`; the harness renders them as an empty
-          // array). "Not declared" is not "no text": we probe. Only a model that EXPLICITLY declares modalities
-          // without text (image, audio, video) is left out.
-          const modeles = tous.filter((m) => m.entree === null || m.entree === undefined ||
-            m.entree.length === 0 || m.entree.includes('text'))
-          if (modeles.length === 0) return null
-          const reponse = await fetch('/kybernos-sessions/brain/health', {
+          const suspects = force === true && santeEtat !== null && Array.isArray(santeEtat.alertes) ? santeEtat.alertes.map((a) => String(a.cle)).slice(0, 12) : []
+          const reponse = await fetch('/kybernos-sessions/brain/health', suspects.length === 0 ? { method: 'GET' } : {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ models: modeles.map((m) => m.cle), force: force === true })
+            body: JSON.stringify({ models: suspects, manuel: true })
           })
           if (!reponse.ok) return null
-          const etat = await reponse.json()
-          return (etat !== null && typeof etat === 'object') ? etat : null
+          const lu = await reponse.json()
+          return lu !== null && typeof lu === 'object' ? santeDuTrafic(lu.trafic) : null
         } catch (e) { return null }
       })()
       const fin = () => { santeEnCours = null }
@@ -3066,7 +3000,7 @@ window.__ModuleLoader__.load(((m) => {
         return kbSanteSonde(true).then((etat) => { if (etat !== null) santeEtat = etat }).then(fin, fin)
       },
       hide: () => {
-        santeTaire() // one hour without the alert, and without probing
+        santeTaire() // one hour without the alert
         santeAvertir()
       }
     }
@@ -3091,8 +3025,7 @@ window.__ModuleLoader__.load(((m) => {
       return false
     }
 
-    /** Watching: on load, every 5 hours, and after the chat's model changes (rule: "when a session opens and after
-     *  a model change"). */
+    /** Watching: the journal is read on load and every 5 minutes. No model is called. */
     const suivreSante = () => {
       // Same guard as `suivreTitres`: without a DOM (test harness) neither the bus nor a timer is set.
       if (typeof document === 'undefined' || typeof window === 'undefined') return () => {}
@@ -3110,22 +3043,10 @@ window.__ModuleLoader__.load(((m) => {
       }
       const premier = setTimeout(() => planifier(false), 2000)
       const minuteur = setInterval(() => planifier(false), SANTE_INTERVALLE)
-      // After a change of the chat's model: the composer button carries the current model in its aria-label, and
-      // that is the only stable trace.
-      let modeleVu = null
-      const surveillerModele = () => {
-        const b = document.querySelector('button[aria-label^="Select model"]')
-        const vu = b === null ? null : String(b.getAttribute('aria-label') || '')
-        if (vu === null) return
-        if (modeleVu !== null && vu !== modeleVu) planifier(true)
-        modeleVu = vu
-      }
-      const minuteurModele = setInterval(surveillerModele, 5000)
       window.__kybernosHealth = santeBus
       return () => {
         clearTimeout(premier)
         clearInterval(minuteur)
-        clearInterval(minuteurModele)
         if (window.__kybernosHealth === santeBus) delete window.__kybernosHealth
       }
     }
@@ -3180,7 +3101,7 @@ window.__ModuleLoader__.load(((m) => {
       // the entry stays « loading » (the same contract as kybernos/kybernos-theme).
       inject: ['slots'],
       // Pure pieces, exposed for test-journal.mjs, test-sante.mjs and test-language.mjs.
-      __test: { classerJournal, choisirLignes, estVivant, statutDe, noeudTexte, ancreDeTexte, memoireDuJournal, santeVue, santeCause, suivreSante, faitsChangements, genreDeCode, descripteur, kt, direErreur, ERR_REGLAGES, motAffiche, CATEGORIE_PAR_SLUG, MOTS_FR, ReglagesKybernos, rgRenommerGeneral, Pills, PlanAction, Pop, Copier,
+      __test: { classerJournal, choisirLignes, estVivant, statutDe, noeudTexte, ancreDeTexte, memoireDuJournal, santeVue, santeCause, santeDuTrafic, suivreSante, faitsChangements, genreDeCode, descripteur, kt, direErreur, ERR_REGLAGES, motAffiche, CATEGORIE_PAR_SLUG, MOTS_FR, ReglagesKybernos, rgRenommerGeneral, Pills, PlanAction, Pop, Copier,
         projectSession, indexSessions, readSessionPage, readSessionEvents, invalidateSessions, listerSessions, lireJournalSession, rafraichirEtats,
         SESSION_PAGE_PENDING_LIMIT, SESSION_PAGE_DONE_LIMIT, SESSION_PAGE_TTL, sessionPagePendingSize: () => SESSION_PAGE_PENDING.size, sessionPageDoneSize: () => SESSION_PAGE_DONE.size,
         sessionCacheGet, sessionList: () => LISTE },

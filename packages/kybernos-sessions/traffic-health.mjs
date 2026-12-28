@@ -9,13 +9,17 @@
 // Rules, all deliberate and all tested in test-traffic-health.mjs:
 //  - a model nobody calls is `unknown`, NEVER « down » (silence is not a failure);
 //  - only a real answer (`llm/answer`) proves life; a retry alone proves nothing but a doubt;
-//  - the window is the person's last 24 h by default, and older events are ignored;
+//  - the window is the person's last 30 days by default (a model's health is what happened the last time it was used,
+//    owner's rule of 2026-12-28), and older events are ignored;
+//  - a turn that ended on an error while the model had not answered is a failure of that model;
 //  - a provider we must not pay to ping (our own gateway, `kybernos`) is excluded by name, and an operator can
 //    extend the list with KB_NO_PROBE_PROVIDERS (comma separated);
 //  - so is the small model that runs on the phone (`phone-local`, the phone-model bundle's provider): the ping is not
 //    free there, it WAKES the model (an idle one is unloaded; loading takes longer than the 8 s limit, so the sweep
 //    wrote « No model is answering » on the AI provider tab, phone test 2026-11-20), and the app already says
 //    whether it is loading or ready (`/phone-model/state`). Its real chats still feed the traffic verdict.
+
+import { classerCode } from './brain-health.mjs'
 
 export const DEFAULT_EXCLUDED = ['kybernos', 'phone-local']
 
@@ -58,11 +62,15 @@ export const filterProbeable = (models, excluded = new Set(DEFAULT_EXCLUDED)) =>
  * The verdict the banner can show, from journal records: one entry per `provider/model` seen in the window.
  * `state`: `ok` (a real answer), `suspect` (the last thing seen was a retry), `unknown` (no traffic at all).
  */
-export const trafficHealth = (events, { now = Date.now(), windowMs = 24 * 3600 * 1000, maxModels = 200 } = {}) => {
+export const trafficHealth = (events, { now = Date.now(), windowMs = 30 * 24 * 3600 * 1000, maxModels = 200, maxUses = 8 } = {}) => {
   const since = now - Math.max(60_000, windowMs)
   const byModel = new Map()
+  const titles = new Map()
   for (const r of Array.isArray(events) ? events : []) {
-    if (!isObj(r) || r.type !== 'llm') continue
+    if (!isObj(r)) continue
+    if (r.type === 'session' && r.kind === 'title' && typeof r.session === 'string') { titles.set(r.session, String(r.title || '')); continue }
+    const ended = r.type === 'session' && r.kind === 'turn-end' && r.status === 'failed'
+    if (r.type !== 'llm' && !ended) continue
     const at = typeof r.at === 'number' ? r.at : 0
     if (at < since) continue
     const provider = typeof r.provider === 'string' ? r.provider : ''
@@ -71,33 +79,47 @@ export const trafficHealth = (events, { now = Date.now(), windowMs = 24 * 3600 *
     const cle = provider + '/' + model
     let entry = byModel.get(cle)
     if (entry === undefined) {
-      entry = { cle, provider, model, calls: 0, tokens: 0, lastOkAt: null, lastErrorAt: null, lastError: null }
+      entry = { cle, provider, model, calls: 0, tokens: 0, lastOkAt: null, lastErrorAt: null, lastError: null, lastDetail: null, uses: [] }
       byModel.set(cle, entry)
     }
     if (r.kind === 'answer') {
       entry.calls += 1
       entry.tokens += num(r.input) + num(r.output) + num(r.cache)
       entry.lastOkAt = Math.max(entry.lastOkAt ?? 0, at)
-    } else if (r.kind === 'retry') {
+      entry.uses.push({ at, ok: true, ms: num(r.ms), session: typeof r.session === 'string' ? r.session : '' })
+    } else if (r.kind === 'retry' || ended) {
       entry.lastErrorAt = Math.max(entry.lastErrorAt ?? 0, at)
-      entry.lastError = typeof r.error === 'string' ? r.error : (typeof r.detail === 'string' ? r.detail : 'retry')
+      entry.lastError = ended ? (typeof r.code === 'string' ? r.code : 'error') : (typeof r.error === 'string' ? r.error : (typeof r.detail === 'string' ? r.detail : 'retry'))
+      entry.lastDetail = typeof r.detail === 'string' ? r.detail : null
+      entry.uses.push({ at, ok: false, ms: 0, session: typeof r.session === 'string' ? r.session : '', error: entry.lastError, detail: entry.lastDetail })
     }
+    if (entry.uses.length > maxUses) entry.uses.shift()
   }
   const models = Array.from(byModel.values())
     .map((e) => ({
       ...e,
+      uses: e.uses.sort((a, b) => b.at - a.at).map((u) => ({ ...u, title: titles.get(u.session) || '' })),
       state: e.lastOkAt === null
         ? (e.lastErrorAt === null ? 'unknown' : 'suspect')
         : (e.lastErrorAt !== null && e.lastErrorAt > e.lastOkAt ? 'suspect' : 'ok')
     }))
     .sort((a, b) => (b.lastOkAt ?? 0) - (a.lastOkAt ?? 0))
     .slice(0, maxModels)
+  return verdictOf(models, { now, windowMs })
+}
+
+/** The failures worth a word in the banner: a limit or a network failure is not the model's fault. */
+export const alertsOf = (models) => models.filter((m) => m.state === 'suspect' && ['erreur', 'muet'].includes(classerCode(m.lastError, m.lastDetail || '').etat))
+  .map((m) => ({ cle: m.cle, route: m.provider, modele: m.model, code: m.lastError }))
+
+const verdictOf = (models, { now, windowMs }) => {
   const sains = models.filter((m) => m.state === 'ok').length
   return {
     source: 'trafic',
     verifieA: new Date(now).toISOString(),
     fenetreHeures: Math.round(windowMs / 3600_000),
     modeles: models,
+    alertes: alertsOf(models),
     total: models.length,
     sains,
     suspects: models.filter((m) => m.state === 'suspect').length,
@@ -107,8 +129,26 @@ export const trafficHealth = (events, { now = Date.now(), windowMs = 24 * 3600 *
   }
 }
 
+/**
+ * The checks asked by hand, laid over the traffic: a check newer than the last use says how the model is now.
+ * `checks`: { 'provider/model': { at, ok, ms, error, detail } }. Pure.
+ */
+export const withChecks = (health, checks, { now = Date.now() } = {}) => {
+  const by = new Map(health.modeles.map((m) => [m.cle, m]))
+  for (const [cle, c] of Object.entries(isObj(checks) ? checks : {})) {
+    const provider = providerOf(cle)
+    if (provider === '' || !isObj(c) || typeof c.at !== 'number' || now - c.at > health.fenetreHeures * 3600_000) continue
+    const was = by.get(cle) || { cle, provider, model: cle.slice(provider.length + 1), calls: 0, tokens: 0, lastOkAt: null, lastErrorAt: null, lastError: null, lastDetail: null, uses: [], state: 'unknown' }
+    const last = Math.max(was.lastOkAt ?? 0, was.lastErrorAt ?? 0)
+    const use = { at: c.at, ok: c.ok === true, ms: num(c.ms), session: '', title: '', hand: true, ...(c.ok === true ? {} : { error: String(c.error || 'error'), detail: typeof c.detail === 'string' ? c.detail : null }) }
+    const uses = was.uses.concat(use).sort((a, b) => b.at - a.at)
+    by.set(cle, c.at < last ? { ...was, uses } : { ...was, uses, state: use.ok ? 'ok' : 'suspect', ...(use.ok ? { lastOkAt: c.at } : { lastErrorAt: c.at, lastError: use.error, lastDetail: use.detail }) })
+  }
+  return verdictOf(Array.from(by.values()), { now, windowMs: health.fenetreHeures * 3600_000 })
+}
+
 /** The journal's last lines, parsed and tolerant: a torn tail line or a missing file is an empty read, never a throw. */
-export const readTrafficFile = (file, { readFile, maxLines = 5000 } = {}) => {
+export const readTrafficFile = (file, { readFile, maxLines = 40000 } = {}) => {
   try {
     const raw = readFile(file)
     const lines = String(raw).split('\n')

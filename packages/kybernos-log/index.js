@@ -90,6 +90,15 @@ const routeOf = (data) => {
   return null
 }
 
+/** When a session asked its model, kept until the answer (or the end of the turn): how long an answer took, and which model never answered. */
+const begin = (state, session, at) => { if (!isObj(state.began)) state.began = {}; state.began[session] = at }
+const took = (state, session, at) => {
+  if (session === '' || !isObj(state.began) || typeof state.began[session] !== 'number') return undefined
+  const ms = at - state.began[session]
+  delete state.began[session]
+  return ms >= 0 && ms < 3_600_000 ? Math.round(ms) : undefined
+}
+
 /**
  * One session event → one record, or null when the event says nothing a journal should keep.
  * Pure: `state` carries what must be remembered between events (the session's current route) and is updated in place.
@@ -114,7 +123,7 @@ export const classifyEvent = (sessionId, event, state = {}) => {
   if (type === 'request/header') {
     const r = routeOf(data)
     if (r === null) return null
-    if (session !== '') state.routes[session] = r
+    if (session !== '') { state.routes[session] = r; begin(state, session, at) }
     return { ...base, type: 'llm', kind: 'request', provider: r.provider, model: r.model }
   }
   if (type === 'model/selection') {
@@ -126,11 +135,13 @@ export const classifyEvent = (sessionId, event, state = {}) => {
   if (type === 'assistant/message') {
     const u = isObj(data.usage) ? data.usage : null
     const r = session !== '' && isObj(state.routes) ? state.routes[session] : null
+    const ms = took(state, session, at)
     return {
       ...base,
       type: 'llm',
       kind: 'answer',
       ...(r ? { provider: r.provider, model: r.model } : {}),
+      ...(ms !== undefined ? { ms } : {}),
       ...(u ? { input: num(u.inputTokens), output: num(u.outputTokens), cache: num(u.cacheReadTokens) } : {})
     }
   }
@@ -141,11 +152,15 @@ export const classifyEvent = (sessionId, event, state = {}) => {
   if (type === 'compaction/summary') return { ...base, type: 'compaction', kind: 'summary' }
   if (type === 'llm/retry') {
     const fail = isObj(data.failure) ? data.failure : {}
+    // The event names the provider only: the model is the one this session last asked, when it is the same provider's.
+    const r = session !== '' && isObj(state.routes) ? state.routes[session] : null
+    const provider = typeof data.provider === 'string' ? data.provider : (r ? r.provider : undefined)
     return {
       ...base,
       type: 'llm',
       kind: 'retry',
-      ...(typeof data.provider === 'string' ? { provider: data.provider } : {}),
+      ...(provider !== undefined ? { provider } : {}),
+      ...(r && r.provider === provider ? { model: r.model } : {}),
       ...(typeof data.retry === 'number' ? { attempt: data.retry } : {}),
       ...(typeof fail.code === 'string' ? { error: clampText(fail.code, ERROR_MAX) } : {}),
       ...(typeof fail.message === 'string' ? { detail: clampText(failureSentence(fail.message), ERROR_MAX) } : {})
@@ -185,7 +200,10 @@ export const classifyEvent = (sessionId, event, state = {}) => {
     const failed = reason.kind !== undefined && reason.kind !== 'completed'
     // A turn that failed says why in words (« Your budget is used up »), as the retry rows do, not only the kind of ending.
     const why = failed && isObj(reason.error) && typeof reason.error.message === 'string' ? clampText(failureSentence(reason.error.message), ERROR_MAX) : undefined
-    return { ...base, type: 'session', kind: 'turn-end', status: failed ? 'failed' : 'completed', ...(failed ? { error: clampText(String(reason.kind), ERROR_MAX) } : {}), ...(why !== undefined ? { detail: why } : {}) }
+    // Ended on an error while a model had been asked and had not answered: that model is the one that failed (the health of a model reads it).
+    const asked = took(state, session, at) !== undefined && reason.kind === 'error' && isObj(state.routes) ? state.routes[session] : null
+    const code = asked && isObj(reason.error) ? clampText(reason.error.code, 40) : undefined
+    return { ...base, type: 'session', kind: 'turn-end', status: failed ? 'failed' : 'completed', ...(failed ? { error: clampText(String(reason.kind), ERROR_MAX) } : {}), ...(why !== undefined ? { detail: why } : {}), ...(asked ? { provider: asked.provider, model: asked.model } : {}), ...(code !== undefined ? { code } : {}) }
   }
   return null
 }

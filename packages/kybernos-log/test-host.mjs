@@ -48,6 +48,14 @@ const eq = (label, a, b) => ok(label + ' — ' + JSON.stringify(a) + ' ≠ ' + J
   eq('a JSON failure cut by a limit still gives what it said', failureSentence('{"message":"The 5 hours allowance is used and comes back in about 5 hours","type":"rate_li'), 'The 5 hours allowance is used and comes back in about 5 hours')
   eq('a plain failure only loses its status', [failureSentence('503: upstream down'), failureSentence('no status here')], ['upstream down', 'no status here'])
   eq('JSON with no message is left as it came', failureSentence('{"code":1}'), '{"code":1}')
+  eq('a retry names the model that was asked, and an answer says how long it took', { model: retry.model, ms: ans.ms }, { model: 'k3.1-pro', ms: 200 })
+  {
+    const st = {}
+    classifyEvent('d', { type: 'request/header', time: 10, data: { provider: 'p', model: 'm' } }, st)
+    const dead = classifyEvent('d', { type: 'turn/end', time: 20, data: { reason: { kind: 'error', error: { code: 'AUTH', message: 'no key' } } } }, st)
+    eq('a turn that died before the answer names its model', [dead.provider, dead.model, dead.code], ['p', 'm', 'AUTH'])
+    eq('a later error, with no model waiting, accuses nobody', classifyEvent('d', { type: 'turn/end', time: 30, data: { reason: { kind: 'error' } } }, st).model, undefined)
+  }
   const jsonRetry = classifyEvent('session-abc', { type: 'llm/retry', time: 1450, data: { provider: 'kybernos', retry: 1, failure: { code: 'rate_limit_error', message: '429: ' + body } } }, state)
   eq('a retry whose failure is a JSON body keeps the sentence, not the body', jsonRetry.detail, 'The 5 hours allowance is used.')
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Model health, the publishing side: the verdict of the host's probe becomes a small view and a public bus
+// Model health, the publishing side: what the host read in the journal of the calls (the last use of each model) becomes a small view and a public bus
 // (`window.__kybernosHealth` + a `kybernos-health` event) that the Models tab chip reads. No browser: the pure view
-// is called as written, and the bus runs against a fake window, a fake fetch and a fake settings service.
+// is called as written, and the bus runs against a fake window and a fake fetch.
 //
 //   node packages/kybernos-sessions/test-sante.mjs
 import { readFileSync } from 'node:fs'
@@ -30,7 +30,7 @@ globalThis.CustomEvent = class { constructor (type) { this.type = type } }
 globalThis.document = { createElement: () => ({ style: {} }), head: { append() {} }, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }
 new Function('window', SOURCE)(win)
 const mod = definition.factory((spec) => { if (spec === 'react') return React; throw new Error('unexpected require ' + spec) })
-const { santeVue, santeCause, suivreSante } = mod.__test
+const { santeVue, santeCause, santeDuTrafic, suivreSante } = mod.__test
 
 console.log('the view')
 const verdict = (over) => ({ actif: true, total: 5, tousEnEchec: false, verifieA: '2026-10-05T09:00:00Z', alertes: [{ cle: 'groq/llama-3.1-8b', route: 'groq', modele: 'llama-3.1-8b', code: 'AUTH' }], ...over })
@@ -59,62 +59,46 @@ check('an unknown code is "other", never undefined', santeCause('WHATEVER') === 
 check('a prototype name is not a cause', santeCause('constructor') === 'other' && santeCause('__proto__') === 'other' && santeCause('toString') === 'other')
 
 console.log('the bus')
-const probe = { settings: 0, health: 0, body: null, answer: null, reglages: { reglages: { brain: 'groq/llama-3.1-8b' } } }
+const trafic = (over) => ({ total: 3, tousEnEchec: false, verifieA: '2026-12-28T09:00:00Z', alertes: [{ cle: 'groq/undeclared', route: 'groq', modele: 'undeclared', code: 'AUTH' }, { cle: 'zai/glm-4', route: 'zai', modele: 'glm-4', code: 'TIMEOUT' }], ...over })
+check('the journal becomes a verdict, an unreadable one is nothing', santeDuTrafic(trafic()).alertes.length === 2 && santeDuTrafic(null) === null && santeDuTrafic({ total: 1 }) === null)
+check('one single model that failed is that model, not a general failure', santeDuTrafic(trafic({ total: 1, tousEnEchec: true })).tousEnEchec === false && santeDuTrafic(trafic({ total: 2, tousEnEchec: true })).tousEnEchec === true)
+const calls = []
+let answer = null
 globalThis.fetch = async (url, opts) => {
-  if (String(url) === '/kybernos-sessions/settings') { probe.settings += 1; return { ok: true, json: async () => probe.reglages } }
-  if (String(url) === '/kybernos-sessions/brain/health') {
-    probe.health += 1
-    probe.body = JSON.parse(opts.body)
-    if (probe.answer === null) return { ok: false, json: async () => ({}) }
-    return { ok: true, json: async () => probe.answer }
-  }
-  throw new Error('unexpected fetch ' + url)
+  if (String(url) !== '/kybernos-sessions/brain/health') throw new Error('unexpected fetch ' + url)
+  calls.push({ method: opts.method, body: opts.body === undefined ? null : JSON.parse(opts.body) })
+  return answer === null ? { ok: false, json: async () => ({}) } : { ok: true, json: async () => ({ ok: true, trafic: answer }) }
 }
-const fakeSettings = {
-  describe: async () => ({ ok: true, value: { namespaces: [{ ns: 'llm-pi-ai', value: { providers: {
-    groq: { models: [{ id: 'llama-3.1-8b', input: ['text'] }, { id: 'whisper', input: ['audio'] }, { id: 'undeclared', input: [] }] },
-    zai: { modelOverrides: { 'glm-4': { input: ['text', 'image'] } } }
-  } } }] } })
-}
-mod.apply({ effect: () => {}, slots: { inject: () => {}, register: () => {} }, get: (n) => (n === 'remote.settings' ? fakeSettings : null) })
+mod.apply({ effect: () => {}, slots: { inject: () => {}, register: () => {} }, get: () => null })
 const stop = suivreSante()
 const bus = win.__kybernosHealth
 check('the bus is published, versioned, with the three calls', bus !== undefined && bus.version === 1 && typeof bus.get === 'function' && typeof bus.recheck === 'function' && typeof bus.hide === 'function')
 check('before any verdict there is nothing to show', bus.get() === null)
 
-// a failed probe leaves the state alone
 await bus.recheck()
-check('a probe that says nothing (host down) changes no state', bus.get() === null && probe.health === 1)
-check('the probe asks about models that can take TEXT (declared or undeclared), not the audio-only one', JSON.stringify(probe.body.models) === JSON.stringify(['groq/llama-3.1-8b', 'groq/undeclared', 'zai/glm-4']), probe.body)
-check('a forced check says so', probe.body.force === true)
+check('a silent host changes no state', bus.get() === null && calls.length === 1)
+check('no model in alert: the journal is read, no model is called', calls[0].method === 'GET')
 
-probe.answer = verdict({ total: 3, alertes: [{ cle: 'groq/undeclared', route: 'groq', modele: 'undeclared', code: 'AUTH' }, { cle: 'zai/glm-4', route: 'zai', modele: 'glm-4', code: 'TIMEOUT' }] })
+answer = trafic()
 events.length = 0
-const asked = probe.health
+await bus.recheck()
+const got = bus.get()
+check('the last use of each model is the view', got !== null && got.alertes.length === 2 && got.total === 3 && got.checking === false, got)
+check('listeners were told when the check started and when it ended', events.length === 2 && events.every((t) => t === 'kybernos-health'), events)
+
+calls.length = 0
+events.length = 0
+answer = trafic({ alertes: [{ cle: 'zai/glm-4', route: 'zai', modele: 'glm-4', code: 'TIMEOUT' }] })
 const run = bus.recheck()
 const again = bus.recheck()
-check('while a check runs, asking twice starts one probe and announces it once', events.length === 1, events)
+check('a check running shows `checking` on a standing alert', bus.get() !== null && bus.get().checking === true)
 await run
 await again
-check('…and the host was asked once', probe.health === asked + 1, probe.health - asked)
-const got = bus.get()
-check('after the check the verdict is the view', got !== null && got.alertes.length === 2 && got.total === 3 && got.checking === false, got)
-check('listeners were told when the check started and when it ended', events.length === 2 && events.every((t) => t === 'kybernos-health'), events)
-const second = bus.recheck()
-const during = bus.get()
-check('a check running shows `checking` on a standing alert', during !== null && during.checking === true, during)
-await second
+check('« Check again » asks the models in alert and only those, once', calls.length === 1 && calls[0].method === 'POST' && calls[0].body.manuel === true && JSON.stringify(calls[0].body.models) === JSON.stringify(['groq/undeclared', 'zai/glm-4']), calls)
+check('the one that answered leaves the alert', bus.get().alertes.length === 1 && bus.get().alertes[0].cle === 'zai/glm-4')
 
-console.log('who is watching: the Study model IN FORCE, not the raw setting')
-{
-  const demande = async (reglages) => { probe.reglages = reglages; probe.answer = verdict(); const avant = probe.health; await bus.recheck(); return probe.health - avant }
-  check('Automatic with a model found (the setting is empty): the models are probed', await demande({ reglages: { brain: '' }, etude: { actif: true, cle: 'kybernos/auto', mode: 'auto' } }) === 1)
-  check('Automatic with nothing connected: nobody watches, no probe', await demande({ reglages: { brain: '' }, etude: { actif: false, cle: '', mode: 'aucun' } }) === 0)
-  check('None: no probe', await demande({ reglages: { brain: 'none' }, etude: { actif: false, cle: '', mode: 'none' } }) === 0)
-  check('the person\'s own pick: probed', await demande({ reglages: { brain: 'groq/llama-3.1-8b' }, etude: { actif: true, cle: 'groq/llama-3.1-8b', mode: 'choisi' } }) === 1)
-  check('an older host that says nothing of the Study model in force: the old rule (a pick is watching, empty is not)', await demande({ reglages: { brain: 'groq/llama-3.1-8b' } }) === 1 && await demande({ reglages: { brain: '' } }) === 0 && await demande({ reglages: { brain: 'none' } }) === 0)
-  probe.reglages = { reglages: { brain: 'groq/llama-3.1-8b' } }
-}
+console.log('nothing calls a model by itself')
+check('no list of every model is ever sent, and the reading by itself is a GET', !/models: modeles/.test(SOURCE) && !/aria-label\^="Select model"/.test(SOURCE) && /planifier\(false\)/.test(SOURCE) && !/planifier\(true\)/.test(SOURCE))
 
 console.log('the Study model has no row any more (2026-12-07: Kaby\'s model is used)')
 check('no Study model row, no model search on Kybernos Settings', !/data-kbr': 'brain'|ChoixRecherche|Modèle d’étude', 'Study model'/.test(SOURCE))
@@ -124,12 +108,11 @@ events.length = 0
 bus.hide()
 check('hide silences the view and tells the listeners', bus.get() === null && events.length === 1)
 check('the silence is stored for about an hour, and survives a reload', Number(store['kb-sante-silence']) - Date.now() > 3500000 && Number(store['kb-sante-silence']) - Date.now() <= 3600000)
-const before = probe.health
 await bus.recheck()
-check('asking for a check lifts the silence and shows the alert again', bus.get() !== null && store['kb-sante-silence'] === undefined && probe.health === before + 1)
+check('asking for a check lifts the silence and shows the alert again', bus.get() !== null && store['kb-sante-silence'] === undefined)
 
-console.log('the probe says all is well')
-probe.answer = verdict({ alertes: [] })
+console.log('every model answered at its last use')
+answer = trafic({ alertes: [] })
 await bus.recheck()
 check('no failing model any more: the chip has nothing to show', bus.get() === null)
 

@@ -40,7 +40,7 @@ import { readdirSync, statSync, existsSync, readFileSync, writeFileSync, mkdirSy
 import { join, basename, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { creerSonde } from './brain-health.mjs'
-import { excludedFrom, filterProbeable, readTrafficFile, trafficHealth } from './traffic-health.mjs'
+import { excludedFrom, filterProbeable, providerOf, readTrafficFile, trafficHealth, withChecks } from './traffic-health.mjs'
 import { dshHome, CATEGORIES } from './decision.mjs'
 import { selectionnerKyber, selectionnerCategorie } from './decision-llm.mjs'
 import { classerLocalement, estTitreAttente } from './classement-local.mjs'
@@ -1381,6 +1381,29 @@ export function monterRoutes (webServerSvc, opts) {
   // The banner polls: the traffic verdict is read from the journal at most once per half minute.
   const TRAFIC_TTL_MS = 30_000
   let traficCache = null
+  const JOURNAL_EVTS = join(base, 'kybernos', 'log', 'events.jsonl')
+  const lireTrafic = () => {
+    if (traficCache !== null && (Date.now() - traficCache.quand) < TRAFIC_TTL_MS) return traficCache.valeur
+    const lire = (f) => readTrafficFile(f, { readFile: (x) => readFileSync(x, 'utf8') })
+    const lignes = lire(JOURNAL_EVTS)
+    // The journal was just rotated: the uses of the days before are in the file beside it.
+    const valeur = trafficHealth(lignes.length < 4000 ? lire(JOURNAL_EVTS + '.1').concat(lignes) : lignes)
+    traficCache = { valeur, quand: Date.now() }
+    return valeur
+  }
+  // What each check asked by hand answered, « route/id » → { at, ok, ms, error, detail }: the last one of each model.
+  const VERIFS = join(base, 'kybernos', 'log', 'model-checks.json')
+  let verifs = null
+  const verifsLues = () => {
+    if (verifs === null) { try { const j = JSON.parse(readFileSync(VERIFS, 'utf8')); verifs = j !== null && typeof j === 'object' && !Array.isArray(j) ? j : {} } catch (e) { verifs = {} } }
+    return verifs
+  }
+  const garderVerifs = (resultats) => {
+    const v = { ...verifsLues() }
+    for (const r of resultats) if (r.code !== 'NOT_PROBED') v[r.cle] = { at: Date.now(), ok: r.etat === 'ok', ms: r.ms, ...(r.etat === 'ok' ? {} : { error: String(r.code || ''), detail: String(r.message || '').slice(0, 200) }) }
+    verifs = Object.fromEntries(Object.entries(v).sort((a, b) => b[1].at - a[1].at).slice(0, 200))
+    try { mkdirSync(dirname(VERIFS), { recursive: true }); writeFileSync(VERIFS, JSON.stringify(verifs)) } catch (e) { /* kept in memory */ }
+  }
   // ── the Study model in force ──────────────────────────────────────────────
   // `brain` is the person's choice: a `route/id`, `none` (no Study model) or empty (Automatic: etude-auto.mjs picks the model
   // from what is connected). The automatic choice is cached a minute (ten seconds while nothing was found, so a model that
@@ -1505,14 +1528,9 @@ export function monterRoutes (webServerSvc, opts) {
     // GET: the last reading, without relaunching anything — this is what the banner
     // reads at load, so as not to probe again every time a chat opens.
     if (req.method === 'GET') {
-      // The banner also gets what real traffic says: a model that answered is alive, for free. Cached 30 s so a
-      // polling tab does not re-read the journal; the probe's last reading stays as it was.
-      let trafic = traficCache !== null && (Date.now() - traficCache.quand) < TRAFIC_TTL_MS ? traficCache.valeur : null
-      if (trafic === null) {
-        trafic = trafficHealth(readTrafficFile(join(base, 'kybernos', 'log', 'events.jsonl'), { readFile: (f) => readFileSync(f, 'utf8') }))
-        traficCache = { valeur: trafic, quand: Date.now() }
-      }
-      envoyer(res, 200, { ok: true, dernier: sondeSante.dernier(), trafic })
+      // The health of a model is what happened the last time it was used (owner, 2026-12-28): read from the journal, never a call. Cached 30 s so a
+      // polling tab does not re-read the journal; a check asked by hand is laid over it.
+      envoyer(res, 200, { ok: true, dernier: sondeSante.dernier(), trafic: withChecks(lireTrafic(), verifsLues()) })
       return
     }
     if (req.method !== 'POST') { res.writeHead(405); res.end('GET or POST only'); return }
@@ -1520,6 +1538,14 @@ export function monterRoutes (webServerSvc, opts) {
     const corps = await lireCorps(req, res)
     if (corps === null) return
     try {
+      // « Check now », pressed by the person: the few models they name, whatever the provider, and what each one answered is kept as its last use.
+      if (corps.manuel === true) {
+        const noms = (Array.isArray(corps.models) ? corps.models : []).slice(0, 12).filter((x) => providerOf(x) !== 'phone-local')
+        const lu = await sondeSante.sonder(noms, { brain: 'manuel', force: true })
+        if (lu.ok === true) garderVerifs(lu.modeles)
+        envoyer(res, 200, { ...lu, trafic: withChecks(lireTrafic(), verifsLues()) })
+        return
+      }
       const etude = await etudeEnVigueur()
       // Automatic watches what the person connected; a model they picked as Study model watches every model they listed.
       const brut = etude.mode === 'auto'

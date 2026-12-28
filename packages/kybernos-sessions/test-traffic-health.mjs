@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  DEFAULT_EXCLUDED, excludedFrom, filterProbeable, providerOf, readTrafficFile, trafficHealth
+  DEFAULT_EXCLUDED, excludedFrom, filterProbeable, providerOf, readTrafficFile, trafficHealth, withChecks
 } from './traffic-health.mjs'
 
 let pass = 0
@@ -43,7 +43,7 @@ ok('an empty environment adds nothing', excludedFrom({}).size === DEFAULT_EXCLUD
     { type: 'llm', kind: 'retry', at: now - 2000, provider: 'zai-coding-cn', model: 'glm-5.3-flash', error: 'TIMEOUT' },
     { type: 'tool', kind: 'call', at: now - 100, tool: 'bash' },
     // outside the window: proves the cutoff
-    { type: 'llm', kind: 'answer', at: now - 48 * 3600 * 1000, provider: 'old/model', model: 'gone', input: 1, output: 1, cache: 0 }
+    { type: 'llm', kind: 'answer', at: now - 40 * 24 * 3600 * 1000, provider: 'old/model', model: 'gone', input: 1, output: 1, cache: 0 }
   ]
   const v = trafficHealth(events, { now })
   const byCle = Object.fromEntries(v.modeles.map((m) => [m.cle, m]))
@@ -53,7 +53,7 @@ ok('an empty environment adds nothing', excludedFrom({}).size === DEFAULT_EXCLUD
   ok('a model outside the window is not counted', byCle['old/gone'] === undefined)
   eq('the counts add up', { total: v.total, sains: v.sains, suspects: v.suspects }, { total: 3, sains: 1, suspects: 2 })
   ok('silence is not a failure', v.tousEnEchec === false)
-  eq('the window is reported', v.fenetreHeures, 24)
+  eq('the window is reported: the last 30 days', v.fenetreHeures, 720)
 }
 
 {
@@ -64,6 +64,24 @@ ok('an empty environment adds nothing', excludedFrom({}).size === DEFAULT_EXCLUD
     { type: 'llm', kind: 'retry', at: now - 10, provider: 'p', model: 'm', error: 'SERVER' }
   ], { now })
   ok('every model suspect is a general failure', onlyRetries.tousEnEchec === true)
+}
+
+// ── the last use, a turn that died, and a check asked by hand ─────────────────────────────────────────────────────
+{
+  const now = 1_800_000_000_000
+  const h = trafficHealth([
+    { type: 'session', kind: 'title', at: now - 9000, session: 's1', title: 'Quote' },
+    { type: 'llm', kind: 'answer', at: now - 5000, provider: 'p', model: 'm', ms: 4200, session: 's1' },
+    { type: 'session', kind: 'turn-end', status: 'failed', error: 'error', code: 'AUTH', detail: 'invalid key', at: now - 1000, provider: 'p', model: 'm', session: 's1' },
+    { type: 'llm', kind: 'retry', at: now - 900, provider: 'p', model: 'busy', error: 'RATE_LIMIT' }
+  ], { now })
+  const m = h.modeles.find((x) => x.cle === 'p/m')
+  ok('a turn that died on its model is that model’s failure, the latest use first', m.state === 'suspect' && m.lastError === 'AUTH' && m.uses.length === 2 && m.uses[0].ok === false && m.uses[1].ms === 4200 && m.uses[1].title === 'Quote')
+  eq('the alert names it; a rate limit is not an alert', h.alertes.map((a) => [a.cle, a.code]), [['p/m', 'AUTH']])
+  const good = withChecks(h, { 'p/m': { at: now - 10, ok: true, ms: 900 } }, { now })
+  ok('a check by hand newer than the failure clears it', good.alertes.length === 0 && good.modeles.find((x) => x.cle === 'p/m').uses[0].hand === true)
+  ok('an older check changes nothing', withChecks(h, { 'p/m': { at: now - 8000, ok: true } }, { now }).alertes.length === 1)
+  ok('a check of a model never used counts as its first use', withChecks(h, { 'q/a/b': { at: now, ok: false, error: 'TIMEOUT' } }, { now }).modeles.some((x) => x.cle === 'q/a/b' && x.model === 'a/b' && x.state === 'suspect'))
 }
 
 // ── reading the journal, tolerantly ─────────────────────────────────────────────────────────────────────────────
