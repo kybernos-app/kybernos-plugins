@@ -14,10 +14,11 @@ test.beforeEach((t) => {
   })
 })
 
-function mount(config) {
+function mount(config, on) {
   const sections = new Set()
   let dispose
   apply({
+    on,
     effect(register) {
       dispose = register()
     },
@@ -54,6 +55,46 @@ test("registers one disposable, model-independent section with the shared catalo
   })
   dispose()
   assert.equal(sections.size, 0)
+})
+
+test("Smart Context defers only the reference, then delivers it once per technical session", () => {
+  let claim
+  const { sections } = mount({}, (name, fn) => {
+    assert.equal(name, "agent/inbox/claimed")
+    claim = fn
+  })
+  const [core, extra] = [...sections]
+  const full = mount().section.text
+  const render = session => [core, extra].map(s => s.text({ session })).filter(Boolean).join(" ")
+  const ask = (session, text, turn = 1, kind = "user", more = []) => {
+    claim({ agent: { session }, turn, message: { source: { kind }, content: [{ type: "text", text }, ...more] } })
+    return render(session)
+  }
+  assert.equal(render({}), full)
+  const resumed = {}
+  assert.equal(ask(resumed, "DSH", 4), full)
+  assert.equal(core.text({ session: resumed }), full)
+  assert.equal(extra.text({ session: resumed }), "")
+  const session = {}
+  const slim = ask(session, "Optimiser le contexte DSH")
+  const prefix = core.text({ session })
+  assert.ok(full.length - slim.length > 7000)
+  assert.ok(slim.includes(vaultGuide) && slim.includes("Action KabyCard") && slim.includes("Never expose sensitive data"))
+  assert.equal(slim.includes("```kaby-ui"), false)
+  assert.equal(ask(session, "Fix the Python bug", 2), slim)
+  assert.equal(ask({}, "Compare Python and JavaScript"), full)
+  assert.equal(ask({}, "DSH : fais un graphique des temps"), full)
+  assert.equal(ask({}, "Affiche les bugs en tableau"), full)
+  assert.equal(ask({ header: { parentSession: "parent" } }, "DSH"), full)
+  assert.equal(ask({}, "DSH", 1, "user", [{ type: "image" }]), full)
+  assert.equal(ask({}, "DSH", 1, "automation"), full)
+  assert.equal(render(session), slim)
+  assert.equal(ask(session, "Et en barres ?", 3), full)
+  assert.equal(core.text({ session }), prefix)
+  assert.equal(ask(session, "Debug DSH", 4), full)
+  assert.equal(mount({ smartContext: false }, () => {}).section.text, full)
+  assert.equal(mount({}, () => { throw Error("unsupported") }).section.text, full)
+  assert.equal(mount({ enabled: false }, () => {}).sections.size, 0)
 })
 
 test("either opt-out prevents registration, even with explicit enablement elsewhere", () => {
