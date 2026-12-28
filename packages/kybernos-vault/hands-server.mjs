@@ -123,6 +123,7 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
       if (allowed === undefined) throw fail('bad_profile', 'Unknown profile.')
       if (!allowed.has(request.op)) throw fail('not_allowed', 'This channel does not serve "' + request.op + '".')
       const result = await ops[request.op](request.params ?? {})
+      if (profile !== 'owner' && request.op === 'list') return { id, ok: true, result: result.filter(row => row.kind !== 's3') }
       return { id, ok: true, result }
     } catch (e) {
       return { id, ok: false, error: { code: typeof e.code === 'string' ? e.code : 'error', message: String(e.message || e) } }

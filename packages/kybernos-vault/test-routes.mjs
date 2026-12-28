@@ -418,6 +418,19 @@ console.log('── with the real Hands (temp folder, file key) ──')
     ok('delete', del.json.ok === true && (await GET(routes, '/kybernos-vault/list')).json.entries.length === 2)
     const gone = await POST(routes, '/kybernos-vault/reveal', { id, field: 'password', confirm: true })
     ok('a deleted item is 404', gone.status === 404 && gone.json.error === 'not_found')
+    const pair = { bucket: 'vault-local-test', accessKeyId: 'SCWTESTONLY123456789', secretAccessKey: 'synthetic-only-123456789' }
+    const saved = await POST(routes, '/kybernos-vault/add', { name: 'S3 test', kind: 's3', secret: pair, access: ['chats'] })
+    const sid = saved.json.entry?.id
+    ok('S3 saves the whole pair and returns only the bucket', !!sid && saved.json.entry.bucket === pair.bucket && !saved.text.includes(pair.accessKeyId) && !saved.text.includes(pair.secretAccessKey))
+    for (const field of ['accessKeyId', 'secretAccessKey']) {
+      ok('S3 cannot reveal ' + field, (await POST(routes, '/kybernos-vault/reveal', { id: sid, field, confirm: true })).status === 400)
+      ok('S3 cannot replace just ' + field, (await POST(routes, '/kybernos-vault/update', { id: sid, secret: { [field]: pair[field] } })).status === 400)
+    }
+    ok('S3 cannot be shared', (await POST(routes, '/kybernos-vault/grant', { id: sid, grant: 'team:qa', on: true })).status === 400)
+    const rotated = await POST(routes, '/kybernos-vault/update', { id: sid, secret: { ...pair, bucket: 'changed-test', secretAccessKey: pair.secretAccessKey + '2' } })
+    ok('S3 rotates as one entry without a reveal', rotated.json.entry?.bucket === 'changed-test' && !(await GET(routes, '/kybernos-vault/activity')).json.activity.some(r => r.itemId === sid && r.action === 'reveal'))
+    ok('S3 cannot be used from the agent socket', PROFILES.owner.has('s3') && (await handle({ id: 1, op: 's3' }, 'agent')).error.code === 'not_allowed')
+    ok('S3 is not catalogued on the agent socket', !(await handle({ id: 2, op: 'list' }, 'agent')).result.some(row => row.id === sid))
     const lk = await POST(routes, '/kybernos-vault/lock', {})
     ok('lock on a vault with no passphrase is harmless (a file key cannot be locked)', lk.json.ok === true)
     const un3 = await POST(routes, '/kybernos-vault/unlock', { passphrase: 'correct horse battery' })

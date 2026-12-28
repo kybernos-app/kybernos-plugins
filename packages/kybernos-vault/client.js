@@ -35,7 +35,10 @@ window.__ModuleLoader__.load({
       // ── pure parts (tested without a browser) ─────────────────────────────────────────────────────────────────────────────────
       const SHOW_MS = 10_000 // a shown secret leaves the page after this
       const CLIP_MS = 30_000 // a copied secret leaves the clipboard after this
-      const KINDS = ['login', 'apikey', 'secret', 'card']
+      const KINDS = ['login', 'apikey', 'secret', 'card', 's3']
+      // Scaleway Paris object storage: one fixed endpoint, one DNS bucket name, one credential pair.
+      const S3_HOST = 's3.fr-par.scw.cloud'
+      const S3_BUCKET = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/
       const ICON_PATHS = {
         key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg>',
         globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
@@ -46,10 +49,11 @@ window.__ModuleLoader__.load({
         copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 017.5 4H15"/></svg>',
         search: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
         plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-        gen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 00-14-4M4 5v3h3M4 13a8 8 0 0014 4M20 19v-3h-3"/></svg>'
+        gen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 00-14-4M4 5v3h3M4 13a8 8 0 0014 4M20 19v-3h-3"/></svg>',
+        bucket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l2 13h12l2-13M3 7h18M9 7a3 3 0 016 0"/></svg>'
       }
-      const KIND_ICON = { login: 'globe', apikey: 'key', secret: 'secret', card: 'card' }
-      const kindLabel = (k) => ({ login: kt('Identifiant', 'Login'), apikey: kt('Clé d’API', 'API key'), secret: kt('Secret', 'Secret'), card: kt('Carte', 'Card') })[k] || String(k)
+      const KIND_ICON = { login: 'globe', apikey: 'key', secret: 'secret', card: 'card', s3: 'bucket' }
+      const kindLabel = (k) => ({ login: kt('Identifiant', 'Login'), apikey: kt('Clé d’API', 'API key'), secret: kt('Secret', 'Secret'), card: kt('Carte', 'Card'), s3: kt('Bucket S3', 'S3 bucket') })[k] || String(k)
 
       /** `https://www.example.com/path` → `www.example.com`. */
       const hostOf = (origin) => String(origin || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '')
@@ -164,7 +168,7 @@ window.__ModuleLoader__.load({
       const genPassword = (random = cryptoRandom, length = 20) => { let out = ''; for (let i = 0; i < length; i++) out += ALPHABET[random(ALPHABET.length)]; return out }
 
       /** The first rule of a form: what is wrong with these values (a map of field → sentence), for a new item or an edit (an empty secret field of an edit keeps the saved one). */
-      const validate = (kind, v, editing, now = new Date()) => {
+      const validate = (kind, v, editing, now = new Date(), saved = {}) => {
         const E = {}
         const need = kt('À remplir', 'Required')
         const t = (x) => String(x == null ? '' : x)
@@ -181,6 +185,26 @@ window.__ModuleLoader__.load({
           if (t(v.user).trim() === '') E.user = need
           if (!editing && t(v.pw) === '') E.pw = need
           if (t(v.totp).trim() !== '' && !/^(otpauth:\/\/totp\/.+|[A-Za-z2-7\s-]{8,200}=*)$/i.test(t(v.totp).trim())) E.totp = kt('Clé non valide : lettres et chiffres de l’application d’authentification.', 'Not a valid key: letters and digits from the authenticator setup.')
+        }
+        if (kind === 's3') {
+          const bucket = t(v.bucket).trim()
+          const id = t(v.accessKeyId).trim()
+          const key = t(v.secretAccessKey).trim()
+          const badBucket = kt('Bucket DNS invalide : 3 à 63 caractères, lettres minuscules, chiffres et traits d’union, sans trait d’union au début ni à la fin.', 'Invalid DNS bucket: 3 to 63 characters, lowercase letters, digits and hyphens, with no hyphen at the start or end.')
+          const allThree = kt('Remplis aussi la clé d’accès et la clé secrète : les trois champs vont ensemble.', 'Fill in the access key ID and the secret key too: all three fields go together.')
+          if (!editing) {
+            if (bucket === '') E.bucket = need
+            else if (!S3_BUCKET.test(bucket)) E.bucket = badBucket
+            if (id === '') E.accessKeyId = need
+            if (key === '') E.secretAccessKey = need
+          } else if (id !== '' || key !== '' || bucket !== t(saved && saved.bucket).trim()) {
+            // No partial change: touching the bucket or either credential replaces the whole triple.
+            if (!S3_BUCKET.test(bucket)) E.bucket = bucket === '' ? allThree : badBucket
+            if (id === '') E.accessKeyId = allThree
+            if (key === '') E.secretAccessKey = allThree
+          }
+          if (id && !/^SCW[A-Za-z0-9]{12,40}$/.test(id)) E.accessKeyId = kt('L’Access Key ID commence par SCW, suivi de 12 à 40 lettres ou chiffres.', 'The Access Key ID starts with SCW followed by 12 to 40 letters or digits.')
+          if (key && (!/^[A-Za-z0-9_+/=.-]{20,128}$/.test(key) || key === id)) E.secretAccessKey = kt('Vérifie la clé secrète Scaleway : elle doit être différente de l’Access Key ID.', 'Check the Scaleway Secret Key: it must differ from the Access Key ID.')
         }
         if ((kind === 'apikey' || kind === 'secret') && !editing && t(v.value) === '') E.value = need
         if (kind === 'card') {
@@ -322,13 +346,15 @@ window.__ModuleLoader__.load({
         const recentFrom = now - 7 * 86400000
         return entries.filter((e) => {
           if (filter === 'recent' && !(Number(e.updatedAt) >= recentFrom)) return false
-          if (['login', 'apikey', 'card'].indexOf(filter) >= 0 && e.kind !== filter) return false
+          if (filter === 'apikey') { if (e.kind !== 'apikey' && e.kind !== 's3') return false }
+          else if (['login', 'card'].indexOf(filter) >= 0 && e.kind !== filter) return false
           if (q === '') return true
-          return [e.name, (e.origins || []).join(' '), e.origin || '', e.hint || '', e.holder || ''].join(' ').toLowerCase().indexOf(q) >= 0
+          return [e.name, e.bucket || '', (e.origins || []).join(' '), e.origin || '', e.hint || '', e.holder || ''].join(' ').toLowerCase().indexOf(q) >= 0
         }).slice().sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
       }
       /** The grey line under an item's title. */
       const subtitleOf = (e) => {
+        if (e.kind === 's3') return e.bucket ? String(e.bucket) + ' · ' + S3_HOST : S3_HOST
         if (e.kind === 'login' || e.kind === 'apikey') return hostOf((e.origins && e.origins[0]) || e.origin) || kindLabel(e.kind)
         if (e.kind === 'card') { const b = brandOfEntry(e); return (b ? b.name : kt('Carte', 'Card')) + (last4Of(e) === '' ? '' : ' •••• ' + last4Of(e)) + (e.expiry ? ' · ' + e.expiry : '') }
         return kt('Secret', 'Secret')
@@ -414,10 +440,11 @@ window.__ModuleLoader__.load({
   .kbvlt-it-s { font-size: 12px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .kbvlt-dhead { display: flex; align-items: center; gap: 12px }
   .kbvlt-dtitle { font-size: 18px; font-weight: 600; margin: 0 }
-  .kbvlt-dsub { font-size: 12.5px; color: var(--dsw-alias-label-secondary) }
+  .kbvlt-dsub { font-size: 12.5px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere }
   .kbvlt-fcard { border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-layer-1) }
   .kbvlt-f { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--dsw-alias-border-l1) }
   .kbvlt-f:first-child { border-top: 0 }
+  .kbvlt-f.kbvlt-s3-access { display: flex; flex-direction: column; align-items: stretch; gap: 5px }
   .kbvlt-fl { font-size: 11.5px; color: var(--dsw-alias-label-secondary); grid-column: 1 }
   .kbvlt-fv { font-size: 13.5px; grid-column: 1; overflow-wrap: anywhere; min-height: 18px }
   .kbvlt-fa { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 2px }
@@ -569,6 +596,7 @@ window.__ModuleLoader__.load({
         const Tile = ({ entry, big, icons, origin }) => {
           const cls = 'kbvlt-ico' + (big ? ' big' : '')
           if (entry.kind === 'card') { const b = brandOfEntry(entry); return h('span', { className: cls + ' brand', title: b ? b.name : '' }, h(BrandMark, { brand: b })) }
+          if (entry.kind === 's3') return h('span', { className: cls }, svg('bucket'))
           const o = origin !== undefined ? origin : ((entry.origins && entry.origins[0]) || entry.origin)
           if (entry.kind === 'secret' || !o) return h('span', { className: cls }, svg(KIND_ICON[entry.kind] || 'secret'))
           const uri = icons[o]
@@ -752,11 +780,12 @@ window.__ModuleLoader__.load({
           const back = () => { setSel(null); setPane('detail'); setForm(null); setImp(null); importText.current = null }
           const setFilterTo = (f) => { setFilter(f); setMenu(false); if (f === 'journal') { setPane('journal'); setSel(null); reloadActivity() } else if (pane === 'journal') setPane('detail') }
 
-          const newForm = (kind) => { setMenu(false); setSel(null); setAccessEdit(false); setAccessQ(''); setForm({ kind, id: null, values: { access: ['chats'], name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
+          const newForm = (kind) => { setMenu(false); setSel(null); setAccessEdit(false); setAccessQ(''); setForm({ kind, id: null, savedBucket: '', values: { access: ['chats'], name: '', user: '', pw: '', totp: '', value: '', bucket: '', accessKeyId: '', secretAccessKey: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
           const openEdit = async (e) => {
-            const base = { access: Array.isArray(e.access) && e.access.length > 0 ? e.access.slice() : ['chats'], name: e.name, user: '', pw: '', totp: '', value: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', currency: e.payMode === 'auto' && e.currency ? String(e.currency) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
+            // An S3 bucket has no sharing choice and its credentials are never put back in the form.
+            const base = { access: e.kind === 's3' ? ['chats'] : (Array.isArray(e.access) && e.access.length > 0 ? e.access.slice() : ['chats']), name: e.name, user: '', pw: '', totp: '', value: '', bucket: e.kind === 's3' ? String(e.bucket || '') : '', accessKeyId: '', secretAccessKey: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', currency: e.payMode === 'auto' && e.currency ? String(e.currency) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: e.kind === 's3' ? [''] : (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
             setAccessEdit(false); setAccessQ('')
-            setForm({ kind: e.kind, id: e.id, values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
+            setForm({ kind: e.kind, id: e.id, savedBucket: e.kind === 's3' ? String(e.bucket || '') : '', values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
             // What the form shows of the saved item is read like any reveal (and written to the log): the user name, the note, a card's holder and expiry. A secret is never put back.
             const wanted = [['note', 'note']].concat(e.kind === 'login' ? [['username', 'user']] : []).concat(e.kind === 'card' ? [['holder', 'holder'], ['expiry', 'expiry']].filter((p) => base[p[1]] === '') : [])
             const got = await Promise.all(wanted.map((p) => reveal(e.id, p[0], 'view', false)))
@@ -771,10 +800,11 @@ window.__ModuleLoader__.load({
           const setField = (k, v) => setForm((f) => Object.assign({}, f, { values: Object.assign({}, f.values, { [k]: v }), dirty: Object.assign({}, f.dirty, { [k]: true }), err: Object.assign({}, f.err, { [k]: undefined }) }))
           const setOrigin = (i, v) => setForm((f) => { const o = (f.values.origins || ['']).slice(); o[i] = v; return Object.assign({}, f, { values: Object.assign({}, f.values, { origins: o }), dirty: Object.assign({}, f.dirty, { origins: true }), err: Object.assign({}, f.err, { ['origin' + i]: undefined }) }) })
           useEffect(() => { if (scopes === null) { setScopes({ teams: [], workspaces: [] }); api('scopes').then((r) => { if (alive.current && r && r.ok === true) setScopes({ teams: Array.isArray(r.teams) ? r.teams : [], workspaces: Array.isArray(r.workspaces) ? r.workspaces : [] }) }) } }, [scopes])
-          const toggleGrant = (g) => setForm((f) => { const cur = Array.isArray(f.values.access) ? f.values.access : ['chats']; const next = cur.indexOf(g) >= 0 ? cur.filter((x) => x !== g) : cur.concat([g]); return Object.assign({}, f, { values: Object.assign({}, f.values, { access: next }), dirty: Object.assign({}, f.dirty, { access: true }), err: Object.assign({}, f.err, { access: undefined }) }) })
+          const toggleGrant = (g) => setForm((f) => { if (f.kind === 's3') return f; const cur = Array.isArray(f.values.access) ? f.values.access : ['chats']; const next = cur.indexOf(g) >= 0 ? cur.filter((x) => x !== g) : cur.concat([g]); return Object.assign({}, f, { values: Object.assign({}, f.values, { access: next }), dirty: Object.assign({}, f.dirty, { access: true }), err: Object.assign({}, f.err, { access: undefined }) }) })
           // The item page changes « Allowed for » one grant at a time, saved at once (/kybernos-vault/grant, the same call as a team's or a workspace's Vault page): no form, nothing revealed.
           const flipGrant = async (e, g, on) => {
             if (grantBusy !== '') return
+            if (e.kind === 's3') { sayText(kt('Un bucket S3 reste dans tes propres conversations : il ne se partage pas.', 'An S3 bucket stays in your own chats: it is not shared.')); return }
             setGrantBusy(g)
             const r = await api('grant', { id: e.id, grant: g, on })
             if (!alive.current) return
@@ -787,15 +817,15 @@ window.__ModuleLoader__.load({
             const f = form
             if (f === null || f.busy || f.loading) return
             const editing = f.id !== null
-            const E = validate(f.kind, f.values, editing)
+            const E = validate(f.kind, f.values, editing, new Date(), { bucket: f.savedBucket || '' })
             if (Object.keys(E).length > 0) { setForm(Object.assign({}, f, { err: E })); return }
             const v = f.values
             const origins = (v.origins || []).map((o) => String(o).trim()).filter(Boolean)
             let body
             if (!editing) {
-              const secret = f.kind === 'login' ? { username: v.user.trim(), password: v.pw } : (f.kind === 'card' ? { holder: v.holder.trim(), number: v.number.replace(/[\s-]/g, ''), expiry: v.expiry.trim() } : { value: v.value })
+              const secret = f.kind === 's3' ? { bucket: v.bucket.trim(), accessKeyId: v.accessKeyId.trim(), secretAccessKey: v.secretAccessKey.trim() } : (f.kind === 'login' ? { username: v.user.trim(), password: v.pw } : (f.kind === 'card' ? { holder: v.holder.trim(), number: v.number.replace(/[\s-]/g, ''), expiry: v.expiry.trim() } : { value: v.value }))
               if (f.kind === 'card') { const code = cleanCode(v.cvv); if (code !== '') secret.cvv = code; if (code !== '' && v.payMode === 'auto') { secret.payMode = 'auto'; secret.autoLimit = parseLimit(v.autoLimit); secret.currency = v.currency.trim().toUpperCase() } }
-              body = { kind: f.kind, name: v.name.trim(), secret, access: v.access }
+              body = { kind: f.kind, name: v.name.trim(), secret, access: f.kind === 's3' ? ['chats'] : v.access }
               if (f.kind === 'login' || f.kind === 'apikey') body.origins = origins
               if (v.note !== '') body.note = v.note
               if (f.kind === 'login' && v.totp.trim() !== '') body.totp = v.totp.trim()
@@ -803,12 +833,18 @@ window.__ModuleLoader__.load({
               body = { id: f.id }
               const d = f.dirty
               if (d.name) body.name = v.name.trim()
-              if (d.access) body.access = v.access
-              if (d.origins) body.origins = origins
+              if (d.access && f.kind !== 's3') body.access = v.access
+              if (f.kind === 's3') body.access = ['chats'] // owner only, whatever the saved entry used to say
+              if ((f.kind === 'login' || f.kind === 'apikey') && d.origins) body.origins = origins
               if (d.note) body.note = v.note
               if (f.kind === 'login' && d.totp) body.totp = v.totp.trim()
               const secret = {}
               if (f.kind === 'login') { if (d.user) secret.username = v.user.trim(); if (d.pw && v.pw !== '') secret.password = v.pw }
+              if (f.kind === 's3') {
+                const bucket = v.bucket.trim(); const id = v.accessKeyId.trim(); const key = v.secretAccessKey.trim()
+                // Leaving everything alone omits the whole secret; otherwise all three travel together.
+                if (id !== '' || key !== '' || bucket !== String(f.savedBucket || '').trim()) { secret.bucket = bucket; secret.accessKeyId = id; secret.secretAccessKey = key }
+              }
               if (f.kind === 'card') {
                 if (d.holder) secret.holder = v.holder.trim(); if (d.number && v.number !== '') secret.number = v.number.replace(/[\s-]/g, ''); if (d.expiry) secret.expiry = v.expiry.trim()
                 const code = cleanCode(v.cvv)
@@ -1035,7 +1071,7 @@ window.__ModuleLoader__.load({
           const Detail = () => {
             const e = entries.filter((x) => x.id === sel)[0]
             if (e === undefined) {
-              if (entries.length === 0) return h('div', { className: 'kbvlt-empty', 'data-kb': 'vault-empty' }, h('p', null, h('b', null, kt('Le coffre est vide.', 'The vault is empty.'))), h('p', null, kt('Ajoute un identifiant, une clé d’API, un secret ou une carte. Ils sont chiffrés sur cet ordinateur et l’assistant ne voit jamais leurs valeurs.', 'Add a login, an API key, a secret or a card. They are encrypted on this computer and the assistant never sees their values.')), h('div', { className: 'kbvlt-chips' }, KINDS.map((k) => h('button', { type: 'button', key: k, className: 'kbvlt-btn sm', 'data-act': 'new', 'data-v': k, onClick: () => newForm(k) }, kindLabel(k)))))
+              if (entries.length === 0) return h('div', { className: 'kbvlt-empty', 'data-kb': 'vault-empty' }, h('p', null, h('b', null, kt('Le coffre est vide.', 'The vault is empty.'))), h('p', null, kt('Ajoute un identifiant, une clé d’API, un secret, une carte ou un bucket S3. Ils sont chiffrés sur cet ordinateur et l’assistant ne voit jamais leurs valeurs.', 'Add a login, an API key, a secret, a card or an S3 bucket. They are encrypted on this computer and the assistant never sees their values.')), h('div', { className: 'kbvlt-chips' }, KINDS.map((k) => h('button', { type: 'button', key: k, className: 'kbvlt-btn sm', 'data-act': 'new', 'data-v': k, onClick: () => newForm(k) }, kindLabel(k)))))
               return h('div', { className: 'kbvlt-empty' }, h('p', null, kt('Choisis un élément à gauche, ou ajoute-en un.', 'Pick an item on the left, or add one.')))
             }
             const origins = (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : []))
@@ -1049,6 +1085,13 @@ window.__ModuleLoader__.load({
             }
             if (e.kind === 'apikey') { rows.push(Row({ key: 'v', e, field: 'value', label: kt('Clé', 'Key'), masked: '••••••••••••', kind: 'secret', mono: true })); rows.push(Static({ key: 'o', label: kt('Service autorisé', 'Allowed service') }, origins.length > 0 ? origins.map((o, i) => h('div', { key: i }, o)) : kt('Aucun site : elle ne sert nulle part.', 'No site: it cannot be used anywhere.'))) }
             if (e.kind === 'secret') rows.push(Row({ key: 'v', e, field: 'value', label: kt('Valeur', 'Value'), masked: '••••••••••••', kind: 'secret', mono: true }))
+            if (e.kind === 's3') {
+              // The summary carries the bucket name only: credentials are never revealed, copied or put back in the editor.
+              rows.push(Static({ key: 'b', label: 'Bucket' }, e.bucket || '—'))
+              rows.push(Static({ key: 'ep', label: kt('Point de terminaison (Scaleway Paris)', 'Endpoint (Scaleway Paris)') }, h('span', { className: 'kbvlt-mono', 'data-kb': 'vault-s3-endpoint' }, S3_HOST)))
+              rows.push(Static({ key: 'ak', label: kt('Clé d’accès (Access Key ID)', 'Access Key ID'), mute: true }, '••••••••••••'))
+              rows.push(Static({ key: 'sk', label: kt('Clé secrète (Secret Key)', 'Secret Key'), mute: true }, '••••••••••••'))
+            }
             if (e.kind === 'card') {
               rows.push(e.holder ? Static({ key: 'h', label: kt('Titulaire', 'Holder') }, e.holder) : Row({ key: 'h', e, field: 'holder', label: kt('Titulaire', 'Holder'), masked: '••••••', kind: 'plain' }))
               rows.push(Row({ key: 'n', e, field: 'number', label: kt('Numéro', 'Number'), masked: maskedNumber(e), kind: 'secret', mono: true }))
@@ -1065,21 +1108,23 @@ window.__ModuleLoader__.load({
             const b = brandOfEntry(e)
             return h(React.Fragment, null,
               narrow ? h('button', { type: 'button', className: 'kbvlt-btn sm kbvlt-back', 'data-act': 'back', onClick: back }, '← ', kt('Retour', 'Back')) : null,
-              h('div', { className: 'kbvlt-dhead' }, h(Tile, { entry: e, big: true, icons }), h('div', { style: { flex: 1, minWidth: 0 } }, h('h2', { className: 'kbvlt-dtitle', 'data-kb': 'vault-title' }, e.name), h('span', { className: 'kbvlt-dsub' }, kindLabel(e.kind) + (origins[0] ? ' · ' + hostOf(origins[0]) : (e.kind === 'card' && b ? ' · ' + b.name : '')))), h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'edit', onClick: () => openEdit(e) }, kt('Modifier', 'Edit'))),
+              h('div', { className: 'kbvlt-dhead' }, h(Tile, { entry: e, big: true, icons }), h('div', { style: { flex: 1, minWidth: 0 } }, h('h2', { className: 'kbvlt-dtitle', 'data-kb': 'vault-title' }, e.name), h('span', { className: 'kbvlt-dsub' }, kindLabel(e.kind) + (origins[0] ? ' · ' + hostOf(origins[0]) : (e.kind === 'card' && b ? ' · ' + b.name : (e.kind === 's3' && e.bucket ? ' · ' + e.bucket : ''))))), h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'edit', onClick: () => openEdit(e) }, kt('Modifier', 'Edit'))),
               e.status === 'cannot_be_opened' ? h('div', { className: 'kbvlt-banner warn' }, h(Badge, { tone: 'bad' }, kt('Fermé', 'Locked out')), h('span', { className: 'grow' }, kt('Cet élément ne s’ouvre pas avec la clé actuelle.', 'This item cannot be opened with the current key.'))) : null,
               h('div', { className: 'kbvlt-fcard' }, rows),
               h('div', null, h('p', { className: 'kbvlt-gt', style: { marginInline: 0 } }, kt('Activité de cet élément', 'Activity of this item')), ActivityList({ rows: mine, withItem: false })),
               delAsk
-                ? ConfirmBar({ danger: true, text: kt('Supprimer « ' + e.name + ' » pour de bon ? Les tâches qui s’en servaient demanderont un autre accès.', 'Delete “' + e.name + '” for good? Tasks that used it will need another access.'), yes: kt('Supprimer', 'Delete'), onYes: doDelete, onNo: () => setDelAsk(false) })
-                : h('button', { type: 'button', className: 'kbvlt-link-danger', 'data-act': 'del', onClick: () => setDelAsk(true) }, kt('Supprimer', 'Delete') + ' ' + kindLabel(e.kind).toLowerCase()))
+                ? ConfirmBar({ danger: true, text: e.kind === 's3'
+                  ? kt('Retirer cette fiche du coffre ? Le bucket et les clés chez Scaleway ne seront pas modifiés.', 'Remove this entry from the vault? This does not change the bucket or keys at Scaleway.')
+                  : kt('Supprimer « ' + e.name + ' » pour de bon ? Les tâches qui s’en servaient demanderont un autre accès.', 'Delete “' + e.name + '” for good? Tasks that used it will need another access.'), yes: kt('Supprimer', 'Delete'), onYes: doDelete, onNo: () => setDelAsk(false) })
+                : h('button', { type: 'button', className: 'kbvlt-link-danger', 'data-act': 'del', onClick: () => setDelAsk(true) }, e.kind === 's3' ? kt('Retirer la fiche du coffre', 'Remove entry from vault') : kt('Supprimer', 'Delete') + ' ' + kindLabel(e.kind).toLowerCase()))
           }
 
-          const FF = ({ key, id, label, value, onChange, type, ph, after, gen, toggle, inputmode, autoFocus, maxlength, hint }) => {
+          const FF = ({ key, id, label, value, onChange, type, ph, after, gen, toggle, inputmode, autoFocus, maxlength, hint, autocomplete }) => {
             const err = form.err[id]
             return h('div', { key, className: 'kbvlt-ff' + (err ? ' bad' : '') },
               h('label', { htmlFor: 'kbvlt-f-' + id }, label),
               h('div', { className: 'row' },
-                h('input', { id: 'kbvlt-f-' + id, 'data-kb': 'vault-in-' + id, type: type || 'text', value: value || '', placeholder: ph || '', autoComplete: 'off', spellCheck: false, inputMode: inputmode, 'data-1p-ignore': 'true', onChange: (ev) => onChange(ev.target.value, ev), autoFocus: autoFocus === true, maxLength: maxlength }),
+                h('input', { id: 'kbvlt-f-' + id, 'data-kb': 'vault-in-' + id, type: type || 'text', value: value || '', placeholder: ph || '', autoComplete: autocomplete || 'off', spellCheck: false, inputMode: inputmode, 'data-1p-ignore': 'true', onChange: (ev) => onChange(ev.target.value, ev), autoFocus: autoFocus === true, maxLength: maxlength }),
                 after || null,
                 toggle ? h('button', { type: 'button', className: 'kbvlt-ib', 'data-act': 'toggle-pw', 'aria-label': form.pwVisible ? kt('Masquer', 'Hide') : kt('Afficher', 'Show'), onClick: () => setForm(Object.assign({}, form, { pwVisible: !form.pwVisible })) }, svg(form.pwVisible ? 'eyeoff' : 'eye')) : null,
                 gen ? h('button', { type: 'button', className: 'kbvlt-ib', 'data-act': 'gen', 'aria-label': kt('Générer un mot de passe', 'Generate a password'), onClick: () => { const p = genPassword(); setForm(Object.assign({}, form, { values: Object.assign({}, form.values, { pw: p }), dirty: Object.assign({}, form.dirty, { pw: true }), pwVisible: true, err: Object.assign({}, form.err, { pw: undefined }) })) } }, svg('gen')) : null),
@@ -1146,6 +1191,11 @@ window.__ModuleLoader__.load({
                 group('spaces', kt('Seulement dans ces espaces (facultatif)', 'Only in these workspaces (optional)'), all.filter(isSpaceG))) : null)
           }
           const AccessCard = () => {
+            if (form.kind === 's3') return h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-access' },
+              h('div', { className: 'kbvlt-ff' },
+                h('label', null, kt('Autorisé pour', 'Allowed for')),
+                h('div', { className: 'kbvlt-chips', 'data-kb': 'vault-access-owner' }, h('span', { className: 'kbvlt-chip grant on' }, kt('Mes conversations (sans équipe)', 'My chats (no team)'))),
+                h('p', { className: 'kbvlt-hint' }, kt('Un bucket S3 reste dans tes propres conversations : ni équipe, ni espace, ni partage global.', 'An S3 bucket stays in your own chats: no team, no workspace, no global sharing.'))))
             const cur = grantsOf(form.values.access)
             const err = form.err.access
             return h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-access' },
@@ -1156,6 +1206,9 @@ window.__ModuleLoader__.load({
           }
           /** « Allowed for » on the item page: the same summary, chips and box, each change saved at once. A ✕ that would leave nobody (no chats, no team) is not drawn: the host refuses it. */
           const AccessView = ({ key, e }) => {
+            if (e.kind === 's3') return h('div', { key, className: 'kbvlt-f kbvlt-accv kbvlt-s3-access', 'data-kb': 'vault-access-view' },
+              h('span', { className: 'kbvlt-fl' }, kt('Autorisé pour', 'Allowed for')),
+              h('p', { className: 'kbvlt-hint' }, kt('Tes conversations personnelles uniquement. Chaque lecture nécessite ton accord.', 'S3 bucket: only in your own chats. Each read requires your approval.')))
             const cur = grantsOf(e.access)
             const who = cur.filter((g) => g === 'chats' || isTeamG(g)).length
             const canDrop = (g) => isSpaceG(g) || who > 1
@@ -1193,6 +1246,20 @@ window.__ModuleLoader__.load({
               h('p', { className: 'kbvlt-hint' }, kt('Cet identifiant ne servira que sur ces sites : un autre sous-domaine, un autre port, ou http au lieu de https, sont refusés.', 'This login only works on these sites: another subdomain, another port, or http instead of https, is refused.')))
             if (k === 'apikey') body = h(React.Fragment, null, h('div', { className: 'kbvlt-fcard' }, FF({ id: 'value', label: kt('Clé', 'Key'), value: v.value, onChange: (x) => setField('value', x), type: form.pwVisible ? 'text' : 'password', toggle: true, ph: editing ? keep : 'sk_…' })), h('div', { className: 'kbvlt-fcard' }, originRows, addSite))
             if (k === 'secret') body = h('div', { className: 'kbvlt-fcard' }, FF({ id: 'value', label: kt('Valeur', 'Value'), value: v.value, onChange: (x) => setField('value', x), type: form.pwVisible ? 'text' : 'password', toggle: true, ph: editing ? keep : '' }))
+            if (k === 's3') {
+              const keepPair = kt('Laisse vide pour conserver', 'Leave empty to keep')
+              body = h(React.Fragment, null,
+                h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-s3' },
+                  FF({ id: 'bucket', label: 'Bucket', value: v.bucket, onChange: (x) => setField('bucket', x), ph: 'mon-bucket-scaleway', maxlength: 63 }),
+                  h('div', { className: 'kbvlt-ff', 'data-kb': 'vault-s3-endpoint' },
+                    h('label', null, kt('Scaleway Paris · lecture seule', 'Scaleway Paris · read-only')),
+                    h('div', { className: 'row' }, h('span', { className: 'kbvlt-fv kbvlt-mono' }, S3_HOST))),
+                  FF({ id: 'accessKeyId', label: kt('Clé d’accès (Access Key ID)', 'Access Key ID'), value: v.accessKeyId, onChange: (x) => setField('accessKeyId', x), type: 'password', autocomplete: 'new-password', ph: editing ? keepPair : 'SCW…' }),
+                  FF({ id: 'secretAccessKey', label: kt('Clé secrète (Secret Key)', 'Secret Key'), value: v.secretAccessKey, onChange: (x) => setField('secretAccessKey', x), type: 'password', autocomplete: 'new-password', ph: editing ? keepPair : '••••••••••••' })),
+                h('p', { className: 'kbvlt-hint' }, editing
+                  ? kt('Pour remplacer le bucket ou les identifiants, remplis les trois champs ensemble. Sinon, laisse la clé d’accès et la clé secrète vides.', 'To replace the bucket or the credentials, fill in all three fields together. Otherwise leave the access key ID and secret key empty.')
+                  : kt('Bucket DNS : 3 à 63 caractères, lettres minuscules, chiffres et traits d’union, sans trait d’union au début ni à la fin. L’adresse est fixe : Scaleway Paris.', 'DNS bucket: 3 to 63 characters, lowercase letters, digits and hyphens, with no hyphen at the start or end. The endpoint is fixed: Scaleway Paris.')))
+            }
             if (k === 'card') {
               const live = brandOfNumber(v.number)
               const savedRow = editing ? entries.filter((x) => x.id === form.id)[0] : undefined
@@ -1224,7 +1291,7 @@ window.__ModuleLoader__.load({
             return h(React.Fragment, null,
               h('div', { className: 'kbvlt-form-top' },
                 h('button', { type: 'button', className: 'kbvlt-ib kbvlt-round', 'data-act': 'close-form', 'aria-label': kt('Fermer', 'Close'), onClick: back }, '✕'),
-                h('span', { className: 'kbvlt-dsub', style: { flex: 1 } }, (editing ? kt('Modifier', 'Edit') : kt('Nouveau', 'New')) + ' · ' + kindLabel(k).toLowerCase()),
+                h('span', { className: 'kbvlt-dsub', style: { flex: 1 } }, (editing ? kt('Modifier', 'Edit') : kt('Nouveau', 'New')) + ' · ' + (k === 's3' ? kindLabel(k) : kindLabel(k).toLowerCase())),
                 h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'save', disabled: form.busy || form.loading, onClick: submit }, form.loading ? kt('Chargement…', 'Loading…') : (editing ? kt('Enregistrer', 'Save') : kt('Créer', 'Create')))),
               form.err._top ? h('p', { className: 'kbvlt-err', role: 'alert', 'data-kb': 'vault-form-error' }, form.err._top) : null,
               h('div', { className: 'kbvlt-titlebox' + (form.err.name ? ' bad' : '') }, h('label', { htmlFor: 'kbvlt-f-name' }, kt('Titre', 'Title')), h('input', { id: 'kbvlt-f-name', 'data-kb': 'vault-in-name', value: v.name, placeholder: kt('Sans titre', 'Untitled'), autoComplete: 'off', autoFocus: !editing, onChange: (ev) => setField('name', ev.target.value) }), form.err.name ? h('p', { className: 'kbvlt-err', role: 'alert' }, form.err.name) : null),
@@ -1571,11 +1638,13 @@ window.__ModuleLoader__.load({
           }, [grant])
           const isOn = (e) => grantsOfEntry(e).indexOf(grant) >= 0
           const lockedReason = (e) => {
+            if (e.kind === 's3') return kt('Un bucket S3 reste dans tes propres conversations : il ne se partage pas.', 'An S3 bucket stays in your own chats: it is not shared.')
             if (scope === 'team' && e.kind === 'card') return kt('Une carte ne sert que dans ta propre conversation.', 'A card is used in your own chat only.')
             if (scope === 'chats' && isOn(e) && !grantsOfEntry(e).some((g) => g.indexOf('team:') === 0)) return kt('Seules tes conversations l’utilisent : pour l’enlever ici, ouvre-le d’abord à une équipe.', 'Only your chats use it: to turn it off here, open it to a team first.')
             return ''
           }
           const flip = async (e) => {
+            if (e.kind === 's3') return
             if (busy !== '' || lockedReason(e) !== '') return
             setBusy(e.id); setMsg('')
             const r = await call('grant', { id: e.id, grant, on: !isOn(e) })
@@ -1595,10 +1664,10 @@ window.__ModuleLoader__.load({
               ? kt('Activé ici, un élément ne sert plus que dans les espaces où il est activé. Sans aucun espace, il sert partout.', 'Turned on here, an item is only used in the workspaces where it is on. With no workspace, it is used everywhere.')
               : kt('Kaby utilise les éléments activés dans tes propres conversations, avec ton accord une fois par tâche. Il ne voit jamais leur valeur.', 'Kaby uses the items turned on in your own chats, with your approval once per task. It never sees their value.')
           if (entries === null) return h('div', { className: 'kbvsc', 'data-kb': 'vault-scope' }, h('p', { className: 'kbvlt-hint' }, kt('Chargement…', 'Loading…')))
-          const all = entries
+          const all = entries.filter((e) => scope === 'chats' || e.kind !== 's3') // an S3 bucket is owner-only: never offered to a team or a workspace
           const nOn = all.filter(isOn).length
           const ql = q.trim().toLowerCase()
-          const rows = all.filter((e) => (filter === 'all' || (filter === 'on' ? isOn(e) : e.kind === filter)) && (ql === '' || (String(e.name) + ' ' + sub(e)).toLowerCase().indexOf(ql) >= 0))
+          const rows = all.filter((e) => (filter === 'all' || (filter === 'on' ? isOn(e) : (filter === 'apikey' ? (e.kind === 'apikey' || e.kind === 's3') : e.kind === filter))) && (ql === '' || (String(e.name) + ' ' + sub(e)).toLowerCase().indexOf(ql) >= 0))
           const open = () => { try { if (typeof p.openVault === 'function') p.openVault() } catch (e) { /* nothing to open */ } }
           const addButton = h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-kb': 'vault-scope-add', onClick: open }, ico('plus'), ' ' + kt('Ajouter au coffre', 'Add to the vault'))
           // The page around it can draw the top line (title, count, help, search, action), like its other sections do.

@@ -27,9 +27,10 @@ import { createMasker } from './vault-mask.mjs'
 import { check, entryOrigins } from './vault-checker.mjs'
 import { originMatches } from './vault-origin.mjs'
 import { UseError } from './vault-uses.mjs'
-import { callerLabel, callerOf, isOwnChat } from './vault-access.mjs'
+import { allows, callerLabel, callerOf, isOwnChat } from './vault-access.mjs'
+import { S3_OPERATIONS, S3_ORIGIN, readS3Config } from './vault-s3.mjs'
 
-export const TOOL_OPS = ['http', 'run']
+export const TOOL_OPS = ['http', 'run', 's3']
 /** The operations that wait for a website or a process: Hands serves them beside the others (hands-server.mjs `serveStream`), never in front of them. */
 export const LONG_OPS = TOOL_OPS
 
@@ -175,8 +176,25 @@ async function readCapped (response) {
   return { text: decodeUtf8(chunks), cut, bytes: size }
 }
 
-export function makeToolOps (ctx) {
+export function makeToolOps (ctx, { readS3 = readS3Config } = {}) {
   const allowedFor = (entry, origin) => entryOrigins(entry).some((o) => originMatches(o, origin))
+
+  async function s3 (p) {
+    checkIds(p)
+    const { entryId, useId, task, operation, bucket, version } = p
+    const caller = callerOf(p.caller)
+    if (!S3_OPERATIONS.includes(operation) || Object.keys(p).some(k => !['entryId', 'useId', 'task', 'operation', 'bucket', 'version', 'caller'].includes(k))) throw bad('Invalid S3 operation.')
+    if (caller?.via !== 'direct' || !Array.isArray(p.caller.teams) || p.caller.teams.length !== 0 || p.caller.sub !== false) throw bad('S3 is for your own chat only.', 'own_chat_only')
+    const vault = await ctx.vault()
+    const uses = await ctx.uses()
+    return uses.run({ id: useId, kind: 's3', origin: S3_ORIGIN, itemId: entryId, task }, async () => {
+      const e = vault.list().find(row => row.id === entryId)
+      if (e?.kind !== 's3' || e.status !== 'ok' || e.bucket !== bucket || e.version !== version || !allows(e, caller).ok) {
+        throw notEntered('S3 approval no longer applies.', 's3_changed')
+      }
+      return vault.withS3(entryId, { operation, version, bucket, task, by: callerLabel(caller) }, pair => readS3(pair, operation))
+    })
+  }
 
   async function http (params) {
     const a = parseHttp(params)
@@ -305,5 +323,5 @@ export function makeToolOps (ctx) {
     })
   }
 
-  return { http, run }
+  return { http, run, s3 }
 }

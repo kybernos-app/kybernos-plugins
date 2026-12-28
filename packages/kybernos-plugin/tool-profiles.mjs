@@ -58,7 +58,7 @@ export const CORE_TOOLS = [
   'workspace_sources', 'workspace_device',
   // Keep the masked API path when mounted. Vault still enforces caller, origin and approval.
   // Do not widen command execution, browser sign-in or payment visibility here.
-  'vault_list', 'vault_http',
+  'vault_list', 'vault_http', 'vault_s3',
   // A live card read with a key of the vault: one approval card, a GET only, numbers only. The card section of the prompt names it in every
   // chat, so it must be there too (live check 2026-12-18: hidden in a « code » session, the card could never be made).
   'vault_feed',

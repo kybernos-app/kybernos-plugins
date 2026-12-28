@@ -4,6 +4,14 @@ A **local vault**: logins, API keys and cards sealed on the computer that runs t
 [`docs/dev/vault-and-payments-target.md`](../../docs/dev/vault-and-payments-target.md): the core, Hands (the process that holds the key), the **Vault page** of Settings, the tools, and **the dedicated browser that signs in for the assistant** (lot 4) and **payments with a card**, approved in a panel beside the chat (lot 5). The bundle is off by
 default (it must be switched on) and does nothing at start-up: Hands is only started when a request comes. What the page does, and its limits, is in [`docs/vault.md`](../../docs/vault.md).
 
+## Scaleway Paris S3 configuration (local only)
+
+In **Settings → Vault → Add → S3 bucket**, enter a display name, bucket, Access Key ID and Secret Key. The bucket and both keys are sealed together. Neither key can be shown, copied or used for generic requests. Leave both credential fields blank when editing the name or note. To change the bucket or rotate a key, supply the whole triple again. Keep keys out of names, notes and chat.
+
+`vault_s3` requires the owner's local chat and a fresh approval for **one** signed GET to `https://s3.fr-par.scw.cloud` on the saved bucket. It reports versioning, Object Lock and default retention, active lifecycle rules and possible overlap with `kim/v1/`, or just the presence of a bucket policy. A denied read does not mean the configuration is absent. No object operations, IAM changes, automatic backups, team use or cloud relay. Saving a pair is not a permissions check.
+
+Requires `/usr/bin/curl` with `--aws-sigv4` (credentials via stdin) and `/usr/bin/python3` with isolated standard-library XML parsing. Run `node test-s3.mjs` and `node test-s3-access.mjs` here for synthetic fixtures and a loopback-only signing check.
+
 ## What is in it
 
 | File | What it does |
@@ -17,7 +25,8 @@ default (it must be switched on) and does nothing at start-up: Hands is only sta
 | `client.js` | the Vault page (a Settings section): list, forms, the confirmation before a reveal, shown for 10 s, clipboard cleared after 30 s, Activity, documentation |
 | `deploy/linux/` | systemd unit and setup script for Hands as a service under its own user |
 | `credentials-plan.mjs` | dry run of moving the engine's `.credentials.yaml` into the vault: lists names only, writes nothing |
-| `vault-store.mjs` | the sealed entries (`login`, `apikey`, `secret`, `card`), the activity log, `withSecret` / `reveal`, the masker. **Fails closed**: a wrong or missing key stops the vault and writes nothing |
+| `vault-store.mjs` | the sealed entries (`login`, `apikey`, `secret`, `card`, `s3`), the activity log, `withSecret` / `withS3` / `reveal`, the masker. **Fails closed**: a wrong or missing key stops the vault and writes nothing |
+| `vault-s3.mjs` | fixed-endpoint SigV4 requests and bounded configuration summaries for `vault_s3` |
 | `vault-origin.mjs` | a login is bound to an origin (protocol, host, port), never a path; the root and `www` host match, another subdomain, protocol or port does not |
 | `vault-uses.mjs` | « one use, one result »: a private operation is claimed once, in a flushed file; `running` → `submitted` / `uncertain` / `not_entered`; after a restart what was running is `uncertain` and is never replayed |
 | `vault-mask.mjs` | hides the known secret values (plain, URL-encoded, base64, JSON-escaped) in text the model could read |
