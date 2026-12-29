@@ -75,6 +75,12 @@ test('individual grants bind to a host child, not its name, and cannot widen the
   await assert.rejects(run('child-first'), /access denied/)
   await assert.rejects(run('child-second'), /access denied/)
   assert.deepEqual(seen, ['child-first'])
+  const inherit = { scope: 'models', key: 'a/org/one', inherit: true, revision: (await call()).body.revision }
+  assert.equal((await call({ ...inherit, scope: 'providers', key: 'a' })).status, 400)
+  assert.equal((await call(inherit)).status, 200)
+  await run('child-second')
+  await assert.rejects(run('child-first'), /access denied/)
+  assert.deepEqual(seen, ['child-first', 'child-second'])
 })
 
 test('access route authenticates, refuses stale edits, and preserves parent and managed rules', async t => {

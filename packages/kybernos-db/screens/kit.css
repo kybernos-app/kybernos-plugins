@@ -22,6 +22,10 @@ select.mkp{flex:none;max-width:46%;min-height:32px;padding:4px 8px;border-radius
 .mkt label .mkp{min-width:112px}
 .mkt .msg,.msg.wrp:has(>[data-a^="mkfilt:loc:f|"]){max-width:100%;flex-wrap:wrap;height:auto}
 .msg.wrp>[data-a^="mkfilt:loc:f|"]{max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:30px;height:auto}
+.mfi div:has(>.model-access-actions){flex-wrap:wrap}
+.mfi div:has(>.model-access-actions)>span{flex:1 0 min(190px,75%)}
+.mfi .model-access-actions{min-width:0;max-width:100%}
+@media(max-width:640px){.mfi .model-access-actions{flex:1 0 100%}}
 @media(max-width:380px){
   .hd:has(>[data-a="moadd"]){height:auto;flex-wrap:wrap;padding:6px 10px;justify-content:flex-end}
   .hd:has(>[data-a="moadd"])>h1.w{flex:1 0 calc(100% - 100px)}

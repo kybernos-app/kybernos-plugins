@@ -961,8 +961,9 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
         const { scope, key, blocked, selected } = edit
         const fields = Object.keys(edit).sort().join(',')
         const individual = fields === 'key,revision,scope,selected'
+        const inherit = fields === 'inherit,key,revision,scope' && edit.inherit === true && scope === 'models'
         if (!['providers', 'models'].includes(scope) || typeof key !== 'string' ||
-            (!individual && (fields !== 'blocked,key,revision,scope' || typeof blocked !== 'boolean'))) return reject(400, 'invalid')
+            (!individual && !inherit && (fields !== 'blocked,key,revision,scope' || typeof blocked !== 'boolean'))) return reject(400, 'invalid')
         try { validateAgentAccess({ providers: {}, models: {}, [scope]: { [key]: [] } }) } catch { return reject(400, 'invalid') }
         if (edit.revision !== revision(policy)) return reject(409, 'changed')
         if (managed(policy[scope][key])) return reject(409, 'managed')
@@ -974,6 +975,9 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
           const roles = selected.map(id => `session/${id}`)
           if (parent && roles.some(role => !parent.includes(role))) return reject(409, 'inherited')
           policy[scope][key] = roles
+        } else if (inherit) {
+          if (!parent?.length || managed(parent)) return reject(409, 'inherited')
+          delete policy.models[key]
         } else if (blocked) policy[scope][key] = []
         else if (parent) return reject(409, 'inherited')
         else delete policy[scope][key]
