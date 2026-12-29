@@ -18,13 +18,14 @@ const fixture = t => {
 }
 const grants = { providers: { a: ['desk/editor'] }, models: { 'a/org/one': ['desk/writer'] } }
 
-test('access route authenticates, refuses stale edits, and preserves parent and managed rules', async t => {
+function accessFixture (t) {
   const { home, store, file } = fixture(t)
   const original = sessionSource.secret
   sessionSource.secret = () => SESSION_SECRET
   t.after(() => { sessionSource.secret = original })
   const routes = new Map()
-  monterRoutesRoutage({ register: r => routes.set(r.path, r.handler) }, creerRoutage({ home, lecteurLocal: null }), { home })
+  const routing = creerRoutage({ home, lecteurLocal: null })
+  monterRoutesRoutage({ register: r => routes.set(r.path, r.handler) }, routing, { home })
   const url = '/kybernos-auto/routing/access'
   const call = async (edit, headers = browserHeaders()) => {
     const result = {}
@@ -33,6 +34,51 @@ test('access route authenticates, refuses stale edits, and preserves parent and 
     }, { writeHead (s) { result.status = s }, end (body) { result.body = body === 'origin refused' ? body : JSON.parse(body) } })
     return result
   }
+  return { call, store, file, chat: routing.chat }
+}
+
+test('individual grants bind to a host child, not its name, and cannot widen the parent', async t => {
+  const { call, chat } = accessFixture(t)
+  const seen = []
+  const register = async id => {
+    const header = { origin: 'subagent', parentSession: 'parent' }
+    const parent = { session: { ownEvents: () => [{ type: 'subagent/catalog', data: { childId: id, name: 'writer' } }] } }
+    const agent = { id, session: { id, header }, ctx: { agents: { get: () => parent } } }
+    await chat.onPreStep({ agent, messages: [], step: 2 }, async () => ({}))
+  }
+  const run = async sessionId => {
+    const stream = chat.onLlmStream({ sessionId, provider: 'a', model: 'org/one', messages: [] }, async function * () {
+      seen.push(sessionId)
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })
+    for await (const chunk of stream) assert.equal(chunk.type, 'finish')
+  }
+  await register('child-first')
+  await register('child-second')
+  const view = (await call()).body
+  assert.equal(view.agents.length, 2)
+  assert.equal(view.agents[0].name, 'writer')
+  assert.ok(!JSON.stringify(view).includes('child-first'))
+  const [first, second] = view.agents.map(item => item.id)
+  assert.notEqual(first, second)
+  const edit = async (selected, scope = 'providers', key = 'a') => call({ scope, key, selected, revision: (await call()).body.revision })
+  assert.equal((await edit(['forged'])).status, 400)
+  assert.equal((await edit([first, first])).status, 400)
+  assert.equal((await edit([first])).status, 200)
+  assert.equal((await edit([second], 'models', 'a/org/one')).status, 409)
+  assert.equal((await edit([first], 'models', 'a/org/one')).status, 200)
+  await run('child-first')
+  await assert.rejects(run('child-second'), /access denied/)
+  await register('child-new')
+  await assert.rejects(run('child-new'), /access denied/)
+  assert.equal((await edit([second])).status, 200)
+  await assert.rejects(run('child-first'), /access denied/)
+  await assert.rejects(run('child-second'), /access denied/)
+  assert.deepEqual(seen, ['child-first'])
+})
+
+test('access route authenticates, refuses stale edits, and preserves parent and managed rules', async t => {
+  const { call, store, file } = accessFixture(t)
   assert.equal((await call(undefined, {})).status, 401)
   const edit = { scope: 'providers', key: 'a', blocked: true, revision: (await call()).body.revision }
   assert.equal((await call(edit, { ...browserHeaders(), origin: 'https://other.invalid' })).status, 403)
