@@ -19,6 +19,11 @@ window.KB_START = () => {
   watchDocTheme();
   const devices = window.ccDevices({ redraw: render });
   const provision = window.ccProvision({ reload: load });
+  const permissions = window.ccAccess({ reload: load });
+  const maintenance = window.ccMaintenance({ reload: load });
+  A.ccShare = () => { if (cloud?.team && current()?.id) return permissions.open(selected); };
+  A.ccPolicy = () => { if (cloud?.canManagePolicy) return permissions.open(); };
+  A.ccCare = () => { if (current()?.actions?.includes('mode')) return maintenance.open(current()); };
   A.ccNew = () => { if (cloud?.canCreate) return provision.open(); };
   A.ccResize = () => { if (current()?.actions?.includes('mode')) return provision.open(current()); };
   const jobs = window.ccJobs({ redraw: render }), tasks = ccT('Tâches', 'Tasks');
@@ -139,7 +144,9 @@ window.KB_START = () => {
     if (x.info && tab === 'overview') {
       const buttons = (x.actions || []).filter(key => Object.hasOwn(controls, key)).map(key => btnS('ccControl:' + key, controls[key][0], 'soft')).join('');
       const size = x.actions?.includes('mode') ? btnS('ccResize', ccT('Changer de taille', 'Change size'), 'soft') : '';
-      return title + identity(x.info) + (buttons ? `<div class="cc-line">${buttons}${size}</div>` : '');
+      const share = cloud?.team ? btnS('ccShare', ccT('Partage', 'Sharing'), 'soft') : '';
+      const care = size ? btnS('ccCare', 'Maintenance', 'soft') : '';
+      return title + identity(x.info) + (buttons || share ? `<div class="cc-line">${buttons}${size}${share}${care}</div>` : '');
     }
     if (!s) return title + `<p class="cc-note">${x.state === 'asleep' ? ccT('Aucune mesure pendant la veille.', 'No readings while asleep.') : missing}</p>`;
     const pair = (label, v) => `<div class="cc-pair"><span>${label}</span><b>${v}</b></div>`;
@@ -163,6 +170,8 @@ window.KB_START = () => {
     const rows = cloud?.computers || [];
     const toolbar = $('#cc-q').parentElement;
     toolbar.querySelector('[data-a=ccNew]')?.remove();
+    toolbar.querySelector('[data-a=ccPolicy]')?.remove();
+    if (cloud?.canManagePolicy) toolbar.insertAdjacentHTML('beforeend', btnS('ccPolicy', ccT('Droits de création', 'Creation rights'), 'soft'));
     if (cloud?.canCreate) toolbar.insertAdjacentHTML('beforeend', btnS('ccNew', ccT('Nouvel ordinateur', 'New computer'), 'dark', 'plus'));
     const row = x => `<button class="cc-machine" data-a="ccSelect:${h(x.id)}" aria-pressed="${selected === x.id && S.page === 'home'}">${ic(x.id ? 'cloud' : 'monitor', 18)}<span>${h(x.name)}</span>${badge(x)}${go1}</button>`;
     const note = cloud === undefined ? ccT('Lecture…', 'Loading…') : !cloud ? ccT('Liste cloud indisponible.', 'Cloud list unavailable.') : !cloud.connected ? ccT('Connecte-toi à Kybernos Cloud pour voir tes ordinateurs.', 'Sign in to Kybernos Cloud to see your computers.') : !rows.length ? (query ? ccT('Aucun résultat.', 'No results.') : ccT('Aucun ordinateur cloud dans cet espace.', 'No cloud computers in this workspace.')) : '';

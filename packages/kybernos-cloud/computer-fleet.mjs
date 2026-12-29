@@ -102,6 +102,9 @@ export function createFleetReader({ readState, isConnected, apiCall, activeSpace
     const standing = response.body.standing
     const canCreate = response.body.policy?.enabled === true && standing?.can_create === true &&
       (standing.places === null || standing.places?.free?.length > 0) && standing.catalogue?.regions?.length > 0
-    return { ok: true, connected: true, page, pageSize, total: rows.length, summary, computers, canCreate }
+    const membership = state.workspaces?.find(w => w?.id === space)
+    const team = membership?.personal === false
+    const canManagePolicy = team && ['owner', 'admin'].includes(membership.role)
+    return { ok: true, connected: true, page, pageSize, total: rows.length, summary, computers, canCreate, team, canManagePolicy }
   }
 }
