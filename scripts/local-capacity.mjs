@@ -62,13 +62,17 @@ export function openQueue (dir = directory) {
       // FIFO within each lane, with one shared line at critical pressure.
       if (rows.some(row => row.id < id && !row.slots && (limit === 1 || row.heavy === me.heavy))) return 0
       // Never preempt an existing allocation, including older three-worker runs.
-      const suiteLimit = limit >= 4 ? 2 : 1
+      const suiteLimit = limit >= 4 ? 3 : 1
       const activeSuites = active.filter(row => row.heavy).length
       if (me.heavy && activeSuites >= suiteLimit) return 0
       const used = active.reduce((sum, row) => sum + row.slots, 0)
       const reserve = !me.heavy && activeSuites < suiteLimit && rows.some(row => row.heavy && !row.slots && row.id < id)
       if (used >= limit || reserve) return 0
-      const slots = Math.min(requested, me.heavy ? 2 : 1, limit - used)
+      // Leave room for later suites: four workers split 2 + 1 + 1.
+      // If a legacy run already holds three, use the last slot rather than idle.
+      const available = limit - used
+      const share = Math.max(1, available - (suiteLimit - activeSuites - 1))
+      const slots = Math.min(requested, me.heavy ? Math.min(2, share) : 1, available)
       db.prepare('UPDATE queue SET slots=? WHERE id=?').run(slots, id)
       return slots
     }),
