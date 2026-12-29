@@ -467,6 +467,7 @@ body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-al
           role: 'switch', tabIndex: 0, 'aria-checked': st[key] === true ? 'true' : 'false', 'aria-label': kbt(labelKey),
           className: 'kba-toggle' + (st[key] === true ? ' on' : ''),
           'aria-disabled': st.unavailable === true ? 'true' : 'false',
+          title: st.unavailable === true ? kbt('kbauto.set.unavailable') : undefined,
           onClick: () => { if (st.unavailable !== true) change(key, st[key] !== true) },
           onKeyDown: (e) => { if ((e.key === ' ' || e.key === 'Enter') && st.unavailable !== true) { e.preventDefault(); change(key, st[key] !== true) } },
         }, h('span', { className: 'kba-toggle-knob' })))

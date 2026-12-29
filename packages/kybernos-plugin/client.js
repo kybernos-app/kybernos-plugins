@@ -9906,10 +9906,64 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
     }, 'kybernos: polish layer, modern icons, frames theme')
     // DSH's Settings from outside the sidebar + the guard on DSH's account launcher (see <kb-open-settings>).
     ctx.effect(() => kbInstallLauncherGuard(), 'kybernos: guard on the account launcher, Settings seam')
+    // Style the actual track, not a row, a pill or a checkbox with the same role.
+    // Keep each control's thumb travel, touch area, keyboard behavior and state owner.
+    const swThemeRow = '[role=switch]:is([data-kb="theme-menu-switch"],[data-kb="theme-pres"])'
+    const swRow = `:is([data-kb="team-chat-mode"],${swThemeRow},.kbmsl-v5 .sw,.kbmsl-v5 .advBox)`
+    const swChild = `:is(.kbw-sw,.kbw-pop-sw,:is(button,span)[role=switch][aria-checked]:not(${swRow},.kb-ob-switch):has(>:is(span,i):only-child:empty))`
+    const swPseudo = ':is(button[role=switch][aria-checked]:empty,input[role=switch][data-kb="run-on-details"],.kb8-sp-sw:empty)'
+    const swTrack = `:is(${swChild},${swPseudo},${swRow}>i,input[role=switch]+i,.kb-menusw)`
+    const swChecked = ':is([aria-checked="true"],[aria-checked="mixed"],.on:not([aria-checked]),:checked)'
+    const KB_SWITCH_CSS = `
+body {
+  --kb-sw-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 6l3 3 6-6' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --kb-sw-cross:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 2.5l7 7m0-7l-7 7' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+body :where(${swTrack},.kb-ob-switch) {
+  --kb-sw-fill:color-mix(in srgb,var(--dsw-alias-label-primary) 50%,var(--dsw-alias-bg-layer-1));
+  --kb-sw-ink:#fff;
+  --kb-sw-mark:var(--kb-sw-cross);
+  --kb-sw-x:calc(75% + 3px);
+}
+body :is(${swChild},${swPseudo},.kb-ob-switch)${swChecked},
+body ${swRow}${swChecked}>i,body input[role=switch]:checked+i,body [aria-checked=true]>.kb-menusw {
+  --kb-sw-fill:var(--kybernos-accent,var(--dsw-alias-brand-primary));
+  --kb-sw-ink:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground));
+  --kb-sw-mark:var(--kb-sw-check);
+  --kb-sw-x:calc(25% - 3px);
+}
+body ${swChild}[aria-checked=mixed].part {--kb-sw-mark:linear-gradient(transparent 40%,black 40% 60%,transparent 60%)}
+:where(${swChild},${swPseudo}) {position:relative}
+body ${swTrack},body .kb-ob-switch::before {
+  background-color:var(--kb-sw-fill)!important;
+  border-color:transparent!important;
+}
+body ${swChild}>:is(i,span),body .kb-ob-switch>i,
+body ${swPseudo}::after,body ${swRow}>i::after,body input[role=switch]+i::after,body .kb-menusw::after {
+  background-color:var(--kb-sw-ink)!important;
+}
+/* A zero-specificity inset preserves controls that already expand the hit area. */
+:where(${swChild})::after,:where(${swPseudo},${swRow}>i,input[role=switch]+i,.kb-menusw)::before,:where(.kb-ob-switch)::after {inset:0}
+body ${swChild}::after,body ${swPseudo}::before,body .kb-ob-switch::after,
+body ${swRow}>i::before,body input[role=switch]+i::before,body .kb-menusw::before {
+  content:"";position:absolute;background-color:var(--kb-sw-ink);
+  mask:var(--kb-sw-mark) var(--kb-sw-x) center / 12px 12px no-repeat;
+}
+body :is([aria-checked]>.kb-menusw,[data-kb="team-chat-mode"]>i)::before {mask-size:10px 10px}
+body :is(input[role=switch]+i,${swThemeRow}>i,[data-kb^="pulse-sw-"],button[role=switch]:empty[class*="mem-"]):dir(rtl)::before,
+body .kb-ob-switch:dir(rtl)::after {mask-position:calc(100% - var(--kb-sw-x)) center}
+body :is(${swChild},${swPseudo},${swRow},.kb-ob-switch):is(:disabled,[aria-disabled=true]),body input[role=switch]:disabled+i {
+  opacity:.5!important;cursor:not-allowed!important;filter:saturate(.35);
+}
+body :is(${swChild},${swPseudo},${swRow},.kb-ob-switch):focus-visible,body input[role=switch]:focus-visible+i {
+  outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;
+}
+`
     // Design system partagé (généré par scripts/build-shared-ui.mjs) : les
     // contrôles kbm-* de DSH, disponibles dans le plugin. Le CSS est embarqué
     // ici (le plugin tourne dans le navigateur, pas dans Node — pas de fs).
     ctx.effect(() => styles.insert(SHARED_UI_CSS), 'shared-ui: design system Kybernos')
+    ctx.effect(() => styles.insert(KB_SWITCH_CSS), 'kybernos: shared switch tracks')
     if (sidebarRight === undefined || sidebarTabs === undefined) {
       console.error('[kybers] right sidebar unavailable on this page: tab not registered')
     }
@@ -49031,6 +49085,7 @@ body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-al
           role: 'switch', tabIndex: 0, 'aria-checked': st[key] === true ? 'true' : 'false', 'aria-label': kbt(labelKey),
           className: 'kba-toggle' + (st[key] === true ? ' on' : ''),
           'aria-disabled': st.unavailable === true ? 'true' : 'false',
+          title: st.unavailable === true ? kbt('kbauto.set.unavailable') : undefined,
           onClick: () => { if (st.unavailable !== true) change(key, st[key] !== true) },
           onKeyDown: (e) => { if ((e.key === ' ' || e.key === 'Enter') && st.unavailable !== true) { e.preventDefault(); change(key, st[key] !== true) } },
         }, h('span', { className: 'kba-toggle-knob' })))

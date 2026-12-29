@@ -259,6 +259,24 @@ button.tl{width:100%;text-align:left}:where(.kbsc) .cz label{display:flex;align-
 #kwb .maq{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px;border:1px solid var(--line2);border-radius:calc(14px*var(--rk));background:var(--card);overflow-wrap:anywhere;line-height:1.45}#kwb .maq label{display:grid;gap:6px;min-width:0}#kwb .maq :is(select,textarea){width:100%;min-width:0;padding:9px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:calc(8px*var(--rk))}#kwb .maq :is(p,small){margin:0;color:var(--ink3);font-size:calc(13px*var(--tk))}#kwb .maq>span{white-space:pre-wrap}#kwb .maq .cmb .bt,#kwb.cml>.cmb:has([data-a^="ma"]) .bt{font-size:calc(13px*var(--tk));padding:7px 10px}#kw .tabs{gap:12px;overflow-x:auto}
 /* the sample data (samples.js): a quiet line at the foot of the sidebar, tinted while samples are shown */
 :where(.kbsc) .smp{flex:none;padding:4px 10px 0}:where(.kbsc) .smp .si{width:100%;color:var(--ink2)}:where(.kbsc) .smp.on .si{background:var(--tint);color:var(--tink)}:where(.kbsc) .smp .si[disabled]{opacity:.5}:where(.kbsc) .mini .smp{padding:4px 0 0;display:flex;justify-content:center}:where(.kbsc) .mini .smp .si{width:40px}
+/* Shared switch toggles: the state symbol is a static empty-content CSS shape on
+   the control, never on the moving thumb; each app keeps its own dimensions,
+   knob travel and enlarged ::after touch target. --on contrasts with --bar. */
+html.kbsc button:is(.msw,.sw,.swi,.apw)[role="switch"]{--si:12px;position:relative;background:var(--line2);background:color-mix(in srgb,var(--ink) 50%,var(--bg));color:#fff}
+html.kbsc button:is(.swi,.apw)[role="switch"]{--si:10px}
+html.kbsc button.sw[role="switch"]{--si:11px}
+html.kbsc button.tms[role="switch"] > i{background:var(--line2);background:color-mix(in srgb,var(--ink) 50%,var(--bg));color:#fff}
+html.kbsc button:is(.msw,.sw,.swi,.apw)[role="switch"][aria-checked="true"]{background:var(--bar);color:var(--on)}
+html.kbsc button.tms[role="switch"][aria-checked="true"] > i{background:var(--bar);color:var(--on)}
+html.kbsc button:is(.msw,.sw,.swi,.apw)[role="switch"][aria-checked="true"] > i{background:var(--on)}
+html.kbsc button:is(.msw,.sw,.swi,.apw)[role="switch"]::before,html.kbsc button.tms[role="switch"] > i::before{content:"";position:absolute;inset:auto;top:50%;right:4px;width:var(--si,11px);height:var(--si,11px);background:currentColor;clip-path:polygon(18% 0,50% 32%,82% 0,100% 18%,68% 50%,100% 82%,82% 100%,50% 68%,18% 100%,0 82%,32% 50%,0 18%);transform:translateY(-50%);pointer-events:none}
+html.kbsc button:is(.msw,.sw,.swi,.apw)[role="switch"][aria-checked="true"]::before,html.kbsc button.tms[role="switch"][aria-checked="true"] > i::before{right:auto;left:4px;clip-path:polygon(4% 56%,16% 44%,38% 66%,86% 16%,96% 28%,38% 88%)}
+html.kbsc button:is(.msw,.sw,.swi,.apw)[role="switch"]:hover:not(:disabled){box-shadow:0 0 0 2px color-mix(in srgb,var(--bar) 28%,transparent)}
+html.kbsc button.tms[role="switch"]:hover:not(:disabled) > i{box-shadow:0 0 0 2px color-mix(in srgb,var(--bar) 28%,transparent)}
+html.kbsc button[role="switch"]:focus-visible{outline:2px solid var(--bar);outline-offset:2px;box-shadow:0 0 0 4px color-mix(in srgb,var(--bar) 22%,transparent)}
+html.kbsc button[role="switch"]:disabled{opacity:.5;cursor:not-allowed;filter:grayscale(.4)}
+/* Rules' old ::before touch target moves to ::after, which was free there. */
+html.kbsc button.sw[role="switch"]::after{content:"";position:absolute;inset:-10px -8px}
 
 /* Loading placeholders: every native screen that sets .em[role=status] shows bones instead of a blank page. Text remains for screen readers. */
 :where(.kbsc) .em[role=status]{align-items:stretch;justify-items:stretch;gap:14px;padding:28px clamp(16px,4vw,40px);text-align:start}
