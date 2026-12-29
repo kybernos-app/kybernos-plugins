@@ -1416,7 +1416,7 @@ window.__ModuleLoader__.load({
 
         /* Keep the pre-migration Sales list usable without changing the table editor or the renewal flow. */
         .kbtb[data-sales] .kbtb-tbl{font-size:var(--kb-btn-fs-md,14px);font-weight:400}
-        .kbtb[data-sales] .kbtb-tbl th{font-size:var(--kb-fs,15px);font-weight:500;white-space:normal}
+        .kbtb[data-sales] .kbtb-tbl th{font-size:var(--kb-btn-fs-md,14px);font-weight:500;white-space:normal}
         .kbtb[data-sales] .kbtb-th{height:auto;min-height:44px}
         .kbtb[data-sales] .kbtb-thb{height:auto;min-height:32px;text-align:start}
         .kbtb[data-sales] .kbtb-tbl td.ti button,.kbtb[data-sales] .kbtb-vbtn[aria-pressed=true]{font-weight:500}
