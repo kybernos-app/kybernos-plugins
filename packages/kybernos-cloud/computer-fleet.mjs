@@ -5,6 +5,25 @@ const validId = /^[A-Za-z0-9_.:-]{1,64}$/u
 const pageSize = 20
 const unavailable = () => ({ ok: false, error: 'unavailable', computers: [] })
 
+const date = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null
+const countOf = value => Number.isSafeInteger(value) && value >= 0 ? value : null
+const code = value => typeof value === 'string' && /^[a-zA-Z0-9._-]{1,48}$/u.test(value) ? value : null
+const choice = (value, allowed) => allowed.includes(value) ? value : null
+
+// No host address, member list, workspace identifier, task prompts or network rules.
+function overview(row) {
+  return {
+    region: code(row.region), shape: code(row.shape), diskGb: countOf(row.disk_gb),
+    mode: choice(row.mode, ['sleep', 'always']), access: choice(row.access, ['me', 'some', 'admins', 'all']),
+    network: choice(row.network?.mode, ['closed', 'list', 'public']),
+    repair: choice(row.repair, ['auto', 'team']), resizing: row.resizing === true,
+    created: date(row.created_at), backup: date(row.backup_at), nextWake: date(row.next_wake_at),
+    lastActive: date(row.last_active_at), runSeconds: countOf(row.run_seconds_month),
+    apps: countOf(row.installed_apps), version: code(row.reported_version),
+    manualControl: row.manual_control === true,
+  }
+}
+
 // Old reporters omit some counters. Do not turn missing data into idle machines.
 function sample(row, load, now) {
   if (!load) return null
@@ -51,29 +70,34 @@ export function createFleetReader({ readState, isConnected, apiCall, activeSpace
 
     const now = clock()
     const rows = []
+    const summary = { total: 0, awake: 0, asleep: 0, repairing: 0, reporting: 0, high: 0 }
     const seen = new Set()
     for (const row of response.body.computers) {
       if (typeof row?.id !== 'string' || !validId.test(row.id) || seen.has(row.id) ||
-          (row.kind !== undefined && row.kind !== 'cloud')) continue
+          row.id === '.' || row.id === '..' || (row.kind !== undefined && row.kind !== 'cloud')) continue
       seen.add(row.id)
       const { id, name, state, isHome, load } = computerOf(row, now)
+      const info = overview(row)
       const stats = sample(row, load, now)
-      if (!stats) current.history.delete(id)
+      summary.total++
+      if (state === 'awake') summary.awake++
+      if (state === 'asleep') summary.asleep++
+      if (info.repair) summary.repairing++
+      if (stats?.level === 'high') summary.high++
+      if (stats) {
+        summary.reporting++
+        // A search or page change must not interrupt another computer's series.
+        const points = (current.history.get(id) || []).filter(p => p.at > now - 300000 && p.at !== stats.at)
+        current.history.set(id, [...points, stats].sort((a, b) => a.at - b.at).slice(-30))
+      } else current.history.delete(id)
       if (!name.toLowerCase().includes(query)) continue
-      rows.push({ id, name, state, isHome, stats })
+      rows.push({ id, name, state, isHome, stats, info })
     }
     rows.sort((a, b) => Number(b.isHome) - Number(a.isHome) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     for (const [id, points] of current.history) {
       if (!seen.has(id) || points.at(-1).at <= now - 300000) current.history.delete(id)
     }
-    const computers = rows.slice(start, start + pageSize).map(item => {
-      const { id, stats } = item
-      if (!stats) return { ...item, history: [] }
-      const points = (current.history.get(id) || []).filter(p => p.at > now - 300000 && p.at < stats.at)
-      const history = [...points, stats].slice(-30)
-      current.history.set(id, history)
-      return { ...item, history }
-    })
-    return { ok: true, connected: true, page, pageSize, total: rows.length, computers }
+    const computers = rows.slice(start, start + pageSize).map(item => ({ ...item, history: current.history.get(item.id) || [] }))
+    return { ok: true, connected: true, page, pageSize, total: rows.length, summary, computers }
   }
 }

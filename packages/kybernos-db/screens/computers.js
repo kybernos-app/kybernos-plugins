@@ -13,11 +13,12 @@ window.KB_START = () => {
   const fmt = (v, suffix = '') => Number.isFinite(v) ? v.toLocaleString(LANG, { maximumFractionDigits: 2 }) + suffix : '—';
   const tone = x => ({ ok: 'green', busy: 'orange', high: 'red' })[x.stats?.level] || 'gray';
   const badge = x => bdg(levels[x.stats?.level] || states[x.state] || missing, tone(x));
-  let page = 1, query = '', selected = '', local, cloud, timer, request;
+  let page = 1, query = '', selected = '', local, cloud, timer, request, tab = 'performance';
   document.documentElement.lang = LANG;
   document.title = S.app = APP.name;
   watchDocTheme();
-  APPS[S.app] = { icon: APP.icon, color: APP.color, side: side([[home, 'house', 'home'], [list, 'server', 'computers']]) };
+  const devices = window.ccDevices({ redraw: render });
+  APPS[S.app] = { icon: APP.icon, color: APP.color, side: side([[home, 'house', 'home'], [list, 'server', 'computers'], [ccT('Appareils', 'Devices'), 'smartphone', 'devices']]) };
   const originalSide = drawSide;
   drawSide = () => { originalSide(); $('#side [data-a=brush]')?.remove(); };
   A.appmenu = (_, el) => pop(el, mi('grid-2x2', T('All apps'), 'apps'), { w: 200 });
@@ -37,10 +38,37 @@ window.KB_START = () => {
     }).join(' ');
     return `<svg class="cc-trend" aria-hidden="true" viewBox="0 0 300 46" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
   }
+  function summary() {
+    const data = cloud?.summary;
+    if (!data) return '';
+    const tiles = [[ccT('Ordinateurs cloud', 'Cloud computers'), data.total], [ccT('Actifs', 'Awake'), data.awake],
+      [ccT('En veille', 'Asleep'), data.asleep], [ccT('Charge critique', 'High load'), data.reporting ? data.high : null]];
+    return `<section class="cc-summary">${tiles.map(([label, value]) => `<div><span>${label}</span><b>${fmt(value)}</b></div>`).join('')}</section>` +
+      `<p class="cc-caption">${ccT('Mesures disponibles sur les machines actives', 'Awake computers reporting load')} : ${fmt(data.reporting)} / ${fmt(data.awake)}</p>`;
+  }
+  const dateText = value => Number.isFinite(value) ? new Date(value).toLocaleString(LANG, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  function identity(info) {
+    const access = { me: ccT('Propriétaire', 'Owner'), some: ccT('Membres choisis', 'Selected members'), admins: ccT('Administrateurs', 'Administrators'), all: ccT('Toute l’équipe', 'Everyone on the team') };
+    const network = { closed: ccT('Fermé', 'Closed'), list: ccT('Sites autorisés', 'Selected sites'), public: ccT('Tout Internet', 'All sites') };
+    const duration = Number.isFinite(info.runSeconds) ? `${Math.floor(info.runSeconds / 3600)} h ${Math.floor(info.runSeconds % 3600 / 60)} min` : '—';
+    const facts = (label, items) => `<section><h3>${label}</h3><dl>${items.map(([key, value]) => `<div><dt>${key}</dt><dd>${h(value ?? '—')}</dd></div>`).join('')}</dl></section>`;
+    return `<div class="cc-facts">` + facts(ccT('Configuration', 'Configuration'), [
+      [ccT('Région', 'Region'), info.region], [ccT('Taille', 'Size'), info.shape], [ccT('Disque', 'Disk'), fmt(info.diskGb, ccT(' Go', ' GB'))],
+      [ccT('Accès', 'Access'), access[info.access]], ['Internet', network[info.network]], [ccT('Applications installées', 'Installed apps'), fmt(info.apps)], ['Version', info.version],
+    ]) + facts(ccT('Activité', 'Activity'), [
+      [ccT('Création', 'Created'), dateText(info.created)], [ccT('Dernière activité', 'Last active'), dateText(info.lastActive)],
+      [ccT('Durée ce mois-ci (UTC)', 'Runtime this month (UTC)'), duration], [ccT('Dernière sauvegarde', 'Last backup'), dateText(info.backup)],
+      [ccT('Prochain réveil', 'Next wake'), dateText(info.nextWake)], [ccT('Mode', 'Mode'), { always: ccT('Toujours actif', 'Always on'), sleep: ccT('Veille automatique', 'Automatic sleep') }[info.mode]],
+    ]) + '</div>';
+  }
   function detail(x) {
     if (!x) return `<p class="cc-note">${ccT('Cet ordinateur ne figure plus dans la liste.', 'This computer is no longer listed.')}</p>`;
     const s = x.stats;
-    const title = `<div class="cc-line"><h2>${h(x.name)}</h2>${badge(x)}</div>`;
+    const tabs = [['performance', ccT('Performances', 'Performance')], ['overview', ccT('Vue d’ensemble', 'Overview')]];
+    const notice = x.info?.repair === 'team' ? ccT('L’équipe Kybernos a été avertie.', 'The Kybernos team has been notified.') : x.info?.repair === 'auto' ? ccT('Réparation automatique en cours.', 'Automatic repair in progress.') : x.info?.resizing ? ccT('Changement de taille en cours.', 'Changing size.') : '';
+    const title = `<div class="cc-line"><h2>${h(x.name)}</h2>${badge(x)}</div>` + (notice ? `<p class="cc-note" role="status">${notice}</p>` : '') +
+      (x.info ? `<div class="cc-line">${tabs.map(([key, label]) => `<button class="bt ${tab === key ? 'dark' : 'soft'}" aria-pressed="${tab === key}" data-a="ccTab:${key}">${label}</button>`).join('')}</div>` : '');
+    if (x.info && tab === 'overview') return title + identity(x.info);
     if (!s) return title + `<p class="cc-note">${x.state === 'asleep' ? ccT('Aucune mesure pendant la veille.', 'No readings while asleep.') : missing}</p>`;
     const pair = (label, v) => `<div class="cc-pair"><span>${label}</span><b>${v}</b></div>`;
     const card = (icon, label, value, pct, fields, trend) => `<section><h3>${ic(icon, 17)}${label}</h3><div class="cc-value">${Number.isFinite(pct) ? `<i style="--pct:${Math.max(0, Math.min(100, pct))}%"></i>` : ''}${value}</div>${fields}<footer>${trend}</footer></section>`;
@@ -54,12 +82,13 @@ window.KB_START = () => {
     return title + `<div class="cc-caption">${ccT('5 dernières minutes · actualisation toutes les 10 s', 'Last 5 minutes · refreshes every 10 s')}${s.at ? ' · ' + ccT('Mesure à ', 'Reading at ') + new Date(s.at).toLocaleTimeString(LANG) : ''}</div><div class="cc-grid" data-tone="${tone(x)}">${cpu}${mem}${runs}</div>`;
   }
   function render() {
+    if (S.page === 'devices') { $('#main').innerHTML = devices.html(); return; }
     const focus = document.activeElement?.dataset?.a;
     const rows = cloud?.computers || [];
     const row = x => `<button class="cc-machine" data-a="ccSelect:${h(x.id)}" aria-pressed="${selected === x.id && S.page === 'home'}">${ic(x.id ? 'cloud' : 'monitor', 18)}<span>${h(x.name)}</span>${badge(x)}${go1}</button>`;
     const note = cloud === undefined ? ccT('Lecture…', 'Loading…') : !cloud ? ccT('Liste cloud indisponible.', 'Cloud list unavailable.') : !cloud.connected ? ccT('Connecte-toi à Kybernos Cloud pour voir tes ordinateurs.', 'Sign in to Kybernos Cloud to see your computers.') : !rows.length ? (query ? ccT('Aucun résultat.', 'No results.') : ccT('Aucun ordinateur cloud dans cet espace.', 'No cloud computers in this workspace.')) : '';
     const pages = Math.ceil(cloud?.total / cloud?.pageSize);
-    $('#cc-detail').innerHTML = S.page === 'home' && local ? detail(current()) : '';
+    $('#cc-detail').innerHTML = S.page === 'home' ? (!selected ? summary() : '') + (local || selected ? detail(current()) : '') : '';
     $('#cc-rows').innerHTML = (local ? row(local) : '') + rows.map(row).join('') + (note ? `<p class="cc-note" role="status">${note}</p>` : '') + (pages > 1 ? `<div class="cc-pages"><button class="bt soft" data-a="ccPrev" ${page <= 1 ? 'disabled' : ''}>${ccT('Précédent', 'Previous')}</button>${page} / ${pages}<button class="bt soft" data-a="ccNext" ${page >= pages ? 'disabled' : ''}>${ccT('Suivant', 'Next')}</button></div>` : '');
     if (focus && document.activeElement === document.body) $(`[data-a="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   }
@@ -68,6 +97,11 @@ window.KB_START = () => {
     request?.abort();
     if (document.hidden) return;
     const controller = request = new AbortController();
+    if (S.page === 'devices') {
+      await devices.load(controller.signal);
+      if (!controller.signal.aborted) render();
+      return;
+    }
     const read = async url => {
       try {
         const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(9500)]) });
@@ -87,12 +121,16 @@ window.KB_START = () => {
   function change(n) { page = n; selected = ''; cloud = undefined; render(); load(); }
   A.ccPrev = () => change(page - 1);
   A.ccNext = () => change(page + 1);
-  A.ccSelect = id => { selected = id || ''; A.nav('home'); };
+  A.ccSelect = id => { selected = id || ''; tab = 'performance'; A.nav('home'); };
+  A.ccTab = key => { tab = key; render(); };
   A.ccRefresh = () => { load(); };
   A.nav = key => {
-    S.page = key === 'computers' ? key : 'home';
+    const previous = S.page;
+    S.page = ['computers', 'devices'].includes(key) ? key : 'home';
     document.body.classList.remove('nav');
     drawSide();
+    if (S.page === 'devices') { render(); $('#main').scrollTop = 0; load(); return; }
+    if (previous === 'devices') load();
     $('#main').innerHTML = `<header class="hd">${burger}<h1>${S.page === 'home' ? h(APP.name) : list}</h1><span class="sp"></span><button class="ib soft" data-a="ccRefresh" aria-label="${refresh}" title="${refresh}">${ic('rotate-ccw', 17)}</button></header><div class="cc-body"><div id="cc-detail"></div><div class="cc-line"><h2>${list}</h2><input class="in" id="cc-q" type="search" maxlength="60" aria-label="${search}" placeholder="${search}" value="${h(query)}"></div><div id="cc-rows"></div></div>`;
     $('#main').scrollTop = 0;
     $('#cc-q').oninput = e => {
