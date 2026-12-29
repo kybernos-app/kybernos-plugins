@@ -54,10 +54,26 @@ test('stale machine, account, workspace, expired preview and invalid hosts fail 
   }
   const e = setup()
   for (const allow of [[], ['localhost'], ['bad name']]) assert.equal((await e.control({ ...e.data, action: 'network', network: { mode: 'list', allow } })).error, 'invalid_request')
-  assert.equal((await e.control({ ...e.data, action: 'delete' })).error, 'invalid_request')
+  assert.equal((await e.control({ ...e.data, action: 'unknown' })).error, 'invalid_request')
 })
 test('unknown write outcome is not presented as success or safe to retry', async () => {
   const e = setup(); e.result = { status: 0 }
   assert.equal((await e.control(await e.preview())).error, 'uncertain')
   assert.equal(e.writes.length, 1)
+})
+test('delete requires matching name and billing acknowledgement; no subscription request', async () => {
+  const e = setup()
+  e.data.action = 'delete'
+  assert.equal((await e.control({ ...await e.preview(), typedName: 'Work' })).error, 'invalid_request')
+  e.data.acknowledgeBilling = true
+  const bad = await e.preview()
+  assert.equal((await e.control({ ...bad, typedName: 'Another' })).error, 'invalid_request')
+  assert.equal(e.writes.length, 0)
+  const good = { ...await e.preview(), typedName: 'Work' }
+  e.result = { status: 200, body: { ok: true, gone: false, still_paid: 2 } }
+  assert.deepEqual(await e.control(good), { ok: true, accepted: true, gone: false, paid: 2 })
+  assert.equal((await e.control(good)).error, 'stale')
+  assert.equal(e.writes.length, 1)
+  assert.equal(e.writes[0].method, 'DELETE')
+  assert.equal(e.writes[0].path, `/v1/workspaces/${e.state.space}/computers/${e.row.id}`)
 })

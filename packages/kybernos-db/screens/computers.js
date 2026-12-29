@@ -18,6 +18,16 @@ window.KB_START = () => {
   document.title = S.app = APP.name;
   watchDocTheme();
   const devices = window.ccDevices({ redraw: render });
+  const privateServers = window.ccPrivate({ redraw: render, reload: load });
+  const spending = window.ccSpending({ reload: load });
+  const preferences = {
+    load: signal => Promise.all([spending.load(signal), privateServers.load(signal)]),
+    html: () => spending.html() + privateServers.html(),
+  };
+  A.ccBudget = () => { if (current()?.actions?.includes('mode')) return spending.open(current().id); };
+  const settings = ccT('Réglages', 'Settings');
+  const gpu = window.ccGpu({ redraw: render, reload: load });
+  const gpuLabel = ccT('GPU et modèles', 'GPU and models');
   const provision = window.ccProvision({ reload: load });
   const permissions = window.ccAccess({ reload: load });
   const maintenance = window.ccMaintenance({ reload: load });
@@ -34,12 +44,13 @@ window.KB_START = () => {
     if (document.hidden || !['home', 'jobs'].includes(S.page)) return;
     jobs.load(controller.signal).then(() => { if (!controller.signal.aborted) render(); });
   }
-  APPS[S.app] = { icon: APP.icon, color: APP.color, side: side([[home, 'house', 'home'], [list, 'server', 'computers'], [tasks, 'list-checks', 'jobs'], [ccT('Appareils', 'Devices'), 'smartphone', 'devices']]) };
+  APPS[S.app] = { icon: APP.icon, color: APP.color, side: side([[home, 'house', 'home'], [list, 'server', 'computers'], [gpuLabel, 'cpu', 'gpu'], [tasks, 'list-checks', 'jobs'], [ccT('Appareils', 'Devices'), 'smartphone', 'devices'], [settings, 'settings', 'settings']]) };
   const originalSide = drawSide;
   drawSide = () => { originalSide(); $('#side [data-a=brush]')?.remove(); };
   A.appmenu = (_, el) => pop(el, mi('grid-2x2', T('All apps'), 'apps'), { w: 200 });
   const current = () => selected ? cloud?.computers?.find(x => x.id === selected) : local;
   const controls = {
+    delete: [ccT('Supprimer', 'Delete'), ccT('Les tâches seront interrompues. La machine et son disque seront définitivement supprimés. L’abonnement reste inchangé : toute place payante reste facturée.', 'Tasks will stop. The computer and its disk will be permanently deleted. Your subscription does not change: paid places remain on the invoice.')],
     resume: [ccT('Démarrer', 'Start'), ccT('Les tâches pourront reprendre. Le temps de fonctionnement sera décompté du forfait.', 'Tasks may resume. Runtime counts against the plan.')],
     suspend: [ccT('Mettre en veille', 'Sleep'), ccT('La mémoire est conservée. Une tâche pourra réveiller cet ordinateur.', 'Memory is preserved. A task may wake this computer.')],
     stop: [ccT('Arrêter', 'Stop'), ccT('Les tâches en cours seront interrompues. Les fichiers restent, mais la mémoire est perdue. Seul un démarrage manuel le réveillera.', 'Running tasks will stop. Files are kept, but memory is lost. A manual start is required.')],
@@ -69,6 +80,10 @@ window.KB_START = () => {
       if (!r.ok || !ans.ok) return showError(ans.error);
       if (confirm) {
         if (!ans.accepted) return showError('uncertain');
+        if (data.action === 'delete') {
+          selected = ''; load();
+          return dlg(ans.gone ? ccT('Ordinateur supprimé', 'Computer deleted') : ccT('Suppression en cours', 'Deletion in progress'), `<p>${ccT('Places inutilisées toujours facturées', 'Unused places still being billed')} : ${fmt(ans.paid)}</p>`, btnS('close', ccT('Fermer', 'Close')));
+        }
         A.close(); toast(ccT('Demande acceptée. Vérification de l’état…', 'Request accepted. Checking status…')); load(); return;
       }
       if (!ans.ticket || ans.name !== name || current()?.id !== data.id || ans.action !== data.action) return showError('stale');
@@ -77,13 +92,26 @@ window.KB_START = () => {
       const value = choices[net?.mode || ans.changes?.mode];
       const sites = net?.allow?.map(site => `<li>${h(site)}</li>`).join('');
       pending = { ...data, ticket: ans.ticket };
+      if (data.action === 'delete') {
+        dlg(h(label), `<div class="cc-form"><h3>${h(name)}</h3><p>${warning}</p><label>${ccT('Recopie le nom pour confirmer', 'Type the name to confirm')}<input class="in" id="cc-delete-name" autocomplete="off"></label><label><input id="cc-paid" type="checkbox"> ${ccT('Je comprends que la facturation continue.', 'I understand billing continues.')}</label></div>`, cancel() + btnS('ccConfirm', label, 'dark'));
+        const check = () => { $('#dlg [data-a=ccConfirm]').disabled = $('#cc-delete-name').value !== name || !$('#cc-paid').checked; };
+        $('#cc-delete-name').oninput = check; $('#cc-paid').onchange = check; check(); return;
+      }
       dlg(h(label), `<h3>${h(name)}</h3>${value ? `<p>${h(value)}</p>` : ''}${sites ? `<ul class="cc-sites">${sites}</ul>` : ''}<p>${warning}</p>`, cancel() + btnS('ccConfirm', ccT('Confirmer', 'Confirm'), 'dark'));
     } catch { showError(confirm ? 'uncertain' : 'unavailable'); } finally { saving = false; }
   };
-  A.ccConfirm = () => { if (pending && $('#dlg').open) return command(pending, true); };
+  A.ccConfirm = () => {
+    if (!pending || !$('#dlg').open) return;
+    if (pending.action === 'delete') {
+      if (!$('#cc-paid')?.checked || $('#cc-delete-name')?.value !== current()?.name) return;
+      return command({ ...pending, typedName: $('#cc-delete-name').value, acknowledgeBilling: true }, true);
+    }
+    return command(pending, true);
+  };
   A.ccControl = action => {
     const x = current();
     if (!x?.actions?.includes(action) || saving) return;
+    if (action === 'delete') return command({ id: x.id, action }, false);
     if (action !== 'network') return command({ id: x.id, action, ...(action === 'mode' ? { mode: x.info.mode === 'always' ? 'sleep' : 'always' } : {}) }, false);
     const options = ['closed', 'list', 'public'].map(k => `<option value="${k}" ${x.info.network === k ? 'selected' : ''}>${choices[k]}</option>`).join('');
     dlg(controls.network[0], `<h3>${h(x.name)}</h3><select class="in" id="cc-net" aria-label="${controls.network[0]}">${options}</select><label id="cc-hosts-label">${ccT('Remplacer toute la liste (20 domaines maximum, un par ligne)', 'Replace the entire list (up to 20 domains, one per line)')}<textarea class="in" id="cc-hosts" rows="6" maxlength="5100"></textarea></label>`, cancel() + btnS('ccNetwork', ccT('Vérifier', 'Review'), 'dark'));
@@ -145,7 +173,7 @@ window.KB_START = () => {
       const buttons = (x.actions || []).filter(key => Object.hasOwn(controls, key)).map(key => btnS('ccControl:' + key, controls[key][0], 'soft')).join('');
       const size = x.actions?.includes('mode') ? btnS('ccResize', ccT('Changer de taille', 'Change size'), 'soft') : '';
       const share = cloud?.team ? btnS('ccShare', ccT('Partage', 'Sharing'), 'soft') : '';
-      const care = size ? btnS('ccCare', 'Maintenance', 'soft') : '';
+      const care = size ? btnS('ccBudget', 'Budget', 'soft') + btnS('ccCare', 'Maintenance', 'soft') : '';
       return title + identity(x.info) + (buttons || share ? `<div class="cc-line">${buttons}${size}${share}${care}</div>` : '');
     }
     if (!s) return title + `<p class="cc-note">${x.state === 'asleep' ? ccT('Aucune mesure pendant la veille.', 'No readings while asleep.') : missing}</p>`;
@@ -162,8 +190,9 @@ window.KB_START = () => {
   }
   function render() {
     if (S.page === 'devices') { $('#main').innerHTML = devices.html(); return; }
-    if (S.page === 'jobs') {
-      $('#main').innerHTML = `<header class="hd">${burger}<h1>${tasks}</h1><span class="sp"></span><button class="ib soft" data-a="ccRefresh" aria-label="${refresh}" title="${refresh}">${ic('rotate-ccw', 17)}</button></header><div class="mfi"><div class="mcols"><div>${jobs.html()}</div></div></div>`;
+    if (['jobs', 'settings', 'gpu'].includes(S.page)) {
+      const [heading, section] = { jobs: [tasks, jobs], settings: [settings, preferences], gpu: [gpuLabel, gpu] }[S.page];
+      $('#main').innerHTML = `<header class="hd">${burger}<h1>${heading}</h1><span class="sp"></span><button class="ib soft" data-a="ccRefresh" aria-label="${refresh}" title="${refresh}">${ic('rotate-ccw', 17)}</button></header><div class="mfi"><div class="mcols"><div>${section.html()}</div></div></div>`;
       return;
     }
     const focus = document.activeElement?.dataset?.a;
@@ -185,8 +214,8 @@ window.KB_START = () => {
     request?.abort();
     if (document.hidden || S.page === 'jobs') return;
     const controller = request = new AbortController();
-    if (S.page === 'devices') {
-      await devices.load(controller.signal);
+    if (['devices', 'settings', 'gpu'].includes(S.page)) {
+      await ({ devices, settings: preferences, gpu })[S.page].load(controller.signal);
       if (!controller.signal.aborted) render();
       return;
     }
@@ -214,12 +243,13 @@ window.KB_START = () => {
   A.ccRefresh = () => { readJobs(); load(); };
   A.nav = key => {
     const previous = S.page;
-    S.page = ['computers', 'devices', 'jobs'].includes(key) ? key : 'home';
+    const separate = ['devices', 'jobs', 'settings', 'gpu'];
+    S.page = ['computers', ...separate].includes(key) ? key : 'home';
     document.body.classList.remove('nav');
     drawSide();
     if (previous !== S.page) readJobs();
-    if (S.page === 'devices' || S.page === 'jobs') { render(); $('#main').scrollTop = 0; load(); return; }
-    if (previous === 'devices' || previous === 'jobs') load();
+    if (separate.includes(S.page)) { render(); $('#main').scrollTop = 0; load(); return; }
+    if (separate.includes(previous)) load();
     $('#main').innerHTML = `<header class="hd">${burger}<h1>${S.page === 'home' ? h(APP.name) : list}</h1><span class="sp"></span><button class="ib soft" data-a="ccRefresh" aria-label="${refresh}" title="${refresh}">${ic('rotate-ccw', 17)}</button></header><div class="cc-body"><div id="cc-detail"></div><div class="cc-line"><h2>${list}</h2><input class="in" id="cc-q" type="search" maxlength="60" aria-label="${search}" placeholder="${search}" value="${h(query)}"></div><div id="cc-rows"></div></div>`;
     $('#main').scrollTop = 0;
     $('#cc-q').oninput = e => {

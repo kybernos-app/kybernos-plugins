@@ -17,6 +17,7 @@ export function fleetActions(row, state, space) {
       (row.owner_user_id !== state.user.id && !['owner', 'admin'].includes(member.role)) || row.resizing === true || row.repair) return []
   if (!['running', 'suspended', 'stopped', 'failed'].includes(row.state)) return []
   const actions = ['network', 'mode']
+  if (row.desired !== 'deleted' && typeof row.name === 'string' && row.name.trim() && row.name.length <= 60) actions.push('delete')
   if (row.state === 'running' && row.mode === 'sleep') actions.push('suspend')
   if (['running', 'suspended'].includes(row.state)) actions.push('stop')
   if (row.state !== 'running' && row.manual_control === true) actions.push('resume')
@@ -24,6 +25,7 @@ export function fleetActions(row, state, space) {
 }
 
 function change(body) {
+  if (body.action === 'delete' && (!body.confirm || body.acknowledgeBilling === true)) return { method: 'DELETE', suffix: '' }
   if (['suspend', 'resume', 'stop'].includes(body.action)) return { method: 'POST', suffix: '/' + body.action }
   if (body.action === 'mode' && ['always', 'sleep'].includes(body.mode)) return { method: 'PATCH', suffix: '', body: { mode: body.mode } }
   if (body.action === 'network' && ['list', 'closed', 'public'].includes(body.network?.mode)) {
@@ -65,7 +67,7 @@ export function createFleetControl({ readState, activeSpace, isConnected, server
       if (r.status !== 200) return refusal(r)
       const row = r.body?.computer
       if (row?.id !== body.id || !fleetActions(row, readState(), space).includes(body.action)) return fail('forbidden')
-      const fingerprint = JSON.stringify([operation, row.name, row.state, row.state_since, row.desired, row.owner_user_id, row.mode, row.network, row.paused_reason])
+      const fingerprint = JSON.stringify([operation, row.name, row.state, row.state_since, row.desired, row.owner_user_id, row.mode, row.network, row.paused_reason, state.user?.id, state.workspaces?.find(w => w?.id === space)?.role])
       if (!body.confirm) {
         const ticket = randomUUID()
         if (pending.size >= 64) pending.delete(pending.keys().next().value)
@@ -73,10 +75,17 @@ export function createFleetControl({ readState, activeSpace, isConnected, server
         return { ok: true, ticket, name: String(row.name || '').slice(0, 60), action: body.action, changes: operation.body || null }
       }
       if (preview.fingerprint !== fingerprint || preview.until <= clock() || !fresh()) return fail('stale')
+      if (body.action === 'delete' && body.typedName !== row.name) return fail('invalid_request')
       sent = true
       const result = await apiCall(path + operation.suffix, { method: operation.method, body: operation.body, token, base, timeoutMs: 25000 })
       if (!fresh() || !result.status || result.status >= 500) return fail('uncertain')
       if (result.status !== 200) return refusal(result)
+      if (body.action === 'delete') {
+        const { ok, gone, still_paid: paid } = result.body || {}
+        if (ok !== true || typeof gone !== 'boolean' || !Number.isSafeInteger(paid) || paid < 0) return fail('uncertain')
+        changed?.()
+        return { ok: true, accepted: true, gone, paid }
+      }
       if (result.body?.computer?.id !== body.id) return fail('uncertain')
       changed?.()
       return { ok: true, accepted: true }
