@@ -135,7 +135,7 @@ eq('prototype keys do not pollute', (() => { mod.kbSanitizeTaskInput(JSON.parse(
 
 /* ── 4b2. A5-24: a schedule that starts a model session every few minutes needs a confirmation ── */
 // The shortest gap between two runs, in minutes; a request that would run more often than every 5 minutes is refused
-// unless it says `confirmFrequent: true`, and an update that keeps the cron it already had is not asked again.
+// unless confirmed now or previously confirmed for the exact same cron and time zone.
 const gap = (c) => mod.kbCronGapMinutes(c)
 eq('every minute: 1', gap('* * * * *'), 1)
 eq('every 2, 4, 5, 15 minutes', [gap('*/2 * * * *'), gap('*/4 * * * *'), gap('*/5 * * * *'), gap('*/15 * * * *')].join(), '2,4,5,15')
@@ -160,7 +160,11 @@ eq('a cron that is not one has no gap', gap('banana'), Infinity)
   eq('every hour is fine', ask('0 * * * *'), null)
   eq('confirmed by the person: accepted', ask('* * * * *', { confirmFrequent: true }), null)
   eq('a string « true » is not a confirmation', ask('* * * * *', { confirmFrequent: 'true' }) !== null, true)
-  eq('an update that keeps the cron it already had is not asked again (a rename of an every-minute one)', ask('* * * * *', {}, { schedule: { mode: 'cron', cron: '* * * * *' } }), null)
+  const previous = { schedule: { mode: 'cron', cron: '* * * * *', tz: 'Europe/Paris' } }
+  eq('a legacy cron alone is not consent, even for a rename', ask('* * * * *', previous, previous)?.everyMinutes, 1)
+  const confirmed = { ...previous, frequentConsent: JSON.stringify([previous.schedule.cron, previous.schedule.tz]) }
+  eq('renaming an explicitly confirmed every-minute task does not ask again', ask('* * * * *', previous, confirmed), null)
+  eq('consent does not follow a time zone change', ask('* * * * *', { schedule: { ...previous.schedule, tz: 'UTC' } }, confirmed)?.everyMinutes, 1)
   eq('...but a new frequent cron on an existing automation is', ask('*/2 * * * *', {}, { schedule: { mode: 'cron', cron: '0 8 * * *' } }) !== null, true)
   eq('a one-time date and a webhook are never frequent', mod.kbFrequentRefusal({ schedule: { mode: 'once', at: '2027-01-01T10:00' } }, {}, null) + '|' + mod.kbFrequentRefusal({ schedule: { mode: 'webhook' } }, {}, null), 'null|null')
   eq('the route asks on create AND on update, before anything is written', src.indexOf('kbFrequentRefusal(clean.task, body.task, null)') > 0 && src.indexOf('kbFrequentRefusal(clean.task, body.task, t)') > src.indexOf('action === \'update\'') && src.indexOf('kbFrequentRefusal(clean.task, body.task, null)') < src.indexOf('tasks.push(task)'), true)
