@@ -5503,6 +5503,8 @@ window.__ModuleLoader__.load({
         .kbrec-counts b{font-weight:600;color:var(--dsw-alias-label-primary,#0f1115)}
         .kbrec-counts .fail b{color:var(--dsw-alias-state-error-primary,#c81e1e)}
         .kbrec-counts .hang b{color:var(--dsw-alias-state-warn-primary,#a15c07)}
+        .kbrec-open{align-self:flex-start;margin-top:1px;padding:0;border:0;background:transparent;color:var(--dsw-alias-brand-primary,#315bd6);font:inherit;font-size:12px;font-weight:500;line-height:1.4;text-align:start;cursor:pointer}
+        .kbrec-open:hover,.kbrec-open:focus-visible{text-decoration:underline}
         .kbrec-empty{padding:14px 12px;border:1px dashed var(--dsw-alias-border-l2,#0000001a);border-radius:12px;color:var(--dsw-alias-label-secondary,#61666b);font-size:12px}
         .kbrec-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--dsw-alias-label-tertiary,#81858c);font-size:11px}
         .kbrec-foot button{border:0;background:transparent;padding:2px 4px;color:inherit;font:inherit;cursor:pointer;text-decoration:underline}
@@ -5600,7 +5602,11 @@ window.__ModuleLoader__.load({
                     h('span', null, kt('Fait ', 'Done '), h('b', null, String(passed))),
                     h('span', { className: (c.failed || 0) > 0 ? 'fail' : '' }, kt('Échecs ', 'Failed '), h('b', null, String(Number(c.failed) || 0))),
                     h('span', { className: (c.blocked || 0) > 0 ? 'hang' : '' }, kt('Bloqués ', 'Blocked '), h('b', null, String(Number(c.blocked) || 0))),
-                    h('span', { className: (c.not_run || 0) > 0 ? 'hang' : '' }, kt('Reste ', 'Left '), h('b', null, String(Number(c.not_run) || 0)))))
+                    h('span', { className: (c.not_run || 0) > 0 ? 'hang' : '' }, kt('Reste ', 'Left '), h('b', null, String(Number(c.not_run) || 0)))),
+                  h('button', {
+                    type: 'button', className: 'kbrec-open', 'data-open-run': r.id,
+                    onClick: () => { try { openRowOf({ db: data.db, object: 'test_run', id: r.id }) } catch (e) { /* the ALM page may not be mounted in this shell */ } },
+                  }, kt('Ouvrir le run', 'Open run') + ' →'))
               })),
             data && error !== null ? h('div', { className: 'kbrec-foot' }, kt('Dernier statut connu · reconnexion en cours', 'Last known status · reconnecting')) : null)
         }
