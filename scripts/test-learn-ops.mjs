@@ -149,7 +149,12 @@ try {
   const f1 = await ask('learnedRun', { app, action: bill.id, args: { [bill.args[0].name]: 'LU-1187' } })
   const f2 = await ask('learnedRun', { app, action: bill.id, args: { [bill.args[0].name]: 'LU-1187' } })
   ok('the file is kept in a folder of its own, never over another', existsSync(f1.file.path) && readFileSync(f1.file.path, 'utf8') === '%PDF-1.4 LU-1187' && f2.file.name === 'facture-LU-1187 (2).pdf' && f1.file.path.includes('app-files'), [f1, f2])
-  await go('/orders', 'n3')
+  // The download leaves the existing orders page at n3. A second open can
+  // match that stale title and record the next page's initial JSON request.
+  const formPage = await go('/form', 'Formulaire')
+  if (formPage.gone || formPage.timedOut) throw new Error('Expected the intermediate form before recording history')
+  const ordersPage = await go('/orders', 'n3')
+  if (ordersPage.gone || ordersPage.timedOut) throw new Error('Orders did not finish loading before recording history')
   await ask('learnRecord', { on: true })
   await click(120)
   await until((r) => r.title.startsWith('Historique'))
