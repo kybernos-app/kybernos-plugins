@@ -1,6 +1,10 @@
 /* kybernos-db screens: what the modules without an app share (kit.js); loaded after agents.css, whose cards and records it reuses */
 /* In a narrow workspace the host frame consumes 58px of phone width. Keep the help icon beside its heading. */
 @media(max-width:375px){
+  /* Keep the workspace heading whole and move the list tools together. */
+  #main .hd:has([data-a="wsadd"]){flex-wrap:wrap;height:auto;row-gap:4px;padding-block:6px}
+  #main .hd:has([data-a="wsadd"]) h1.w{flex:1 0 calc(100% - 52px)}
+  #main .hd:has([data-a="wsadd"]) .seg button{min-width:36px;min-height:36px}
   .hx3:has([data-a^="wsnote:"]){gap:4px;flex-wrap:wrap}
   .hx3:has([data-a^="wsnote:"])>span:first-child{white-space:nowrap}
   .hx3 [data-a^="wsnote:"]{padding-inline:8px}

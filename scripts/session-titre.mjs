@@ -267,7 +267,7 @@ const ouvert = await evaluer(`(() => {
       return String(t.textContent || '').replace(/^[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D\s]+/u, '').trim() === ${JSON.stringify(AVANT_NORM)}
     })
     if (r === undefined) return 'ligne perdue'
-    r.querySelector('button[aria-label^="Session actions"]').click()
+    r.querySelector('button:is([aria-label^="Session actions"],[aria-label^="Chat actions"],[aria-label^="Actions du chat"])').click()
     return 'menu ouvert'
   }
   return 'menu déjà ouvert'

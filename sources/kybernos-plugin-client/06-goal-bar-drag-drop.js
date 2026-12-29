@@ -695,7 +695,7 @@ const kbPinsRow = (kind, id, titre) => {
     acts.appendChild(b)
     return b
   }
-  const more = act('kbpin_more', kbe('Session actions') + ' · ' + titre, 'more', 16, (b) => kbPinsMenuOpen(b, row, id, titre))
+  const more = act('kbpin_more', kbe('Chat actions') + ' · ' + titre, 'more', 16, (b) => kbPinsMenuOpen(b, row, id, titre))
   more.setAttribute('aria-haspopup', 'menu')
   act('kbpin_archive', kbe('Archive session'), 'archive', 14, () => kbPinsArchive(id))
   act('kbpin_unpin', kbe('Unpin session'), 'pin', 14, () => kbPinsToggle(kind, id, false))

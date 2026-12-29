@@ -746,7 +746,7 @@ const KB_FR_EN = {
   'Renommer': 'Rename',
   'Bifurquer la conversation': 'Fork session',
   'Archiver la conversation': 'Archive session',
-  'Actions de la conversation': 'Session actions',
+  'Actions du chat': 'Chat actions',
   'Cette conversation est en cours. L’arrêter et l’archiver ?': 'This session is still running. Stop it and archive it?',
   'Épinglés': 'Pinned',
   'Replier les épinglés': 'Collapse Pinned',
