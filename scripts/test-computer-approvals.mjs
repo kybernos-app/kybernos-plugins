@@ -83,7 +83,7 @@ const stateLooks = []
 const services = {
   fs: {},
   webServer: { register: (r) => { routes[r.path] = r.handler; return () => {} } },
-  workspaceRegistry: { list: () => [{ id: 'ws1' }] },
+  workspaceRegistry: { list: () => [{ id: 'ws1' }], create: async () => ({ id: 'ws-auto' }) },
   sessions: { get: (id) => (parents[id] === undefined ? undefined : { header: { parentSession: parents[id] } }) },
   sessionController: {
     async create() { const id = 'sess-' + String(sessionsMade.length + 1); sessionsMade.push(id); return { ok: true, value: { sessionId: id } } },

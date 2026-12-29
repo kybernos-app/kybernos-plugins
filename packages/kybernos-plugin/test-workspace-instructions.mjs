@@ -1,6 +1,6 @@
 // Workspace instructions: private store, injection block, optional AGENTS.md section.   node packages/kybernos-plugin/test-workspace-instructions.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -93,6 +93,47 @@ assert.equal(wi.get('w-2').text, '', 'when AGENTS.md cannot be written the priva
 r = wi.set({ workspaceId: 'w-2', text: 'x', alsoAgents: false })
 assert.equal(r.ok, true, 'without the option a missing folder is not a problem')
 ok('a folder that is gone refuses only the AGENTS.md option, and then changes nothing')
+
+// A replaced store with the same size and mtime is read again.
+assert.equal(wi.set({ workspaceId: 'w-1', text: 'Alpha.', alsoAgents: false }).ok, true)
+const sFile = join(home, 'kybernos', 'workspace-instructions.json')
+assert.ok(wi.promptFor('session-a').includes('Alpha.'))
+const sStat = statSync(sFile)
+const sRaw = readFileSync(sFile, 'utf8')
+const sNew = sRaw.replace('Alpha.', 'Bravo.')
+assert.equal(sNew.length, sRaw.length)
+writeFileSync(sFile, sNew)
+utimesSync(sFile, sStat.atime, sStat.mtime)
+assert.ok(wi.promptFor('session-a').includes('Bravo.') && !wi.promptFor('session-a').includes('Alpha.'), 'a replaced store with the same mtime is read again')
+assert.equal(wi.get('w-1').text, 'Bravo.')
+ok('a replaced instructions store with the same mtime refreshes the prompt and the view')
+
+// A corrupt store after a valid cache read: no stale prompt, no overwrite, no AGENTS.md side effect.
+const corrupt = '{"v":1,"items":{broken'
+const agentsPath = join(folder, 'AGENTS.md')
+const agentsBefore = readFileSync(agentsPath, 'utf8')
+writeFileSync(sFile, corrupt)
+assert.equal(wi.promptFor('session-a'), '', 'a corrupt store puts no instructions in the prompt')
+assert.deepEqual(wi.get('w-1'), { ok: false, error: 'store-unreadable' })
+assert.deepEqual(wi.set({ workspaceId: 'w-1', text: 'Would mirror', alsoAgents: true }), { ok: false, error: 'store-unreadable' })
+assert.equal(readFileSync(sFile, 'utf8'), corrupt, 'a corrupt store cannot be silently overwritten')
+assert.equal(readFileSync(agentsPath, 'utf8'), agentsBefore, 'a refused set does not touch the AGENTS.md mirror')
+ok('a corrupt instructions store fails closed, is never overwritten and leaves AGENTS.md untouched')
+
+writeFileSync(sFile, JSON.stringify({ v: 2, items: {} }))
+assert.equal(wi.get('w-1').error, 'store-unreadable')
+assert.equal(wi.set({ workspaceId: 'w-1', text: 'x' }).error, 'store-unreadable')
+writeFileSync(sFile, JSON.stringify({ v: 1, items: [] }))
+assert.equal(wi.get('w-1').error, 'store-unreadable')
+ok('an unknown instructions store version or malformed items shape is refused as corrupt')
+
+// A repaired store is read again; deleting it drops the cached instructions.
+writeFileSync(sFile, JSON.stringify({ v: 1, items: { 'w-1': { text: 'Repaired.', alsoAgents: false, updatedAt: 1 } } }))
+assert.ok(wi.promptFor('session-a').includes('Repaired.'))
+rmSync(sFile, { force: true })
+assert.equal(wi.promptFor('session-a'), '', 'a missing store serves no stale cached instructions')
+assert.equal(wi.get('w-1').text, '')
+ok('a repaired instructions store is read again and a missing store serves no stale cached instructions')
 
 {
   const broken = mkdtempSync(join(tmpdir(), 'kb-wsi-b-'))
@@ -224,7 +265,8 @@ rmSync(home, { recursive: true, force: true })
   for (const k of ['kbui.instructions', 'kbwi.head', 'kbwi.lead', 'kbwi.order', 'kbwi.also', 'kbwi.also.sub', 'kbwi.save', 'kbwi.err.too-long', 'kbwi.err.folder-missing', 'kbwi.err.agents-write-failed', 'kbwi.err.generic']) {
     assert.ok(hasEntry(k), k + ' has both languages')
   }
-  assert.ok(/path: '\/kybernos\/workspace-instructions'/.test(index) && /sameOriginStrict\(req\) === false\) return sendJson\(res, 403[^\n]*\n\s*return sendJson\(res, 200, wsInstructions\.get/.test(index), 'the route is guarded on GET too (the text may be private)')
+  const instructionsRoute = index.split("path: '/kybernos/workspace-instructions'")[1].split('kybernos: route workspace-instructions')[0]
+  assert.match(instructionsRoute, /sameOriginStrict\(req\)[\s\S]*writeRefused\(req, res\)\) return[\s\S]*req.method === 'GET'[\s\S]*wsInstructions\.get/, 'private reads require both origin and signed session')
   assert.ok(/name: 'kybernos:workspace-instructions',\s*order: 150,\s*interpolate: false,/.test(index), 'the block rides the system prompt, after memory (130), literal')
   assert.ok(!/engine|patch/i.test(index.slice(index.indexOf("createWorkspaceInstructions({ home"), index.indexOf("createWorkspaceInstructions({ home") + 200)), 'no engine patch')
   ok('the page (tab, editor, no path sent) and the host (guarded route, system prompt block) are wired')

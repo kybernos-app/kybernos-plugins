@@ -33,7 +33,7 @@ const makeEnv = (extra = {}) => {
   const chat = join(root, 'chat')
   mkdirSync(join(home, 'storages'), { recursive: true })
   mkdirSync(chat, { recursive: true })
-  writeFileSync(join(home, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { w1: { title: 'Workspace', sessionIds: ['s1', 's2', 's3', 's4'] } } } }))
+  writeFileSync(join(home, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { w1: { title: 'Workspace', path: '/workspace', sessionIds: ['s1', 's2', 's3', 's4'] } } } }))
   const clock = { now: 1000000 }
   const device = createWorkspaceDevice(Object.assign({
     home,
@@ -432,7 +432,7 @@ ok('PNG and WAV validators accept synthetic files and refuse arbitrary bytes')
 // ── the session must still be in the same workspace when accepted and again when saved ──
 {
   const env = makeEnv()
-  const writeWs = (ids) => writeFileSync(join(env.home, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { w1: { title: 'Workspace', sessionIds: ids } } } }))
+  const writeWs = (ids) => writeFileSync(join(env.home, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { w1: { title: 'Workspace', path: '/workspace', sessionIds: ids } } } }))
   try {
     // changed before Allow
     let run = await startScreen(env.device, 's1')
@@ -487,6 +487,54 @@ ok('PNG and WAV validators accept synthetic files and refuse arbitrary bytes')
     assert.deepEqual(found, [], 'nothing is saved after an approved capture expired')
     ok('an approved request has its own deadline: a late upload (clock or timer) is refused with timeout and writes nothing')
   } finally { env2.cleanup() }
+}
+
+// ── normalized workspace membership: valid v2/v3 accepted; pending, invalid and ambiguous denied ──
+{
+  const env = makeEnv()
+  try {
+    const writeDoc = (doc) => writeFileSync(join(env.home, 'storages', 'workspace.json'), JSON.stringify(doc))
+    const v2 = { tables: { workspaces: { w1: { title: 'Local', path: '/workspace', sessionIds: ['s1'] } } } }
+    const v3 = { tables: { workspaces: { w3: { title: 'Cloud', defaultEnvironmentId: 'env-3', sessionIds: ['s3'] } }, environments: { 'env-3': { resources: [{ kind: 'dir', path: '/work/v3' }] } } } }
+    writeDoc(v3)
+    let started = await startScreen(env.device, 's3')
+    const claimed = env.device.claim({ sessionId: 's3', clientId: 'client-3333' }).pending
+    assert.ok(claimed)
+    assert.equal(env.device.deny({ id: claimed.id, sessionId: 's3', clientId: 'client-3333', claimToken: claimed.claimToken }).ok, true)
+    assert.equal((await started.promise).error, 'denied')
+    assert.equal((await env.device.tool.execute({ kind: 'screen' }, { agent: { session: { id: 's1' } } })).error, 'no-workspace')
+    writeDoc(v2)
+    started = await startScreen(env.device, 's1')
+    const v2Claim = env.device.claim({ sessionId: 's1', clientId: 'client-aaaa' }).pending
+    assert.ok(v2Claim, 'v2 remains valid')
+    assert.equal(env.device.deny({ id: v2Claim.id, sessionId: 's1', clientId: 'client-aaaa', claimToken: v2Claim.claimToken }).ok, true)
+    assert.equal((await started.promise).error, 'denied')
+    writeDoc({ tables: { workspaces: { w1: { title: 'Bad', path: 'relative', sessionIds: ['s1'] } } } })
+    assert.equal((await env.device.tool.execute({ kind: 'screen' }, { agent: { session: { id: 's1' } } })).error, 'no-workspace', 'invalid v2 path denied')
+    writeDoc({ tables: { workspaces: { w3: { title: 'Missing', defaultEnvironmentId: 'env-missing', sessionIds: ['s3'] } }, environments: {} } })
+    assert.equal((await env.device.tool.execute({ kind: 'screen' }, { agent: { session: { id: 's3' } } })).error, 'no-workspace', 'invalid v3 environment denied')
+    writeDoc({ global: { pendingMutation: { operation: 'delete', workspaceId: 'w1' } }, tables: v2.tables })
+    assert.equal((await env.device.tool.execute({ kind: 'screen' }, { agent: { session: { id: 's1' } } })).error, 'no-workspace', 'pending mutation denied')
+    writeDoc({ tables: { workspaces: { w1: { path: '/a', sessionIds: ['s1'] }, w2: { path: '/b', sessionIds: ['s1'] } } } })
+    assert.equal((await env.device.tool.execute({ kind: 'screen' }, { agent: { session: { id: 's1' } } })).error, 'no-workspace', 'ambiguous identity denied')
+    writeDoc({ tables: { workspaces: { w1: { path: '/a', sessionIds: ['s1'] }, w2: { path: 'relative', sessionIds: ['s1'] } } } })
+    assert.equal((await env.device.tool.execute({ kind: 'screen' }, { agent: { session: { id: 's1' } } })).error, 'no-workspace', 'ambiguous with an invalid record denies the valid match')
+    writeDoc({ global: { workspaceIds: ['w1'] }, tables: { workspaces: { w1: { path: '/a', sessionIds: ['s1'] }, w2: { path: '/b', sessionIds: ['s2'] } } } })
+    assert.equal((await env.device.tool.execute({ kind: 'screen' }, { agent: { session: { id: 's1' } } })).error, 'no-workspace', 'invalid workspace order denied')
+    assert.equal(env.device.activeCount(), 0)
+
+    // A pending mutation while a request waits is a workspace change at Allow.
+    writeDoc(v2)
+    started = await startScreen(env.device, 's1')
+    const req = env.device.claim({ sessionId: 's1', clientId: 'client-aaaa' }).pending
+    assert.ok(req)
+    writeDoc({ global: { pendingMutation: { operation: 'delete', workspaceId: 'w1' } }, tables: v2.tables })
+    const refused = await env.device.allow({ id: req.id, sessionId: 's1', clientId: 'client-aaaa', claimToken: req.claimToken })
+    assert.equal(refused.ok, false); assert.equal(refused.error, 'workspace-changed')
+    assert.equal((await started.promise).error, 'workspace-changed')
+    assert.equal(env.device.activeCount(), 0)
+    ok('normalized membership accepts v2/v3, denies pending/invalid/ambiguous records and rechecks pending mutations')
+  } finally { env.cleanup() }
 }
 
 console.log('\n' + pass + ' checks passed')

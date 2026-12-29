@@ -1,11 +1,18 @@
 // The ledger: deltas, baselines, resets, pruning, summary. Pure, no DSH.
-import { emptyLedger, normalise, applyObservation, setBudget, summarize, tokensOf, dayKey, MAX_DAYS, MAX_SESSIONS } from './usage-ledger.mjs'
+import { emptyLedger, normalise, applyObservation, setBudget, summarize, projectTotals, tokensOf, dayKey, MAX_DAYS, MAX_SESSIONS, MAX_PROJECTS, MAX_PROJECT_MODELS } from './usage-ledger.mjs'
 
 let fail = 0
 const ok = (name, cond, detail) => { console.log((cond ? 'ok   ' : 'FAIL ') + name + (cond ? '' : '  ' + (detail || ''))); if (!cond) fail++ }
 const U = (u, o, cr, cw = 0) => ({ uncachedInputTokens: u, outputTokens: o, cacheReadTokens: cr, cacheWriteTokens: cw })
 const T0 = new Date(2026, 9, 12, 9, 0)
 const obs = (usage, extra = {}) => ({ sessionId: 's1', provider: 'deepseek', model: 'deepseek-pro', title: 'Note Team', usage, ...extra })
+
+{
+  const l = emptyLedger(), prefix = 'w'.repeat(160)
+  applyObservation(l, obs(U(1, 0, 0)), T0, () => prefix + '1')
+  applyObservation(l, obs(U(2, 0, 0)), T0, () => prefix + '2')
+  ok('distinct oversized project IDs cannot merge into a truncated prefix', projectTotals(l, prefix, { now: T0 }).tokens === 0)
+}
 
 { // first sight is a baseline: not dated
   const l = emptyLedger()
@@ -71,6 +78,108 @@ const obs = (usage, extra = {}) => ({ sessionId: 's1', provider: 'deepseek', mod
   ok('budget set', setBudget(l, { usd: 25, alert: false }).ok && l.budget.usd === 25 && l.budget.alert === false)
   ok('budget 0 means none', setBudget(l, { usd: 0 }).ok && l.budget.usd === null)
   ok('budget refuses negatives and strings', setBudget(l, { usd: -1 }).ok === false && setBudget(l, { usd: '5' }).ok === false)
+}
+{ // project attribution: observed delta of an unchanged owner; never the baseline; POST-supplied ids ignored
+  const l = emptyLedger()
+  const resolve = () => 'proj-A'
+  applyObservation(l, obs(U(100, 10, 1000), { workspaceId: 'forged', projectId: 'forged', workspace: 'forged' }), new Date(2026, 9, 12, 9, 0), resolve)
+  ok('project: first sight is only a baseline, no project bucket', l.days['2026-10-12'] === undefined && l.sessions.s1.project === 'proj-A')
+  const r = applyObservation(l, obs(U(150, 30, 1800), { workspaceId: 'forged', projectId: 'forged' }), new Date(2026, 9, 12, 10, 0), resolve)
+  ok('project: delta after the same owner is attributed', l.days['2026-10-12'].projects['proj-A'].models['deepseek/deepseek-pro'].u === 50 && r.delta.u === 50)
+  ok('project: existing day/model totals are unchanged', l.days['2026-10-12'].models['deepseek/deepseek-pro'].u === 50)
+  ok('project: forged POST workspace/project ids never reach the ledger', !JSON.stringify(l).includes('forged'))
+  const s = summarize(l, { days: 7, now: T0 })
+  ok('project: summary shape is preserved', Object.keys(s).sort().join() === 'before,budget,daily,models,period,sessionCount,sessions,since' && Object.keys(s.daily.find((d) => d.day === '2026-10-12')).sort().join() === 'day,models' && s.models['deepseek/deepseek-pro'].u === 50, JSON.stringify(Object.keys(s)))
+}
+{ // ambiguous ownership: no attribution, and attribution resumes only on a full observed interval afterwards
+  const l = emptyLedger()
+  let owner = 'proj-A'
+  const resolve = () => owner
+  const at = (m) => new Date(2026, 9, 12, 9, m)
+  applyObservation(l, obs(U(5, 0, 0)), at(0), resolve) // baseline, owner A
+  applyObservation(l, obs(U(10, 1, 0)), at(1), resolve) // +5/+1 -> A
+  owner = '' // listed in two workspaces, or no owner
+  applyObservation(l, obs(U(20, 2, 0)), at(2), resolve) // +10/+1 across ambiguity -> omitted
+  owner = 'proj-A'
+  applyObservation(l, obs(U(25, 3, 0)), at(3), resolve) // +5/+1, interval spans ambiguity -> omitted
+  applyObservation(l, obs(U(35, 5, 0)), at(4), resolve) // +10/+2, stable A -> attributed
+  const project = l.days['2026-10-12'].projects['proj-A'].models['deepseek/deepseek-pro']
+  ok('ambiguity: ambiguous and recovery intervals are omitted, the rest attributed', project.u === 15 && project.o === 3, JSON.stringify(project))
+  ok('ambiguity: global day totals still count every observed delta', l.days['2026-10-12'].models['deepseek/deepseek-pro'].u === 30 && l.days['2026-10-12'].models['deepseek/deepseek-pro'].o === 5)
+}
+{ // chat moves: moved interval omitted, earlier days stay with the old project, later deltas follow the new one
+  const l = emptyLedger()
+  let owner = 'proj-A'
+  const resolve = () => owner
+  const at = (d, h) => new Date(2026, 9, d, h, 0)
+  applyObservation(l, obs(U(10, 1, 0)), at(12, 9), resolve) // baseline A
+  applyObservation(l, obs(U(20, 2, 0)), at(12, 10), resolve) // +10/+1 -> A on day 12
+  owner = 'proj-B'
+  applyObservation(l, obs(U(30, 3, 0)), at(13, 9), resolve) // +10/+1 observed across the move -> omitted
+  applyObservation(l, obs(U(45, 5, 0)), at(13, 10), resolve) // +15/+2 in B -> B
+  ok('move: earlier project total is not rewritten', projectTotals(l, 'proj-A', { days: 2, now: at(13, 12) }).totals.u === 10)
+  ok('move: old project has no bucket on the later day', l.days['2026-10-13'].projects['proj-A'] === undefined)
+  ok('move: moved interval omitted, later delta attributed to the new project', l.days['2026-10-13'].projects['proj-B'].models['deepseek/deepseek-pro'].u === 15 && l.days['2026-10-13'].projects['proj-B'].models['deepseek/deepseek-pro'].o === 2)
+  ok('move: global day totals still count every observed delta', l.days['2026-10-13'].models['deepseek/deepseek-pro'].u === 25 && l.days['2026-10-13'].models['deepseek/deepseek-pro'].o === 3)
+  ok('move: exact project helper excludes omitted interval and other project', projectTotals(l, 'proj-B', { days: 2, now: at(13, 12) }).tokens === 17 && projectTotals(l, 'proj-B', { days: 2, now: at(13, 12) }).totals.o === 2)
+}
+{ // reload: project counters and ownership state survive; an old ledger without project state stays safe
+  const l = emptyLedger()
+  let owner = 'proj-A'
+  const resolve = () => owner
+  const at = (h) => new Date(2026, 9, 12, h, 0)
+  applyObservation(l, obs(U(10, 1, 0)), at(9), resolve)
+  applyObservation(l, obs(U(20, 2, 0)), at(10), resolve) // +10/+1 -> A
+  const reloaded = normalise(JSON.parse(JSON.stringify(l)))
+  ok('reload: project counters survive', reloaded.days['2026-10-12'].projects['proj-A'].models['deepseek/deepseek-pro'].u === 10 && reloaded.sessions.s1.project === 'proj-A')
+  owner = 'proj-B'
+  applyObservation(reloaded, obs(U(30, 3, 0)), at(11), resolve) // moved while off -> interval omitted
+  ok('reload: a move across a reload is detected and its interval omitted', reloaded.days['2026-10-12'].projects['proj-A'].models['deepseek/deepseek-pro'].u === 10 && reloaded.days['2026-10-12'].projects['proj-B'] === undefined)
+  applyObservation(reloaded, obs(U(45, 5, 0)), at(12), resolve) // +15/+2 -> B
+  ok('reload: later deltas attribute to the new project', reloaded.days['2026-10-12'].projects['proj-B'].models['deepseek/deepseek-pro'].u === 15)
+  const old = { version: 1, days: { '2026-10-12': { models: { 'p/m': { u: 4, o: 0, cr: 0, cw: 0 } } } }, sessions: { s1: { title: 't', key: 'p/m', last: { u: 10, o: 0, cr: 0, cw: 0 }, models: { 'p/m': { u: 10, o: 0, cr: 0, cw: 0 } }, first: '2026-10-12T08:00:00.000Z', seen: '2026-10-12T08:00:00.000Z' } }, before: {}, budget: { usd: null, alert: true } }
+  const migrated = normalise(old)
+  applyObservation(migrated, obs(U(20, 1, 0)), at(13), () => 'proj-A')
+  ok('reload: old ledger has no project state so the first new interval is omitted', migrated.days['2026-10-12'].projects['proj-A'] === undefined)
+  applyObservation(migrated, obs(U(30, 2, 0)), at(14), () => 'proj-A')
+  ok('reload: then new intervals attribute once the owner is known', migrated.days['2026-10-12'].projects['proj-A'].models['deepseek/deepseek-pro'].u === 10)
+  const bad = normalise({ version: 1, days: { '2026-10-12': { models: {}, projects: JSON.parse('{"__proto__":{"models":{"x":{"u":1}}},"p1":{"models":{"m1":{"u":2,"o":-5}}}}') } }, sessions: { s: { title: 't', key: 'm', project: 5, last: { u: 0, o: 0, cr: 0, cw: 0 }, models: {} } }, before: {}, budget: { usd: null, alert: true } })
+  ok('normalise: project sections are sanitised and reserved ids dropped', Object.keys(bad.days['2026-10-12'].projects).join() === 'p1' && bad.days['2026-10-12'].projects.p1.models.m1.u === 2 && bad.days['2026-10-12'].projects.p1.models.m1.o === 0 && bad.sessions.s.project === '')
+}
+{ // exact project totals over a window, per model and overall; pure
+  const l = emptyLedger()
+  const resolveA = () => 'proj-A'
+  const at = (d, h) => new Date(2026, 9, d, h, 0)
+  applyObservation(l, obs(U(10, 1, 0), { model: 'm1' }), at(11, 9), resolveA)
+  applyObservation(l, obs(U(20, 3, 0), { model: 'm1' }), at(11, 10), resolveA) // +10/+2 m1, day 11
+  applyObservation(l, obs(U(40, 6, 0), { model: 'm2' }), at(12, 9), resolveA) // model switch: +20/+3 m2, day 12
+  applyObservation(l, obs(U(50, 7, 0), { model: 'm2' }), at(12, 10), resolveA) // +10/+1 m2, day 12
+  const before = JSON.stringify(l)
+  const all = projectTotals(l, 'proj-A', { days: 30, now: at(12, 12) })
+  ok('projectTotals: sums each model and the whole project exactly', all.models['deepseek/m1'].u === 10 && all.models['deepseek/m1'].o === 2 && all.models['deepseek/m2'].u === 30 && all.models['deepseek/m2'].o === 4 && all.totals.u === 40 && all.totals.o === 6 && all.tokens === 46, JSON.stringify(all))
+  const oneDay = projectTotals(l, 'proj-A', { days: 1, now: at(12, 12) })
+  ok('projectTotals: days window is exact and excludes other days', oneDay.totals.u === 30 && oneDay.models['deepseek/m1'] === undefined)
+  ok('projectTotals: pure, never mutates the ledger', JSON.stringify(l) === before)
+  ok('projectTotals: unknown project is zero', projectTotals(l, 'nope', { days: 7, now: at(12, 12) }).tokens === 0 && projectTotals(l, 'nope', { days: 7, now: at(12, 12) }).totals.u === 0)
+}
+{ // bounded per-day project buckets and per-project model buckets
+  const l = emptyLedger()
+  const at = new Date(2026, 9, 12, 9, 0)
+  for (let i = 0; i < MAX_PROJECTS + 3; i++) {
+    const sid = 'cap-' + i
+    const resolve = () => 'p-' + i
+    applyObservation(l, { sessionId: sid, provider: 'x', model: 'm', usage: U(1, 1, 0) }, at, resolve)
+    applyObservation(l, { sessionId: sid, provider: 'x', model: 'm', usage: U(2, 2, 0) }, at, resolve)
+  }
+  ok('bounds: projects per day are capped', Object.keys(l.days['2026-10-12'].projects).length === MAX_PROJECTS)
+  const m = emptyLedger()
+  const resolveM = () => 'proj-A'
+  let u = 0
+  for (let i = 0; i < MAX_PROJECT_MODELS + 3; i++) {
+    u += 1
+    applyObservation(m, { sessionId: 's1', provider: 'p', model: 'model-' + i, usage: U(u, 1, 0) }, at, resolveM)
+  }
+  ok('bounds: models per project per day are capped', Object.keys(m.days['2026-10-12'].projects['proj-A'].models).length === MAX_PROJECT_MODELS)
 }
 { // summary
   const l = emptyLedger()

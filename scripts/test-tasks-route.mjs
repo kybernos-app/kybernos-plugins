@@ -61,7 +61,7 @@ const liveSessions = { get: (id) => (id.indexOf('sess-') === 0 || parents[id] !=
 const services = {
   fs: {},
   webServer: { register: (r) => { routes[r.path] = r.handler; return () => {} } },
-  workspaceRegistry: { list: () => [{ id: 'ws1' }] },
+  workspaceRegistry: { list: () => [{ id: 'ws1' }], create: async () => ({ id: 'ws-auto' }) },
   permissionPresets,
   sessions: liveSessions,
   sessionController: {

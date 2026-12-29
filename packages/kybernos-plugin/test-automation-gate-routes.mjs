@@ -312,7 +312,7 @@ const boot = async (options) => {
   const services = {
     fs: {},
     webServer: { register: (route) => { ctl.routes.push(route); return () => {} } },
-    workspaceRegistry: { list: () => [{ id: 'ws1' }] },
+    workspaceRegistry: { list: () => [{ id: 'ws1' }], create: async () => ({ id: 'ws-auto' }) },
     permissionPresets: {
       names: ['workspace-write'],
       resolve: (name) => { if (presets.table[name] === undefined) throw new Error('unknown preset'); return presets.table[name] },

@@ -56,15 +56,149 @@ const oneS = i => { const u = i.ui, id = i.id, c0 = SP.ctx[id], me = SP.mem[id],
 const spMake = () => { MK.recs.space = (SP.list?.items || []).map(oneS); };
 /* the list, from the page around; false when nothing moved */
 let spWas = '';
-const spList = () => { const l = spHost('list'); if (!l) return false; if (l.items.length || l.ready) { const now = JSON.stringify(l); if (now === spWas) return false; spWas = now; SP.list = l; SP.teams = spHost('teams') || SP.teams; return true; } return false; };
+/* Log reads: one latest reply per workspace/Home, and membership invalidation. */
+const spLogReads = new Map();
+const spLogSids = new Map();
+const spSessionSeq = new Map();
+let spLogSeq = 0;
+const spMemberships = new Map();
+const spValidSid = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,120}$/.test(v);
+const spMemberKey = (item) => [...new Set((Array.isArray(item?.chats) ? item.chats : []).map(c => c && spValidSid(c.id) ? c.id : '').filter(Boolean))].sort();
+const spNoteMemberships = (items) => {
+  const seen = new Set();
+  for (const item of Array.isArray(items) ? items : []) {
+    const id = typeof item?.id === 'string' && item.id !== '' ? item.id : '';
+    if (id === '') continue;
+    seen.add(id);
+    const next = spMemberKey(item);
+    const prev = spMemberships.get(id);
+    if (prev !== undefined && (prev.length !== next.length || prev.some((x, i) => x !== next[i]))) {
+      const before = new Set(prev), after = new Set(next);
+      for (const sid of prev) if (!after.has(sid)) { delete SP.goals[sid]; delete SP.act[sid]; }
+      for (const sid of next) if (!before.has(sid)) { delete SP.goals[sid]; delete SP.act[sid]; }
+      delete SP.docs[id];
+      delete SP.at['logs|' + id];
+      spLogSids.delete(id);
+      spLogReads.delete(id);
+      spLogReads.delete('');
+    }
+    spMemberships.set(id, next);
+  }
+  for (const [id, prev] of [...spMemberships]) {
+    if (seen.has(id)) continue;
+    for (const sid of prev) { delete SP.goals[sid]; delete SP.act[sid]; }
+    delete SP.docs[id];
+    delete SP.at['logs|' + id];
+    spLogSids.delete(id);
+    spMemberships.delete(id);
+    spLogReads.delete(id);
+    spLogReads.delete('');
+  }
+};
+const spList = () => {
+  const l = spHost('list'); if (!l || (!l.items.length && !l.ready)) return false;
+  const now = JSON.stringify(l); if (now === spWas) return false;
+  spWas = now; SP.list = l; SP.teams = spHost('teams') || SP.teams;
+  spNoteMemberships(l.items);
+  // Rebuild on every membership or receipt revision, even if the total did not change.
+  SP.made = Object.create(null);
+  for (const item of l.items) SP.made[item.id] = item.made ? (spHost('made', item.id) || []).slice().sort((a, b) => b.at - a.at) : [];
+  return true;
+};
+const creationNotice = () => ({ loading: wsT('Lecture des créations…', 'Reading creations…'), error: wsT('Créations indisponibles. Actualise la liste.', 'Creations unavailable. Refresh the list.'), partial: wsT('Liste partielle : certains chats n’ont pas pu être vérifiés.', 'Partial list: some chats could not be checked.') })[SP.list?.creationsStatus] || '';
+const creationNumber = n => SP.list?.creationsStatus === 'loading' ? '…' : SP.list?.creationsStatus === 'error' ? '—' : numF(n) + (SP.list?.creationsStatus === 'partial' ? '+' : '');
 /* goals, documents and who works, read from the logs of the chats: a workspace at a time, and the latest chats for the home */
-async function spLogs(id, sids) { if (!sids.length) { if (id) SP.docs[id] = []; return; } const r = await spCall('POST', SPR + 'project-data', { sessionIds: sids }); if (!spOk(r)) { if (id) SP.docs[id] ??= null; return; }
-  Object.assign(SP.act, r.j.active); for (const s of sids) delete SP.goals[s]; for (const g of r.j.goals || []) SP.goals[g.sessionId] = { sid: g.sessionId, n: g.objective || '', phase: g.phase || '', done: g.roundsStarted, max: g.maxGoalRounds, why: g.blockedReason || '', at: g.updatedAt || 0 }; if (id) SP.docs[id] = r.j.docs || []; }
+async function spLogs(id, sids) {
+  const wid = typeof id === 'string' && id !== '' ? id : '';
+  const token = Symbol();
+  const seq = ++spLogSeq;
+  spLogReads.set(wid, token);
+  const asked = Array.isArray(sids) ? [...new Set(sids.filter(spValidSid))] : [];
+  if (wid !== '') {
+    const prev = spLogSids.get(wid) || [];
+    for (const sid of prev) if (!asked.includes(sid)) { delete SP.goals[sid]; delete SP.act[sid]; }
+    spLogSids.set(wid, asked);
+  }
+  if (asked.length === 0) { if (wid) SP.docs[wid] = []; return; }
+  const r = await spCall('POST', SPR + 'project-data', wid === '' ? { sessionIds: asked } : { sessionIds: asked, workspaceId: wid });
+  if (spLogReads.get(wid) !== token) return;
+  const applicable = (sid) => { const last = spSessionSeq.get(sid); return last === undefined || seq > last; };
+  if (!spOk(r)) {
+    if (wid) SP.docs[wid] = null;
+    for (const sid of asked) if (applicable(sid)) { delete SP.goals[sid]; delete SP.act[sid]; spSessionSeq.set(sid, seq); }
+    return;
+  }
+  const j = r.j !== null && typeof r.j === 'object' && !Array.isArray(r.j) ? r.j : {};
+  const allowed = new Set(asked);
+  if (Object.hasOwn(j, 'sessionIds')) {
+    if (!Array.isArray(j.sessionIds)) allowed.clear();
+    else {
+      const echoed = new Set(j.sessionIds.filter(spValidSid));
+      for (const sid of asked) if (!echoed.has(sid)) allowed.delete(sid);
+    }
+  }
+  const active = j.active !== null && typeof j.active === 'object' && !Array.isArray(j.active) ? j.active : {};
+  const goals = new Map();
+  for (const g of Array.isArray(j.goals) ? j.goals : []) {
+    if (g === null || typeof g !== 'object' || Array.isArray(g) || !spValidSid(g.sessionId) || !allowed.has(g.sessionId)) continue;
+    goals.set(g.sessionId, { sid: g.sessionId, n: g.objective || '', phase: g.phase || '', done: g.roundsStarted, max: g.maxGoalRounds, why: g.blockedReason || '', at: g.updatedAt || 0 });
+  }
+  for (const sid of asked) {
+    if (!applicable(sid)) continue;
+    spSessionSeq.set(sid, seq);
+    delete SP.goals[sid]; delete SP.act[sid];
+    if (!allowed.has(sid)) continue;
+    if (Object.hasOwn(active, sid) && Array.isArray(active[sid])) SP.act[sid] = active[sid].filter((x) => typeof x === 'string');
+    if (goals.has(sid)) SP.goals[sid] = goals.get(sid);
+  }
+  if (wid) SP.docs[wid] = (Array.isArray(j.docs) ? j.docs : []).filter((d) => d !== null && typeof d === 'object' && !Array.isArray(d) && spValidSid(d.sessionId) && allowed.has(d.sessionId));
+}
 const keepW = (k, id, r) => { SP[k][id] = spOk(r) ? r.j : SP[k][id] ?? null; };
 const itemW = id => SP.list?.items.find(x => x.id === id), oldS = (k, ms = 15000) => { const o = !(Date.now() - SP.at[k] < ms); if (o) SP.at[k] = Date.now(); return o; };
 /* what one page of a workspace shows; each answer is drawn as it comes */
-const NEED = { over: ['instr', 'mem', 'logs', 'made'], chats: ['logs'], ctx: ['instr', 'mem', 'ctx', 'logs'], made: ['made'], abil: ['skills', 'apps', 'src', 'vault', 'logs'], comp: ['env', 'pcs'], set: [] };
+const NEED = { over: ['instr', 'mem', 'logs', 'made'], chats: ['logs'], ctx: ['instr', 'mem', 'ctx', 'logs', 'files'], made: ['made'], abil: ['skills', 'apps', 'src', 'vault', 'logs'], comp: ['env', 'pcs'], access: ['policy', 'viewers'], set: [] };
+const wsViewerPath = SPR + 'workspace-document-viewers', wsViewerState = new Map(), wsViewerReads = new Map(), wsFileAccess = new Map();
+const wsPolicies = new Map(), wsPolicyReads = new Map(), wsPolicyWrites = new Set();
+const wsPolicyPath = SPR + 'workspace-chat-policy';
+const wsPolicyTeams = raw => {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set(), out = [];
+  for (const team of raw) {
+    if (team === null || typeof team !== 'object' || Array.isArray(team) || typeof team.id !== 'string' || team.id === '' || typeof team.name !== 'string' || seen.has(team.id)) continue;
+    seen.add(team.id);
+    out.push({ id: team.id, name: team.name });
+  }
+  return out;
+};
+const wsFiles = new Map(), wsFileReads = new Map();
+const wsFilesUrl = id => SPR + 'workspace-documents?workspaceId=' + encodeURIComponent(id);
 const READ = {
+  viewers: async id => {
+    const token = Symbol(); wsViewerReads.set(id, token);
+    const r = await spCall('GET', wsViewerPath + '?workspaceId=' + encodeURIComponent(id));
+    if (wsViewerReads.get(id) === token) wsViewerState.set(id, spOk(r) && Number.isSafeInteger(r.j.count) && Number.isSafeInteger(r.j.rev) ? r.j : null);
+  },
+  policy: async id => {
+    const token = Symbol(); wsPolicyReads.set(id, token);
+    const r = await spCall('GET', wsPolicyPath + '?workspaceId=' + encodeURIComponent(id));
+    if (wsPolicyReads.get(id) !== token) return;
+    const j = r.j !== null && typeof r.j === 'object' && !Array.isArray(r.j) ? r.j : {};
+    const validTeams = j.mode !== 'teams' || (Array.isArray(j.teamIds) && j.teamIds.every(t => typeof t === 'string' && t !== ''));
+    const valid = spOk(r) && ['all', 'selected', 'teams', 'off'].includes(j.mode) && Number.isSafeInteger(j.rev) && Array.isArray(j.sessionIds) && validTeams;
+    const availableTeams = wsPolicyTeams(j.availableTeams);
+    const installed = new Set(availableTeams.map(t => t.id));
+    // An uninstalled team cannot contribute context or block saving the remaining selection.
+    const teamIds = valid && j.mode === 'teams' ? [...new Set(j.teamIds)].filter(t => installed.has(t)) : [];
+    wsPolicies.set(id, valid ? { ok: true, rev: j.rev, mode: j.mode, sessionIds: [...j.sessionIds], teamIds, availableTeams } : r.status === 403 ? 'local-only' : null);
+  },
+  files: async id => {
+    const token = Symbol(); wsFileReads.set(id, token);
+    const r = await spCall('GET', wsFilesUrl(id));
+    if (wsFileReads.get(id) !== token) return;
+    const valid = spOk(r) && Array.isArray(r.j.documents);
+    wsFileAccess.set(id, valid ? (r.j.readOnly === false ? 'owner' : 'reader') : r.status === 403 ? 'private' : 'unknown');
+    wsFiles.set(id, valid ? r.j.documents : null);
+  },
   instr: async id => keepW('instr', id, await spCall('GET', SPR + 'workspace-instructions?workspaceId=' + encodeURIComponent(id))), mem: async id => keepW('mem', id, await spCall('GET', SPR + 'workspace-memory?workspaceId=' + encodeURIComponent(id))), ctx: async id => keepW('ctx', id, await spCall('GET', SPR + 'workspace-context?workspaceId=' + encodeURIComponent(id))),
   src: async id => keepW('src', id, await spCall('GET', SPR + 'workspace-sources?workspaceId=' + encodeURIComponent(id))), env: async id => keepW('env', id, await spCall('GET', SPR + 'workspace-environments?workspaceId=' + encodeURIComponent(id))), logs: id => spLogs(id, (itemW(id)?.chats || []).slice(0, 1000).map(c => c.id)), made: async id => { SP.made[id] = (spHost('made', id) || []).slice().sort((a, b) => b.at - a.at); },
   skills: async () => { SP.skills = await spHost('skills') || null; }, vault: async () => { const r = await spCall('GET', SPV + 'list'); SP.vault = spOk(r) && Array.isArray(r.j.entries) ? r.j.entries : null; },
@@ -113,7 +247,7 @@ const spFill = () => { const cs = allC(); optsOf(T1('space_chat'), 'space', live
   space_chat: cs.map(c => rowB(c.id, { at: c.at, title: c.t, space: c.x.t, who: whoT(c), state: CHST[c.st][0], seen: agoT(c.at), sid: c.x.id })) }; };
 const open1 = x => h(opensR('space', x.id));
 SMART.space = { ex: wsT('dossier introuvable', 'folder missing'), flags: [['idle', wsT('Pas utilisé depuis un mois', 'Not used for a month'), /not used|quiet|pas utilise|inutilise/, r => r.at0 < Date.now() - 2592e6, 6]], tots: [['n', T1n('space'), l => numF(l.length)], ['c', 'Chats', l => numF(l.reduce((a, r) => a + r.chats, 0))]], show: { at0: v => v ? new Date(v).toLocaleDateString(LANG === 'fr' ? 'fr-FR' : 'en-GB') : '' }, lead: r => { const x = M('space', r.name); return (x ? picW(x, 'sm') : '') + two(h(r.title), h(r.desc)); },
-  tile: r => { const x = M('space', r.name); if (!x) return ''; return `<article class="mag" data-a="${open1(x)}"><header>${picW(x)}<span class="sp"></span>${x.fav ? `<i class="mkst" title="${wsT('Favori', 'Favourite')}">${ic('star', 15)}</i>` : ''}${wsBdg(x)}<button class="ib" data-a="wsmore:${h(x.id)}" aria-label="${wsT('Plus sur', 'More about')} ${h(x.t)}" aria-haspopup="menu">${ic('ellipsis', 16)}</button></header><a href="#" data-a="${open1(x)}">${h(x.t)}</a><small>${x.last ? wsT('Utilisé ', 'Used ') + agoT(x.last) : wsT('Pas encore utilisé', 'Not used yet')}</small><p>${h(x.d)}</p><footer class="mtm"><span>${plu(x.chats.length, 'chat')}</span><span>${plu(x.nm, wsT('création', 'creation'))}</span><span class="sp"></span>${btnS('wsnew:' + x.id, wsT('Nouveau chat', 'New chat'), 'soft', 'plus')}</footer></article>`; } };
+  tile: r => { const x = M('space', r.name); if (!x) return ''; return `<article class="mag" data-a="${open1(x)}"><header>${picW(x)}<span class="sp"></span>${x.fav ? `<i class="mkst" title="${wsT('Favori', 'Favourite')}">${ic('star', 15)}</i>` : ''}${wsBdg(x)}<button class="ib" data-a="wsmore:${h(x.id)}" aria-label="${wsT('Plus sur', 'More about')} ${h(x.t)}" aria-haspopup="menu">${ic('ellipsis', 16)}</button></header><a href="#" data-a="${open1(x)}">${h(x.t)}</a><small>${x.last ? wsT('Utilisé ', 'Used ') + agoT(x.last) : wsT('Pas encore utilisé', 'Not used yet')}</small><p>${h(x.d)}</p><footer class="mtm"><span>${plu(x.chats.length, 'chat')}</span><span>${creationNotice() ? creationNumber(x.nm) + ' ' + wsT('créations', 'creations') : plu(x.nm, wsT('création', 'creation'))}</span><span class="sp"></span>${btnS('wsnew:' + x.id, wsT('Nouveau chat', 'New chat'), 'soft', 'plus')}</footer></article>`; } };
 SMART.space_chat = { ex: wsT('devis', 'quote'), flags: [], tots: [['n', 'Chats', l => numF(l.length)]], show: SMART.space.show, lead: r => { const x = M('space', r.sid); return (x ? picW(x, 'sm') : '') + two(h(r.title), h(r.space)); }, tile: r => { const x = M('space', r.sid); if (!x) return ''; const a = 'wschat:' + h(r.name); return `<article class="mag" data-a="${a}"><header>${picW(x)}<span class="sp"></span>${bdg(r.state, Object.values(CHST).find(c => c[0] === r.state)[1])}</header><a href="#" data-a="${a}">${h(r.title)}</a><small>${h(r.space)}</small><p>${wsT('Avec', 'With')} ${h(r.who)}, ${r.seen}</p></article>`; } };
 
 /* ---------- the home ---------- */
@@ -124,10 +258,10 @@ const spTodo = () => [...allC().filter(c => c.st === 'wait').map(c => it(picW(c.
 const SPNO = 'kybernos.spaces.no.v1', spNo = () => { try { return JSON.parse(localStorage.getItem(SPNO) || '[]'); } catch { return []; } };
 const spIdeas = () => { const no = spNo(), l = liveS(), a = l.filter(x => x.chats.length >= 5 && x.instr && !x.instr.text && !no.includes('ins:' + x.id)).sort((p, q) => q.chats.length - p.chats.length)[0], b = l.filter(x => x.last && x.last < Date.now() - 7776e6 && !no.includes('old:' + x.id)).sort((p, q) => p.last - q.last)[0], end = (id, act, w) => `<button class="ib" data-a="wsno:${h(id)}" aria-label="${wsT('Ne plus proposer', 'Do not suggest again')}" title="${wsT('Ne plus proposer', 'Do not suggest again')}">${ic('x', 16)}</button>` + btnS(act, w, 'dark');
   return [a && it(picW(a, 'sm'), wsT(`Dis à Kaby comment travailler dans ${a.t}`, `Tell Kaby how to work in ${a.t}`), wsT(`${a.chats.length} chats, et aucune instruction : tu répètes sans doute les mêmes choses`, `${a.chats.length} chats, and no instruction: you probably repeat the same things`), end('ins:' + a.id, 'wsto:' + a.id + '|ctx', wsT('Écrire', 'Write'))), b && it(picW(b, 'sm'), wsT(`Ranger ${b.t} ?`, `Put ${b.t} away?`), wsT(`Dernier message ${agoT(b.last)}. Rien n’est supprimé`, `Last message ${agoT(b.last)}. Nothing is deleted`), end('old:' + b.id, 'wsarch:' + b.id, wsT('Archiver', 'Archive')))].filter(Boolean); };
-const kpiS = (t, n, sub) => `<div class="card kpi"><span>${t}</span><strong>${numF(n)}</strong><small>${sub}</small></div>`;
+const kpiS = (t, n, sub, format = numF) => `<div class="card kpi"><span>${t}</span><strong>${format(n)}</strong><small>${sub}</small></div>`;
 const spPanels = () => Object.assign(PANELS, {
   p1: figure('space', T1n('space'), l => numF(l.length), () => plu(MK.recs.space.filter(x => x.arch).length, wsT('archivé', 'archived'), wsT('archivés', 'archived'))), p2: figure('space_chat', 'Chats', l => numF(l.length), () => wsT(`${allC().filter(c => c.st === 'run').length} au travail`, `${allC().filter(c => c.st === 'run').length} working now`)),
-  p3: [wsT('Objectifs', 'Goals'), 1, () => kpiS(wsT('Objectifs', 'Goals'), liveS().flatMap(x => x.goals).filter(g => g.phase === 'active').length, wsT('en cours', 'in progress')), ['space']], p4: [wsT('Créations', 'Creations'), 1, () => kpiS(wsT('Créations', 'Creations'), liveS().reduce((a, x) => a + x.nm, 0), wsT('pages, fichiers, présentations', 'pages, files, slides')), ['space']],
+  p3: [wsT('Objectifs', 'Goals'), 1, () => kpiS(wsT('Objectifs', 'Goals'), liveS().flatMap(x => x.goals).filter(g => g.phase === 'active').length, wsT('en cours', 'in progress')), ['space']], p4: [wsT('Créations', 'Creations'), 1, () => kpiS(wsT('Créations', 'Creations'), liveS().reduce((a, x) => a + x.nm, 0), creationNotice() || wsT('fichiers livrés dans les chats', 'files delivered in chats'), creationNumber), ['space']],
   p6: [wsT('Reprendre', 'Continue'), 2, () => { const l = allC().filter(c => c.st !== 'wait').slice(0, 5); return l.length ? lines(l.map(c => it(picW(c.x, 'sm'), c.t, chatS(c, c.x.t + ', '), (c.st ? bdg(...CHST[c.st]) : '') + go1, 'wschat:' + c.id))) : `<p class="hint">${wsT('Aucun chat pour l’instant.', 'No chat yet.')}</p>`; }, ['space']],
   p7: [wsT('Objectifs en cours', 'Goals in Progress'), 2, () => { const l = liveS().flatMap(x => x.goals.filter(g => g.phase === 'active' || g.phase === 'paused').map(g => goalL(g, x.t).replace(/<i class="mkg".*?<\/i>/, ''))).slice(0, 5); return l.length ? lines(l) : `<p class="hint">${wsT('Aucun objectif en cours.', 'No goal in progress.')}</p>`; }, ['space']],
   p8: [wsT('Dernières créations', 'Latest Creations'), 2, () => { const l = Object.entries(SP.made).filter(([id]) => M('space', id) && !M('space', id).arch).flatMap(([, m]) => m).sort((a, b) => b.at - a.at).slice(0, 5); return l.length ? lines(l.map(madeL)) : `<p class="hint">${wsT('Ce que Kaby crée dans les chats arrive ici.', 'What Kaby makes in the chats shows here.')}</p>`; }, ['space']] });

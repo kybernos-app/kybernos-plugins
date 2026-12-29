@@ -5,7 +5,7 @@
 // UI store), /pins, /share, /active-set, /avatar-save — settled for `sameOriginStrict`, which any local program passes by sending an
 // Origin header. The rule of the repo (docs/dev/route-origin-rule.md) wants the pair on a write a page drives: same origin AND the
 // signed browser-session cookie. Their caller is the person's page (client.js `fetch`/`host.call`, same origin, so the browser sends
-// the cookie itself); the GET routes keep `sameOriginStrict` alone.
+// the cookie itself). The other GET routes keep their own rule, except the sensitive workspace reads listed below.
 //
 // 2026-10-24 (interfaces audit): seven Agent Team writes were still on `sameOriginStrict` alone — /kybernos/yml-appliquer (rewrites the
 // file the Lead obeys), /ui-save, /menu-save, /insight-save, /team-portraits and /member-portrait (spend image credits) and
@@ -19,14 +19,18 @@
 // make a call with the owner's key or credits (a picture, a batch or a run of translations, a Brain suggestion, a salary estimate, a team workflow, speech). They carry the pair now. Four others that spend the owner's key
 // (/voice/transcribe, /models/audio/listen, /models/audio/probe, /tts/speak) are also called by kybernos-call's Python worker, which has no cookie: beside the signed session they accept the worker's one-run secret
 // (recette L3-03: kybernos-call/worker-token.mjs publishes the check, `callWorkerOK` in index.js asks it), never an Origin alone. The end of this file plays it with the call bundle's real credential, and with the bundle absent.
+// 2026-12-29 (scope-read): the sensitive workspace GETs — instructions, memory, skills, connectors, environments, context, sources — carry the signed session too,
+// not only an Origin. Memory and sources already did; the five others now match them. Their callers are the signed-in page (fetch/host.call, same-origin cookie and
+// Referer) or tests; a local program sending only a forged Origin is refused, and no GET may alter the private stores.
 //   node packages/kybernos-plugin/test-write-guard.mjs
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { sessionSource } from './session-guard.mjs'
+import { personHeader } from '../kybernos-gate/core/person-header.mjs'
 import { OTHER_SECRET, SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
 // The real credential of the call worker (this is a test: bundles import nothing from one another at run time, they meet through the process-global slot it publishes).
 import { TOKEN_HEADER, createWorkerToken, publishWorkerCheck } from '../kybernos-call/worker-token.mjs'
@@ -43,12 +47,20 @@ sessionSource.secret = () => SESSION_SECRET
 // ── Mount the bundle's routes, as scripts/test-route-hosts.mjs does ──────────────────────────────────────────────────
 const routes = []
 const mountedTools = new Set()
+const contexts = new Map()
+const receiptRoot = join(home, 'delivered')
+const receiptPath = join(receiptRoot, 'quote.txt')
+const receiptRows = [{ id: 'docs-a', path: receiptRoot, sessionIds: ['session-a'] }, { id: 'docs-b', sessionIds: [] }]
+const receiptStore = {
+  stat: async () => ({ sizeBytes: 120, revision: 'v1' }),
+  open: async () => ({ header: {}, read: async () => ({ events: [{ type: 'deliverables/presented', data: { files: [{ path: receiptPath }] } }] }), close () {} })
+}
 const service = { register: (r) => { routes.push(r); return () => {} }, registerRoute: (r) => { routes.push(r); return () => {} } }
 const ctx = new Proxy({
-  get: (name) => (name === 'webServer' ? service : (name === 'fs' ? {} : undefined)),
+  get: (name) => name === 'workspaceRegistry' ? { list: () => receiptRows, delete: () => true } : name === 'sessionPersistence' ? receiptStore : (name === 'webServer' ? service : (name === 'fs' ? {} : undefined)),
   inject: (_list, cb) => { try { cb(ctx) } catch (e) { /* a service that is not here */ } },
   effect: (fn) => { try { return fn() } catch (e) { return undefined } },
-  on: () => {}, systemPrompt: { context: () => {} }, tools: { register: (tool) => { mountedTools.add(tool.name); return () => {} } }, config: {},
+  on: () => {}, systemPrompt: { context: block => contexts.set(block.name, block) }, tools: { register: (tool) => { mountedTools.add(tool.name); return () => {} } }, config: {},
   log: { info: () => {}, warn: () => {}, error: () => {} }, webServer: service,
 }, { get: (t, k) => (k in t ? t[k] : (() => undefined)) })
 const mod = await import(pathToFileURL(join(here, 'index.js')).href)
@@ -92,6 +104,7 @@ const WRITES = [
   ['/kybernos/create', { id: 'write-guard-test', name: 'Write guard test' }],
   ['/kybernos/workspace-ui-save', { workspaceId: 'w-write-guard', name: 'Write guard' }],
   ['/kybernos/workspace-delete', { workspaceId: 'w-write-guard' }],
+  ['/kybernos/workspace-documents', { workspaceId: 'unknown', action: 'add' }],
   // Removing an Agent Team (the folder is moved to a trash folder): the id names no team of this throw-away home, so the real pair reaches the handler and it stops at « not in your DSH home », moving nothing.
   ['/kybernos/kyber-delete', { rootId: 'installed', kyberId: 'write-guard-nobody' }],
   ['/kybernos/pins', { kind: 'workspace', op: 'add', id: 'w-write-guard' }],
@@ -214,12 +227,165 @@ try {
     assert.notEqual(real.status, 403, path + ': the real pair is not refused as foreign')
     ok(path + ': no header 403 · foreign Origin 403 · no cookie 401 · forged cookie 401 · the real pair answers')
   }
+  const docs = '/kybernos/workspace-documents'
+  const signed = { origin, cookie: cookie() }
+  mkdirSync(receiptRoot)
+  writeFileSync(receiptPath, 'test')
+  writeFileSync(join(receiptRoot, 'unrelated.txt'), 'not delivered')
+  const made = (headers = signed) => fetch(origin + '/kybernos/workspace-creations', { headers })
+  assert.equal((await made({ origin })).status, 401)
+  assert.equal((await made({ ...signed, origin: 'https://other.invalid' })).status, 403)
+  assert.deepEqual((await (await made()).json()).workspaceCreations.map(item => item.name), ['quote.txt'])
+  receiptRows[1].sessionIds.push('session-a')
+  assert.deepEqual((await (await made()).json()).workspaceCreations, [])
+  receiptRows[1].sessionIds.length = 0
+  ok('only signed workspace creation reads return uniquely owned delivered files')
+  const getDocs = (workspace, id = '', headers = signed) => fetch(origin + docs + '?workspaceId=' + workspace + (id ? '&id=' + id : ''), { headers })
+  const upload = { workspaceId: 'docs-a', action: 'add', name: 'Équipe.html', base64: Buffer.from('<b>test</b>').toString('base64') }
+  assert.equal((await getDocs('docs-a', '', { origin })).status, 401)
+  assert.equal((await send(docs, signed, upload)).status, 200)
+  const saved = (await (await getDocs('docs-a')).json()).documents
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].name, upload.name)
+  const key = saved[0].id
+  const download = await getDocs('docs-a', key)
+  assert.match(download.headers.get('content-disposition'), /^attachment;/)
+  assert.equal(download.headers.get('content-type'), 'application/octet-stream')
+  assert.equal(await download.text(), '<b>test</b>')
+  assert.equal((await getDocs('docs-b', key)).status, 404)
+  assert.equal((await send(docs, signed, { action: 'remove', workspaceId: 'docs-b', id: key })).status, 400)
+  assert.equal(JSON.parse((await send('/kybernos/workspace-delete', signed, { workspaceId: 'docs-a' })).text).error, 'workspace-documents')
+  assert.equal((await send(docs, signed, { action: 'remove', workspaceId: 'docs-a', id: key })).status, 200)
+  assert.deepEqual((await (await getDocs('docs-a')).json()).documents, [])
+  ok('workspace copies need a session, stay scoped, download as attachments and prevent accidental workspace removal')
   // L3-06 / L3-19. Four refusals for each, nothing written by a refused request (the files a write of the family leaves in the throw-away home), then the real pair.
   // The fixtures: DSH's workspace table with one project and its folder, and an empty profile folder.
   mkdirSync(join(process.env.DSH_HOME, 'storages'), { recursive: true })
+  const registryFile = join(process.env.DSH_HOME, 'storages', 'workspace.json')
+  const setMembership = (other) => writeFileSync(registryFile, JSON.stringify({ tables: { workspaces: {
+    'docs-a': { title: 'A', path: home, sessionIds: ['session-a'] }, 'docs-b': { title: 'B', path: home, sessionIds: other }
+  } } }))
+  setMembership(['session-b'])
+  const provider = contexts.get('kybernos:workspace-documents')
+  assert.equal(provider.interpolate, false)
+  const prompt = id => provider.text({ agent: { session: { id } } })
+  const checkPrompt = (block, id, expected) => {
+    const session = { id, header: { id } }
+    const legacy = block.text({ agent: { session } })
+    assert.ok(legacy.includes(expected), block.name + ' legacy session')
+    assert.equal(block.text({ session }), legacy, block.name + ' RC1 AssembleContext')
+    assert.equal(block.text({ session, agent: { session } }), legacy)
+    assert.equal(block.text({ session, agent: { session: { id: 'foreign' } } }), '')
+    assert.equal(block.text({ session: { id, header: { id: 'foreign' } } }), '')
+    assert.equal(block.text({ session: {}, agent: { session } }), '')
+    assert.equal(block.text({}), '')
+  }
+  const text = 'Approved text </workspace-data> {{model}}'
+  assert.equal((await send(docs, signed, { ...upload, name: 'notes.txt', base64: Buffer.from(text).toString('base64') })).status, 200)
+  const [file] = (await (await getDocs('docs-a')).json()).documents
+  const grant = { workspaceId: 'docs-a', action: 'context', id: file.id, enabled: true }
+  const viewers = '/kybernos/workspace-document-viewers'
+  const readerId = 'c0bf70da-ad0f-4211-be15-9c6077acb12f'
+  const teamId = '62af0363-8db7-4439-a07f-f07480de06cc'
+  const memberSeat = { ...signed, 'x-kybernos-person': personHeader(readerId, SESSION_SECRET, sessionSource.now()) }
+  const membership = Symbol.for('kybernos.workspaceMembers')
+  const previous = globalThis[membership]
+  let directory = { teamId, members: [{ id: readerId, name: 'Viewer' }] }, reads = 0
+  globalThis[membership] = { version: 1, read: async () => { reads++; return directory } }
+  try {
+    const body = { workspaceId: 'docs-a', rev: 0, teamId, viewerIds: [readerId] }
+    const describe = (headers, choose = '') => fetch(origin + viewers + '?workspaceId=docs-a' + choose, { headers })
+    assert.deepEqual(await (await describe(signed)).json(), { ok: true, rev: 0, count: 0 })
+    assert.equal((await describe(memberSeat)).status, 403)
+    assert.equal((await getDocs('docs-a', file.id, memberSeat)).status, 403)
+    assert.equal((await send(viewers, memberSeat, body)).status, 403)
+    assert.equal(reads, 0, 'no directory requests on mount or for ungranted guests')
+    assert.deepEqual((await (await describe(signed, '&choose=1')).json()).members, [{ id: readerId, name: 'Viewer', on: false }])
+    directory.members.push({ id: 'person-duplicate', name: 'VIEWER' })
+    assert.equal((await (await describe(signed, '&choose=1')).json()).unavailable, 'ambiguous')
+    assert.equal((await send(viewers, signed, body)).status, 409)
+    directory.members.pop()
+    assert.equal((await send(viewers, signed, { ...body, viewerIds: ['unlisted'] })).status, 409)
+    assert.equal((await send(viewers, signed, body)).status, 200)
+    assert.equal((await send(viewers, signed, body)).status, 409)
+    const listing = await (await getDocs('docs-a', '', memberSeat)).json()
+    assert.equal(listing.readOnly, true)
+    assert.equal(listing.documents[0].name, 'notes.txt')
+    assert.equal(Object.hasOwn(listing.documents[0], 'context'), false)
+    assert.equal(await (await getDocs('docs-a', file.id, memberSeat)).text(), text)
+    assert.equal((await getDocs('docs-b', file.id, memberSeat)).status, 403)
+    assert.equal((await getDocs('docs-a', file.id, { ...memberSeat, 'x-kybernos-tunnel': '1' })).status, 403)
+    for (const action of ['add', 'remove', 'context']) assert.equal((await send(docs, memberSeat, { ...grant, action })).status, 403)
+    const active = directory
+    directory = { ...active, members: [] }
+    assert.equal((await getDocs('docs-a', file.id, memberSeat)).status, 403)
+    directory = null
+    assert.equal((await getDocs('docs-a', file.id, memberSeat)).status, 403)
+    assert.equal((await send(viewers, signed, { ...body, rev: 1, viewerIds: [] })).status, 200)
+    directory = active
+    assert.equal((await getDocs('docs-a', file.id, memberSeat)).status, 403)
+    ok('document viewers: explicit owner grant, download only, no tunnel elevation, membership loss and offline revocation')
+  } finally {
+    if (previous === undefined) delete globalThis[membership]
+    else globalThis[membership] = previous
+  }
+  assert.equal(prompt('session-a'), '')
+  assert.equal((await send(docs, { origin }, grant)).status, 401)
+  assert.equal((await send(docs, signed, { ...grant, enabled: 'true' })).status, 400)
+  assert.equal(prompt('session-a'), '')
+  assert.equal((await send(docs, signed, grant)).status, 200)
+  assert.match(prompt('session-a'), /Approved text/)
+  checkPrompt(provider, 'session-a', 'Approved text')
+  const policyPath = '/kybernos/workspace-chat-policy'
+  const readPolicy = headers => fetch(origin + policyPath + '?workspaceId=docs-a', { headers })
+  const changePolicy = (rev, mode, sessionIds = [], headers = signed) => send(policyPath, headers, { workspaceId: 'docs-a', rev, mode, sessionIds })
+  assert.equal((await readPolicy({ origin })).status, 401)
+  for (const key of ['x-kybernos-person', 'x-kybernos-tunnel', 'x-forwarded-for']) {
+    const remote = { ...signed, [key]: '1' }
+    assert.equal((await readPolicy(remote)).status, 403)
+    assert.equal((await changePolicy(0, 'all', [], remote)).status, 403)
+  }
+  assert.equal((await changePolicy(0, 'off')).status, 200)
+  assert.equal(prompt('session-a'), '')
+  assert.equal((await changePolicy(0, 'all')).status, 409)
+  assert.equal((await changePolicy(1, 'selected', ['session-b'])).status, 400)
+  assert.equal((await (await readPolicy(signed)).json()).mode, 'off')
+  assert.equal((await changePolicy(1, 'selected', ['session-a'])).status, 200)
+  checkPrompt(provider, 'session-a', 'Approved text')
+  ok('automatic context selection requires a signed local session, current revision and owned chats')
+  const teamsHome = join(process.env.DSH_HOME, 'kybers')
+  for (const id of ['editors', 'reviewers']) {
+    mkdirSync(join(teamsHome, id), { recursive: true })
+    writeFileSync(join(teamsHome, id, 'kyber.yml'), `id: ${id}\n`)
+  }
+  mkdirSync(join(teamsHome, '.active'), { recursive: true })
+  const activate = (...ids) => writeFileSync(join(teamsHome, '.active', 'session-a'), JSON.stringify({ kybers: ids.map(id => ({ id })) }))
+  const teamPolicy = { rev: 2, workspaceId: 'docs-a', mode: 'teams', sessionIds: [], teamIds: ['editors'] }
+  assert.ok((await (await readPolicy(signed)).json()).availableTeams.some(row => row.id === 'editors'))
+  assert.equal((await send(policyPath, signed, teamPolicy)).status, 200)
+  assert.equal((await send('/kybernos/active-set', memberSeat, { sessionId: 'session-a', kyberId: 'editors' })).status, 403)
+  assert.equal(prompt('session-a'), '')
+  activate('editors')
+  checkPrompt(provider, 'session-a', 'Approved text')
+  activate('editors', 'reviewers')
+  assert.equal(prompt('session-a'), '')
+  activate()
+  assert.equal(prompt('session-a'), '')
+  assert.equal((await changePolicy(3, 'selected', ['session-a'])).status, 200)
+  ok('only an owner may activate a team that changes context access; all active teams must be allowed')
+  assert.equal(prompt('session-a').split('</workspace-data>').length, 2)
+  assert.equal(prompt('session-b'), '')
+  assert.equal(prompt('unknown'), '')
+  setMembership(['session-a', 'session-b'])
+  assert.equal(prompt('session-a'), '')
+  setMembership(['session-b'])
+  assert.match(prompt('session-a'), /Approved text/)
+  assert.equal((await send(docs, signed, { ...grant, enabled: false })).status, 200)
+  assert.equal(prompt('session-a'), '')
+  ok('only explicit grants and unambiguous membership supply excerpts; revocation is immediate')
   mkdirSync(join(process.env.DSH_HOME, 'proj-write-guard'), { recursive: true })
   mkdirSync(join(process.env.DSH_HOME, 'profiles', 'web'), { recursive: true })
-  writeFileSync(join(process.env.DSH_HOME, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { 'w-write-guard': { title: 'Write guard', path: join(process.env.DSH_HOME, 'proj-write-guard'), sessionIds: [] } } } }))
+  writeFileSync(join(process.env.DSH_HOME, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { 'w-write-guard': { title: 'Write guard', path: join(process.env.DSH_HOME, 'proj-write-guard'), sessionIds: ['session-guard'] } } } }))
   const there = (files) => files.filter((f) => existsSync(join(process.env.DSH_HOME, f)))
   assert.equal((await send('/kybernos/goal-observations', { origin, cookie: cookie(), 'x-kybernos-tunnel': '1' }, {})).status, 403)
   const previewHeaders = { origin, cookie: cookie(), 'x-kybernos-preview': '1' }
@@ -263,8 +429,67 @@ try {
     assert.ok(JSON.parse(r.text).block.includes('    - id: subagent-' + family + '\n'), 'tools/apply ' + family + ': the row takes the bundle\'s id: ' + r.text.slice(0, 300))
   }
   ok('/kybernos/tools/apply mounts Claude Code and Codex under the row ids of their bundles')
-  // The routes that read keep their rule: i18n-job and workspace-skills / -connectors / -instructions answer a GET with the strict or lax Origin check alone.
-  for (const path of ['/kybernos/i18n-job', '/kybernos/i18n-store', '/kybernos/i18n-packs', '/kybernos/quality-feedback', '/kybernos/quality-rating', '/kybernos/workspace-skills?workspaceId=w-write-guard', '/kybernos/workspace-connectors?workspaceId=w-write-guard']) {
+  checkPrompt(contexts.get('kybernos:workspace-instructions'), 'session-guard', 'A line a shell tried')
+  checkPrompt(contexts.get('kybernos:workspace-memory'), 'session-guard', 'Private project note.')
+  checkPrompt(contexts.get('kybernos:workspace-context'), 'session-guard', '/tmp')
+  assert.equal((await send(policyPath, signed, { workspaceId: 'w-write-guard', rev: 0, mode: 'off' })).status, 200)
+  for (const key of ['instructions', 'memory', 'context']) {
+    assert.equal(contexts.get('kybernos:workspace-' + key).text({ session: { id: 'session-guard' } }), '')
+  }
+  ok('all four workspace providers accept RC1 and legacy session identities and reject conflicting identities')
+  // scope-read: the sensitive workspace GETs need the pair (strict same origin + signed session), exactly like their POSTs.
+  // The fixture stores below were written by the real pairs above: memory note, instructions, context, skills and connectors.
+  const protectedGets = [
+    ['/kybernos/workspace-instructions?workspaceId=w-write-guard', 'A line a shell tried'],
+    ['/kybernos/workspace-memory?workspaceId=w-write-guard', 'Private project note.'],
+    ['/kybernos/workspace-skills?workspaceId=w-write-guard', null],
+    ['/kybernos/workspace-connectors?workspaceId=w-write-guard', null],
+    ['/kybernos/workspace-environments?workspaceId=w-write-guard', null],
+    ['/kybernos/workspace-context?workspaceId=w-write-guard', '/tmp'],
+    ['/kybernos/workspace-sources?workspaceId=w-write-guard', null],
+  ]
+  const storeFiles = [
+    'kybernos/workspace-instructions.json', 'kybernos/workspace-memory.json', 'kybernos/workspace-context.json',
+    'kybernos/workspace-sources.json', 'kybernos/workspace-environments.json', '.kyber-workspaces.json', 'proj-write-guard/AGENTS.md',
+  ]
+  const snapshotStores = () => storeFiles.map((rel) => {
+    const file = join(process.env.DSH_HOME, rel)
+    return [rel, existsSync(file) ? readFileSync(file, 'utf8') : null]
+  })
+  const storesBefore = snapshotStores()
+  for (const [path, secret] of protectedGets) {
+    assert.ok(routeOf(path.split('?')[0]) !== undefined, path + ' is mounted — the table above is stale')
+    for (const [headers, want, label] of [
+      [{}, 403, 'no Origin, no Referer and no cookie'],
+      [{ origin: 'http://evil.example', cookie: cookie() }, 403, 'a foreign Origin, even with the real cookie'],
+      [{ referer: 'http://evil.example/', cookie: cookie() }, 403, 'a foreign Referer, even with the real cookie'],
+      [{ origin }, 401, 'the right Origin and no cookie'],
+      [{ origin, cookie: forged }, 401, 'the right Origin and a forged cookie'],
+      [{ cookie: cookie() }, 403, 'the real cookie without Origin or Referer'],
+    ]) {
+      const r = await send(path, headers, {}, 'GET')
+      assert.equal(r.status, want, path + ' GET: ' + label + ' -> ' + r.status + ' ' + r.text.slice(0, 80))
+      const body = JSON.parse(r.text)
+      assert.equal(body.ok, false, path + ' GET: a refusal says ok: false')
+      if (secret !== null) assert.equal(r.text.includes(secret), false, path + ' GET: a refusal does not expose the private fixture')
+    }
+    // What a signed-in page sends on a same-origin fetch: the cookie, and the Referer (Chrome sends no Origin on a same-origin GET).
+    for (const [headers, label] of [
+      [{ referer: origin + '/', cookie: cookie() }, 'Referer and the signed cookie'],
+      [{ origin, cookie: cookie() }, 'Origin and the signed cookie'],
+    ]) {
+      const r = await send(path, headers, {}, 'GET')
+      assert.equal(r.status, 200, path + ' GET: ' + label + ' -> ' + r.status + ' ' + r.text.slice(0, 80))
+      const body = JSON.parse(r.text)
+      assert.equal(body.ok, true, path + ' GET: a signed browser gets the data: ' + r.text.slice(0, 120))
+      if (secret !== null) assert.equal(r.text.includes(secret), true, path + ' GET: the fixture data is returned to the signed browser')
+    }
+  }
+  assert.deepEqual(snapshotStores(), storesBefore, 'refused or signed GETs never alter the workspace stores')
+  ok('sensitive workspace GETs (instructions, memory, skills, connectors, environments, context, sources): signed pair required, Referer or Origin, refusals leak nothing and every GET is side-effect free')
+
+  // The other routes that read keep their rule: i18n-job, i18n-store, i18n-packs, quality-feedback and quality-rating answer a GET with the strict or lax Origin check alone.
+  for (const path of ['/kybernos/i18n-job', '/kybernos/i18n-store', '/kybernos/i18n-packs', '/kybernos/quality-feedback', '/kybernos/quality-rating']) {
     const r = await send(path, {}, {}, 'GET')
     assert.ok(r.status !== 401, path + ': a GET is not asked for the cookie: ' + r.status)
   }
@@ -273,7 +498,7 @@ try {
     const r = await send('/kybernos/widget/api/config?team=no-such-widget', {}, {}, 'GET')
     assert.ok(r.status !== 401 && r.status !== 403, 'GET /kybernos/widget/api/config stays public: ' + r.status)
   }
-  ok('the GET of i18n-job, i18n-store, i18n-packs, quality-feedback, quality-rating, workspace-skills and workspace-connectors stays a plain read (no cookie asked)')
+  ok('the GET of i18n-job, i18n-store, i18n-packs, quality-feedback and quality-rating stays a plain read (no cookie asked)')
   // The four spending routes the call worker reaches without a cookie (recette L3-03). The worker's credential is the call bundle's real one, published where the core looks for it. Each route
   // takes the signed session or this run's secret and nothing else: an Origin alone, a wrong or old secret and a secret relayed by the phone tunnel are refused, and with the bundle absent
   // (nothing published) the secret means nothing. The caller is named so the day one of them is guarded without the call side, this file says which caller broke.

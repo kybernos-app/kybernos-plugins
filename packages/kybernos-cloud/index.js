@@ -67,6 +67,7 @@ import { createMissionTransfer } from './mission-transfer.mjs'
 import { createCloudTasks } from './cloud-tasks.mjs'
 import { TEAM_ID, cloudRoles, leadLines, missingTeamOf, packTeam, readTeam } from './team-pack.mjs'
 import { createComputerTurn, createComputerAsks, cloudComputerTaskTool, isPaidPlan, sheetFilesFolder, computerChoiceOf, storedComputerChoice, nextComputerChoice, choiceInWorkspace, renderComputerPrompt } from './computer-turn.mjs'
+import { mountWorkspaceRequestHeaders } from './workspace-request-headers.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createSetupHost } from './setup-host.mjs'
@@ -8221,6 +8222,79 @@ const publishSnapshotsSeam = (target = globalThis) => {
   try { target[SNAPSHOTS_SEAM] = Object.freeze({ version: 1, status: snapshotsSeamStatus, put: snapshotsSeamPut, remove: snapshotsSeamRemove }) } catch (e) { /* a frozen global: the Journal offers no link */ }
 }
 
+// ── The workspace members seam: read-only names for the active team ───────────────────────────────────────────
+// `globalThis[Symbol.for('kybernos.workspaceMembers')]` is a frozen `{ version: 1, read }`.
+// `read()` answers `{ teamId, members: [{ id, name }] }` or `null` when unknown/unavailable/refused. It never throws
+// and exposes no token, email or role; it excludes owners and inactive members. No call happens on
+// mount: the server is asked only when `read()` is called. The active space must be a non-personal team, the signed-in
+// account must be a valid, named, active owner/admin matching the local active workspace role, and both the signed-in
+// account and active team are re-read and compared after the server answer. Only UUID ids are emitted; names are
+// flattened/cut and never derived from an email; unnamed or email-like names and missing/unknown roles or
+// statuses are excluded. The signed-in account itself is never listed.
+const WORKSPACE_MEMBERS_SEAM = Symbol.for('kybernos.workspaceMembers')
+const WORKSPACE_MEMBERS_UUID = new RegExp('^' + UUID_SRC + '$', 'i')
+const memberCleanName = (value) => {
+  if (typeof value !== 'string') return ''
+  return value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 120)
+}
+const workspaceMembersContext = (state, activeId) => {
+  if (state === null || state === undefined || state === UNREADABLE || isConnected(state) !== true) return null
+  const teamId = typeof activeId === 'string' ? activeId : espaceActif(state)
+  if (typeof teamId !== 'string' || WORKSPACE_MEMBERS_UUID.test(teamId) !== true) return null
+  const spaces = Array.isArray(state.workspaces) ? state.workspaces : []
+  const team = spaces.find((w) => w !== null && typeof w === 'object' && w.id === teamId)
+  if (team === undefined || team.personal !== false) return null
+  if (team.role !== 'owner' && team.role !== 'admin') return null
+  const user = state.user !== null && typeof state.user === 'object' && !Array.isArray(state.user) ? state.user : null
+  if (user === null || typeof user.id !== 'string' || WORKSPACE_MEMBERS_UUID.test(user.id) !== true) return null
+  const userName = memberCleanName(user.name)
+  if (userName === '' || userName.includes('@')) return null
+  if (typeof state.token !== 'string' || state.token === '') return null
+  return { token: state.token, teamId, userId: user.id, userName, role: team.role }
+}
+/** Read-only member list of the active team; injectable state/api for the unit test. */
+const readWorkspaceMembers = async (deps = {}) => {
+  try {
+    const getState = typeof deps.readState === 'function' ? deps.readState : readState
+    const callApi = typeof deps.api === 'function' ? deps.api : apiCall
+    const activeOf = typeof deps.activeId === 'function' ? deps.activeId : espaceActif
+    const beforeState = await getState()
+    const before = workspaceMembersContext(beforeState, activeOf(beforeState))
+    if (before === null) return null
+    const res = await callApi('/v1/workspaces/' + encodeURIComponent(before.teamId) + '/members', { token: before.token })
+    if (res === null || typeof res !== 'object' || res.status !== 200 || res.body === null || typeof res.body !== 'object' || Array.isArray(res.body) || Array.isArray(res.body.members) !== true) return null
+    const seen = new Set()
+    const rows = []
+    for (const raw of res.body.members) {
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
+      if (typeof raw.user_id !== 'string' || WORKSPACE_MEMBERS_UUID.test(raw.user_id) !== true) return null
+      const role = raw.role
+      if (role !== 'owner' && role !== 'admin' && role !== 'member') continue
+      if (raw.status !== 'active') continue
+      const name = memberCleanName(raw.name)
+      if (name === '' || name.includes('@')) continue
+      if (seen.has(raw.user_id)) return null
+      seen.add(raw.user_id)
+      rows.push({ id: raw.user_id, role, name })
+    }
+    const self = rows.find((m) => m.id === before.userId)
+    if (self === undefined || self.name !== before.userName || self.role !== before.role) return null
+    const afterState = await getState()
+    const after = workspaceMembersContext(afterState, activeOf(afterState))
+    if (after === null || after.token !== before.token || after.teamId !== before.teamId || after.userId !== before.userId || after.userName !== before.userName || after.role !== before.role) return null
+    return {
+      teamId: before.teamId,
+      members: rows.filter((m) => m.role !== 'owner' && m.id !== before.userId).map((m) => ({ id: m.id, name: m.name })),
+    }
+  } catch (e) { return null }
+}
+/** Publishes the seam and answers the disposer (only if the seam is still ours). A frozen global is not an error. */
+const publishWorkspaceMembersSeam = (target = globalThis, read = readWorkspaceMembers) => {
+  const seam = Object.freeze({ version: 1, read: () => read() })
+  try { target[WORKSPACE_MEMBERS_SEAM] = seam } catch (e) { return () => {} }
+  return () => { try { if (target[WORKSPACE_MEMBERS_SEAM] === seam) delete target[WORKSPACE_MEMBERS_SEAM] } catch (e) { /* already gone */ } }
+}
+
 // ── The janitor seam: bounded, dirty-aware cleaning of the account memories ───────────────────────────────────────────
 // kybernos-maintenance owns ONE host-level scheduler (janitor.mjs) and reaches this store through
 // globalThis[Symbol.for('kybernos.janitor.memory')], a frozen { version: 1, enabled(), revision(), scanAndClean() }.
@@ -8476,6 +8550,7 @@ export function apply(ctx) {
   try { publishJanitorSeam() } catch (e) { console.error('[kybernos-cloud] janitor seam: ' + String((e && e.message) || e)) }
   try { publishPersonSeam() } catch (e) { console.error('[kybernos-cloud] person seam: ' + String((e && e.message) || e)) }
   try { publishSnapshotsSeam() } catch (e) { console.error('[kybernos-cloud] snapshots seam: ' + String((e && e.message) || e)) }
+  try { ctx.effect(() => publishWorkspaceMembersSeam(), 'kybernos-cloud: workspace members seam') } catch (e) { console.error('[kybernos-cloud] workspace members seam: ' + String((e && e.message) || e)) }
   try { ctx.effect(() => publishMemoriesTidySeam(), 'kybernos-cloud: memories tidy seam') } catch (e) { console.error('[kybernos-cloud] memories tidy seam: ' + String((e && e.message) || e)) }
   // The other bundles ask here whether the active space is a team (kybernos-memory cuts its lessons there).
   try { publishSpaceSeam(() => spaceOf(readStateForSpace()), globalThis, () => pinnedSpace() !== '') } catch (e) { console.error('[kybernos-cloud] space seam: ' + String((e && e.message) || e)) }
@@ -8490,6 +8565,7 @@ export function apply(ctx) {
   try { mountRunFiles() } catch (e) { console.error('[kybernos-cloud] team run files: ' + String((e && e.message) || e)) }
   try { mountMemoryPrompt(ctx) } catch (e) { console.error('[kybernos-cloud] memory prompt: ' + String((e && e.message) || e)) }
   try { mountChatSpace(ctx) } catch (e) { console.error('[kybernos-cloud] the turns are not held to the model route: ' + String((e && e.message) || e)) }
+  try { mountWorkspaceRequestHeaders(ctx, { home: dshHome(), expectedBaseURL: () => baseUrl(readState()) }) } catch { /* Optional on engines without the transport hook. */ }
   try { mountKybyNative(ctx) } catch (e) { console.error('[kybernos-cloud] native Kaby: ' + String((e && e.message) || e)) }
   try { mountKabyJournal(ctx) } catch (e) { console.error('[kybernos-cloud] Kaby journal: ' + String((e && e.message) || e)) }
   try { mountKabyKnowledge(ctx) } catch (e) { console.error('[kybernos-cloud] Kaby knowledge: ' + String((e && e.message) || e)) }
@@ -8516,6 +8592,7 @@ export function apply(ctx) {
 export { chatFacts, chatPrices, cheapestChat, creationEntry, reasoningEffortsOf } from './model-catalogue.mjs'
 export {
   cloudSeamCall, publishCloudSeam, SEAM_PREFIXES, publishDecideSeam, DECIDE_SEAM, POLICY_SEAM, BUDGET_SEAM, budgetRefuses, publishJanitorSeam, JANITOR_MEMORY_SEAM, publishMemoriesTidySeam, MEMORIES_TIDY_SEAM, memoriesTidyNow, publishPersonSeam, PERSON_SEAM, personSeamRead, publishSnapshotsSeam, SNAPSHOTS_SEAM,
+  WORKSPACE_MEMBERS_SEAM, publishWorkspaceMembersSeam, readWorkspaceMembers,
   dshHome, resolveApi, stateFile, server, serverApply, serverRoute, deviceLabel, publicState, ROUTES, importCatalog, CRED_REF, PROVIDER_ID, connections,
   // Keeping the picture of the account current (test: kybernos-cloud/test-profile-refresh.mjs).
   profileRefreshTick, PROFILE_REFRESH_TUNING, ROUTE_REPAIR_TUNING, sameOrigin, hostAllowed,

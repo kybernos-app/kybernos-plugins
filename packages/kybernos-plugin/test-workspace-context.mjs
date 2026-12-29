@@ -1,6 +1,6 @@
 // Workspace context: the folders of a workspace (first = default), private store and prompt block.   node packages/kybernos-plugin/test-workspace-context.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MAX_FOLDERS, cleanFolders, createWorkspaceContext, renderContext } from './workspace-context.mjs'
@@ -60,6 +60,43 @@ try {
   assert.deepEqual(g.folders, [])
   assert.equal(c.promptFor('s1'), '')
   ok('reordering changes the default; an empty list removes the context')
+
+  // A replaced store with the same size and mtime is read again.
+  assert.equal(c.set({ workspaceId: 'w1', folders: [a] }).ok, true)
+  const storeFile = join(home, 'kybernos', 'workspace-context.json')
+  assert.ok(c.promptFor('s1').includes('- ' + a + ' (default)'))
+  const storeStat = statSync(storeFile)
+  const rawStore = readFileSync(storeFile, 'utf8')
+  const swappedStore = rawStore.replace(a, b)
+  assert.equal(swappedStore.length, rawStore.length)
+  writeFileSync(storeFile, swappedStore)
+  utimesSync(storeFile, storeStat.atime, storeStat.mtime)
+  const refreshed = c.promptFor('s1')
+  assert.ok(refreshed.includes('- ' + b + ' (default)') && !refreshed.includes('- ' + a + ' (default)'), 'a replaced store with the same mtime is read again')
+  assert.deepEqual(c.get('w1').folders.map((f) => f.path), [b])
+  ok('a replaced context store with the same mtime refreshes the prompt and the view')
+
+  // A corrupt store after a valid cache read: no stale prompt, no stale view, no overwrite.
+  const corrupt = '{"v":1,"items":{broken'
+  writeFileSync(storeFile, corrupt)
+  assert.equal(c.promptFor('s1'), '', 'a corrupt store puts no context in the prompt')
+  assert.deepEqual(c.get('w1'), { ok: false, error: 'store-unreadable' })
+  assert.deepEqual(c.set({ workspaceId: 'w1', folders: [a] }), { ok: false, error: 'store-unreadable' })
+  assert.equal(readFileSync(storeFile, 'utf8'), corrupt, 'a corrupt store cannot be silently overwritten')
+  writeFileSync(storeFile, JSON.stringify({ v: 1, items: [] }))
+  assert.equal(c.get('w1').error, 'store-unreadable')
+  assert.equal(c.set({ workspaceId: 'w1', folders: [a] }).error, 'store-unreadable')
+  ok('a corrupt or malformed context store fails closed and is never overwritten')
+
+  // A repaired store is read again; deleting it drops the cached context.
+  writeFileSync(storeFile, swappedStore)
+  assert.ok(c.promptFor('s1').includes('- ' + b + ' (default)'))
+  rmSync(storeFile, { force: true })
+  assert.equal(c.promptFor('s1'), '', 'a missing store serves no stale cached context')
+  const gone = c.get('w1')
+  assert.equal(gone.ok, true)
+  assert.deepEqual(gone.folders, [])
+  ok('a repaired store is read again and a missing store serves no stale cached context')
 } finally { rmSync(home, { recursive: true, force: true }) }
 
 {

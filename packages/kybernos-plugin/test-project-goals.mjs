@@ -122,8 +122,9 @@ try {
   const sizes = { 'session-huge': 64 * 1024 * 1024 }
   const headers = { 'session-sub': { delegationDepth: 1 } }
   const opened = []
+  let revision = 'rev-a'
   const persistence = {
-    stat: async (id) => ({ size: sizes[id] === undefined ? 1000 : sizes[id] }),
+    stat: async (id) => id === 'session-saved' ? { size: 1000 } : { sizeBytes: sizes[id] === undefined ? 1000 : sizes[id], revision },
     open: async (id) => {
       opened.push(id)
       if (logs[id] === null || logs[id] === undefined) throw new Error('unreadable')
@@ -135,7 +136,8 @@ try {
   const goals = { get: (agent) => (agent !== null && agent.id === 'session-live' ? liveView : null) }
   const registered = {}
   const webServer = { register: (r) => { registered[r.path] = r.handler; return () => { delete registered[r.path] } } }
-  const services = { fs: {}, webServer, sessionPersistence: persistence, agents, goals }
+  let members = [{ id: 'one', sessionIds: ['session-saved'] }, { id: 'two', sessionIds: ['session-none'] }]
+  const services = { fs: {}, webServer, sessionPersistence: persistence, agents, goals, workspaceRegistry: { list: () => members } }
   mod.apply({ get: (n) => services[n], inject: () => {}, effect: (fn) => { const d = fn(); if (typeof d === 'function') disposers.push(d); return d }, on: () => {} })
 
   const PORT = 3080
@@ -143,11 +145,11 @@ try {
   const guard = await import(pathToFileURL(join(copy, 'session-guard.mjs')).href)
   const session = await import(pathToFileURL(join(copy, 'lib-session-test.mjs')).href)
   guard.sessionSource.secret = () => session.SESSION_SECRET
-  const post = async (sessionIds) => {
+  const post = async (sessionIds, workspaceId) => {
     const handler = registered['/kybernos/project-data']
     assert.ok(handler !== undefined, 'the route is registered')
     const res = { code: 0, raw: null, writeHead (c) { this.code = c }, end (p) { this.raw = p === undefined ? null : String(p) } }
-    const body = JSON.stringify({ sessionIds: sessionIds })
+    const body = JSON.stringify({ sessionIds, workspaceId })
     await handler({ method: 'POST', url: '/kybernos/project-data', headers: { origin: 'http://127.0.0.1:' + PORT, host: '127.0.0.1:' + PORT, cookie: session.sessionCookie('127.0.0.1:' + PORT), 'content-type': 'application/json' }, socket: { localPort: PORT }, async *[Symbol.asyncIterator] () { yield Buffer.from(body) } }, res)
     return JSON.parse(res.raw)
   }
@@ -190,6 +192,25 @@ try {
   assert.equal(opened.filter((x) => x === 'session-late').length, 1)
   assert.equal(r.goals.find((x) => x.sessionId === 'session-late').objective, 'Late, now done')
   ok('a log that did not grow is not read again; one that grew is')
+  revision = 'rev-b'
+  logs['session-late'] = []
+  assert.equal((await post(ids)).goals.some(x => x.sessionId === 'session-late'), false)
+  assert.equal(opened.includes('session-huge'), false)
+  ok('an RC1 same-size revision invalidates a saved goal; oversized sizeBytes stays unread')
+  const rejected = { ok: false, error: 'workspace-changed' }
+  assert.equal((await post(['session-saved'], 'one')).goals[0].goalId, 'g1')
+  const previous = opened.length
+  assert.deepEqual(await post(['session-saved'], 'two'), rejected)
+  assert.deepEqual(await post(['session-saved', 'session-none'], 'one'), rejected)
+  members[1].sessionIds.push('session-saved')
+  assert.deepEqual(await post(['session-saved'], 'one'), rejected)
+  assert.equal(opened.length, previous, 'refuse before opening a foreign session')
+  members[1].sessionIds.pop()
+  const originalOpen = persistence.open
+  persistence.open = async (...args) => { members = []; return originalOpen(...args) }
+  assert.deepEqual(await post(['session-saved'], 'one'), rejected)
+  persistence.open = originalOpen
+  ok('scoped project reads reject foreign, ambiguous and mid-read membership changes')
 
   // A workspace of 200 chats, the goal in the 150th, its log far too big to be read: the engine's projection cache says it.
   const cacheDir = join(process.env.DSH_HOME, 'storages', 'session_projcache', 'sessions')

@@ -44,7 +44,7 @@ const routes = []
 const services = {
   fs: {},
   webServer: { register: (route) => { routes.push(route); return () => {} } },
-  workspaceRegistry: { list: () => [{ id: 'ws1' }] },
+  workspaceRegistry: { list: () => [{ id: 'ws1' }], create: async () => ({ id: 'ws-auto' }) },
   permissionPresets: { names: ['workspace-write'], resolve: () => ({ sandbox: 'workspace-write', approval: 'ask' }), set: () => {} },
   sessions: { get: () => undefined },
   sessionController: {

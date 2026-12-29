@@ -7,6 +7,32 @@ import { goalFromEvents } from './project-goals.mjs'
 
 const fail = error => ({ ok: false, error })
 const feedKinds = new Set(['web-stream', 'audio-stream', 'mqtt', 'webhook'])
+const MAX_SESSION_BYTES = 32 * 1024 * 1024
+
+// RC1 reports { sizeBytes, revision } (an opaque string, or a safe integer in
+// some adapters); older engines report { size }. A malformed or unsafe stat
+// never authorizes a read. A revision is optional only for the legacy shape.
+function sessionStat (st) {
+  if (st === null || typeof st !== 'object' || Array.isArray(st)) return null
+  const hasSizeBytes = Object.hasOwn(st, 'sizeBytes') && st.sizeBytes !== undefined
+  const hasSize = Object.hasOwn(st, 'size') && st.size !== undefined
+  if (!hasSizeBytes && !hasSize) return null
+  const size = hasSizeBytes ? st.sizeBytes : st.size
+  if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_SESSION_BYTES) return null
+  if (hasSizeBytes && hasSize && st.size !== size) return null
+  const rawRevision = st.revision
+  let revision = null
+  if (rawRevision !== undefined) {
+    if (typeof rawRevision === 'string' && rawRevision.length > 0 && rawRevision.length <= 256) revision = 's:' + rawRevision
+    else if (Number.isSafeInteger(rawRevision) && rawRevision >= 0) revision = 'n:' + rawRevision
+    else return null
+  } else if (hasSizeBytes) {
+    // RC1 always pairs sizeBytes with a revision. Without one a same-size
+    // rewrite cannot be told apart, so that shape is refused.
+    return null
+  }
+  return { size, revision }
+}
 
 export function nativeGoalResolver ({ sources, agentsSvc, goalsSvc, persistence }) {
   return async (workspaceId, sid) => {
@@ -18,8 +44,8 @@ export function nativeGoalResolver ({ sources, agentsSvc, goalsSvc, persistence 
         if ((lead.session?.id ?? lead.id) !== sid) return null
         return goalsSvc.get(lead) ?? null
       }
-      const before = await persistence?.stat?.(sid)
-      if (!Number.isSafeInteger(before?.size) || before.size <= 0 || before.size > 32 * 1024 * 1024) return null
+      const before = sessionStat(await persistence?.stat?.(sid))
+      if (before === null || sources.scope(sid) !== workspaceId) return null
       const handle = await persistence.open(sid, 'read')
       let snapshot
       try {
@@ -29,7 +55,12 @@ export function nativeGoalResolver ({ sources, agentsSvc, goalsSvc, persistence 
         const last = events.findLast((e, i) => i >= (handle.inheritedEventCount || 0) && e?.type === 'goal/change')
         snapshot = goalFromEvents([last])
       } finally { await handle.close() }
-      if (sources.scope(sid) !== workspaceId || (await persistence.stat(sid)).size !== before.size) return null
+      // Membership and snapshot must still be current after the awaits; a
+      // same-size rewrite is caught by the opaque revision when one is used.
+      if (sources.scope(sid) !== workspaceId) return null
+      const after = sessionStat(await persistence.stat(sid))
+      if (sources.scope(sid) !== workspaceId) return null
+      if (after === null || after.size !== before.size || after.revision !== before.revision) return null
       return snapshot
     } catch { return null }
   }

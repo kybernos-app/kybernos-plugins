@@ -1,6 +1,6 @@
-/* kybernos-db screens: the record of a workspace in seven short pages, and what each click does. Loaded after spaces.js. */
+/* kybernos-db screens: the workspace record and what each click does. Loaded after spaces.js. */
 const wqT = (fr, en) => fe(fr, en);
-const WSP = [['over', wqT('Vue d’ensemble', 'Overview'), 'gauge'], ['chats', 'Chats', 'messages-square'], ['ctx', wqT('Contexte', 'Context'), 'brain'], ['made', wqT('Créations', 'Creations'), 'images'], ['abil', wqT('Capacités', 'Abilities'), 'sparkles'], ['comp', wqT('Environnement', 'Environment'), 'container'], ['set', wqT('Réglages', 'Settings'), 'settings']];
+const WSP = [['over', wqT('Vue d’ensemble', 'Overview'), 'gauge'], ['chats', 'Chats', 'messages-square'], ['ctx', wqT('Contexte', 'Context'), 'brain'], ['made', wqT('Créations', 'Creations'), 'images'], ['abil', wqT('Capacités', 'Abilities'), 'sparkles'], ['comp', wqT('Environnement', 'Environment'), 'container'], ['access', wqT('Accès', 'Access'), 'lock'], ['set', wqT('Réglages', 'Settings'), 'settings']];
 Object.assign(ICONS, { brain: '<path d="M12 18V5"/><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"/><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5"/><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77"/><path d="M18 18a4 4 0 0 0 2-7.464"/><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"/><path d="M6 18a4 4 0 0 1-2-7.464"/><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77"/>', 'messages-square': '<path d="M16 10a2 2 0 0 1-2 2H6.8a2 2 0 0 0-1.4.6L2.6 15.400A.35.35 0 0 1 2 15.150V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.150a.35.35 0 0 1-.6.250l-2.800-2.800a2 2 0 0 0-1.400-.6H10a2 2 0 0 1-2-2v-1"/>', archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>', container: '<path d="M22 7.700c0-.6-.4-1.200-.8-1.500l-6.300-3.900a1.720 1.720 0 0 0-1.700 0l-10.300 6c-.5.2-.9.8-.9 1.400v6.600c0 .5.4 1.200.8 1.500l6.300 3.900a1.720 1.720 0 0 0 1.700 0l10.300-6c.5-.3.9-1 .9-1.500Z"/><path d="M10 21.900V14L2.100 9.100"/><path d="m10 14 11.900-6.900"/><path d="M14 19.800v-8.100"/><path d="M18 17.500V9.400"/>', target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>', 'folder-plus': '<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.690-.9L9.600 3.900A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>', 'share-2': '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.590" x2="15.420" y1="13.510" y2="17.490"/><line x1="15.410" x2="8.590" y1="6.510" y2="10.490"/>', cpu: '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>', activity: '<path d="M22 12h-2.480a2 2 0 0 0-1.930 1.460l-2.350 8.360a.25.25 0 0 1-.48 0L9.240 2.180a.25.25 0 0 0-.48 0l-2.350 8.360A2 2 0 0 1 4.490 12H2"/>' });
 const WE = { of: '', env: '', ord: {} }, pgS = (t, sub) => `<div class="mqph"><div><h2>${t}</h2><p>${sub}</p></div></div>`, PT = (x, f) => `space|${x.id}|${f}`, X2 = a => { const i = a.indexOf('|'); return i < 0 ? [M('space', a), ''] : [M('space', a.slice(0, i)), a.slice(i + 1)]; };
 const xB = (a, l) => `<button class="ib" data-a="${h(a)}" aria-label="${wqT('Retirer', 'Remove')} ${h(l)}" title="${wqT('Retirer', 'Remove')}">${ic('x', 15)}</button>`;
@@ -18,18 +18,75 @@ const SRK = { app: ['App', 'plug'], api: ['API', 'braces'], mcp: [wqT('Serveur M
 const VLK = { login: wqT('Identifiant', 'Login'), apikey: wqT('Clé d’API', 'API key'), card: wqT('Carte', 'Card'), secret: 'Secret' };
 
 /* ---------- the pages ---------- */
+const viewerTitle = () => wqT('Lecture des documents', 'Document viewers');
+const viewerSection = id => sec(viewerTitle(), rdS(wsViewerState.get(id), p => {
+  const label = p.count === 0 ? wqT('Moi uniquement', 'Only me') : wqT(`Membres autorisés : ${p.count}`, `Allowed members: ${p.count}`);
+  return lines([it('file', label, wqT('Consultation et téléchargement', 'View and download'), btnS('wsviewers:' + id, wqT('Choisir', 'Choose'), 'soft'))]) + (p.count ? btnS('wsclearviewers:' + id, wqT('Retirer tous les accès', 'Revoke all viewers')) : '');
+}), '', wqT('Uniquement les documents ajoutés ici, actuels et futurs. Les fichiers des chats et le dossier ne sont pas partagés.', 'Only current and future documents added here. Chat files and the workspace folder are not shared.'));
+let viewerDraft = null;
+const drawViewers = () => {
+  const d = viewerDraft; if (!d) return;
+  const content = long('wsviewers', d.members, person => it('user', person.name, '', `<button class="msw" role="switch" aria-label="${h(person.name)}" aria-checked="${d.chosen.has(person.id)}" data-a="wsviewer:${h(person.id)}"><i></i></button>`), wqT('Aucun autre membre actif.', 'No other active members.'));
+  dlg(viewerTitle(), `<p>${wqT('Ces membres pourront télécharger les documents actuels et futurs de cet espace. Ils ne pourront pas les modifier.', 'These members can download current and future documents in this workspace. They cannot change them.')}</p>` + content, cancelB() + (d.members.length ? btnS('wssaveviewers', wqT('Enregistrer', 'Save'), 'dark') : ''), 'sm');
+  MK.dlg = drawViewers;
+};
+const changeViewers = async (id, rev, teamId, viewerIds) => {
+  const r = await spCall('POST', wsViewerPath, { workspaceId: id, rev, teamId, viewerIds });
+  await READ.viewers(id);
+  const state = wsViewerState.get(id);
+  const saved = spOk(r) && state?.rev === r.j.rev && state?.count === viewerIds.length;
+  spDone(saved || wqT('Accès non confirmé. Vérifie la liste des membres.', 'Access not confirmed. Review the member list.'), wqT('Accès aux documents mis à jour', 'Document access updated'));
+};
+const workspaceDocuments = x => {
+  const access = wsFileAccess.get(x.id), owner = access === 'owner';
+  if (access === 'private') return sec('Documents', `<p class="hint">${wqT('Ces documents sont privés.', 'These documents are private.')}</p>`);
+  const content = rdS(wsFiles.get(x.id), l => long('files' + x.id, l, f => it('file', f.name, [bytes1(f.size), agoT(f.at), f.context && wqT('Partagé avec Kaby', 'Shared with Kaby')].filter(Boolean).join(', '), go1, `wsfile:${x.id}|${f.id}`), owner ? wqT('Ajoute un fichier sans ouvrir de chat.', 'Add a file without opening a chat.') : wqT('Aucun document.', 'No documents.')));
+  return sec('Documents', content, owner ? btnS('wsupload:' + x.id, wqT('Ajouter un fichier', 'Add a file'), 'soft', 'upload') : '', owner ? wqT('Copie locale, 5 Mo maximum. Ouvre un document texte pour autoriser Kaby à en lire un extrait.', 'Local copy, up to 5 MB. Open a text document to let Kaby read an excerpt.') : access === 'reader' ? wqT('Lecture seule', 'Read only') : '');
+};
+const policyView = x => {
+  const title = wqT('Accès au contexte', 'Context access');
+  const intro = pgS(title, wqT('Choisis les chats qui reçoivent automatiquement les consignes, les dossiers, les notes et les extraits autorisés de cet espace.', 'Choose which chats automatically receive this workspace’s instructions, folder list, notes and approved excerpts.'));
+  const policy = wsPolicies.get(x.id);
+  if (policy === 'local-only') return intro + `<p class="hint mkin">${wqT('Seul le propriétaire peut modifier les accès.', 'Only the owner can change access.')}</p>`;
+  return intro + `<div class="mcols"><div>${rdS(policy, p => {
+    const choices = `<div class="mks" role="radiogroup" aria-label="${title}">${[
+      ['all', 'messages-square', wqT('Tous les chats', 'All chats'), wqT('Y compris les prochains chats de cet espace.', 'Includes future chats in this workspace.')],
+      ['selected', 'message-circle', wqT('Certains chats', 'Selected chats'), wqT('Seuls les chats que tu actives ci-dessous.', 'Only the chats you turn on below.')],
+      ...((Array.isArray(p.availableTeams) && p.availableTeams.length) || p.mode === 'teams' ? [['teams', 'users', wqT('Équipes sélectionnées', 'Selected teams'), wqT('Le chat doit avoir au moins une équipe active, toutes doivent être autorisées.', 'The chat must have at least one active team, and all of them must be allowed.')]] : []),
+      ['off', 'lock', wqT('Aucun chat', 'No chats'), wqT('Ne plus ajouter ce contexte aux messages.', 'Stop adding this context to messages.')]
+    ].map(([mode, icon, name, sub]) => radio(`wspolicy:${x.id}|${mode}`, p.mode === mode, icon, name, sub)).join('')}</div>`;
+    const chats = p.mode === 'selected' ? sec(wqT('Chats autorisés', 'Allowed chats'), long('policy' + x.id, x.chats, c => it('message-circle', c.t, c.at ? agoT(c.at) : '', `<button class="msw" role="switch" aria-label="${h(c.t)}" aria-checked="${p.sessionIds.includes(c.id)}" data-a="${h('wspickchat:' + x.id + '|' + c.id)}"><i></i></button>`), wqT('Aucun chat à sélectionner. Commence un chat dans cet espace.', 'No chats to select. Start a chat in this workspace.')), `<small>${p.sessionIds.length}</small>`) : '';
+    const teams = p.mode === 'teams' ? sec(wqT('Équipes autorisées pour le contexte', 'Teams allowed for this context'), long('policyteams' + x.id, Array.isArray(p.availableTeams) ? p.availableTeams : [], t => it('users', t.name, '', `<button class="msw" role="switch" aria-label="${h(t.name)}" aria-checked="${(Array.isArray(p.teamIds) ? p.teamIds : []).includes(t.id)}" data-a="${h('wspickteam:' + x.id + '|' + t.id)}"><i></i></button>`), wqT('Aucune équipe installée à sélectionner.', 'No installed team to select.')), `<small>${(Array.isArray(p.teamIds) ? p.teamIds : []).length}</small>`) : '';
+    return sec(wqT('Partage automatique', 'Automatic sharing'), choices) + chats + teams;
+  })}<p class="hint">${wqT('Ce choix ne modifie pas les droits sur les fichiers, les consignes enregistrées dans AGENTS.md ni les messages déjà envoyés.', 'This does not change file permissions, instructions saved in AGENTS.md or messages already sent.')}</p>${viewerSection(x.id)}</div></div>`;
+};
+const saveChatPolicy = async (id, policy, mode, sessionIds, teamIds = []) => {
+  if (wsPolicyWrites.has(id)) return;
+  wsPolicyWrites.add(id);
+  try {
+    const wantedTeams = mode === 'teams' ? [...new Set(teamIds)] : [];
+    const result = await spCall('POST', wsPolicyPath, mode === 'teams' ? { workspaceId: id, rev: policy.rev, mode, teamIds: wantedTeams, sessionIds: [] } : { workspaceId: id, rev: policy.rev, mode, sessionIds });
+    await READ.policy(id);
+    const fresh = wsPolicies.get(id);
+    const teamsMatch = list => Array.isArray(list) && list.length === wantedTeams.length && wantedTeams.every(t => list.includes(t));
+    const confirmed = spOk(result) && fresh?.rev === result.j.rev && fresh?.mode === mode && fresh.sessionIds.length === sessionIds.length && sessionIds.every(s => fresh.sessionIds.includes(s)) && (mode !== 'teams' || (teamsMatch(result.j.teamIds) && teamsMatch(fresh.teamIds)));
+    spDone(confirmed || (result.status === 409 ? wqT('Accès modifié ailleurs. Vérifie le nouveau choix.', 'Access changed elsewhere. Review the current selection.') : wqT('Modification non confirmée.', 'Change not confirmed.')), wqT('Accès mis à jour', 'Access updated'));
+  } finally { wsPolicyWrites.delete(id); }
+};
 const V1 = {
+  access: policyView,
   over: x => { const wait = x.chats.filter(c => c.st === 'wait'), run = x.chats.filter(c => c.st === 'run').length, rest = x.chats.filter(c => c.st !== 'wait'), act = x.goals.filter(g => g.phase === 'active').length; return `<div class="mhero"><button class="mfb" data-a="wslook:${h(x.id)}" aria-label="${wqT('Changer l’image', 'Change the picture')}">${picW(x, 'lg')}</button><div>${ed(PT(x, 't'), x.t, wqT('Nom', 'Name'), 'big pen')}${ed(PT(x, 'd'), x.d, wqT('À quoi sert cet espace', 'What this workspace is for'))}<div class="rowb">${btnS('wsnew:' + x.id, wqT('Nouveau chat', 'New chat'), 'dark', 'plus')}${KCHAT ? btnS('mkkaby:' + wqT(`Dans l’espace « ${x.t} », `, `In the workspace “${x.t}”, `), wqT('Demander à Kaby', 'Ask Kaby'), 'soft', 'kaby-comment') : ''}</div></div></div>
-    <div class="mkfg">${fig('Chats', numF(x.chats.length), run ? wqT(`${run} au travail`, `${run} working`) : wqT('aucun au travail', 'none working'))}${fig(wqT('Créations', 'Creations'), numF(x.nm), wqT('pages, fichiers, présentations', 'pages, files, slides'))}${fig(wqT('Objectifs', 'Goals'), numF(x.goals.length), act ? wqT(`${act} en cours`, `${act} in progress`) : wqT('aucun en cours', 'none in progress'))}</div>
+    <div class="mkfg">${fig('Chats', numF(x.chats.length), run ? wqT(`${run} au travail`, `${run} working`) : wqT('aucun au travail', 'none working'))}${fig(wqT('Créations', 'Creations'), creationNumber(x.nm), creationNotice() || wqT('fichiers livrés dans les chats', 'files delivered in chats'))}${fig(wqT('Objectifs', 'Goals'), numF(x.goals.length), act ? wqT(`${act} en cours`, `${act} in progress`) : wqT('aucun en cours', 'none in progress'))}</div>
     <div class="mcols"><div>${wait.length ? sec(wqT('T’attend', 'Needs You'), wait.map(chatL)) : ''}${sec(wqT('Derniers chats', 'Latest Chats'), rest.length ? rest.slice(0, 4).map(chatL) : `<p class="hint">${x.chats.length ? wqT('Rien d’autre.', 'Nothing else.') : wqT('Aucun chat. Commence le premier.', 'No chat yet. Start the first one.')}</p>`, x.chats.length > 4 ? btnS('mkpage:chats', wqT('Tout voir', 'See all')) : '')}${sec(wqT('Dernières créations', 'Latest Creations'), x.made?.length ? x.made.slice(0, 3).map(madeL) : `<p class="hint">${wqT('Ce que Kaby crée dans ces chats est gardé ici.', 'What Kaby makes in these chats is kept here.')}</p>`, x.made?.length ? btnS('mkpage:made', wqT('Tout voir', 'See all')) : '')}
     ${sec(wqT('Ce que Kaby sait ici', 'What Kaby Knows Here'), [it('text', wqT('Instructions', 'Instructions'), x.instr === undefined ? '…' : x.instr?.text ? plu(x.instr.text.split('\n').filter(s => s.trim()).length, wqT('ligne', 'line')) : wqT('Aucune pour l’instant', 'None yet'), go1, 'mkpage:ctx'), it('brain', wqT('Mémoire', 'Memory'), !x.mem ? '…' : x.mem.on ? plu(x.mem.l.length, 'note') : wqT('Éteinte', 'Off'), go1, 'mkpage:ctx'), it('sparkles', wqT('Skills et apps', 'Skills and apps'), `${plu(SP.list.items.find(i => i.id === x.id)?.ui.skills?.length || 0, 'skill')}, ${plu(SP.list.items.find(i => i.id === x.id)?.ui.connectors?.length || 0, 'app')}`, go1, 'mkpage:abil')])}</div></div>`; },
   chats: x => pgS('Chats', wqT('Tout ce qui s’est dit dans cet espace, et les objectifs fixés dans ces chats.', 'Everything said in this workspace, and the goals set in these chats.')) + `<div class="mcols"><div>${sec('Chats', long('c' + x.id, x.chats, chatL, wqT('Aucun chat pour l’instant.', 'No chat yet.')), btnS('wsfindc:' + x.id, wqT('Chercher un mot', 'Find a word'), 'soft', 'search') + btnS('wsnew:' + x.id, wqT('Nouveau chat', 'New chat'), 'dark', 'plus'))}${sec(wqT('Objectifs', 'Goals'), rdS(x.goals.length ? x.goals : x.docs, () => long('g' + x.id, x.goals, g => goalL(g), wqT('Aucun objectif pour l’instant.', 'No goal yet.'))), btnS('wswatch:' + x.id, wqT('Suivre une source', 'Follow a source'), 'soft', 'activity') + btnS('wsgoal:' + x.id, wqT('Fixer un objectif', 'Set a goal'), 'soft', 'target'), '', wqT('Un objectif garde un chat au travail jusqu’à ce qu’il soit atteint. « Suivre une source » surveille un capteur ou une page web.', 'A goal keeps a chat working until it is reached. “Follow a source” watches a sensor or a web page.'))}</div></div>`,
-  ctx: x => pgS(wqT('Contexte', 'Context'), wqT('Ce que Kaby et tes agents lisent avant chaque chat de cet espace.', 'What Kaby and your agents read before each chat of this workspace.')) + `<div class="mcols"><div>${sec(wqT('Instructions', 'Instructions'), rdS(x.instr, i => ed(PT(x, 'instr.text'), i.text, wqT('Écris comment travailler ici, et ce qu’il faut éviter', 'Write how to work here, and what to avoid'), 'mkl2', 7) + lines([it('file', wqT('Aussi dans AGENTS.md', 'Also in AGENTS.md'), wqT('Pour les autres outils qui travaillent dans ce dossier', 'For the other tools that work in this folder'), sw(PT(x, 'instr.alsoAgents'), i.alsoAgents, wqT('Aussi dans AGENTS.md', 'Also in AGENTS.md')))])), '', '', wqT('Ajoutées à chaque chat de cet espace.', 'Added to every chat of this workspace.'))}
+  ctx: x => pgS(wqT('Contexte', 'Context'), wqT('Choisis ce que Kaby et tes agents reçoivent. Dans Accès, précise quels chats en bénéficient.', 'Choose what Kaby and your agents receive. In Access, choose which chats receive it.')) + `<div class="mcols"><div>${sec(wqT('Instructions', 'Instructions'), rdS(x.instr, i => ed(PT(x, 'instr.text'), i.text, wqT('Écris comment travailler ici, et ce qu’il faut éviter', 'Write how to work here, and what to avoid'), 'mkl2', 7) + lines([it('file', wqT('Aussi dans AGENTS.md', 'Also in AGENTS.md'), wqT('Pour les autres outils qui travaillent dans ce dossier', 'For the other tools that work in this folder'), sw(PT(x, 'instr.alsoAgents'), i.alsoAgents, wqT('Aussi dans AGENTS.md', 'Also in AGENTS.md')))])), '', '', wqT('Ajoutées aux chats autorisés dans Accès.', 'Added to chats allowed under Access.'))}
     ${sec(wqT('Dossiers', 'Folders'), rdS(x.ctx, c => lines([it('folder', homeP(c.own || x.path), c.ownExists ? wqT('Dossier principal : les fichiers créés ici y vont', 'Main folder: the files made here go in it') : wqT('Introuvable sur cet ordinateur. Remets-le à cet endroit : Kybernos le retrouvera', 'Not found on this computer. Put it back there: Kybernos will find it again'), c.ownExists ? '' : btnS('wshealth:' + x.id, wqT('Vérifier', 'Check again'), 'dark')), ...c.folders.map((f, i) => it('folder', homeP(f.path), f.exists ? i ? wqT('Kaby peut y lire et y écrire', 'Kaby can read and write in it') : wqT('Lu en premier. Kaby peut y lire et y écrire', 'Read first. Kaby can read and write in it') : wqT('Introuvable sur cet ordinateur', 'Not found on this computer'), (f.exists ? i ? btnS(`wsfold1:${x.id}|${i}`, wqT('Mettre en premier', 'Put it first')) : '' : btnS(`wsfoldf:${x.id}|${i}`, wqT('Le retrouver', 'Find it again'), 'dark')) + xB(`wsfoldx:${x.id}|${i}`, homeP(f.path))))])), x.ctx && x.ctx.folders.length < x.ctx.max ? btnS('wsfold:' + x.id, wqT('Ajouter un dossier', 'Add a folder'), 'soft', 'plus') : '')}
     ${sec(wqT('Mémoire', 'Memory'), rdS(x.mem, m => lines([it('brain', wqT('L’utiliser dans les chats', 'Use it in the chats'), wqT('Kaby n’y écrit jamais tout seul', 'Kaby never writes in it by itself'), sw(PT(x, 'mem.on'), m.on, wqT('Utiliser la mémoire dans les chats', 'Use memory in the chats')))]) + (m.l.length ? long('n' + x.id, m.l.map((n, i) => ({ ...n, i })), n => `<div class="mkr"><i class="mic">${ic('lightbulb', 17)}</i><span>${ed(PT(x, `mem.l.${n.i}.x`), n.x, 'Note')}</span>${pick(PT(x, `mem.l.${n.i}.tag`), TAGS1, n.tag, wqT('Sorte de note', 'Kind of note'))}${xB(`wsnotex:${x.id}|${n.id}`, wqT('cette note', 'this note'))}</div>`, '') : '')), btnS('wsnote:' + x.id, wqT('Ajouter une note', 'Add a note'), 'soft', 'plus'), '', wqT('Une note peut aussi être une règle : « Confidentialité » limite où vont les données, « Modèle » dit quel modèle préférer.', 'A note may also be a rule: “Privacy” limits where the data goes, “Model” says which model to prefer.'))}
-    ${sec('Documents', rdS(x.docs, l => long('d' + x.id, l, f => it('file', f.name, [bytes1(f.size), f.thread && wqT(`envoyé dans « ${f.thread} »`, `sent in “${f.thread}”`), f.at && agoT(f.at)].filter(Boolean).join(', '), go1, `wsdoc:${x.id}|${f.id}`), wqT('Les fichiers que tu envoies dans les chats sont gardés ici.', 'The files you send in the chats are kept here.'))))}</div></div>`,
+    ${workspaceDocuments(x)}
+    ${sec(wqT('Fichiers des chats', 'Chat files'), rdS(x.docs, l => long('d' + x.id, l, f => it('file', f.name, [bytes1(f.size), f.thread && wqT(`envoyé dans « ${f.thread} »`, `sent in “${f.thread}”`), f.at && agoT(f.at)].filter(Boolean).join(', '), go1, `wsdoc:${x.id}|${f.id}`), wqT('Les fichiers que tu envoies dans les chats sont gardés ici.', 'The files you send in the chats are kept here.'))))}</div></div>`,
   made: x => { const m = x.made, ks = [...new Set((m || []).map(y => mkd(y.kind)[0]))], fk = 'm' + x.id + ':f', k = ks.includes(MK.filt[fk]) ? MK.filt[fk] : 'all', q = norm(MK.filt['m' + x.id] || ''), l = (m || []).filter(y => (k === 'all' || mkd(y.kind)[0] === k) && norm(y.name).includes(q)), key = 'm' + x.id;
-    return pgS(wqT('Créations', 'Creations'), wqT('Les pages, fichiers et présentations faits dans les chats de cet espace.', 'The pages, files and slides made in the chats of this workspace.')) + (m === undefined ? rdS(m) : m.length ? `<div class="mkin">${m.length > 12 ? `<label class="mkq">${ic('search', 15)}<input class="in" data-mkq="${h(key)}" value="${h(MK.filt[key] || '')}" placeholder="${wqT('Rechercher', 'Search')}" aria-label="${wqT('Rechercher dans cette liste', 'Search this list')}"></label>` : ''}<div class="mkt">${seg([['all', wqT('Toutes', 'All'), m.length], ...ks.map(y => [y, y])], k, `mkfilt:${fk}|`)}</div></div><div class="mkcg mkin">${pageOf(key, l, 12).map(y => `<button class="mkcv" data-a="wsmade:${h(y.path)}"><i style="--c:${mkd(y.kind)[2]}">${ic(mkd(y.kind)[1], 34)}${y.kind === 'image' ? `<img src="${artU(y)}" alt="" loading="lazy">` : ''}</i><b>${h(y.name)}</b><small>${mkd(y.kind)[0]}, ${agoT(y.at)}</small></button>`).join('') || `<p class="hint">${wqT('Rien avec ce mot.', 'Nothing with this word.')}</p>`}</div><div class="mkin">${pgr(key, l.length, 12)}</div>` : `<p class="hint mkin">${wqT('Rien pour l’instant. Demande à Kaby une page, un document ou une présentation dans un chat.', 'Nothing yet. Ask Kaby for a page, a document or slides in a chat.')}</p>`); },
+    return pgS(wqT('Créations', 'Creations'), creationNotice() || wqT('Les fichiers livrés dans les chats de cet espace et toujours disponibles dans son dossier.', 'Files delivered in this workspace’s chats and still available in its folder.')) + (m === undefined ? rdS(m) : m.length ? `<div class="mkin">${m.length > 12 ? `<label class="mkq">${ic('search', 15)}<input class="in" data-mkq="${h(key)}" value="${h(MK.filt[key] || '')}" placeholder="${wqT('Rechercher', 'Search')}" aria-label="${wqT('Rechercher dans cette liste', 'Search this list')}"></label>` : ''}<div class="mkt">${seg([['all', wqT('Toutes', 'All'), m.length], ...ks.map(y => [y, y])], k, `mkfilt:${fk}|`)}</div></div><div class="mkcg mkin">${pageOf(key, l, 12).map(y => `<button class="mkcv" data-a="wsmade:${h(y.path)}"><i style="--c:${mkd(y.kind)[2]}">${ic(mkd(y.kind)[1], 34)}${y.kind === 'image' ? `<img src="${artU(y)}" alt="" loading="lazy">` : ''}</i><b>${h(y.name)}</b><small>${mkd(y.kind)[0]}, ${agoT(y.at)}</small></button>`).join('') || `<p class="hint">${wqT('Rien avec ce mot.', 'Nothing with this word.')}</p>`}</div><div class="mkin">${pgr(key, l.length, 12)}</div>` : `<p class="hint mkin">${wqT('Rien pour l’instant. Demande à Kaby une page, un document ou une présentation dans un chat.', 'Nothing yet. Ask Kaby for a page, a document or slides in a chat.')}</p>`); },
   abil: x => pgS(wqT('Capacités', 'Abilities'), wqT('Ce que les chats de cet espace utilisent d’abord. Clique une ligne pour la lire, allume ce qui sert.', 'What the chats of this workspace use first. Click a line to read it, switch on what fits.')) + `<div class="mcols"><div>${sec('Skills', rdS(x.skills, l => long('s' + x.id, ordS('s', x, l), s => abR(x, 'skills', 'sparkles', s, (s.gone ? bdg(wqT('Introuvable', 'Not found'), 'red') : '') + sw(PT(x, `skills.${s.i}.on`), s.on, s.n)), wqT('Aucun skill sur cet ordinateur.', 'No skill on this computer.'))), (x.skills ? cntOn(x.skills) : '') + btnS('wsview:skills', wqT('Ouvrir Skills', 'Open Skills')))}
     ${sec(wqT('Apps et outils', 'Apps and Tools'), rdS(x.apps, l => long('p' + x.id, ordS('p', x, l.map(a => ({ ...a, d: appD(a) }))), a => abR(x, 'apps', 'plug', a, appE(a) + sw(PT(x, `apps.${a.i}.on`), a.on, a.n, !!a.need)), wqT('Aucune app connectée.', 'No connected app.'))), (x.apps?.length ? cntOn(x.apps) : '') + btnS('wsview:connectors', wqT('Ouvrir Apps', 'Open Apps')), '', wqT('Ici tu choisis seulement ce qui sert dans cet espace. Un compte se connecte une fois, dans Apps.', 'This only chooses what is used here. Accounts are connected once, in Apps.'))}
     ${sec('Sources', rdS(x.src, s => lines([...s.l.map((r, i) => abR(x, 'src', srk(r.ref)[1], { ...r, i, d: srk(r.ref)[0] + (r.at ? ', ' + agoT(r.at) : '') }, (r.ok ? '' : bdg(wqT('Plus dans Apps', 'Not in Apps'), 'red')) + sw(PT(x, `src.l.${i}.on`), r.on, r.n))), it('camera', wqT('Écran, micro, caméra du téléphone', 'Screen, microphone, phone camera'), wqT('Kaby te demande dans le chat avant chaque capture', 'Kaby asks you in the chat before each capture'), bdg(wqT('Demande à chaque fois', 'Asks each time')))])), x.src ? btnS('wssrc:' + x.id, wqT('Relier une source', 'Link a source'), 'soft', 'plus') : '')}
@@ -59,6 +116,13 @@ PARTS.pages = { ...PARTS.pages, wsold: () => { const l = MK.recs.space.filter(x 
 
 /* ---------- what a click does ---------- */
 const spDone = (r, t) => { spDraw(); toast(r === true ? t : typeof r === 'string' ? r : NOTS()); return r === true; }, cancelB = () => btnS('close', T('Cancel'));
+const wsShareText = async (workspaceId, id, enabled) => {
+  const r = await spCall('POST', SPR + 'workspace-documents', { action: 'context', workspaceId, id, enabled });
+  await READ.files(workspaceId);
+  const saved = wsFiles.get(workspaceId)?.find(f => f.id === id)?.context;
+  if (!spOk(r) || saved !== enabled) return spDone(r.status === 409 ? wqT('Limite de cinq documents atteinte.', 'Five-document limit reached.') : wqT('Modification non confirmée. Vérifie le partage du document.', 'Change not confirmed. Check document sharing.'));
+  spDone(true, enabled ? wqT('Extrait partagé avec Kaby', 'Excerpt shared with Kaby') : wqT('Partage désactivé', 'Sharing disabled'));
+};
 const errL = t => { $('#spe')?.remove(); $('#dlg .db').insertAdjacentHTML('beforeend', `<p class="merr" id="spe" role="alert">${h(t)}</p>`); $('#spe').scrollIntoView({ block: 'nearest' }); };
 const areaL = (id, l, ph, v = '', n = 3) => `<label class="fd"><span>${h(l)}</span><textarea class="in" id="${id}" rows="${n}" placeholder="${h(ph)}">${h(v)}</textarea></label>`;
 /* a folder of this computer: the chooser of the system, or a path typed when there is none */
@@ -81,7 +145,116 @@ Object.assign(A, {
   wsmore: (id, el) => { const x = M('space', id); pop(el, mi('star', x.fav ? wqT('Retirer des favoris', 'Remove from favourites') : wqT('Mettre en favori', 'Add to favourites'), 'wsfav:' + id) + mi('pencil', wqT('Changer l’image', 'Change its picture'), 'wslook:' + id) + mi('share-2', wqT('Partager', 'Share'), 'wsshare:' + id) + mi('settings', wqT('Réglages', 'Settings'), 'wsto:' + id + '|set') + '<hr>' + mi('archive', wqT('Archiver', 'Archive'), 'wsarch:' + id), { w: 230, right: 1 }); },
   wsfav: id => { spHost('favourite', id); spList(); spDraw(); $('[data-k="fav"]')?.focus({ preventScroll: true }); }, wsshare: id => spHost('share', id, M('space', id).t), wswatch: id => { const x = M('space', id); spHost('watch', id, x.goals.map(g => ({ sessionId: g.sid, objective: g.n, phase: g.phase, thread: g.from, updatedAt: g.at }))); },
   wsarch: async id => { const x = M('space', id), on = !x.arch, r = await coreSave(id, { archived: on }); if (r === true && on && S.name === id) A.nav(T1('space').name); spDone(r, on ? wqT('Archivé. Il est dans « Archivés »', 'Archived. Find it in “Archived”') : wqT('Il est de retour dans la liste', 'It is back in the list')); },
-  wsdel: id => { const x = M('space', id); sure(wqT(`Supprimer ${x.t} ?`, `Delete ${x.t}?`), `<p>${wqT('Il quitte la liste pour de bon. Le dossier et les chats restent sur le disque : rien n’est détruit.', 'It leaves the list for good. The folder and the chats stay on the disk: nothing is destroyed.')}</p><p>${wqT('Pour le cacher un moment, archive-le.', 'To hide it only for a while, archive it.')}</p>`, wqT('Supprimer', 'Delete'), async () => { const r = await spHost('remove', id); if (r === true) { SP.list.items = SP.list.items.filter(i => i.id !== id); spMake(); A.nav(T1('space').name); } spDone(r, wqT('Supprimé. Le dossier est intact', 'Deleted. The folder is untouched')); }); },
+  wsviewers: async id => {
+    viewerDraft = null; MK.pg.wsviewers = 0; MK.filt.wsviewers = '';
+    dlg(viewerTitle(), `<p id="ws-directory" role="status">${wqT('Lecture des membres…', 'Reading members…')}</p>`, cancelB(), 'sm');
+    const marker = $('#ws-directory');
+    const r = await spCall('GET', wsViewerPath + '?choose=1&workspaceId=' + encodeURIComponent(id));
+    if (!marker?.isConnected || !$('#dlg').open) return;
+    if (!spOk(r) || !Array.isArray(r.j.members)) {
+      if (r.j.unavailable === 'ambiguous') {
+        marker.textContent = wqT('Deux membres ont le même nom. Choisis des noms distincts dans l’équipe avant de partager.', 'Two members have the same name. Give them distinct team names before sharing.'); return;
+      }
+      marker.textContent = r.j.unavailable === 'different-team' ? wqT('Reviens à l’équipe qui partage ces documents ou retire tous les accès.', 'Switch back to the team sharing these documents or revoke all viewers.') : wqT('La liste des membres est indisponible. Vérifie ta connexion et ton rôle dans l’équipe Kybernos Cloud.', 'Member list unavailable. Check your connection and your role in the Kybernos Cloud team.');
+      return;
+    }
+    viewerDraft = { id, rev: r.j.rev, teamId: r.j.teamId, members: r.j.members, chosen: new Set(r.j.members.filter(m => m.on).map(m => m.id)) };
+    drawViewers();
+  },
+  wsviewer: person => {
+    const d = viewerDraft; if (!d?.members.some(m => m.id === person)) return;
+    if (!d.chosen.delete(person)) d.chosen.add(person); drawViewers();
+  },
+  wssaveviewers: async () => {
+    const d = viewerDraft; if (!d || d.id !== S.name) return;
+    viewerDraft = null; A.close(); await changeViewers(d.id, d.rev, d.teamId, [...d.chosen]);
+  },
+  wsclearviewers: id => {
+    const p = wsViewerState.get(id); if (!p?.count) return;
+    sure(wqT('Retirer tous les accès ?', 'Revoke all viewers?'), `<p>${wqT('Seul le propriétaire pourra consulter les documents ici. Les copies déjà téléchargées ne sont pas effacées.', 'Only the owner will be able to view documents here. Copies already downloaded are not erased.')}</p>`, wqT('Retirer', 'Revoke'), () => changeViewers(id, p.rev, null, []));
+  },
+  wspolicy: a => {
+    const [x, mode] = X2(a), p = wsPolicies.get(x.id); if (!p?.ok || mode === p.mode) return;
+    if (mode === 'teams') {
+      if (!(Array.isArray(p.availableTeams) && p.availableTeams.length)) return;
+      return saveChatPolicy(x.id, p, 'teams', [], []);
+    }
+    if (mode === 'all') return sure(wqT('Autoriser tous les chats ?', 'Allow all chats?'), `<p>${wqT('Les chats actuels et futurs de cet espace recevront le contexte autorisé.', 'Current and future chats in this workspace will receive the approved context.')}</p>`, wqT('Autoriser', 'Allow'), () => saveChatPolicy(x.id, p, mode, []));
+    return saveChatPolicy(x.id, p, mode, []);
+  },
+  wspickchat: a => {
+    const [x, sid] = X2(a), p = wsPolicies.get(x.id); if (p?.mode !== 'selected' || !x.chats.some(c => c.id === sid)) return;
+    const ids = new Set(p.sessionIds); if (!ids.delete(sid)) ids.add(sid);
+    return saveChatPolicy(x.id, p, 'selected', [...ids]);
+  },
+  wspickteam: a => {
+    const [x, tid] = X2(a), p = wsPolicies.get(x.id);
+    if (p?.mode !== 'teams' || !Array.isArray(p.teamIds) || !Array.isArray(p.availableTeams) || !p.availableTeams.some(t => t.id === tid)) return;
+    const ids = new Set(p.teamIds); if (!ids.delete(tid)) ids.add(tid);
+    return saveChatPolicy(x.id, p, 'teams', [], [...ids]);
+  },
+  wsdel: async id => {
+    const x = M('space', id), title = wqT(`Supprimer ${x.t} ?`, `Delete ${x.t}?`);
+    const cancel = btnS('close', T('Cancel'));
+    dlg(h(title), `<p id="ws-impact" role="status">${wqT('Vérification des automatisations…', 'Checking automations…')}</p>`, cancel, 'sm');
+    const marker = $('#ws-impact');
+    const [{ status, j }, files] = await Promise.all([spCall('POST', SPR + 'tasks', { action: 'workspace-impact', workspaceId: id }), spCall('GET', wsFilesUrl(id))]);
+    if (!marker || !marker.isConnected || !$('#dlg').open) return;
+    if (!spOk(files) || !Array.isArray(files.j.documents)) {
+      marker.textContent = wqT('Impossible de vérifier les documents. Réessaie.', 'Could not check documents. Try again.'); return;
+    }
+    if (files.j.documents.length) {
+      marker.textContent = wqT('Archive cet espace pour garder ses documents, ou retire les copies locales dans Contexte avant de le supprimer.', 'Archive this workspace to keep its documents, or remove local copies in Context before deleting it.'); return;
+    }
+    if (status !== 200 || j.ok !== true || !Array.isArray(j.names) || !j.names.every(n => typeof n === 'string')) {
+      marker.textContent = wqT('Impossible de vérifier les automatisations. Réessaie avant de supprimer cet espace.', 'Could not check automations. Try again before deleting this workspace.');
+      return;
+    }
+    const impact = j.names.length ? `<p><b>${wqT('Automatisations liées', 'Linked automations')} (${j.names.length})</b></p><ul style="overflow-wrap:anywhere">${j.names.map(n => `<li>${h(n || wqT('Sans nom', 'Untitled'))}</li>`).join('')}</ul><p>${wqT('Elles ne seront pas supprimées. Leurs prochaines exécutions pourront utiliser un autre espace.', 'They won’t be deleted. Future runs may use another workspace.')}</p>` : '';
+    sure(title, `<p>${wqT('Le dossier et les chats restent sur le disque. Le nom personnalisé, l’icône et les choix d’apps et de compétences de cet espace seront supprimés.', 'The folder and chats stay on disk. This workspace loses its custom name, icon, app and skill selections.')}</p>${impact}<p>${wqT('Pour garder ces réglages, archive plutôt cet espace.', 'Archive this workspace instead to keep these settings.')}</p>`, wqT('Supprimer', 'Delete'), async () => {
+      const r = await spHost('remove', id);
+      if (r === true) { SP.list.items = SP.list.items.filter(i => i.id !== id); spMake(); A.nav(T1('space').name); }
+      spDone(r, wqT('Supprimé. Le dossier est intact', 'Deleted. The folder is untouched'));
+    });
+  },
+  wsupload: id => {
+    const input = document.createElement('input'); input.type = 'file';
+    input.onchange = async () => {
+      const file = input.files[0]; if (!file) return;
+      if (!file.size || file.size > 5 * 1024 * 1024) return toast(wqT('Choisis un fichier non vide de 5 Mo maximum.', 'Choose a non-empty file of up to 5 MB.'));
+      const reader = new FileReader();
+      reader.onerror = () => toast(wqT('Lecture impossible.', 'Could not read this file.'));
+      reader.onload = async () => {
+        const r = await spCall('POST', SPR + 'workspace-documents', { action: 'add', workspaceId: id, name: file.name, base64: reader.result.split(',')[1] });
+        if (!spOk(r)) return toast(wqT('Ajout impossible. Vérifie le fichier et la limite de 100 documents.', 'Could not add this file. Check the file and the 100-document limit.'));
+        MK.pg['files' + id] = 0; MK.filt['files' + id] = ''; await READ.files(id);
+        spDone(true, wqT('Copie ajoutée', 'Copy added'));
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  },
+  wsfile: a => {
+    const [x, id] = X2(a), f = wsFiles.get(x.id)?.find(y => y.id === id); if (!f) return;
+    const url = wsFilesUrl(x.id) + '&id=' + encodeURIComponent(id);
+    const rows = [it('file', wqT('Copie locale', 'Local copy'), bytes1(f.size))];
+    if (f.canUseContext || f.context) rows.push(it('brain', wqT('Contexte de Kaby', 'Kaby context'), f.context ? wqT('Extrait autorisé dans les chats de cet espace', 'Excerpt enabled in this workspace’s chats') : wqT('Non partagé', 'Not shared'), btnS((f.context ? 'wsrevoke:' : 'wsgrant:') + a, f.context ? wqT('Désactiver', 'Disable') : wqT('Autoriser', 'Allow'), 'soft')));
+    dlg(h(f.name), lines(rows), (wsFileAccess.get(x.id) === 'owner' ? btnS('wsunfile:' + a, wqT('Retirer', 'Remove')) : '') + `<a class="bt dark" href="${h(url)}" download="${h(f.name)}">${ic('download', 16)}<span>${wqT('Télécharger', 'Download')}</span></a>`, 'sm');
+  },
+  wsgrant: a => {
+    const [x, id] = X2(a), f = wsFiles.get(x.id)?.find(y => y.id === id); if (!f?.canUseContext || f.context) return;
+    sure(wqT('Partager avec Kaby ?', 'Share with Kaby?'), `<p style="overflow-wrap:anywhere"><b>${h(f.name)}</b></p><p>${wqT('Un extrait sera envoyé automatiquement aux modèles utilisés par Kaby et les agents dans les chats de cet espace. Ne partage pas de secrets.', 'An excerpt will automatically be sent to the models used by Kaby and agents in this workspace’s chats. Do not share secrets.')}</p><p>${wqT('Tu peux désactiver ce partage à tout moment. Les extraits déjà envoyés ne sont pas effacés.', 'You can turn this off at any time. Previously sent excerpts are not erased.')}</p>`, wqT('Autoriser', 'Allow'), () => wsShareText(x.id, id, true));
+  },
+  wsrevoke: a => {
+    const [x, id] = X2(a); A.close(); return wsShareText(x.id, id, false);
+  },
+  wsunfile: a => {
+    const [x, id] = X2(a), f = wsFiles.get(x.id)?.find(y => y.id === id); if (!f) return;
+    sure(wqT(`Retirer ${f.name} ?`, `Remove ${f.name}?`), `<p>${wqT('Seule la copie de cet espace sera supprimée. Le fichier d’origine reste intact.', 'Only the workspace copy will be deleted. The original file stays intact.')}</p>`, wqT('Retirer', 'Remove'), async () => {
+      const r = await spCall('POST', SPR + 'workspace-documents', { action: 'remove', workspaceId: x.id, id });
+      await READ.files(x.id); spDone(spOk(r), wqT('Copie retirée', 'Copy removed'));
+    });
+  },
   wssave: async id => { await Promise.all([READ.instr(id), READ.mem(id)]); const i = itemW(id), b = new Blob([JSON.stringify({ id, title: i.ui.name || i.title, ui: i.ui, instructions: SP.instr[id]?.text || '', notes: (SP.mem[id]?.notes || []).map(n => ({ text: n.text, tag: n.tag })) }, null, 2)], { type: 'application/json' }), u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = (norm(i.ui.name || i.title).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workspace') + '.workspace.json'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); },
   wshealth: async id => { await spHost('health'); await READ.ctx(id); spList(); spDraw(); toast(SP.ctx[id]?.ownExists ? wqT('Dossier retrouvé', 'Folder found') : wqT('Toujours introuvable', 'Still not found')); },
   wsdir: () => { const v = valOf('wv'); if (!v) return 'keep'; A.close(); MK.dir(v); }, wsfold: id => pickDir(wqT('Ajouter un dossier', 'Add a Folder'), v => { const x = M('space', id); setFolders(x, [...foldL(x), v], wqT('Dossier ajouté', 'Folder added')); }), wsfoldf: a => { const [x, i] = X2(a); pickDir(wqT('Retrouver le dossier', 'Find the Folder Again'), v => setFolders(x, foldL(x).map((f, j) => j === +i ? v : f), wqT('Dossier retrouvé', 'Folder found'))); },

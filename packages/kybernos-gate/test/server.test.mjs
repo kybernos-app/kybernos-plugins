@@ -856,12 +856,12 @@ test('the reads the rights decide are signed only when this computer asks for it
         await request(port, 'GET', path, { headers: { cookie, 'x-kybernos-person': 'v1.someone-else.1.forged' } })
         return seen.at(-1).headers['x-kybernos-person']
       }
-      for (const path of ['/kybernos-db/records?db=a', '/kybernos/crm/data', '/kybernos-cloud/approvals']) {
+      for (const path of ['/kybernos-db/records?db=a', '/kybernos/crm/data', '/kybernos-cloud/approvals', '/kybernos/workspace-documents?workspaceId=test', '/kybernos/workspace-document-viewers', '/kybernos/workspace-chat-policy']) {
         const person = await told(path)
         if (on) assert.match(person, /^v1\.person-0001\.\d+\.[A-Za-z0-9_-]{43}$/)
         else assert.equal(person, undefined)
       }
-      for (const path of ['/kybernos-db/projects', '/kybernos-db/project-view', '/kybernos-cloud/members', '/api/anything']) assert.equal(await told(path), undefined, path)
+      for (const path of ['/kybernos-db/projects', '/kybernos-db/project-view', '/kybernos-cloud/members', '/api/anything', '/kybernos/workspace-documents-copy', '/kybernos/workspace-document-viewers/other']) assert.equal(await told(path), undefined, path)
     } finally { await close() }
   }
 })

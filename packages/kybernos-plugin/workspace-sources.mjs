@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { readWorkspaceFeed } from './workspace-feed-read.mjs'
+import { createWorkspaceHosts, workspaceOfSession } from './workspace-path.mjs'
 
 const fail = error => ({ ok: false, error })
 const obj = x => x !== null && typeof x === 'object' && !Array.isArray(x)
@@ -29,11 +30,31 @@ export function createWorkspaceSources ({ home, catalog = () => globalThis[Symbo
   const events = new Map() // Last event only. No disk, no history, no automatic inference.
   const heard = new Map() // The same, by saved source, for the person's page « Apps »: also when no workspace listens yet.
   const pending = new Map()
-  const workspaces = () => safeLoad(join(home, 'storages', 'workspace.json'))?.tables?.workspaces
+  const hosts = createWorkspaceHosts({ home })
+  /** Normalized workspaces only when the record is valid: pending mutations and invalid v2/v3 records are denied. */
+  const validWorkspaces = () => {
+    const out = Object.create(null)
+    let table = null
+    try { table = hosts.table() } catch (e) { return out }
+    if (!obj(table)) return out
+    for (const [id, w] of Object.entries(table)) {
+      if (obj(w) && w.error === null) out[id] = w
+    }
+    return out
+  }
+  const validWorkspace = (id) => {
+    if (typeof id !== 'string' || id === '' || ['__proto__', 'constructor', 'prototype'].includes(id)) return null
+    try {
+      const w = hosts.workspace(id)
+      return obj(w) && w.error === null ? w : null
+    } catch (e) { return null }
+  }
   function scope (session) {
-    if (!session || typeof session !== 'string') return null
-    const matches = Object.entries(workspaces() || {}).filter(([, w]) => Array.isArray(w?.sessionIds) && w.sessionIds.includes(session))
-    return matches.length === 1 ? matches[0][0] : null
+    if (typeof session !== 'string' || session === '') return null
+    let table = null
+    try { table = hosts.table() } catch (e) { return null }
+    const id = workspaceOfSession(table, session)
+    return id !== null && table[id].error === null ? id : null
   }
   function store () {
     const data = load(file, { v: 1, items: {} })
@@ -64,7 +85,7 @@ export function createWorkspaceSources ({ home, catalog = () => globalThis[Symbo
     return choices
   }
   function state (id, data) {
-    if (!validKey(id) || !Object.hasOwn(workspaces() || {}, id)) return fail('unknown-workspace')
+    if (!validKey(id) || validWorkspace(id) === null) return fail('unknown-workspace')
     const item = data.items[id] ?? { rev: 0, rows: [] }
     if (!Number.isSafeInteger(item.rev) || !Array.isArray(item.rows) || item.rows.length > 100) return fail('invalid-store')
     const choices = inventory(id)
@@ -143,7 +164,7 @@ export function createWorkspaceSources ({ home, catalog = () => globalThis[Symbo
       const live = catalog()?.get(cfg.id)
       if (!equal(token, live?.secret) || !versionOf(cfg) || versionOf(live) !== versionOf(cfg)) return 401
       keep(cfg.id, text)
-      const ws = workspaces() || {}; let n = 0
+      const ws = validWorkspaces(); let n = 0
       for (const [wid, item] of Object.entries(store().items)) {
         if (!Object.hasOwn(ws, wid) || !Array.isArray(item?.rows)) continue
         for (const r of item.rows) {
@@ -159,7 +180,7 @@ export function createWorkspaceSources ({ home, catalog = () => globalThis[Symbo
   /** For the page « Apps »: what each saved source last gave, and the names of the workspaces that use each app, tool and source. Nothing is asked of a source here. */
   function overview () {
     const out = { ok: true, items: Object.fromEntries(heard), used: {} }
-    const ws = workspaces() || {}
+    const ws = validWorkspaces()
     const add = (ref, wid) => { const w = ws[wid]; const name = w?.title || w?.name || basename(String(w?.path || w?.cwd || '')); if (typeof name === 'string' && name !== '') (out.used[ref] ??= []).push(name.slice(0, 80)) }
     try { for (const [wid, item] of Object.entries(store().items)) if (Object.hasOwn(ws, wid)) for (const r of Array.isArray(item?.rows) ? item.rows : []) if (r?.enabled === true && typeof r.ref === 'string' && !r.ref.startsWith('app:')) add(r.ref, wid) } catch { /* the list of sources of the workspaces cannot be read: said by their own page */ }
     for (const [wid, w] of Object.entries(safeLoad(join(home, '.kyber-workspaces.json')) || {})) if (Object.hasOwn(ws, wid) && Array.isArray(w?.connectors)) for (const app of new Set(w.connectors)) if (validId(app)) add('app:' + app, wid)

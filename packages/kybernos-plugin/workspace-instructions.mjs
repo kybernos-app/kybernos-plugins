@@ -44,24 +44,34 @@ export function renderBlock (title, text) {
 export function createWorkspaceInstructions ({ home, now = () => Date.now() }) {
   const storeFile = join(home, 'kybernos', 'workspace-instructions.json')
   const hosts = createWorkspaceHosts({ home })
-  let storeCache = { mtime: -1, items: {} }
+  let storeCache = { signature: null, state: null }
   const workspaces = () => hosts.table()
-  const items = () => {
+  /** `{ ok: true, items }` or `{ ok: false }` when the file exists but cannot be trusted. A missing file is empty, not broken. */
+  const readStore = () => {
     try {
-      const m = statSync(storeFile).mtimeMs
-      if (m === storeCache.mtime) return storeCache.items
-      const j = JSON.parse(readFileSync(storeFile, 'utf8'))
-      const it = j !== null && typeof j === 'object' && j.items !== null && typeof j.items === 'object' ? j.items : {}
-      storeCache = { mtime: m, items: it }
-      return it
-    } catch (e) { return storeCache.mtime === -1 ? {} : storeCache.items }
+      const st = statSync(storeFile)
+      const signature = [st.mtimeMs, st.ctimeMs, st.size, st.ino].join(':')
+      if (storeCache.signature === signature && storeCache.state !== null) return storeCache.state
+      let state
+      try {
+        const j = JSON.parse(readFileSync(storeFile, 'utf8'))
+        const ok = j !== null && typeof j === 'object' && !Array.isArray(j) && j.v === 1 &&
+          j.items !== null && typeof j.items === 'object' && !Array.isArray(j.items)
+        state = ok ? { ok: true, items: j.items } : { ok: false }
+      } catch (e) { state = { ok: false } }
+      storeCache = { signature, state }
+      return state
+    } catch (e) {
+      storeCache = { signature: null, state: null }
+      return e !== null && e !== undefined && e.code === 'ENOENT' ? { ok: true, items: {} } : { ok: false }
+    }
   }
   const write = (obj) => {
     mkdirSync(dirname(storeFile), { recursive: true })
     const tmp = storeFile + '.tmp-' + process.pid
     writeFileSync(tmp, JSON.stringify({ v: 1, items: obj }, null, 2) + '\n', { mode: 0o600 })
     renameSync(tmp, storeFile)
-    storeCache = { mtime: -1, items: {} }
+    storeCache = { signature: null, state: null }
   }
 
   const known = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(workspaces(), id) ? workspaces()[id] : null)
@@ -89,7 +99,9 @@ export function createWorkspaceInstructions ({ home, now = () => Date.now() }) {
     get (workspaceId) {
       const w = known(workspaceId)
       if (w === null) return { ok: false, error: 'unknown-workspace' }
-      const it = items()[workspaceId]
+      const store = readStore()
+      if (store.ok !== true) return { ok: false, error: 'store-unreadable' }
+      const it = store.items[workspaceId]
       return {
         ok: true, workspaceId, title: typeof w.title === 'string' ? w.title : '', folder: typeof w.path === 'string' ? w.path : '',
         text: it !== undefined && typeof it.text === 'string' ? it.text : '', alsoAgents: it !== undefined && it.alsoAgents === true,
@@ -107,7 +119,9 @@ export function createWorkspaceInstructions ({ home, now = () => Date.now() }) {
       // cannot represent all of them without overwriting another identity.
       const shared = w.sharedPath === true || hosts.isSharedPath(w.path)
       if (also && shared) return { ok: false, error: 'folder-shared' }
-      const all = Object.assign({}, items())
+      const store = readStore()
+      if (store.ok !== true) return { ok: false, error: 'store-unreadable' }
+      const all = Object.assign({}, store.items)
       if (t === '') delete all[workspaceId]
       else all[workspaceId] = { text: t, alsoAgents: also, updatedAt: now() }
       // the folder first: if AGENTS.md cannot be written the private copy is not changed either, so the screen never lies
@@ -121,9 +135,12 @@ export function createWorkspaceInstructions ({ home, now = () => Date.now() }) {
       try {
         const id = workspaceOfSession(workspaces(), sessionId)
         if (id === null) return ''
-        const it = items()[id]
+        const store = readStore()
+        if (store.ok !== true) return ''
+        const it = store.items[id]
         if (it === undefined || typeof it.text !== 'string' || it.text.trim() === '') return ''
         const w = workspaces()[id]
+        if (w === undefined) return ''
         return renderBlock(typeof w.title === 'string' ? w.title : id, it.text.slice(0, MAX_CHARS))
       } catch (e) { return '' }
     }

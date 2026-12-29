@@ -13,7 +13,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { workspaceOfSession } from './workspace-instructions.mjs'
+import { createWorkspaceHosts } from './workspace-path.mjs'
 
 export const MAX_NOTE_CHARS = 240
 export const MAX_NOTES = 200
@@ -91,38 +91,32 @@ export function renderMemoryBlock (title, notes) {
 }
 
 export function createWorkspaceMemory ({ home, now = () => Date.now() }) {
-  const wsFile = join(home, 'storages', 'workspace.json')
   const storeFile = join(home, 'kybernos', 'workspace-memory.json')
-  let wsCache = { mtime: -1, table: {} }
-  let storeCache = { mtime: -1, data: null }
+  const hosts = createWorkspaceHosts({ home })
+  let storeCache = { signature: null, state: null }
 
-  const workspaces = () => {
-    try {
-      const m = statSync(wsFile).mtimeMs
-      if (m === wsCache.mtime) return wsCache.table
-      const j = JSON.parse(readFileSync(wsFile, 'utf8'))
-      const t = j !== null && typeof j === 'object' && j.tables !== null && typeof j.tables === 'object' && j.tables.workspaces !== null && typeof j.tables.workspaces === 'object' ? j.tables.workspaces : {}
-      wsCache = { mtime: m, table: t }
-      return t
-    } catch (e) { wsCache = { mtime: -1, table: {} }; return {} }
-  }
   const known = (id) => {
-    const table = workspaces()
-    if (typeof id !== 'string' || ['__proto__', 'constructor', 'prototype'].includes(id) || !Object.hasOwn(table, id)) return null
-    return table[id] && typeof table[id] === 'object' && !Array.isArray(table[id]) ? table[id] : null
+    if (typeof id !== 'string' || ['__proto__', 'constructor', 'prototype'].includes(id)) return null
+    return hosts.workspace(id)
   }
 
   /** { ok: true, data: { workspaces: {} } } or { ok: false } when the file exists but cannot be trusted. A missing file is empty, not broken. */
   const readStore = () => {
     try {
-      const m = statSync(storeFile).mtimeMs
-      if (m === storeCache.mtime && storeCache.data !== null) return storeCache.data
-      const j = JSON.parse(readFileSync(storeFile, 'utf8'))
-      const ok = j !== null && typeof j === 'object' && j.v === 1 && j.workspaces !== null && typeof j.workspaces === 'object' && Array.isArray(j.workspaces) !== true
-      const data = ok ? { ok: true, data: { workspaces: j.workspaces } } : { ok: false }
-      storeCache = { mtime: m, data }
-      return data
+      const st = statSync(storeFile)
+      const signature = [st.mtimeMs, st.ctimeMs, st.size, st.ino].join(':')
+      if (storeCache.signature === signature && storeCache.state !== null) return storeCache.state
+      let state
+      try {
+        const j = JSON.parse(readFileSync(storeFile, 'utf8'))
+        const ok = j !== null && typeof j === 'object' && !Array.isArray(j) && j.v === 1 &&
+          j.workspaces !== null && typeof j.workspaces === 'object' && !Array.isArray(j.workspaces)
+        state = ok ? { ok: true, data: { workspaces: j.workspaces } } : { ok: false }
+      } catch (e) { state = { ok: false } }
+      storeCache = { signature, state }
+      return state
     } catch (e) {
+      storeCache = { signature: null, state: null }
       if (e !== null && e !== undefined && e.code === 'ENOENT') return { ok: true, data: { workspaces: {} } }
       return { ok: false }
     }
@@ -132,7 +126,7 @@ export function createWorkspaceMemory ({ home, now = () => Date.now() }) {
     const tmp = storeFile + '.tmp-' + process.pid + '-' + randomUUID().slice(0, 8)
     writeFileSync(tmp, JSON.stringify({ v: 1, workspaces: all }, null, 2) + '\n', { mode: 0o600 })
     renameSync(tmp, storeFile)
-    storeCache = { mtime: -1, data: null }
+    storeCache = { signature: null, state: null }
   }
   /** The entry of ONE known workspace: notes and the switch. Another workspace's entry is never returned. */
   const entryOf = (all, id) => {
@@ -227,14 +221,14 @@ export function createWorkspaceMemory ({ home, now = () => Date.now() }) {
     /** The block for a session's prompt: '' when the session is in no workspace, the switch is off, or there is no note. Synchronous. */
     promptFor (sessionId) {
       try {
-        const table = workspaces()
-        const id = workspaceOfSession(table, sessionId)
-        if (id === null || !known(id) || Object.values(table).filter(w => Array.isArray(w?.sessionIds) && w.sessionIds.includes(sessionId)).length !== 1) return ''
+        const id = hosts.ownerOfSession(sessionId)
+        if (id === null) return ''
+        const w = known(id)
+        if (w === null) return ''
         const st = readStore()
         if (st.ok !== true) return ''
         const entry = entryOf(st.data.workspaces, id)
         if (entry.useInChats !== true || entry.notes.length === 0) return ''
-        const w = workspaces()[id]
         return renderMemoryBlock(typeof w.title === 'string' && w.title !== '' ? w.title : id, entry.notes)
       } catch (e) { return '' }
     }
