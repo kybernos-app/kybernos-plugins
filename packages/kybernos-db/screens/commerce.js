@@ -124,7 +124,7 @@ if (APP.id === 'products' && typeof document !== 'undefined' && document.documen
   };
   A.productHome = () => {
     const d = D(), filters = vst().flt.map(([n, op, v]) => [n, op, v]);
-    if (filters.length > 12 || filters.some(([, , v]) => [].concat(v).length > 64 || [].concat(v).some(x => String(x).length > 80))) return toast(ckt('Réduisez les filtres avant de continuer.', 'Narrow the filters before continuing.'));
+    if (filters.length > 12 || filters.some(([, , v]) => [].concat(v).length > 64 || [].concat(v).some(x => String(x).length > 80))) return toast(ckt('Réduis les filtres avant de continuer.', 'Narrow the filters before continuing.'));
     const label = [d.plural, ...filters.map(f => chipT(d, f))].join(' · ').slice(0, 60);
     BE = { i: -1, home: true, b: { t: 'list', dt: d.name, f: filters, l: label, productView: S.view } };
     bForm();
