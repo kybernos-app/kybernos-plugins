@@ -181,6 +181,7 @@ eq('the page has Yours and Discover, and Discover replaces the board and the lis
 eq('the toolbar of the board belongs to Yours', src.indexOf("(list.length > 0 && section === 'yours'") >= 0, true)
 const arPack = JSON.parse(readFileSync(new URL('./i18n/ready/ar.pack.json', import.meta.url), 'utf8'))
 eq('the Arabic ready pack names all six Automations module tabs, so none falls back to English', ['tasks.home.title', 'tasks.module.yours', 'tasks.module.journal', 'tasks.module.rules', 'tasks.module.discover', 'tasks.module.settings'].every((k) => typeof arPack.kb[k] === 'string' && /[\u0600-\u06FF]/.test(arPack.kb[k])), true)
+eq('the Arabic ready pack also names the visible Home groups, counters and load levels', ['tasks.home.approval', 'tasks.home.attention', 'tasks.home.enabled', 'tasks.home.failure', 'tasks.home.less', 'tasks.home.more', 'tasks.home.recent', 'tasks.home.upcoming', 'kbld.level.ok', 'kbld.level.busy', 'kbld.level.high'].every((k) => typeof arPack.kb[k] === 'string' && /[\u0600-\u06FF]/.test(arPack.kb[k])) && arPack.kb['tasks.home.enabled'].includes('{enabled}') && arPack.kb['tasks.home.enabled'].includes('{total}'), true)
 eq('a card opens the page of its template with Enter and Space as well as a click', /key === 'Enter' \|\| e\.key === ' '\) \{ e\.preventDefault\(\); selPair\[1\]\(t\.id\) \}/.test(disc), true)
 eq('Import does not also open the card behind it', disc.indexOf('e.stopPropagation(); props.onUse(t)') >= 0, true)
 
