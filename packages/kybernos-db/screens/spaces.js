@@ -56,10 +56,50 @@ const oneS = i => { const u = i.ui, id = i.id, c0 = SP.ctx[id], me = SP.mem[id],
 const spMake = () => { MK.recs.space = (SP.list?.items || []).map(oneS); };
 /* the list, from the page around; false when nothing moved */
 let spWas = '';
+/* Log reads: one latest reply per workspace/Home, and membership invalidation. */
+const spLogReads = new Map();
+const spLogSids = new Map();
+const spSessionSeq = new Map();
+let spLogSeq = 0;
+const spMemberships = new Map();
+const spValidSid = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,120}$/.test(v);
+const spMemberKey = (item) => [...new Set((Array.isArray(item?.chats) ? item.chats : []).map(c => c && spValidSid(c.id) ? c.id : '').filter(Boolean))].sort();
+const spNoteMemberships = (items) => {
+  const seen = new Set();
+  for (const item of Array.isArray(items) ? items : []) {
+    const id = typeof item?.id === 'string' && item.id !== '' ? item.id : '';
+    if (id === '') continue;
+    seen.add(id);
+    const next = spMemberKey(item);
+    const prev = spMemberships.get(id);
+    if (prev !== undefined && (prev.length !== next.length || prev.some((x, i) => x !== next[i]))) {
+      const before = new Set(prev), after = new Set(next);
+      for (const sid of prev) if (!after.has(sid)) { delete SP.goals[sid]; delete SP.act[sid]; }
+      for (const sid of next) if (!before.has(sid)) { delete SP.goals[sid]; delete SP.act[sid]; }
+      delete SP.docs[id];
+      delete SP.at['logs|' + id];
+      spLogSids.delete(id);
+      spLogReads.delete(id);
+      spLogReads.delete('');
+    }
+    spMemberships.set(id, next);
+  }
+  for (const [id, prev] of [...spMemberships]) {
+    if (seen.has(id)) continue;
+    for (const sid of prev) { delete SP.goals[sid]; delete SP.act[sid]; }
+    delete SP.docs[id];
+    delete SP.at['logs|' + id];
+    spLogSids.delete(id);
+    spMemberships.delete(id);
+    spLogReads.delete(id);
+    spLogReads.delete('');
+  }
+};
 const spList = () => {
   const l = spHost('list'); if (!l || (!l.items.length && !l.ready)) return false;
   const now = JSON.stringify(l); if (now === spWas) return false;
   spWas = now; SP.list = l; SP.teams = spHost('teams') || SP.teams;
+  spNoteMemberships(l.items);
   // Rebuild on every membership or receipt revision, even if the total did not change.
   SP.made = Object.create(null);
   for (const item of l.items) SP.made[item.id] = item.made ? (spHost('made', item.id) || []).slice().sort((a, b) => b.at - a.at) : [];
@@ -68,8 +108,51 @@ const spList = () => {
 const creationNotice = () => ({ loading: wsT('Lecture des créations…', 'Reading creations…'), error: wsT('Créations indisponibles. Actualise la liste.', 'Creations unavailable. Refresh the list.'), partial: wsT('Liste partielle : certains chats n’ont pas pu être vérifiés.', 'Partial list: some chats could not be checked.') })[SP.list?.creationsStatus] || '';
 const creationNumber = n => SP.list?.creationsStatus === 'loading' ? '…' : SP.list?.creationsStatus === 'error' ? '—' : numF(n) + (SP.list?.creationsStatus === 'partial' ? '+' : '');
 /* goals, documents and who works, read from the logs of the chats: a workspace at a time, and the latest chats for the home */
-async function spLogs(id, sids) { if (!sids.length) { if (id) SP.docs[id] = []; return; } const r = await spCall('POST', SPR + 'project-data', { sessionIds: sids }); if (!spOk(r)) { if (id) SP.docs[id] ??= null; return; }
-  Object.assign(SP.act, r.j.active); for (const s of sids) delete SP.goals[s]; for (const g of r.j.goals || []) SP.goals[g.sessionId] = { sid: g.sessionId, n: g.objective || '', phase: g.phase || '', done: g.roundsStarted, max: g.maxGoalRounds, why: g.blockedReason || '', at: g.updatedAt || 0 }; if (id) SP.docs[id] = r.j.docs || []; }
+async function spLogs(id, sids) {
+  const wid = typeof id === 'string' && id !== '' ? id : '';
+  const token = Symbol();
+  const seq = ++spLogSeq;
+  spLogReads.set(wid, token);
+  const asked = Array.isArray(sids) ? [...new Set(sids.filter(spValidSid))] : [];
+  if (wid !== '') {
+    const prev = spLogSids.get(wid) || [];
+    for (const sid of prev) if (!asked.includes(sid)) { delete SP.goals[sid]; delete SP.act[sid]; }
+    spLogSids.set(wid, asked);
+  }
+  if (asked.length === 0) { if (wid) SP.docs[wid] = []; return; }
+  const r = await spCall('POST', SPR + 'project-data', wid === '' ? { sessionIds: asked } : { sessionIds: asked, workspaceId: wid });
+  if (spLogReads.get(wid) !== token) return;
+  const applicable = (sid) => { const last = spSessionSeq.get(sid); return last === undefined || seq > last; };
+  if (!spOk(r)) {
+    if (wid) SP.docs[wid] = null;
+    for (const sid of asked) if (applicable(sid)) { delete SP.goals[sid]; delete SP.act[sid]; spSessionSeq.set(sid, seq); }
+    return;
+  }
+  const j = r.j !== null && typeof r.j === 'object' && !Array.isArray(r.j) ? r.j : {};
+  const allowed = new Set(asked);
+  if (Object.hasOwn(j, 'sessionIds')) {
+    if (!Array.isArray(j.sessionIds)) allowed.clear();
+    else {
+      const echoed = new Set(j.sessionIds.filter(spValidSid));
+      for (const sid of asked) if (!echoed.has(sid)) allowed.delete(sid);
+    }
+  }
+  const active = j.active !== null && typeof j.active === 'object' && !Array.isArray(j.active) ? j.active : {};
+  const goals = new Map();
+  for (const g of Array.isArray(j.goals) ? j.goals : []) {
+    if (g === null || typeof g !== 'object' || Array.isArray(g) || !spValidSid(g.sessionId) || !allowed.has(g.sessionId)) continue;
+    goals.set(g.sessionId, { sid: g.sessionId, n: g.objective || '', phase: g.phase || '', done: g.roundsStarted, max: g.maxGoalRounds, why: g.blockedReason || '', at: g.updatedAt || 0 });
+  }
+  for (const sid of asked) {
+    if (!applicable(sid)) continue;
+    spSessionSeq.set(sid, seq);
+    delete SP.goals[sid]; delete SP.act[sid];
+    if (!allowed.has(sid)) continue;
+    if (Object.hasOwn(active, sid) && Array.isArray(active[sid])) SP.act[sid] = active[sid].filter((x) => typeof x === 'string');
+    if (goals.has(sid)) SP.goals[sid] = goals.get(sid);
+  }
+  if (wid) SP.docs[wid] = (Array.isArray(j.docs) ? j.docs : []).filter((d) => d !== null && typeof d === 'object' && !Array.isArray(d) && spValidSid(d.sessionId) && allowed.has(d.sessionId));
+}
 const keepW = (k, id, r) => { SP[k][id] = spOk(r) ? r.j : SP[k][id] ?? null; };
 const itemW = id => SP.list?.items.find(x => x.id === id), oldS = (k, ms = 15000) => { const o = !(Date.now() - SP.at[k] < ms); if (o) SP.at[k] = Date.now(); return o; };
 /* what one page of a workspace shows; each answer is drawn as it comes */

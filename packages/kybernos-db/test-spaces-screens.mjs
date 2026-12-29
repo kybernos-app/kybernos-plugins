@@ -359,3 +359,145 @@ test('a failed or malformed creations reply fails closed with no creations', asy
     assert.deepEqual(plain(callSpaces(api, 'made', 'w1')), [])
   }
 })
+
+// ── project-data log reads: scoped by workspace, latest reply wins, stale caches cleared ──
+const logsSpaces = (respond) => {
+  const code = between(made, 'const SP =', 'const SPR') + '\n' + between(made, 'let spWas =', 'const keepW =')
+  const box = {
+    SPR: '/kybernos/',
+    calls: [],
+    host: { items: [], made: {} },
+    spHost: (op, ...args) => {
+      if (op === 'list') return { items: box.host.items, ready: true }
+      if (op === 'teams') return {}
+      if (op === 'made') return (box.host.made && box.host.made[args[0]]) || []
+      return undefined
+    },
+    spCall: (method, url, body) => {
+      const call = { method, url, body: body === undefined ? undefined : plain(body) }
+      box.calls.push(call)
+      return respond(call, box.calls.length - 1)
+    },
+    spOk: (r) => r !== null && r !== undefined && r.status === 200 && r.j !== null && typeof r.j === 'object' && r.j.ok === true
+  }
+  runInNewContext(code + '\n;globalThis.api = { SP, spLogs, spList };', box)
+  return { api: box.api, box, calls: box.calls, host: box.host }
+}
+const reply = (j) => Promise.resolve({ status: 200, j })
+const denied = () => Promise.resolve({ status: 403, j: { ok: false, error: 'no-workspace' } })
+
+test('project-data carries workspaceId for a workspace, never for Home, and returned session IDs are validated', async () => {
+  let payload = {
+    ok: true,
+    sessionIds: ['s1'],
+    active: { s1: ['teamA'], other: ['foreign'] },
+    goals: [{ sessionId: 's1', objective: 'Own goal' }, { sessionId: 'other', objective: 'Foreign goal' }, { sessionId: 'bad id', objective: 'Invalid goal' }],
+    docs: [{ name: 'own.txt', sessionId: 's1' }, { name: 'foreign.txt', sessionId: 'other' }, { name: 'loose.txt' }]
+  }
+  const { api, calls } = logsSpaces(() => reply(payload))
+  await api.spLogs('w1', ['s1', 'bad id', '', 42, 's1'])
+  assert.deepEqual(calls[0], { method: 'POST', url: '/kybernos/project-data', body: { sessionIds: ['s1'], workspaceId: 'w1' } })
+  assert.deepEqual(Object.keys(api.SP.goals), ['s1'])
+  assert.equal(api.SP.goals.s1.n, 'Own goal')
+  assert.deepEqual(api.SP.act.s1, ['teamA'])
+  assert.equal(api.SP.act.other, undefined)
+  assert.deepEqual(api.SP.docs.w1.map((d) => d.name), ['own.txt'])
+
+  await api.spLogs('', ['s1'])
+  assert.deepEqual(calls[1], { method: 'POST', url: '/kybernos/project-data', body: { sessionIds: ['s1'] } })
+  assert.equal(Object.hasOwn(calls[1].body, 'workspaceId'), false, 'aggregate Home never sends a workspaceId')
+
+  // A reply whose returned sessionIds does not include the requested session is denied by validation.
+  payload = { ok: true, sessionIds: ['other'], active: { s1: ['teams'] }, goals: [{ sessionId: 's1', objective: 'Stale' }], docs: [{ name: 'stale.txt', sessionId: 's1' }] }
+  await api.spLogs('w1', ['s1'])
+  assert.equal(api.SP.goals.s1, undefined)
+  assert.equal(api.SP.act.s1, undefined)
+  assert.deepEqual(api.SP.docs.w1, [], 'valid empty reply is [] distinct from loading/denied')
+})
+
+test('project-data discards out-of-order replies and replies invalidated by membership changes', async () => {
+  const pending = []
+  const { api, box } = logsSpaces(() => { const p = {}; p.promise = new Promise((resolve) => { p.resolve = resolve }); pending.push(p); return p.promise })
+  box.host.items = [{ id: 'w1', chats: [{ id: 's1' }] }]
+  api.spList()
+  const first = api.spLogs('w1', ['s1'])
+  const second = api.spLogs('w1', ['s1'])
+  assert.equal(pending.length, 2)
+  pending[1].resolve({ status: 200, j: { ok: true, sessionIds: ['s1'], active: { s1: ['new'] }, goals: [{ sessionId: 's1', objective: 'New goal' }], docs: [{ name: 'new.txt', sessionId: 's1' }] } })
+  await second
+  pending[0].resolve({ status: 200, j: { ok: true, sessionIds: ['s1'], active: { s1: ['old'] }, goals: [{ sessionId: 's1', objective: 'Old goal' }], docs: [{ name: 'old.txt', sessionId: 's1' }] } })
+  await first
+  assert.equal(api.SP.goals.s1.n, 'New goal', 'the older reply cannot overwrite the newer one')
+  assert.deepEqual(api.SP.act.s1, ['new'])
+  assert.deepEqual(api.SP.docs.w1.map((d) => d.name), ['new.txt'])
+
+  const stale = api.spLogs('w1', ['s1'])
+  const home = api.spLogs('', ['s1'])
+  box.host.items = [{ id: 'w1', chats: [{ id: 's2' }] }]
+  api.spList()
+  assert.equal(api.SP.docs.w1, undefined, 'membership change clears cached attachments to loading')
+  assert.equal(api.SP.goals.s1, undefined)
+  assert.equal(api.SP.act.s1, undefined)
+  pending[2].resolve({ status: 200, j: { ok: true, sessionIds: ['s1'], goals: [{ sessionId: 's1', objective: 'Stale goal' }], docs: [{ name: 'stale.txt', sessionId: 's1' }] } })
+  await stale
+  pending[3].resolve({ status: 200, j: { ok: true, sessionIds: ['s1'], goals: [{ sessionId: 's1', objective: 'Stale Home goal' }] } })
+  await home
+  assert.equal(api.SP.docs.w1, undefined, 'a reply started before the membership change is discarded')
+  assert.equal(api.SP.goals.s1, undefined, 'Home replies are invalidated too')
+
+  // The same session read from two scopes: the later-started reply wins even across scopes.
+  box.host.items = [{ id: 'w1', chats: [{ id: 's1' }] }]
+  api.spList()
+  const fromWorkspace = api.spLogs('w1', ['s1'])
+  const fromHome = api.spLogs('', ['s1'])
+  pending[5].resolve({ status: 200, j: { ok: true, sessionIds: ['s1'], goals: [{ sessionId: 's1', objective: 'Home newer' }] } })
+  await fromHome
+  pending[4].resolve({ status: 200, j: { ok: true, sessionIds: ['s1'], goals: [{ sessionId: 's1', objective: 'Workspace older' }] } })
+  await fromWorkspace
+  assert.equal(api.SP.goals.s1.n, 'Home newer', 'an older reply from another scope cannot overwrite a newer one')
+})
+
+test('membership moves and denied replies clear cached docs/goals, and loading, empty and denied stay distinct', async () => {
+  let mode = 'ok'
+  const { api, box } = logsSpaces((call) => {
+    if (mode === 'denied') return denied()
+    return reply({ ok: true, sessionIds: ['s1', 's2'], active: { s1: ['team'] }, goals: [{ sessionId: 's1', objective: 'Kept' }], docs: [{ name: 'doc.txt', sessionId: 's1' }] })
+  })
+  box.host.items = [{ id: 'w1', chats: [{ id: 's1' }, { id: 's2' }] }]
+  api.spList()
+  api.SP.goals.s2 = { sid: 's2', n: 'Old goal', phase: 'active' }
+  api.SP.act.s2 = ['oldTeam']
+  await api.spLogs('w1', ['s1', 's2'])
+  assert.deepEqual(api.SP.docs.w1.map((d) => d.name), ['doc.txt'])
+  assert.equal(api.SP.goals.s1.n, 'Kept')
+  assert.equal(api.SP.goals.s2, undefined, 'a goal no longer returned is removed')
+  assert.equal(api.SP.act.s2, undefined, 'active teams no longer returned are removed')
+
+  api.SP.goals.s2 = { sid: 's2', n: 'Removed from request', phase: 'active' }
+  api.SP.act.s2 = ['oldTeam']
+  await api.spLogs('w1', ['s1'])
+  assert.equal(api.SP.goals.s2, undefined, 'a chat removed from the workspace request leaves no stale goal')
+  assert.equal(api.SP.act.s2, undefined)
+
+  mode = 'denied'
+  await api.spLogs('w1', ['s1'])
+  assert.equal(api.SP.docs.w1, null, 'a denied reply clears stale attachments to the denied/no-answer state')
+  assert.equal(api.SP.goals.s1, undefined)
+  assert.equal(api.SP.act.s1, undefined)
+  assert.notEqual(api.SP.docs.w1, undefined)
+  assert.notDeepEqual(api.SP.docs.w1, [])
+
+  await api.spLogs('w1', [])
+  assert.deepEqual(plain(api.SP.docs.w1), [], 'a valid empty membership is [] distinct from loading and denied')
+  assert.equal(api.SP.docs.w1 === undefined || api.SP.docs.w1 === null, false)
+
+  mode = 'ok'
+  await api.spLogs('w1', ['s1', 's2'])
+  assert.ok(Array.isArray(api.SP.docs.w1) && api.SP.docs.w1.length === 1)
+  box.host.items = [{ id: 'w1', chats: [{ id: 's2' }] }]
+  api.spList()
+  assert.equal(api.SP.docs.w1, undefined, 'membership move clears attachments to loading')
+  assert.equal(api.SP.goals.s1, undefined, 'a removed chat leaves no stale goal')
+  assert.equal(api.SP.act.s1, undefined)
+  assert.equal(api.SP.at['logs|w1'], undefined, 'the next workspace load may fetch again immediately')
+})
