@@ -58,3 +58,26 @@ test('smart.css harmonizes toolbars and only constrains multi-column table geome
   assert.ok(screens.includes('body.kwdock .prow{flex-wrap:wrap}'))
   assert.ok(smart.includes('.kabying{padding-right:400px}'))
 })
+
+test('multi-column Products headers wrap whole words inside bounded desktop cells', () => {
+  assert.match(h, /@media\(max-width:360px\)\{html\.kbsc\.lt\.cs2:not\(\.alm-result-list\):is\(\.lh,\.lr\):has\(>\.st\)\{grid-template-columns:27pxminmax\(0,1fr\)auto;/)
+  const desktop = h.slice(h.lastIndexOf('@media(min-width:761px)'))
+  assert.match(desktop, /\.lt\.cs2\.lh\{height:auto;min-height:44px/)
+  assert.match(desktop, /\.lt\.cs2\.lh>\.x\{padding-right:0/)
+  assert.match(desktop, /\.lh\.hs\{[^}]*max-width:calc\(100%\+3px\)[^}]*font-weight:500/)
+  assert.match(desktop, /\.lh\.hsspan\{[^}]*white-space:normal[^}]*overflow-wrap:break-word/)
+  assert.doesNotMatch(desktop, /max-width:none|overflow:visible|break-all|overflow-wrap:anywhere|ellipsis/)
+  assert.ok(screens.includes('.cs2 :is(.lh,.lr){grid-template-columns:30px minmax(150px,330fr) var(--tc) minmax(111px,154fr)}'))
+  assert.ok(screens.includes('grid-template-columns:27px minmax(0,1fr) auto auto;padding-left:9px'))
+})
+
+test('Sales fallback keeps the renewal decision separate from the primary add action', () => {
+  const client = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  assert.match(client, /'data-sales': inGrid && solo\?\.id === 'sales' \? '' : undefined/)
+  const rules = client.split('\n').filter(line => line.includes('[data-sales]')).join('\n')
+  assert.match(rules, /\.kbtb-tbl th\{[^}]*font-weight:500;white-space:normal/)
+  assert.match(rules, /\[data-kb=tables-new\]\{background:var\(--kybernos-accent/)
+  assert.match(rules, /pointer:coarse[^\n]*module-renew-go[^\n]*min-height:44px/)
+  assert.doesNotMatch(rules, /display:none|pointer-events:none|visibility:hidden/)
+  for (const id of ['module-renew-go', 'tables-ask-kaby', 'tables-new']) assert.ok(client.includes(`'data-kb': '${id}'`))
+})

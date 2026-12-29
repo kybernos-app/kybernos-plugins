@@ -307,4 +307,18 @@ html.kbsc :is(.hd h1,.appsw,.gt b,.bt.dark,.si.on,dialog h2){font-weight:500;let
 @media(max-width:320px){
   html.kbsc #main>.hd:has(.split,>.bt.dark) h1.w{flex-basis:calc(100% - 44px)}
 }
+/* Stack status and metadata in narrow lists, leaving room for the name and picture. */
+@media(max-width:360px){
+  html.kbsc .lt.cs2:not(.alm-result-list) :is(.lh,.lr):has(>.st){grid-template-columns:27px minmax(0,1fr) auto;grid-template-rows:auto auto;height:auto;min-height:60px}
+  html.kbsc .lt.cs2:not(.alm-result-list) :is(.lh,.lr):has(>.st)>:is(.cb,.t){grid-row:1/3}
+  html.kbsc .lt.cs2:not(.alm-result-list) :is(.lh,.lr):has(>.st)>:is(.st,.m){grid-column:3;justify-self:end;padding-inline:0 6px}
+  html.kbsc .lt.cs2:not(.alm-result-list) .lr:has(>.st)>.t{gap:6px;padding-right:2px}
+}
+/* Multi-column headers can borrow their cell's trailing padding, never the next cell. */
+@media(min-width:761px){
+  html.kbsc .lt.cs2 .lh{height:auto;min-height:44px}
+  html.kbsc .lt.cs2 .lh>.x{padding-right:0}
+  html.kbsc .lt.cs2 .lh .hs{max-width:calc(100% + 3px);height:auto;min-height:28px;padding-inline:3px;margin-left:-3px;white-space:normal;font-weight:500;line-height:1.2}
+  html.kbsc .lt.cs2 .lh .hs span{min-width:0;white-space:normal;overflow:hidden;text-overflow:clip;overflow-wrap:break-word;word-break:normal;line-height:1.2}
+}
 /* harmony-business:end */

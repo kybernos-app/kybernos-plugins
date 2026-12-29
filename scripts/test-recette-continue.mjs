@@ -21,7 +21,7 @@ console.log('── repository packs ──')
 const packs = loadPacks(REPO)
 ok('three packs are loaded and every case script exists in the repository', () => {
   assert.deepEqual(packs.map((p) => p.id), ['parcours-client', 'facturation-usage', 'securite-acces'])
-  assert.deepEqual(packs.map((p) => p.cases.length), [10, 6, 7])
+  assert.deepEqual(packs.map((p) => p.cases.length), [12, 6, 7])
   for (const p of packs) for (const c of p.cases) assert.equal(existsSync(join(REPO, c.script)), true, c.script)
 })
 

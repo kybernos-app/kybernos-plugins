@@ -1413,6 +1413,21 @@ window.__ModuleLoader__.load({
         .kbtb-tab.rel{display:inline-flex;align-items:center;gap:7px}
         .kbtb-tbrow{min-width:0}
 
+        /* Keep the pre-migration Sales list usable without changing the table editor or the renewal flow. */
+        .kbtb[data-sales] .kbtb-tbl{font-size:var(--kb-btn-fs-md,14px);font-weight:400}
+        .kbtb[data-sales] .kbtb-tbl th{font-size:var(--kb-fs,15px);font-weight:500;white-space:normal}
+        .kbtb[data-sales] .kbtb-th{height:auto;min-height:44px}
+        .kbtb[data-sales] .kbtb-thb{height:auto;min-height:32px;text-align:start}
+        .kbtb[data-sales] .kbtb-tbl td.ti button,.kbtb[data-sales] .kbtb-vbtn[aria-pressed=true]{font-weight:500}
+        .kbtb[data-sales] :is([data-kb=tables-new],[data-kb=module-renew-go]){height:auto;min-height:36px;padding-block:6px;max-width:100%;font-size:var(--kb-btn-fs-md,14px);font-weight:500;white-space:normal;overflow-wrap:anywhere}
+        .kbtb[data-sales] [data-kb=tables-new]{background:var(--kybernos-accent,var(--dsw-alias-brand-primary));color:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground));border-color:transparent}
+        @media(max-width:900px){
+          .kbtb[data-sales] :is([data-kb=tables-new],[data-kb=module-renew-go]){min-height:40px}
+          .kbtb[data-sales] .kbtb-vgrp{height:auto}
+          .kbtb[data-sales] .kbtb-vbtn{min-height:40px}
+        }
+        @media(pointer:coarse){.kbtb[data-sales] :is([data-kb=tables-new],[data-kb=module-renew-go]){min-height:44px}}
+
         .kbtb-gallery{display:flex;flex-direction:column;gap:22px;padding-bottom:72px} /* room under the last row for a card's menu, which hangs lower than the card */
         .kbtb-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
         .kbtb-appcard{position:relative;display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:18px;background:var(--dsw-alias-bg-layer-1);transition:border-color .15s,box-shadow .15s}
@@ -5165,7 +5180,7 @@ window.__ModuleLoader__.load({
 
           const inTable = screen === 'app' && ready && !loading && !failed
           const inGrid = inTable && !shop && !signing
-          return h('div', { className: 'kbtb' + (comments.on ? ' cmode' : ''), onClickCapture: comments.on ? comments.pick : undefined, 'data-kb': 'tables-page', 'data-screen': screen, 'data-view': ready ? view.kind : '', ref: wrapRef },
+          return h('div', { className: 'kbtb' + (comments.on ? ' cmode' : ''), onClickCapture: comments.on ? comments.pick : undefined, 'data-kb': 'tables-page', 'data-screen': screen, 'data-sales': inGrid && solo?.id === 'sales' ? '' : undefined, 'data-view': ready ? view.kind : '', ref: wrapRef },
             h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
             h('div', { className: 'kbtb-main' },
               head,

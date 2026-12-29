@@ -78,7 +78,7 @@
     },
     {
       "ref": "REC-CLI-08",
-      "title": { "en": "Shared business screens: readable narrow headers and controls", "fr": "Écrans métier : titres et commandes lisibles sur écran étroit" },
+      "title": { "en": "Business screens: bilingual headers, narrow lists and legacy Sales", "fr": "Écrans métier : colonnes bilingues, listes étroites et Ventes classiques" },
       "script": "packages/kybernos-db/test-harmony-business.mjs",
       "severity": "p2",
       "level": "journey"
@@ -94,6 +94,20 @@
       "ref": "REC-CLI-10",
       "title": { "en": "Kaby: default chat, explicit selection and draft isolation", "fr": "Kaby : discussion par défaut, sélection explicite et isolation des brouillons" },
       "script": "packages/kybernos-db/test-kaby-window.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-CLI-11",
+      "title": { "en": "CRM: sidebar and usable mobile header", "fr": "CRM : navigation et en-tête mobile utilisable" },
+      "script": "packages/kybernos-plugin/test-harmony-crm.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-CLI-12",
+      "title": { "en": "CRM: one accessible Ask Kaby control in the host", "fr": "CRM : une seule commande accessible pour demander à Kaby" },
+      "script": "packages/kybernos-plugin/test-harmony-pinned.mjs",
       "severity": "p2",
       "level": "journey"
     }
