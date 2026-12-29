@@ -137,3 +137,10 @@ test('one look for every page: the same bar, and the theme of the person (colour
   shape(css('3px', '17px')); assert.deepEqual(put, { '--rk': 0.25, '--tk': 1.133 })
   shape(css('18px', '40px')); assert.deepEqual(put, { '--rk': 1.5, '--tk': 1.2 })
 })
+
+test('the summary action becomes an accessible icon on narrow screens instead of being clipped', () => {
+  assert.match(src('dash.js'), /class="sadd" data-a="sumadd" aria-label="\$\{dkt\('Ajouter un résumé', 'Add a summary'\)\}"/)
+  const css = src('smart.css')
+  assert.ok(css.includes('@media(max-width:760px){'))
+  assert.ok(css.includes('.sadd{width:36px;justify-content:center;padding:0}.sadd span{display:none}'))
+})
