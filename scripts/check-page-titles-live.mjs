@@ -126,7 +126,7 @@ try {
     measured.filter((r) => sig(r.m) !== (top && top[0])).map((r) => r.label + ' ' + sig(r.m)))
   // A phone gets Chrome's text boosting (a common factor on every text, 18 px -> 21.24 px): the size is the Settings scale at 18 px, and on a phone one size for all pages (checked above).
   const topSize = top === undefined ? 0 : parseFloat(JSON.parse(top[0]).size)
-  check('the size is 18 px (a phone: the same size on every page, never under 18) and the weight 600 (the Settings scale)', top !== undefined && (WIDTH < 700 ? topSize >= 18 && topSize <= 24 : topSize === 18) && JSON.parse(top[0]).weight === '600', top && top[0])
+  check('the size is 18 px (a phone: the same size on every page, never under 18) and the weight 500 (the Settings scale)', top !== undefined && (WIDTH < 700 ? topSize >= 18 && topSize <= 24 : topSize === 18) && JSON.parse(top[0]).weight === '500', top && top[0])
   check('no page puts its button on a row of its own any more (.kbhp-row)', measured.every((r) => r.m.standalone === false))
 
   console.log('\nthe « ? » of every page')

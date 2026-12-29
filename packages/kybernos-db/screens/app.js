@@ -118,7 +118,7 @@ function drawSide() {
     }
     if (html) rendered.push({ html, home: !e.sub && e.to === 'home' });
   }
-  const launch = kchat ? kabyLaunch(kt('Demander à Kaby', 'Ask Kaby'), cOpen().length, open, BSEEN) : '';
+  const launch = kchat ? kabyLaunch(T('Ask Kaby'), cOpen().length, open, BSEEN) : '';
   $('#side').innerHTML = `<div class="ah"><button class="appsw" data-a="appmenu" aria-haspopup="menu"${al(S.app + T(': change module or edit the sidebar'))}>${mini ? `<i style="background:${a.color}">${ic(a.icon, 15)}</i>` : `<span>${h(S.app)}</span>${ic('chevron-down')}`}</button>${kchat ? '' : oldBrush}</div><nav>${kabySideRows(rendered, launch).join('')}</nav>
     <div class="sf"><button class="swt" data-a="apps"${al(T('All apps'))}><i style="background:${a.color}">${ic('grid-2x2', 12)}</i><span>${T('All apps')}</span></button><button class="ib" data-a="sidefold" aria-expanded="${!mini}" aria-label="${mini ? T('Expand') : T('Collapse')} ${T('the sidebar (⌘B)')}">${ic(mini ? 'panel-left-open' : 'panel-left-close')}</button></div>`;
 }

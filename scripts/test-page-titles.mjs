@@ -72,7 +72,7 @@ console.log('the one rule')
   check('the Settings frame has ONE rule for page titles', rules.length === 1, rules.length)
   const list = rules.length === 1 ? rules[0][1] : ''
   check('it covers DSH’s own page titles and the shared class, nothing else (a class a page invents is not in the list)', list === 'h2[class*="_title"],h2[class*="_heading"],.kbhp-title', list)
-  check('its size is 18 px, its weight 600, its line height 1.3, its letter spacing -.01em, no margin', rules.length === 1 && /font-size:18px;font-weight:600;line-height:1\.3;letter-spacing:-\.01em;margin:0/.test(rules[0][2]), rules.length === 1 && rules[0][2])
+  check('its size is 18 px, its weight 500, its line height 1.3, its letter spacing -.01em, no margin', rules.length === 1 && /font-size:18px;font-weight:500;line-height:1\.3;letter-spacing:-\.01em;margin:0/.test(rules[0][2]), rules.length === 1 && rules[0][2])
   const others = bundles.filter((b) => b !== 'kybernos-plugin' && /\.kbhp-title\s*\{[^}]*font-size/.test(src[b]))
   check('no other bundle sets a size on the shared class', others.length === 0, others)
   const rows = bundles.filter((b) => /kbhp-row/.test(src[b]))
