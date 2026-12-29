@@ -1,6 +1,6 @@
 {
   "id": "alm",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {
     "en": "Application lifecycle (ALM)",
     "fr": "Cycle de vie des applications (ALM)"
@@ -788,6 +788,56 @@
           "label": {
             "en": "Notes",
             "fr": "Notes"
+          }
+        },
+        {
+          "key": "agent",
+          "type": "choice",
+          "label": {
+            "en": "Agent",
+            "fr": "Agent"
+          },
+          "options": [
+            {
+              "key": "kaby",
+              "label": {
+                "en": "Kaby",
+                "fr": "Kaby"
+              },
+              "color": "purple"
+            },
+            {
+              "key": "recette-continue",
+              "label": {
+                "en": "Continuous test",
+                "fr": "Recette continue"
+              },
+              "color": "blue"
+            },
+            {
+              "key": "kpm",
+              "label": {
+                "en": "KPM",
+                "fr": "KPM"
+              },
+              "color": "gray"
+            }
+          ]
+        },
+        {
+          "key": "model",
+          "type": "text",
+          "label": {
+            "en": "Model",
+            "fr": "Modèle"
+          }
+        },
+        {
+          "key": "cost",
+          "type": "text",
+          "label": {
+            "en": "Cost",
+            "fr": "Coût"
           }
         }
       ]

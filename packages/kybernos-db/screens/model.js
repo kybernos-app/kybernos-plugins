@@ -7,6 +7,7 @@ const QS = new URLSearchParams(location.search), DB = QS.get('db') || '', LANG =
 /* what an app draws its own way (see listBody in app.js) */
 /* `hold[table](changes, go)`: asked before records change, [[record, values]]; true when a question is on screen, whose answer runs `go` */
 const PARTS = { moved: {}, hold: {}, list: {}, top: {}, below: {}, page: {}, tail: {}, field: {}, after: [], calc: [] };
+PARTS.wide = Object.assign({}, PARTS.wide, { test_run: { status: 148, agent: 134, '%progress': 112, '%failed': 64, version: 160 } });
 const kt = (fr, en) => LANG === 'fr' ? fr : en;
 const host = name => { try { const f = parent !== window && parent[name]; return typeof f === 'function' ? f : null; } catch { return null; } };
 async function api(method, path, body) {
@@ -20,7 +21,7 @@ const qs = o => '?' + new URLSearchParams({ db: DB, ...o });
 /* what each table of the ALM is called, and how its record is laid out: main (two columns), then sections (title in English, open or not, columns) */
 const W = 'half';
 const LAY = {
-  test_run: { en: 'Test Run', fr: 'Recette', icon: 'circle-play', main: [['title', 'project', 'version'], ['status', 'platform', '%progress', '%failed']], secs: [['Plans', 1, [['plans']]], ['Dates', 1, [['started_on'], ['ended_on']]], ['Environment', 0, [['environment'], ['commits']]], ['Notes', 0, [['notes']]]], cols: ['status', '%progress', '%failed', 'version'], std: ['title', 'status', 'version', 'platform'], sort: 'started_on', done: ['done'], by: 'version', act: ['running', 'done', 'Finish', 'Terminer', 'Reopen', 'Rouvrir'] },
+  test_run: { en: 'Test Run', fr: 'Recette', icon: 'circle-play', main: [['title', 'project', 'version'], ['status', 'platform', '%progress', '%failed']], secs: [['Plans', 1, [['plans']]], ['Dates', 1, [['started_on'], ['ended_on']]], ['Environment', 0, [['environment'], ['commits']]], ['Notes', 0, [['notes']]]], cols: ['status', '%progress', '%failed', 'agent', 'version'], std: ['title', 'status', 'version', 'platform'], sort: 'started_on', done: ['done'], by: 'version', act: ['running', 'done', 'Finish', 'Terminer', 'Reopen', 'Rouvrir'] },
   bug: { en: 'Bug', fr: 'Bug', icon: 'bug', main: [['title', 'project', 'seen_in', 'found_in'], ['status', 'severity', 'nature', 'decision']], secs: [['Details', 1, [['summary'], ['description']]], ['Evidence', 1, [['evidence'], ['files']]], ['Test cases', 1, [['cases']]], ['Fix', 0, [['fix'], ['decision_note', 'notes']]]], cols: ['status', 'severity', 'seen_in'], std: ['title', 'status', 'severity', 'seen_in'], done: ['verified', 'released', 'duplicate', 'not_reproducible'], by: 'severity', act: ['open', 'verified', 'Verify', 'Vérifier', 'Reopen', 'Rouvrir'] },
   test_plan: { en: 'Test Plan', fr: 'Plan de test', icon: 'clipboard-list', main: [['title', 'project'], ['milestone']], secs: [['Scenarios', 1, [['scenarios']]], ['Extra cases', 0, [['cases']]], ['Notes', 0, [['notes']]]], cols: ['milestone', 'project'], std: ['title', 'project', 'milestone'] },
   test_scenario: { en: 'Test Scenario', fr: 'Scénario', icon: 'route', main: [['title'], ['project', '%cases']], secs: [['Description', 1, [['description']]]], cols: ['%cases', 'project'], std: ['title', 'project'] },
@@ -230,7 +231,7 @@ function sideOf() {
 /* what a record holds in the base: the fields it shows, and the ones only an editor writes (LAY.hide) */
 const held = d => [...vf(d).filter(f => !f.calc), ...d.kept];
 const toRow = (d, r) => {
-  const o = { name: r.id, _c: +new Date(r.created.at), _m: +new Date(r.modified.at), _by: who(r.created.by), _mby: who(r.modified.by), _like: PINS.has(r.id) ? 1 : 0, _smp: isSmp(r.created.by) };
+  const o = { name: r.id, _c: +new Date(r.created.at), _m: +new Date(r.modified.at), _by: who(r.created.by), _byRaw: r.created.by || '', _mby: who(r.modified.by), _like: PINS.has(r.id) ? 1 : 0, _smp: isSmp(r.created.by) };
   held(d).forEach(f => { o[f.n] = inOf(f, r.values[f.k]); }); return o;
 };
 /* the sample data (samples.js): who wrote it, and how much of it each app has; null when this person does not decide about it */
@@ -266,13 +267,48 @@ function almCounts(r) {
 }
 function almRunState(d, r) { return fld(d, 'status')?.keys?.[r.status] ?? r.status; }
 var ALM_PREV = ALM_PREV || new Map(), ALM_FLASH = ALM_FLASH || new Map();
-/** In the Test runs list, a running row carries its spinner and its live counters; a finished one stays a plain title. */
+/** The agent shown for a run: its own field when known, otherwise who started it. */
+function almAgentLabel(r) {
+  const own = typeof r.agent === 'string' ? r.agent.trim() : '';
+  if (own) return own;
+  if (r._by === 'Kaby') return 'Kaby';
+  if (r._byRaw === 'recette-continue') return kt('Recette continue', 'Continuous test');
+  if (r._byRaw === 'kpm-to-alm') return 'KPM';
+  if (r._by === 'Kybernos') return kt('Recette continue', 'Continuous test');
+  return r._by || 'Kaby';
+}
+function almAgentCell(r) {
+  return `<span class="alm-agent"><i class="alm-agent-ico" aria-hidden="true">${ic('bot', 14)}</i><span>${h(almAgentLabel(r))}</span></span>`;
+}
+/** A run's counters in one stable segmented bar: no badge grows, only the segment that changed lights up. */
+function almCounterBar(counts, flash) {
+  const [passed, failed, blocked, notRun] = counts, f = flash || {};
+  const changed = k => !!(f.at && f.prev && f.next && Date.now() - f.at < 1600 && f.prev[k] !== f.next[k]);
+  const parts = [];
+  if (passed > 0) parts.push(`<span class="alm-counter ok${changed(0) ? ' bump' : ''}"><i aria-hidden="true"></i>${passed} ${kt(passed === 1 ? 'fait' : 'faits', 'done')}</span>`);
+  parts.push(`<span class="alm-counter wait${changed(3) ? ' bump' : ''}"><i aria-hidden="true"></i>${notRun} ${kt('en attente', 'waiting')}</span>`);
+  if (failed > 0) parts.push(`<span class="alm-counter fail${changed(1) ? ' bump' : ''}"><i aria-hidden="true"></i>${failed} ${kt(failed === 1 ? 'échec' : 'échecs', 'failed')}</span>`);
+  if (blocked > 0) parts.push(`<span class="alm-counter hold${changed(2) ? ' bump' : ''}"><i aria-hidden="true"></i>${blocked} ${kt(blocked === 1 ? 'bloqué' : 'bloqués', 'blocked')}</span>`);
+  return `<span class="alm-counters" role="group" aria-label="${h(kt('Compteurs du run', 'Run counters'))}">${parts.join('')}</span>`;
+}
+/** In the Test runs list, a running row carries its segmented counters; its spinner and clock live in the État column. */
 function almRunListLead(d, r) {
   if (almRunState(d, r) !== 'running') return null;
   const counts = almCounts(r); if (!counts) return null;
-  const [passed, failed, blocked, notRun] = counts;
-  return `<span class="alm-row-live"><span class="alm-row-title"><i class="alm-spin" aria-hidden="true"></i>${h(r[d.title])}</span><span class="alm-row-chips"><span class="alm-chip ok">${passed} ${kt(passed === 1 ? 'fait' : 'faits', 'done')}</span><span class="alm-chip wait">${notRun} ${kt('en attente', 'waiting')}</span>${failed > 0 ? `<span class="alm-chip fail">${failed} ${kt(failed === 1 ? 'échec' : 'échecs', 'failed')}</span>` : ''}${blocked > 0 ? `<span class="alm-chip hold">${blocked} ${kt(blocked === 1 ? 'bloqué' : 'bloqués', 'blocked')}</span>` : ''}</span></span>`;
+  return `<span class="alm-row-live"><span class="alm-row-title">${h(r[d.title])}</span>${almCounterBar(counts, ALM_FLASH.get(r.name))}</span>`;
 }
+/** The État cell of a running test run: spinner and ticking clock when /alm-live reports it, "Sans activité" otherwise. */
+PARTS.statusCell = (d, r, f) => {
+  if (d.key !== 'test_run' || f.n !== d.status || almRunState(d, r) !== 'running') return null;
+  const st = fld(d, d.status), ro = !!(st && st.ro);
+  const since = Number(r._c), hasSince = Number.isFinite(since) && since > 0;
+  const last = Number(r._m || r._c), hasLast = Number.isFinite(last) && last > 0;
+  const sinceText = hasSince ? h(kt('depuis ', 'for ')) + `<span class="alm-elapsed" data-since="${since}">${h(almElapsed(Date.now() - since))}</span>` : h(kt('En cours', 'Running'));
+  const staleText = hasLast ? h(kt('dernière activité · ', 'last activity · ')) + h(ago(last)) : h(kt('Sans activité', 'No activity'));
+  const chev = ro ? '' : ic('chevron-down', 12);
+  const sel = ro ? '' : `<select data-st="${h(r.name)}" aria-label="${h(f.l)} ${T('of')} ${h(r.name)}">${f.o.map(o => `<option${o === r[f.n] ? ' selected' : ''}>${h(o)}</option>`).join('')}</select>`;
+  return `<span class="alm-state-cell"><span class="bs ${d.colors[r[f.n]] || 'gray'} alm-state-pill"><span class="alm-state-live"><i class="alm-spin" aria-hidden="true"></i>${h(r[f.n])}</span><span class="alm-state-stale">${h(kt('Sans activité', 'No activity'))}</span>${chev}${sel}</span><span class="alm-state-meta"><span class="alm-state-live">${sinceText}</span><span class="alm-state-stale">${staleText}</span></span></span>`;
+};
 /** Compact elapsed time for a running test run: seconds under a minute, then minutes, hours and days. */
 function almElapsed(ms) {
   const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
@@ -312,7 +348,12 @@ PARTS.top.test_run = (d, r) => {
   const running = runState === 'running'
     ? `<span class="alm-running"><i class="alm-spin" aria-hidden="true"></i><span>${hasSince ? h(kt('En cours depuis ', 'Running for ')) + `<span class="alm-elapsed" data-since="${since}">${h(almElapsed(Date.now() - since))}</span>` : h(kt('En cours', 'Running'))}</span></span>`
     : '';
-  return `<section class="fs alm-run"><div class="alm-run-head"><strong>${h(r[d.title])}</strong>${running}</div><div class="alm-counts" role="status">${counts.map((n, i) => `<span><b>${n}</b>${labels[i]}</span>`).join('')}</div></section>`;
+  const meta = `<div class="alm-meta" role="group" aria-label="${h(kt('Agent et exécution', 'Agent and execution'))}">
+    <span class="alm-meta-item"><i class="alm-agent-ico" aria-hidden="true">${ic('bot', 15)}</i><span><small>${h(kt('Agent', 'Agent'))}</small><b>${h(almAgentLabel(r))}</b></span></span>
+    <span class="alm-meta-item"><span><small>${h(kt('Modèle', 'Model'))}</small><b>${h(r.model || '—')}</b></span></span>
+    <span class="alm-meta-item"><span><small>${h(kt('Coût', 'Cost'))}</small><b>${h(r.cost || '—')}</b></span></span>
+  </div>`;
+  return `<section class="fs alm-run"><div class="alm-run-head"><strong>${h(r[d.title])}</strong>${running}</div>${meta}<div class="alm-counts" role="status">${counts.map((n, i) => `<span><b>${n}</b>${labels[i]}</span>`).join('')}</div></section>`;
 };
 /* numbers that come from other tables: the progress of a run, the last verdict of a case */
 function calc() {
@@ -328,7 +369,7 @@ function calc() {
       const prev = ALM_PREV.get(r.name);
       if (prev !== undefined && prev !== sig) {
         const p = prev.split('|').map(Number);
-        ALM_FLASH.set(r.name, { at: Date.now(), dir: counts.failed > p[1] || counts.blocked > p[2] ? 'down' : 'up' });
+        ALM_FLASH.set(r.name, { at: Date.now(), dir: counts.failed > p[1] || counts.blocked > p[2] ? 'down' : 'up', prev: p, next: [counts.passed, counts.failed, counts.blocked, counts.not_run] });
       }
       ALM_PREV.set(r.name, sig);
     });
