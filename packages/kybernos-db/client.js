@@ -5272,6 +5272,9 @@ window.__ModuleLoader__.load({
             h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
             h(ScreenFrame, { url: appsUrl(kt('fr', 'en'), kit !== null), title: 'Apps', chat: kit }))
         }
+        Page.Computers = () => h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': 'computers' },
+          h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
+          h(ScreenFrame, { url: BASE + '/screens/computers.html' + qs({ app: 'computers', lang: kt('fr', 'en') }), title: kt('Cloud et ordinateurs', 'Cloud & Computers') }))
         /** The screens of « Workspaces », drawn by the page of the core. `chat` as above; `go` moves each time the menu asks for a workspace. */
         Page.Workspaces = ({ chat = null, go = { to: '|', n: 0 } }) => {
           const [first] = useState(go.to) // the address stays: another one would load the page again
@@ -5491,6 +5494,10 @@ window.__ModuleLoader__.load({
           // Creations lists the apps and the menu row steps aside while it does (the registry is waited for, as the menu's is).
           ctx.effect(declareIn('__KB_CREATIONS__', () => [creationSource()]), 'kybernos-db: Creations source')
           ctx.effect(declareIn('__KB_LAUNCHER__', launcherTiles), 'kybernos-db: Applications tiles')
+          const fleet = { id: 'cloud-computers', label: { en: 'Cloud & Computers', fr: 'Cloud et ordinateurs' }, order: 42 }
+          ctx.effect(() => slots.inject(SLOT, () => slots.register({ name: SLOT, key: fleet.id }, Page.Computers)), 'kybernos-db: computers page')
+          ctx.effect(declareIn('__KB_MENU__', () => [{ ...fleet, group: 'business', icon: 'cloud', defaultShown: false }]), 'kybernos-db: computers menu')
+          ctx.effect(declareIn('__KB_LAUNCHER__', () => [{ ...fleet, art: 'resources', group: 3, open: () => window.__KB_OPEN__({ view: fleet.id }) }]), 'kybernos-db: computers tile')
           ctx.effect(() => { const seam = Object.freeze({ v: 1, openRow: openRowOf, modules: moduleSeam, Approvals: Page.Approvals, Agents: Page.Agents, Skills: Page.Skills, Apps: Page.Apps, Workspaces: Page.Workspaces, Creations: Page.Creations, Models: Page.Models }); window.__KB_TABLES__ = seam; return () => { if (window.__KB_TABLES__ === seam) delete window.__KB_TABLES__ } }, 'kybernos-db: a row opened from another page')
         } catch (e) { console.warn('[kybernos-db] page not mounted:', e) }
       }

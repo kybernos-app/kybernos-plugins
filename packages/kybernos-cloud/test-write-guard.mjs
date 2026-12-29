@@ -231,6 +231,14 @@ try {
   }
   for (const r of posts.filter((x) => x.session === true)) assert.equal(r.noSession, undefined, r.path + ': a route under the cookie rule needs no exception')
   assert.deepEqual(posts.filter((r) => r.session === true).map((r) => r.path).sort(), [...SESSION_WRITE_PATHS].sort(), 'lib-session-routes-test.mjs lists the routes under the cookie rule')
+  for (const route of mod.ROUTES.filter(r => r.path.startsWith('/kybernos-cloud/fleet'))) {
+    assert.ok(route.session && route.guarded, route.path)
+    if (route.method === 'POST') {
+      assert.equal(route.strict, true)
+      assert.equal((await send(route.path, { origin }, {})).status, 401, route.path)
+      assert.equal((await send(route.path, { origin: 'https://other.invalid', cookie: cookie() }, {})).status, 403, route.path)
+    }
+  }
   for (const path of STRICT_ONLY_EXCEPTIONS.keys()) {
     // What stays open is still not open to a program that sends no Origin, nor to a foreign page (nothing is read, so nothing is done).
     for (const [headers, label] of [[{}, 'no Origin'], [{ origin: 'http://evil.example', cookie: cookie() }, 'a foreign Origin']]) {

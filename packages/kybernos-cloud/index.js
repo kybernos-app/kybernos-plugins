@@ -60,6 +60,13 @@ import { activeServer, stateFileName, llmBase, publicProfile } from './server-pr
 import { agentsFile, readInstructions, writeInstructions } from './instructions.mjs'
 import { createKybyRoutes, pairingSupport } from './kyby.mjs'
 import { computersOf } from './computers-view.mjs'
+import { createFleetReader } from './computer-fleet.mjs'
+import { createFleetControl } from './fleet-control.mjs'
+import { createFleetProvision } from './fleet-create.mjs'
+import { createFleetAccess } from './fleet-access.mjs'
+import { createFleetMaintenance } from './fleet-maintenance.mjs'
+import { createFleetGpu } from './fleet-gpu.mjs'
+import { createFleetSpending } from './fleet-spending.mjs'
 import { createComputerSettings } from './computer-settings.mjs'
 import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
@@ -7213,6 +7220,14 @@ const computersRoute = async () => {
   return body
 }
 
+const fleetRoute = createFleetReader({ readState, isConnected, apiCall, activeSpace: espaceActif, server: resolveApi })
+const fleetDeps = { readState, isConnected, apiCall, activeSpace: espaceActif, server: resolveApi, changed: () => { computersAnswer.body = null } }
+const fleetControl = createFleetControl(fleetDeps)
+const fleetProvision = createFleetProvision(fleetDeps)
+const fleetAccess = createFleetAccess(fleetDeps)
+const fleetMaintenance = createFleetMaintenance(fleetDeps)
+const fleetGpu = createFleetGpu(fleetDeps)
+const fleetSpending = createFleetSpending(fleetDeps)
 const computerSettings = createComputerSettings({ readState, isConnected, apiCall, changed: () => { computersAnswer.body = null } })
 
 // Publishing an automation to one of those computers, and reading how it went (computers-publish.mjs): the page sends the definition, the platform keeps it
@@ -7708,6 +7723,19 @@ const ROUTES = [
   { path: '/kybernos-cloud/tasks/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => cloudTasks.stop(body) },
   { path: '/kybernos-cloud/tasks/dismiss', method: 'POST', guarded: true, strict: true, session: true, run: () => cloudTasks.dismiss() },
   { path: '/kybernos-cloud/computers', method: 'GET', guarded: true, run: computersRoute },
+  { path: '/kybernos-cloud/fleet', method: 'GET', guarded: true, session: true, run: fleetRoute },
+  { path: '/kybernos-cloud/fleet/control', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 8000, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetControl(body) },
+  { path: '/kybernos-cloud/fleet/offers', method: 'GET', guarded: true, session: true, run: () => fleetProvision.offers() },
+  { path: '/kybernos-cloud/fleet/gpu', method: 'GET', guarded: true, session: true, run: () => fleetGpu.get() },
+  { path: '/kybernos-cloud/fleet/spending', method: 'GET', guarded: true, session: true, run: req => fleetSpending.get(queryOf(req).get('id') ?? undefined) },
+  { path: '/kybernos-cloud/fleet/spending/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetSpending.set(body) },
+  { path: '/kybernos-cloud/fleet/gpu/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 24000, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetGpu.set(body) },
+  { path: '/kybernos-cloud/fleet/access', method: 'GET', guarded: true, session: true, run: req => fleetAccess.get(queryOf(req).get('id') ?? undefined) },
+  { path: '/kybernos-cloud/fleet/access/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 24000, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetAccess.set(body) },
+  { path: '/kybernos-cloud/fleet/maintenance', method: 'GET', guarded: true, session: true, run: req => fleetMaintenance.get(queryOf(req).get('id')) },
+  { path: '/kybernos-cloud/fleet/maintenance/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetMaintenance.set(body) },
+  { path: '/kybernos-cloud/fleet/create', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 8000, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetProvision.create(body) },
+  { path: '/kybernos-cloud/fleet/resize', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetProvision.resize(body) },
   { path: '/kybernos-cloud/computers/settings', method: 'GET', guarded: true, run: (req) => computerSettings.get(queryOf(req).get('id')) },
   { path: '/kybernos-cloud/computers/settings/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 8000, run: (req, body) => computerSettings.set(body) },
   // Sends (or takes away) automations on a computer: it writes on the person's behalf, so same origin strictly AND DSH's signed browser session.
