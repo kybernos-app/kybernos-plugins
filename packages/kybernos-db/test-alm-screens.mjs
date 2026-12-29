@@ -230,6 +230,60 @@ test('the live activity loop ticks the displayed elapsed time every second and s
   for (const c of ['.alm-run-head', '.alm-running', '.alm-spin', 'prefers-reduced-motion:no-preference']) assert.ok(css.includes(c), c)
 })
 
+test('the Test runs list shows a spinner and live counters for a running row, and a plain title once finished', () => {
+  const src = readFileSync(join(DIR, 'model.js'), 'utf8')
+  const slice = src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:'))
+  const keys = { passed: 'passed', failed: 'failed', blocked: 'blocked', not_run: 'not_run', 'En cours': 'running', 'Terminé': 'done' }
+  const make = (status) => {
+    const run = { name: 'one', title: 'Run', status }
+    const rows = [
+      { run: 'one', verdict: 'passed', evidence: 'proof' }, { run: 'one', verdict: 'passed', evidence: 'proof' },
+      { run: 'one', verdict: 'failed', evidence: 'proof' }, { run: 'one', verdict: 'blocked', evidence: 'proof' },
+      { run: 'one', verdict: 'not_run', evidence: '' }, { run: 'one', verdict: 'not_run', evidence: '' }, { run: 'one', verdict: 'not_run', evidence: '' },
+    ]
+    const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows }, test_run: { rows: [run] } }, fld: () => ({ keys }), kt: (fr, en) => en, h: String, run }
+    return JSON.parse(vm.runInNewContext(slice + "\ncalc(); JSON.stringify(almRunListLead({title:'title'}, run))", ctx))
+  }
+  const html = make('En cours')
+  assert.match(html, /class="alm-row-live"/)
+  assert.match(html, /class="alm-row-title".*class="alm-spin"/)
+  assert.match(html, /class="alm-chip ok">2 done</)
+  assert.match(html, /class="alm-chip wait">3 waiting</)
+  assert.match(html, /class="alm-chip fail">1 failed</)
+  assert.match(html, /class="alm-chip hold">1 blocked</)
+  assert.equal(make('Terminé'), null)
+})
+
+test('changed run counters mark the row for a green or red tick, never the first load', () => {
+  const src = readFileSync(join(DIR, 'model.js'), 'utf8')
+  const slice = src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:'))
+  const keys = { passed: 'passed', failed: 'failed', blocked: 'blocked', not_run: 'not_run', 'En cours': 'running', 'Terminé': 'done' }
+  const run = { name: 'one', title: 'Run', status: 'En cours' }
+  const rows = [{ run: 'one', verdict: 'not_run', evidence: '' }, { run: 'one', verdict: 'not_run', evidence: '' }, { run: 'one', verdict: 'not_run', evidence: '' }]
+  const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows }, test_run: { rows: [run] } }, fld: () => ({ keys }), kt: (fr, en) => en, h: String, run }
+  const out = vm.runInNewContext(slice + `
+    calc();
+    var first = ALM_FLASH.size;
+    BYKEY.test_result.rows[0].verdict = 'passed'; BYKEY.test_result.rows[0].evidence = 'proof'; calc();
+    var up = (ALM_FLASH.get('one') || {}).dir;
+    BYKEY.test_result.rows[1].verdict = 'failed'; BYKEY.test_result.rows[1].evidence = 'failed proof'; calc();
+    var down = (ALM_FLASH.get('one') || {}).dir;
+    JSON.stringify({ first, up, down, progress: run['%progress'], failed: run['%failed'] });
+  `, ctx)
+  assert.deepEqual(JSON.parse(out), { first: 0, up: 'up', down: 'down', progress: 67, failed: 1 })
+})
+
+test('the Test runs list polls live activity and counters faster, and carries its tick hooks', () => {
+  const app = readFileSync(join(DIR, 'app.js'), 'utf8')
+  assert.match(app, /d\.key === 'test_run' \? ' alm-run-list'/)
+  const smart = readFileSync(join(DIR, 'smart.js'), 'utf8')
+  assert.match(smart, /almRunListLead\(d, r\)/)
+  const comment = readFileSync(join(DIR, 'comment.js'), 'utf8')
+  for (const re of [/function almTickRows/, /ALM_FLASH\.get\(run\)/, /classList\.toggle\('is-live'/, /function watchAlmLive/, /setInterval\(watchAlmLive, 1000\)/, /\}, 1250\)/]) assert.match(comment, re)
+  const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
+  for (const c of ['.alm-run-list', '.alm-row-live', '.alm-row-chips', '.alm-chip.ok', '.alm-chip.fail', 'almTickUp', 'almTickDown']) assert.ok(css.includes(c), c)
+})
+
 test('the state classes the scripts put on <body> are inside the scope of the stylesheet', () => {
   // `:where(.kbsc) .mini` never matches a body that holds both classes: the menu did not fold and the comment panel hid the page (2026-12-26)
   const html = readFileSync(join(DIR, 'index.html'), 'utf8')
