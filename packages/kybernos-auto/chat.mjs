@@ -24,6 +24,8 @@ import { workStrategies } from './work-strategy.mjs'
 import { empreinte } from './memoire.mjs'
 import { nomRoute, refusAcces, refusCle } from './cles.mjs'
 import { ollamaBase, remote } from './local-reader.mjs'
+import { modelePool, notePool, entryOf, slotPick, statusOfFailure, providerSlot } from './pool-routing.mjs'
+import { isSiblingRoute, logicalRoute } from '../kybernos-models/key-pool.mjs'
 import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable, reglesDuChat, conforme, suiteDuChat, plusDeReflexion } from './routing.mjs'
 import { detecterPrivees } from './detection-privee.mjs'
 
@@ -698,8 +700,10 @@ export function createChatRouting (io) {
   const renvoyes = new Set()
   const dejaLu = (messages) => { const p = messagesDeLaPersonne(messages); return p.length > 0 && p.every((m) => renvoyes.has(m.id)) }
   const basculer = (agent, payload, pick, effort) => {
-    const coupe = pick.indexOf('/')
-    agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1), ...(typeof effort === 'string' ? { reasoningEffort: effort } : {}) })
+    // Provider key pool: the logical pick runs on the slot of the key this chat is sticky to (unchanged when the provider has no pool).
+    const actuel = slotPick(io.clePool, pick, agent && agent.id)
+    const coupe = actuel.indexOf('/')
+    agent.model.select({ provider: actuel.slice(0, coupe), model: actuel.slice(coupe + 1), ...(typeof effort === 'string' ? { reasoningEffort: effort } : {}) })
     const renvoyer = () => {
       const miens = (Array.isArray(payload.messages) ? payload.messages : []).filter((m) => m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')).map((m) => ({ ...m, id: randomUUID() }))
       for (const m of miens) { renvoyes.add(m.id); if (renvoyes.size > 500) renvoyes.delete(renvoyes.values().next().value) }
@@ -875,6 +879,17 @@ export function createChatRouting (io) {
       const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
       voir(agent)
       if (id === '') return next()
+      // Provider key pool (kybernos-models/key-pool.mjs): a chat on a pooled provider is moved to the slot of its sticky key, so
+      // manual chats and Auto chats both use the pool. Auto reasons in logical routes: a sibling provider in the step's selection
+      // is read as its logical provider from here on.
+      try {
+        const liveNow = agent.model && typeof agent.model.current === 'function' ? agent.model.current() : null
+        const moved = modelePool(io.clePool, liveNow, id)
+        if (moved !== null && typeof agent.model.select === 'function') agent.model.select({ provider: moved.provider, model: moved.model })
+        if (payload.modelSelection && typeof payload.modelSelection.provider === 'string' && isSiblingRoute(payload.modelSelection.provider)) {
+          payload.modelSelection = { ...payload.modelSelection, provider: logicalRoute(payload.modelSelection.provider) }
+        }
+      } catch (e) { log('routing: provider key pool remap failed: ' + String(e && e.message ? e.message : e)) }
       if (payload.step !== 1 && (estMembre(agent) || !messagesDeLaPersonne(payload.messages).some(m => m.source?.form !== 'snapshot'))) return next()
       if (estMembre(agent)) {
         const r = await onPreStepMembre(payload, next, agent, id)
@@ -1009,7 +1024,7 @@ export function createChatRouting (io) {
     if (perso.length === 0) return next()
     const ancien = rec !== undefined && rec !== null ? rec : {}
     if (sel === null || sel === undefined || ancien.cause === 'delegation' || ancien.cause === 'given') return next()
-    const courant = sel.provider + '/' + sel.model
+    const courant = logicalRoute(sel.provider) + '/' + sel.model
     const effortIci = sel.reasoningEffort ?? null
     const reprise = ancien.adopter === true
     if (!reprise) {
@@ -1130,10 +1145,30 @@ export function createChatRouting (io) {
     if (downstream !== undefined && downstream !== null && downstream.kind === 'retry') return downstream
     try {
       const courant = agent.model.current()
-      const failed = courant ? courant.provider + '/' + courant.model : rec.pick
-      if (payload.signal?.aborted || (payload.config?.model && payload.config.provider + '/' + payload.config.model !== failed)) return downstream
+      const failed = courant ? logicalRoute(courant.provider) + '/' + courant.model : rec.pick
+      if (payload.signal?.aborted || (payload.config?.model && logicalRoute(payload.config.provider) + '/' + payload.config.model !== failed)) return downstream
       io.note(failed, { etat: 'bascule', code, message: payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message.slice(0, 300) : '' })
       const tried = Array.isArray(rec.tried) ? rec.tried.concat([failed]) : [failed]
+      // Provider key pool: a failing key of a pooled provider moves the chat to the next healthy key of the SAME provider and
+      // model before another model is tried. The chosen key is selected for the next message (the engine fixes a step's model).
+      try {
+        if (courant && io.clePool) {
+          const logRoute = logicalRoute(courant.provider)
+          const entries = io.clePool.list().pools[logRoute]
+          if (Array.isArray(entries) && entries.length > 0) {
+            const pf = payload.failure && typeof payload.failure === 'object' ? payload.failure : {}
+            const pstatus = statusOfFailure(pf)
+            notePool(io.clePool, courant.provider, { ...(pstatus === null ? {} : { status: pstatus }), code, message: typeof pf.message === 'string' ? pf.message : '' })
+            const nextSlot = providerSlot(io.clePool, logRoute, id)
+            if (nextSlot !== null && nextSlot !== courant.provider) {
+              agent.model.select({ provider: nextSlot, model: courant.model })
+              memoire(id, { tried, pick: failed, notice: null })
+              log('routing: ' + id + ' ' + failed + ' → next key slot ' + nextSlot + ' (' + code + ')')
+              return downstream
+            }
+          }
+        }
+      } catch (e) { /* fall through to the usual failover */ }
       // The account's own budget refused the call (Kybernos Cloud: « budget_held », or « insufficient_quota » when the call's worst case
       // does not fit in what is left): a DEARER model of that route would be refused the same way (seen live 2026-12-08: sonnet → opus), but a
       // CHEAPER one may fit (golden recette 2026-12-09, K.27: a Free account refused Sonnet with Kaby's long prompt while Haiku answered). So
@@ -1155,12 +1190,13 @@ export function createChatRouting (io) {
       const candidats = (rec.chain || []).concat(gratuits.filter((c) => (rec.chain || []).indexOf(c) < 0))
       const refusees = await clesRefusees()
       const selected = agent.model.current()
-      if (payload.signal?.aborted || (selected && selected.provider + '/' + selected.model !== failed)) return downstream
+      if (payload.signal?.aborted || (selected && logicalRoute(selected.provider) + '/' + selected.model !== failed)) return downstream
       const suite = io.sains(candidats.filter((c) => !refusees.has(c.slice(0, c.indexOf('/'))) && tried.indexOf(c) < 0 && !(enPanne && c.slice(0, c.indexOf('/')) === route) && !(compte && c.slice(0, c.indexOf('/')) === route && !moinsCher(c))))
       const to = suite[0]
       if (to === undefined) { memoire(id, { tried, notice: { from: failed, to: null, code, at: now() } }); return downstream }
-      const coupe = to.indexOf('/')
-      agent.model.select({ provider: to.slice(0, coupe), model: to.slice(coupe + 1) })
+      const choisi = slotPick(io.clePool, to, id)
+      const coupe = choisi.indexOf('/')
+      agent.model.select({ provider: choisi.slice(0, coupe), model: choisi.slice(coupe + 1) })
       memoire(id, { tried, pick: to, effort: null, notice: { from: failed, to, code, at: now() } })
       log('routing: ' + id + ' ' + failed + ' → ' + to + ' (' + code + ')')
     } catch (e) { log('routing: request-error hook failed: ' + String(e && e.message ? e.message : e)) }
@@ -1177,7 +1213,7 @@ export function createChatRouting (io) {
       if (u === null || typeof u !== 'object' || agent === null || agent === undefined) return
       const c = typeof agent.model === 'object' && agent.model !== null && typeof agent.model.current === 'function' ? agent.model.current() : null
       if (c === null || c === undefined) return
-      if (typeof io.cache === 'function') io.cache(c.provider + '/' + c.model, Number(u.inputTokens) || 0, Number(u.cacheReadTokens) || 0, Number(u.outputTokens) || 0)
+      if (typeof io.cache === 'function') io.cache(logicalRoute(c.provider) + '/' + c.model, Number(u.inputTokens) || 0, Number(u.cacheReadTokens) || 0, Number(u.outputTokens) || 0)
       // What this question cost, as the provider counted it (the « Why » pane's « This question »).
       try {
         const d = io.decisions()
@@ -1535,7 +1571,7 @@ export function createChatRouting (io) {
       if (!estFinEnErreur(c)) {
         if (ecrit) { yield c; continue }
         attente.push(c)
-        if (estContenu(c)) { ecrit = true; pannes.delete(options.sessionId); if (typeof io.cleMarche === 'function') io.cleMarche(route); yield * attente.splice(0) }
+        if (estContenu(c)) { ecrit = true; pannes.delete(options.sessionId); if (typeof io.cleMarche === 'function') io.cleMarche(route); try { notePool(io.clePool, route, null) } catch (e) { /* pool state is best effort */ } yield * attente.splice(0) }
         continue
       }
       const f = c.reason.failure !== null && typeof c.reason.failure === 'object' ? c.reason.failure : {}
@@ -1546,7 +1582,17 @@ export function createChatRouting (io) {
       // sentence. One model only (403, a plan that does not hold it): another model answers, of the same provider too.
       const acces = refusAcces(f)
       const cleKo = acces && refusCle(route, f)
-      if (cleKo && typeof io.refuserCle === 'function') await io.refuserCle(route)
+      // A pooled provider keeps its other keys: the refused key is noted (401/403 -> disabled softly) and the logical route is
+      // not put aside. A provider without a pool keeps the old behaviour (the whole route is left out until its key changes).
+      let pooled = false
+      try { pooled = entryOf(io.clePool, route) !== null } catch (e) { pooled = false }
+      if (pooled) {
+        try {
+          const status = statusOfFailure(f)
+          notePool(io.clePool, route, { ...(status === null ? {} : { status }), code: typeof f.code === 'string' ? f.code : '', message: typeof f.message === 'string' ? f.message : '' })
+        } catch (e) { /* the call keeps its own failure */ }
+      }
+      if (cleKo && !pooled && typeof io.refuserCle === 'function') await io.refuserCle(route)
       // (A probe, which has no chat, keeps the engine's own code: the health of the models reads it.)
       const fin = cleKo && options.sessionId ? { ...c, reason: { ...c.reason, failure: { ...f, code: CODE_CLE, message: 'The ' + nomRoute(route) + ' key was refused. Check it in AI Providers and Models.' } } } : c
       // Out of order for a moment (500, 429, no network): the engine tries the same model again by itself. At the third failure in a row of the
@@ -1600,7 +1646,11 @@ export function createChatRouting (io) {
           try {
             const ref = agentsVus.get(id)
             const agent = ref === undefined ? undefined : ref.deref()
-            if (agent !== undefined) agent.model.select({ provider, model, ...(effort === undefined ? {} : { reasoningEffort: effort }) })
+            if (agent !== undefined) {
+              const actuel = slotPick(io.clePool, vers, id)
+              const pc = actuel.indexOf('/')
+              agent.model.select({ provider: actuel.slice(0, pc), model: actuel.slice(pc + 1), ...(effort === undefined ? {} : { reasoningEffort: effort }) })
+            }
           } catch (e) { log('routing: ' + id + ': the next message could not be moved to ' + vers + ': ' + String(e && e.message ? e.message : e)) }
           memoire(id, { pick: vers, effort: effort ?? null, tried: [...new Set((rec && Array.isArray(rec.tried) ? rec.tried : []).concat([de]))], notice: { from: de, to: vers, code, at: now() } })
           log('routing: ' + id + ' ' + de + ' → ' + vers + ' (same turn)')

@@ -96,6 +96,7 @@ export const refuserListe = (liste, connus) => {
   return null
 }
 
+import { isSiblingRoute } from '../kybernos-models/key-pool.mjs'
 // ── reading the host's services (settings + credentials): never throws ───────────────────────────────────────────────────
 const profilLocal = (route, profil) => {
   if (OLLAMA.test(route)) return true
@@ -188,13 +189,20 @@ async function profileModels (services) {
     }
     const sortie = []
     for (const route of Object.keys(profils)) {
+      // A sibling key profile of a provider pool is an implementation slot: never a provider or a model Auto may choose.
+      if (isSiblingRoute(route)) continue
       const profil = profils[route] !== null && typeof profils[route] === 'object' ? profils[route] : {}
       const ids = []
       for (const mo of (Array.isArray(profil.models) ? profil.models : [])) if (mo !== null && typeof mo === 'object' && typeof mo.id === 'string' && mo.id !== '') ids.push(mo.id)
       const dessus = profil.modelOverrides !== null && typeof profil.modelOverrides === 'object' ? profil.modelOverrides : {}
       for (const id of Object.keys(dessus)) if (id !== '') ids.push(id)
       if (ids.length === 0) continue
-      const est = COMPTES.indexOf(route) >= 0 && !profil.apiKeyEnv ? await compteOuvert(route) : await connecte(profil)
+      let est = COMPTES.indexOf(route) >= 0 && !profil.apiKeyEnv ? await compteOuvert(route) : await connecte(profil)
+      // A pooled provider is connected while at least one of its keys is usable (the pool's own health: disabled or cooling keys do not count).
+      const keysPool = services !== null && services !== undefined && services.clePool && typeof services.clePool.list === 'function' ? services.clePool.list().pools[route] : undefined
+      if (est && Array.isArray(keysPool) && keysPool.length > 0) {
+        try { est = typeof services.clePool.available === 'function' && services.clePool.available(route).length > 0 } catch (e) { est = false }
+      }
       const locale = profilLocal(route, profil)
       const vu = new Set()
       for (const id of ids) {

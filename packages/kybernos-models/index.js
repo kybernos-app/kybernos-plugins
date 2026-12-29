@@ -538,7 +538,7 @@ export const kbPoolMount = (register, deps, file = POOL_STORE_FILE, options = {}
       if (ref === '') { sendJson(res, 400, { ok: false, error: 'no-key-ref' }); return }
       const existing = pool.list().pools[route] || []
       if (existing.length > 0) { sendJson(res, 200, { ok: true, entry: existing[0], existed: true }); return }
-      reply(res, { ...pool.add(route, { ref, label: 'Key 1' }), existed: false })
+      reply(res, { ...pool.add(route, { ref, label: 'Key 1', slot: 1 }), existed: false })
       return
     }
     // op 'add': a new key for this provider.
@@ -547,7 +547,7 @@ export const kbPoolMount = (register, deps, file = POOL_STORE_FILE, options = {}
     if (credentials === null || credentials === undefined || typeof credentials.set !== 'function') { sendJson(res, 501, { ok: false, error: 'no-credentials' }); return }
     let entries = pool.list().pools[route] || []
     if (entries.length === 0 && typeof profile.apiKeyEnv === 'string' && profile.apiKeyEnv !== '') {
-      const first = pool.add(route, { ref: profile.apiKeyEnv, label: 'Key 1' })
+      const first = pool.add(route, { ref: profile.apiKeyEnv, label: 'Key 1', slot: 1 })
       if (!first.ok) { reply(res, first); return }
       entries = pool.list().pools[route]
     }
@@ -585,7 +585,7 @@ export const kbPoolMount = (register, deps, file = POOL_STORE_FILE, options = {}
         await settings.mutate('llm-pi-ai', ops, revision)
         wroteSettings = true
       }
-      const added = pool.add(route, { ref, label: typeof body.label === 'string' && body.label !== '' ? body.label : 'Key ' + slot, weight: body.weight })
+      const added = pool.add(route, { ref, label: typeof body.label === 'string' && body.label !== '' ? body.label : 'Key ' + slot, weight: body.weight, slot })
       if (!added.ok) throw new Error('pool add failed: ' + String(added.error || ''))
       sendJson(res, 200, { ok: true, entry: added.entry, slot })
     } catch (e) {

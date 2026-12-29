@@ -90,6 +90,7 @@ const cleanEntry = (raw) => {
   if (!isPlain(raw) || typeof raw.id !== 'string' || raw.id === '' || typeof raw.ref !== 'string' || REF.test(raw.ref) !== true) return null
   return {
     id: raw.id,
+    slot: Number.isInteger(raw.slot) && raw.slot >= 1 ? raw.slot : null,
     ref: raw.ref,
     label: text(raw.label, 120),
     weight: positive(raw.weight),
@@ -196,9 +197,10 @@ export function createKeyPool (options = {}) {
       const entries = state.pools[route] || (state.pools[route] = [])
       let id = 'k_' + randomUUID().replace(/-/g, '').slice(0, 10)
       while (find(state, route, id) !== undefined) id = 'k_' + randomUUID().replace(/-/g, '').slice(0, 10)
-      const entry = { id, ref, label: text(input.label, 120), weight: positive(input.weight), disabled: false, disabledAt: null, disabledReason: null, lastUsedAt: null, lastOkAt: null, lastError: null, lastErrorStatus: null, fails: 0, cooldownUntil: null }
+      const slotValue = Number.isInteger(input.slot) && input.slot >= 1 ? input.slot : entries.length + 1
+      const entry = { id, slot: slotValue, ref, label: text(input.label, 120), weight: positive(input.weight), disabled: false, disabledAt: null, disabledReason: null, lastUsedAt: null, lastOkAt: null, lastError: null, lastErrorStatus: null, fails: 0, cooldownUntil: null }
       entries.push(entry)
-      note(state, { route, id, event: 'added', detail: 'slot ' + entries.length })
+      note(state, { route, id, event: 'added', detail: 'slot ' + slotValue })
       try { writePool(state, file) } catch (e) { return { ok: false, error: 'write-failed', detail: String(e && e.message ? e.message : e) } }
       return { ok: true, entry: publicEntry(entry) }
     },
