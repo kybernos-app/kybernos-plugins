@@ -1350,10 +1350,11 @@ const kbScope = (sid) => (typeof sid === 'string' && sid.length > 0) ? sid : kbS
 // DSH 0.4 moved the timer to the standard service namespace.
 const kbRcContracts = /^v?0\.4\.0(?:-rc\.|\+|$)/.test(globalThis.window?.__DSH_BOOT__?.release?.version || '')
 const kbTimerKey = kbRcContracts ? 'std:timer' : 'timer'
+const kbLocation = path => kbRcContracts ? { path } : path
 const kbWf = () => ((kbCtx !== null && kbCtx !== undefined && kbCtx.remote !== null && kbCtx.remote !== undefined && kbCtx.remote.workspaceFiles !== null && kbCtx.remote.workspaceFiles !== undefined) ? kbCtx.remote.workspaceFiles : null)
 
 const kbReadText = async (wf, path, limit) => {
-  const res = await wf.read(kbScope(kbSid), path, { offset: 1, limit: limit === undefined ? 4000 : limit })
+  const res = await wf.read(kbScope(kbSid), kbLocation(path), { offset: 1, limit: limit === undefined ? 4000 : limit })
   if (res === null || res === undefined) return ''
   if (typeof res.text === 'string') return res.text
   if (res.value !== null && res.value !== undefined && typeof res.value.text === 'string') return res.value.text
@@ -1363,7 +1364,7 @@ const kbReadText = async (wf, path, limit) => {
 const kbListDir = async (wf, dir) => {
   const scope = kbScope(kbSid)
   let res = null
-  try { res = await wf.list(scope, dir) } catch (e) { return null }
+  try { res = await wf.list(scope, kbLocation(dir)) } catch (e) { return null }
   if (res === null || res === undefined || res.ok === false) return null
   const val = (res.value !== null && res.value !== undefined) ? res.value : res
   return Array.isArray(val.entries) === true ? val.entries : []

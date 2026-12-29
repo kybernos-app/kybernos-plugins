@@ -4351,7 +4351,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
     }
 
     return {
-      inject: ['timer', 'slots'],
+      inject: ['slots'],
       // AGENTS.md rule 2: a bundle must never stop DSH from starting. The effects inside are guarded one by one;
       // this net catches whatever else (a missing service) so the failure only costs this bundle's UI.
       apply(ctx) { try { apply(ctx) } catch (e) { try { console.error('[kybernos-composio] client not mounted', e) } catch (e2) { /* console unavailable */ } } },
