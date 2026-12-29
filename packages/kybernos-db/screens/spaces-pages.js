@@ -18,11 +18,36 @@ const SRK = { app: ['App', 'plug'], api: ['API', 'braces'], mcp: [wqT('Serveur M
 const VLK = { login: wqT('Identifiant', 'Login'), apikey: wqT('Clé d’API', 'API key'), card: wqT('Carte', 'Card'), secret: 'Secret' };
 
 /* ---------- the pages ---------- */
+const viewerTitle = () => wqT('Lecture des documents', 'Document viewers');
+const viewerSection = id => sec(viewerTitle(), rdS(wsViewerState.get(id), p => {
+  const label = p.count === 0 ? wqT('Moi uniquement', 'Only me') : wqT(`Membres autorisés : ${p.count}`, `Allowed members: ${p.count}`);
+  return lines([it('file', label, wqT('Consultation et téléchargement', 'View and download'), btnS('wsviewers:' + id, wqT('Choisir', 'Choose'), 'soft'))]) + (p.count ? btnS('wsclearviewers:' + id, wqT('Retirer tous les accès', 'Revoke all viewers')) : '');
+}), '', wqT('Uniquement les documents ajoutés ici, actuels et futurs. Les fichiers des chats et le dossier ne sont pas partagés.', 'Only current and future documents added here. Chat files and the workspace folder are not shared.'));
+let viewerDraft = null;
+const drawViewers = () => {
+  const d = viewerDraft; if (!d) return;
+  const content = long('wsviewers', d.members, person => it('user', person.name, '', `<button class="msw" role="switch" aria-label="${h(person.name)}" aria-checked="${d.chosen.has(person.id)}" data-a="wsviewer:${h(person.id)}"><i></i></button>`), wqT('Aucun autre membre actif.', 'No other active members.'));
+  dlg(viewerTitle(), `<p>${wqT('Ces membres pourront télécharger les documents actuels et futurs de cet espace. Ils ne pourront pas les modifier.', 'These members can download current and future documents in this workspace. They cannot change them.')}</p>` + content, cancelB() + (d.members.length ? btnS('wssaveviewers', wqT('Enregistrer', 'Save'), 'dark') : ''), 'sm');
+  MK.dlg = drawViewers;
+};
+const changeViewers = async (id, rev, teamId, viewerIds) => {
+  const r = await spCall('POST', wsViewerPath, { workspaceId: id, rev, teamId, viewerIds });
+  await READ.viewers(id);
+  const state = wsViewerState.get(id);
+  const saved = spOk(r) && state?.rev === r.j.rev && state?.count === viewerIds.length;
+  spDone(saved || wqT('Accès non confirmé. Vérifie la liste des membres.', 'Access not confirmed. Review the member list.'), wqT('Accès aux documents mis à jour', 'Document access updated'));
+};
+const workspaceDocuments = x => {
+  const access = wsFileAccess.get(x.id), owner = access === 'owner';
+  if (access === 'private') return sec('Documents', `<p class="hint">${wqT('Ces documents sont privés.', 'These documents are private.')}</p>`);
+  const content = rdS(wsFiles.get(x.id), l => long('files' + x.id, l, f => it('file', f.name, [bytes1(f.size), agoT(f.at), f.context && wqT('Partagé avec Kaby', 'Shared with Kaby')].filter(Boolean).join(', '), go1, `wsfile:${x.id}|${f.id}`), owner ? wqT('Ajoute un fichier sans ouvrir de chat.', 'Add a file without opening a chat.') : wqT('Aucun document.', 'No documents.')));
+  return sec('Documents', content, owner ? btnS('wsupload:' + x.id, wqT('Ajouter un fichier', 'Add a file'), 'soft', 'upload') : '', owner ? wqT('Copie locale, 5 Mo maximum. Ouvre un document texte pour autoriser Kaby à en lire un extrait.', 'Local copy, up to 5 MB. Open a text document to let Kaby read an excerpt.') : access === 'reader' ? wqT('Lecture seule', 'Read only') : '');
+};
 const policyView = x => {
   const title = wqT('Accès au contexte', 'Context access');
   const intro = pgS(title, wqT('Choisis les chats qui reçoivent automatiquement les consignes, les dossiers, les notes et les extraits autorisés de cet espace.', 'Choose which chats automatically receive this workspace’s instructions, folder list, notes and approved excerpts.'));
   const policy = wsPolicies.get(x.id);
-  if (policy === 'local-only') return intro + `<p class="hint mkin">${wqT('Modifie cet accès sur l’ordinateur qui héberge cet espace.', 'Manage access on the computer that hosts this workspace.')}</p>`;
+  if (policy === 'local-only') return intro + `<p class="hint mkin">${wqT('Seul le propriétaire peut modifier les accès.', 'Only the owner can change access.')}</p>`;
   return intro + `<div class="mcols"><div>${rdS(policy, p => {
     const choices = `<div class="mks" role="radiogroup" aria-label="${title}">${[
       ['all', 'messages-square', wqT('Tous les chats', 'All chats'), wqT('Y compris les prochains chats de cet espace.', 'Includes future chats in this workspace.')],
@@ -31,7 +56,7 @@ const policyView = x => {
     ].map(([mode, icon, name, sub]) => radio(`wspolicy:${x.id}|${mode}`, p.mode === mode, icon, name, sub)).join('')}</div>`;
     const chats = p.mode === 'selected' ? sec(wqT('Chats autorisés', 'Allowed chats'), long('policy' + x.id, x.chats, c => it('message-circle', c.t, c.at ? agoT(c.at) : '', `<button class="msw" role="switch" aria-label="${h(c.t)}" aria-checked="${p.sessionIds.includes(c.id)}" data-a="${h('wspickchat:' + x.id + '|' + c.id)}"><i></i></button>`), wqT('Aucun chat à sélectionner. Commence un chat dans cet espace.', 'No chats to select. Start a chat in this workspace.')), `<small>${p.sessionIds.length}</small>`) : '';
     return sec(wqT('Partage automatique', 'Automatic sharing'), choices) + chats;
-  })}<p class="hint">${wqT('Ce choix ne modifie pas les droits sur les fichiers, les consignes enregistrées dans AGENTS.md ni les messages déjà envoyés.', 'This does not change file permissions, instructions saved in AGENTS.md or messages already sent.')}</p></div></div>`;
+  })}<p class="hint">${wqT('Ce choix ne modifie pas les droits sur les fichiers, les consignes enregistrées dans AGENTS.md ni les messages déjà envoyés.', 'This does not change file permissions, instructions saved in AGENTS.md or messages already sent.')}</p>${viewerSection(x.id)}</div></div>`;
 };
 const saveChatPolicy = async (id, policy, mode, sessionIds) => {
   if (wsPolicyWrites.has(id)) return;
@@ -54,7 +79,7 @@ const V1 = {
   ctx: x => pgS(wqT('Contexte', 'Context'), wqT('Choisis ce que Kaby et tes agents reçoivent. Dans Accès, précise quels chats en bénéficient.', 'Choose what Kaby and your agents receive. In Access, choose which chats receive it.')) + `<div class="mcols"><div>${sec(wqT('Instructions', 'Instructions'), rdS(x.instr, i => ed(PT(x, 'instr.text'), i.text, wqT('Écris comment travailler ici, et ce qu’il faut éviter', 'Write how to work here, and what to avoid'), 'mkl2', 7) + lines([it('file', wqT('Aussi dans AGENTS.md', 'Also in AGENTS.md'), wqT('Pour les autres outils qui travaillent dans ce dossier', 'For the other tools that work in this folder'), sw(PT(x, 'instr.alsoAgents'), i.alsoAgents, wqT('Aussi dans AGENTS.md', 'Also in AGENTS.md')))])), '', '', wqT('Ajoutées aux chats autorisés dans Accès.', 'Added to chats allowed under Access.'))}
     ${sec(wqT('Dossiers', 'Folders'), rdS(x.ctx, c => lines([it('folder', homeP(c.own || x.path), c.ownExists ? wqT('Dossier principal : les fichiers créés ici y vont', 'Main folder: the files made here go in it') : wqT('Introuvable sur cet ordinateur. Remets-le à cet endroit : Kybernos le retrouvera', 'Not found on this computer. Put it back there: Kybernos will find it again'), c.ownExists ? '' : btnS('wshealth:' + x.id, wqT('Vérifier', 'Check again'), 'dark')), ...c.folders.map((f, i) => it('folder', homeP(f.path), f.exists ? i ? wqT('Kaby peut y lire et y écrire', 'Kaby can read and write in it') : wqT('Lu en premier. Kaby peut y lire et y écrire', 'Read first. Kaby can read and write in it') : wqT('Introuvable sur cet ordinateur', 'Not found on this computer'), (f.exists ? i ? btnS(`wsfold1:${x.id}|${i}`, wqT('Mettre en premier', 'Put it first')) : '' : btnS(`wsfoldf:${x.id}|${i}`, wqT('Le retrouver', 'Find it again'), 'dark')) + xB(`wsfoldx:${x.id}|${i}`, homeP(f.path))))])), x.ctx && x.ctx.folders.length < x.ctx.max ? btnS('wsfold:' + x.id, wqT('Ajouter un dossier', 'Add a folder'), 'soft', 'plus') : '')}
     ${sec(wqT('Mémoire', 'Memory'), rdS(x.mem, m => lines([it('brain', wqT('L’utiliser dans les chats', 'Use it in the chats'), wqT('Kaby n’y écrit jamais tout seul', 'Kaby never writes in it by itself'), sw(PT(x, 'mem.on'), m.on, wqT('Utiliser la mémoire dans les chats', 'Use memory in the chats')))]) + (m.l.length ? long('n' + x.id, m.l.map((n, i) => ({ ...n, i })), n => `<div class="mkr"><i class="mic">${ic('lightbulb', 17)}</i><span>${ed(PT(x, `mem.l.${n.i}.x`), n.x, 'Note')}</span>${pick(PT(x, `mem.l.${n.i}.tag`), TAGS1, n.tag, wqT('Sorte de note', 'Kind of note'))}${xB(`wsnotex:${x.id}|${n.id}`, wqT('cette note', 'this note'))}</div>`, '') : '')), btnS('wsnote:' + x.id, wqT('Ajouter une note', 'Add a note'), 'soft', 'plus'), '', wqT('Une note peut aussi être une règle : « Confidentialité » limite où vont les données, « Modèle » dit quel modèle préférer.', 'A note may also be a rule: “Privacy” limits where the data goes, “Model” says which model to prefer.'))}
-    ${sec('Documents', rdS(wsFiles.get(x.id), l => long('files' + x.id, l, f => it('file', f.name, [bytes1(f.size), agoT(f.at), f.context && wqT('Partagé avec Kaby', 'Shared with Kaby')].filter(Boolean).join(', '), go1, `wsfile:${x.id}|${f.id}`), wqT('Ajoute un fichier sans ouvrir de chat.', 'Add a file without opening a chat.'))), btnS('wsupload:' + x.id, wqT('Ajouter un fichier', 'Add a file'), 'soft', 'upload'), wqT('Copie locale, 5 Mo maximum. Ouvre un document texte pour autoriser Kaby à en lire un extrait.', 'Local copy, up to 5 MB. Open a text document to let Kaby read an excerpt.'))}
+    ${workspaceDocuments(x)}
     ${sec(wqT('Fichiers des chats', 'Chat files'), rdS(x.docs, l => long('d' + x.id, l, f => it('file', f.name, [bytes1(f.size), f.thread && wqT(`envoyé dans « ${f.thread} »`, `sent in “${f.thread}”`), f.at && agoT(f.at)].filter(Boolean).join(', '), go1, `wsdoc:${x.id}|${f.id}`), wqT('Les fichiers que tu envoies dans les chats sont gardés ici.', 'The files you send in the chats are kept here.'))))}</div></div>`,
   made: x => { const m = x.made, ks = [...new Set((m || []).map(y => mkd(y.kind)[0]))], fk = 'm' + x.id + ':f', k = ks.includes(MK.filt[fk]) ? MK.filt[fk] : 'all', q = norm(MK.filt['m' + x.id] || ''), l = (m || []).filter(y => (k === 'all' || mkd(y.kind)[0] === k) && norm(y.name).includes(q)), key = 'm' + x.id;
     return pgS(wqT('Créations', 'Creations'), creationNotice() || wqT('Les fichiers livrés dans les chats de cet espace et toujours disponibles dans son dossier.', 'Files delivered in this workspace’s chats and still available in its folder.')) + (m === undefined ? rdS(m) : m.length ? `<div class="mkin">${m.length > 12 ? `<label class="mkq">${ic('search', 15)}<input class="in" data-mkq="${h(key)}" value="${h(MK.filt[key] || '')}" placeholder="${wqT('Rechercher', 'Search')}" aria-label="${wqT('Rechercher dans cette liste', 'Search this list')}"></label>` : ''}<div class="mkt">${seg([['all', wqT('Toutes', 'All'), m.length], ...ks.map(y => [y, y])], k, `mkfilt:${fk}|`)}</div></div><div class="mkcg mkin">${pageOf(key, l, 12).map(y => `<button class="mkcv" data-a="wsmade:${h(y.path)}"><i style="--c:${mkd(y.kind)[2]}">${ic(mkd(y.kind)[1], 34)}${y.kind === 'image' ? `<img src="${artU(y)}" alt="" loading="lazy">` : ''}</i><b>${h(y.name)}</b><small>${mkd(y.kind)[0]}, ${agoT(y.at)}</small></button>`).join('') || `<p class="hint">${wqT('Rien avec ce mot.', 'Nothing with this word.')}</p>`}</div><div class="mkin">${pgr(key, l.length, 12)}</div>` : `<p class="hint mkin">${wqT('Rien pour l’instant. Demande à Kaby une page, un document ou une présentation dans un chat.', 'Nothing yet. Ask Kaby for a page, a document or slides in a chat.')}</p>`); },
@@ -116,6 +141,31 @@ Object.assign(A, {
   wsmore: (id, el) => { const x = M('space', id); pop(el, mi('star', x.fav ? wqT('Retirer des favoris', 'Remove from favourites') : wqT('Mettre en favori', 'Add to favourites'), 'wsfav:' + id) + mi('pencil', wqT('Changer l’image', 'Change its picture'), 'wslook:' + id) + mi('share-2', wqT('Partager', 'Share'), 'wsshare:' + id) + mi('settings', wqT('Réglages', 'Settings'), 'wsto:' + id + '|set') + '<hr>' + mi('archive', wqT('Archiver', 'Archive'), 'wsarch:' + id), { w: 230, right: 1 }); },
   wsfav: id => { spHost('favourite', id); spList(); spDraw(); $('[data-k="fav"]')?.focus({ preventScroll: true }); }, wsshare: id => spHost('share', id, M('space', id).t), wswatch: id => { const x = M('space', id); spHost('watch', id, x.goals.map(g => ({ sessionId: g.sid, objective: g.n, phase: g.phase, thread: g.from, updatedAt: g.at }))); },
   wsarch: async id => { const x = M('space', id), on = !x.arch, r = await coreSave(id, { archived: on }); if (r === true && on && S.name === id) A.nav(T1('space').name); spDone(r, on ? wqT('Archivé. Il est dans « Archivés »', 'Archived. Find it in “Archived”') : wqT('Il est de retour dans la liste', 'It is back in the list')); },
+  wsviewers: async id => {
+    viewerDraft = null; MK.pg.wsviewers = 0; MK.filt.wsviewers = '';
+    dlg(viewerTitle(), `<p id="ws-directory" role="status">${wqT('Lecture des membres…', 'Reading members…')}</p>`, cancelB(), 'sm');
+    const marker = $('#ws-directory');
+    const r = await spCall('GET', wsViewerPath + '?choose=1&workspaceId=' + encodeURIComponent(id));
+    if (!marker?.isConnected || !$('#dlg').open) return;
+    if (!spOk(r) || !Array.isArray(r.j.members)) {
+      marker.textContent = r.j.unavailable === 'different-team' ? wqT('Reviens à l’équipe qui partage ces documents ou retire tous les accès.', 'Switch back to the team sharing these documents or revoke all viewers.') : wqT('La liste des membres est indisponible. Vérifie ta connexion et ton rôle dans l’équipe Kybernos Cloud.', 'Member list unavailable. Check your connection and your role in the Kybernos Cloud team.');
+      return;
+    }
+    viewerDraft = { id, rev: r.j.rev, teamId: r.j.teamId, members: r.j.members, chosen: new Set(r.j.members.filter(m => m.on).map(m => m.id)) };
+    drawViewers();
+  },
+  wsviewer: person => {
+    const d = viewerDraft; if (!d?.members.some(m => m.id === person)) return;
+    if (!d.chosen.delete(person)) d.chosen.add(person); drawViewers();
+  },
+  wssaveviewers: async () => {
+    const d = viewerDraft; if (!d || d.id !== S.name) return;
+    viewerDraft = null; A.close(); await changeViewers(d.id, d.rev, d.teamId, [...d.chosen]);
+  },
+  wsclearviewers: id => {
+    const p = wsViewerState.get(id); if (!p?.count) return;
+    sure(wqT('Retirer tous les accès ?', 'Revoke all viewers?'), `<p>${wqT('Seul le propriétaire pourra consulter les documents ici. Les copies déjà téléchargées ne sont pas effacées.', 'Only the owner will be able to view documents here. Copies already downloaded are not erased.')}</p>`, wqT('Retirer', 'Revoke'), () => changeViewers(id, p.rev, null, []));
+  },
   wspolicy: a => {
     const [x, mode] = X2(a), p = wsPolicies.get(x.id); if (!p?.ok || mode === p.mode) return;
     if (mode === 'all') return sure(wqT('Autoriser tous les chats ?', 'Allow all chats?'), `<p>${wqT('Les chats actuels et futurs de cet espace recevront le contexte autorisé.', 'Current and future chats in this workspace will receive the approved context.')}</p>`, wqT('Autoriser', 'Allow'), () => saveChatPolicy(x.id, p, mode, []));
@@ -172,7 +222,7 @@ Object.assign(A, {
     const url = wsFilesUrl(x.id) + '&id=' + encodeURIComponent(id);
     const rows = [it('file', wqT('Copie locale', 'Local copy'), bytes1(f.size))];
     if (f.canUseContext || f.context) rows.push(it('brain', wqT('Contexte de Kaby', 'Kaby context'), f.context ? wqT('Extrait autorisé dans les chats de cet espace', 'Excerpt enabled in this workspace’s chats') : wqT('Non partagé', 'Not shared'), btnS((f.context ? 'wsrevoke:' : 'wsgrant:') + a, f.context ? wqT('Désactiver', 'Disable') : wqT('Autoriser', 'Allow'), 'soft')));
-    dlg(h(f.name), lines(rows), btnS('wsunfile:' + a, wqT('Retirer', 'Remove')) + `<a class="bt dark" href="${h(url)}" download="${h(f.name)}">${ic('download', 16)}<span>${wqT('Télécharger', 'Download')}</span></a>`, 'sm');
+    dlg(h(f.name), lines(rows), (wsFileAccess.get(x.id) === 'owner' ? btnS('wsunfile:' + a, wqT('Retirer', 'Remove')) : '') + `<a class="bt dark" href="${h(url)}" download="${h(f.name)}">${ic('download', 16)}<span>${wqT('Télécharger', 'Download')}</span></a>`, 'sm');
   },
   wsgrant: a => {
     const [x, id] = X2(a), f = wsFiles.get(x.id)?.find(y => y.id === id); if (!f?.canUseContext || f.context) return;

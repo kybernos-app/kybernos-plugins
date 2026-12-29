@@ -156,12 +156,18 @@ async function spLogs(id, sids) {
 const keepW = (k, id, r) => { SP[k][id] = spOk(r) ? r.j : SP[k][id] ?? null; };
 const itemW = id => SP.list?.items.find(x => x.id === id), oldS = (k, ms = 15000) => { const o = !(Date.now() - SP.at[k] < ms); if (o) SP.at[k] = Date.now(); return o; };
 /* what one page of a workspace shows; each answer is drawn as it comes */
-const NEED = { over: ['instr', 'mem', 'logs', 'made'], chats: ['logs'], ctx: ['instr', 'mem', 'ctx', 'logs', 'files'], made: ['made'], abil: ['skills', 'apps', 'src', 'vault', 'logs'], comp: ['env', 'pcs'], access: ['policy'], set: [] };
+const NEED = { over: ['instr', 'mem', 'logs', 'made'], chats: ['logs'], ctx: ['instr', 'mem', 'ctx', 'logs', 'files'], made: ['made'], abil: ['skills', 'apps', 'src', 'vault', 'logs'], comp: ['env', 'pcs'], access: ['policy', 'viewers'], set: [] };
+const wsViewerPath = SPR + 'workspace-document-viewers', wsViewerState = new Map(), wsViewerReads = new Map(), wsFileAccess = new Map();
 const wsPolicies = new Map(), wsPolicyReads = new Map(), wsPolicyWrites = new Set();
 const wsPolicyPath = SPR + 'workspace-chat-policy';
 const wsFiles = new Map(), wsFileReads = new Map();
 const wsFilesUrl = id => SPR + 'workspace-documents?workspaceId=' + encodeURIComponent(id);
 const READ = {
+  viewers: async id => {
+    const token = Symbol(); wsViewerReads.set(id, token);
+    const r = await spCall('GET', wsViewerPath + '?workspaceId=' + encodeURIComponent(id));
+    if (wsViewerReads.get(id) === token) wsViewerState.set(id, spOk(r) && Number.isSafeInteger(r.j.count) && Number.isSafeInteger(r.j.rev) ? r.j : null);
+  },
   policy: async id => {
     const token = Symbol(); wsPolicyReads.set(id, token);
     const r = await spCall('GET', wsPolicyPath + '?workspaceId=' + encodeURIComponent(id));
@@ -172,7 +178,10 @@ const READ = {
   files: async id => {
     const token = Symbol(); wsFileReads.set(id, token);
     const r = await spCall('GET', wsFilesUrl(id));
-    if (wsFileReads.get(id) === token) wsFiles.set(id, spOk(r) && Array.isArray(r.j.documents) ? r.j.documents : null);
+    if (wsFileReads.get(id) !== token) return;
+    const valid = spOk(r) && Array.isArray(r.j.documents);
+    wsFileAccess.set(id, valid ? (r.j.readOnly === false ? 'owner' : 'reader') : r.status === 403 ? 'private' : 'unknown');
+    wsFiles.set(id, valid ? r.j.documents : null);
   },
   instr: async id => keepW('instr', id, await spCall('GET', SPR + 'workspace-instructions?workspaceId=' + encodeURIComponent(id))), mem: async id => keepW('mem', id, await spCall('GET', SPR + 'workspace-memory?workspaceId=' + encodeURIComponent(id))), ctx: async id => keepW('ctx', id, await spCall('GET', SPR + 'workspace-context?workspaceId=' + encodeURIComponent(id))),
   src: async id => keepW('src', id, await spCall('GET', SPR + 'workspace-sources?workspaceId=' + encodeURIComponent(id))), env: async id => keepW('env', id, await spCall('GET', SPR + 'workspace-environments?workspaceId=' + encodeURIComponent(id))), logs: id => spLogs(id, (itemW(id)?.chats || []).slice(0, 1000).map(c => c.id)), made: async id => { SP.made[id] = (spHost('made', id) || []).slice().sort((a, b) => b.at - a.at); },

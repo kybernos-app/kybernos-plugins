@@ -19,6 +19,7 @@ import { artifactWorkspaces } from './artifact-workspaces.mjs'
 import { createWorkspaceCreations } from './workspace-creations.mjs'
 import { creationResolver } from './workspace-creation-files.mjs'
 import { createWorkspaceChatPolicy } from './workspace-chat-policy.mjs'
+import { createDocumentAccess } from './workspace-document-access.mjs'
 import { lookToTrash, moveToTrash, planTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
 import { createWorkspaceMemory } from './workspace-memory.mjs'
@@ -12041,13 +12042,24 @@ function boot(ctx) {
         try { scope.tools.register(wsSources.tool) } catch { /* No tools on this profile. */ }
       })
       const wsChatPolicy = createWorkspaceChatPolicy({ home: dshHomeSync() })
+      const wsDocumentAccess = createDocumentAccess({ home: dshHomeSync() })
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-document-viewers', handler: async (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false })
+        if (!sameOriginStrict(req)) return sendJson(res, 403, { ok: false })
+        if (writeRefused(req, res)) return
+        if (!wsDocumentAccess.owner(req)) return sendJson(res, 403, { ok: false })
+        res.setHeader('Cache-Control', 'no-store')
+        const q = queryOf(req)
+        const result = req.method === 'GET'
+          ? await wsDocumentAccess.describe(req, q.get('workspaceId'), q.get('choose') === '1')
+          : await wsDocumentAccess.change(req, await readJsonBody(req))
+        return sendJson(res, result.ok ? 200 : result.error === 'owner-only' ? 403 : 409, result)
+      } }), 'kybernos: route workspace-document-viewers')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-chat-policy', handler: async (req, res) => {
         if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false })
         if (!sameOriginStrict(req)) return sendJson(res, 403, { ok: false })
         if (writeRefused(req, res)) return
-        // A tunnel or shared Gate session authenticates the machine, not its local owner.
-        const forwarded = ['x-kybernos-tunnel', 'x-kybernos-person', 'forwarded', 'x-forwarded-host', 'x-forwarded-for'].some(key => req.headers[key] !== undefined)
-        if (forwarded || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket?.remoteAddress) || !/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(req.headers.host)) return sendJson(res, 403, { ok: false, error: 'local-only' })
+        if (!wsDocumentAccess.owner(req)) return sendJson(res, 403, { ok: false, error: 'owner-only' })
         res.setHeader('Cache-Control', 'no-store')
         const result = req.method === 'GET' ? wsChatPolicy.get(queryOf(req).get('workspaceId')) : wsChatPolicy.set(await readJsonBody(req, 512 * 1024))
         return sendJson(res, result.ok ? 200 : result.error === 'changed' ? 409 : 400, result)
@@ -12143,6 +12155,7 @@ function boot(ctx) {
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false })
         if (writeRefused(req, res)) return
         if (req.method !== 'GET' && req.method !== 'POST') return sendJson(res, 405, { ok: false })
+        if (req.method === 'POST' && !wsDocumentAccess.owner(req)) return sendJson(res, 403, { ok: false })
         const body = req.method === 'POST' ? await readJsonBody(req, 7 * 1024 * 1024) : null
         const id = req.method === 'GET' ? queryOf(req).get('workspaceId') : body?.workspaceId
         if (typeof id !== 'string' || !id || id.length > 160) return sendJson(res, 400, { ok: false })
@@ -12150,11 +12163,19 @@ function boot(ctx) {
         try {
           const home = await dshHome()
           const known = () => workspacesAt()?.list?.().some(w => autoWsIdOf(w) === id)
+          const access = await wsDocumentAccess.authorize(req, id)
+          if (!access) return sendJson(res, 403, { ok: false, error: 'private' })
           if (!home || !known()) return sendJson(res, 404, { ok: false })
           if (req.method === 'GET') {
             const key = queryOf(req).get('id')
-            if (key === null) return sendJson(res, 200, { ok: true, documents: await listDocuments(home, id) })
+            if (key === null) {
+              const rows = await listDocuments(home, id)
+              if (!known() || !access.valid()) return sendJson(res, 403, { ok: false, error: 'private' })
+              const documents = access.owner ? rows : rows.map(({ id, name, size, ext, at }) => ({ id, name, size, ext, at }))
+              return sendJson(res, 200, { ok: true, documents, readOnly: !access.owner })
+            }
             const { document, bytes } = await readDocument(home, id, key)
+            if (!known() || !access.valid()) return sendJson(res, 403, { ok: false, error: 'private' })
             const encodedName = encodeURIComponent(document.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))
             res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': bytes.length,
               'Content-Disposition': `attachment; filename*=UTF-8''${encodedName}`,
@@ -12162,7 +12183,7 @@ function boot(ctx) {
             return res.end(bytes)
           }
           const ok = await withWorkspaceFiles(id, async () => {
-            if (!known()) return false
+            if (!known() || !access.valid()) return false
             if (body.action === 'remove') return removeDocument(home, id, body.id)
             if (body.action === 'context' && typeof body.enabled === 'boolean') {
               await setDocumentContext(home, id, body.id, body.enabled)

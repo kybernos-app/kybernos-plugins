@@ -30,6 +30,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { sessionSource } from './session-guard.mjs'
+import { personHeader } from '../kybernos-gate/core/person-header.mjs'
 import { OTHER_SECRET, SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
 // The real credential of the call worker (this is a test: bundles import nothing from one another at run time, they meet through the process-global slot it publishes).
 import { TOKEN_HEADER, createWorkerToken, publishWorkerCheck } from '../kybernos-call/worker-token.mjs'
@@ -283,6 +284,47 @@ try {
   assert.equal((await send(docs, signed, { ...upload, name: 'notes.txt', base64: Buffer.from(text).toString('base64') })).status, 200)
   const [file] = (await (await getDocs('docs-a')).json()).documents
   const grant = { workspaceId: 'docs-a', action: 'context', id: file.id, enabled: true }
+  const viewers = '/kybernos/workspace-document-viewers'
+  const readerId = 'c0bf70da-ad0f-4211-be15-9c6077acb12f'
+  const teamId = '62af0363-8db7-4439-a07f-f07480de06cc'
+  const memberSeat = { ...signed, 'x-kybernos-person': personHeader(readerId, SESSION_SECRET, sessionSource.now()) }
+  const membership = Symbol.for('kybernos.workspaceMembers')
+  const previous = globalThis[membership]
+  let directory = { teamId, members: [{ id: readerId, name: 'Viewer' }] }, reads = 0
+  globalThis[membership] = { version: 1, read: async () => { reads++; return directory } }
+  try {
+    const body = { workspaceId: 'docs-a', rev: 0, teamId, viewerIds: [readerId] }
+    const describe = (headers, choose = '') => fetch(origin + viewers + '?workspaceId=docs-a' + choose, { headers })
+    assert.deepEqual(await (await describe(signed)).json(), { ok: true, rev: 0, count: 0 })
+    assert.equal((await describe(memberSeat)).status, 403)
+    assert.equal((await getDocs('docs-a', file.id, memberSeat)).status, 403)
+    assert.equal((await send(viewers, memberSeat, body)).status, 403)
+    assert.equal(reads, 0, 'no directory requests on mount or for ungranted guests')
+    assert.deepEqual((await (await describe(signed, '&choose=1')).json()).members, [{ id: readerId, name: 'Viewer', on: false }])
+    assert.equal((await send(viewers, signed, { ...body, viewerIds: ['unlisted'] })).status, 409)
+    assert.equal((await send(viewers, signed, body)).status, 200)
+    assert.equal((await send(viewers, signed, body)).status, 409)
+    const listing = await (await getDocs('docs-a', '', memberSeat)).json()
+    assert.equal(listing.readOnly, true)
+    assert.equal(listing.documents[0].name, 'notes.txt')
+    assert.equal(Object.hasOwn(listing.documents[0], 'context'), false)
+    assert.equal(await (await getDocs('docs-a', file.id, memberSeat)).text(), text)
+    assert.equal((await getDocs('docs-b', file.id, memberSeat)).status, 403)
+    assert.equal((await getDocs('docs-a', file.id, { ...memberSeat, 'x-kybernos-tunnel': '1' })).status, 403)
+    for (const action of ['add', 'remove', 'context']) assert.equal((await send(docs, memberSeat, { ...grant, action })).status, 403)
+    const active = directory
+    directory = { ...active, members: [] }
+    assert.equal((await getDocs('docs-a', file.id, memberSeat)).status, 403)
+    directory = null
+    assert.equal((await getDocs('docs-a', file.id, memberSeat)).status, 403)
+    assert.equal((await send(viewers, signed, { ...body, rev: 1, viewerIds: [] })).status, 200)
+    directory = active
+    assert.equal((await getDocs('docs-a', file.id, memberSeat)).status, 403)
+    ok('document viewers: explicit owner grant, download only, no tunnel elevation, membership loss and offline revocation')
+  } finally {
+    if (previous === undefined) delete globalThis[membership]
+    else globalThis[membership] = previous
+  }
   assert.equal(prompt('session-a'), '')
   assert.equal((await send(docs, { origin }, grant)).status, 401)
   assert.equal((await send(docs, signed, { ...grant, enabled: 'true' })).status, 400)
