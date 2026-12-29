@@ -334,7 +334,7 @@ function almTickRows() {
 }
 let almLiveBusy = false;
 async function watchAlmLive() {
-  if (almLiveBusy || document.visibilityState === 'hidden' || APP.id !== 'alm' || S.page !== 'doc' || S.name || !D() || D().key !== 'test_run') return;
+  if (almLiveBusy || document.visibilityState === 'hidden' || APP.id !== 'alm' || S.page !== 'doc' || (S.name && !S.peek) || !D() || D().key !== 'test_run') return;
   const rows = [...document.querySelectorAll('#main .lr[data-a^="openRec:"]')].filter(el => el.querySelector('.alm-row-live'));
   if (rows.length === 0) return;
   almLiveBusy = true;
@@ -371,7 +371,7 @@ async function start() {
   let slowAudit = 0;
   setInterval(() => {
     if (document.visibilityState === 'hidden') return;
-    const fast = APP.id === 'alm' && S.page === 'doc' && !S.name && S.dt !== '' && D()?.key === 'test_run';
+    const fast = APP.id === 'alm' && S.page === 'doc' && S.dt !== '' && D()?.key === 'test_run' && (!S.name || S.peek);
     slowAudit += 1;
     if (fast || slowAudit % 4 === 0) watch();
   }, 1250);
