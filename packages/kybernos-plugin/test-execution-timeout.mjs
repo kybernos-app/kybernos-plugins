@@ -62,7 +62,15 @@ test('fast mode and rollback keep guidance and actual wait behavior aligned', as
     let stream, instructions
     mountExecutionPolicy({
       inject (deps, bind) {
-        if (deps.length === 1) bind({ systemPrompt: { context: spec => { instructions = spec.text() } } })
+        if (deps.length === 1 && deps[0] === 'systemPrompt') {
+          bind({
+            systemPrompt: {
+              context: spec => {
+                if (spec.name === 'kybernos:execution-policy') instructions = spec.text()
+              }
+            }
+          })
+        }
       },
       on (name, fn) { if (name === 'llm/stream') stream = fn }
     })
