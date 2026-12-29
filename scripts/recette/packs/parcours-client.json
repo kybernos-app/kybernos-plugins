@@ -12,7 +12,11 @@
     "packages/kybernos-cloud/client.js",
     "packages/kybernos-cloud/index.js",
     "packages/kybernos-cloud/kyby-account.mjs",
-    "packages/kybernos-cloud/account-state.mjs"
+    "packages/kybernos-cloud/account-state.mjs",
+    "sources/kybernos-plugin-client/07-row-dots.js",
+    "packages/kybernos-db/screens/screens.css",
+    "packages/kybernos-theme/studio/studio.css",
+    "packages/kybernos-theme/studio/order.css"
   ],
   "cases": [
     {
@@ -56,6 +60,13 @@
       "script": "packages/kybernos-cloud/test-account-state.mjs",
       "severity": "p2",
       "level": "critical"
+    },
+    {
+      "ref": "REC-CLI-07",
+      "title": { "en": "Switches: states, unavailable reasons and unaffected checkboxes", "fr": "Interrupteurs : états, motifs d’indisponibilité et cases à cocher préservées" },
+      "script": "scripts/test-switch-states.mjs",
+      "severity": "p2",
+      "level": "journey"
     }
   ]
 }
