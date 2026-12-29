@@ -18,20 +18,26 @@ const dshHome = () => {
 }
 
 /** The session journals on disk: <home>/sessions/<workspace slug>/<session id>/session.v*.jsonl.zstd (the newest format wins). */
-export function listSessions (home) {
+export function listSessions (home, report = () => {}) {
   const out = []
   const root = join(home, 'sessions')
   let slugs = []
-  try { slugs = readdirSync(root) } catch (e) { return out }
+  try { slugs = readdirSync(root) } catch (e) { if (e?.code !== 'ENOENT') report(null); return out }
   for (const slug of slugs) {
     let dirs = []
-    try { dirs = readdirSync(join(root, slug)) } catch (e) { continue }
+    try { dirs = readdirSync(join(root, slug)) } catch (e) {
+      if (e?.code !== 'ENOENT' && e?.code !== 'ENOTDIR') report(null)
+      continue
+    }
     for (const id of dirs) {
       let files = []
-      try { files = readdirSync(join(root, slug, id)).filter((f) => /^session\.v\d+\.jsonl\.zstd$/.test(f)).sort() } catch (e) { continue }
+      try { files = readdirSync(join(root, slug, id)).filter((f) => /^session\.v\d+\.jsonl\.zstd$/.test(f)).sort() } catch (e) {
+        if (e?.code !== 'ENOENT' && e?.code !== 'ENOTDIR') report(id)
+        continue
+      }
       if (files.length === 0) continue
       const file = join(root, slug, id, files[files.length - 1])
-      try { const s = statSync(file); out.push({ id, file, size: s.size, mtimeMs: Math.round(s.mtimeMs) }) } catch (e) { /* vanished */ }
+      try { const s = statSync(file); out.push({ id, file, size: s.size, mtimeMs: Math.round(s.mtimeMs) }) } catch (e) { if (e?.code !== 'ENOENT') report(id) }
     }
   }
   return out
@@ -41,7 +47,7 @@ export function realIo (home) {
   const dir = join(home, 'kybernos', 'search')
   const cacheFile = join(dir, 'chats.v1.json')
   return {
-    listSessions: () => listSessions(home),
+    listSessions: report => listSessions(home, report),
     readFile: (f) => readFileSync(f),
     readCache: () => { try { return JSON.parse(readFileSync(cacheFile, 'utf8')) } catch (e) { return null } },
     writeCache: (obj) => {

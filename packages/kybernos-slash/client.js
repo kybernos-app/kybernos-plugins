@@ -430,7 +430,7 @@ window.__ModuleLoader__.load({
           const uiWorkspace = ctxRef !== null ? ctxRef.get('uiWorkspace') : null
           if (uiWorkspace !== null && uiWorkspace !== undefined && typeof uiWorkspace.startSession === 'function') uiWorkspace.startSession()
         } catch (e) { /* session unavailable */ }
-        const timer = ctxRef !== null ? ctxRef.get('timer') : null
+        const timer = ctxRef !== null ? ctxRef.get(/^v?0\.4\.0(?:-rc\.|\+|$)/.test(window.__DSH_BOOT__?.release?.version || '') ? 'std:timer' : 'timer') : null
         // We do not stop at « I called setDraft » but at « the field
         // contains the prompt ». Two cases to cover:
         //   1. the application opens a fresh chat — the write must follow the
@@ -2516,4 +2516,3 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
     }
   },
 })
-

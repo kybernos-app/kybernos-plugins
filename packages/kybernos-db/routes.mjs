@@ -145,7 +145,7 @@ const through = (publisher, input, fn) => { const t = dbOf(input); return t.err 
  * One row per route: the method, and what it does with the parsed query (GET) or body (POST); `run` may answer with a Promise. `publisher` (remote/publisher.mjs) is optional: without
  * it a write is always the local door's and the publish routes do not exist.
  */
-export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services) => ({
+export const routeTable = (api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services, knowledge) => ({
   state: { method: 'GET', run: (q) => api.state(q) },
   'alm-live': { method: 'GET', run: (q) => api.almLive(q) },
   records: { method: 'GET', run: (q) => api.records(q) },
@@ -172,6 +172,7 @@ export const routeTable = (api, publisher, comments, layouts, tickets, rules, si
     layout: { method: 'POST', run: (b) => layouts.act(b) },
   } : {}),
   ...(rules ? { rules: { method: 'POST', run: (b, req) => rules.tell(b, pagePerson(req)) } } : {}),
+  ...(knowledge ? { 'module-knowledge': { method: 'POST', run: (b, req) => knowledge(b, req) } } : {}),
   ...(documents ? { scan: { method: 'POST', run: (b) => documents.scan(b) } } : {}),
   // the e-invoicing platform and the card payments (connect/service.mjs), for an administrator (access/index.mjs)
   ...(services ? { services: { method: 'POST', run: (b, req) => services.run(b, { via: 'page', person: pagePerson(req) }) } } : {}),
@@ -460,6 +461,17 @@ export const SCREEN_FILES = {
   'agent-bubble-demo.js': ['agent-bubble-demo.js', 'text/javascript; charset=utf-8'],
   'apps.html': ['apps.html', 'text/html; charset=utf-8'],
   'spaces.html': ['spaces.html', 'text/html; charset=utf-8'],
+  'computers.html': ['computers.html', 'text/html; charset=utf-8'],
+  'computers-devices.js': ['computers-devices.js', 'text/javascript; charset=utf-8'],
+  'computers-jobs.js': ['computers-jobs.js', 'text/javascript; charset=utf-8'],
+  'computers-provision.js': ['computers-provision.js', 'text/javascript; charset=utf-8'],
+  'computers-access.js': ['computers-access.js', 'text/javascript; charset=utf-8'],
+  'computers-maintenance.js': ['computers-maintenance.js', 'text/javascript; charset=utf-8'],
+  'computers-private.js': ['computers-private.js', 'text/javascript; charset=utf-8'],
+  'computers-gpu.js': ['computers-gpu.js', 'text/javascript; charset=utf-8'],
+  'computers-spending.js': ['computers-spending.js', 'text/javascript; charset=utf-8'],
+  'computers.js': ['computers.js', 'text/javascript; charset=utf-8'],
+  'computers.css': ['computers.css', 'text/css; charset=utf-8'],
   'made.html': ['made.html', 'text/html; charset=utf-8'],
   'models.html': ['models.html', 'text/html; charset=utf-8'],
   'kit.css': ['kit.css', 'text/css; charset=utf-8'],
@@ -495,9 +507,9 @@ export const screensHandler = (dir = SCREENS_DIR) => async (req, res) => {
 }
 
 /** Mounts the routes on the web server service; answers what `register` gave back so the caller can take them off again. `publisher` is optional (see routeTable). */
-export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services) {
+export function mountRoutes (webServer, api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services, knowledge) {
   const off = []
-  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services))) {
+  for (const [name, route] of Object.entries(routeTable(api, publisher, comments, layouts, tickets, rules, site, contracts, talks, cards, documents, services, knowledge))) {
     const retrait = webServer.register({ kind: 'exact', path: ROUTE + name, handler: handlerFor(route) })
     if (typeof retrait === 'function') off.push(retrait)
   }

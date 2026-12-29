@@ -159,6 +159,7 @@ SCREEN_APPS.made = { name: 'Creations', icon: 'images', color: '#c2255c', tables
 /* « AI Providers & Models »: who answers, with which model, at what price (provs.js) */
 SCREEN_APPS.models = { name: 'AI Providers & Models', icon: 'cpu', color: '#3b5bdb', tables: [], side: [], home: () => [] };
 SCREEN_APPS.spaces = { name: 'Workspaces', icon: 'folder', color: '#1971c2', tables: [], side: [], home: () => [] };
+SCREEN_APPS.computers = { name: kt('Cloud et ordinateurs', 'Cloud & Computers'), icon: 'server', color: 'var(--orange)', tables: [], side: [], home: () => [] };
 /* the page of notes.html (notes.js), which reads the tables a note can name when the base has them */
 SCREEN_APPS.notes = { name: 'Notes', icon: 'notepad-text', color: '#b07900', side: [['note'], ['note_board']], tables: ['contact', 'orders', 'order_line', 'product', 'support_ticket', 'project', 'property', 'knowledge_article'], home: () => [] };
 /* the rules of the CRM, drawn inside the CRM's own page (kybernos-plugin/apps/crm): `solo`, one page without a menu */
@@ -241,10 +242,12 @@ const outOf = (f, v) => f.keys ? (Array.isArray(v) ? v.map(l => f.keys[l]) : f.k
 const PINS = new Set(), SNAP = new Map(), IDS = new Map(), GONE = new Set();
 let FP = '', SEQ = 0, LOST = false;
 const copyOf = (d, r) => Object.fromEntries(held(d).map(f => [f.n, Array.isArray(r[f.n]) ? [...r[f.n]] : r[f.n]]));
+/* made on this screen and not given to the host yet: a table read again meanwhile keeps it */
+const unsent = id => String(id).startsWith('new-') && !SNAP.has(id) && !IDS.has(id);
 /* `PARTS.unsaved(d)`: for an app that saves a moment after the last key, what is typed and not written yet. Asked once the host has answered, it gives a function that puts this back on the rows just read */
 async function loadTable(d) {
   const r = await api('GET', '/records' + qs({ object: d.key })); if (!r.ok) return r; const back = PARTS.unsaved?.(d);
-  const only = APP.only?.[d.key]; d.rows = r.records.filter(x => !only || only[1].includes(x.values[only[0]])).map(x => toRow(d, x)); [...SNAP.keys()].forEach(k => { if (SNAP.get(k).d === d) SNAP.delete(k); }); d.rows.forEach(x => SNAP.set(x.name, { d, v: copyOf(d, x) })); back?.(); return r;
+  const only = APP.only?.[d.key], mine = (d.rows || []).filter(x => unsent(x.name)); d.rows = r.records.filter(x => !only || only[1].includes(x.values[only[0]])).map(x => toRow(d, x)); [...SNAP.keys()].forEach(k => { if (SNAP.get(k).d === d) SNAP.delete(k); }); d.rows.forEach(x => SNAP.set(x.name, { d, v: copyOf(d, x) })); d.rows.push(...mine); back?.(); return r;
 }
 // Match runProgress: a legacy pass without visible evidence needs replay.
 function doneLabel(d) { return d.key === 'test_result' || d.key === 'test_case' ? kt('réussis', 'passed') : T('done'); }

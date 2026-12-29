@@ -321,7 +321,7 @@ window.__ModuleLoader__.load(((m) => {
       'composio.savedlive': { fr: 'Clé enregistrée.', en: 'Key saved.' },
       'composio.savedunchecked': { fr: 'Clé enregistrée, mais Composio ne répond pas : elle n’a pas pu être vérifiée.', en: 'Key saved, but Composio does not answer: it could not be checked.' },
       // ── the MCP servers tab ──
-      'kb.cp.tab.mcp': { fr: 'MCP, API et flux', en: 'MCP, APIs & feeds' },
+      'kb.cp.tab.mcp': { fr: 'Avancé', en: 'Advanced' },
       'kb.cp.add': { fr: 'Ajouter une connexion', en: 'Add a connection' },
       'kb.cp.add.form': { fr: 'Serveur MCP par formulaire', en: 'MCP server from a form' },
       'kb.cp.add.learn': { fr: 'Apprendre une app à Kaby', en: 'Teach Kaby an app' },
@@ -4351,7 +4351,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
     }
 
     return {
-      inject: ['timer', 'slots'],
+      inject: ['slots'],
       // AGENTS.md rule 2: a bundle must never stop DSH from starting. The effects inside are guarded one by one;
       // this net catches whatever else (a missing service) so the failure only costs this bundle's UI.
       apply(ctx) { try { apply(ctx) } catch (e) { try { console.error('[kybernos-composio] client not mounted', e) } catch (e2) { /* console unavailable */ } } },

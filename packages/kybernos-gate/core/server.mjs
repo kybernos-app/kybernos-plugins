@@ -26,7 +26,7 @@ import { appHost, appOf, appPort, appSecret, makePass, readPass } from './apps.m
 
 const PREFIX = '/__gate/'
 /** The reads whose answer follows the rights of the person: the apps, the widgets and the CRM made of them, and what waits for an approval. */
-const RIGHTS_READ = /^\/(?:kybernos-db|kybernos\/crm|kybernos-adaptive-ui|kybernos-pulse)\/|^\/kybernos-cloud\/approvals$/
+const RIGHTS_READ = /^\/(?:kybernos-db|kybernos\/crm|kybernos-adaptive-ui|kybernos-pulse)\/|^\/kybernos-cloud\/approvals$|^\/kybernos\/workspace-(?:documents|document-viewers|chat-policy)$/
 // The person of a session made by a platform too old to say who came in.
 const UNNAMED = '-'
 const MAX_BODY = 4096

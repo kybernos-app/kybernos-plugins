@@ -36,6 +36,7 @@
 // catalogue). The subscription (glm, deepseek… available depending on the plan) is
 // applied by the proxy on every request — this plugin filters nothing.
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { createRequire } from 'node:module'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import * as fsPromises from 'node:fs/promises'
@@ -60,6 +61,13 @@ import { activeServer, stateFileName, llmBase, publicProfile } from './server-pr
 import { agentsFile, readInstructions, writeInstructions } from './instructions.mjs'
 import { createKybyRoutes, pairingSupport } from './kyby.mjs'
 import { computersOf } from './computers-view.mjs'
+import { createFleetReader } from './computer-fleet.mjs'
+import { createFleetControl } from './fleet-control.mjs'
+import { createFleetProvision } from './fleet-create.mjs'
+import { createFleetAccess } from './fleet-access.mjs'
+import { createFleetMaintenance } from './fleet-maintenance.mjs'
+import { createFleetGpu } from './fleet-gpu.mjs'
+import { createFleetSpending } from './fleet-spending.mjs'
 import { createComputerSettings } from './computer-settings.mjs'
 import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
@@ -67,6 +75,7 @@ import { createMissionTransfer } from './mission-transfer.mjs'
 import { createCloudTasks } from './cloud-tasks.mjs'
 import { TEAM_ID, cloudRoles, leadLines, missingTeamOf, packTeam, readTeam } from './team-pack.mjs'
 import { createComputerTurn, createComputerAsks, cloudComputerTaskTool, isPaidPlan, sheetFilesFolder, computerChoiceOf, storedComputerChoice, nextComputerChoice, choiceInWorkspace, renderComputerPrompt } from './computer-turn.mjs'
+import { mountWorkspaceRequestHeaders } from './workspace-request-headers.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createSetupHost } from './setup-host.mjs'
@@ -319,8 +328,14 @@ const readEnded = () => {
   }
 }
 
+let chatsPushGeneration = 0
+
 /** Forgets the connection, and the « ended » marker with it: a sign-out on purpose, a pairing that was refused or expired and a new pairing all start from « signed out ». */
 const clearState = () => {
+  chatsPushGeneration++
+  // Both explicit sign-out and server revocation end the lifetime of cached prompts.
+  emptyMemoryCache()
+  emptyTeamCache()
   try { rmSync(stateFile(), { force: true }) } catch (e) { /* already absent */ }
   // The copy goes with it: a file removed on purpose (a sign-out) must not come back from its `.bak`.
   try { rmSync(stateFile() + '.bak', { force: true }) } catch (e) { /* already absent */ }
@@ -1408,9 +1423,6 @@ const disconnect = async () => {
   // (removeImportedCatalog needs the state to know what it put there).
   await removeImportedCatalog(state)
   clearState()
-  // The previous account's cache must never survive the sign-out: after
-  // a re-connection to ANOTHER account, it would have been served in the prompt.
-  emptyMemoryCache()
   // A team's own DSH holds a copy of the personal DSH's session (seedTeamHome): leaving it must not revoke the one the personal DSH is still using.
   if (token === null || pinnedSpace() !== '') return { ok: true, revoked: false, status: 0 }
   const res = await apiCall('/v1/session', { method: 'DELETE', token })
@@ -1799,9 +1811,11 @@ const setAsideForeignConnection = () => {
 /** Then, once the settings and credentials services are there: the « kybernos » model route and credential the set-aside connection
  *  imported point at the other server and go too, so chat never keeps talking to it. */
 const cleanAfterForeignConnection = async (aside) => {
+  chatsPushGeneration++
   try {
     await removeImportedCatalog(aside.raw)
     emptyMemoryCache()
+    emptyTeamCache()
     markApplied()
   } catch (e) { /* the route stays, without a token to use it */ }
 }
@@ -2509,12 +2523,39 @@ const chatsScan = () => {
   return { items: items.slice(0, CHATS_PUSH_MAX) }
 }
 
+// Processes sharing a profile serialize only registration and publication, never the network call.
+// The single slot holds an opaque request id, not account data. A crash releases SQLite's lock.
+const withPushSlot = (file, id, publish) => {
+  let db
+  try {
+    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
+    db = new DatabaseSync(file + '.push.sqlite')
+    chmodSync(file + '.push.sqlite', 0o600)
+    db.exec('PRAGMA busy_timeout=100; BEGIN IMMEDIATE')
+    if (publish === undefined) {
+      db.exec('CREATE TABLE IF NOT EXISTS latest (slot INTEGER PRIMARY KEY, request TEXT NOT NULL)')
+      db.prepare('INSERT OR REPLACE INTO latest VALUES (1, ?)').run(id)
+    } else if (db.prepare('SELECT request FROM latest WHERE slot=1').get()?.request === id) {
+      publish()
+    }
+    db.exec('COMMIT')
+    return true
+  } catch { return false } finally {
+    try { db?.close() } catch { /* closing also rolls back unfinished transactions */ }
+  }
+}
+
 const chatsPushRoute = async () => {
-  const state = readState()
+  const file = stateFile()
+  const state = readObjectFile(file)
   if (isConnected(state) !== true) return { ok: false, connected: false, error: 'non connecte' }
   const { items, error } = chatsScan()
   if (error !== undefined) return { ok: false, error }
   if (items.length === 0) return { ok: false, error: 'no local session found' }
+  const request = randomUUID()
+  if (!withPushSlot(file, request)) return { ok: false, error: 'push_status_unavailable' }
+  if (stateFile() !== file) return { ok: false, error: 'profile_changed' }
+  const generation = ++chatsPushGeneration
   const res = await apiCall('/v1/dsh/sessions', {
     method: 'POST',
     token: state.token,
@@ -2529,12 +2570,16 @@ const chatsPushRoute = async () => {
     status: res.status,
     error: ok ? null : (detail !== null ? detail : (res.error || 'poussee refusee')),
   }
-  if (ok || res.status >= 400) {
-    try {
-      const fresh = readState()
+  // Return each caller's result, but only the latest push in this session may publish its status.
+  if ((ok || res.status >= 400) && generation === chatsPushGeneration && stateFile() === file) {
+    const recorded = withPushSlot(file, request, () => {
+      if (stateFile() !== file) return
+      const fresh = readObjectFile(file)
+      if (!isConnected(fresh) || fresh.token !== state.token || fresh.user?.id !== state.user?.id || fresh.account?.id !== state.account?.id) return
       fresh.chats_last_push = { at: new Date().toISOString(), ok, scanned: out.scanned, pushed: out.pushed, error: out.error }
-      writeState(fresh)
-    } catch (e) { /* the state never blocks the result */ }
+      writeAtomic(file, JSON.stringify(fresh, null, 2) + '\n', true)
+    })
+    if (!recorded) out.statusUnavailable = true
   }
   return out
 }
@@ -2899,8 +2944,11 @@ const noteNoted = (sessionId, memory) => {
 
 /** Injection cache: read by the prompt (synchronous), filled from the network. */
 const memoryCache = { at: 0, account: [], kyber: {}, error: null }
+// Clearing the cache also invalidates reads already in flight, including their errors.
+let memoryGeneration = 0
 
 const emptyMemoryCache = () => {
+  memoryGeneration++
   memoryCache.at = 0
   memoryCache.account = []
   memoryCache.kyber = {}
@@ -3437,10 +3485,12 @@ const renderMemoryPrompt = (state, info) => {
 
 /** Reloads the cache from the API. Best-effort: a read that fails KEEPS the old content. */
 const refreshMemoryCache = async (state, force) => {
+  const generation = memoryGeneration
   try {
     if (isConnected(state) !== true) { emptyMemoryCache(); return }
     if (force !== true && Date.now() - memoryCache.at < MEMORY_CACHE_MS) return
     const account = await listMemories(state, 'account', null)
+    if (generation !== memoryGeneration) return
     // A refused read (401, network down) NEVER empties the cache: the prompt
     // keeps carrying the last known state, and the error comes up through the route.
     if (account.ok !== true) { memoryCache.error = account.error; return }
@@ -3452,6 +3502,7 @@ const refreshMemoryCache = async (state, force) => {
       if (typeof cloud !== 'string' || cloud === '' || seen.has(cloud)) continue
       seen.add(cloud)
       const got = await listMemories(state, 'kyber', cloud)
+      if (generation !== memoryGeneration) return
       if (got.ok === true) kyber[local] = got.items
       else if (memoryCache.kyber[local] !== undefined) kyber[local] = memoryCache.kyber[local]
     }
@@ -3460,7 +3511,7 @@ const refreshMemoryCache = async (state, force) => {
     memoryCache.error = null
     memoryCache.at = Date.now()
   } catch (e) {
-    memoryCache.error = 'interne'
+    if (generation === memoryGeneration) memoryCache.error = 'interne'
   }
 }
 
@@ -4172,7 +4223,9 @@ const teamCache = { at: 0, workspaceId: null, lessons: [], role: null, counts: {
 const teamPickStore = new Map()   // sessionId -> { key, ids, turn } : the relevance pick of the team block, apart from the memories'
 const TEAM_RELEVANCE = { ...RELEVANCE_TUNING, maxPicked: 3, maxCandidates: 8, share: 0.5 }
 
+let teamGeneration = 0
 const emptyTeamCache = () => {
+  teamGeneration++
   teamCache.at = 0
   teamCache.workspaceId = null
   teamCache.lessons = []
@@ -4188,17 +4241,20 @@ const teamBase = (workspaceId) => '/v1/workspaces/' + encodeURIComponent(workspa
 /** Re-reads the approved lessons of the active team workspace when the cache is older than its TTL (or `force`). Never throws. */
 const refreshTeamCache = async (state, force) => {
   const ws = teamNow(state)
-  if (ws.available !== true) { if (teamCache.workspaceId !== null) emptyTeamCache(); return ws }
+  if (ws.available !== true) { emptyTeamCache(); return ws }
   if (teamCache.workspaceId !== ws.workspaceId) emptyTeamCache()
   if (force !== true && teamCache.workspaceId === ws.workspaceId && Date.now() - teamCache.at < TEAM_TUNING.ttlMs) return ws
+  // Only the latest started read may publish a result, including a failure or removal.
+  const generation = ++teamGeneration
   const res = await apiCall(teamBase(ws.workspaceId) + '?view=approved&limit=' + String(TEAM_TUNING.fetchMax), { token: state.token })
+  if (generation !== teamGeneration) return ws
   const failure = teamFailure(res.status, res.body)
   teamCache.workspaceId = ws.workspaceId
   if (failure !== null || res.body === null || !Array.isArray(res.body.lessons)) {
     teamCache.error = failure !== null ? failure : 'reponse_invalide'
     // a short retry delay, not the whole TTL; what was read before stays until the workspace is no longer ours
     teamCache.at = Date.now() - TEAM_TUNING.ttlMs + 60000
-    if (teamCache.error === 'espace_introuvable') { teamCache.lessons = []; teamCache.role = null; teamCache.counts = { approved: 0, pending: 0 } }
+    if (teamCache.error === 'espace_introuvable') { teamCache.lessons = []; teamCache.role = null; teamCache.counts = { approved: 0, pending: 0 }; teamPickStore.clear() }
     return ws
   }
   // A row that is not an object (the server's list is typed, a proxy's or a broken deploy's is not) is not a lesson: it is dropped, and a list
@@ -7212,6 +7268,14 @@ const computersRoute = async () => {
   return body
 }
 
+const fleetRoute = createFleetReader({ readState, isConnected, apiCall, activeSpace: espaceActif, server: resolveApi })
+const fleetDeps = { readState, isConnected, apiCall, activeSpace: espaceActif, server: resolveApi, changed: () => { computersAnswer.body = null } }
+const fleetControl = createFleetControl(fleetDeps)
+const fleetProvision = createFleetProvision(fleetDeps)
+const fleetAccess = createFleetAccess(fleetDeps)
+const fleetMaintenance = createFleetMaintenance(fleetDeps)
+const fleetGpu = createFleetGpu(fleetDeps)
+const fleetSpending = createFleetSpending(fleetDeps)
 const computerSettings = createComputerSettings({ readState, isConnected, apiCall, changed: () => { computersAnswer.body = null } })
 
 // Publishing an automation to one of those computers, and reading how it went (computers-publish.mjs): the page sends the definition, the platform keeps it
@@ -7707,6 +7771,19 @@ const ROUTES = [
   { path: '/kybernos-cloud/tasks/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => cloudTasks.stop(body) },
   { path: '/kybernos-cloud/tasks/dismiss', method: 'POST', guarded: true, strict: true, session: true, run: () => cloudTasks.dismiss() },
   { path: '/kybernos-cloud/computers', method: 'GET', guarded: true, run: computersRoute },
+  { path: '/kybernos-cloud/fleet', method: 'GET', guarded: true, session: true, run: fleetRoute },
+  { path: '/kybernos-cloud/fleet/control', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 8000, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetControl(body) },
+  { path: '/kybernos-cloud/fleet/offers', method: 'GET', guarded: true, session: true, run: () => fleetProvision.offers() },
+  { path: '/kybernos-cloud/fleet/gpu', method: 'GET', guarded: true, session: true, run: () => fleetGpu.get() },
+  { path: '/kybernos-cloud/fleet/spending', method: 'GET', guarded: true, session: true, run: req => fleetSpending.get(queryOf(req).get('id') ?? undefined) },
+  { path: '/kybernos-cloud/fleet/spending/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetSpending.set(body) },
+  { path: '/kybernos-cloud/fleet/gpu/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 24000, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetGpu.set(body) },
+  { path: '/kybernos-cloud/fleet/access', method: 'GET', guarded: true, session: true, run: req => fleetAccess.get(queryOf(req).get('id') ?? undefined) },
+  { path: '/kybernos-cloud/fleet/access/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 24000, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetAccess.set(body) },
+  { path: '/kybernos-cloud/fleet/maintenance', method: 'GET', guarded: true, session: true, run: req => fleetMaintenance.get(queryOf(req).get('id')) },
+  { path: '/kybernos-cloud/fleet/maintenance/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetMaintenance.set(body) },
+  { path: '/kybernos-cloud/fleet/create', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 8000, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetProvision.create(body) },
+  { path: '/kybernos-cloud/fleet/resize', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => fromAnotherSite(req) ? { ok: false, error: 'not_from_page' } : fleetProvision.resize(body) },
   { path: '/kybernos-cloud/computers/settings', method: 'GET', guarded: true, run: (req) => computerSettings.get(queryOf(req).get('id')) },
   { path: '/kybernos-cloud/computers/settings/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 8000, run: (req, body) => computerSettings.set(body) },
   // Sends (or takes away) automations on a computer: it writes on the person's behalf, so same origin strictly AND DSH's signed browser session.
@@ -8221,6 +8298,79 @@ const publishSnapshotsSeam = (target = globalThis) => {
   try { target[SNAPSHOTS_SEAM] = Object.freeze({ version: 1, status: snapshotsSeamStatus, put: snapshotsSeamPut, remove: snapshotsSeamRemove }) } catch (e) { /* a frozen global: the Journal offers no link */ }
 }
 
+// ── The workspace members seam: read-only names for the active team ───────────────────────────────────────────
+// `globalThis[Symbol.for('kybernos.workspaceMembers')]` is a frozen `{ version: 1, read }`.
+// `read()` answers `{ teamId, members: [{ id, name }] }` or `null` when unknown/unavailable/refused. It never throws
+// and exposes no token, email or role; it excludes owners and inactive members. No call happens on
+// mount: the server is asked only when `read()` is called. The active space must be a non-personal team, the signed-in
+// account must be a valid, named, active owner/admin matching the local active workspace role, and both the signed-in
+// account and active team are re-read and compared after the server answer. Only UUID ids are emitted; names are
+// flattened/cut and never derived from an email; unnamed or email-like names and missing/unknown roles or
+// statuses are excluded. The signed-in account itself is never listed.
+const WORKSPACE_MEMBERS_SEAM = Symbol.for('kybernos.workspaceMembers')
+const WORKSPACE_MEMBERS_UUID = new RegExp('^' + UUID_SRC + '$', 'i')
+const memberCleanName = (value) => {
+  if (typeof value !== 'string') return ''
+  return value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 120)
+}
+const workspaceMembersContext = (state, activeId) => {
+  if (state === null || state === undefined || state === UNREADABLE || isConnected(state) !== true) return null
+  const teamId = typeof activeId === 'string' ? activeId : espaceActif(state)
+  if (typeof teamId !== 'string' || WORKSPACE_MEMBERS_UUID.test(teamId) !== true) return null
+  const spaces = Array.isArray(state.workspaces) ? state.workspaces : []
+  const team = spaces.find((w) => w !== null && typeof w === 'object' && w.id === teamId)
+  if (team === undefined || team.personal !== false) return null
+  if (team.role !== 'owner' && team.role !== 'admin') return null
+  const user = state.user !== null && typeof state.user === 'object' && !Array.isArray(state.user) ? state.user : null
+  if (user === null || typeof user.id !== 'string' || WORKSPACE_MEMBERS_UUID.test(user.id) !== true) return null
+  const userName = memberCleanName(user.name)
+  if (userName === '' || userName.includes('@')) return null
+  if (typeof state.token !== 'string' || state.token === '') return null
+  return { token: state.token, teamId, userId: user.id, userName, role: team.role }
+}
+/** Read-only member list of the active team; injectable state/api for the unit test. */
+const readWorkspaceMembers = async (deps = {}) => {
+  try {
+    const getState = typeof deps.readState === 'function' ? deps.readState : readState
+    const callApi = typeof deps.api === 'function' ? deps.api : apiCall
+    const activeOf = typeof deps.activeId === 'function' ? deps.activeId : espaceActif
+    const beforeState = await getState()
+    const before = workspaceMembersContext(beforeState, activeOf(beforeState))
+    if (before === null) return null
+    const res = await callApi('/v1/workspaces/' + encodeURIComponent(before.teamId) + '/members', { token: before.token })
+    if (res === null || typeof res !== 'object' || res.status !== 200 || res.body === null || typeof res.body !== 'object' || Array.isArray(res.body) || Array.isArray(res.body.members) !== true) return null
+    const seen = new Set()
+    const rows = []
+    for (const raw of res.body.members) {
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
+      if (typeof raw.user_id !== 'string' || WORKSPACE_MEMBERS_UUID.test(raw.user_id) !== true) return null
+      const role = raw.role
+      if (role !== 'owner' && role !== 'admin' && role !== 'member') continue
+      if (raw.status !== 'active') continue
+      const name = memberCleanName(raw.name)
+      if (name === '' || name.includes('@')) continue
+      if (seen.has(raw.user_id)) return null
+      seen.add(raw.user_id)
+      rows.push({ id: raw.user_id, role, name })
+    }
+    const self = rows.find((m) => m.id === before.userId)
+    if (self === undefined || self.name !== before.userName || self.role !== before.role) return null
+    const afterState = await getState()
+    const after = workspaceMembersContext(afterState, activeOf(afterState))
+    if (after === null || after.token !== before.token || after.teamId !== before.teamId || after.userId !== before.userId || after.userName !== before.userName || after.role !== before.role) return null
+    return {
+      teamId: before.teamId,
+      members: rows.filter((m) => m.role !== 'owner' && m.id !== before.userId).map((m) => ({ id: m.id, name: m.name })),
+    }
+  } catch (e) { return null }
+}
+/** Publishes the seam and answers the disposer (only if the seam is still ours). A frozen global is not an error. */
+const publishWorkspaceMembersSeam = (target = globalThis, read = readWorkspaceMembers) => {
+  const seam = Object.freeze({ version: 1, read: () => read() })
+  try { target[WORKSPACE_MEMBERS_SEAM] = seam } catch (e) { return () => {} }
+  return () => { try { if (target[WORKSPACE_MEMBERS_SEAM] === seam) delete target[WORKSPACE_MEMBERS_SEAM] } catch (e) { /* already gone */ } }
+}
+
 // ── The janitor seam: bounded, dirty-aware cleaning of the account memories ───────────────────────────────────────────
 // kybernos-maintenance owns ONE host-level scheduler (janitor.mjs) and reaches this store through
 // globalThis[Symbol.for('kybernos.janitor.memory')], a frozen { version: 1, enabled(), revision(), scanAndClean() }.
@@ -8476,6 +8626,7 @@ export function apply(ctx) {
   try { publishJanitorSeam() } catch (e) { console.error('[kybernos-cloud] janitor seam: ' + String((e && e.message) || e)) }
   try { publishPersonSeam() } catch (e) { console.error('[kybernos-cloud] person seam: ' + String((e && e.message) || e)) }
   try { publishSnapshotsSeam() } catch (e) { console.error('[kybernos-cloud] snapshots seam: ' + String((e && e.message) || e)) }
+  try { ctx.effect(() => publishWorkspaceMembersSeam(), 'kybernos-cloud: workspace members seam') } catch (e) { console.error('[kybernos-cloud] workspace members seam: ' + String((e && e.message) || e)) }
   try { ctx.effect(() => publishMemoriesTidySeam(), 'kybernos-cloud: memories tidy seam') } catch (e) { console.error('[kybernos-cloud] memories tidy seam: ' + String((e && e.message) || e)) }
   // The other bundles ask here whether the active space is a team (kybernos-memory cuts its lessons there).
   try { publishSpaceSeam(() => spaceOf(readStateForSpace()), globalThis, () => pinnedSpace() !== '') } catch (e) { console.error('[kybernos-cloud] space seam: ' + String((e && e.message) || e)) }
@@ -8490,6 +8641,7 @@ export function apply(ctx) {
   try { mountRunFiles() } catch (e) { console.error('[kybernos-cloud] team run files: ' + String((e && e.message) || e)) }
   try { mountMemoryPrompt(ctx) } catch (e) { console.error('[kybernos-cloud] memory prompt: ' + String((e && e.message) || e)) }
   try { mountChatSpace(ctx) } catch (e) { console.error('[kybernos-cloud] the turns are not held to the model route: ' + String((e && e.message) || e)) }
+  try { mountWorkspaceRequestHeaders(ctx, { home: dshHome(), expectedBaseURL: () => baseUrl(readState()) }) } catch { /* Optional on engines without the transport hook. */ }
   try { mountKybyNative(ctx) } catch (e) { console.error('[kybernos-cloud] native Kaby: ' + String((e && e.message) || e)) }
   try { mountKabyJournal(ctx) } catch (e) { console.error('[kybernos-cloud] Kaby journal: ' + String((e && e.message) || e)) }
   try { mountKabyKnowledge(ctx) } catch (e) { console.error('[kybernos-cloud] Kaby knowledge: ' + String((e && e.message) || e)) }
@@ -8516,6 +8668,7 @@ export function apply(ctx) {
 export { chatFacts, chatPrices, cheapestChat, creationEntry, reasoningEffortsOf } from './model-catalogue.mjs'
 export {
   cloudSeamCall, publishCloudSeam, SEAM_PREFIXES, publishDecideSeam, DECIDE_SEAM, POLICY_SEAM, BUDGET_SEAM, budgetRefuses, publishJanitorSeam, JANITOR_MEMORY_SEAM, publishMemoriesTidySeam, MEMORIES_TIDY_SEAM, memoriesTidyNow, publishPersonSeam, PERSON_SEAM, personSeamRead, publishSnapshotsSeam, SNAPSHOTS_SEAM,
+  WORKSPACE_MEMBERS_SEAM, publishWorkspaceMembersSeam, readWorkspaceMembers,
   dshHome, resolveApi, stateFile, server, serverApply, serverRoute, deviceLabel, publicState, ROUTES, importCatalog, CRED_REF, PROVIDER_ID, connections,
   // Keeping the picture of the account current (test: kybernos-cloud/test-profile-refresh.mjs).
   profileRefreshTick, PROFILE_REFRESH_TUNING, ROUTE_REPAIR_TUNING, sameOrigin, hostAllowed,

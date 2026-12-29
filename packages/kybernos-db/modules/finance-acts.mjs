@@ -10,7 +10,7 @@ import { booksOf } from '../core/books.mjs'
 import { blank, cents, monthOf, nextTime } from '../core/money.mjs'
 import { plusDays, round } from '../core/supply.mjs'
 import { languageOfDb } from './engine.mjs'
-import { KEEPER, createRow, kept, readMoney, refresh, refreshPaid, removeRow, titlesOf } from './finance.mjs'
+import { KEEPER, createRow, kept, orderInvoices, readMoney, refresh, refreshPaid, removeRow, titlesOf } from './finance.mjs'
 import { following, has, hereToday, live, no } from './supply.mjs'
 
 const CENT = 0.005
@@ -93,7 +93,7 @@ function validate (c, id) {
 const COPIED = ['title', 'quantity', 'unit', 'price', 'discount', 'tax']
 function draft (c, values, lines) {
   const id = c.row('invoice', Object.fromEntries(Object.entries({ title: 'x', contact: values.contact, subject: values.subject, currency: values.currency, notes: values.notes, order: values.order, due_date: values.due_date }).filter(([, v]) => !blank(v))))
-  const more = Object.fromEntries(['kind', 'origin', 'subscription', 'rate'].filter((k) => !blank(values[k])).map((k) => [k, values[k]]))
+  const more = Object.fromEntries(['kind', 'origin', 'subscription', 'rate', 'sales_order_id'].filter((k) => !blank(values[k])).map((k) => [k, values[k]]))
   if (Object.keys(more).length > 0) c.put('invoice', id, more)
   lines.forEach((l, n) => { const line = c.row('invoice_line', { title: l.title, invoice: id, quantity: l.quantity ?? 1, unit: l.unit ?? null, price: l.price, discount: l.discount ?? null, tax: l.tax ?? null, rank: n + 1 }); const own = { ...(blank(l.source) ? {} : { source: l.source }), ...(typeof l.rate === 'number' ? { rate: l.rate } : {}) }; if (Object.keys(own).length > 0) c.put('invoice_line', line, own) })
   c.fresh('invoice', id)
@@ -162,8 +162,14 @@ const invoicing = {
     if (!has(c.db, 'orders') || !has(c.db, 'product')) refuse('no_module', 'the Sales module is not on in this app')
     const o = c.the('orders', a.order)
     if (o.stage === 'cancelled') refuse('wrong_state', 'this order is cancelled')
-    const twin = c.M.T('invoice').find((x) => x.order === o.title && c.M.kindOf(x) === 'invoice' && (!c.M.isOut(x) || Math.abs(c.M.worth(x)) >= CENT))
+    // Older installations have only the protected line source. Never infer a new ID from a legacy label.
+    const { header, supported, sources, ambiguous, matching } = orderInvoices(c.db, c.M)
+    if (!supported) refuse('unexpected_shape', 'verify the invoicing module before invoicing an order')
+    const twins = matching(o.id)
+    const [twin] = twins
+    if (twins.length > 1 || (twin && sources.get(twin.id).size > 1)) refuse('twice', 'conflicting order sources; verify the invoices')
     if (twin !== undefined) refuse('twice', 'this order already has an invoice', { invoice: twin.id })
+    if (ambiguous(o)) refuse('twice', 'an older invoice has this order label; verify it before invoicing')
     const lines = c.M.of('order_line', 'order', o.id)
     if (lines.length === 0) refuse('empty', 'this order has no line')
     const one = (title, quantity, gross, rate) => ({ title, quantity, price: round(gross / (1 + rate / 100), 4), tax: taxAt(c, rate) })
@@ -171,7 +177,8 @@ const invoicing = {
     const out = rated.map(([l, rate]) => one(l.title, l.quantity ?? 1, l.price ?? 0, rate))
     // what is carried follows the rate of what it carries: the one that weighs most
     if (o.shipping > 0) out.push(one(c.say('Delivery', 'Livraison'), 1, o.shipping, rated.slice().sort((x, y) => (y[0].quantity ?? 1) * (y[0].price ?? 0) - (x[0].quantity ?? 1) * (x[0].price ?? 0))[0][1]))
-    return { object: 'invoice', id: draft(c, { contact: o.contact, subject: c.say('Order ', 'Commande ') + o.title, order: o.title }, out) }
+    if (!header) for (const line of out) line.source = 'sales-order:' + o.id
+    return { object: 'invoice', id: draft(c, { contact: o.contact, subject: c.say('Order ', 'Commande ') + o.title, order: o.title, sales_order_id: header ? o.id : undefined }, out) }
   },
   /** What was spent for a customer goes on their invoice, before tax: `{ id, expenses: [ids] }`. */
   invoice_expenses (c, a) {

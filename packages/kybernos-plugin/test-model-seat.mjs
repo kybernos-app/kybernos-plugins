@@ -595,6 +595,7 @@ console.log('Who picks, Confirm, leaving, Usage (2026-12-23)')
   const leaving = (dirty) => { const e = []; new Function('busy', 'dirty', 'setPopup', 'setUsageOpen', 'setPlaceOpen', 'setAsk', 'finish', seatSrc.slice(seatSrc.indexOf('const leave ='), seatSrc.indexOf('closeRef.current = leave')) + '\nleave()')(false, dirty, () => {}, () => {}, () => {}, () => e.push('ask'), () => e.push('close')); return e.join() }
   check('leaving with nothing changed closes; with something not confirmed, it asks first', leaving(false) === 'close' && leaving(true) === 'ask')
   check('every way out goes through that question', /const close = leave/.test(seatSrc) && /onClick: \(\) => \{ if \(open === true\) closeRef\.current\(\)/.test(seatSrc) && /closeRef\.current\(\)\s*\n\s*\}\s*\n\s*const move/.test(seatSrc))
+  check('C16-PLUG-2: the consent checkbox takes the focus when the screen opens, and leaving the consent returns it to the search', /if \(!open \|\| consent === null\) return undefined/.test(seatSrc) && seatSrc.includes('model-seat-consent-ack') && /const dismissConsent = \(\) => \{[^}]*searchRef\.current\?\.focus/.test(seatSrc) && seatSrc.includes('onClick: dismissConsent'))
 }
 
 console.log('One panel: creations, computers, « Advanced mode » (2026-12-24)')

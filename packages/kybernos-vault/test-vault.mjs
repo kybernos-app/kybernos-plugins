@@ -287,7 +287,16 @@ console.log('one use, one result')
   const after = openUses({ path, now: () => 1000 })
   ok('after a restart, what was running is uncertain', after.get('u5').status === 'uncertain' && after.get('u5').payment.amount === 1200)
   ok('a torn last line is skipped and the rest is kept', after.get('u1').status === 'submitted' && after.get('u2').status === 'uncertain')
-  ok('the restart is itself written, so a third open agrees', openUses({ path }).get('u5').status === 'uncertain')
+  const recovered = readFileSync(path, 'utf8')
+  ok('the restart is persisted once, not reconstructed again', openUses({ path }).get('u5').status === 'uncertain' && readFileSync(path, 'utf8') === recovered)
+  for (const [id, tail] of [['u6', '{"type":"cla'], ['u7', '{"type":"status","id":"u1","status":"submitted"}']]) {
+    writeFileSync(path, readFileSync(path, 'utf8') + tail)
+    await openUses({ path }).run({ id, kind: 'payment' }, async () => 'sent')
+    const reopened = openUses({ path })
+    let calls = 0
+    const code = await reopened.run({ id, kind: 'payment' }, async () => ++calls).catch(e => e.code)
+    ok('a new claim after an unterminated line survives restart: ' + id, reopened.get(id)?.status === 'submitted' && code === 'already_used' && calls === 0)
+  }
   ok('the ledger holds no secret value, only ids, kinds and origins', !readFileSync(path, 'utf8').includes('hunter2'))
   ok('a claim file is mode 0600', process.platform === 'win32' || (statSync(path).mode & 0o777) === 0o600)
   rmSync(dir, { recursive: true, force: true })

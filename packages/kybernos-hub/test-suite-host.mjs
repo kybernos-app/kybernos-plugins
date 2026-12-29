@@ -205,6 +205,36 @@ console.log('── a failed install leaves the activation as it was ──')
   let appels = 0
   const r1 = await installer({ catalogue, brut: avant, id: 'dsh-mermaid', ecrire: () => { appels += 1; if (appels === 2) throw new Error('EACCES') }, executer: async () => ({ code: 1, sortie: 'x' }) })
   ok('a restore that itself fails is reported next to the robot’s own error, which is kept', r1.error === 'robot-refused' && r1.activationRestauree === false)
+
+  // R25-52: the rollback writes back the file's own bytes, and never recreates a file another window removed.
+  const compact = '{"actives":["@local/x"],"desactives":[]}\r\n'
+  let disqueTexte = compact
+  let ecritBrut = []
+  const avecBrut = async (pendant) => installer({
+    catalogue, brut: JSON.parse(compact), id: 'dsh-mermaid',
+    lire: () => { try { return JSON.parse(disqueTexte) } catch { return null } },
+    lireBrut: () => disqueTexte,
+    ecrire: (o) => { disqueTexte = JSON.stringify(o, null, 2) + '\n' },
+    ecrireBrut: (t) => { ecritBrut.push(t); disqueTexte = t },
+    executer: async () => { if (pendant) pendant(); return { code: 1, sortie: 'no' } },
+  })
+  let rb = await avecBrut()
+  ok('R25-52: a failed install restores the exact original bytes (compact JSON, CRLF)', rb.activationRestauree === true && disqueTexte === compact && ecritBrut.length === 2 && ecritBrut[1] === compact, { rb, disqueTexte, ecritBrut })
+  disqueTexte = compact
+  ecritBrut = []
+  rb = await avecBrut(() => { disqueTexte = null })
+  ok('R25-52: a file removed by another window meanwhile is not recreated by the rollback', rb.activationRestauree === false && rb.conflit === true && disqueTexte === null && ecritBrut.length === 1, { rb, disqueTexte, ecritBrut })
+  disqueTexte = null
+  ecritBrut = []
+  rb = await installer({
+    catalogue, brut: null, id: 'dsh-mermaid',
+    lire: () => { try { return JSON.parse(disqueTexte) } catch { return null } },
+    lireBrut: () => disqueTexte,
+    ecrire: (o) => { disqueTexte = JSON.stringify(o, null, 2) + '\n' },
+    ecrireBrut: (t) => { ecritBrut.push(t); disqueTexte = t },
+    executer: async () => ({ code: 1, sortie: 'no' }),
+  })
+  ok('R25-52: a file absent before the install is absent again after the rollback', rb.activationRestauree === true && disqueTexte === null && ecritBrut.length === 2 && ecritBrut[1] === null, { rb, disqueTexte, ecritBrut })
 }
 
 console.log('── the real activation writer (a throw-away DSH home) ──')
@@ -218,6 +248,11 @@ console.log('── the real activation writer (a throw-away DSH home) ──')
   ok('null puts it back to « no file » (= everything on), which is what a failed install of a module needs when there was none', existsSync(fichier) === false && d.lireActivation() === null)
   d.ecrireActivation(null)
   ok('…and removing it twice is harmless', existsSync(fichier) === false)
+  const raw = '{"actives":["@local/x"],"desactives":[]}\r\n'
+  d.ecrireActivationTexte(raw)
+  ok('the raw activation writer keeps the exact bytes and the raw reader returns them', readFileSync(fichier, 'utf8') === raw && d.lireActivationTexte() === raw)
+  d.ecrireActivationTexte(null)
+  ok('null raw text removes the file and the raw reader reports no file as null', existsSync(fichier) === false && d.lireActivationTexte() === null)
   rmSync(home, { recursive: true, force: true })
 }
 

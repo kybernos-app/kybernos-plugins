@@ -139,6 +139,16 @@ assert.equal(profileFor({ cwd: '/tmp', text: 'Merci, fais vite, c’est rapide e
 assert.equal(profileFor({ cwd: '/tmp', text: 'Crée une automatisation : chaque lundi à 9 h, résume mes ventes' }), 'automation')
 assert.equal(profileFor({ cwd: '/tmp', text: 'fix the bugs and run the tests' }), 'code', 'a plural counts')
 for (const profile of ['office', 'automation']) for (const tool of ['crm_upsert_contact', 'db_create', 'records_create', 'make_widget', 'kybernos_dashboard', 'creer_slides', 'create_deck', 'automation_save']) assert.ok(PROFILE_TOOLS[profile].includes(tool), profile + ' keeps ' + tool)
+// A migration from a spreadsheet or HubSpot starts on the office tools, even when the chat was opened in a checkout; code work on the same names stays code.
+for (const cwd of ['/tmp', join(here, '..', '..')]) {
+  for (const text of ['Move my HubSpot into Kybernos', 'I track my customers in Excel']) assert.equal(profileFor({ cwd, text }), 'office', text)
+  assert.equal(profileFor({ cwd, text: 'fix the HubSpot api bug' }), 'code')
+}
+for (const tool of ['skill', 'ask_user_question', 'connections_execute', 'records_create', 'records_import']) assert.ok(CORE_TOOLS.concat(PROFILE_TOOLS.office).includes(tool), 'a migration needs ' + tool)
+for (const tool of ['import_source', 'import_links_plan']) {
+  assert.ok(filterFor('office', [...LIVE_TOOL_UNIVERSE, tool]).allow.includes(tool))
+  assert.ok(!filterFor('automation', [...LIVE_TOOL_UNIVERSE, tool]).allow.includes(tool))
+}
 assert.equal(profileFor({}), 'full', 'an empty input never fails')
 assert.equal(profileFor(undefined), 'full')
 ok('code/office/automation from the task, code from the workspace, full when uncertain')
@@ -791,6 +801,14 @@ console.log('Phase 0: worker policy single-pass composition, proven scopes and e
     assert.deepEqual(stdPol, { allow: ['claude-code'], deny: ['hermes'] }, 'preset scope overrides default')
     const defPol = readHarnessWorkerPolicy({ scopes: ['preset:other', 'default'] }, tmpDsh)
     assert.deepEqual(defPol, { allow: ['codex'], deny: [] }, 'falls back to default when preset has no entry')
+    writeFileSync(join(tmpDsh, 'kybernos-workers', 'active-worker.json'), JSON.stringify({ driverId: 'claude-code' }))
+    const autoScope = { scopes: ['automation:st-test', 'automation', 'preset:standard', 'default'] }
+    assert.deepEqual(readHarnessWorkerPolicy(autoScope, tmpDsh), { allow: [], deny: ['hermes'] }, 'the active chat worker cannot add automation privileges')
+    const policyPath = join(tmpDsh, 'kybernos-workers', 'harness.json')
+    writeFileSync(policyPath, JSON.stringify({ policies: { default: { deny: ['codex'] }, 'preset:standard': { allow: ['codex'] }, automation: { deny: ['hermes'] } } }))
+    assert.deepEqual(readHarnessWorkerPolicy(autoScope, tmpDsh), { allow: [], deny: ['hermes', 'codex'] }, 'a preset allow does not override a default automation denial')
+    writeFileSync(policyPath, JSON.stringify({ policies: { automation: { deny: 'codex' } } }))
+    assert.equal(readHarnessWorkerPolicy(autoScope, tmpDsh).unavailable, true, 'invalid deny entries do not mean unrestricted')
     ok('readHarnessWorkerPolicy resolves proven scopes from harness.json and degrades cleanly when missing')
   } finally {
     rmSync(tmpDsh, { recursive: true, force: true })

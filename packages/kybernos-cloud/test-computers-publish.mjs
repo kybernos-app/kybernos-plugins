@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { definitionOf, opsOf, codeOf, routeAbsent, statesOf, runsOf, approvalsOf, createPublish, CODES, MAX_OPS } from './computers-publish.mjs'
+import { removalState, definitionOf, opsOf, codeOf, routeAbsent, statesOf, runsOf, approvalsOf, createPublish, CODES, MAX_OPS } from './computers-publish.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -111,7 +111,7 @@ const WS = '3f2a1c10-0000-4000-8000-0000000000aa'
 const wsAnswer = { when: (p) => p === '/v1/workspaces', then: { status: 200, body: { workspaces: [{ id: 'team', personal: false }, { id: WS, personal: true }] } } }
 const tasksPath = '/v1/workspaces/' + WS + '/computers/' + COMPUTER + '/tasks'
 {
-  const api = createPublish({ readState: () => connected, isConnected: (s) => s !== null && typeof s.token === 'string', apiCall: fakeApi([wsAnswer, { when: (p, o) => p === tasksPath && o.method === 'PUT', then: { status: 202, body: { ops: [{ op_id: 'x', task_ref: 'task-a', state: 'pending' }, { op_id: 'y', task_ref: 'bad ref', state: 'pending' }] } } }]) })
+  const api = createPublish({ readState: () => connected, isConnected: (s) => s !== null && typeof s.token === 'string', apiCall: fakeApi([wsAnswer, { when: (p, o) => p === tasksPath && o.method === 'PUT', then: { status: 202, body: { ops: [{ op_id: 'x', task_ref: 'task-a', state: 'pending' }] } } }]) })
   const sent = await api.publish({ computerId: COMPUTER, ops: [{ op: 'put', ref: 'task-a', task: def({ workspace: 'ws-x' }) }] })
   assert.deepEqual(sent, { ok: true, ops: [{ ref: 'task-a', state: 'pending' }] })
   const put = calls.find((c) => c.method === 'PUT')
@@ -124,7 +124,7 @@ const tasksPath = '/v1/workspaces/' + WS + '/computers/' + COMPUTER + '/tasks'
   for (const bad of [null, {}, { computerId: 'nope', ops: [{ op: 'delete', ref: 'a' }] }, { computerId: COMPUTER }, { computerId: COMPUTER, ops: [] }, { computerId: COMPUTER + ' ', ops: [{ op: 'delete', ref: 'a' }] }]) assert.equal((await api.publish(bad)).error, 'invalid_request', JSON.stringify(bad))
   assert.deepEqual(calls, [])
 }
-for (const [status, body, want] of [[409, { error: 'run_hours_exhausted', message: 'words' }, 'run_hours_exhausted'], [409, { error: 'owner_left' }, 'owner_left'], [403, { error: 'forbidden' }, 'not_allowed'], [404, null, 'no_computer'], [422, { error: 'approval_path_missing' }, 'approval_path_missing'], [429, { error: 'too_many_pending' }, 'too_many_pending'], [429, { error: 'rate_limited' }, 'rate_limited'], [503, { error: 'tasks_unavailable' }, 'tasks_unavailable'], [0, null, 'unreachable'], [500, { error: 'boom' }, 'refused'], [400, { error: 'invalid_tasks' }, 'invalid_tasks']]) {
+for (const [status, body, want] of [[409, { error: 'run_hours_exhausted', message: 'words' }, 'run_hours_exhausted'], [409, { error: 'owner_left' }, 'owner_left'], [403, { error: 'forbidden' }, 'not_allowed'], [404, null, 'no_computer'], [422, { error: 'approval_path_missing' }, 'approval_path_missing'], [429, { error: 'too_many_pending' }, 'too_many_pending'], [429, { error: 'rate_limited' }, 'rate_limited'], [503, { error: 'tasks_unavailable' }, 'tasks_unavailable'], [0, null, 'publication_uncertain'], [500, { error: 'boom' }, 'publication_uncertain'], [400, { error: 'invalid_tasks' }, 'invalid_tasks']]) {
   const api = createPublish({ readState: () => connected, isConnected: () => true, apiCall: fakeApi([wsAnswer, { when: (p, o) => p === tasksPath && o.method === 'PUT', then: { status, body } }]) })
   const r = await api.publish({ computerId: COMPUTER, ops: [{ op: 'delete', ref: 'task-a' }] })
   assert.deepEqual([r.ok, r.error], [false, want], status + ' ' + JSON.stringify(body))
@@ -228,8 +228,17 @@ ok('calls: the platform\'s shape and only the personal space, refusals as short 
   assert.equal(definitionOf(def({ maxMinutes: 0 })).error, 'invalid_definition')
   const installs = []
   const put = []
-  const mk = (answer) => createPublish({ readState: () => connected, isConnected: () => true, installTeam: async (i) => { installs.push(i); return answer }, apiCall: async (path, o) => { if (path === '/v1/workspaces') return wsAnswer.then; if (o.method === 'PUT') { put.push(o.body); return { status: 202, body: { ops: [{ task_ref: 'team-a' }] } } } return { status: 404, body: null } } })
+  const mk = (answer) => createPublish({ readState: () => connected, isConnected: () => true, installTeam: async (i) => { installs.push(i); return answer }, apiCall: async (path, o) => { if (path === '/v1/workspaces') return wsAnswer.then; if (o.method === 'PUT') { put.push(o.body); return { status: 202, body: { ops: [{ task_ref: 'team-a', state: 'pending' }] } } } return { status: 404, body: null } } })
   const okApi = mk({ ok: true, team: { id: 'shop', hash: HASH } })
+  const first = { op: 'put', ref: 'team-a', task: def({ team: 'shop' }) }
+  for (const field of ['callLimits', 'moneyLimits', 'deniedTools', 'budget', 'failureLimit']) {
+    const result = await okApi.publish({ computerId: COMPUTER, ops: [first, { op: 'put', ref: 'limited', task: def({ [field]: { run: 1 } }) }] })
+    assert.deepEqual(result, { ok: false, error: 'local_limits', index: 1 })
+  }
+  assert.equal((await okApi.publish({ computerId: COMPUTER, ops: [first, first] })).error, 'invalid_request')
+  assert.equal((await okApi.publish({ computerId: COMPUTER, ops: [first, { op: 'put', ref: 'bad', task: def({ team: 'broken id' }) }] })).error, 'invalid_definition')
+  assert.deepEqual(installs, [], 'invalid batch cannot trigger any team installation')
+  assert.deepEqual(put, [])
   assert.deepEqual(await okApi.publish({ computerId: COMPUTER, ops: [{ op: 'put', ref: 'team-a', task: def({ team: 'shop' }) }] }), { ok: true, ops: [{ ref: 'team-a', state: 'pending' }] })
   assert.deepEqual(installs, [{ computer: COMPUTER, team: 'shop' }], 'the pack goes to that computer first')
   assert.deepEqual([put[0].ops[0].body.team, put[0].ops[0].body.maxMinutes], [{ id: 'shop', hash: HASH }, 15])
@@ -239,6 +248,35 @@ ok('calls: the platform\'s shape and only the personal space, refusals as short 
   assert.equal((await mk({ ok: false, error: 'weird' }).publish({ computerId: COMPUTER, ops: [{ op: 'put', ref: 'team-a', task: def({ team: 'shop' }) }] })).error, 'team_unpackable')
 }
 ok('team automations: the pack goes first, the definition carries its digest and a 15-minute box, nothing is published before the team is there')
+
+{
+  const ack = { task_ref: 'first', state: 'pending' }
+  const request = { computerId: COMPUTER, ops: [{ op: 'put', ref: 'first', task: def() }, { op: 'delete', ref: 'second' }] }
+  for (const response of [null, { status: 408 }, { status: 202 }, { status: 202, body: { ops: [ack] } }, { status: 202, body: { ops: [ack, ack] } }, { status: 202, body: { ops: [ack, { ...ack, task_ref: 'other' }] } }, { status: 202, body: { ops: [ack, { task_ref: 'second', state: 'error' }] } }]) {
+    const client = createPublish({ readState: () => connected, isConnected: () => true, apiCall: async path => {
+      if (path === '/v1/workspaces') return wsAnswer.then
+      if (!response) throw new Error('dropped response')
+      return response
+    } })
+    assert.deepEqual(await client.publish(request), { ok: false, error: 'publication_uncertain' })
+  }
+  ok('lost, incomplete, duplicate, mismatched and malformed receipts never confirm publication')
+}
+
+{
+  const rows = Array.from({ length: 60 }, (_, i) => ({ task_ref: 'row-' + i, state: 'applied' }))
+  const read = async body => createPublish({ readState: () => connected, isConnected: () => true,
+    apiCall: fakeApi([wsAnswer, { when: (path, o) => path === tasksPath && o.method === 'GET', then: { status: 200, body } }]),
+  }).states(new URLSearchParams({ computerId: COMPUTER, verifyRemoval: 'row-59' }))
+  assert.equal((await read({ tasks: rows })).removal, 'listed')
+  assert.equal((await read({ tasks: rows.slice(0, -1) })).removal, 'absent')
+  for (const body of [null, {}, { tasks: [null] }, { tasks: [rows[0], rows[0]] }, { tasks: [{ task_ref: 'row-1', state: 'odd' }] }]) {
+    assert.equal((await read(body)).removal, 'unknown')
+  }
+  assert.equal(removalState({ tasks: [{ task_ref: 'r', state: 'pending', schedule: null }] }, 'r'), 'present')
+  assert.equal(removalState({ tasks: [{ task_ref: 'r', state: 'error' }] }, 'r'), 'error')
+  ok('return checks the full list and never treats malformed, pending or failed state as removal')
+}
 
 // 6. the routes: a write is strict and signed-in, a read is a guarded GET
 {

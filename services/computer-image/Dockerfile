@@ -140,6 +140,7 @@ RUN sed -i '/^\[\]$/d' /opt/dsh-seed/profiles/web/cordis.patch.yml && cat >> /op
 YAML
 
 COPY services/computer-image/entrypoint.sh /usr/local/bin/kybernos-computer-entrypoint
+COPY services/computer-image/pilot-volume.mjs /usr/local/lib/kybernos-computer/pilot-volume.mjs
 # The own-number WhatsApp bridge (empty without the build context above), owned by root: the agent, which runs as `node`, can read it and cannot change it.
 COPY --from=whatsapp-bridge-install /opt/kybernos-whatsapp-bridge /opt/kybernos-whatsapp-bridge
 # post-claim.sh, pool-hold.sh, claimer.mjs, identity.mjs and computer-identity.mjs are the pool's (a computer made ahead of need and handed to a person later: see docs/dev/computers.md).

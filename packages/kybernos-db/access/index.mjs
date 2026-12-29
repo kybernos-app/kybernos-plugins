@@ -91,6 +91,7 @@ export function makeAccess ({ file, account = accountPerson, seat = (req) => pag
         return all.length === 1 ? byId(all[0].id) : no('which_db', 'There are several databases: pass `db` with one of these ids: ' + all.map((d) => d.id + ' (' + d.name + ')').join(', ') + '.')
       },
       raw: (id) => (limitedActor() === null ? service.raw(id) : byId(id)),
+      recoveryPending: id => limitedActor() !== null || service.recoveryPending(id),
       snapshot () {
         const all = service.snapshot()
         return limitedActor() === null ? all : all.map((s) => ({ ...s, objects: s.objects.filter((o) => { const r = byId(s.id); return r.ok && r.db.objects().some((x) => x.key === o.key) }) })).filter((s) => s.objects.length > 0)
@@ -100,7 +101,7 @@ export function makeAccess ({ file, account = accountPerson, seat = (req) => pag
       unarchive: own((id) => service.unarchive(id)),
       remove: own((id) => service.remove(id)),
       discard: (id) => { if (limitedActor() === null) service.discard(id) },
-      replaceMirror: (id, folder) => (limitedActor() === null ? service.replaceMirror(id, folder) : forbidden()),
+      replaceMirror: (id, folder, fingerprint) => (limitedActor() === null ? service.replaceMirror(id, folder, fingerprint) : forbidden()),
       close: () => service.close(),
     }
   }
@@ -209,4 +210,4 @@ export function makeAccess ({ file, account = accountPerson, seat = (req) => pag
 export const isReserved = (path) => /^\/kybernos-db\/(?:app|module|impact|publish-check|publish|unpublish|open-web|pages|page|refresh|layout|alm-live|live|live-secret|services|contract|esign\/(?!owner\.mjs$).*)$/.test(path)
 const FORBIDDEN = Object.freeze({ error: 'forbidden', message: 'only an administrator may do this' })
 /** The tools that build. */
-const BUILDS = /^(?:db_(?:create|archive|restore)|object_define|field_add|field_update|relation_add|view_\w+|module_\w+|live_link_\w+|signature_\w+|app_screen_layout)$/
+const BUILDS = /^(?:db_(?:create|archive|restore)|object_define|field_add|field_update|relation_add|view_\w+|module_\w+|live_link_\w+|import_source|signature_\w+|app_screen_layout)$/

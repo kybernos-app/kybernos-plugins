@@ -13,6 +13,34 @@ const ok = (nom, cond, detail) => { total++; if (cond) console.log('  ✓ ' + no
 let def
 new Function('window', source)({ __ModuleLoader__: { load: (d) => { def = d } } })
 const T = def.factory().__test
+ok('the search field includes its padding in constrained settings rows', source.includes('.kbsu-bar > .kbsu-search{box-sizing:border-box}'))
+// Run the panel's reload callback with deferred maintenance and no network.
+{
+  const body = source.split('const recharger = React.useCallback(async () => {')[1].split('}, [])')[0]
+  const makeReload = new Function('gestionnaire', 'lireJson', 'setCharge', 'deballer', 'modulesOutils', `return async () => {${body}}`)
+  const pending = []
+  const read = async url => {
+    if (url === '/kybernos-maintenance/state') return new Promise(resolve => pending.push(resolve))
+    return url === '/kybernos-hub/suite' ? { ok: true, modules: [] } : null
+  }
+  let state = { etat: 'loading' }
+  const reload = makeReload(() => null, read, value => { state = typeof value === 'function' ? value(state) : value }, T.deballer, () => [])
+  const tick = () => new Promise(resolve => setImmediate(resolve))
+  const first = reload()
+  await tick()
+  ok('the catalogue renders with unknown compatibility before maintenance responds', state.etat === 'ok' && state.maint === null)
+  const second = reload()
+  await tick()
+  const current = state.suite
+  pending[1]({ global: 'current' })
+  await second
+  await tick()
+  ok('the compatibility result enriches the current catalogue', state.maint?.global === 'current' && state.suite === current)
+  pending[0]({ global: 'stale' })
+  await first
+  await tick()
+  ok('a stale response cannot replace the current verdict', state.maint?.global === 'current' && state.suite === current)
+}
 const bil = (o) => o !== null && typeof o === 'object' && typeof o.fr === 'string' && o.fr.length > 8 && typeof o.en === 'string' && o.en.length > 8
 
 console.log('the catalogue says what the page draws')
@@ -242,6 +270,8 @@ ok('Free LLMs and Ollama open AI Providers and Models on their filter of the Pro
   ok('V2-B1/V8-B4: resoudreBundles returns null (never silent empty array) when both RPC and host fallback are absent', T.resoudreBundles(null, null) === null)
   ok('V2-B1/V8-B4: listBundles calls with {} options object and banner shows when bundles are unavailable', /mgr\.listBundles\(\{\}\)/.test(source) && /\(mgr === null \|\| bundlesIndispo\)/.test(source))
 }
+
+ok('R25-10: the panel toggle and the Settings page button carry distinct names, and the page button is not a second « Settings »', source.includes("kt('Paramètres', 'Settings')") && source.includes("kt('Ouvrir les réglages', 'Open settings')") && !/data-kb': 'suite-reglages'[^\n]*kt\('Réglages', 'Settings'\)/.test(source))
 
 console.log('\n' + (total - echecs) + '/' + total + ' passed')
 process.exit(echecs === 0 ? 0 : 1)

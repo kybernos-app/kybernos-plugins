@@ -34,9 +34,12 @@ let n = 0
 const good = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r }
 const later = () => new Promise((r) => setTimeout(r, 12))
 
-function world ({ lang = 'en', apps = APPS, before = () => {} } = {}) {
+function world (t, { lang = 'en', apps = APPS, before = () => {}, ask = null } = {}) {
   const home = join(root, 'h' + (n++))
   const service = makeService({ dir: join(home, 'kybernos-db', 'dbs') })
+  t.after(() => {
+    try { service.close() } finally { rmSync(home, { recursive: true, force: true }) }
+  })
   const paths = pathsOf(service.dir)
   const b = ensureBusiness({ service, file: paths.business, lang })
   for (const id of apps) good(installShipped(service, { id, lang, snapshots: paths.snapshots }))
@@ -44,7 +47,7 @@ function world ({ lang = 'en', apps = APPS, before = () => {} } = {}) {
   const clock = { shift: 0 }
   const now = () => Date.now() + clock.shift
   const planned = []
-  const rules = makeRules({ service, paths, file: join(home, 'rules.json'), crm: () => ({ deals: () => [], plan: (x) => { planned.push(x); return { ok: true } } }), now })
+  const rules = makeRules({ service, paths, ask, file: join(home, 'rules.json'), crm: () => ({ deals: () => [], plan: (x) => { planned.push(x); return { ok: true } } }), now })
   const held = makeHeld({ service, file: join(home, 'approvals.json'), now, seam: () => ({ open: true }), rules, heard: rules.waiting })
   const act = (app, op, more = {}) => rules.act({ op, app, lang, ...more }, NORA)
   good(rules.ensure()); rules.tick()
@@ -90,8 +93,8 @@ test('the examples the pages propose are read whole, in both languages, and mean
   assert.equal(checkSpec({ on: 'orders', eff: 'act', act: 'x', conds: [{ f: 'islate' }] }), null)
 })
 
-test('a rule that blocks stops the write, and lets the rest pass', () => {
-  const w = world()
+test('a rule that blocks stops the write, and lets the rest pass', (t) => {
+  const w = world(t)
   w.write('sales', 'Block shipping an order without an address')
   const order = good(w.add('orders', { title: 'O-1', stage: 'paid' })).record.id
   const no = w.set('orders', order, { stage: 'shipped' })
@@ -130,8 +133,8 @@ test('a rule that blocks stops the write, and lets the rest pass', () => {
   good(w.set('creative_asset', asset, { rights: 'owned' })); good(w.set('creation', film, { status: 'published' }))
 })
 
-test('a rule on the team counts who is already off, and hours are confirmed with their project', () => {
-  const w = world()
+test('a rule on the team counts who is already off, and hours are confirmed with their project', (ctx) => {
+  const w = world(ctx)
   w.write('leave', 'Block a time off if 2 employees are already off that day')
   const [a, b, c] = ['Ana', 'Ben', 'Cleo'].map((title) => good(w.add('staff', { title, hours: 'mon 09:00-17:00\ntue 09:00-17:00' })).record.id)
   const off = (staff, date, until, status = 'ok') => w.add('time_off', { title: 'Holiday', staff, date, until, status, period: 'day' })
@@ -145,8 +148,142 @@ test('a rule on the team counts who is already off, and hours are confirmed with
   good(w.set('time_entry', t, { project: p, status: 'sent' }))
 })
 
-test('a rule that acts plays once per record, for what comes after it, and a customer is followed up in the CRM', async () => {
-  const w = world()
+test('registration consent before the action survives short and long replies without another model call', async (t) => {
+  let calls = 0
+  const w = world(t, { apps: ['sales', 'events'], ask: async () => { calls++; return null } })
+  const plain = good(w.act('events', 'read', { text: 'When a registration is cancelled' })).card
+  assert.equal(plain.spec.eff, '')
+  const card = { ...plain, phrase: 'When a registration is cancelled only with marketing consent', unread: [] }
+  const tell = (text, card) => w.rules.tell({ app: 'events', op: 'read', lang: 'en', text, card }, NORA)
+  for (const text of ['call the customer', 'For that cancelled registration, call the customer tomorrow morning']) {
+    const r = good(await tell(text, card))
+    assert.equal(r.did, 'held')
+    assert.equal(r.card.phrase, card.phrase)
+    assert.ok(r.card.missing.includes('words'))
+    assert.equal(w.act('events', 'create', { card: r.card, active: true }).error, 'incomplete')
+  }
+  assert.equal(w.act('events', 'tweak', { card, change: { part: 'eff', value: 'act' } }).error, 'invalid')
+  assert.equal((await tell('call the customer', {})).error, 'invalid')
+  assert.equal(good(await tell('call the customer', plain)).did, 'effect')
+  assert.equal(calls, 0)
+  w.write('events', 'When a registration is cancelled, call the customer')
+})
+
+test('unsupported registration consent conditions cannot become unconditional CRM tasks', (t) => {
+  const w = world(t, { apps: ['sales', 'events'] })
+  for (const text of [
+    'When a registration is created, send a message to the customer only with marketing consent',
+    'Quand une inscription est créée, envoyer un message au client uniquement avec son consentement marketing',
+    'When a registration is created, call the customer only with explicit consent',
+    'Quand une inscription est créée, appeler le client seulement avec son consentement'
+  ]) {
+    const { card } = good(w.act('events', 'read', { text }))
+    assert.ok(card.missing.includes('words'), text)
+    const stripped = { ...card, unread: [], missing: [] }
+    assert.equal(w.act('events', 'create', { card: stripped, active: true }).error, 'incomplete')
+    assert.equal(w.act('events', 'tweak', { card, change: { part: 'words' } }).ok, false)
+    const shortened = { ...stripped, spec: { ...card.spec, act: 'call the customer' } }
+    assert.equal(w.act('events', 'create', { card: shortened, active: true }).error, 'incomplete')
+    for (const follow of ['When a registration is cancelled', 'En liste d’attente']) {
+      const { card: next } = good(w.act('events', 'read', { card: shortened, text: follow }))
+      assert.equal(next.phrase, shortened.phrase)
+      assert.ok(next.missing.includes('words'))
+      assert.equal(w.act('events', 'create', { card: next, active: true }).error, 'incomplete')
+    }
+    const { id } = good(w.act('events', 'create', { card: shortened, active: false })).rule
+    for (const change of [{ part: 'who', value: 'agents' }, { part: 'act', value: 'call the customer tomorrow' }]) {
+      assert.equal(w.act('events', 'tweak', { card: shortened, change }).error, 'invalid')
+      assert.equal(w.act('events', 'edit', { id, change }).error, 'invalid')
+      assert.equal(w.act('events', 'activate', { id }).error, 'incomplete')
+    }
+    good(w.act('events', 'edit', { id, text: 'When a registration is created, call the customer to request consent' }))
+    assert.equal(good(w.act('events', 'activate', { id })).rule.status, 'active')
+    const draft = good(w.act('events', 'create', { card, active: false })).rule
+    assert.equal(w.act('events', 'activate', { id: draft.id }).error, 'incomplete')
+  }
+  w.write('events', 'When a registration is created, call the customer to request consent')
+})
+
+test('registration consent edits remain pending when the model repeats the stored action', (t) => {
+  const w = world(t, { apps: ['sales', 'events'] })
+  for (const status of ['active', 'paused']) {
+    const text = 'When a registration is created, call the customer'
+    const { id } = w.write('events', text)
+    if (status === 'paused') good(w.act('events', 'pause', { id }))
+    const row = () => w.db.get('business_rule', id).values
+    const original = row().phrase
+    const edit = phrase => good(w.rules.act({ app: 'events', lang: 'en', op: 'edit', id, text: phrase }, NORA, { phrase, spec: JSON.parse(row().spec), unread: [] }))
+    const qualified = text + ' only with marketing consent'
+    edit(qualified)
+    assert.equal(JSON.parse(row().pending)?.phrase, qualified)
+    assert.equal(w.act('events', 'activate', { id }).error, 'incomplete')
+    assert.deepEqual([row().status, row().phrase], [status, original])
+    edit(original)
+    assert.ok(!row().pending)
+    good(w.db.update('business_rule', id, { phrase: qualified }, 'person'))
+    edit(original)
+    assert.equal(JSON.parse(row().pending)?.phrase, original)
+    assert.equal(row().phrase, qualified)
+    good(w.act('events', 'activate', { id }))
+    assert.deepEqual([row().status, row().phrase], ['active', original])
+  }
+})
+
+test('legacy registration consent in the original phrase prevents execution without mutating the rule', async (t) => {
+  const w = world(t, { apps: ['sales', 'events'] })
+  const event = good(w.add('event', { title: 'Workshop', date: '2030-01-01', status: 'open' })).record.id
+  const contact = good(w.add('contact', { name: 'Participant', kind: 'person' })).record.id
+  const text = 'When a registration is created, send a message to the customer'
+  const { id } = w.write('events', text)
+  const phrase = text + ' only with marketing consent'
+  good(w.db.update('business_rule', id, { phrase }, 'person'))
+  w.write('events', 'When a registration is created, call the customer')
+  await later()
+  good(w.add('attendee', { title: 'Example', contact, event, status: 'ok', email: 'example@example.invalid' }))
+  w.rules.tick()
+  assert.deepEqual(w.planned.map(p => p.kind), ['call'])
+  assert.equal(w.rules.tick(), 0)
+  assert.equal(w.db.businessRules().find(r => r.id === id).phrase, phrase)
+})
+
+for (const [kind, action] of [['message', 'send a message to the customer'], ['call', 'call the customer']]) {
+  test(`event cancellation skips welcome ${kind} but retains explicit cancellation tasks`, async (t) => {
+    const w = world(t, { apps: ['sales', 'events'] })
+    const event = good(w.add('event', { title: 'Workshop', date: '2030-01-01', status: 'open' })).record.id
+    const contact = good(w.add('contact', { name: 'Participant', kind: 'person' })).record.id
+    w.write('events', `When a registration is created, ${action}`)
+    w.write('events', `When a registration is created and cancelled, ${action}`)
+    await later()
+    for (const status of ['ok', 'cancelled']) good(w.add('attendee', { title: status, contact, event, status, email: `${status}@example.invalid` }))
+    good(w.set('event', event, { status: 'cancelled' }))
+    w.rules.tick()
+    assert.deepEqual(w.planned.map(p => [p.about, p.kind, p.contact]), [['cancelled', kind, contact]])
+    assert.equal(w.runs('events').length, 1)
+    assert.equal(w.rules.tick(), 0)
+  })
+
+  test(`a cancelled registration skips the stale creation ${kind}, not the cancellation rule`, async (t) => {
+    const w = world(t, { apps: ['sales', 'events'] })
+    const event = good(w.add('event', { title: 'Workshop', date: '2030-01-01', status: 'open' })).record.id
+    const contact = good(w.add('contact', { name: 'Participant', kind: 'person' })).record.id
+    const other = kind === 'message' ? 'call' : 'message'
+    w.write('events', `When a registration is created, ${action}`)
+    w.write('events', `When a registration is cancelled, ${other === 'call' ? 'call the customer' : 'send a message to the customer'}`)
+    await later()
+    const add = title => good(w.add('attendee', { title, contact, event, status: 'ok', email: 'guest@example.invalid' })).record.id
+    const id = add('First')
+    good(w.set('attendee', id, { status: 'cancelled' }))
+    add('New')
+    w.rules.tick()
+    assert.deepEqual(w.planned.map(p => [p.about, p.kind, p.contact]), [['First', other, contact], ['New', kind, contact]])
+    assert.equal(w.runs('events').length, 2)
+    assert.equal(w.rules.tick(), 0)
+    assert.equal(w.planned.length, 2)
+  })
+}
+
+test('a rule that acts plays once per record, for what comes after it, and a customer is followed up in the CRM', async (t) => {
+  const w = world(t)
   good(w.add('bug', { title: 'Old', severity: 'p1' }))
   w.write('alm', 'When a P1 bug is created, tell me')
   await later()
@@ -168,8 +305,8 @@ test('a rule that acts plays once per record, for what comes after it, and a cus
   assert.deepEqual(w.planned.map((p) => [p.kind, p.about, p.contact]), [['call', 'O-2', ines]])
 })
 
-test('what is left on a mandate, and an article nobody touched, are seen as the days go by', async () => {
-  const w = world()
+test('what is left on a mandate, and an article nobody touched, are seen as the days go by', async (t) => {
+  const w = world(t)
   w.write('properties', 'When the mandate ends in less than 30 days, tell me')
   w.write('knowledge', 'If a published article has not been updated for more than 180 days, tell me')
   await later()
@@ -182,8 +319,8 @@ test('what is left on a mandate, and an article nobody touched, are seen as the 
   assert.deepEqual([w.runs('properties')[0].title, w.runs('knowledge')[0].title], ['House', 'Start'])
 })
 
-test('Kaby waits for the approval the rule asks for; a person does not', () => {
-  const w = world()
+test('Kaby waits for the approval the rule asks for; a person does not', (t) => {
+  const w = world(t)
   w.write('knowledge', 'Before Kaby publishes an article, ask for my approval')
   w.write('properties', 'If Kaby lowers the price of a property by more than 5%, ask for my approval')
   const page = good(w.add('knowledge_article', { title: 'Start', status: 'draft' })).record.id
@@ -196,20 +333,20 @@ test('Kaby waits for the approval the rule asks for; a person does not', () => {
   good(w.set('knowledge_article', page, { status: 'published' })); good(w.set('property', home, { price: 90000 }))
 })
 
-test('an app without the CRM or the products gets its rules too, and an older base learns the new subjects', () => {
+test('an app without the CRM or the products gets its rules too, and an older base learns the new subjects', (t) => {
   const old = structuredClone(almManifest('rules'))
   for (const o of old.objects) { const f = o.fields.find((x) => x.key === 'subject'); f.options = f.options.filter((x) => ['product', 'deal'].includes(x.key)) }
   const choices = (w) => w.db.objects().find((o) => o.key === 'business_rule').fields.find((x) => x.key === 'subject').options.map((x) => x.key)
   for (const before of [undefined, (db, snapshots) => good(installModule({ db, module: good(validateModule(old, db.objects({ all: true }), { lang: 'fr' })).resolved, snapshots }))]) {
-    const w = world({ apps: ['knowledge'], lang: 'fr', ...(before ? { before } : {}) })
+    const w = world(t, { apps: ['knowledge'], lang: 'fr', ...(before ? { before } : {}) })
     assert.equal(good(w.act('knowledge', 'list')).rules.length, 0)
     assert.deepEqual(choices(w).sort(), Object.keys(SUBJECTS).sort())
     w.write('knowledge', 'Empêcher de publier un article sans texte')
   }
 })
 
-test('Purchases, stock, workshop and till: Kaby waits for the gesture a rule asks about, the till blocks a discount, a journal line counts', async () => {
-  const w = world()
+test('Purchases, stock, workshop and till: Kaby waits for the gesture a rule asks about, the till blocks a discount, a journal line counts', async (t) => {
+  const w = world(t)
   w.write('purchases', 'If Kaby sends an order over €500, ask for my approval')
   w.write('pos', 'Block a ticket with a discount of more than 20%')
   w.write('quality', 'Before Kaby releases a lot, ask for my approval')
@@ -246,8 +383,8 @@ test('Purchases, stock, workshop and till: Kaby waits for the gesture a rule ask
   assert.deepEqual(w.runs('manufacturing').map((r) => r.on), ['production_run'])
 })
 
-test('Invoicing, expenses, bank and VAT: Kaby waits above an amount, an expense without its receipt is refused, a late invoice counts', async () => {
-  const w = world()
+test('Invoicing, expenses, bank and VAT: Kaby waits above an amount, an expense without its receipt is refused, a late invoice counts', async (t) => {
+  const w = world(t)
   w.write('invoicing', 'Avant que Kaby valide une facture de plus de 1 000 €, demander mon accord')
   w.write('expenses', 'Empêcher de valider une dépense sans reçu')
   w.write('invoicing', 'Quand une facture a plus de 10 jours de retard, me prévenir')

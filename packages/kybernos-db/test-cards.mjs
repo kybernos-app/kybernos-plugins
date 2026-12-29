@@ -64,6 +64,25 @@ test('the first reader asks where it is', async () => {
   bad(await act('pair', { code: 'nope' }), 'stripe')
   assert.equal(good(await act('unpair', { reader: r.readers[0].id })).readers.length, 0)
 })
+test('offline check flag identifies unresolved operations without listing them', async () => {
+  const { stripe, file, cards, start } = await setup()
+  const id = 'sale-0172'
+  assert.equal(cards.read().needsCheck, false)
+  good(await start(id, 890))
+  const before = readFileSync(file)
+  const later = makeCards({ file, fetch: stripe.fetch })
+  const calls = stripe.calls.length
+  assert.equal(later.read().needsCheck, true)
+  assert.doesNotMatch(JSON.stringify(later.read()), /sale-0172|pi_|sk_test_|Boutique/)
+  assert.deepEqual(later.read({ id }), { ok: true, needsCheck: true })
+  for (const other of ['sale-0173', 'constructor', null, [id]]) assert.deepEqual(later.read({ id: other }), { ok: true, needsCheck: false })
+  assert.equal(stripe.calls.length, calls)
+  assert.deepEqual(readFileSync(file), before)
+  stripe.card = 'visa'
+  assert.equal(good(await later.act({ op: 'look', id })).payment.state, 'paid')
+  assert.equal(later.read().needsCheck, false)
+  assert.deepEqual(later.read({ id }), { ok: true, needsCheck: false })
+})
 test('a card accepted, a button pressed twice', async () => {
   const { stripe, start, look, cards } = await setup()
   assert.equal(good(await start('sale-0001', 12.35)).payment.state, 'waiting')
@@ -84,10 +103,11 @@ test('a card accepted, a button pressed twice', async () => {
   assert.equal(cards.read().loose.length, 0)
 })
 test('a card refused, then another one on the same payment', async () => {
-  const { stripe, start, look, act } = await setup()
+  const { stripe, start, look, act, cards } = await setup()
   await start('sale-0002')
   stripe.card = 'funds'
   assert.deepEqual([(await look('sale-0002')).state, (await look('sale-0002')).reason], ['declined', 'funds'])
+  assert.equal(cards.read().needsCheck, false)
   assert.equal(good(await act('again', { id: 'sale-0002' })).payment.state, 'waiting')
   stripe.card = 'visa'
   assert.equal((await look('sale-0002')).state, 'paid')
@@ -98,6 +118,7 @@ test('a network that drops: nobody is charged twice and the answer is found', as
   a.stripe.cut = 'before'
   assert.deepEqual([good(await a.start('sale-0003')).payment.state, (await a.look('sale-0003')).reason], ['failed', 'network'])
   assert.equal(Object.keys(a.stripe.intents).length, 0)
+  assert.equal(a.cards.read().needsCheck, false)
   // the answer of the reader is lost after the amount arrived there, and the customer pays
   const b = await setup()
   const real = b.stripe.fetch
@@ -107,6 +128,7 @@ test('a network that drops: nobody is charged twice and the answer is found', as
   b.stripe.card = 'visa'
   // the app was closed meanwhile: another process reads the same file
   const later = makeCards({ file: b.file, fetch: real })
+  assert.deepEqual(later.read({ id: 'sale-0004' }), { ok: true, needsCheck: true })
   assert.equal(good(await later.act({ op: 'look', id: 'sale-0004' })).payment.state, 'paid')
   b.stripe.cut = 'before'
   await b.start('sale-0005')

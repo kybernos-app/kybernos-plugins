@@ -47,28 +47,38 @@ export function renderContext (title, folders, own, exists = isDir) {
 export function createWorkspaceContext ({ home, now = () => Date.now() }) {
   const storeFile = join(home, 'kybernos', 'workspace-context.json')
   const hosts = createWorkspaceHosts({ home })
-  let storeCache = { mtime: -1, items: {} }
+  let storeCache = { signature: null, state: null }
   const workspaces = () => hosts.table()
-  const items = () => {
+  /** `{ ok: true, items }` or `{ ok: false }` when the file exists but cannot be trusted. A missing file is empty, not broken. */
+  const readStore = () => {
     try {
-      const m = statSync(storeFile).mtimeMs
-      if (m === storeCache.mtime) return storeCache.items
-      const j = JSON.parse(readFileSync(storeFile, 'utf8'))
-      const it = j !== null && typeof j === 'object' && j.items !== null && typeof j.items === 'object' ? j.items : {}
-      storeCache = { mtime: m, items: it }
-      return it
-    } catch (e) { return storeCache.mtime === -1 ? {} : storeCache.items }
+      const st = statSync(storeFile)
+      const signature = [st.mtimeMs, st.ctimeMs, st.size, st.ino].join(':')
+      if (storeCache.signature === signature && storeCache.state !== null) return storeCache.state
+      let state
+      try {
+        const j = JSON.parse(readFileSync(storeFile, 'utf8'))
+        const ok = j !== null && typeof j === 'object' && !Array.isArray(j) && j.v === 1 &&
+          j.items !== null && typeof j.items === 'object' && !Array.isArray(j.items)
+        state = ok ? { ok: true, items: j.items } : { ok: false }
+      } catch (e) { state = { ok: false } }
+      storeCache = { signature, state }
+      return state
+    } catch (e) {
+      storeCache = { signature: null, state: null }
+      return e !== null && e !== undefined && e.code === 'ENOENT' ? { ok: true, items: {} } : { ok: false }
+    }
   }
   const write = (obj) => {
     mkdirSync(dirname(storeFile), { recursive: true })
     const tmp = storeFile + '.tmp-' + process.pid
     writeFileSync(tmp, JSON.stringify({ v: 1, items: obj }, null, 2) + '\n', { mode: 0o600 })
     renameSync(tmp, storeFile)
-    storeCache = { mtime: -1, items: {} }
+    storeCache = { signature: null, state: null }
   }
   const known = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(workspaces(), id) ? workspaces()[id] : null)
-  const foldersOf = (id) => {
-    const it = items()[id]
+  const foldersOf = (items, id) => {
+    const it = items[id]
     const list = it !== undefined && it !== null ? cleanFolders(it.folders) : null
     return list === null ? [] : list
   }
@@ -78,10 +88,12 @@ export function createWorkspaceContext ({ home, now = () => Date.now() }) {
     get (workspaceId) {
       const w = known(workspaceId)
       if (w === null) return { ok: false, error: 'unknown-workspace' }
+      const store = readStore()
+      if (store.ok !== true) return { ok: false, error: 'store-unreadable' }
       const own = typeof w.path === 'string' ? w.path : ''
       return {
         ok: true, workspaceId, own, ownExists: own !== '' && isDir(own),
-        folders: foldersOf(workspaceId).map((p) => ({ path: p, exists: isDir(p) })),
+        folders: foldersOf(store.items, workspaceId).map((p) => ({ path: p, exists: isDir(p) })),
         max: MAX_FOLDERS
       }
     },
@@ -90,7 +102,9 @@ export function createWorkspaceContext ({ home, now = () => Date.now() }) {
       if (known(workspaceId) === null) return { ok: false, error: 'unknown-workspace' }
       const list = cleanFolders(folders)
       if (list === null) return { ok: false, error: 'bad-folders', max: MAX_FOLDERS }
-      const all = Object.assign({}, items())
+      const store = readStore()
+      if (store.ok !== true) return { ok: false, error: 'store-unreadable' }
+      const all = Object.assign({}, store.items)
       if (list.length === 0) delete all[workspaceId]
       else all[workspaceId] = { folders: list, updatedAt: now() }
       try { write(all) } catch (e) { return { ok: false, error: 'store-write-failed' } }
@@ -101,9 +115,12 @@ export function createWorkspaceContext ({ home, now = () => Date.now() }) {
       try {
         const id = workspaceOfSession(workspaces(), sessionId)
         if (id === null) return ''
-        const list = foldersOf(id)
+        const store = readStore()
+        if (store.ok !== true) return ''
+        const list = foldersOf(store.items, id)
         if (list.length === 0) return ''
         const w = workspaces()[id]
+        if (w === undefined) return ''
         return renderContext(typeof w.title === 'string' && w.title !== '' ? w.title : id, list, typeof w.path === 'string' ? w.path : '')
       } catch (e) { return '' }
     }

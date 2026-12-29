@@ -1233,7 +1233,8 @@
   .kbmob-sheet-title {
     margin: 6px 8px 8px;
     font-size: 13px;
-    color: var(--dsw-alias-label-caption, currentColor);
+    font-weight: 600;
+    color: var(--dsw-alias-label-primary, currentColor);
   }
   .kbmob-sheet-row {
     display: flex;
@@ -1252,6 +1253,12 @@
   }
   .kbmob-sheet-row:active {
     background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .2));
+  }
+  .kbmob-sheet > details > summary {
+    padding: 14px 12px;
+    line-height: 24px;
+    font-size: var(--kbmob-t-row);
+    cursor: pointer;
   }
   .kbmob-sheet-row svg,
   .kbmob-sheet-noico {
@@ -1313,10 +1320,27 @@
     height: max(100%, 44px);
     transform: translate(-50%, -50%);
   }
-  /* a segment fills its track and no more */
+  /* Do not let a neighboring segment win the outer pixels of a 44px target. */
   [data-slot="main"] button.kb6-tb-vbtn {
+    flex: 0 0 44px;
     min-width: 0 !important;
     min-height: 0 !important;
+  }
+  [data-slot="main"] .kb6-toolbar.kb-bar-top {
+    flex-wrap: wrap;
+  }
+  [data-slot="main"] .kba-rowline > .kba-toggle[role="switch"]::before {
+    inset: 50% auto auto 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+  /* At half-pixel offsets the first card can win the last pixel of See all. */
+  .kb8-ncs > .kb8-ncs-head {
+    height: 48px;
+  }
+  .kb8-ncs-head button[data-kb="ncs-all"] {
+    min-height: 46px !important;
   }
   /* the font size's arrows keep the shell's 17 x 12 inside their 36 px field (at 44 x 44 they spilled over the lines around), each reaching further out on its own side */
   [data-shortcut-modal="settings"] div > span:first-child + span:last-child:has(> button:first-child:nth-last-child(2) > svg[data-icon*="chevron-up"]) > button {
@@ -1963,6 +1987,17 @@
     font-weight: 600;
     box-shadow: 0 10px 28px var(--kbmob-shadow) !important;
   }
+  /* A floating Create button intercepts taps on switches in the automation list. */
+  .kba-root .kb6-headrow .kb6-tb-trailing:has(> .kba-new-btn) {
+    margin-inline-start: auto;
+  }
+  .kba-root .kb6-headrow .kb8-primary.kba-new-btn {
+    position: static !important;
+    z-index: auto;
+    padding: 0 12px !important;
+    max-width: 100%;
+    box-shadow: none !important;
+  }
 
   /* SHEETS: the engine's menus and popovers (model, "+" commands, mode, folder, account, a session's actions) rise from the bottom edge, with a
    * handle; the page dims behind (.kbmob-scrim, drawn by client.js, which also closes the top one on a swipe down: --kbmob-drag is the finger).
@@ -2080,12 +2115,12 @@
   }
   .kbmob-sheet-val {
     margin-left: auto;
-    padding-left: 12px;
-    overflow: hidden;
+    padding-block: 6px;
+    overflow-wrap: anywhere;
+    text-align: end;
     color: var(--kbmob-dim);
     font-size: var(--kbmob-fs-body);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
   }
   .kbmob-sheet-tag {
     margin-left: 8px;
@@ -3220,9 +3255,15 @@
   }
   html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] {
     min-width: 0;
+    min-height: 44px;
     max-width: 100%;
     overflow: hidden;
     white-space: nowrap;
+  }
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] > span[tabindex="0"] {
+    min-height: 44px;
+    box-sizing: border-box;
+    padding-block: 4px;
   }
   html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] span {
     min-width: 0;

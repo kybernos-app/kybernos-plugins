@@ -12,7 +12,7 @@ const src = readFileSync(fileURLToPath(new URL('./client.js', import.meta.url)),
 const parts = src.split('// KB-AUTORUNS-BEGIN')
 if (parts.length !== 2) { console.error('exactly one KB-AUTORUNS block expected in client.js'); process.exit(1) }
 const block = parts[1].split('// KB-AUTORUNS-END')[0]
-const names = ['kbRunsOf', 'kbRunFmtDur', 'kbRunFmtBytes', 'kbRunFmtDT', 'kbRunFmtHm', 'kbRunState', 'kbRunStats', 'kbRunGraph', 'kbRunBars', 'kbRunUses', 'kbRunAgo', 'kbRunCardFigures', 'kbAutoSheetOf', 'kbAutoSheetCostOf', 'KB_ASHEET_HEAD', 'kbIsReminder', 'kbOnceDone']
+const names = ['kbRunLookup', 'kbRunKey', 'kbRunSummary', 'kbRunsOf', 'kbRunFmtDur', 'kbRunFmtBytes', 'kbRunFmtDT', 'kbRunFmtHm', 'kbRunState', 'kbRunStats', 'kbRunGraph', 'kbRunBars', 'kbRunUses', 'kbRunAgo', 'kbAutomationHome', 'kbAutoCardPage', 'kbRunCardFigures', 'kbAutoSheetOf', 'kbAutoSheetCostOf', 'KB_ASHEET_HEAD', 'kbIsReminder', 'kbOnceDone']
 const m = await import('data:text/javascript,' + encodeURIComponent('const KB_RUNS_NOTE_WINDOW_MS = 600000\n' + block.replace(/^const KB_RUNS_NOTE_WINDOW_MS[^\n]*\n/m, '') + '\nexport { ' + names.join(', ') + ' }'))
 
 let fails = 0
@@ -21,6 +21,42 @@ const eq = (label, got, want) => {
   if (!ok) { fails++; console.log('FAIL', label, '| got', JSON.stringify(got), '| want', JSON.stringify(want)) } else console.log('ok  ', label)
 }
 const Z = (d, h, mi, s) => new Date(Date.UTC(2026, 9, d, h, mi, s || 0)).toISOString()
+
+{
+  const now = Date.parse(Z(12, 9, 0))
+  const tasks = [
+    { id: 'failed', history: [{ at: Z(11, 8, 0), sessionId: 'err', status: 'error' }], nextRun: Z(13, 9, 0) },
+    { id: 'pending', gate: { status: 'awaiting-approval' }, active: false, nextRun: Z(13, 9, 0) },
+    { id: 'new', history: [{ at: Z(12, 8, 0), sessionId: 'started', status: 'fired' }], nextRun: Z(12, 10, 0) },
+    { id: 'old', history: [{ at: Z(11, 8, 0), status: 'trial' }], nextRun: Z(11, 10, 0) },
+    { id: 'unknown', history: [{ status: 'skipped' }], nextRun: 'invalid' }, null,
+  ]
+  const home = m.kbAutomationHome(tasks, now)
+  eq('Home counts active separately from last result', [home.total, home.enabled], [5, 4])
+  eq('Home prioritises reviews', home.attention.map(x => x.id), ['pending', 'failed'])
+  eq('Home shows only scheduler-confirmed future dates', home.upcoming.map(x => x.id), ['new', 'failed'])
+  eq('Home never mistakes a start for success', home.recent.map(x => x.reason), ['started', 'failure'])
+  eq('Home recognises journal failure', m.kbAutomationHome(tasks, now, { started: { outcome: { state: 'failed' } } }).attention.length, 3)
+  eq('Home handles an empty list', m.kbAutomationHome([], now).total, 0)
+}
+
+{
+  const older = { sessionId: 'home', at: Z(1, 8, 0), runId: 'a'.repeat(24), status: 'fired' }
+  const newer = { ...older, runId: 'b'.repeat(24) }
+  const history = [older, newer]
+  const runs = m.kbRunsOf(history)
+  const ids = runs.map(m.kbRunLookup)
+  const sums = { home: { outcome: { state: 'completed' } }, [ids[0]]: { outcome: { state: 'failed' }, durationMs: 42 }, [ids[1]]: { outcome: { state: 'completed' }, durationMs: 30 } }
+  eq('one chat has two stable request keys', ids, ['home~' + newer.runId, 'home~' + older.runId])
+  eq('two separate verdicts for one chat', m.kbRunCardFigures(history, sums).success, 50)
+  eq('the newest turn supplies the duration', m.kbRunCardFigures(history, sums).lastDurationMs, 42)
+  eq('no whole-chat fallback when an occurrence is missing', m.kbRunCardFigures(history, { home: sums.home }).success, null)
+  const old = [{ ...older, runId: null }, { ...newer, runId: null }]
+  eq('ambiguous historic shared sessions are unmeasured', m.kbRunsOf(old).map(m.kbRunLookup), [null, null])
+  const refreshed = m.kbRunsOf([...history, { sessionId: 'another', at: Z(3, 10, 0) }])
+  eq('a new run does not change the selected occurrence', refreshed.map(m.kbRunKey).slice(1), runs.map(m.kbRunKey))
+  eq('two older sessions retain distinct selection keys', new Set(m.kbRunsOf(old).map(m.kbRunKey)).size, 2)
+}
 
 /* ── History lines → runs ────────────────────────────────────────────────── */
 eq('UJ-167: a tick the gate skipped is not a run either: it has no session and must not count as a success', m.kbRunsOf([{ at: Z(10, 8, 0), status: 'skipped', sessionId: null, error: 'approval required' }]).length, 0)
@@ -52,6 +88,11 @@ eq('no history, or something that is not a list, is no run', [m.kbRunsOf(undefin
   eq('a note is not a run in the figures either', m.kbRunStats(runs, {}).failed, 2)
 }
 {
+  const first = { at: Z(10, 8, 0), sessionId: 'earlier', status: 'fired', revision: 'a'.repeat(24) }
+  const failure = { at: Z(10, 8, 2), status: 'error', revision: 'b'.repeat(24) }
+  eq('a failed start is distinct from a previous successful dispatch', m.kbRunsOf([first, failure]).map(r => [r.sessionId, r.revision]), [[null, failure.revision], ['earlier', first.revision]])
+  eq('a legacy error note does not erase the host revision', m.kbRunsOf([first, { ...failure, revision: undefined }]).map(r => [r.noted, r.revision]), [[true, first.revision]])
+  eq('invalid revision labels are not displayed', m.kbRunsOf([{ ...first, revision: 'not a version' }])[0].revision, null)
   const alone = m.kbRunsOf([{ at: Z(10, 8, 4), status: 'error', error: 'boom' }])
   eq('a failure line with no run before it stays a line of its own', alone.map((r) => [r.sessionId, r.status, r.error]), [[null, 'error', 'boom']])
   const far = m.kbRunsOf([{ at: Z(10, 8, 0), sessionId: 'session-a', status: 'fired' }, { at: Z(10, 9, 0), status: 'error', error: 'late' }])
@@ -178,7 +219,18 @@ eq('a run whose journal was not read is its start alone', [m.kbRunGraph(null, fa
   ]
   const sums = { 'session-c': { outcome: { state: 'completed' }, durationMs: 35000, nodes: [{ kind: 'bash' }, { kind: 'web_search' }, { kind: 'bash' }] } }
   const f = m.kbRunCardFigures(history, sums)
-  eq('runs, failed and success: a failure note joins its run', [f.runs, f.failed, f.success], [3, 1, 67])
+  eq('runs, failed and success: a failure note joins its run', [f.runs, f.failed, f.success], [3, 1, 50])
+  eq('only two runs have a known verdict', f.decided, 2)
+  for (const state of ['open', 'stopped', 'unknown']) {
+    eq(state + ' is not success', m.kbRunCardFigures([history[history.length - 1]], { 'session-c': { outcome: { state } } }).success, null)
+  }
+  eq('unread alone is not success', m.kbRunCardFigures([history[0]], {}).success, null)
+  const rows = Array.from({ length: 500 }, (_, i) => i)
+  const pages = Array.from({ length: 25 }, (_, i) => m.kbAutoCardPage(rows, i + 1))
+  eq('500 cards in order, exactly once', pages.flatMap(p => p.tasks), rows)
+  eq('20 cards per page', pages.every(p => p.pages === 25 && p.tasks.length === 20), true)
+  eq('filter shrinks and clamps page', m.kbAutoCardPage(rows.slice(0, 21), 25).tasks, [20])
+  eq('empty page', m.kbAutoCardPage([], 9), { page: 1, pages: 1, tasks: [] })
   eq('the newest run: its time, how it stands, how long it took', [f.lastAt, f.lastState, f.lastDurationMs], [Z(12, 8, 0), 'completed', 35000])
   eq('tools are those of the newest run, once each, in order', f.tools, ['bash', 'web_search'])
   const none = m.kbRunCardFigures(history, {})
@@ -209,7 +261,7 @@ eq('what a step names is matched on its own text, never tied to a tool call', sr
 eq('the graph of a run is drawn by the shared canvas, with a card per step and a wire per hand-over', src.indexOf('h(KbFlowCanvas, { nodes: runCards, links: runLinks') >= 0, true)
 // a local automation counts its runs (never its history lines); one that runs in the cloud counts what its computer reported (test-where-it-runs.mjs holds that half)
 eq('the tab counts runs, not history lines', src.indexOf("kbt('tasks.tab.sessions').replace('{n}', String(t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' ? kbwRunsFor(cloudRunsPair[0][t.cloud.computerId], t.id).length : kbRunsOf(t.history).length))") >= 0, true)
-eq('the Cards view reads one journal per card (the newest run), through the same reader as the runs pane', src.indexOf("const r = kbRunsOf(t.history)[0]; return r !== undefined ? r.sessionId : null") >= 0 && src.indexOf('React.useEffect(() => kbRunsRead(lastIds,') >= 0 && src.indexOf('React.useEffect(() => kbRunsRead(ids,') >= 0, true)
+eq('the Cards view reads one journal per card (the newest run), through the same reader as the runs pane', src.indexOf("const r = kbRunsOf(t.history)[0]; return kbRunLookup(r)") >= 0 && src.indexOf('React.useEffect(() => kbRunsRead(lastIds,') >= 0 && src.indexOf('React.useEffect(() => kbRunsRead(ids,') >= 0, true)
 eq('the Cards view switches an automation through the page, never by itself', src.indexOf("onToggle: (t) => act('toggle', t.id, { active: t.active === false })") >= 0, true)
 eq('the lessons are read with an own GET and a skill is asked for with the id alone: the page never sends text to be written', src.indexOf("fetch(kbApiBase() + '/automation-skills?id=' + encodeURIComponent(props.taskId)") >= 0 && src.indexOf("body: JSON.stringify({ id: props.taskId })") >= 0, true)
 eq('the lessons card has the three states: written, stable, on its way', ['tasks.lesson.made.auto', 'tasks.lesson.made.manual', 'tasks.lesson.stable', 'tasks.lesson.progress', 'tasks.lesson.soon', 'tasks.lesson.hint'].every((k) => src.indexOf("'" + k + "'") >= 0), true)
@@ -246,7 +298,7 @@ eq('the old rows of the Sessions tab are gone', src.indexOf('kba-srow') < 0 && s
   const sheet = src.slice(src.indexOf('const KbAutoSheet = (props) => {'), src.indexOf("    // The chat's Journal shell, set by the workflows-v2 block further down"))
   eq('the sheet writes nothing: it never calls the host and never acts on a task, its only call is the journal read of the newest runs', sheet.indexOf('host.call') < 0 && sheet.indexOf('act(') < 0 && (sheet.match(/fetch\(/g) || []).length === 1 && sheet.indexOf("'/kybernos/journal?sessionId='") >= 0, true)
   eq('it reads at most the newest five runs, once each (the answer is kept for the session)', [src.indexOf('const KB_ASHEET_RUNS = 5') >= 0, sheet.indexOf('kbAutoSheetCosts.has(id)') >= 0], [true, true])
-  eq('a chat that several runs share is read and counted once', sheet.indexOf('Array.from(new Set(runs.filter((r) => r.sessionId !== null)') >= 0, true)
+  eq('whole-chat spend is not charged to an individual shared run', sheet.includes('const ids = sharedCosts ? []') && sheet.includes("kbt('tasks.runs.sharedCost')"), true)
   eq('the page opens on the sheet, and an automation opened from a list lands on it', src.indexOf("const tabPair = React.useState('overview')") >= 0 && src.indexOf("onOpen: (id) => { setDetail(id); setTab('overview'); setNodeSel(null) }") >= 0, true)
   eq('the sheet sends a change to where it is already made: the schedule panel, « Edit in chat »; the webhook uses the page\'s own generator', ['onEdit: () => setModal(t)', 'onEditChat: () => editInChat(t)', 'onCreateHook: () => { setTab(\'flow\'); genHook() }'].every((x) => src.indexOf(x) >= 0), true)
   eq('Where it runs is in the sheet: the page hands the controls over as an element, the sheet unfolds them and itself calls nothing', [src.indexOf('whereBody: h(KbWhereTab, {') >= 0, sheet.indexOf('props.whereBody') >= 0, sheet.indexOf('KbWhereTab') < 0, sheet.indexOf('cloud-link') < 0], [true, true, true, true])

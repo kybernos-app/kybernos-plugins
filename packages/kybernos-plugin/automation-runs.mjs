@@ -24,6 +24,31 @@ const ctl = /[\u0000-\u001f\u007f]+/g
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) === true ? v : null)
 const one = (v, max) => (typeof v === 'string' ? v.replace(ctl, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '')
 
+// A shared chat contains other automations and human turns. Only an exact
+// persisted user/message source may select an occurrence; never match text or
+// infer a turn from wall time. Missing or ambiguous evidence means no summary.
+export function occurrenceEvents(events, requestId) {
+  if (!Array.isArray(events) || !requestId) return null
+  let start = -1, match = -1, end = -1
+  for (let i = 0; i < events.length; ++i) {
+    const event = events[i]
+    if (event?.type === 'turn/start') {
+      if (match >= 0 && end < 0) return null
+      start = i
+    } else if (event?.type === 'user/message' && event.data?.source?.rpcId === requestId) {
+      if (start < 0 || match >= 0) return null
+      match = start
+    } else if (event?.type === 'turn/end') {
+      if (match === start && start >= 0) {
+        if (events[start].data?.turn !== event.data?.turn) return null
+        end = i + 1
+      }
+      start = -1
+    }
+  }
+  return match < 0 ? null : events.slice(match, end < 0 ? undefined : end)
+}
+
 const endedBlocked = (ev) => ev.data !== null && typeof ev.data === 'object' && ev.data.reason !== null && typeof ev.data.reason === 'object' && ev.data.reason.kind === 'blocked'
 
 /**

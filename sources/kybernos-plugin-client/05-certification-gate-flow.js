@@ -221,6 +221,19 @@ const KB_RUNS_NOTE_WINDOW_MS = 10 * 60 * 1000
 const KB_RUNS_GRAPH_TOOLS = 6
 
 /** The history of an automation → its runs, newest first. */
+// A home session can contain several runs. A legacy repeated session without
+// a request ID cannot safely be attributed to any one occurrence.
+const kbRunLookup = r => !r || !r.sessionId ? null : r.runId ? r.sessionId + '~' + r.runId : r.shared ? null : r.sessionId
+const kbRunSummary = (r, sums) => {
+  const key = kbRunLookup(r)
+  return key && sums && Object.hasOwn(sums, key) ? sums[key] : undefined
+}
+const kbRunKey = (r, i, runs) => {
+  if (r.runId) return kbRunLookup(r)
+  let duplicate = 0
+  for (let j = i + 1; j < runs.length; ++j) if (runs[j].at === r.at && runs[j].sessionId === r.sessionId) duplicate++
+  return JSON.stringify([r.sessionId, r.at, duplicate])
+}
 const kbRunsOf = (history) => {
   const list = Array.isArray(history) === true ? history : []
   const entries = []
@@ -231,6 +244,8 @@ const kbRunsOf = (history) => {
     if (e.status === 'trial' || e.status === 'skipped') continue
     const ms = new Date(e.at).getTime()
     entries.push({
+      runId: typeof e.runId === 'string' && /^[a-f0-9]{24}$/.test(e.runId) ? e.runId : null,
+      revision: typeof e.revision === 'string' && /^[a-f0-9]{24}$/.test(e.revision) ? e.revision : null,
       at: typeof e.at === 'string' ? e.at : '',
       ms: Number.isFinite(ms) === true ? ms : null,
       sessionId: typeof e.sessionId === 'string' && e.sessionId.length > 0 ? e.sessionId : null,
@@ -242,8 +257,8 @@ const kbRunsOf = (history) => {
   entries.sort((a, b) => (a.ms === null ? Infinity : a.ms) - (b.ms === null ? Infinity : b.ms))
   const runs = []
   for (const e of entries) {
-    if (e.sessionId !== null) { runs.push({ at: e.at, ms: e.ms, sessionId: e.sessionId, via: e.via, status: e.status, error: e.error, noted: false }); continue }
-    if (e.status === 'error' && e.ms !== null) {
+    // A stamped failure is a distinct start attempt, not a legacy note on a nearby run.
+    if (e.sessionId === null && e.revision === null && e.status === 'error' && e.ms !== null) {
       let host = null
       for (let i = runs.length - 1; i >= 0; i -= 1) {
         const r = runs[i]
@@ -252,7 +267,15 @@ const kbRunsOf = (history) => {
       }
       if (host !== null) { host.status = 'error'; host.error = e.error; host.noted = true; continue }
     }
-    runs.push({ at: e.at, ms: e.ms, sessionId: null, via: e.via, status: e.status, error: e.error, noted: false })
+    runs.push({ ...e, noted: false })
+  }
+  const seen = new Map()
+  for (const r of runs) {
+    if (!r.sessionId) continue
+    if (r.runId) r.shared = true
+    const other = seen.get(r.sessionId)
+    if (other) { other.shared = true; r.shared = true }
+    seen.set(r.sessionId, r)
   }
   return runs.reverse()
 }
@@ -305,6 +328,42 @@ const kbRunState = (run, sum) => {
   return 'unread'
 }
 
+// Home reads the same records as the list. A start is not a completion, and
+// only the scheduler can say when the next occurrence is due.
+const kbAutomationHome = (tasks, nowMs, sums) => {
+  const attention = [], upcoming = [], recent = []
+  let total = 0, enabled = 0
+  for (const t of Array.isArray(tasks) ? tasks : []) {
+    if (!t || typeof t.id !== 'string' || !t.id) continue
+    total++
+    const item = (reason, at) => ({ id: t.id, name: t.name || t.id, reason, at })
+    const pending = t.gate && t.gate.status === 'awaiting-approval'
+    if (t.active !== false) {
+      enabled++
+      const next = typeof t.nextRun === 'string' ? Date.parse(t.nextRun) : t.nextRun
+      if (!pending && Number.isFinite(next) && next > nowMs && next <= 8640000000000000) upcoming.push(item('scheduled', new Date(next).toISOString()))
+    }
+    const last = kbRunsOf(t.history)[0]
+    const failed = last && kbRunState(last, kbRunSummary(last, sums)) === 'failed'
+    if (pending) attention.push(item('approval', null))
+    else if (failed) attention.push(item('failure', last.at))
+    if (last && last.ms !== null && last.at && last.ms <= nowMs) recent.push(item(failed ? 'failure' : 'started', last.at))
+  }
+  upcoming.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  recent.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  attention.sort((a, b) => Number(b.reason === 'approval') - Number(a.reason === 'approval'))
+  return { total, enabled, attention, upcoming, recent }
+}
+
+// Slice before collecting journal IDs. A filter may remove the current page.
+const kbAutoCardPage = (rows, requested) => {
+  const size = 20
+  const pages = Math.max(1, Math.ceil(rows.length / size))
+  const page = Math.max(1, Math.min(requested, pages))
+  const start = (page - 1) * size
+  return { page, pages, tasks: rows.slice(start, start + size) }
+}
+
 const kbRunMedian = (values) => {
   const s = values.slice().sort((a, b) => a - b)
   return s.length === 0 ? null : s[Math.floor(s.length / 2)]
@@ -314,12 +373,15 @@ const kbRunMedian = (values) => {
 const kbRunStats = (runs, sums) => {
   const durations = []
   let failed = 0
+  let completed = 0
   for (const r of runs) {
-    const sum = r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined
-    if (kbRunState(r, sum) === 'failed') failed += 1
+    const sum = kbRunSummary(r, sums)
+    const state = kbRunState(r, sum)
+    if (state === 'failed') failed += 1
+    if (state === 'completed') completed += 1
     if (sum !== undefined && sum !== null && typeof sum.durationMs === 'number' && Number.isFinite(sum.durationMs) === true) durations.push(sum.durationMs)
   }
-  return { runs: runs.length, failed, median: kbRunMedian(durations), slowest: durations.length === 0 ? null : Math.max(...durations), read: durations.length }
+  return { runs: runs.length, failed, completed, median: kbRunMedian(durations), slowest: durations.length === 0 ? null : Math.max(...durations), read: durations.length }
 }
 
 /**
@@ -360,16 +422,16 @@ const kbRunAgo = (ms, now, locale) => {
 /**
  * The figures of the card of one automation (the Cards view), from its history and from the journals that were read.
  *   runs      the runs the history holds (the host keeps the last 20)
- *   success   the share of the last 20 runs that are not failed, in percent; null when there is no run. A run counts as failed when
- *             the history says so or when its journal, if it was read, says so: a run whose journal was not read is not counted failed
+ *   success   completed / decided among the last 20 runs. An unread journal is not a success.
  *   lastAt / lastMs / lastState   the newest run: its time and how it stands (see kbRunState)
  *   lastDurationMs / tools        what the journal of the newest run says, null and empty when it was not read
  */
 const kbRunCardFigures = (history, sums) => {
   const runs = kbRunsOf(history)
   const recent = runs.slice(0, 20)
-  const sumOf = (r) => (r !== null && r !== undefined && r.sessionId !== null && sums !== null && typeof sums === 'object' && sums[r.sessionId] !== undefined && sums[r.sessionId] !== null ? sums[r.sessionId] : undefined)
-  const failed = recent.filter((r) => kbRunState(r, sumOf(r)) === 'failed').length
+  const sumOf = (r) => kbRunSummary(r, sums)
+  const { completed, failed } = kbRunStats(recent, sums)
+  const decided = completed + failed
   const last = runs.length > 0 ? runs[0] : null
   const lastSum = sumOf(last)
   const tools = []
@@ -377,7 +439,8 @@ const kbRunCardFigures = (history, sums) => {
   return {
     runs: runs.length,
     failed,
-    success: recent.length === 0 ? null : Math.round(((recent.length - failed) / recent.length) * 100),
+    decided,
+    success: decided === 0 ? null : Math.round(completed * 100 / decided),
     lastAt: last !== null ? last.at : null,
     lastMs: last !== null ? last.ms : null,
     lastState: last !== null ? kbRunState(last, lastSum) : null,
@@ -392,7 +455,7 @@ const kbRunCardFigures = (history, sums) => {
  */
 const kbRunBars = (history, sums) => {
   const runs = kbRunsOf(history).slice(0, 10)
-  const bars = runs.map((r) => (kbRunState(r, r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined) === 'failed' ? 'bad' : 'ok')).reverse()
+  const bars = runs.map((r) => (kbRunState(r, kbRunSummary(r, sums)) === 'failed' ? 'bad' : 'ok')).reverse()
   const bad = bars.filter((b) => b === 'bad').length
   return { bars, pct: runs.length === 0 ? null : Math.round(((runs.length - bad) / runs.length) * 100) }
 }
@@ -417,7 +480,7 @@ const kbRunUses = (history, sums, limit) => {
   let latest = ''
   const add = (map, name, extra) => { if (typeof name !== 'string' || name === '') return; const e = map.get(name); if (e === undefined) map.set(name, Object.assign({ name, count: 1 }, extra)); else e.count += 1 }
   for (const r of runs) {
-    const sum = r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined
+    const sum = kbRunSummary(r, sums)
     if (sum === undefined || sum === null) continue
     read += 1
     if (sum.selected === true) chosen = true

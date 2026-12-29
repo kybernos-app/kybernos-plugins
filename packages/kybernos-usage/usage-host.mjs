@@ -6,9 +6,29 @@
 //   POST budget           { usd: number|null, alert: boolean }
 //
 // `createStore` holds the ledger and takes its I/O as arguments, so the whole thing runs in a test without DSH or a disk.
-import { applyObservation, normalise, setBudget, summarize, emptyLedger } from './usage-ledger.mjs'
+import { applyObservation, normalise, setBudget, summarize, emptyLedger, projectIdOf } from './usage-ledger.mjs'
 
-export function createStore ({ read, write, now = () => new Date() }) {
+/** Resolves a session to its unique local workspace id via DSH's live workspace registry; '' when absent or ambiguous. */
+export function resolveProjectOfSession (getService, sessionId) {
+  if (typeof getService !== 'function' || typeof sessionId !== 'string' || sessionId === '') return ''
+  try {
+    const registry = getService('workspaceRegistry')
+    if (registry === null || registry === undefined || typeof registry.list !== 'function') return ''
+    const list = registry.list()
+    if (!Array.isArray(list)) return ''
+    let found = ''
+    for (const workspace of list) {
+      if (workspace === null || typeof workspace !== 'object' || !Array.isArray(workspace.sessionIds)) continue
+      if (workspace.sessionIds.indexOf(sessionId) < 0) continue
+      const id = projectIdOf(workspace.id)
+      if (id === '' || found !== '') return ''
+      found = id
+    }
+    return found
+  } catch (e) { return '' }
+}
+
+export function createStore ({ read, write, now = () => new Date(), resolveProject = () => '' }) {
   let ledger = null
   const load = () => {
     if (ledger !== null) return ledger
@@ -19,7 +39,7 @@ export function createStore ({ read, write, now = () => new Date() }) {
   return {
     observe (obs) {
       const l = load()
-      const r = applyObservation(l, obs, now())
+      const r = applyObservation(l, obs, now(), typeof resolveProject === 'function' ? resolveProject : () => '')
       if (r.ok === true && r.changed === true) save()
       return r
     },

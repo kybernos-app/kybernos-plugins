@@ -1,6 +1,6 @@
 // kybernos-db — host half.
 //
-// It gives the agents and the person their own databases (and live links to other apps: live_link_test, live_link_save, live_link_list, live_link_remove): seventeen tools (db_list, db_create, object_define, field_add, relation_add, field_update, view_save,
+// It gives the agents and the person their own databases (and live links to other apps: live_link_test, live_link_save, live_link_list, live_link_remove; a whole list of a connected app prepared for import: import_source): seventeen tools (db_list, db_create, object_define, field_add, relation_add, field_update, view_save,
 // records_list, records_get, records_create, records_update, records_import, dashboard_share, records_delete, records_restore, db_archive, db_restore), the short block of their system prompt that names the
 // databases, the `db-builder` skill that says how to design one, and the routes the Tables page reads and writes through. The data is a SQLite file per database under `<DSH home>/kybernos/kybernos-db/dbs`
 // (store/), the rules are the pure ones of core/. Nothing here reaches the network by itself: the one thing that leaves, a shared dashboard (share/), goes through the `snapshots` port that
@@ -28,6 +28,7 @@ import { makeSigner } from './agent/signer.mjs'
 import { businessOf, moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { joinThread, makeHeld } from './held.mjs'
 import { makeRules } from './modules/rules.mjs'
+import { makeModuleKnowledge } from './modules/module-knowledge.mjs'
 import { makeSite } from './web/register.mjs'
 import { makeCards } from './pay/cards.mjs'
 import { makeAskOnce } from './agent/ask-once.mjs'
@@ -49,7 +50,9 @@ import { supplyTools } from './agent/supply-tools.mjs'
 import { linkGate, linkTools } from './agent/link-tools.mjs'
 import { esignGate, esignTools } from './agent/esign-tools.mjs'
 import { isReserved, makeAccess } from './access/index.mjs'
-import { makeLinks } from './live/links.mjs'
+import { makeLinks, seamCall } from './live/links.mjs'
+import { sourceTools } from './agent/import-source.mjs'
+import { importLinksTools } from './agent/import-links.mjs'
 import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
 import { contactsDoor } from './modules/contacts.mjs'
@@ -180,7 +183,8 @@ export const deferred = (get) => ({
   byId: (id) => get().byId(id),
   resolve: (id) => get().resolve(id),
   raw: (id) => get().raw(id),
-  replaceMirror: (id, folder) => get().replaceMirror(id, folder),
+  recoveryPending: id => get().recoveryPending(id),
+  replaceMirror: (id, folder, fingerprint) => get().replaceMirror(id, folder, fingerprint),
   create: (def) => get().create(def),
   discard: (id) => get().discard(id),
   archive: (id, by) => get().archive(id, by),
@@ -449,7 +453,9 @@ export function apply (ctx, options = {}) {
     try { held = makeHeld({ service, access, file: join(dirname(dbsDir(home)), 'approvals.json'), rules, heard: rules.waiting }); retraits.push(joinThread({ ...held.source, who: access.approver })) } catch (e) { say('changes that wait for a person not available: ' + why(e)) }
     // Comments on the screens of an app, sent to a chat and taken back (screen-comments.mjs).
     const layouts = makeScreenLayouts({ service: seen, file: join(dirname(dbsDir(home)), 'layouts.json') })
-    const comments = makeScreenComments({ service: seen, layouts, file: join(dirname(dbsDir(home)), 'comments.json'), folder: join(dirname(dbsDir(home)), 'apps'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [], waiting: () => (held === null ? [] : held.source.list().items) })
+    // What Kaby is told in the chat of one app, written by an administrator (modules/module-knowledge.mjs).
+    const knowledge = makeModuleKnowledge({ service: seen, access, file: join(dirname(dbsDir(home)), 'module-knowledge.json') })
+    const comments = makeScreenComments({ service: seen, layouts, recall: knowledge.recall, file: join(dirname(dbsDir(home)), 'comments.json'), folder: join(dirname(dbsDir(home)), 'apps'), controller: () => ctx.get('sessionController'), archived: () => ctx.get('workspaceRegistry')?.archivedSessionIds ?? [], waiting: () => (held === null ? [] : held.source.list().items) })
     // What of an app is published, and its pages (web/register.mjs); the files for Kaby go where the chats of the apps work.
     const site = makeSite({ service: seen, owner: service, file: join(dirname(dbsDir(home)), 'site.json'), folder: join(dirname(dbsDir(home)), 'apps') })
     // The chat of a ticket is a session of DSH, one per ticket (modules/ticket-chat.mjs).
@@ -463,7 +469,7 @@ export function apply (ctx, options = {}) {
       try {
         const own = c.get('webServer')
         const webServer = own === undefined ? undefined : access.guardServer(own, isReserved)
-        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site, makeContractDoor({ api, service, signatures }), talks, cards, documents, services ?? undefined))
+        if (webServer !== undefined) retraits.push(...mountRightsRoutes(webServer, access), ...mountRoutes(webServer, api, publisher === null ? undefined : access.guardPublisher(publisher), comments, layouts, tickets, rules, site, makeContractDoor({ api, service, signatures }), talks, cards, documents, services ?? undefined, (b, req) => knowledge.act(b, access.approver(req))))
         if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
         if (webServer !== undefined && signatures !== null) retraits.push(...mountSignatureRoutes(webServer, signatures), ...mountSigningRoutes(webServer, signatures))
       } catch (e) { say('routes not mounted: ' + why(e)) }
@@ -495,6 +501,7 @@ export function apply (ctx, options = {}) {
         const toolsFor = (id) => { once('layout', () => [layouts.tool()]); if (id === ALM || id === ALM_FIXES) once('alm', () => almTools(seen, { signer })); if (id === APPOINTMENTS) once('slots', () => [slotTool(seen)]); if (GOODS.includes(id)) once('supply', () => supplyTools(seen, { signer, hold })); if (MONEY.includes(id)) once('money', () => moneyTools(seen, { signer, hold, documents })); if (id === LEAVE || id === PAYROLL || id === COURSES) once('team', () => [teamTool(seen, { signer })]) }
         moduleAdded = toolsFor
         for (const tool of [...dbTools(seen, { importsDir: join(home, 'kybernos', 'imports'), share, signer, hold, ...options.toolPorts }), ...moduleTools(seen, { paths: pathsOf(dbsDir(home)), added: toolsFor }), ...stockTools(seen, { signer, hold }), comments.tool(signer), ruleTool(rules, signer), ...(live !== null && live.links ? linkTools(live.links) : []), ...(signatures !== null ? esignTools(signatures) : [])]) put(tool)
+        for (const tool of [...sourceTools({ call: () => options.connectorCall || seamCall(), importsDir: () => join(home, 'kybernos', 'imports') }), ...importLinksTools(seen)]) put(tool)
         const base = businessOf(service, pathsOf(dbsDir(home)))
         if (!base.err) for (const id of OFFERED) if (activeIn(base.db, id)) toolsFor(id)
       } catch (e) { say('tools not registered: ' + why(e)) }

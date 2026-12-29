@@ -152,10 +152,11 @@ export function guardDb ({ db, rights, mine }) {
     recordActivity: (key, id, keys) => (reach(key, id) === null ? [] : db.recordActivity(key, id, keys)),
     listViews: (key) => (objectOf(key) === undefined ? [] : db.listViews(key)),
     getView: (key, id) => (objectOf(key) === undefined ? null : db.getView(key, id)),
+    reading: (fn) => (typeof db.reading === 'function' ? db.reading(fn) : fn()),
     viewStamps: (key) => (objectOf(key) === undefined ? {} : db.viewStamps(key)),
     recordRules: (key) => (typeof db.recordRules === 'function' ? db.recordRules(key) : []),
-    create: (key, values, by, sign) => write('create', key, undefined, values, () => db.create(key, values, by, sign)),
-    update: (key, id, values, by, sign) => write('update', key, id, values, () => db.update(key, id, values, by, sign)),
+    create: (key, values, by, sign) => write('create', key, undefined, values, () => db.create(key, values, by, sign, ...(key === 'bug' ? [{ create: out.create, update: out.update }] : []))),
+    update: (key, id, values, by, sign) => write('update', key, id, values, () => db.update(key, id, values, by, sign, ...(key === 'bug' ? [{ create: out.create, update: out.update }] : []))),
     remove: (key, id, by, sign) => write('delete', key, id, undefined, () => db.remove(key, id, by, sign)),
     restore: (key, id, by, sign) => write('restore', key, id, undefined, () => db.restore(key, id, by, sign)),
     // a file waits, held by nothing, until a record takes it: whoever may write somewhere in this app may put one down

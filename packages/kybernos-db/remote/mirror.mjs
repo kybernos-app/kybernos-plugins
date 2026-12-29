@@ -6,16 +6,16 @@
 //
 // The copy is never built in place. The steps: ask the hosted fingerprint (cheap; equal means nothing to do); read the manifest of a snapshot, then that snapshot's SQLite file
 // (its fingerprint must be the manifest's, else a write came between the two and the pull starts again, a few times at most); fetch only the attachments the copy does not
-// already hold (they are named by the SHA-256 of what they contain, so a name that is there is the right bytes) and check each one's size and hash; lay the whole thing out
+// already hold intact and check each one's size and hash; lay the whole thing out
 // under `tmpRoot` with bundle.mjs's checks (SQLite's quick check, the file opens as a Kybernos db, its id, name and fingerprint are the manifest's); give the attachments the copy
-// already had to the new folder (a hard link, else a copy). Nothing of the live copy is touched: the caller swaps the folder in with one rename (service.replaceMirror) and
+// already had to the new folder as verified independent copies. Nothing of the live copy is touched: the caller swaps the folder in with one rename (service.replaceMirror) and
 // removes `staged.dir`. A failure leaves nothing behind in `tmpRoot` and the live copy exactly as it was.
 //
 // `current` describes the live copy: `{ fingerprint, blobSize(hash) → bytes | null, blobFile(hash) → path }`.
-import { copyFileSync, linkSync, readdirSync, rmSync } from 'node:fs'
+import { constants, copyFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEFAULT_MAX_BYTES, sha256 } from './bundle.mjs'
-import { discardStage, stageBundle } from './snapshot.mjs'
+import { digest, discardStage, stageBundle } from './snapshot.mjs'
 
 export const PULL_ATTEMPTS = 3
 const fail = (code, message) => ({ ok: false, code, message })
@@ -43,8 +43,15 @@ export async function pullMirror ({ space, slug, dbId, current, tmpRoot, ports =
   }
   if (db === null) return fail('busy', 'The web app kept changing while it was being copied. Try again in a moment.')
 
-  // what has to come over: the attachments whose name is not already here at the right size
-  const need = manifest.blobs.filter((b) => current.blobSize(b.hash) !== b.size)
+  // Count damaged files against the transfer limit even when their size matches.
+  let scratch
+  const intact = (file, b) => {
+    try {
+      const actual = digest(file, scratch ??= Buffer.allocUnsafe(1024 * 1024))
+      return actual.size === b.size && actual.sha256 === b.hash
+    } catch { return false }
+  }
+  const need = manifest.blobs.filter((b) => current.blobSize(b.hash) !== b.size || !intact(current.blobFile(b.hash), b))
   const incoming = need.reduce((n, b) => n + b.size, 0) + db.length
   if (incoming > maxBytes) return fail('too-large', 'That app is bigger than this computer will copy in one go.')
   const fetched = []
@@ -55,7 +62,7 @@ export async function pullMirror ({ space, slug, dbId, current, tmpRoot, ports =
     fetched.push({ hash: b.hash, size: b.size, bytes: r.bytes })
   }
 
-  const staged = stageBundle({ decoded: { manifest, db, blobs: fetched }, tmpRoot, ports })
+  const staged = stageBundle({ decoded: { manifest, db, blobs: fetched }, tmpRoot, ports, requireReferenced: true })
   if (!staged.ok) return fail(STAGE_CODES.has(staged.code) ? 'mismatch' : staged.code, staged.code === 'db_newer' ? staged.message : 'The web app’s data could not be checked: ' + staged.message)
   try {
     const have = new Set(fetched.map((b) => b.hash))
@@ -63,9 +70,11 @@ export async function pullMirror ({ space, slug, dbId, current, tmpRoot, ports =
       if (have.has(b.hash)) continue
       const to = join(staged.folder, 'blobs', b.hash)
       const from = current.blobFile(b.hash)
-      try { linkSync(from, to) } catch (e) {
-        try { copyFileSync(from, to) } catch (e2) { discardStage(staged.dir); return fail('mismatch', 'A file this computer had is gone, so the copy could not be completed.') }
+      // Downloads yield to other writers. Check the private copy, not the earlier path.
+      try { copyFileSync(from, to, constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL) } catch {
+        discardStage(staged.dir); return fail('mismatch', 'A local file could not be copied.')
       }
+      if (!intact(to, b)) { discardStage(staged.dir); return fail('mismatch', 'A local file changed during refresh.') }
     }
     const laid = readdirSync(join(staged.folder, 'blobs')).length
     if (laid !== manifest.blobs.length) { discardStage(staged.dir); return fail('mismatch', 'The copy does not hold every file it should.') }

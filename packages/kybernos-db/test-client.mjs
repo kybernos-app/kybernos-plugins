@@ -276,6 +276,20 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     // every module of this plugin has its place on the page, with room for those of the other plugins
     const full = new Function('kbLauncherArt', 'console', block + '; return kbLauncherTiles')(Object.fromEntries(T.launcherTiles().map((t) => [t.art, ''])), { warn () {} })
     for (const t of T.launcherTiles()) assert.equal(typeof full.register(t), 'function', 'no room on the page for the tile ' + t.id)
+    const { effects, registered } = mount()
+    const previousLauncher = window.__KB_LAUNCHER__
+    try {
+      window.__KB_LAUNCHER__ = full
+      const cleanup = effects.find(e => e.label === 'kybernos-db: computers tile').fn()
+      const computers = full.list().find(t => t.id === 'cloud-computers')
+      assert.ok(computers && art.includes(computers.art + ': '))
+      computers.open()
+      effects.find(e => e.label === 'kybernos-db: computers page').fn()
+      assert.equal(pages.pop(), computers.id)
+      assert.equal(registered[0].entry.opts.key, computers.id)
+      cleanup()
+      assert.ok(!full.list().some(t => t.id === computers.id))
+    } finally { window.__KB_LAUNCHER__ = previousLauncher }
     for (let i = 0; i < 10; i++) assert.equal(typeof full.register(entry({ id: 'other-' + i, over: 9 })), 'function')
     assert.equal(T.screensUrl('alm', 'a1', 'bug', 'r&1', 'fr'), '/kybernos-db/screens/?db=a1&lang=fr&app=alm&object=bug&record=r%261')
     assert.equal(T.screensUrl('knowledge', 'a1', 'knowledge_article', '', 'en'), '/kybernos-db/screens/?db=a1&lang=en&app=knowledge')
@@ -298,6 +312,17 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.deepEqual([sel().object, sel().solo, sel().row], ['supplier', undefined, 's1'])
     pages.length = 3
     dbs = [app('bare', 'contact'), app('shop', 'contact', 'orders')]
+    {
+      // the Applications page asks every tile at once: one question to the host, and a new one the next time
+      const answers = globalThis.fetch; let asked = 0
+      globalThis.fetch = (url, init) => { if (/\/state/.test(String(url))) asked += 1; return answers(url, init) }
+      try {
+        await Promise.all(T.launcherTiles().map((t) => t.ready()))
+        assert.equal(asked, 1)
+        await Promise.all(T.launcherTiles().map((t) => t.ready()))
+        assert.equal(asked, 2)
+      } finally { globalThis.fetch = answers }
+    }
     await tile('sales').open()
     assert.equal(sel().db + '/' + sel().object + '/' + sel().solo, 'shop/orders/sales')
     assert.equal(await tile('inventory').ready(), 'install', 'no locations and no transfers: the shipped Inventory can be installed')

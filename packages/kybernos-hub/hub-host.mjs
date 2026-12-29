@@ -233,7 +233,7 @@ export function monterSuite (webServer, deps, liens = {}) {
     try {
       if (action === 'installer') {
         const eff = enLigne ? catalogueEffectif({ embarque: deps.catalogue, evaluation: evaluation() }) : undefined
-        const r = await installer({ catalogue: deps.catalogue, effectif: eff, brut: lire(), lire, id, ecrire: deps.ecrireActivation, executer: deps.executer })
+        const r = await installer({ catalogue: deps.catalogue, effectif: eff, brut: lire(), lire, lireBrut: deps.lireActivationTexte, id, ecrire: deps.ecrireActivation, ecrireBrut: deps.ecrireActivationTexte, executer: deps.executer })
         return envoyer(res, r.ok ? 200 : (r.error === 'unknown-module' ? 404 : r.error === 'suite-update-required' ? 409 : r.error === 'in-development' ? 403 : 500), r)
       }
       if (action === 'activer' || action === 'desactiver') {

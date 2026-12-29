@@ -1,7 +1,7 @@
 // Workspace memory: per-workspace private store, add/list/search, switch, prompt block, isolation and fail-closed.
 //   node packages/kybernos-plugin/test-workspace-memory.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -256,6 +256,89 @@ try {
     assert.equal(m.promptFor('s'), '')
   } finally { rmSync(empty, { recursive: true, force: true }) }
   ok('an empty home never throws in a turn')
+}
+
+// ── cache freshness, revoked notes and shared workspace-path membership ──────
+{
+  const root = mkdtempSync(join(tmpdir(), 'kb-wsmem-cache-'))
+  try {
+    const storages = join(root, 'storages')
+    mkdirSync(storages, { recursive: true })
+    const wsFile = join(storages, 'workspace.json')
+    const one = join(root, 'one'); const two = join(root, 'two')
+    const tableDoc = (sessionId) => ({
+      tables: {
+        workspaces: {
+          'w-1': { path: one, title: 'One', sessionIds: [sessionId] },
+          'w-2': { path: two, title: 'Two', sessionIds: ['session-b'] }
+        }
+      }
+    })
+    writeFileSync(wsFile, JSON.stringify(tableDoc('session-a')))
+    const m = createWorkspaceMemory({ home: root, now: () => 100 })
+    const store = join(root, 'kybernos', 'workspace-memory.json')
+
+    assert.equal(m.add({ workspaceId: 'w-1', text: 'NOTE-ONE', tag: '' }).ok, true)
+    assert.ok(m.promptFor('session-a').includes('NOTE-ONE'))
+    // Warm the cache, then replace the store in place with the same size and mtime.
+    const stStore = statSync(store)
+    const rawStore = readFileSync(store, 'utf8')
+    const swapped = rawStore.replace('NOTE-ONE', 'NOTE-TWO')
+    assert.equal(swapped.length, rawStore.length)
+    writeFileSync(store, swapped)
+    utimesSync(store, stStore.atime, stStore.mtime)
+    const fresh = m.promptFor('session-a')
+    assert.ok(fresh.includes('NOTE-TWO') && !fresh.includes('NOTE-ONE'), 'a replaced store with the same mtime is read again')
+    assert.deepEqual(m.get('w-1').notes.map((n) => n.text), ['NOTE-TWO'])
+    ok('a memory store replaced in place with the same mtime refreshes the prompt: no stale note survives')
+
+    // Revoking the note (new store, same mtime) stops injection at once.
+    const revoked = JSON.stringify({ v: 1, workspaces: { 'w-1': { notes: [], useInChats: true, updatedAt: 100 } } }, null, 2) + '\n'
+    writeFileSync(store, revoked)
+    utimesSync(store, stStore.atime, stStore.mtime)
+    assert.equal(m.promptFor('session-a'), '', 'a revoked note is no longer injected')
+    assert.equal(m.add({ workspaceId: 'w-1', text: 'NOTE-KEEP', tag: '' }).ok, true)
+    assert.ok(m.promptFor('session-a').includes('NOTE-KEEP'))
+    ok('revoking a note removes it from the prompt even when the store keeps its mtime')
+
+    // Revoking the session from its workspace (same size and mtime) stops injection.
+    const stWs = statSync(wsFile)
+    const rawWs = readFileSync(wsFile, 'utf8')
+    const swappedWs = rawWs.replace('"session-a"', '"session-z"')
+    assert.equal(swappedWs.length, rawWs.length)
+    writeFileSync(wsFile, swappedWs)
+    utimesSync(wsFile, stWs.atime, stWs.mtime)
+    assert.equal(m.promptFor('session-a'), '', 'a revoked session is not served from a stale workspace cache')
+    assert.ok(m.promptFor('session-z').includes('NOTE-KEEP'), 'the replaced workspace table is read again')
+    ok('a workspace table replaced in place with the same mtime revokes the stale session membership')
+
+    // Ambiguous membership: the same session in two workspaces fails closed.
+    writeFileSync(wsFile, JSON.stringify({
+      tables: {
+        workspaces: {
+          'w-1': { path: one, title: 'One', sessionIds: ['session-a'] },
+          'w-2': { path: two, title: 'Two', sessionIds: ['session-a'] }
+        }
+      }
+    }))
+    assert.equal(m.promptFor('session-a'), '', 'ambiguous membership injects nothing')
+    ok('an ambiguous session membership fails closed')
+
+    // Membership comes from the shared workspace-path validation, not a raw table read.
+    writeFileSync(wsFile, JSON.stringify({ global: { workspaceIds: ['w-1'] }, tables: tableDoc('session-a').tables }))
+    assert.equal(m.get('w-1').error, 'unknown-workspace')
+    assert.equal(m.promptFor('session-a'), '')
+    ok('workspace membership uses the shared workspace-path validation; an invalid document resolves no workspace')
+
+    // An unknown store shape stays fail-closed and cannot be overwritten.
+    writeFileSync(wsFile, JSON.stringify(tableDoc('session-a')))
+    const badShape = JSON.stringify({ v: 1, workspaces: [] })
+    writeFileSync(store, badShape)
+    assert.equal(m.get('w-1').error, 'store-unreadable')
+    assert.equal(m.add({ workspaceId: 'w-1', text: 'x' }).error, 'store-unreadable')
+    assert.equal(readFileSync(store, 'utf8'), badShape)
+    ok('a malformed workspaces shape fails closed and is not overwritten')
+  } finally { rmSync(root, { recursive: true, force: true }) }
 }
 
 // ── the client fragment (source level: it is a piece concatenated into client.js, not a module) ─────────────

@@ -1,4 +1,10 @@
 /* kybernos-db screens: what the modules without an app share (kit.js); loaded after agents.css, whose cards and records it reuses */
+/* In a narrow workspace the host frame consumes 58px of phone width. Keep the help icon beside its heading. */
+@media(max-width:375px){
+  .hx3:has([data-a^="wsnote:"]){gap:4px;flex-wrap:wrap}
+  .hx3:has([data-a^="wsnote:"])>span:first-child{white-space:nowrap}
+  .hx3 [data-a^="wsnote:"]{padding-inline:8px}
+}
 .mk2{font-size:calc(11px*var(--tk));font-weight:600;line-height:1.2;font-style:normal;padding:3px 7px;border-radius:calc(20px*var(--rk));background:var(--tint);color:var(--tink)}
 .mkl{background:#fff!important;border:1px solid var(--line);padding:0}.mkl svg{width:62%;height:62%}.mkl>svg{color:#222}
 .mkr{min-height:48px}.mkr>span:not(.bd){min-width:0;flex:1}.mkr .med{display:block;max-width:100%;overflow-wrap:anywhere;text-align:left}.mkr small{display:flex;align-items:center;gap:4px}

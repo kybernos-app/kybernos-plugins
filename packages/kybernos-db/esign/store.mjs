@@ -292,6 +292,9 @@ export function openEvidence ({ dir, ports = {} } = {}) {
     if (approve !== undefined && approve !== contentHash(r)) return refuse('changed', 'the draft has changed since it was shown')
     const signers = signerRows(requestId)
     if (signers.length === 0) return refuse('no-signers', 'add at least one signer before sending')
+    // The approval covers the stored digest. Recheck the file before issuing any links.
+    const checked = original(requestId)
+    if (!checked.ok) return checked
     const expiresAt = new Date(now() + expiresInMs).toISOString()
     const tokens = {}
     const setTok = prepare('UPDATE signers SET token_sha256 = ?, expires_at = ? WHERE id = ?')

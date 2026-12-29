@@ -1,10 +1,12 @@
 // The ALM module (application lifecycle): alm.json holds the versions, milestones, test cases, test runs, results and bugs of a project; alm-fixes.json adds the fix campaigns, their
 // worktrees and the deliveries, for a project whose code is connected. An outside app is tested with the first one alone.
 //
-// Two rules keep several agents from doing the same work twice, and they live here because a table cannot ask them:
+// Three rules keep several agents from doing the same work twice, and they live here because a table cannot ask them:
 //   a run copies each case once and reuses original results for the same version, platform, environment and commits. A case is played again when it
 //     was blocked, when the case has changed since, when a bug it verifies has just been fixed, or when the person asks for it;
-//   work is reserved before it starts: a scenario inside a run, or a campaign with its bugs. A reservation has an end, after which the work is free again.
+//   work is reserved before it starts: a scenario inside a run, or a campaign with its bugs. A reservation has an end, after which the work is free again;
+//   a bug always has a linked scenario: on every create or update, when no case of the bug leads to a live scenario, one is created (with a test case when none is linked yet)
+//     and added to the bug's cases (`modules/alm-rules.mjs`, asked by the store after each write).
 //
 // The status of a bug follows its campaign and its results. A write is all or nothing.
 

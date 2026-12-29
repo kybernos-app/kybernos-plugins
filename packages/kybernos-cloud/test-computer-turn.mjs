@@ -92,6 +92,73 @@ assert.deepEqual(computerChoiceOf({ computer_id: COMPUTER, mode: 'invalid' }), {
   assert.ok(sent.some((b) => JSON.stringify(b ?? null).includes('fix it\\n\\n## The environment')), 'the environment goes with the mission')
   ok('the environment goes with the mission, once the rules that keep work here have read it')
 }
+{
+  // Gap 2: an environment requested for this chat is re-read before every outbound
+  // boundary. Revocation, removal, a moved workspace or changed instructions cancel
+  // the dispatch; the brief is never logged and never leaks into the refusal.
+  const ENV = 'env_aaaaaaaaaaaa'
+  const SECRET = 'PRIVATE-WORKSPACE-INSTRUCTIONS-MARKER'
+  const INITIAL = '## The environment\n' + SECRET + '\nUse the staging branch.'
+  for (const [stage, drift] of [
+    ['plan', 'removed'],
+    ['identity', 'moved'],
+    ['title', 'changed-instructions'],
+    ['pick', 'removed'],
+    ['first file', 'changed-instructions'],
+    ['autopilot', 'removed']
+  ]) {
+    let current = { workspaceId: 'ws-1', id: ENV, name: 'Website', text: INITIAL, own: 'secret project' }
+    const posts = [], uploads = [], withdrawn = []
+    const logs = []
+    const saved = { log: console.log, error: console.error, warn: console.warn }
+    console.log = (...a) => logs.push(a)
+    console.error = (...a) => logs.push(a)
+    console.warn = (...a) => logs.push(a)
+    let result
+    try {
+      const turn = createComputerTurn({
+        token: () => 'fixture', target: () => COMPUTER, mode: () => 'cloud', model: () => 'initial',
+        environment: () => current,
+        allowed: () => true, paid: async () => { if (stage === 'plan') current = null; return true },
+        now: () => 100000, turnId: () => 'test_env_drift', sleep: async () => {},
+        apiCall: async (path, opts) => {
+          if (opts.method === 'POST') posts.push(path)
+          if (path === '/v1/me/kyby') {
+            if (stage === 'identity') current = { ...current, workspaceId: 'ws-2' }
+            return IDENTITY
+          }
+          if (path === '/v1/threads') {
+            if (stage === 'title') current = { ...current, text: '## The environment\nCHANGED instructions' }
+            return { status: 201, body: { id: THREAD } }
+          }
+          if (path.endsWith('/dispatch')) return ACCEPTED
+          return { status: 200, body: { messages: [{ role: 'assistant', content: 'done' }] } }
+        },
+        transfer: {
+          pick: async files => { if (stage === 'pick') current = null; return { files, left: [] } },
+          upload: async (_, files) => { uploads.push(...files); if (stage === 'first file') current = { ...current, text: '## The environment\nCHANGED instructions' }; return { ids: files, left: [] } },
+          withdraw: async (_, ids) => withdrawn.push(...ids)
+        },
+        autopilot: async () => { if (stage === 'autopilot') current = null; return false }
+      })
+      result = await turn.run({ mission: 'test', files: stage === 'pick' || stage === 'first file' ? ['a', 'b'] : [] })
+    } finally {
+      console.log = saved.log; console.error = saved.error; console.warn = saved.warn
+    }
+    assert.equal(result.error, 'cloud_selection_changed', stage + ' (' + drift + ')')
+    assert.equal(posts.filter((p) => p.endsWith('/dispatch')).length, 0, stage + ': no dispatch')
+    if (stage === 'first file') {
+      assert.deepEqual(uploads, ['a'], 'the staged upload is reported')
+      assert.deepEqual(withdrawn, ['a'], 'a stage already uploaded is withdrawn on drift')
+    } else {
+      assert.deepEqual(uploads, [], stage + ': no upload after drift')
+    }
+    assert.ok(!JSON.stringify(result).includes(SECRET), stage + ': refusal carries no context')
+    assert.ok(!JSON.stringify(result).includes('CHANGED instructions'), stage + ': refusal carries no changed context')
+    assert.ok(logs.every((a) => !JSON.stringify(a).includes(SECRET) && !JSON.stringify(a).includes('CHANGED instructions')), stage + ': the brief is never logged')
+  }
+  ok('a requested workspace environment is revalidated before outbound boundaries: drift, removal, moved workspace or changed instructions cancels and is never logged')
+}
 for (const mode of ['hybrid', 'cloud']) {
   for (const [initial, next] of [['first', 'second'], ['first', null], [null, 'second']]) {
     let model = initial

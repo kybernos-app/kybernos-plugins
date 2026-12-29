@@ -890,6 +890,31 @@ await ok('a file goes up through the web app, and reaches the copy once a row ho
 })
 
 // ---------------------------------------------------------------- the mirror
+await ok('a pending recovery blocks refresh even if it starts during a pull, without advancing lastSync', async () => {
+  for (const phase of ['before', 'fingerprint', 'snapshotDb']) {
+    const w = await published()
+    const saved = join(w.svc.dir, '.old-' + w.id + '-11112222')
+    const pending = () => { mkdirSync(saved); writeFileSync(join(saved, 'note'), 'keep') }
+    const last = w.publisher.info(w.id).lastSync
+    w.c.advance(10000)
+    if (phase === 'snapshotDb') w.space.writeInside(w.slug, db => assert.ok(db.create('contact', { name: 'New' }, 'person').ok))
+    if (phase === 'before') pending()
+    else w.space.before(phase, pending)
+    const before = w.space.calls.length
+    const r = await w.publisher.refresh(w.id)
+    const info = w.publisher.info(w.id)
+    assert.deepEqual([r.ok, r.code, info.syncError?.code, info.lastSync], [false, 'recovery', 'recovery', last])
+    if (phase === 'before') assert.equal(w.space.calls.length, before)
+    assert.deepEqual(names(w), ['Ada', 'Bob'])
+    assert.deepEqual(stray(w), [])
+    assert.equal(readFileSync(join(saved, 'note'), 'utf8'), 'keep')
+    renameSync(saved, join(w.dir, 'separated'))
+    assert.ok((await w.publisher.refresh(w.id)).ok)
+    assert.equal(w.publisher.info(w.id).syncError, null)
+    assert.notEqual(w.publisher.info(w.id).lastSync, last)
+  }
+})
+
 await ok('the copy follows the web app: a change made there (another person, another session) arrives, and an unchanged app costs one small request', async () => {
   const w = await published()
   const same = await w.publisher.refresh(w.id)
@@ -1038,13 +1063,17 @@ await ok('the swap of a copy is two renames, undone if the second fails; a swap 
   const restarted = makeService({ dir: dbs, ports: ports() })
   assert.equal(restarted.byId(w.id).ok, true, 'put back at the start')
   assert.equal(existsSync(aside), false)
+  const fingerprint = restarted.raw(w.id).db.fingerprint()
   restarted.close()
   // a crash after the new one arrived: the leftover is dropped, the new one kept
   mkdirSync(aside, { recursive: true })
   writeFileSync(join(aside, 'old.txt'), 'old')
+  const proof = join(live, '.swap-' + w.id + '-0a1b2c3d')
+  writeFileSync(proof, fingerprint)
   const again = makeService({ dir: dbs, ports: ports() })
   assert.equal(again.byId(w.id).ok, true)
   assert.equal(existsSync(aside), false)
+  assert.equal(existsSync(proof), false)
   again.close()
 })
 

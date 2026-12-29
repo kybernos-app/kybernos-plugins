@@ -72,9 +72,12 @@ export function makeViewOps (ctx) {
   const relay = () => internals().relay()
 
   const touch = (v) => { v.seq += 1; const list = v.waiters; v.waiters = []; for (const w of list) w() }
-  const live = (v) => v !== undefined && v.cdp === internals().cdp() && v.cdp.closed !== true && v.sessionId !== null
+  const live = (v) => v !== undefined && !v.over && v.cdp === internals().cdp() && v.cdp.closed !== true
+  /** The view goes to another page (a new tab, or back from it): one move at a time, and `v.sessionId` is null meanwhile. Whoever asks for the page waits for the end of it. */
+  const move = (v, work) => { v.moves += 1; v.moving = v.moving.then(work).catch(() => {}).finally(() => { v.moves -= 1; touch(v) }); return v.moving }
+  const settled = async (v) => { while (v.moves > 0) await v.moving }
   const need = (id) => { const v = views.get(id); if (!live(v)) { if (v !== undefined) views.delete(id); throw fail('view_gone', 'This page is no longer open.') } return v }
-  const send = (v, method, params = {}, timeoutMs) => v.cdp.send(method, params, v.sessionId, timeoutMs)
+  const send = (v, method, params = {}, timeoutMs) => (v.sessionId === null ? Promise.reject(fail('page_changed', 'The page is changing.')) : v.cdp.send(method, params, v.sessionId, timeoutMs))
   /** No picture of the assistant's page leaves while a private step has values in it. */
   const secret = (v) => !v.own && relay()?.held === true
 
@@ -192,43 +195,55 @@ export function makeViewOps (ctx) {
     if (v.own) { await fit(v); await send(v, 'Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}) }
     front = null
     await toFront(v)
-    refresh(v)
-    if (typeof v.attached === 'function') await v.attached(v) // a gesture is being shown (hands-ops-learn.mjs): it goes on in the new page
+    await refresh(v)
+    if (typeof v.attached === 'function') await v.attached(v)
     await startCast(v)
   }
 
   /** A page of the person opened another one (a link in a new tab, a sign-in window): it takes its place, and the first comes back when it is closed. */
   async function follow (v) {
     const from = v.targetId
-    for (let i = 0; i < 20 && live(v) && v.targetId === from; i++) {
+    const here = () => live(v) && v.moves === 0 && v.targetId === from
+    for (let i = 0; i < 20 && here(); i++) {
       const found = (await v.cdp.send('Target.getTargets').catch(() => ({ targetInfos: [] }))).targetInfos.find((t) => t.type === 'page' && t.openerId === from && !v.stack.includes(t.targetId))
       if (found !== undefined) {
         relay()?.hide(found.targetId)
-        const old = v.sessionId
-        stopCast(v)
-        v.stack.push(from)
-        try { await attach(v, found.targetId) } catch (e) { v.stack.pop(); v.sessionId = old; v.targetId = from; await startCast(v); return }
-        v.cdp.send('Target.detachFromTarget', { sessionId: old }).catch(() => {})
+        if (here()) await move(v, async () => {
+          const old = v.sessionId
+          stopCast(v)
+          v.sessionId = null
+          // Left before the other is taken: the end of a session puts back the size of its page, which would undo the size given when the view returns to it.
+          await v.cdp.send('Target.detachFromTarget', { sessionId: old }).catch(() => {})
+          v.stack.push(from)
+          try { await attach(v, found.targetId) } catch (e) { await previous(v) }
+        })
         return
       }
       await sleep(100)
     }
   }
-  async function ended (v) {
+  /** The page of the view went away: the one that opened it comes back, and without one the view is over. */
+  async function previous (v) {
+    while (v.stack.length > 0 && !v.over) {
+      v.sessionId = null
+      try { await attach(v, v.stack.pop()); return } catch (e) { /* gone too: the one before it */ }
+    }
+    over(v)
+  }
+  function over (v) { v.over = true; v.sessionId = null; v.off(); views.delete(v.id); touch(v) }
+  function ended (v) {
     v.sessionId = null
-    const last = v.stack.pop()
-    if (last !== undefined) { try { await attach(v, last); return } catch (e) { v.sessionId = null } }
-    v.off()
-    views.delete(v.id)
-    touch(v)
+    move(v, () => (v.sessionId === null && !v.over ? previous(v) : undefined))
   }
 
   async function close (v) {
     views.delete(v.id)
-    v.off()
-    touch(v)
+    await settled(v)
+    if (v.over) return
+    const { sessionId } = v
+    over(v)
     if (v.own) for (const targetId of [v.targetId, ...v.stack]) await v.cdp.send('Target.closeTarget', { targetId }).catch(() => {})
-    else if (v.sessionId !== null) await v.cdp.send('Target.detachFromTarget', { sessionId: v.sessionId }).catch(() => {})
+    else await v.cdp.send('Target.detachFromTarget', { sessionId }).catch(() => {})
   }
 
   const inPage = async (v, expression) => {
@@ -327,7 +342,7 @@ export function makeViewOps (ctx) {
         if (t === undefined || relay()?.isHidden(t) === true) throw fail('view_gone', 'This page is no longer open.')
       }
       while (views.size >= MAX_VIEWS) await close([...views.values()].sort((a, b) => a.asked - b.asked)[0])
-      const v = { id: 'v' + nextId++ + '-' + Math.random().toString(36).slice(2, 10), cdp, own, targetId: null, sessionId: null, size: sizeOf(params), seq: 0, frameSeq: 0, frame: null, same: new Set(), next: null, taking: false, took: 0, shot: null, resizing: false, titled: 0, waiters: [], stack: [], asked: Date.now(), down: null, notice: null, dialog: null, chain: Promise.resolve(), off: () => {} }
+      const v = { id: 'v' + nextId++ + '-' + Math.random().toString(36).slice(2, 10), cdp, own, targetId: null, sessionId: null, size: sizeOf(params), seq: 0, frameSeq: 0, frame: null, same: new Set(), next: null, taking: false, took: 0, shot: null, resizing: false, titled: 0, waiters: [], stack: [], asked: Date.now(), down: null, notice: null, dialog: null, chain: Promise.resolve(), moving: Promise.resolve(), moves: 0, over: false, off: () => {} }
       v.off = cdp.on((m) => onEvent(v, m))
       try {
         await attach(v, own ? await relay().createHidden({ url: 'about:blank', newWindow: true, background: true, width: v.size.width, height: v.size.height }) : params.targetId)
@@ -340,7 +355,7 @@ export function makeViewOps (ctx) {
 
     async viewFrame ({ id, after, waitMs } = {}) {
       const v = views.get(id)
-      while (v?.returning) await v.returning
+      if (v !== undefined) await settled(v)
       if (!live(v) || views.get(id) !== v) { views.delete(id); return { gone: true } }
       const from = num(after, 0, Number.MAX_SAFE_INTEGER, 0)
       v.asked = Date.now()
@@ -354,7 +369,7 @@ export function makeViewOps (ctx) {
           v.waiters.push(done)
         })
       }
-      while (v.returning) await v.returning
+      await settled(v)
       v.asked = Date.now()
       if (!live(v) || views.get(id) !== v) return { gone: true }
       if (secret(v)) return { seq: from, held: true, own: false, ...v.page }
@@ -373,9 +388,11 @@ export function makeViewOps (ctx) {
       const out = {}
       const run = async () => {
         for (const a of acts) {
+          await settled(v)
+          need(id)
           if (secret(v)) throw fail('private_step', 'A sign-in or a payment is being done in this page. Wait a moment.')
           if (!v.own && !(a.do === 'mouse' && a.type === 'move') && !['size', 'copy', 'under'].includes(a.do)) relay()?.yieldTo(YIELD_MS)
-          await act(v, a, out)
+          try { await act(v, a, out) } catch (e) { if (v.moves === 0) throw e /* else the page left under the act: the view is already going to the next one */ }
         }
       }
       v.chain = v.chain.then(run, run)

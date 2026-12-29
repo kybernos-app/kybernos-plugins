@@ -287,7 +287,7 @@ export async function applyRescuePolicy(agentPresets, policy, options = {}) {
     let registration = null
     try { registration = definitions.get(id) } catch { continue }
     try {
-      const changed = poserPolitiquesModeles(registration?.config, [policy], { overwrite: true, capHeadroom: true, legacyRetries })
+      const changed = poserPolitiquesModeles(registration?.config, [policy], { overwrite: true, capHeadroom: true, legacyRetries, engineVersion: options.engineVersion })
       if (changed > 0) presets += changed
       synced += await synchroniserPresetMonte(registration)
     } catch { continue }
@@ -318,7 +318,7 @@ export function mountCompactionWatchdog(ctx, options = {}) {
   const watchdog = createCompactionWatchdog({
     legacyRetries,
     onHeal: async (incident) => {
-      const applied = await applyRescuePolicy(getPresets(), incident.policy, { legacyRetries })
+      const applied = await applyRescuePolicy(getPresets(), incident.policy, { legacyRetries, engineVersion: options.engineVersion })
       incident.applied = applied
       log(
         '[kybers] compaction-watchdog: ' + (applied.synced > 0 ? 'self-healed ' : 'no live update for ') + incident.route

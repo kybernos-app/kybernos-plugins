@@ -136,11 +136,11 @@ test('the text of a note goes through the editor without a change, empty lines a
 })
 
 test('a table read while somebody types never takes away what is not written yet', async () => {
-  const load = between(src('model.js'), 'async function loadTable(d)', '\n}\n') + '\n}\n', keep = between(src('notes.js'), 'const unsavedN', '\n};\n') + '\n};\n'
-  let answer; const box = { api: () => new Promise((ok) => { answer = ok }), qs: () => '', APP: {}, NB: 'note_board', S: { name: 'n1' }, SNAP: new Map(), PARTS: {} }
+  const unsent = between(src('model.js'), 'const unsent =', '\n') + '\n', load = between(src('model.js'), 'async function loadTable(d)', '\n}\n') + '\n}\n', keep = between(src('notes.js'), 'const unsavedN', '\n};\n') + '\n};\n'
+  let answer; const box = { api: () => new Promise((ok) => { answer = ok }), qs: () => '', APP: {}, NB: 'note_board', S: { name: 'n1' }, SNAP: new Map(), IDS: new Map(), PARTS: {} }
   const d = { key: 'note', rows: [] }, field = (n) => ({ n, ro: false }), row = (name, md, title = 'T') => ({ name, md, title })
   Object.assign(box, { held: () => [field('md'), field('title')], same: (a, b) => a === b, toRow: (_, x) => ({ ...x.values, name: x.id }), copyOf: (_, r) => ({ md: r.md, title: r.title }) })
-  const page = runInNewContext('let HEARD = true, WAIT = 0;' + load + keep + 'PARTS.unsaved = unsavedN; ({ loadTable, wait: v => { WAIT = v }, heard: v => { HEARD = v } })', box)
+  const page = runInNewContext('let HEARD = true, WAIT = 0;' + unsent + load + keep + 'PARTS.unsaved = unsavedN; ({ loadTable, wait: v => { WAIT = v }, heard: v => { HEARD = v } })', box)
   const host = (md, more = []) => answer({ ok: true, records: [{ id: 'n1', values: { md, title: 'T' } }, ...more] })
   const set = (r) => { d.rows = [r]; box.SNAP.clear(); box.SNAP.set(r.name, { d, v: { md: 'one', title: 'T' } }) }, one = (name = 'n1') => d.rows.find((r) => r.name === name)
   // typed before the reading and after it began: both stay, and are still to be sent

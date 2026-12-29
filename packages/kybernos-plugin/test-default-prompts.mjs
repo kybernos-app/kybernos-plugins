@@ -22,6 +22,7 @@ const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
 
 // The contract, copied here on purpose: a change of the protocol has to be a visible change of this test.
 const EXPECTED_ORCHESTRATION = 'Working with the person: one subject per short message. The person answers each subject separately by replying to one message. Answer in short numbered blocks, one per subject. You are the orchestrator: for each request, work through a dedicated thread — a subagent, an Agent Team, a workflow — or continue the thread that already covers that subject; do not do everything in the main thread yourself. When a worker or a team needs information from the person, relay its question in that subject\'s block, wait for the answer, then send it to the thread with the context it needs. Each thread reports its result in its own block; never mix subjects.'
+  + '\n\nFor a task with several steps (a simple question needs none of this): first state a measurable goal and a time box, and record the plan in the Timeline, when its tools are available, before you delegate. Use the installed Agent Team whose mission matches, with its declared workflow stages and their limits; otherwise a few focused subagents. Run independent stages in parallel and dependent ones in order. Check each stage against the goal. Stop when it is met, when the time box ends or after two failures of the same check; then take a simpler path, or say what is done and what is left. Choose only models that are available and authorized, the lightest that fits the stage. On a capacity or rate limit, continue with another authorized model or fewer workers. Never replay an action whose outcome is uncertain (a message, a payment, a write): check its state first. Decide small reversible steps yourself and group the questions that remain; never skip or work around an approval. Use only the tools this chat offers, and load a skill or more tools only when a step needs them. When the person works from Excel or HubSpot, offer once a guided migration of that data into Kybernos; load the app-import skill, when it is available, only after they say yes, and carry on without it if they decline.'
 const EXPECTED_UI = 'Before delivering a UI surface (a page, a panel, a widget, a mockup), open the real render and look at it with vision, not only run the tests. Check legibility (nothing cut off or wrapped for lack of room), alignment, spacing and hierarchy, then the narrow widths (sidebar, mobile) and the dark theme. Fix what you see before delivering, and say what you looked at.'
 assert.equal(ORCHESTRATION_PROMPT, EXPECTED_ORCHESTRATION)
 assert.equal(UI_DELIVERY_PROMPT, EXPECTED_UI)
@@ -46,6 +47,12 @@ assert.equal(rule.order, 141)
 assert.equal(rule.interpolate, false)
 assert.equal(rule.text({ agent: {} }), ORCHESTRATION_PROMPT)
 assert.equal(rule.text({ agent: { child: true } }), '', 'workers are not instructed to delegate again')
+// What a lead chat really receives from the registered block, whatever its saved preferences: the order of the steps matters.
+const applied = rule.text({ agent: { preferences: { orchestration: false } } })
+assert.equal(applied, rule.text({}), 'existing and new chats get the same defaults')
+assert.ok(applied.indexOf('record the plan in the Timeline') < applied.indexOf('before you delegate'), 'Timeline before delegation')
+for (const rule of [/measurable goal and a time box/, /Agent Team whose mission matches/, /independent stages in parallel/, /after two failures of the same check/, /available and authorized/, /Never replay an action whose outcome is uncertain/, /never skip or work around an approval/, /Use only the tools this chat offers/, /app-import skill, when it is available, only after they say yes/]) assert.match(applied, rule)
+ok('a lead chat receives the structured-task defaults, a worker does not')
 assert.match(index, /scope\.systemPrompt\.context\(\{ name: 'kybernos:ui-delivery-check', order: 142, interpolate: false, text: \(\) => UI_DELIVERY_PROMPT \}\)/)
 ok('index.js registers both blocks (orders 141 and 142, interpolate false, with their texts)')
 

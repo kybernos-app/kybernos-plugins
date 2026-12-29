@@ -9,7 +9,9 @@
 // The list of modules lives in the base itself (`db.modules()`): `{ id, version, name, description, source, state, objects, fields, views, requires, by, at, snapshot, from? }`
 // where `source` is `core` | `shipped` | `app` (made from an older app) | `kaby`, and `state` is `active` | `archived` | `removed`.
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isPlain, isUlid } from '../core/index.mjs'
@@ -51,16 +53,56 @@ const saveEntry = (db, entry, by) => {
   if (!r.ok) throw new Error('modules: ' + r.message)
 }
 
+// Local profile directories only: a PID is meaningful within the same host and PID namespace.
+function reapSnapshot (dir, name, prefix) {
+  if (!name.startsWith(prefix)) return
+  const match = /^([1-9]\d{0,9})-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.tmp$/.exec(name.slice(prefix.length))
+  if (!match) return
+  const pid = Number(match[1])
+  if (pid === process.pid || pid > 2147483647) return
+  try { process.kill(pid, 0); return } catch (error) { if (error.code !== 'ESRCH') return }
+  const file = join(dir, name)
+  try { if (lstatSync(file).isFile()) rmSync(file) } catch { /* leave uncertain entries alone */ }
+}
+
+const publishedSnapshots = entries => entries.filter(n => /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[a-z0-9-]*\.sqlite$/.test(n)).sort()
+
+function snapshotName (dir, label, now, token) {
+  // Keep the filename clock monotonic even on retries or clock rollback. The module's actual time is unchanged.
+  let time = new Date(now).getTime()
+  for (const old of publishedSnapshots(readdirSync(dir))) {
+    const stamp = Date.parse(old.slice(0, 24).replace(/T(\d\d)-(\d\d)-(\d\d)-/, 'T$1:$2:$3.'))
+    if (stamp >= time) time = stamp + 1
+  }
+  return stampOf(time).replace(/[:.]/g, '-') + '-' + String(label).replace(/[^a-z0-9-]/g, '').slice(0, 40) + '-' + token + '.sqlite'
+}
+
 /** A consistent copy of the base before a change, in `dir`; keeps the last `KEEP_SNAPSHOTS`. Answers the file name, or null when there is no folder to keep it in. */
 export function snapshot (db, dir, label, now = Date.now()) {
   if (typeof dir !== 'string' || dir === '') return null
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const name = new Date(now).toISOString().replace(/[:.]/g, '-') + '-' + String(label).replace(/[^a-z0-9-]/g, '').slice(0, 40) + '.sqlite'
-  const file = join(dir, name)
-  if (existsSync(file)) rmSync(file, { force: true })
-  db.backup(file)
-  const all = readdirSync(dir).filter((n) => n.endsWith('.sqlite')).sort()
-  for (const old of all.slice(0, Math.max(0, all.length - KEEP_SNAPSHOTS))) { try { rmSync(join(dir, old), { force: true }) } catch (e) { /* kept */ } }
+  const prefix = '.snapshot-' + createHash('sha256').update(hostname()).digest('hex').slice(0, 16) + '-'
+  // VACUUM INTO needs a new path. A failed or interrupted copy must never enter retention.
+  const token = randomUUID()
+  const pending = join(dir, prefix + process.pid + '-' + token + '.tmp')
+  let name
+  try {
+    db.backup(pending)
+    // Include commits made during the copy. The token separates writers that still pick the same time.
+    name = snapshotName(dir, label, now, token)
+    renameSync(pending, join(dir, name))
+  } catch (error) {
+    try { rmSync(pending, { force: true }) } catch { /* ignored by retention */ }
+    throw error
+  }
+  // Prune from a fresh common ordering, not the list seen before publication.
+  let entries
+  try { entries = readdirSync(dir) } catch { return name }
+  for (const entry of entries) reapSnapshot(dir, entry, prefix)
+  for (const old of publishedSnapshots(entries).slice(0, -KEEP_SNAPSHOTS)) {
+    if (old === name) continue
+    try { rmSync(join(dir, old), { force: true }) } catch { /* kept */ }
+  }
   return name
 }
 

@@ -173,6 +173,26 @@ const filled = () => {
   return { db, ids, ticket }
 }
 
+test('a row made on the screen and not sent yet stays when its table is read again, once; one refused or deleted elsewhere goes', async () => {
+  const { db } = filled(), p = page(db); await p.load()
+  p.run("var tickets_ = BYKEY.support_ticket; tickets_.rows.push({ name: nextName(), title: 'Not sent' }); stored.support_ticket = []")
+  await p.run('loadTable(tickets_)'); await p.run('loadTable(tickets_)')
+  assert.deepEqual([...p.run('tickets_.rows.map(r => r.title)')], ['Not sent'])
+  p.run("SNAP.set(tickets_.rows[0].name, { d: tickets_, v: {} })") // given to the host and refused: the reading takes it away, as before
+  await p.run('loadTable(tickets_)')
+  assert.equal(p.run('tickets_.rows.length'), 0)
+})
+
+test('a write in one table reads again the table it moves (PARTS.moved), and keeps what was made there and not sent yet', async () => {
+  const { db } = filled(), p = page(db); await p.load()
+  p.run(`var tickets_ = BYKEY.support_ticket, read_ = [], records_ = api; tickets_.rows.push({ name: nextName(), title: 'Not sent' }); PARTS.moved.activity = ['support_ticket']; SEQ = 1
+    stored.support_ticket[0].values.title = 'Moved'; takeViews = () => {}; readLayout = async () => {}; draw = () => {}; document.visibilityState = 'visible'
+    api = async (m, u) => u.startsWith('/state') ? { ok: true, dbs: [{ id: DB, fingerprint: 'f2', objects: [] }] } : u.startsWith('/journal') ? { ok: true, entries: [{ seq: 2, object: 'activity' }, { seq: 1, object: 'contact' }] } : (read_.push(new URLSearchParams(u.split('?')[1]).get('object')), records_(m, u))`)
+  await p.run('watch()')
+  assert.deepEqual([...p.run('read_')].sort(), ['activity', 'support_ticket'])
+  assert.deepEqual([...p.run('tickets_.rows.map(r => r.title)')], ['Moved', 'Not sent'])
+})
+
 test('one list holds the calls, e-mails and chats and nothing else, with a filter that counts them, in both languages', async () => {
   const { db, ids } = filled()
   for (const [lang, words] of [['en', ['All', 'Calls', 'E-mails', 'Chats', 'Interaction', 'Customer']], ['fr', ['Tous', 'Appels', 'E-mails', 'Chats', 'Interaction', 'Client']]]) {

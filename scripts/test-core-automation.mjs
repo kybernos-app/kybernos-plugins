@@ -84,7 +84,7 @@ const boot = async (home, extra) => {
   const services = Object.assign({
     fs: {},
     webServer: { register: (r) => { routes[r.path] = r.handler; return () => {} } },
-    workspaceRegistry: { list: () => [{ id: 'ws1' }] },
+    workspaceRegistry: { list: () => [{ id: 'ws1' }], create: async () => ({ id: 'ws-automations' }) },
     sessions: { get: (id) => (String(id).indexOf('sess-') === 0 ? { id } : undefined) },
     permissionPresets: { names: ['workspace-write'], resolve: () => ({ approval: 'ask' }), set: (s, n) => { seen.presets.push(n) } },
     sessionController: { async create() { return { ok: true, value: { sessionId: 'sess-1' } } }, async prompt(a) { seen.prompts.push(a); return { ok: true } }, async selectModel() { return { ok: true } } },

@@ -11,6 +11,7 @@ import { pathsOf } from './host.mjs'
 import { projectTasksDoor } from './project-tasks.mjs'
 import { projectsDoor } from './projects.mjs'
 import { validateModule } from './spec.mjs'
+import { upgradeModule } from './module-upgrade.mjs'
 import { CALLS, COURSES, DISCUSSIONS, EVENTS } from './meet-rows.mjs'
 import { CONTRACTS, FLEET, RECRUITING, RESOURCES } from './office-rows.mjs'
 import { SIGNATURES_MODULE } from './signatures.mjs'
@@ -114,7 +115,14 @@ export function installShipped (service, { id, lang = 'en', by = 'person', snaps
     installed.push(want)
     return null
   }
-  return put(id) ?? { ok: true, db: base.id, installed }
+  const failure = put(id)
+  if (failure) return failure
+  if (id === INVOICING && !installed.includes(id)) {
+    const r = upgradeModule({ db: base.db, manifest: shippedManifest(id), snapshots: snapshots?.(base.id), by })
+    if (!r.ok) return r
+    if (r.upgraded) return { ok: true, db: base.id, installed, upgraded: r.upgraded }
+  }
+  return { ok: true, db: base.id, installed }
 }
 
 /** The name of a shipped module, in both languages, for what the page shows before an install. */

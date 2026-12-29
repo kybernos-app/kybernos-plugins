@@ -135,7 +135,7 @@ export function renderBrief (title, env, context = {}) {
 /**
  * deps: `home`, `instructions(workspaceId)` → text, `notes(workspaceId)` → the texts of the notes chats may use, `newId()`, `now()`.
  */
-export function createWorkspaceEnvironments ({ home, instructions = () => '', notes = () => [], newId = () => 'env_' + randomUUID().replace(/-/g, '').slice(0, 12), now = () => Date.now() }) {
+export function createWorkspaceEnvironments ({ home, instructions = () => '', notes = () => [], allowContext = () => true, newId = () => 'env_' + randomUUID().replace(/-/g, '').slice(0, 12), now = () => Date.now() }) {
   const storeFile = join(home, 'kybernos', 'workspace-environments.json')
   const hosts = createWorkspaceHosts({ home })
   let cache = { mtime: -1, size: -1, items: {} }
@@ -236,22 +236,25 @@ export function createWorkspaceEnvironments ({ home, instructions = () => '', no
     /** The environments of a chat's workspace, for the composer and for a cloud task: null when it has none. Synchronous, never throws. */
     forSession (sessionId) {
       try {
-        const id = workspaceOfSession(workspaces(), sessionId)
-        const r = id === null ? null : view(id)
-        return r === null || r.ok !== true || r.environments.length === 0 ? null : { workspaceId: id, title: String(workspaces()[id].title || ''), environments: r.environments, default: r.default, cloud: r.cloud }
+        const table = workspaces()
+        const id = workspaceOfSession(table, sessionId)
+        if (id === null || table[id].error) return null
+        const r = view(id)
+        return r.ok !== true || r.environments.length === 0 ? null : { workspaceId: id, title: String(table[id].title || ''), environments: r.environments, default: r.default, cloud: r.cloud }
       } catch (e) { return null }
     },
-    /** `{ id, name, text, own }` for one environment of a chat's workspace, or null. */
+    /** `{ workspaceId, id, name, text, own }` for one environment of a chat's workspace, or null. */
     briefOf (sessionId, environmentId) {
       const all = this.forSession(sessionId)
       const env = all === null ? undefined : all.environments.find((e) => e.id === environmentId)
       if (env === undefined) return null
       const safe = (fn, none) => { try { return fn() } catch (e) { return none } }
+      const allowed = safe(() => allowContext(sessionId) === true, false)
       return {
-        id: env.id, name: env.name,
+        workspaceId: all.workspaceId, id: env.id, name: env.name,
         ...renderBrief(all.title, env, {
-          instructions: env.context.instructions ? safe(() => instructions(all.workspaceId), '') : '',
-          notes: env.context.memory ? safe(() => notes(all.workspaceId), []) : [],
+          instructions: allowed && env.context.instructions ? safe(() => instructions(all.workspaceId), '') : '',
+          notes: allowed && env.context.memory ? safe(() => notes(all.workspaceId), []) : [],
         }),
       }
     },

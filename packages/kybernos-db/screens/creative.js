@@ -82,7 +82,7 @@ async function bringOne(f, project) {
   put(d, { title: f.name, project, kind: optOf(d, 'kind', kind), origin: optOf(d, 'origin', 'imported'), rights: optOf(d, 'rights', 'to_check'), file: [x.file], ...(m.sec ? { seconds: m.sec } : {}), ...(c?.ok ? { cover: [c.file] } : {}) }); return '';
 }
 async function bringAll(l, project) {
-  toast(crt('Lecture des fichiers…', 'Reading the files…')); const bad = []; let n = 0; for (const f of l) { const e = await bringOne(f, real(project)); e ? bad.push(`${f.name} (${e})`) : n++; }
+  toast(crt('Lecture des fichiers…', 'Reading the files…')); const bad = []; let n = 0; for (const f of l) { const e = await bringOne(f, real(project)); if (e) bad.push(`${f.name} (${e})`); else { n++; sync(); } }
   if (n) draw(); toast(bad.length ? crt('Pas importé : ', 'Not imported: ') + bad.join(', ') : many(n, 'asset', 'asset') + crt(n === 1 ? ' ajouté' : ' ajoutés', ' added'));
 }
 const zoneOf = e => e.target.closest?.('[data-filedrop]');

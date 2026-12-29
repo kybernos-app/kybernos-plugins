@@ -125,6 +125,12 @@ export function makePublisher ({ service, registry, hosting, tmpRoot, ports = {}
   async function doRefresh (id) {
     const f = found(id)
     if (f === null) return fail('not-published', 'This app is not published.')
+    const pending = () => {
+      const r = fail('recovery', 'The local copy is awaiting recovery.')
+      markFailed(id, r)
+      return r
+    }
+    if (service.recoveryPending(id)) return pending()
     const raw = service.raw(id)
     if (!raw.ok) return fail(raw.code, raw.message)
     let current
@@ -134,10 +140,17 @@ export function makePublisher ({ service, registry, hosting, tmpRoot, ports = {}
     } catch (e) { return fail('failed', 'The copy of this app on this computer cannot be read.') }
     const pulled = await pullMirror({ space: f.client, slug: f.app.slug, dbId: id, current, tmpRoot, ports: ports.store, maxBytes })
     if (!pulled.ok) { markFailed(id, pulled); if (notReached(pulled)) await judgeHost(id); return pulled }
-    if (pulled.changed) {
-      const swapped = service.replaceMirror(id, pulled.staged.folder)
-      try { discardStage(pulled.staged.dir) } catch (e) { /* the staging folder is emptied at the next start */ }
-      if (!swapped.ok) { markFailed(id, swapped); return swapped }
+    try {
+      // A matching remote fingerprint cannot clear a local recovery conflict.
+      if (service.recoveryPending(id)) return pending()
+      if (pulled.changed) {
+        const swapped = service.replaceMirror(id, pulled.staged.folder, pulled.fingerprint)
+        if (!swapped.ok) { markFailed(id, swapped); return swapped }
+      }
+    } finally {
+      if (pulled.changed) {
+        try { discardStage(pulled.staged.dir) } catch (e) { /* the staging folder is emptied at the next start */ }
+      }
     }
     markOk(id)
     return { ok: true, changed: pulled.changed, lastSync: stateOf(id).lastSync }

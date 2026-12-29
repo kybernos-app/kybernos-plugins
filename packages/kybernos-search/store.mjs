@@ -26,7 +26,7 @@ export function chatDoc (e) {
 
 /**
  * @param {{
- *   listSessions: () => Array<{ id: string, file: string, size: number, mtimeMs: number }>,
+ *   listSessions: (report: (id: string|null) => void) => Array<{ id: string, file: string, size: number, mtimeMs: number }>,
  *   readFile: (file: string) => Buffer,
  *   readCache: () => (object|null),
  *   writeCache: (obj: object) => void,
@@ -57,30 +57,61 @@ export function createIndex (io) {
     let c = null
     try { c = io.readCache() } catch (e) { c = null }
     if (c === null || typeof c !== 'object' || c.v !== CACHE_VERSION || !Array.isArray(c.sessions)) return
+    // A partial scan may leave zero visible chats. Do not call it complete on restart.
+    if (Number.isSafeInteger(c.missed) && c.missed > 0) {
+      errors = c.missed
+      failures.push({ id: null, code: 'previous-scan-incomplete' })
+    }
     for (const s of c.sessions) {
-      if (s !== null && typeof s === 'object' && typeof s.id === 'string' && Array.isArray(s.msgs)) entries.set(s.id, s)
+      // Never reuse a damaged entry, even if its file size and timestamp still match.
+      // The next refresh will read that journal again and keep the healthy entries warm.
+      if (s === null || typeof s !== 'object' || typeof s.id !== 'string' || typeof s.title !== 'string' || typeof s.cwd !== 'string' ||
+          !Array.isArray(s.msgs) || !s.msgs.every(m => Array.isArray(m) && (m[0] === 'u' || m[0] === 'a') &&
+            (m[1] === null || Number.isFinite(m[1])) && typeof m[2] === 'string')) {
+        errors += 1
+        if (failures.length < MAX_FAILURES) failures.push({ id: typeof s?.id === 'string' ? s.id : null, code: 'invalid-cache-entry' })
+        continue
+      }
+      entries.set(s.id, s)
     }
     for (const e of entries.values()) docs.set(e.id, chatDoc(e))
     if (typeof c.updatedAt === 'number') updatedAt = c.updatedAt
-    if (entries.size > 0) state = 'ready'
+    if (errors > 0) state = 'partial'
+    else if (entries.size > 0 || updatedAt !== null) state = 'ready'
   }
 
   const persist = () => {
-    try { io.writeCache({ v: CACHE_VERSION, updatedAt, sessions: [...entries.values()] }) } catch (e) { /* the index still works in memory */ }
+    try { io.writeCache({ v: CACHE_VERSION, updatedAt, ...(errors ? { missed: errors } : {}), sessions: [...entries.values()] }) } catch (e) { /* the index still works in memory */ }
   }
 
   const run = async () => {
     state = 'building'
     errors = 0
     failures = []
+    const report = (id) => {
+      errors += 1
+      if (failures.length < MAX_FAILURES) failures.push({ id, code: 'listing-failed' })
+    }
     let files = []
-    try { files = io.listSessions() } catch (e) { files = [] }
+    try {
+      const listed = io.listSessions(report)
+      if (Array.isArray(listed)) files = listed
+      else report(null)
+    } catch { report(null) }
     total = files.length
     done = 0
-    const present = new Set()
+    // Drop missing or changed documents before the first yield. A failed read must
+    // not let an old answer survive in either search results or the shared asks index.
+    const present = new Map(files.map(f => [f.id, f]))
+    for (const [id, entry] of entries) {
+      const file = present.get(id)
+      if (!file || entry.size !== file.size || entry.mtimeMs !== file.mtimeMs) {
+        entries.delete(id)
+        docs.delete(id)
+      }
+    }
     let sinceYield = 0
     for (const f of files) {
-      present.add(f.id)
       const have = entries.get(f.id)
       if (have === undefined || have.size !== f.size || have.mtimeMs !== f.mtimeMs) {
         try {
@@ -102,7 +133,6 @@ export function createIndex (io) {
       sinceYield += 1
       if (sinceYield >= YIELD_EVERY) { sinceYield = 0; await tick() }
     }
-    for (const id of [...entries.keys()]) if (!present.has(id)) { entries.delete(id); docs.delete(id) }
     updatedAt = io.now()
     persist()
     // « ready » means every journal was read: an index that missed some says `partial`, and `failed` says which.

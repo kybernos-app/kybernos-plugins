@@ -21,6 +21,7 @@ const fail = (code) => ({ ok: false, code })
 /** The six fields of a published definition, as the sanitizer should see them; null when it is not an object. */
 const inputOf = (raw) => {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
+  if (raw.callLimits != null || raw.budget != null || raw.failureLimit != null) return null
   const input = { name: raw.name, prompt: raw.prompt, schedule: raw.schedule, active: raw.active, approvals: raw.approvals }
   if (raw.needs !== undefined) input.needs = raw.needs
   if (raw.maxMinutes !== undefined) input.maxMinutes = raw.maxMinutes

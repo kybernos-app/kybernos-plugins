@@ -469,7 +469,7 @@ export function tools (service, ports = {}) {
   const importRecords = {
     name: 'records_import',
     description: 'Loads the rows of a file prepared by the data-feed skill (a CSV, an Excel sheet, a text table or the JSON of an API) into an object, up to 50000 rows in one call, without the rows going through the conversation. '
-      + '`import` is the id feed.mjs printed; `columns` maps the title of each column of the file to a field key (or { "field": key, "decimal": ",", "dateOrder": "dmy" } when a column needs telling). '
+      + '`import` is the id feed.mjs printed, or the one import_source answered for a connected app; `columns` maps the title of each column of the file to a field key (or { "field": key, "decimal": ",", "dateOrder": "dmy" } when a column needs telling). '
       + 'Cells are converted for you: "1 234,50" or "$12.50" become numbers, "05/01/2026" a date (give `dateOrder` "dmy" or "mdy" when the file does not settle it), "Yes" or "oui" a checkbox, an option\'s label its key. A cell that fits nothing is refused with the reason. '
       + 'ALWAYS call it first with `dryRun: true`: nothing is written and the answer says how many rows are valid, which are refused and why, and which choice values are not options yet (add them with field_update, or map the column to a text field). '
       + 'Give `key` (a field key from `columns`, for example an order number) to make it repeatable: a row whose key is already in the object updates that record instead of adding a second one. '
@@ -480,7 +480,7 @@ export function tools (service, ports = {}) {
       properties: {
         db: DB,
         object: OBJECT,
-        import: { type: 'string', description: 'The id of the prepared file, printed by feed.mjs parse.' },
+        import: { type: 'string', description: 'The id of the prepared file, from feed.mjs parse or import_source.' },
         columns: { type: 'object', description: 'Column title → field key, or column title → { "field": key, "decimal": "." or ",", "dateOrder": "dmy" or "mdy" }.' },
         decimal: { type: 'string', enum: ['.', ','], description: 'The decimal mark of every number column that does not say its own (default: deduced from each cell).' },
         dateOrder: { type: 'string', enum: ['dmy', 'mdy'], description: 'The order of 05/01/2026-style dates for every date column that does not say its own.' },
@@ -530,31 +530,41 @@ export function tools (service, ports = {}) {
       const index = new Map()
       if (keyField !== null) for (const rec of t.db.list(t.obj.key)) { const v = rec.values[keyField.key]; if (v !== null && v !== undefined && !index.has(String(v))) index.set(String(v), { id: rec.id, values: rec.values }) }
       let unchanged = 0
+      let superseded = 0
+      const supersededRows = []
+      const last = new Map()
+      const preview = []
+      const rules = t.db.recordRules?.(t.obj.key)
+      const checkRules = rules?.some(r => r.action === 'block')
+      // Resolve duplicates before comparing with storage, including on replay.
+      if (keyField !== null) for (const row of coerced.rows) {
+        if (!row.error && row.values[keyField.key] != null) last.set(String(row.values[keyField.key]), row)
+      }
       for (const row of coerced.rows) {
         if (row.error) { refusedRows.push(row.error); continue }
-        if (keyField === null) { ops.push({ kind: 'create', r: row.r, values: row.values }); continue }
-        const k = row.values[keyField.key]
-        if (k === null || k === undefined) { refusedRows.push({ row: row.r, column: planned.plan.find((p) => p.field.key === keyField.key).column, field: keyField.key, code: 'key_empty', message: 'the key is empty' }); continue }
-        const known = index.get(String(k))
-        if (!known) { const op = { kind: 'create', r: row.r, values: row.values }; ops.push(op); index.set(String(k), op); continue }
+        const k = keyField === null ? null : row.values[keyField.key]
+        if (keyField !== null && k == null) { refusedRows.push({ row: row.r, column: planned.plan.find((p) => p.field.key === keyField.key).column, field: keyField.key, code: 'key_empty', message: 'the key is empty' }); continue }
+        const known = keyField === null ? undefined : index.get(String(k))
+        const winner = keyField === null ? row : last.get(String(k))
         const changes = {}
-        for (const f of mapped) if (JSON.stringify(known.values[f] === undefined ? null : known.values[f]) !== JSON.stringify(row.values[f])) changes[f] = row.values[f]
-        if (Object.keys(changes).length === 0) { unchanged += 1; continue }
-        if (known.id === undefined) { Object.assign(known.values, row.values); continue } // a second row of the file for a record it is about to add: the last one wins
-        ops.push({ kind: 'update', r: row.r, id: known.id, changes })
-        known.values = { ...known.values, ...changes }
-      }
-      // Check the final plan before the first write. Skipping one blocked row would invalidate later updates to the same key.
-      const rules = t.db.recordRules?.(t.obj.key)
-      if (rules?.some(r => r.action === 'block')) {
-        const staged = new Map()
-        for (const op of ops) {
-          const previous = op.kind === 'create' ? null : staged.get(op.id) ?? t.db.get(t.obj.key, op.id)
-          if ((op.kind === 'update' && !previous) || !permitsPreview(t.db, t.obj, previous, op.values ?? op.changes, rules)) {
+        if (known) for (const f of mapped) if (JSON.stringify(known.values[f] ?? null) !== JSON.stringify(row.values[f])) changes[f] = row.values[f]
+        const same = known && Object.keys(changes).length === 0
+        // Even a superseded change must not hide a blocked input row.
+        if (checkRules && !same) {
+          const previous = known ? t.db.get(t.obj.key, known.id) : null
+          if ((known && !previous) || !permitsPreview(t.db, t.obj, previous, known ? changes : row.values, rules)) {
             return problem('rule', 'A record rule prevents this import. Nothing was written.')
           }
-          if (previous) staged.set(op.id, { values: { ...previous.values, ...op.changes } })
         }
+        if (winner !== row) {
+          superseded += 1
+          if (supersededRows.length < IMPORT_SHOWN) supersededRows.push({ row: row.r, by: winner.r })
+          continue
+        }
+        if (preview.length < 3) preview.push(row.values)
+        if (same) unchanged += 1
+        else if (known) ops.push({ kind: 'update', r: row.r, id: known.id, changes })
+        else ops.push({ kind: 'create', r: row.r, values: row.values })
       }
       const report = {
         dryRun: a.dryRun === true,
@@ -568,7 +578,9 @@ export function tools (service, ports = {}) {
         reasons: coerced.reasons,
         unknownChoices: coerced.unknownChoices,
         ignoredColumns: read.head.columns.filter((c) => !planned.plan.some((p) => p.column === c)),
-        preview: coerced.rows.filter((r) => !r.error).slice(0, 3).map((r) => r.values),
+        preview,
+        superseded,
+        supersededRows,
         created: 0,
         updated: 0,
         unchanged,

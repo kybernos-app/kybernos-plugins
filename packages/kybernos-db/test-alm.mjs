@@ -341,6 +341,139 @@ test('the tools answer through the agent door, and say why when they refuse', as
   assert.match(tools.alm_campaign.output.render({}, refused)[0].text, /^Not done/)
 })
 
+test('derived scenario and case writes respect the caller’s rights and roll back together', async (t) => {
+  const { guardDb } = await import('./access/guard.mjs')
+  const { db } = setup(t)
+  const keys = ['bug', 'test_scenario', 'test_case']
+  const counts = () => keys.map(k => db.list(k).length)
+  const before = counts()
+  for (const [table, level, code] of [['test_scenario', 0, 'forbidden'], ['test_case', 1, 'needs_approval'], ['bug', 0, 'forbidden']]) {
+    const limited = guardDb({ db, mine: null, rights: key => ({ see: [2, 2], create: key === table && key !== 'bug' ? [level, level] : [2, 2], edit: key === table ? [level, level] : [2, 2] }) })
+    const result = limited.create('bug', { title: 'Denied side effect' }, 'Ada')
+    assert.equal(result.code, code)
+    assert.deepEqual(counts(), before)
+  }
+})
+
+test('a bug always has a linked scenario: created on first write, never duplicated', (t) => {
+  const s = setup(t)
+  const project = s.add('project', { title: 'App', code_source: 'local' })
+  const created = ok(s.db.create('bug', { title: 'Checkout crashes', project, status: 'open' }, 'Ada'))
+  const bugId = created.record.id
+  assert.equal(created.record.values.cases.length, 1, 'the created bug comes back with its linked case')
+  const [caseId] = created.record.values.cases
+  const testCase = s.db.get('test_case', caseId)
+  const scenario = s.db.get('test_scenario', testCase.values.scenario)
+  assert.deepEqual([testCase.values.title, testCase.values.state, testCase.values.source], ['Checkout crashes', 'to_define', 'bug'])
+  assert.deepEqual([scenario.values.title, scenario.values.project], ['Checkout crashes', project])
+  const before = { scenario: scenario.id, cases: s.db.list('test_case').length, scenarios: s.db.list('test_scenario').length }
+  const updated = ok(s.db.update('bug', bugId, { title: 'Checkout crashes on card', status: 'in_fix' }, 'Ada'))
+  assert.equal(updated.record.values.cases.length, 1)
+  assert.equal(updated.record.values.cases[0], caseId)
+  ok(s.db.update('bug', bugId, { notes: 'seen again' }, 'Ada'))
+  assert.equal(s.db.get('test_case', caseId).values.scenario, before.scenario)
+  assert.equal(s.db.list('test_case').length, before.cases)
+  assert.equal(s.db.list('test_scenario').length, before.scenarios)
+  assert.equal(s.db.get('test_scenario', before.scenario).values.title, 'Checkout crashes', 'a manual scenario title is left alone')
+  assert.deepEqual(s.db.verify().problems, [])
+})
+
+test('the bug scenario rule keeps the author signature and history, and replay stays side-effect free', (t) => {
+  const s = setup(t)
+  const sign = { via: 'chat', session: 'session-abc', agent: { id: 'main', name: 'Ada' } }
+  const created = ok(s.db.create('bug', { title: 'Signed bug', status: 'open' }, 'agent', sign))
+  const [caseId] = created.record.values.cases
+  const all = s.db.journal()
+  const original = all.find((op) => op.kind === 'create' && op.object === 'bug' && op.record === created.record.id)
+  const sideEffects = all.filter((op) => op.seq > original.seq)
+  assert.deepEqual(sideEffects.map((op) => op.object), ['test_scenario', 'test_case', 'bug'])
+  for (const op of [original, ...sideEffects]) {
+    assert.deepEqual(op.sign.agent, { id: 'main', name: 'Ada' })
+    assert.equal(op.sign.session, 'session-abc')
+    assert.equal(op.by, 'agent')
+  }
+  assert.equal(s.db.list('bug').length, 1)
+  assert.ok(s.db.get('test_case', caseId))
+  const before = { bugs: s.db.list('bug').length, scenarios: s.db.list('test_scenario').length, cases: s.db.list('test_case').length }
+  const { kind, object, set, prev, by, at } = original
+  const replay = ok(s.db.apply({ id: '01ARZ3NDEKTSV4RRFFQ69G5FAW', record: '01ARZ3NDEKTSV4RRFFQ69G5FAV', kind, object, set, prev, by, at }))
+  assert.equal(replay.applied, true)
+  assert.deepEqual([s.db.list('bug').length, s.db.list('test_scenario').length, s.db.list('test_case').length],
+    [before.bugs + 1, before.scenarios, before.cases], 'replay records the operation without creating a scenario or case')
+  assert.deepEqual(s.db.verify().problems, [])
+})
+
+test('a linked case keeps its scenario, and an orphan case is attached to a new one', (t) => {
+  const b = bench(t)
+  const scenarios = b.db.list('test_scenario').length
+  const cases = b.db.list('test_case').length
+  const bug = b.add('bug', { title: 'Broken', ref: 'X-1', status: 'open', cases: [b.cases[0]] })
+  assert.deepEqual(b.db.get('bug', bug).values.cases, [b.cases[0]])
+  assert.equal(b.db.list('test_scenario').length, scenarios)
+  assert.equal(b.db.list('test_case').length, cases)
+  assert.equal(b.db.get('test_case', b.cases[0]).values.scenario, b.login)
+  const orphan = b.add('test_case', { title: 'Orphan case', ref: 'ORPH' })
+  const other = b.add('bug', { title: 'Second bug', project: b.project, cases: [orphan] })
+  const attached = b.db.get('test_case', orphan)
+  const scenario = b.db.get('test_scenario', attached.values.scenario)
+  assert.equal(scenario.deleted, null)
+  assert.deepEqual([scenario.values.title, scenario.values.project], ['Second bug', b.project])
+  assert.deepEqual(b.db.get('bug', other).values.cases, [orphan], 'no second case is invented')
+  assert.equal(b.db.list('test_scenario').length, scenarios + 1)
+  assert.equal(b.db.list('test_case').length, cases + 1, 'only the orphan case was added')
+  assert.deepEqual(b.db.verify().problems, [])
+})
+
+test('an update repairs a missing scenario, including through the ALM helpers', (t) => {
+  const b = bench(t)
+  const bug = b.add('bug', { title: 'Broken', ref: 'X-1', project: b.project, status: 'open', cases: [b.cases[0]] })
+  ok(b.db.remove('test_scenario', b.login, 'me'))
+  const opened = ok(openCampaign(b.db, { title: 'Fixes', version: b.version, bugs: [bug] }, 'Ada', 'agent'))
+  assert.equal(b.db.get('bug', bug).values.status, 'in_fix')
+  const testCase = b.db.get('test_case', b.cases[0])
+  const scenario = b.db.get('test_scenario', testCase.values.scenario)
+  assert.equal(scenario.deleted, null)
+  assert.equal(scenario.values.title, 'Broken')
+  assert.equal(scenario.values.project, b.project)
+  assert.equal(b.db.get('bug', bug).values.cases.length, 1)
+  const count = b.db.list('test_scenario').length
+  ok(moveCampaign(b.db, { campaign: opened.campaign, status: 'fixed', fix: 'abc123' }, 'Ada', 'agent'))
+  assert.equal(b.db.list('test_scenario').length, count, 'a later status update does not create another scenario')
+  ok(b.db.update('bug', bug, { cases: [] }, 'me'))
+  const cleared = b.db.get('bug', bug)
+  assert.equal(cleared.values.cases.length, 1)
+  const replacement = b.db.get('test_case', cleared.values.cases[0])
+  assert.notEqual(replacement.id, b.cases[0])
+  assert.equal(b.db.get('test_scenario', replacement.values.scenario).values.title, 'Broken')
+  assert.deepEqual(b.db.verify().problems, [])
+})
+
+test('if the scenario cannot be created, the bug write is rolled back', (t) => {
+  const s = setup(t)
+  ok(s.db.replaceRules('test_scenario', [{
+    id: 'no_blocked_scenario', object: 'test_scenario', event: 'beforeCreate',
+    when: { field: 'title', op: 'eq', value: 'Blocked bug' }, action: 'block', message: 'Scenario creation is blocked',
+  }], s.db.fingerprint(), 'me'))
+  const r = s.db.create('bug', { title: 'Blocked bug', status: 'open' }, 'me')
+  assert.equal(r.ok, false)
+  assert.equal(r.code, 'rule')
+  assert.equal(s.db.list('bug').length, 0)
+  assert.equal(s.db.list('test_scenario').length, 0)
+  assert.equal(s.db.list('test_case').length, 0)
+  assert.equal(s.db.list('test_result').length, 0)
+  assert.deepEqual(s.db.verify().problems, [])
+})
+
+test('a user table named bug without the ALM module is left alone', (t) => {
+  const s = setup(t, null)
+  const db = ok(s.service.create({ name: 'Plain', by: 'me' })).db
+  ok(db.addObject({ key: 'bug', label: 'Bug', title: 'title', fields: [{ key: 'title', type: 'text', label: 'Title', required: true }] }, 'me'))
+  const r = ok(db.create('bug', { title: 'Just a row' }, 'me'))
+  assert.equal(r.record.values.title, 'Just a row')
+  assert.deepEqual(db.objects().map((o) => o.key), ['bug'])
+  assert.deepEqual(db.verify().problems, [])
+})
+
 test('an older test base is taken over once, with its verdicts, and is not touched', (t) => {
   const { service, db } = setup(t)
   const source = ok(service.create({ name: 'Old', by: 'me' })).db

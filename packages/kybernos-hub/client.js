@@ -1007,6 +1007,7 @@ window.__ModuleLoader__.load(((m) => {
       '.kbsu-seg button{border:0;border-radius:7px;padding:5px 11px;background:transparent;color:var(--dsw-alias-label-secondary)}',
       '.kbsu-seg button[aria-pressed="true"]{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}',
       '.kbsu-seg .c{font:12px ui-monospace,Menlo,monospace;margin-inline-start:6px}',
+      '.kbsu-bar > .kbsu-search{box-sizing:border-box}',
       '.kbsu-search{flex:1 1 220px;min-width:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}',
       '.kbsu-search:focus-within{border-color:var(--kybernos-accent,var(--dsw-alias-brand-primary));box-shadow:0 0 0 1.5px var(--kybernos-accent,var(--dsw-alias-brand-primary))}',
       '.kbsu-search input{flex:1;min-width:0;background:transparent;border:0;color:inherit;font:inherit;padding:8px 0;outline:none}',
@@ -2036,9 +2037,10 @@ window.__ModuleLoader__.load(((m) => {
             if (deballer(premier) !== null) return premier
             return Promise.resolve().then(() => mgr.listBundles()).catch(() => null)
           }
-          const [suite, maint, rep, tools, coffre, reg, brou] = await Promise.all([
+          // A slow version check must not hold the catalogue on its loading screen.
+          const maintenance = lireJson('/kybernos-maintenance/state')
+          const [suite, rep, tools, coffre, reg, brou] = await Promise.all([
             lireJson('/kybernos-hub/suite'),
-            lireJson('/kybernos-maintenance/state'),
             lireBundles(),
             lireJson('/kybernos/tools/state'),
             lireJson('/kybernos-vault/browser/status'),
@@ -2049,9 +2051,13 @@ window.__ModuleLoader__.load(((m) => {
           const bundles = deballer(rep)
           const registre = reg !== null && reg.ok === true && Array.isArray(reg.plugins) && Array.isArray(reg.points) ? Object.assign({}, reg, { plugins: reg.plugins.map(enFrancais) }) : null
           const brouillons = registre !== null && brou !== null && brou.ok === true && Array.isArray(brou.drafts) ? brou.drafts : []
-          if (suite === null || suite.ok !== true) { setCharge({ etat: 'error', suite: null, bundles, maint, registre: null, brouillons: [] }); return }
+          if (suite === null || suite.ok !== true) { setCharge({ etat: 'error', suite: null, bundles, maint: null, registre: null, brouillons: [] }); return }
           suite.modules = modulesOutils(tools, coffre).concat(suite.modules)
-          setCharge({ etat: 'ok', suite, bundles, maint, registre, brouillons })
+          setCharge({ etat: 'ok', suite, bundles, maint: null, registre, brouillons })
+          // Compatibility stays unknown until this particular catalogue gets a verdict.
+          maintenance.then(result => {
+            if (result !== null) setCharge(current => current.suite === suite ? { ...current, maint: result } : current)
+          })
         }, [])
 
         React.useEffect(() => {
@@ -2329,7 +2335,7 @@ window.__ModuleLoader__.load(((m) => {
         const actionsSurvol = (m, p) => {
           const direct = p.etat === 'active' && celluleReglages(m.id) !== null
           return h('div', { className: 'kbsu-acts' },
-            direct ? h('button', { type: 'button', className: 'kbsu-act', 'data-kb': 'suite-reglages', title: kt('Ouvrir la page de réglages de ce module', 'Open this module’s Settings page'), onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Réglages', 'Settings')) : null,
+            direct ? h('button', { type: 'button', className: 'kbsu-act', 'data-kb': 'suite-reglages', title: kt('Ouvrir la page de réglages de ce module', 'Open this module’s Settings page'), onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Ouvrir les réglages', 'Open settings')) : null,
             h('button', { type: 'button', className: 'kbsu-act', 'data-kb': 'suite-fiche-btn', onClick: () => { setDetail(m.id); setOngletFiche('description') } }, kt('Détails', 'Details')))
         }
         /** What the last press answered, else why an ability's switch cannot go on. */
@@ -2422,7 +2428,7 @@ window.__ModuleLoader__.load(((m) => {
             h('div', { className: 'kbsu-crumb' }, h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-retour', onClick: () => setDetail(null) }, ic('back'), 'Kybernos Suite'), h('span', null, '/'), h('span', null, titreDe(m))),
             h('section', { className: 'kbsu-hero' }, artwork(m, p.fam, 'big'),
               h('div', { className: 'kbsu-htitle' }, h('h4', null, titreDe(m)), h('p', null, accroche), h('div', { className: 'kbsu-badges' }, chipFamille(p.fam), chipEtape(m), p.statut, chipCompat(true))),
-              h('div', { className: 'kbsu-hact' }, p.install, p.reglages, p.etat === 'active' && celluleReglages(m.id) !== null ? h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-reglages', onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Ouvrir les réglages', 'Open Settings')) : null, p.sw)),
+              h('div', { className: 'kbsu-hact' }, p.install, p.reglages, p.etat === 'active' && celluleReglages(m.id) !== null ? h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-reglages', onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Ouvrir les réglages', 'Open settings')) : null, p.sw)),
             ligneNote(m),
             p.estOuvert ? h('div', { className: 'kbsu-cfg', 'data-kb': 'suite-config' }, h(p.comp, { key: m.nom })) : null,
             h('div', { className: 'kbsu-cols' },
@@ -2502,7 +2508,7 @@ window.__ModuleLoader__.load(((m) => {
               h('div', { className: 'kbsu-rowname' }, h('b', { title: m.id }, titreDe(m), chipEtape(m)), h('span', { className: 'kbsu-promise', title: kt(m.promesse.fr, m.promesse.en) }, kt(m.promesse.fr, m.promesse.en))),
               h('span', { className: 'kbsu-famcol' }, h('span', { className: 'kbsu-b kbsu-famtag', title: p.fam.fr ? kt(p.fam.fr, p.fam.en) : undefined }, p.fam.fr ? kt(p.fam.fr, p.fam.en) : '')),
               p.statut,
-              h('span', { className: 'kbsu-right kbsu-rowact' }, p.install, p.reglages, p.etat === 'active' && celluleReglages(m.id) !== null ? h('button', { type: 'button', className: 'kbsu-act kbsu-rowacts', 'data-kb': 'suite-reglages', title: kt('Ouvrir la page de réglages de ce module', 'Open this module’s Settings page'), onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Réglages', 'Settings')) : null, p.sw),
+              h('span', { className: 'kbsu-right kbsu-rowact' }, p.install, p.reglages, p.etat === 'active' && celluleReglages(m.id) !== null ? h('button', { type: 'button', className: 'kbsu-act kbsu-rowacts', 'data-kb': 'suite-reglages', title: kt('Ouvrir la page de réglages de ce module', 'Open this module’s Settings page'), onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Ouvrir les réglages', 'Open settings')) : null, p.sw),
               h('span', { className: 'kbsu-mv' },
                 h('button', { type: 'button', className: 'kbsu-ib', 'data-kb': 'suite-up', disabled: i === 0, 'aria-label': kt('Monter ', 'Move up ') + titreDe(m), title: kt('Monter', 'Move up'), onClick: () => moveRow(m.id, -1) }, ic('up')),
                 h('button', { type: 'button', className: 'kbsu-ib', 'data-kb': 'suite-down', disabled: i === n - 1, 'aria-label': kt('Descendre ', 'Move down ') + titreDe(m), title: kt('Descendre', 'Move down'), onClick: () => moveRow(m.id, 1) }, ic('down')))),

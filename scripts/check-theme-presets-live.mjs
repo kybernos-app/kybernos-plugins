@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// The Theme page (packages/kybernos-theme) in a REAL GUI: the strip, the ONE Presets section (built-in and mine, badges, filter), the window and its quick panels,
+// The Theme page (packages/kybernos-theme) in a REAL GUI: Mandarine in light/dark and repeated selection, the gallery loading skeleton,
+// the strip, the ONE Presets section (built-in and mine, badges, filter), the window and its quick panels,
 // the Menu panel on the REAL rows of the menu (show / hide, order, names per language, "Show every entry"), the Advanced editor in real tabs, the selects and the
 // segmented controls (keyboard, preview on hover), Save / Apply sheets with their ticks, Import / Export, Undo / Reset, the disk copy, a phone-width page.
 //
@@ -66,12 +67,31 @@ const realRows = () => ev(`[...document.querySelectorAll('[data-kb-row]')].filte
 // What the window draws, as one string: its markup with every inline style (colours, fonts, shapes), so any change of the preview shows.
 const winStyle = () => ev(`document.querySelector('[data-kb="theme-st-window"]').outerHTML`)
 const baseToken = () => ev(`getComputedStyle(document.body).getPropertyValue('--dsw-alias-bg-base').trim() + '|' + getComputedStyle(document.body).getPropertyValue('--dsw-font-family').trim()`)
+const bodyToken = (name) => ev(`getComputedStyle(document.body).getPropertyValue(${JSON.stringify(name)}).trim().toLowerCase()`)
 
 const errors = []
+const heldGallery = []
+let holdGallery = false
+const releaseGallery = async () => {
+  holdGallery = false
+  while (heldGallery.length > 0) {
+    try { await page.send('Fetch.continueRequest', { requestId: heldGallery.shift() }) } catch (e) { /* gone */ }
+  }
+}
 try {
   await page.send('Runtime.enable', {})
-  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*kybernos-theme/boot*', requestStage: 'Request' }] })
-  page.on('Fetch.requestPaused', async (p) => { try { await page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from('{"ok":true}').toString('base64') }) } catch (e) { /* gone */ } })
+  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*kybernos-theme/boot*', requestStage: 'Request' }, { urlPattern: '*kybernos-theme/gallery*', requestStage: 'Request' }] })
+  page.on('Fetch.requestPaused', async (p) => {
+    try {
+      const url = String((p.request && p.request.url) || '')
+      if (url.includes('/kybernos-theme/gallery')) {
+        if (holdGallery) { heldGallery.push(p.requestId); return }
+        await page.send('Fetch.continueRequest', { requestId: p.requestId })
+        return
+      }
+      await page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from('{"ok":true}').toString('base64') })
+    } catch (e) { /* gone */ }
+  })
   page.on('Runtime.exceptionThrown', (p) => { errors.push(String((p.exceptionDetails && (p.exceptionDetails.exception && p.exceptionDetails.exception.description || p.exceptionDetails.text)) || 'exception').slice(0, 300)) })
   page.on('Runtime.consoleAPICalled', (p) => { if (p.type === 'error') errors.push('console.error: ' + (p.args || []).map((a) => String(a.value === undefined ? a.description : a.value)).join(' ').slice(0, 300)) })
   await sleep(2500)
@@ -99,9 +119,9 @@ try {
   await shot('10-page')
   check('the strip names the appearance and the menu in use', (await stripA()) !== null && /Default|default|Kybernos/.test(await stripA()) && /Complete/.test(await stripM()), [await stripA(), await stripM()])
   const tiles = await ev(`[...document.querySelectorAll('[data-kb="theme-preset"]')].map((t) => t.dataset.id + '|' + t.dataset.src)`)
-  check('ONE Presets section: the five vibes and the two menus are Built-in', tiles.length === 7 && tiles.every((t) => /\|builtin$/.test(t)) && tiles.filter((t) => /^vibe:/.test(t)).length === 5 && tiles.filter((t) => /^menu:/.test(t)).length === 2, tiles)
+  check('ONE Presets section: the seven vibes and the two menus are Built-in', tiles.length === 9 && tiles.every((t) => /\|builtin$/.test(t)) && tiles.filter((t) => /^vibe:/.test(t)).length === 7 && tiles.filter((t) => /^menu:/.test(t)).length === 2, tiles)
   const filt = await text('[data-kb="theme-preset-filter"]')
-  check('the filter says All 7 | Built-in 7 | Mine 0', /All 7/.test(filt) && /Built-in 7/.test(filt) && /Mine 0/.test(filt), filt)
+  check('the filter says All 9 | Built-in 9 | Mine 0', /All 9/.test(filt) && /Built-in 9/.test(filt) && /Mine 0/.test(filt), filt)
   check('every tile carries a badge and its chips (Appearance / Menu)', (await ev(`[...document.querySelectorAll('[data-kb="theme-preset"]')].every((t) => /Built-in/.test(t.innerText) && /(Appearance|Menu)/.test(t.innerText))`)) === true)
   check('no word « Look » on the page', !/\blook\b/i.test(await ev(`document.querySelector('[data-kb="theme-strip"]').closest('[class]').parentElement.innerText`) || ''))
   check('the Advanced editor is folded', (await ev(`(() => { const d = document.querySelector('[data-kb="theme-classic"]'); return !!d && !d.open })()`)) === true)
@@ -141,6 +161,44 @@ try {
   const doc = await menuDoc()
   check('the arrangement is stored (browser key) and the appearance state was not touched', doc !== null && doc.unlisted === 'hide' && JSON.stringify((await state()).skin) === JSON.stringify(st0.skin), doc)
   check('Undo covers the menu', await (async () => { await click('[data-kb="theme-undo"]'); await sleep(400); return (await realRows()).length === real.length })())
+
+  section('Mandarine: light/dark, no duplication, repeated selection')
+  const initialMode = (await state()).mode
+  const restoreMode = ['light', 'dark', 'system'].includes(initialMode) ? initialMode : 'dark'
+  const mood = (id) => `[data-kb="theme-st-mood"] [role="radio"][data-id="${id}"]`
+  const mandarineButton = tile('vibe:mandarine') + ' [data-kb="theme-preset-open"]'
+  const activeVibes = () => count('[data-kb="theme-preset"][data-id^="vibe:"].use')
+  const setMood = async (id) => {
+    if (!(await exists('[data-kb="theme-st-mood"]'))) await click('[data-chip="mood"]')
+    await click(mood(id))
+    await sleep(400)
+  }
+  await click('[data-chip="mood"]')
+  check('the light/dark panel opens from the window', (await exists('[data-kb="theme-st-mood"]')) === true)
+  await setMood('light')
+  check('light is active before Mandarine is picked', (await state()).mode === 'light', await state())
+  const libBefore = JSON.stringify(await lib())
+  await click(mandarineButton)
+  await sleep(350)
+  const ml = await state()
+  const lightBg = await bodyToken('--dsw-alias-bg-base')
+  check('Mandarine is the built-in appearance selected in light mode and uses its ivory palette', ml.skin === 'mandarine' && ml.mode === 'light' && /Mandarine/.test(await stripA()) && (await text(tile('vibe:mandarine'))).includes('In use') && (await activeVibes()) === 1 && lightBg === '#fffbf7', { ml, strip: await stripA(), lightBg })
+  await shot('10b-mandarine-light')
+  const ml2 = await click(mandarineButton).then(() => sleep(350)).then(() => state())
+  check('selecting Mandarine again is idempotent: same stored look, one active tile, no library copy', JSON.stringify(ml2) === JSON.stringify(ml) && (await activeVibes()) === 1 && JSON.stringify(await lib()) === libBefore && (await bodyToken('--dsw-alias-bg-base')) === lightBg && !(await exists('[data-kb="theme-sheet"]')), { before: ml, after: ml2 })
+  await setMood('dark')
+  const md = await state()
+  const darkBg = await bodyToken('--dsw-alias-bg-base')
+  check('switching to dark keeps Mandarine selected and applies its roasted-brown palette', md.skin === 'mandarine' && md.mode === 'dark' && darkBg === '#17120f' && darkBg !== lightBg && /Mandarine/.test(await stripA()) && (await activeVibes()) === 1, { md, strip: await stripA(), darkBg })
+  await shot('10c-mandarine-dark')
+  const md2 = await click(mandarineButton).then(() => sleep(350)).then(() => state())
+  check('selecting Mandarine again in dark mode keeps dark, the warm colours and a single active tile', JSON.stringify(md2) === JSON.stringify(md) && md2.mode === 'dark' && (await bodyToken('--dsw-alias-bg-base')) === darkBg && (await activeVibes()) === 1 && JSON.stringify(await lib()) === libBefore, { before: md, after: md2 })
+  await setMood(restoreMode)
+  await click('[data-kb="theme-st-done"]').catch(() => {})
+  await wipe()
+  await page.send('Page.reload', { ignoreCache: true })
+  await sleep(2500)
+  check('the presets page opens again after the Mandarine checks', await openTheme())
 
   section('The Menu panel (rows, order, names)')
   await click('[data-chip="menu"]')
@@ -280,6 +338,19 @@ try {
   const tabIds = await ev(`[...document.querySelectorAll('[data-kb="theme-adv-tab"]')].map((t) => t.dataset.id)`)
   check('11 tabs: Colours, Letters, Shapes, Background, Effects, Icons, Menu, Animation, Accessibility, Import / Export, Gallery', tabIds.join() === 'couleurs,lettres,formes,fond,effets,icones,menu,animation,accessibilite,partage,galerie', tabIds)
   check('they are real tabs (role tab, one selected, a tabpanel)', (await ev(`document.querySelectorAll('[role="tab"][aria-selected="true"]').length`)) >= 1 && (await exists('[role="tabpanel"]')) === true)
+  section('Loading state: the gallery skeleton does not block presets')
+  holdGallery = true
+  await click('[data-kb="theme-adv-tab"][data-id="galerie"]')
+  const skeleton = await waitFor(page, `!!document.querySelector('[data-kb="theme-gal-loading"]')`, 5000)
+  const sk = await ev(`(() => { const e = document.querySelector('[data-kb="theme-gal-loading"]'); return e ? { hidden: e.getAttribute('aria-hidden'), tiles: e.querySelectorAll('.kbth-sk').length, controls: e.querySelectorAll('button,input,select').length } : null })()`)
+  for (let i = 0; i < 30 && heldGallery.length === 0; i += 1) await sleep(100)
+  check('while the gallery catalogue is pending, six inert skeleton tiles are shown', skeleton !== null && !!sk && sk.hidden === 'true' && sk.tiles === 6 && sk.controls === 0 && heldGallery.length >= 1, { skeleton, sk, held: heldGallery.length })
+  const mandarineWhileLoading = await ev(`(() => { const b = document.querySelector(${JSON.stringify(mandarineButton)}); return b ? { disabled: b.disabled, loading: !!document.querySelector('[data-kb="theme-gal-loading"]') } : null })()`)
+  check('the pending gallery does not block the existing Mandarine preset button', !!mandarineWhileLoading && mandarineWhileLoading.disabled === false && mandarineWhileLoading.loading === true, mandarineWhileLoading)
+  await releaseGallery()
+  const galleryReady = await waitFor(page, `!!document.querySelector('[data-kb="theme-gal"]') && !document.querySelector('[data-kb="theme-gal-loading"]')`, 12000)
+  check('when the local catalogue answers, the loaded gallery replaces the skeleton', galleryReady !== null && (await count('[data-kb="theme-gal-card"]')) > 0 && (await exists('[data-kb="theme-gal-loading"]')) === false, { ready: galleryReady, cards: await count('[data-kb="theme-gal-card"]') })
+  section('The Advanced editor: every tab draws its controls')
   const seen = {}
   for (const id of tabIds) {
     await click(`[data-kb="theme-adv-tab"][data-id="${id}"]`)
@@ -429,6 +500,7 @@ try {
   console.log('  ✗ the script stopped: ' + e.message)
   try { await shot('99-stopped') } catch (e2) { /* nothing */ }
 } finally {
+  try { await releaseGallery() } catch (e) { /* the browser is thrown away anyway */ }
   try { await ev(`['${STORE}', '${LIB}', '${MENU}'].forEach((k) => localStorage.removeItem(k))`) } catch (e) { /* the browser is thrown away anyway */ }
   await live.close()
 }

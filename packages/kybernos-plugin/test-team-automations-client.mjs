@@ -301,7 +301,8 @@ const fakeFetch = async (url, opts) => {
     if (u.pathname.startsWith('/kybernos/automation/')) return reply(world.local(u.pathname.slice('/kybernos/automation/'.length), body))
     if (u.pathname === '/kybernos-cloud/status') return reply(world.status)
     if (u.pathname === '/kybernos-cloud/server') return reply(world.server)
-    if (u.pathname === '/kybernos-cloud/computers/publish') return reply(world.publish === undefined ? { ok: true } : world.publish(body))
+    if (u.pathname === '/kybernos-cloud/computers/tasks') return reply({ ok: true, removal: world.removal ?? 'absent' })
+    if (u.pathname === '/kybernos-cloud/computers/publish') return reply(world.publish === undefined ? { ok: true, ops: body.ops.map(op => ({ ref: op.ref, state: 'pending' })) } : world.publish(body))
     return reply(undefined)
   } finally { INFLIGHT.n -= 1 }
 }
@@ -311,6 +312,7 @@ const ctxClearTimeout = (id) => { if (timers.delete(id)) INFLIGHT.n -= 1; clearT
 const events = []
 const sandbox = {
   console, Promise, Date, Math, JSON, Array, Object, String, Number, Set, Map, Intl, URL, RegExp, Error, Symbol, Boolean, isFinite, parseInt, parseFloat,
+  URLSearchParams, host: { call: async (route, body) => ({ ok: route === 'kybers/tasks' && body.action === 'cloud-return' && body.verifyOnly === true, returnId: 'fixture', send: false }) },
   fetch: fakeFetch, setTimeout: ctxSetTimeout, clearTimeout: ctxClearTimeout, document: doc,
   window: { dispatchEvent: (e) => { events.push(e); return true } },
   CustomEvent: class { constructor (name, init) { this.type = name; this.detail = init && init.detail } },
@@ -423,7 +425,7 @@ const summaryFor = async (section) => {
   await r.settle()
   return { holder, r }
 }
-const pageProps = (extra) => Object.assign({ tasks: [], computers: world.computers, connected: true, req: null, onReq () {}, notify (t) { notes.push(t) }, refreshTasks () { refreshed.n += 1 }, link: async (id, cloud) => { links.push([id, cloud]); return linkOk.v }, onOpenYours () { opened.n += 1 } }, extra)
+const pageProps = (extra) => Object.assign({ tasks: [], computers: world.computers, connected: true, req: null, onReq () {}, notify (t) { notes.push(t) }, refreshTasks () { refreshed.n += 1 }, link: async (id, cloud, onLinked) => { links.push([id, cloud]); if (linkOk.v && onLinked) onLinked({ ...cloud, at: 'fixture' }); return linkOk.v }, onOpenYours () { opened.n += 1 } }, extra)
 const notes = []
 const refreshed = { n: 0 }
 const opened = { n: 0 }
@@ -931,6 +933,15 @@ console.log('the sheets: Install')
   world.publish = () => ({ ok: false, error: 'too_frequent' })
   await click(root, kb(root, 'team-sheet-go')[0])
   check('the cloud computer refuses the copy: the link is undone (the copy stays here, paused) and the reason is shown', links.length === 2 && links[1][1] === null && part(root, 'ti-cloud-error').includes(kbt('kbwr.err.too_frequent')) && part(root, 'team-installed').startsWith('Installed, paused'), [links, part(root, 'ti-cloud-error'), part(root, 'team-installed')])
+  w = base(); root = await mountTeam(w)
+  await click(root, btnIn(rowNamed(root, 'Daily stock check'), 'team-install'))
+  await sleep(10); await root.settle()
+  await click(root, kb(root, 'ti-where-cloud')[0])
+  world.publish = () => ({ ok: false, error: 'too_frequent' })
+  world.removal = 'present'
+  await click(root, kb(root, 'team-sheet-go')[0])
+  check('a refused install cannot undo a link if the remote still lists the task', links.length === 1 && part(root, 'ti-cloud-error').includes(kbt('kbwr.err.removal_pending')))
+  delete world.removal
   // the host is not there
   w = base(); w.hostOld = true; root = await mountTeam(w)
   check('a DSH that has not loaded the host half: the buttons are off, with the reason, and a note says restart', btnIn(rowNamed(root, 'Daily stock check'), 'team-install').props.disabled === true && part(root, 'team-host-old') === 'This Kybernos has not loaded the update yet. Restart it to propose or install.')

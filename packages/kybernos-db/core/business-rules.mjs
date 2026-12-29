@@ -372,12 +372,20 @@ export function readRule (text, { app = 'products', words = {}, was } = {}) {
   return { phrase: upper(whole) + (whole === '' ? '' : '.'), spec, unread, guessed, search: eff === 'act' && SEARCHING.test(doing) }
 }
 
+// Registration rules cannot evaluate consent. Check both the original sentence and
+// the action: a model can omit the qualifier and a card can lose its unread list.
+export function consentQualifier ({ spec, phrase }) {
+  if (spec.on !== 'attendee' || !['act', ''].includes(spec.eff)) return false
+  const qualifier = /\b(?:with|without|avec|sans|if|si|unless|sauf|subject to|sous reserve de)\s+(?:[a-z]+\s+){0,5}(?:consent|consentement|opt[- ]?in)\b/
+  return [phrase, spec.act].some(text => qualifier.test(flat(text)))
+}
+
 /** What keeps a sentence from being a rule: some of `effect`, `case`, `words`, `search` (nothing here can look something up outside yet). */
-export function missingOf ({ spec, unread = [], search = false }) {
+export function missingOf ({ spec, phrase, unread = [], search = false }) {
   const out = []
   if (spec.eff === '') out.push('effect')
   if (spec.eff !== 'guide' && spec.conds.length === 0 && spec.ev !== 'create') out.push('case')
-  if (unread.length > 0) out.push('words')
+  if (unread.length > 0 || consentQualifier({ spec, phrase })) out.push('words')
   if (search) out.push('search')
   if (out.length === 0 && checkSpec(spec) === null) out.push('case')
   return out
