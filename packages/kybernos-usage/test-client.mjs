@@ -334,7 +334,7 @@ ok('stable test hooks exist', ['kybernos-plan-usage', 'kybernos-usage-pill', 'ky
   const page = regs.find((r) => r.meta.name === 'settings.section')
   const draw = (p) => { T.planStore.value = p; T.planStore.at = Date.now(); const el = page.comp(); return typeof el.type === 'function' ? el.type(el.props) : el }
   const head = draw(plan)
-  ok('three tabs, the plan first', walk(head).filter((n) => n.props && n.props.role === 'tab').map((n) => text(n) + ':' + n.props['aria-selected']).join('|') === 'Kybernos models:true|Your own keys:false|Chats:false', text(head))
+  ok('one tab only, the Kybernos models plan', walk(head).filter((n) => n.props && n.props.role === 'tab').map((n) => text(n) + ':' + n.props['aria-selected']).join('|') === 'Kybernos models:true', text(head))
   ok('the plan’s name and « Upgrade plan » stand beside the title', walk(head).some((n) => n.props && n.props.className === 'kbus-badge' && text(n) === 'Plus') && text(act(head, 'see-plans')) === 'Upgrade plan')
   ok('a member of a team is offered no plan, nor is someone signed out', act(draw({ ...plan, personal: false, role: 'member' }), 'see-plans') === undefined && act(draw({ connected: false, windows: [] }), 'see-plans') === undefined)
   {

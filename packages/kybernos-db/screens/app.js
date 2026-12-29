@@ -64,6 +64,7 @@ A.close = () => $('#dlg').close();
 /* a table that holds one record, like settings: `single` in its layout. It has no list: asking for the table opens the record, on the whole page */
 const oneOf = d => !!d && LAY[d.key]?.single === true;
 const go = (o, force) => {
+  if (o.page === 'home') o = PARTS.homeRoute?.() || o;
   if (oneOf(DT[o.dt]) && !o.name) o = { ...o, name: DT[o.dt].rows[0]?.name || '*' };
   if (S.dirty && !force) { A._go = o; return dlg(T('Unsaved changes'), `<p>${T('This record has changes that are not saved.')}</p>`, `<button class="bt soft" data-a="discard">${T('Discard')}</button><button class="bt dark" data-a="saveGo">${T('Save')}</button>`, 'sm'); }
   remember(); const { full, keep: kp, ...q } = o, was = S.dt, same = S.page === 'doc' && q.dt === S.dt && (!S.name || S.peek), pk = same && !!q.name && !full && !LAY[DT[q.dt].key]?.page && !oneOf(DT[q.dt]), open = S.peek && S.name;
@@ -121,6 +122,7 @@ function drawSide() {
   const launch = kchat ? kabyLaunch(T('Ask Kaby'), cOpen().length, open, BSEEN) : '';
   $('#side').innerHTML = `<div class="ah"><button class="appsw" data-a="appmenu" aria-haspopup="menu"${al(S.app + T(': change module or edit the sidebar'))}>${mini ? `<i style="background:${a.color}">${ic(a.icon, 15)}</i>` : `<span>${h(S.app)}</span>${ic('chevron-down')}`}</button>${kchat ? '' : oldBrush}</div><nav>${kabySideRows(rendered, launch).join('')}</nav>
     <div class="sf"><button class="swt" data-a="apps"${al(T('All apps'))}><i style="background:${a.color}">${ic('grid-2x2', 12)}</i><span>${T('All apps')}</span></button><button class="ib" data-a="sidefold" aria-expanded="${!mini}" aria-label="${mini ? T('Expand') : T('Collapse')} ${T('the sidebar (⌘B)')}">${ic(mini ? 'panel-left-open' : 'panel-left-close')}</button></div>`;
+  PARTS.afterSide?.();
 }
 A.sec = (k) => { if (document.body.classList.contains('mini')) { MINI = false; S.open[k] = true; } else S.open[k] = !S.open[k]; drawSide(); };
 A.appmenu = (_, el) => { el.classList.add('up'); pop(el, `${mi('grid-2x2', T('All apps'), 'apps')}<hr>${mi('pencil', T('Edit Sidebar'), 'editSide')}<hr>${mi('info', T('Help'), 'help', { r: ic('chevron-right') })}<div class="inl" id="helpsub" hidden>${mi('', T('Documentation'), 'docs')}${mi('', T('Keyboard Shortcuts'), 'keys')}</div>`, { w: 210, cls: 'app', focus: false }); };

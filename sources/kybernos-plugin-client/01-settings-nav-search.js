@@ -565,8 +565,8 @@ const kbInstallLauncherGuard = () => {
 const KB_SETTINGS_POPUPS = Object.freeze(['kybernos-language', 'kybernos-composio', 'kybernos-skills', 'kybernos-memory', 'kybernos-automations', 'kybernos-auto-page', 'kybernos-slash', 'kybernos-workers', 'kybernos-remote-computers'])
 /** The menu titles (data-kb-t) that are never drawn in the menu for that reason. « cloud gpu » is a page of another bundle, known here by its title only. */
 const KB_SETTINGS_POPUP_TITLES = Object.freeze(KB_SETTINGS_POPUPS.map((id) => KB_NAV_KEYS[id]).concat(['cloud gpu', 'commandes']))
-/** Pages hidden from the Settings menu while staying registered (owner, 2026-12-29): « web search » has its Kybernos Suite module card, « learned skills » is now carried by the native Skills module, « plugins » is the Suite's own duplicated page whose Plugins segment already lives inside Kybernos Suite. Kybernos Connect, Usage and Vault stay in Settings. */
-const KB_SETTINGS_MODULE_TITLES = Object.freeze(['web search', 'plugins', 'learned skills'])
+/** Pages hidden from the Settings menu while staying registered (owner, 2026-12-29): « web search » has its Kybernos Suite module card, « learned skills » is now carried by the native Skills module, « plugins » is the Suite's own duplicated page whose Plugins segment already lives inside Kybernos Suite. Activity log, Vault and AI Providers & Models also leave the menu while their pages stay reachable from their modules or links; Usage and Kybernos Connect stay in Settings, at the bottom after About. */
+const KB_SETTINGS_MODULE_TITLES = Object.freeze(['web search', 'plugins', 'learned skills', 'activity log', 'vault', 'ai providers and models'])
 /** The first of `names` (section ids or menu titles) when it is a page drawn in a window: its section id, else null. */
 const kbSettingsPopupOf = (names) => {
   for (const name of Array.isArray(names) ? names : [names]) {

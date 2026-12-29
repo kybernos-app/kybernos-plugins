@@ -81,3 +81,9 @@ test('Sales fallback keeps the renewal decision separate from the primary add ac
   assert.doesNotMatch(rules, /display:none|pointer-events:none|visibility:hidden/)
   for (const id of ['module-renew-go', 'tables-ask-kaby', 'tables-new']) assert.ok(client.includes(`'data-kb': '${id}'`))
 })
+
+test('mobile sidebar clamps to the frame width without changing desktop behavior', () => {
+  assert.ok(screens.includes('@media(max-width:760px){body,body.mini{grid-template-columns:minmax(0,1fr)}#side{width:min(280px,100%)}'))
+  assert.ok(screens.includes('body{font-size:calc(15px*var(--tk));line-height:1.35;grid-template-columns:248px minmax(0,1fr)}'))
+  assert.ok(!screens.includes('#side{width:280px}'), 'mobile sidebar rule is clamped')
+})

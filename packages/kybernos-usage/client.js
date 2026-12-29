@@ -86,7 +86,6 @@ window.__ModuleLoader__.load({
         otherLimits: ['Autres limites', 'Other limits'],
         addedInfo: ['Il prend le relais quand une limite de ton plan est atteinte.', 'It takes over when a limit of your plan is reached.'],
         signIn: ['Se connecter', 'Sign in'],
-        tabChats: ['Chats', 'Chats'],
         chatsEmpty: ['Aucun chat sur cette période', 'No chat in this period'],
         periodLabel: ['Période', 'Period'],
         infoLabel: ['Plus d’informations', 'More information'],
@@ -97,7 +96,6 @@ window.__ModuleLoader__.load({
         budgetEdit: ['Modifier', 'Edit'],
         saveFail: ['Impossible d’enregistrer le budget.', 'The budget could not be saved.'],
         leftPct: ['{pct} restant', '{pct} left'],
-        ownCard: ['Tes clés', 'Your own keys'],
         noAllowance: ['aucun quota', 'no allowance'],
         onCreditLine: ['Les appels sont payés sur ton budget.', 'Calls are paid from your budget.'],
         limitNone: ['Ton plan n’a pas de quota propre.', 'Your plan has no allowance of its own.'],
@@ -1247,7 +1245,8 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         const leadFallback = (cls, text) => { try { return typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? null : h('p', { className: cls }, text) } catch (e) { return h('p', { className: cls }, text) } }
         const on = isObj(plan) && plan.connected === true
         const opened = isObj(sheet) && on ? plan.windows.find((w) => w.seconds === sheet.seconds && w.kind === sheet.kind) : undefined
-        const tabs = [['plan', L('planSec')], ['own', L('ownCard')], ['chats', L('tabChats')]]
+        // Only the Kybernos plan tab is drawn; « Your own keys » and « Chats » are no longer menu tabs (owner, 2026-12-29).
+        const tabs = [['plan', L('planSec')]]
         return h('div', { className: 'kbus-page', 'data-kb': 'kybernos-usage-page' },
           // The title and the Suite's « ? How it works » button (its card is help.json), in the one head every Settings page shares. The plan's name and « Upgrade plan » stand
           // beside it, not in its `after`: with a help button the shared head draws no `after`, and the plan's name was never seen.

@@ -10,6 +10,19 @@ import vm from 'node:vm'
 const read = (f) => readFileSync(new URL('./' + f, import.meta.url), 'utf8')
 const settle = () => new Promise((r) => setTimeout(r, 5))
 
+test('action tips clear the host chat, including on narrow screens and next to the sidebar', () => {
+  const source = read('screens/comment.js')
+  const position = vm.runInNewContext(source.slice(source.indexOf('function tipPosition('), source.indexOf('function tipOn(')) + '\ntipPosition', { innerWidth: 1104, innerHeight: 872 })
+  const note = { left: 14, right: 190, top: 205, bottom: 241, width: 176, height: 36 }
+  const chat = { top: 254, left: 0, right: 369, bottom: 854, height: 600 }
+  assert.deepEqual([...position(note, 250, 27)], [6, 247])
+  assert.deepEqual([...position(note, 250, 27, chat)], [6, 172])
+  const side = { ...note, left: 375, right: 411, width: 36, top: 300, bottom: 336 }
+  assert.ok(position(side, 250, 27, chat)[0] > chat.right)
+  const mobile = vm.runInNewContext(`(${position})`, { innerWidth: 390, innerHeight: 845 })
+  assert.deepEqual([...mobile({ ...note, left: 245, right: 375, width: 130 }, 250, 27, { ...chat, right: 390 })], [134, 172])
+})
+
 /** The window alone, with what app.js gives it. `chat`: opened by the page around it; `answer`: what the host says to `open`; `takes`: what the message box says to a draft. */
 function page ({ db = 'base', chat = true, app = 'products', answer = { ok: true, session: 'ses-1', made: true }, takes = () => true } = {}) {
   const el = new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => '' : el), set: () => true, apply: () => el })
@@ -67,14 +80,34 @@ test('the knowledge of a module is escaped, read only without the right to write
   assert.doesNotMatch(p.run('knowPanel()'), /img/)
 })
 
-test('without a chat nothing is asked of the host', () => {
-  const p = page({ chat: false })
-  assert.equal(p.run("kaby({ text: 'Hello' })"), false)
-  assert.equal(p.run('importWithKaby()'), false)
-  assert.equal(p.run('KW.open'), false)
-  assert.equal(p.run("kaby({ at: { screen: 'Rules' }, label: 'Rules' })"), true)
-  assert.equal(p.run('KW.tab'), 'com', 'a window without a chat shows the comments')
-  assert.deepEqual([p.asked.length, p.rooms.length], [0, 0])
+test('Products opens in chat, waits for explicit selection and keeps the draft separate', async () => {
+  const p = page()
+  p.run('let BSEEN = false; const cKey = () => "products/list"; function bPicking(on) { BR = on ? { t: "", q: "" } : null } A.brush()')
+  await settle()
+  assert.equal(p.run('kwIcon'), 'sparkles')
+  assert.equal(p.run('BR'), null)
+  assert.equal(p.run('kwStrip()'), '')
+  assert.match(p.run('kabyModes()'), /kwpick" aria-pressed="false"/)
+  p.run('A.kwpick()')
+  assert.match(p.run('kwStrip()'), /Click a card, column or field/)
+  assert.match(p.run('kabyModes()'), /kwpick" aria-pressed="true"/)
+  p.run('BR.t = "Status"; BR.q = "Rename this"; A.kabyview("chat")')
+  assert.equal(p.run('kabySelecting()'), false)
+  p.run('A.kwpick()')
+  assert.equal(p.run('BR.q'), 'Rename this')
+  assert.match(p.run('kabyTools()'), /kabyMore/)
+  assert.equal(p.run('kabyTabs()'), '')
+  p.run("A.kabyview('com')")
+  assert.equal(p.run('BR'), null)
+  assert.equal(p.run('KW.tab'), 'com')
+  assert.equal(p.run('kabyModes()'), '')
+  assert.match(p.run('kabyTools()'), /kabyview:chat/)
+  p.run("A.kabyview('chat')")
+  assert.match(p.run('kabyModes()'), /data-a="kwpick"/)
+  p.run('A.kwpick()')
+  assert.equal(p.run('BR.q'), 'Rename this')
+  assert.deepEqual(p.asked.map(([, , body]) => body.op), ['open'])
+  assert.equal(p.taken.length, 0)
 })
 
 test('the words go in the message box after the skill, once the chat is there, and are never sent', async () => {
@@ -166,8 +199,8 @@ test('an app without a database has the chat alone: no comments, and what is sai
   assert.doesNotMatch(read('screens/kaby.js'), /addEventListener\('blur'/); assert.match(read('screens/kaby.js'), /out\.addEventListener\('pointerdown', leave, true\)/)
 })
 
-test('the launcher opens the app chat without starting the picker, and reuses its session', async () => {
-  const p = page()
+test('other apps still open without starting the picker and reuse the session', async () => {
+  const p = page({ app: 'sales' })
   p.run('let BSEEN = false; A.brush()')
   await settle()
   assert.equal(p.run('KW.tab'), 'chat')

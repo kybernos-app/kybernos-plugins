@@ -13,6 +13,8 @@ const KCHAT = QS.get('chat') === '1' && parent !== window;
 const KALONE = KCHAT && !DB;
 const KW = { open: false, tab: 'chat', st: '', sid: '', why: '', ask: null, side: '', paused: null, draft: '', n: 0, said: 'null', on: false };
 const kabyChat = () => KCHAT && !!DB;
+const kwCompact = APP.id === 'products' && kabyChat();
+const kwIcon = APP.id === 'products' ? 'sparkles' : 'kaby-comment';
 const kabySelecting = () => kabyChat() && !!(BR || KW.ask);
 const kwDocked = () => KW.open && !small();
 const kwName = () => S.app || APP.name;
@@ -114,15 +116,16 @@ const SIDES = { imp: () => `<p>${kwt('Joins un fichier, ou colle un lien ou un t
 function kwStrip() {
   const q = KW.ask || (BR && (BR.t || BR.all) ? BR : null), b = (a, i, t) => `<button class="bt soft" data-a="${a}">${ic(i)}<span>${t}</span></button>`;
   if (q) { const l = KW.ask ? KW.ask.label : BR.t || T('Whole page'); return `<div>${KW.ask?.skill ? `<b class="chip">${ic('sparkles', 14)}/${h(KW.ask.skill)}</b>` : ''}<b class="chip">${ic('message-square-plus', 14)}<span>${h(l)}</span></b>${!KW.ask && BR.t && wider() ? `<button class="ib" data-a="bwide" aria-label="${T('Select the section around')}">${ic('expand', 15)}</button>` : ''}<span class="sp"></span><button class="ib" data-a="bshut" aria-label="${kwt('Retirer cette partie', 'Remove this part')}">${ic('x')}</button></div>
-    <textarea id="brq" rows="${Math.max(3, Math.min(8, Math.ceil(q.q0 / 44) || 0))}" aria-label="${T('What should change?')}" placeholder="${T('What should change here?')}"></textarea><div>${KALONE ? '' : `<button class="bt soft" data-a="bnote">${kabyChat() ? kwt('Noter', 'Save note') : kwt('Noter sans envoyer', 'Note without sending')}</button>`}<span class="sp"></span><button class="bt dark" data-a="brgo">${ic('kaby-comment')}<span>${KALONE ? kwt('Mettre dans le message', 'Put in the message') : T('Ask Kaby')}</span></button></div>${!KW.ask && BR.t && !KALONE ? bTools() : ''}`; }
+    <textarea id="brq" rows="${Math.max(3, Math.min(8, Math.ceil(q.q0 / 44) || 0))}" aria-label="${T('What should change?')}" placeholder="${T('What should change here?')}"></textarea><div>${KALONE ? '' : `<button class="bt soft" data-a="bnote">${kabyChat() ? kwt('Noter', 'Save note') : kwt('Noter sans envoyer', 'Note without sending')}</button>`}<span class="sp"></span><button class="bt dark" data-a="brgo">${ic(kwIcon)}<span>${KALONE ? kwt('Mettre dans le message', 'Put in the message') : T('Ask Kaby')}</span></button></div>${!KW.ask && BR.t && !KALONE ? bTools() : ''}`; }
   if (BR) {
     const hint = kabyChat() ? `<p class="kaby-hint" role="status">${small() ? kwt('Touche une carte, une colonne ou un champ, puis décris la modification.', 'Tap a card, column or field, then describe the change.') : kwt('Clique sur une carte, une colonne ou un champ dans la page, puis décris la modification.', 'Click a card, column or field on the page, then describe the change.')}</p>` : `<p>${kwt('Clique sur ce que tu veux changer.', 'Click what you want to change.')}</p>`;
+    if (kwCompact) return hint;
     return hint + `<div class="cmb">${b('bwhole', 'message-square-plus', T('Comment on the whole page'))}${isBoard() && !KALONE ? b('badd', 'plus', T('Add Block')) + (BOARDS[bkey()] ? b('bstd', 'undo-2', T('Reset')) : '') : ''}</div>`;
   }
   return SIDES[KW.side]?.() || '';
 }
 function kabyModes() {
-  if (!kabyChat()) return '';
+  if (!kabyChat() || (kwCompact && (KW.tab !== 'chat' || KW.side))) return '';
   const selecting = kabySelecting(), chat = !selecting && KW.tab === 'chat';
   return `<div class="kaby-modes" role="group" aria-label="${kwt('Mode de Kaby', 'Kaby mode')}">
     <button type="button" data-a="kabyview:chat" aria-pressed="${chat}">${ic('message-circle', 16)}Chat</button>
@@ -130,11 +133,11 @@ function kabyModes() {
 }
 function kabyTabs() {
   const tab = (k, t) => `<button role="tab" aria-selected="${KW.tab === k}" data-a="kwtab:${k}">${t}</button>`;
-  if (KALONE) return '';
+  if (KALONE || kwCompact) return '';
   const n = cOpen().length;
   return (APP.solo ? '' : tab('com', `${kwt('Commentaires', 'Comments')} <small>${n}</small>`)) + ((APP.rules || APP.id === 'crm') && DB && APP.id !== 'skills' ? tab('actions', 'Actions') + tab('know', kwt('Savoir', 'Knowledge')) : '');
 }
-/* Leaving the selector for the other tabs discards its draft; Chat keeps a non-empty draft for the same page. */
+/* Chat and the compact options menu preserve a non-empty draft on the same page. */
 function kabyLeave(keep) {
   if (!kabyChat() || !kabySelecting()) return;
   if (keep && (KW.ask || BR).q?.trim()) KW.paused = { key: cKey(), target: BR, ask: KW.ask };
@@ -157,6 +160,7 @@ function kwComments() {
 A.kwnotes = async () => { const r = await cAct('send', { ids: CM.filter(c => c.st === 'note').map(c => c.cid) }); if (r.ok && KCHAT) { KW.tab = 'chat'; drawKw(); } };
 /* each part of the window is written again only when it changed, so what is being typed stays under the fingers */
 const kwPut = (e, s) => { if (e._s === s) return; e._s = s; e.innerHTML = s; };
+// The host keeps the chat mounted (including its draft) while this frame owns the only visible editor.
 function drawKw() {
   if (kabyChat() && KW.paused && KW.paused.key !== cKey()) KW.paused = null;
   const aim = !!(BR && !BR.t && !BR.all);
@@ -167,8 +171,8 @@ function drawKw() {
   if (dock) kwSize($('#kwResize'));
   const act = document.activeElement, id = x.contains(act) && (act.id || act.dataset.a), sel = act?.selectionStart, body = $('#kwb'), top = body.scrollTop;
   x.className = (dock ? 'dock' : '') + (small() && aim ? ' aim' : '');
-  const legacyPick = kabyChat() ? '' : `<button class="ib${BR ? ' on' : ''}" data-a="kwpick" aria-pressed="${!!BR}" aria-label="${kwt('Montrer une partie de l’écran', 'Point at a part of the screen')}">${ic('message-square-plus', 18)}</button>`;
-  kwPut($('header', x), `<span class="kwn">${ic('kaby-comment', 19)}<b>Kaby</b><small>${h(kwName())}</small></span>${legacyPick}<button class="ib" data-a="kwshut" aria-label="${T('Close')}">${ic('x', 18)}</button>`);
+  const tools = kwCompact ? kabyTools() : kabyChat() ? '' : `<button class="ib${BR ? ' on' : ''}" data-a="kwpick" aria-pressed="${!!BR}" aria-label="${kwt('Montrer une partie de l’écran', 'Point at a part of the screen')}">${ic('message-square-plus', 18)}</button>`;
+  kwPut($('header', x), `<span class="kwn">${ic(kwIcon, 19)}<b>Kaby</b><small>${h(kwName())}</small></span>${tools}<button class="ib" data-a="kwshut" aria-label="${T('Close')}">${ic('x', 18)}</button>`);
   kwPut($('.tabs', x), kabyTabs());
   const s = $('#br'), box = () => $('#brq');
   const selecting = kabySelecting(), help = selecting && !aim && !KALONE ? `<p class="kaby-hint" role="status">${kwt('Les notes sont conservées dans Commentaires, sans envoi à Kaby.', 'Notes are saved in Comments without sending a request to Kaby.')}</p>` : '';
@@ -178,9 +182,22 @@ function drawKw() {
   body.scrollTop = top; if (id && !x.contains(document.activeElement)) { const e = document.getElementById(id) || $(`[data-a="${CSS.escape(id)}"]`, x); e?.focus({ preventScroll: true }); if (sel != null && e?.setSelectionRange) e.setSelectionRange(sel, sel); }
   pins(); kwFrames();
 }
+// Secondary Products tools remain accessible, without a permanent tab strip.
+function kabyTools() {
+  const back = KCHAT && KW.tab !== 'chat';
+  return (back ? `<button class="ib" data-a="kabyview:chat" aria-label="Chat">${ic('message-circle', 18)}</button>` : '') + `<button class="ib" data-a="kabyMore" aria-label="${kwt('Options de Kaby', 'Kaby options')}" aria-controls="pop" aria-expanded="false" aria-haspopup="true">${ic('ellipsis', 18)}</button>`;
+}
+if (kwCompact) {
+  A.kabyMore = (_, el) => {
+    const entries = [[kwt('Commentaires', 'Comments') + ' · ' + cOpen().length, 'com'], ['Actions', 'actions'], [kwt('Savoir', 'Knowledge'), 'know']];
+    if (KCHAT && KW.side) entries.unshift(['Chat', 'chat']);
+    const whole = !KW.ask && !BR?.q && BR ? '<hr>' + mi('', T('Comment on the whole page'), 'bwhole') + (isBoard() ? mi('', T('Add Block'), 'badd') + (BOARDS[bkey()] ? mi('', T('Reset'), 'bstd') : '') : '') : '';
+    pop(el, entries.map(([label, key]) => mi('', label, 'kabyview:' + key, { on: KW.tab === key && !BR })).join('') + whole, { right: 1, w: 240 });
+  };
+}
 Object.assign(A, {
   kwshut: kwShut,
-  kwtab: t => { if (t !== 'chat') KW.paused = null; if (kabyChat() && kabySelecting()) kabyLeave(t === 'chat'); KW.tab = t; drawKw(); if (t === 'actions') moduleLoad(); if (t === 'know') knowLoad(); },
+  kwtab: t => { if (!kwCompact && t !== 'chat') KW.paused = null; if (kabySelecting()) kabyLeave(kwCompact || t === 'chat'); KW.tab = t; drawKw(); if (t === 'actions') moduleLoad(); if (t === 'know') knowLoad(); },
   kwpick: () => {
     if (!kabyChat()) { KW.ask = null; bPicking(!BR); return; }
     if (kabySelecting()) return;
@@ -190,7 +207,7 @@ Object.assign(A, {
     BR = saved.target; KW.ask = saved.ask; drawKw(); $('#brq')?.focus({ preventScroll: true });
   },
   kabyview: tab => {
-    if (tab !== 'chat') return A.kwtab(tab);
+    if (tab !== 'chat') { KW.side = ''; return A.kwtab(tab); }
     if (kabyChat() && kabySelecting()) kabyLeave(true);
     KW.tab = 'chat'; KW.side = ''; drawKw();
   },

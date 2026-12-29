@@ -21,7 +21,7 @@ const fieldText = (f) => {
 }
 
 /** `snapshot` is `service.snapshot()`: `[{ id, name, objects }]`. Returns the text of the block, or '' when there is nothing to say. */
-export function renderBlock (snapshot, guide = []) {
+export function renderBlock (snapshot, guide = [], productsDb) {
   if (!Array.isArray(snapshot) || snapshot.length === 0) return ''
   const lines = [
     'Databases on this computer (the person’s own tables). Read and write them only with the db_* and records_* tools, never with SQL or files. '
@@ -31,7 +31,14 @@ export function renderBlock (snapshot, guide = []) {
   // the person's own words (modules/rules.mjs, « guide »): said before the tables, so that a long list never cuts them
   if (guide.length > 0) lines.push('Instructions the person wrote for you in the rules of their apps; follow them:', ...guide.map((g) => '  - ' + g))
   for (const db of snapshot) {
+    if (productsDb && db.id !== productsDb) continue
     lines.push('Database “' + db.name + '” (db ' + db.id + ')' + (db.published === true ? ', published as a web app (add and change rows with records_*; its structure and views cannot change until the person unpublishes it)' : '') + ':')
+    if (productsDb) {
+      const tables = db.objects.map(o => o.key).filter(key => ['product', 'product_variant', 'stock_move'].includes(key))
+      if (tables.length) lines.push('  Products: ' + tables.join(', '))
+      lines.push('  Use db_list for field types, protections and other tables when needed. Check the schema before writing.')
+      continue
+    }
     if (db.objects.length === 0) lines.push('  no object yet')
     for (const o of db.objects) lines.push('  ' + o.key + ' “' + o.label + '” — ' + o.fields.map(fieldText).join(', '))
   }
