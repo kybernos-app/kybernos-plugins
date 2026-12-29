@@ -131,7 +131,7 @@ try {
 
   console.log('a site that refuses frames, seen and used')
   const { id } = await ask('viewOpen', { url: base + '/', ...SIZE })
-  const first = await until(id, (r) => r.title === 'Home' && r.data !== undefined && r.loading === false)
+  const first = await until(id, (r) => r.title === 'Home' && String(jpegSize(r.data ?? '')) === '800,600' && r.loading === false)
   ok('its picture comes, with its address and title, at the size of the pane', first.url === base + '/' && first.title === 'Home' && first.width === 800 && first.height === 600 && String(jpegSize(first.data ?? '')) === '800,600', { ...first, data: first.data?.length })
   ok('nothing to go back to (the blank page it started on does not count)', first.back === false && first.forward === false)
   await click(id, 20)
@@ -181,6 +181,16 @@ try {
   ok('the arrow goes back out of a new tab too', (await until(id, (r) => r.title === 'The new tab' && r.back === true)).back === true)
   await ask('viewAct', { id, acts: [{ do: 'go', to: 'back' }] })
   ok('and closes it', (await until(id, (r) => r.url === base + '/?again')).url === base + '/?again')
+  let lost = null // the arrow pressed while the view is still going to the new tab, several times: neither lost nor at another size
+  for (let i = 0; i < 8 && lost === null; i++) {
+    await sleep(100 + (i % 4) * 40)
+    await click(id, 220)
+    const there = await until(id, (r) => r.title === 'The new tab' && r.back === true, 3000)
+    await ask('viewAct', { id, acts: [{ do: 'go', to: 'back' }] })
+    const home = await until(id, (r) => r.url === base + '/?again' && r.width === 800 && r.height === 600, 3000)
+    if (there.timedOut || home.timedOut || home.gone) lost = { i, there: there.url, home: { ...home, data: undefined } }
+  }
+  ok('as often as one likes, without waiting', lost === null, lost)
 
   console.log('what the assistant knows of it')
   const told = JSON.stringify(model.got)

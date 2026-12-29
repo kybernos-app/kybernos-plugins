@@ -29,8 +29,16 @@ export class Cdp {
         this.pending.delete(m.id)
         clearTimeout(p.timer)
         if (m.error) p.rej(new CdpError(m.error.message, m.error.code)); else p.ok(m.result)
-      } else for (const h of [...this.handlers]) { try { h(m) } catch (e) { /* idem */ } }
+      } else {
+        if (m.method === 'Target.detachedFromTarget') this.#leave(m.params?.sessionId)
+        for (const h of [...this.handlers]) { try { h(m) } catch (e) { /* idem */ } }
+      }
     }
+  }
+
+  /** A session ended: Chrome answers nothing more on it, so its calls in flight fail now and not at the end of their time. */
+  #leave (sessionId) {
+    for (const [id, p] of this.pending) if (sessionId !== undefined && p.sessionId === sessionId) { this.pending.delete(id); clearTimeout(p.timer); p.rej(new CdpError('The page went away.', 'detached')) }
   }
 
   send (method, params = {}, sessionId, timeoutMs = SEND_TIMEOUT_MS) {
@@ -40,7 +48,7 @@ export class Cdp {
     if (sessionId !== undefined && sessionId !== null) msg.sessionId = sessionId
     return new Promise((ok, rej) => {
       const timer = setTimeout(() => { this.pending.delete(id); rej(new CdpError(method + ' did not answer in time.', 'timeout')) }, timeoutMs)
-      this.pending.set(id, { ok, rej, timer })
+      this.pending.set(id, { ok, rej, timer, sessionId })
       try { this.t.send(JSON.stringify(msg)) } catch (e) { clearTimeout(timer); this.pending.delete(id); rej(new CdpError('The browser could not be reached.', 'closed')) }
     })
   }
