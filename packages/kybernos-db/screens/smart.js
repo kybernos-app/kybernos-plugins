@@ -185,7 +185,7 @@ const change = (d, r, values) => { Object.assign(r, values); r._m = Date.now(); 
 {
   Object.assign(PARTS, { bar: smartBar, tools: smartTools, total: totalHtml, count: () => { const n = rows().length, a = D().rows.length; return n === a ? numF(a) : skt(`${numF(n)} sur ${numF(a)}`, `${numF(n)} of ${numF(a)}`); } });
   /* dates and money as people read them, in every cell; a table says the rest */
-  PARTS.show = (d, r, f) => SMART[d.key]?.show?.[f.n]?.(r[f.n], r) ?? (f.t === 'Date' ? h(dates(r[f.n])) : f.money ? (r[f.n] === '' ? '' : `<b class="pr">${cash(r[f.n], f.dec)}</b>`) : f.t === 'Int' ? (r[f.n] === '' ? '' : numF(r[f.n], 2)) : null);
+  PARTS.show = (d, r, f) => d.key === 'test_run' && f.n === 'agent' ? almAgentCell(r) : (SMART[d.key]?.show?.[f.n]?.(r[f.n], r) ?? (f.t === 'Date' ? h(dates(r[f.n])) : f.money ? (r[f.n] === '' ? '' : `<b class="pr">${cash(r[f.n], f.dec)}</b>`) : f.t === 'Int' ? (r[f.n] === '' ? '' : numF(r[f.n], 2)) : null));
   PARTS.lead = (d, r) => { const own = d.key === 'test_run' ? almRunListLead(d, r) : null; return own ?? SMART[d.key]?.lead?.(r) ?? null; }; PARTS.card = (d, r) => SMART[d.key]?.card?.(r) ?? null; PARTS.sum = (d, l) => l.length && SMART[d.key]?.sum ? `<em>${h(SMART[d.key].sum(l))}</em>` : ''; PARTS.tile = (d, r) => SMART[d.key]?.tile?.(r) ?? card(d, r);
   VIEWS.calendar = [skt('Calendrier', 'Calendar View'), 'calendar-days']; MORE_VIEWS.calendar = { fits: d => !!SMART[d.key]?.cal && !!fld(d, SMART[d.key].cal), body: calendarBody };
   BT.panel = [skt('Bloc de l’app', 'Block of the app'), 'layout-grid', 2]; BLOCK_BODY.panel = b => { const p = PANELS[b.k]; return p[1] === 1 ? p[2]() : `<section class="card"><h3>${h(b.l || p[0])}</h3>${p[2]()}</section>`; };

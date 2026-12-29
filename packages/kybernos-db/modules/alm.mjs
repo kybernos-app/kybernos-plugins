@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { isUlid } from '../core/index.mjs'
 import { findObject } from '../store/catalog.mjs'
 import { installModule, languageOfDb } from './engine.mjs'
+import { upgradeModule } from './module-upgrade.mjs'
 import { projectTasksDoor } from './project-tasks.mjs'
 import { projectsDoor } from './projects.mjs'
 import { validateModule } from './spec.mjs'
@@ -47,12 +48,20 @@ export function installAlm (service, { id = ALM, lang = 'en', by = 'person', sna
   if (!p.ok) return no(p.error, p.message)
   const db = service.byId(p.db).db
   const installed = []
+  let upgraded = null
   if (id === ALM_FIXES) {
     const t = projectTasksDoor(service).link({ by })
     if (!t.ok) return no(t.error, t.message)
   }
   for (const want of id === ALM ? [ALM] : ALM_MODULES) {
-    if (activeIn(db, want)) continue
+    if (activeIn(db, want)) {
+      if (want === ALM) {
+        const u = upgradeModule({ db, manifest: almManifest(ALM), snapshots: snapshots?.(p.db), by })
+        if (!u.ok) return no(u.code || 'failed', u.message)
+        if (u.upgraded) upgraded = u.upgraded
+      }
+      continue
+    }
     const known = db.modules().some((m) => m.id === want)
     const v = validateModule(almManifest(want), known ? [] : db.objects({ all: true }), { lang: languageOfDb(db) })
     if (!known && !v.ok) return no('invalid', String(v.errors[0] || 'the module does not fit this base'), { errors: v.errors })
@@ -60,7 +69,7 @@ export function installAlm (service, { id = ALM, lang = 'en', by = 'person', sna
     if (!r.ok) return r
     installed.push(want)
   }
-  return { ok: true, db: p.db, installed }
+  return { ok: true, db: p.db, installed, ...(upgraded ? { upgraded } : {}) }
 }
 
 /** The refusal when this base has no ALM, or null. */
@@ -132,9 +141,16 @@ export function startRun (db, given, by, sign, now = Date.now()) {
     if (extra.some((id) => pick(db, 'test_case', id) === null)) return no('case', 'one of the cases does not exist')
     const { kept, left } = casesOf(db, plans, extra, given.platform)
     if (kept.length === 0) return no('empty', 'no case is ready to play in these plans', { left_out: left })
+    const knownAgent = ['kaby', 'recette-continue', 'kpm']
+    const agentFrom = value => (typeof value === 'string' && knownAgent.includes(value.trim()) ? value.trim() : '')
+    const defaultAgent = by === 'agent' ? 'kaby' : by === 'recette-continue' ? 'recette-continue' : by === 'kpm-to-alm' ? 'kpm' : ''
+    const agent = agentFrom(given.agent) || defaultAgent
+    const model = typeof given.model === 'string' && given.model.trim() ? given.model.trim().slice(0, 120) : ''
+    const cost = given.cost === undefined || given.cost === null ? '' : String(given.cost).trim().slice(0, 60)
     const run = must(db.create('test_run', {
       title: given.title, project: version.values.project ?? undefined, version: version.id, plans: plans.map((p) => p.id), platform: given.platform, environment: given.environment,
       commits: given.commits, status: 'running', started_on: isoOf(now).slice(0, 10),
+      ...(agent ? { agent } : {}), ...(model ? { model } : {}), ...(cost ? { cost } : {}),
     }, by, sign)).record
     const held = given.again === true ? new Map() : heldResults(db, run.values)
     let reused = 0
