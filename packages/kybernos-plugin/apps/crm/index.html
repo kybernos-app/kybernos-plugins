@@ -1621,6 +1621,17 @@ body { font-family:var(--letters,Figtree),system-ui,sans-serif; font-weight:420;
   // The theme chosen in Settings, worn as the other apps wear it (kybernos-db/screens/comment.js: theme, applyDocPalette): on a dark or tinted Kybernos every
   // surface is worked out from the colour behind the frame (percent towards white, or black when negative: dark, light), else the greys above stay.
   const SURFACES = { bg: [-22, -3], 'surface-2': [8, -5], 'surface-hover': [15, -10], border: [10, -9], 'border-strong': [24, -17] };
+  const inkRgb = v => { if (!v) return null; const probe = document.createElement('span'); probe.style.color = v; document.body.append(probe); const m = getComputedStyle(probe).color.match(/^rgba?\(([^)]+)\)/i); probe.remove(); const rgb = m ? m[1].split(/[,\s/]+/).slice(0, 3).map(Number) : null; return rgb?.length === 3 && rgb.every(Number.isFinite) ? rgb : null; };
+  const inkOnSurfaces = (value, surfaces, dark) => {
+    const channel = v => { const n = v / 255; return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; };
+    const lum = c => .2126 * channel(c[0]) + .7152 * channel(c[1]) + .0722 * channel(c[2]);
+    const ratio = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+    let ink = inkRgb(value); if (!ink) return value;
+    if (surfaces.every(s => ratio(ink, s) >= 4.5)) return value;
+    const target = dark ? 255 : 0;
+    for (let step = 0; step < 30 && surfaces.some(s => ratio(ink, s) < 4.5); step++) ink = ink.map(c => c + (target - c) * .05);
+    return `rgb(${ink.map(c => Math.round(c)).join(',')})`;
+  };
   let lettersAsked = false;
   function wearLook(look) {
     if (!look || typeof look !== 'object') return;
@@ -1631,7 +1642,8 @@ body { font-family:var(--letters,Figtree),system-ui,sans-serif; font-weight:420;
     const paint = color(look.paint), own = paint && (dark || paint !== 'rgb(255, 255, 255)'), accent = color(look.accent);
     put('surface', own && paint);
     for (const [k, pair] of Object.entries(SURFACES)) { const n = pair[dark ? 0 : 1]; put(k, own && `color-mix(in srgb,${paint} ${100 - Math.abs(n)}%,${n < 0 ? '#000' : '#fff'})`); }
-    for (const k of ['ink', 'ink-2', 'ink-3']) put(k, color(look[k]));
+    const inkSurfaces = [inkRgb(paint) || (dark ? [35, 35, 36] : [255, 255, 255]), dark ? [43, 43, 41] : [242, 242, 239]];
+    for (const k of ['ink', 'ink-2', 'ink-3']) put(k, inkOnSurfaces(color(look[k]), inkSurfaces, dark));
     put('accent', accent);
     put('accent-ink', accent && color(look.on));
     put('accent-soft', accent && 'color-mix(in srgb,var(--accent) 14%,var(--surface))');
