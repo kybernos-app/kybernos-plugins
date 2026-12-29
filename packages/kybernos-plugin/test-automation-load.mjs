@@ -11,6 +11,8 @@ import {
   maxParallelFrom, defaultMaxParallel, SIZE_TIERS, guardOff, forcedLevel, parseMeminfo, memoryUnreadable, levelOf, pressureOf,
   pressureParts, createHistory, createActivity, HISTORY_POINTS, ACTIVITY_BUCKET_MS, ACTIVITY_BUCKETS,
   LEVEL_FRESH_MS, SUBAGENT_LEASE_MS, isSubagentTool, subagentLimitAt, noteAt, refusalReason, freshLevel, createSubagentGate, allowedAt, admit, createInflight, publicView,
+  PRESSURE_SUSTAIN_MS, PRESSURE_RECOVER_MS, QUEUE_WAIT_ALERT_MS, DEPLOYMENT_ENV, deploymentOf, pressureAdvice, PRESSURE_ADVICE,
+  createPressureTracker, pressureLogLine,
 } from './automation-load.mjs'
 
 let pass = 0
@@ -287,7 +289,8 @@ ok('ios: memory is unknown, so the cap lets a run start')
   const v = publicView({ level: 'busy', reasons: ['memory', 'cpu', '/Users/x/secret'], inFlight: 1, allowed: 1, maxParallel: 3 }, { memAvailablePct: 15.4, loadPerCpu: 1.2345, path: '/x' }, 4)
   assert.deepEqual(v, {
     level: 'busy', pressure: 73, subagents: { limit: 1, active: 0, refused: 0 }, reasons: ['memory', 'cpu'], inFlight: 1, allowed: 1, maxParallel: 3, waiting: 4, memAvailablePct: 15, loadPerCpu: 1.23,
-    held: false, waitingIds: [], series: { total: [], cpu: [], mem: [], runs: [] },
+    held: false, oldestWaitingMs: 0, sustained: { active: false, paused: false, level: 'busy', openedBy: null, forMs: 0, oldestWaitingMs: 0, scope: 'unknown', advice: null },
+    waitingIds: [], series: { total: [], cpu: [], mem: [], runs: [] },
     cpu: { pressure: 41, loadPerCpu: 1.23 }, mem: { pressure: 73, availPct: 15, usedPct: 85, kybernosPct: null, otherPct: null }, runs: [],
   })
   assert.deepEqual(publicView({ level: 'high' }, {}, 0, { active: 2, refused: 5, secret: 'x' }).subagents, { limit: 0, active: 2, refused: 5 })
@@ -301,11 +304,217 @@ ok('ios: memory is unknown, so the cap lets a run start')
   ok('public view: a level, reasons from a closed list, figures; no path')
 }
 
+// 8b. sustained pressure: explicit cloud/on-prem advice, hysteresis, one alert and recovery per episode, drills stay silent
+{
+  assert.equal(DEPLOYMENT_ENV, 'KYBERNOS_DEPLOYMENT')
+  assert.equal(deploymentOf({ [DEPLOYMENT_ENV]: 'cloud' }, false), 'cloud')
+  assert.equal(deploymentOf({ [DEPLOYMENT_ENV]: ' On-Prem ' }, false), 'onprem')
+  assert.equal(deploymentOf({}, false), 'unknown', 'absence is unknown, never inferred on-prem')
+  assert.equal(deploymentOf({ [DEPLOYMENT_ENV]: 'staging' }, false), 'unknown', 'a value outside the explicit contract stays neutral')
+  assert.equal(deploymentOf({}, true), 'cloud', 'the trusted cloud-computer marker is explicit too')
+  assert.equal(deploymentOf({ [DEPLOYMENT_ENV]: 'onprem' }, true), 'unknown', 'contradictory trusted settings get neutral advice')
+  assert.equal(deploymentOf({ [DEPLOYMENT_ENV]: 'cloud' }, true), 'cloud')
+  const cloudAdvice = pressureAdvice('cloud')
+  const onpremAdvice = pressureAdvice('onprem')
+  assert.notEqual(cloudAdvice, onpremAdvice)
+  assert.notEqual(cloudAdvice, PRESSURE_ADVICE.unknown)
+  assert.notEqual(onpremAdvice, PRESSURE_ADVICE.unknown)
+  assert.ok(/cloud/i.test(cloudAdvice) && /higher-capacity plan/i.test(cloudAdvice), 'cloud advice explicitly names a higher-capacity plan')
+  assert.ok(/on-prem/i.test(onpremAdvice) && /more powerful server/i.test(onpremAdvice), 'on-prem advice explicitly names a more powerful server')
+  assert.ok(!/higher-capacity plan|more powerful server/i.test(PRESSURE_ADVICE.unknown), 'unknown advice recommends neither cloud nor on-prem capacity')
+  assert.equal(pressureAdvice('anything else'), PRESSURE_ADVICE.unknown)
+  assert.equal(pressureAdvice(undefined), PRESSURE_ADVICE.unknown)
+  for (const advice of Object.values(PRESSURE_ADVICE)) assert.ok(!/@|\/Users\/|prompt|task/i.test(advice), 'advice is fixed prose')
+
+  // Sustained busy/high opens one episode, hysteresis keeps it open across a healthy blip, recovery needs a continuous healthy window.
+  const tr = createPressureTracker({ scope: 'cloud', sustainMs: 30000, recoverMs: 20000, queueWaitMs: 30000 })
+  assert.deepEqual(tr.view(), {
+    active: false, paused: false, level: 'ok', openedBy: null, forMs: 0, waiting: 0, oldestWaitingMs: 0,
+    scope: 'cloud', advice: null,
+  })
+  let r = tr.observe({ at: 0, guard: 'on', level: 'busy' })
+  assert.equal(r.events.length, 0)
+  assert.equal(r.view.active, false)
+  assert.equal(r.view.advice, null, 'no capacity recommendation before pressure is sustained')
+  r = tr.observe({ at: 29999, guard: 'on', level: 'high' })
+  assert.equal(r.events.length, 0, 'below the sustain window: no alert')
+  assert.equal(r.view.advice, null, 'still no recommendation below the sustain window')
+  r = tr.observe({
+    at: 30000, guard: 'on', level: 'high', waiting: 1, oldestWaitingMs: 1000,
+    taskId: 'secret-task-42', prompt: 'private prompt', email: 'secret@example.test', path: '/Users/x/private',
+  })
+  assert.equal(r.events.length, 1)
+  assert.deepEqual(r.events[0], {
+    type: 'alert', scope: 'cloud', level: 'high', waiting: 1, oldestWaitingMs: 1000, openedBy: 'level', advice: cloudAdvice,
+  })
+  assert.equal(r.view.active, true)
+  assert.equal(r.view.openedBy, 'level')
+  assert.equal(r.view.advice, cloudAdvice)
+  assert.equal(r.view.forMs, 0)
+  let alertLine = pressureLogLine(r.events[0])
+  assert.ok(/^automation pressure alert \[cloud\] level=high waiting=1 oldest_waiting_ms=1000 opened_by=level\. /.test(alertLine))
+  assert.ok(alertLine.includes(cloudAdvice))
+  assert.ok(!/secret-task-42|private prompt|secret@example\.test|\/Users\/x\/private/.test(JSON.stringify([r.events, r.view, alertLine])), 'no task, prompt, address or path leaks into events, view or log')
+
+  r = tr.observe({ at: 40000, guard: 'on', level: 'high', waiting: 1, oldestWaitingMs: 11000 })
+  assert.equal(r.events.length, 0, 'no duplicate alert while the episode stays open')
+  r = tr.observe({ at: 50000, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(r.events.length, 0, 'one healthy sample does not recover')
+  assert.equal(r.view.active, true)
+  r = tr.observe({ at: 60000, guard: 'on', level: 'busy', waiting: 1, oldestWaitingMs: 0 })
+  assert.equal(r.events.length, 0)
+  assert.equal(r.view.active, true, 'pressure returning before the recovery window keeps the episode')
+  r = tr.observe({ at: 70000, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(r.events.length, 0)
+  r = tr.observe({ at: 89999, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(r.events.length, 0, 'just short of the recovery window: still open')
+  r = tr.observe({ at: 90000, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(r.events.length, 1)
+  assert.deepEqual(r.events[0], { type: 'recovery', scope: 'cloud', level: 'ok', waiting: 0, oldestWaitingMs: 0, durationMs: 60000 })
+  assert.equal(pressureLogLine(r.events[0]), 'automation pressure recovered [cloud] after_ms=60000')
+  assert.equal(r.view.active, false)
+  assert.equal(r.view.advice, null)
+  r = tr.observe({ at: 110000, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(r.events.length, 0, 'recovery is announced once')
+  ok('sustained pressure: explicit deployment advice, one alert, hysteresis, one recovery, no personal data')
+
+  // A due run held behind the cap raises on queue age itself (already a duration), with on-prem advice; no held work never raises on age alone.
+  const q = createPressureTracker({ scope: 'onprem', sustainMs: 60000, recoverMs: 20000, queueWaitMs: 30000 })
+  let x = q.observe({ at: 0, guard: 'on', level: 'ok', waiting: 1, oldestWaitingMs: 29999 })
+  assert.equal(x.events.length, 0)
+  assert.equal(x.view.active, false)
+  x = q.observe({ at: 1000, guard: 'on', level: 'ok', waiting: 1, oldestWaitingMs: 30000 })
+  assert.equal(x.events.length, 1)
+  assert.equal(x.events[0].type, 'alert')
+  assert.equal(x.events[0].openedBy, 'queue')
+  assert.equal(x.events[0].advice, onpremAdvice)
+  assert.ok(pressureLogLine(x.events[0]).includes('[onprem]') && pressureLogLine(x.events[0]).includes(onpremAdvice))
+  x = q.observe({ at: 31000, guard: 'on', level: 'ok', waiting: 1, oldestWaitingMs: 31000 })
+  assert.equal(x.events.length, 0, 'queue pressure still open: no duplicate alert')
+  x = q.observe({ at: 32000, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(x.events.length, 0)
+  x = q.observe({ at: 51999, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(x.events.length, 0)
+  x = q.observe({ at: 52000, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(x.events.length, 1)
+  assert.equal(x.events[0].type, 'recovery')
+  const noHeld = createPressureTracker({ scope: 'unknown' })
+  const quiet = noHeld.observe({ at: 0, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 99999999 })
+  assert.equal(quiet.events.length, 0)
+  assert.equal(quiet.view.oldestWaitingMs, 99999999, 'the age is observable even when nothing is held')
+  // Recovery waits for waiting === 0: an ok level with a due run still held never counts as healthy.
+  const heldOk = createPressureTracker({ scope: 'cloud', sustainMs: 1000, recoverMs: 1000 })
+  assert.equal(heldOk.observe({ at: 0, guard: 'on', level: 'busy' }).events.length, 0)
+  assert.equal(heldOk.observe({ at: 1000, guard: 'on', level: 'busy' }).events.length, 1)
+  for (const at of [2000, 3000, 4000, 5000]) {
+    const z = heldOk.observe({ at, guard: 'on', level: 'ok', waiting: 1, oldestWaitingMs: 100 })
+    assert.equal(z.events.length, 0, 'level ok but a due run still held: not recovered')
+    assert.equal(z.view.active, true)
+  }
+  assert.equal(heldOk.observe({ at: 6000, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 }).events.length, 0, 'recovery clock starts only when nothing is held')
+  const recovered = heldOk.observe({ at: 7000, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(recovered.events.length, 1)
+  assert.equal(recovered.events[0].type, 'recovery')
+  assert.equal(recovered.view.active, false)
+  ok('queue pressure: age threshold, one episode, recovery; waiting must be zero to recover')
+
+  // Anti-starvation stays in admit: a run held past HOLD_LIMIT_MS still starts alone even when the level would allow nobody.
+  const heldDue = [{ id: 'old', dueMs: 0 }, { id: 'new', dueMs: 900000 }]
+  assert.deepEqual(admit({ level: 'high', allowed: 0, inFlight: 0 }, heldDue, HOLD_LIMIT_MS), [], 'at the limit the strict boundary still holds')
+  assert.deepEqual(admit({ level: 'high', allowed: 0, inFlight: 0 }, heldDue, HOLD_LIMIT_MS + 1), ['old'], 'the oldest held run force-starts alone')
+  const starved = createPressureTracker({ scope: 'unknown', sustainMs: 60000, recoverMs: 1000, queueWaitMs: 30000 })
+  assert.equal(starved.observe({ at: 0, guard: 'on', level: 'high', waiting: 2, oldestWaitingMs: 0 }).events.length, 0)
+  assert.equal(starved.observe({ at: 30000, guard: 'on', level: 'high', waiting: 1, oldestWaitingMs: 30000 }).events.length, 1)
+  ok('anti-starvation: the tracker only observes, and admit still force-starts the oldest run after ten minutes')
+
+  // Forced drills and the off switch never open an episode, never advise, and do not lend their elapsed time to a later real reading.
+  const drill = createPressureTracker({ scope: 'onprem', sustainMs: 1000, recoverMs: 1000, queueWaitMs: 1000 })
+  for (let t = 0; t <= 50000; t += 5000) {
+    const d = drill.observe({ at: t, guard: 'forced', level: 'high', waiting: 2, oldestWaitingMs: HOLD_LIMIT_MS })
+    assert.equal(d.events.length, 0)
+    assert.equal(d.view.active, false)
+    assert.equal(d.view.paused, true)
+    assert.equal(d.view.advice, null)
+  }
+  let d = drill.observe({ at: 60000, guard: 'off', level: 'busy', waiting: 1, oldestWaitingMs: 10000 })
+  assert.equal(d.events.length, 0)
+  assert.equal(d.view.paused, true)
+  assert.equal(d.view.advice, null)
+  d = drill.observe({ at: 70000, guard: 'on', level: 'busy' })
+  assert.equal(d.events.length, 0, 'real sustained time starts fresh after a drill')
+  d = drill.observe({ at: 70999, guard: 'on', level: 'busy' })
+  assert.equal(d.events.length, 0)
+  d = drill.observe({ at: 71000, guard: 'on', level: 'busy' })
+  assert.equal(d.events.length, 1)
+  assert.equal(d.events[0].type, 'alert')
+  assert.equal(d.events[0].advice, onpremAdvice)
+  d = drill.observe({ at: 72000, guard: 'forced', level: 'high', waiting: 1, oldestWaitingMs: 600000 })
+  assert.equal(d.events.length, 0)
+  assert.equal(d.view.active, false, 'a drill masks any stale episode view')
+  assert.equal(d.view.paused, true)
+  assert.equal(d.view.advice, null)
+  d = drill.observe({ at: 80000, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(d.events.length, 0)
+  assert.equal(d.view.active, true, 'the real episode was kept, not falsely recovered by the drill')
+  d = drill.observe({ at: 80999, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(d.events.length, 0)
+  d = drill.observe({ at: 81000, guard: 'on', level: 'ok', waiting: 0, oldestWaitingMs: 0 })
+  assert.equal(d.events.length, 1)
+  assert.equal(d.events[0].type, 'recovery')
+  assert.equal(d.view.active, false)
+  assert.equal(d.view.advice, null)
+  ok('drills/off: no alert or advice, no borrowed sustain time, no false recovery')
+
+  // /automation-load shape: numeric oldest wait age and sanitised sustained episode, masked when the current capacity is forced/off.
+  const activeView = publicView({ level: 'high', guard: 'on', inFlight: 1, allowed: 0, maxParallel: 3 }, { memAvailablePct: 8, loadPerCpu: 2.7 }, 2, null, {
+    held: true, oldestWaitingMs: 333333,
+    sustained: {
+      active: true, paused: false, level: 'high', openedBy: 'queue', forMs: 12345, oldestWaitingMs: 333333, scope: 'onprem',
+      advice: onpremAdvice, taskId: 'secret-task-42', prompt: 'private prompt',
+    },
+  })
+  assert.equal(activeView.oldestWaitingMs, 333333)
+  assert.deepEqual(activeView.sustained, {
+    active: true, paused: false, level: 'high', openedBy: 'queue', forMs: 12345, oldestWaitingMs: 333333, scope: 'onprem', advice: onpremAdvice,
+  })
+  assert.ok(!JSON.stringify(activeView).includes('secret-task-42') && !JSON.stringify(activeView).includes('private prompt'))
+  const forcedView = publicView({ level: 'high', guard: 'forced', inFlight: 0, allowed: 0, maxParallel: 3 }, {}, 2, null, {
+    sustained: { active: true, paused: false, level: 'high', openedBy: 'level', forMs: 1000, oldestWaitingMs: 0, scope: 'cloud' },
+  })
+  assert.equal(forcedView.sustained.active, false)
+  assert.equal(forcedView.sustained.paused, true)
+  assert.equal(forcedView.sustained.advice, null)
+  assert.equal(forcedView.pressure, null, 'drill draws no machine gauge either')
+  const unnamed = publicView({ level: 'ok' }, {}, 0, null, {
+    oldestWaitingMs: 'not-a-number',
+    sustained: { active: true, paused: false, level: 'weird', scope: 'mars', forMs: -5, oldestWaitingMs: -1, advice: 'untrusted' },
+  })
+  assert.equal(unnamed.oldestWaitingMs, 0)
+  assert.equal(unnamed.sustained.active, true)
+  assert.equal(unnamed.sustained.level, 'ok')
+  assert.equal(unnamed.sustained.scope, 'unknown')
+  assert.equal(unnamed.sustained.forMs, 0)
+  assert.equal(unnamed.sustained.oldestWaitingMs, 0)
+  assert.equal(unnamed.sustained.advice, PRESSURE_ADVICE.unknown, 'unknown deployment gets neutral advice, never a copied string')
+  const rawAges = [[PRESSURE_SUSTAIN_MS, 300000], [PRESSURE_RECOVER_MS, 120000], [QUEUE_WAIT_ALERT_MS, 300000]]
+  assert.ok(rawAges.every(([a, b]) => a === b && QUEUE_WAIT_ALERT_MS < HOLD_LIMIT_MS), 'queue alert fires before anti-starvation')
+  ok('/automation-load shape: observable oldest wait age, bounded sustained episode, neutral/forced masking')
+}
+
 // 9. wiring: the host asks before it fires, follows the engine's status, serves a read-only route; the page shows it
 {
   const idx = readFileSync(join(here, 'index.js'), 'utf8')
   assert.ok(/from '\.\/automation-load\.mjs'/.test(idx), 'index.js imports the rules')
   assert.ok(/kbMakeTrigger\(\{[\s\S]{0,400}capacity: kbLoadCapacity,[\s\S]{0,60}admit: autoLoadAdmit/.test(idx), 'the trigger is given the capacity and the admission rule')
+  assert.ok(/createPressureTracker as autoLoadPressureTracker, deploymentOf as autoLoadDeployment, pressureLogLine as autoLoadPressureLog/.test(idx), 'the host imports the sustained tracker, explicit deployment resolver and log formatter')
+  assert.ok(/const kbPressureTracker = autoLoadPressureTracker\(\{\s+scope: autoLoadDeployment\(process\.env, onCloudComputer\(process\.env\)\),\s+\}\)/.test(idx), 'advice uses only trusted explicit deployment settings; unknown stays neutral')
+  assert.ok(/let oldestWaitingMs = null/.test(idx) && /const started = new Set\(pick\.map/.test(idx), 'the trigger computes the age of the oldest due run still held behind the cap')
+  assert.ok(/oldestWaitingMs = oldestHeldDue === null \? 0 : Math\.max\(0, Math\.round\(nowMs - oldestHeldDue\)\)/.test(idx), 'oldest wait age comes from the real due list after admission')
+  assert.ok(/return \{ fired, failed, held, oldestWaitingMs, level, guard \}/.test(idx), 'the tick returns the queue wait age, level and guard for the tracker')
+  assert.ok(/const observed = kbPressureTracker\.observe\(\{[\s\S]{0,250}guard: r\.guard,[\s\S]{0,120}level: r\.level,[\s\S]{0,120}waiting: r\.held,[\s\S]{0,120}oldestWaitingMs: r\.oldestWaitingMs,[\s\S]{0,300}autoLoadPressureLog\(event\)/.test(idx), 'each real scheduler tick is observed and events go to the admin log')
+  assert.ok(/const oldestWaitingMs = due\.length > 0 \? Math\.max\(0, Math\.round\(nowMs - due\[0\]\.at\)\) : 0/.test(idx), 'the load view exposes the current oldest wait age')
+  assert.ok(/oldestWaitingMs,\s+sustained: kbPressureTracker\.view\(\)/.test(idx), 'the load view carries the sustained episode and advice')
+  assert.ok(!/kbLoadHeld/.test(idx) && !/run\(s\) waiting for the machine/.test(idx), 'the held-count warning is gone: one alert per episode comes from the tracker')
   assert.ok(/kbLoadInflight\.start\(sessionId\)/.test(idx), 'a run is counted when its session is created')
   assert.ok(/ctx\.on\('agent\/status'[\s\S]{0,300}kbLoadInflight\.status\(/.test(idx), 'the engine\'s status ends a run')
   assert.ok(/ctx\.on\('agent\/disposed'[\s\S]{0,300}kbLoadInflight\.end\(/.test(idx), 'a disposed session ends a run')

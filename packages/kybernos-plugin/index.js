@@ -33,7 +33,7 @@ import { selectAfterConnect } from './default-model.mjs'
 import { normalize as autoSettingsNormalize, publicView as autoSettingsView, apply as autoSettingsApply, isPaused as autoSettingsPaused } from './automation-settings.mjs'
 import { createRunGuard as autoRunGuardCreate, RUN_REQUEST_PREFIX, boxLeftMs as autoRunBoxLeft } from './automation-run-guard.mjs'
 import { automationProof } from './automation-vault-proof.mjs'
-import { levelOf as autoLoadLevel, allowedAt as autoLoadAllowed, admit as autoLoadAdmit, createInflight as autoLoadInflight, maxParallelFrom as autoLoadMaxParallel, parseMeminfo as autoLoadMeminfo, memoryUnreadable as autoLoadMemoryUnreadable,guardOff as autoLoadGuardOff, forcedLevel as autoLoadForced, isSubagentTool as autoLoadIsSubagent, createSubagentGate as autoLoadSubagentGate, noteAt as autoLoadNote, refusalReason as autoLoadRefusal, freshLevel as autoLoadFresh, pressureOf as autoLoadPressure, pressureParts as autoLoadPressureParts, createHistory as autoLoadHistory, createActivity as autoLoadActivity, publicView as autoLoadView } from './automation-load.mjs'
+import { levelOf as autoLoadLevel, allowedAt as autoLoadAllowed, admit as autoLoadAdmit, createInflight as autoLoadInflight, maxParallelFrom as autoLoadMaxParallel, parseMeminfo as autoLoadMeminfo, memoryUnreadable as autoLoadMemoryUnreadable,guardOff as autoLoadGuardOff, forcedLevel as autoLoadForced, isSubagentTool as autoLoadIsSubagent, createSubagentGate as autoLoadSubagentGate, noteAt as autoLoadNote, refusalReason as autoLoadRefusal, freshLevel as autoLoadFresh, pressureOf as autoLoadPressure, pressureParts as autoLoadPressureParts, createHistory as autoLoadHistory, createActivity as autoLoadActivity, publicView as autoLoadView, createPressureTracker as autoLoadPressureTracker, deploymentOf as autoLoadDeployment, pressureLogLine as autoLoadPressureLog } from './automation-load.mjs'
 import { applyOp as autoApplyPublished } from './automation-published.mjs'
 import { validateDefinition as teamValidate, versionOf as teamVersionOf, packOf as teamPackOf, teamInfoOf, copyRowOf as teamCopyRow, missingAppsOf as teamMissingApps, markOf as teamMarkOf, planUpdate as teamPlanUpdate, replaceTask as teamReplaceTask, mineOf as teamMineOf, WORKSPACE_ID_RE as TEAM_WORKSPACE_ID_RE } from './automation-team.mjs'
 import { stableStreak as autoSkillStreak, skillSlug as autoSkillSlug, skillParts as autoSkillParts, normalizeRecords as autoSkillsNormalize, dueTasks as autoSkillsDue, lessonOf as autoSkillLesson } from './automation-skills.mjs'
@@ -653,6 +653,9 @@ const kbMakeTrigger = (deps) => {
     let fired = 0
     let failed = 0
     let held = 0
+    // Null until the store lock gave a real queue snapshot: a failed tick must not look like an empty, recovered queue.
+    let oldestWaitingMs = null
+    let capacityUsed = null
     try {
       // How much room the machine has: asked BEFORE the store lock (it may read the machine), and never fatal. No answer means no
       // limit, which is what the tick did before the cap existed.
@@ -660,6 +663,7 @@ const kbMakeTrigger = (deps) => {
       if (typeof deps.capacity === 'function') {
         try { capacity = await deps.capacity() } catch (e) { capacity = null }
       }
+      capacityUsed = capacity
       const claimed = await store.mutate(async (tasks) => {
         const nowMs = now()
         const dueList = []
@@ -696,6 +700,13 @@ const kbMakeTrigger = (deps) => {
           }
         }
         held = dueList.length - pick.length
+        // The oldest due run still held behind the cap: the wait a person can observe, not the run that was just admitted.
+        const started = new Set(pick.map((x) => x.t.id))
+        let oldestHeldDue = null
+        for (const x of dueList) {
+          if (started.has(x.t.id) !== true && (oldestHeldDue === null || x.dueMs < oldestHeldDue)) oldestHeldDue = x.dueMs
+        }
+        oldestWaitingMs = oldestHeldDue === null ? 0 : Math.max(0, Math.round(nowMs - oldestHeldDue))
         const out = []
         for (const x of pick) {
           const t = x.t
@@ -765,7 +776,9 @@ const kbMakeTrigger = (deps) => {
     } finally {
       busy = false
     }
-    return { fired, failed, held }
+    const level = capacityUsed !== null && typeof capacityUsed === 'object' && (capacityUsed.level === 'ok' || capacityUsed.level === 'busy' || capacityUsed.level === 'high') ? capacityUsed.level : 'ok'
+    const guard = capacityUsed !== null && typeof capacityUsed === 'object' && typeof capacityUsed.guard === 'string' ? capacityUsed.guard : 'unavailable'
+    return { fired, failed, held, oldestWaitingMs, level, guard }
   }
   return { tick }
 }
@@ -2690,7 +2703,6 @@ function boot(ctx) {
       return autoLoadMaxParallel(process.env, mb)
     })()
     let kbLoadCache = null
-    let kbLoadHeld = 0
     // The level of the last reading (`{ at, level }`): what lightens a run. It is refreshed by every tick, paused or not, and ignored once
     // it is older than two minutes (`freshLevel`): an unknown level never lightens anything.
     let kbLoadLast = null
@@ -2719,6 +2731,11 @@ function boot(ctx) {
     } catch { /* No seam means no unattended Vault reads. */ }
     const kbRunActivity = autoLoadActivity()
     const kbLoadHistory = autoLoadHistory()
+    // Sustained pressure episodes are observed on the real scheduler ticks and reported through the existing admin log and load view.
+    // Deployment advice comes only from explicit trusted settings; when they are absent or disagree the advice stays neutral.
+    const kbPressureTracker = autoLoadPressureTracker({
+      scope: autoLoadDeployment(process.env, onCloudComputer(process.env)),
+    })
     const kbRememberRunSession = (id, taskId) => {
       kbRunSessions.add(id)
       kbRunSeen.delete(id)
@@ -2954,8 +2971,11 @@ function boot(ctx) {
       }
       let kybernosPct = null
       try { const total = osTotalmem(); if (total > 0) kybernosPct = (process.memoryUsage().rss / total) * 100 } catch (e) { kybernosPct = null }
+      const oldestWaitingMs = due.length > 0 ? Math.max(0, Math.round(nowMs - due[0].at)) : 0
       return autoLoadView(capacity, sample, due.length, { active: kbSubagentGate.active(), refused: kbSubagentRefused }, {
         held: due.length > 0 && (capacity.level !== 'ok' || capacity.inFlight >= capacity.allowed),
+        oldestWaitingMs,
+        sustained: kbPressureTracker.view(),
         waitingIds: due.map((d) => d.id),
         memory: { kybernosPct },
         points: { total: kbLoadHistory.series('total'), cpu: kbLoadHistory.series('cpu'), mem: kbLoadHistory.series('mem'), runs: kbLoadHistory.series('runs') },
@@ -3240,9 +3260,17 @@ function boot(ctx) {
     const kbTasksTick = async () => {
       if (autoSettingsPaused(await kbAutoSettingsRead()) === true) { kbLoadCapacity().catch(() => null); return { fired: 0, paused: true } }
       const r = await kbTasksTrigger.tick()
-      if (r !== null && typeof r === 'object' && Number.isSafeInteger(r.held) === true) {
-        if (r.held > 0 && r.held !== kbLoadHeld) { try { console.warn('[kybers] scheduled tasks: ' + r.held + ' run(s) waiting for the machine') } catch (e) { /* console */ } }
-        kbLoadHeld = r.held
+      if (r !== null && typeof r === 'object' && typeof r.skipped !== 'string' && typeof r.oldestWaitingMs === 'number') {
+        const observed = kbPressureTracker.observe({
+          at: Date.now(),
+          guard: r.guard,
+          level: r.level,
+          waiting: r.held,
+          oldestWaitingMs: r.oldestWaitingMs,
+        })
+        for (const event of observed.events) {
+          try { console.warn('[kybers] ' + autoLoadPressureLog(event)) } catch (e) { /* console unavailable */ }
+        }
       }
       kbAutoSkillsPass().catch(() => null)
       return r

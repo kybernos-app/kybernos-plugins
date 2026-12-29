@@ -20,6 +20,14 @@ export const MAX_PARALLEL_CEILING = 20
 
 /** A due run is never held back by load for longer than this: a loaded machine slows the automations, it does not freeze them. */
 export const HOLD_LIMIT_MS = 10 * 60000
+/** A real, unforced pressure reading must last this long before the admin log is told about it. */
+export const PRESSURE_SUSTAIN_MS = 5 * 60000
+/** Once alerted, pressure must stay gone this long before the episode is declared recovered (hysteresis). */
+export const PRESSURE_RECOVER_MS = 2 * 60000
+/** A due run held behind the cap for this long is a queue alert, before the anti-starvation start at HOLD_LIMIT_MS. */
+export const QUEUE_WAIT_ALERT_MS = 5 * 60000
+/** Explicit, trusted deployment mode for advice: `cloud` or `onprem` (also `on-prem`). Anything else stays neutral. */
+export const DEPLOYMENT_ENV = 'KYBERNOS_DEPLOYMENT'
 
 /** A started run that the engine has not reported as running after this long is no longer counted (it failed to start). */
 export const START_GRACE_MS = 2 * 60000
@@ -239,6 +247,153 @@ export const refusalReason = (level) => (level === 'high'
 /** The level of the last reading, when it is recent enough to act on, else null. `last` is `{ at, level }`. */
 export const freshLevel = (last, nowMs) => (last !== null && typeof last === 'object' && num(last.at) !== null && num(nowMs) !== null && nowMs - last.at <= LEVEL_FRESH_MS && LEVELS.indexOf(last.level) >= 0 ? last.level : null)
 
+// ── Sustained pressure alerts ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const DEPLOYMENT_SCOPES = Object.freeze(['cloud', 'onprem'])
+
+/**
+ * Which deployment the advice may speak for, from trusted explicit settings only: `KYBERNOS_DEPLOYMENT=cloud|onprem` (or `on-prem`), and the
+ * platform's own cloud-computer markers (already exposed as `onCloudComputer()`). A disagreement is unknown; absence is unknown, never « local
+ * therefore on-prem ». Unknown gets neutral advice.
+ */
+export const deploymentOf = (env, onCloud = false) => {
+  const raw = env !== null && typeof env === 'object' && typeof env[DEPLOYMENT_ENV] === 'string' ? env[DEPLOYMENT_ENV].trim().toLowerCase() : ''
+  const configured = raw === 'cloud' ? 'cloud' : raw === 'onprem' || raw === 'on-prem' ? 'onprem' : null
+  if (configured !== null) {
+    if (onCloud === true && configured !== 'cloud') return 'unknown'
+    return configured
+  }
+  return onCloud === true ? 'cloud' : 'unknown'
+}
+
+/** Fixed advice, never built from task names, paths, prompts or anything a person wrote. */
+export const PRESSURE_ADVICE = Object.freeze({
+  cloud: 'Cloud deployment: choose a higher-capacity plan for this computer if sustained pressure persists.',
+  onprem: 'On-premises deployment: move automations to a more powerful server if sustained pressure persists.',
+  unknown: 'Check memory and CPU use, reduce concurrent automations, or reschedule heavy runs.',
+})
+
+export const pressureAdvice = (scope) => (scope === 'cloud' ? PRESSURE_ADVICE.cloud : scope === 'onprem' ? PRESSURE_ADVICE.onprem : PRESSURE_ADVICE.unknown)
+
+const positiveMs = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : fallback)
+
+/**
+ * Tracks accumulated real pressure across scheduler ticks. An episode opens once either a `busy`/`high` level has lasted `sustainMs`, or a
+ * due run has been held behind the cap for `queueWaitMs`. It stays open until the machine is healthy (`level: 'ok'` and no due run held,
+ * `waiting: 0`) continuously for `recoverMs`; single healthy samples do not clear an episode. Only guarded, real readings (`guard: 'on'`) move the timers: forced drills and
+ * switched-off readings pause it, emit nothing, and show neither an alert nor advice. Every episode yields at most one alert event and one
+ * recovery event.
+ *
+ * `observe({ at, guard, level, waiting, oldestWaitingMs })` → `{ events, view }`. It never decides admissions, so anti-starvation is untouched.
+ * `view()` is the bounded shape `/kybernos/automation-load` may show; no ids, names, paths or prompts are accepted or returned.
+ */
+export const createPressureTracker = (opts = {}) => {
+  const o = opts !== null && typeof opts === 'object' ? opts : {}
+  const nowFn = typeof o.now === 'function' ? o.now : () => Date.now()
+  const clock = () => { const t = nowFn(); return num(t) === null ? Date.now() : t }
+  const sustainMs = positiveMs(o.sustainMs, PRESSURE_SUSTAIN_MS)
+  const recoverMs = positiveMs(o.recoverMs, PRESSURE_RECOVER_MS)
+  const queueWaitMs = positiveMs(o.queueWaitMs, QUEUE_WAIT_ALERT_MS)
+  const scope = DEPLOYMENT_SCOPES.indexOf(o.scope) >= 0 ? o.scope : 'unknown'
+  let active = false
+  let openedBy = null
+  let episodeAt = null
+  let pressureAt = null
+  let recoveryAt = null
+  let last = { at: null, level: 'ok', waiting: 0, oldestWaitingMs: 0, paused: false }
+
+  const view = () => {
+    const paused = last.paused === true
+    const shown = active === true && paused !== true
+    return {
+      active: shown,
+      paused,
+      level: last.level,
+      openedBy: shown ? openedBy : null,
+      forMs: shown && episodeAt !== null && last.at !== null ? Math.max(0, Math.round(last.at - episodeAt)) : 0,
+      waiting: last.waiting,
+      oldestWaitingMs: last.oldestWaitingMs,
+      scope,
+      advice: shown ? pressureAdvice(scope) : null,
+    }
+  }
+
+  const observe = (input) => {
+    const i = input !== null && typeof input === 'object' ? input : {}
+    const at = num(i.at) !== null ? i.at : clock()
+    const level = LEVELS.indexOf(i.level) >= 0 ? i.level : 'ok'
+    const waiting = Number.isSafeInteger(i.waiting) && i.waiting > 0 ? i.waiting : 0
+    const oldestWaitingMs = num(i.oldestWaitingMs) === null ? 0 : Math.max(0, Math.round(i.oldestWaitingMs))
+    const real = i.guard === 'on'
+    last = { at, level, waiting, oldestWaitingMs, paused: real !== true }
+    // Drills, the off switch and an unreadable guard never build an episode or recommend anything. An episode already open stays open,
+    // but its timers restart from the next real reading, so time spent in a drill cannot make pressure look sustained or recovered.
+    if (real !== true) {
+      pressureAt = null
+      recoveryAt = null
+      return { events: [], view: view() }
+    }
+    const loadPressure = level === 'busy' || level === 'high'
+    const queuePressure = waiting > 0 && oldestWaitingMs >= queueWaitMs
+    const pressured = loadPressure || queuePressure
+    const events = []
+    if (active !== true) {
+      recoveryAt = null
+      if (pressured !== true) {
+        pressureAt = null
+      } else {
+        if (pressureAt === null) pressureAt = at
+        const byLevel = loadPressure && at - pressureAt >= sustainMs
+        if (byLevel || queuePressure) {
+          active = true
+          openedBy = byLevel ? 'level' : 'queue'
+          episodeAt = at
+          recoveryAt = null
+          events.push({
+            type: 'alert',
+            scope,
+            level,
+            waiting,
+            oldestWaitingMs,
+            openedBy,
+            advice: pressureAdvice(scope),
+          })
+        }
+      }
+    } else if (level === 'ok' && waiting === 0) {
+      if (recoveryAt === null) recoveryAt = at
+      if (at - recoveryAt >= recoverMs) {
+        const durationMs = episodeAt === null ? 0 : Math.max(0, Math.round(at - episodeAt))
+        events.push({ type: 'recovery', scope, level, waiting, oldestWaitingMs, durationMs })
+        active = false
+        openedBy = null
+        episodeAt = null
+        pressureAt = null
+        recoveryAt = null
+      }
+    } else {
+      recoveryAt = null
+    }
+    return { events, view: view() }
+  }
+
+  return { observe, view }
+}
+
+/** One bounded admin-log line for one event. Closed labels and numbers only; never a task, a path, a prompt or a person. */
+export const pressureLogLine = (event) => {
+  const e = event !== null && typeof event === 'object' ? event : {}
+  const scope = DEPLOYMENT_SCOPES.indexOf(e.scope) >= 0 ? e.scope : 'unknown'
+  const whole = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0)
+  if (e.type === 'alert') {
+    const level = LEVELS.indexOf(e.level) >= 0 ? e.level : 'ok'
+    const opened = e.openedBy === 'level' || e.openedBy === 'queue' ? e.openedBy : 'unknown'
+    return 'automation pressure alert [' + scope + '] level=' + level + ' waiting=' + whole(e.waiting) + ' oldest_waiting_ms=' + whole(e.oldestWaitingMs) + ' opened_by=' + opened + '. ' + pressureAdvice(scope)
+  }
+  if (e.type === 'recovery') return 'automation pressure recovered [' + scope + '] after_ms=' + whole(e.durationMs)
+  return ''
+}
+
 /**
  * The sub-agents the automation runs have going, as leases: one per call let through, ending after SUBAGENT_LEASE_MS or when
  * `release()` is told a child ended (the oldest lease goes). `decide(level)` says whether one more call may start now.
@@ -331,7 +486,7 @@ const ID = /^[A-Za-z0-9_.-]{1,80}$/
 const wholeAtLeast = (v, min) => (Number.isSafeInteger(v) && v >= min ? v : min)
 const seriesOf = (list, n) => (Array.isArray(list) ? list.slice(-n).map((v) => (num(v) === null ? null : Math.max(0, Math.min(100, Math.round(v))))) : [])
 
-/** What the page shows: the level, how close it is to the top, why, the room, and the runs waiting. Never a path, an id or a prompt. */
+/** What the page shows: the level, how close it is to the top, why, the room, the runs waiting and any sustained episode. Never a path, an id or a prompt. */
 export const publicView = (capacity, sample, waiting, subagents, extra) => viewOf(capacity, sample, waiting, subagents, extra)
 
 const viewOf = (capacity, sample, waiting, subagents, extra) => {
@@ -343,6 +498,21 @@ const viewOf = (capacity, sample, waiting, subagents, extra) => {
   const kybernosPct = num(memory.kybernosPct) === null ? null : Math.max(0, Math.min(100, Math.round(memory.kybernosPct)))
   const usedPct = availPct === null ? null : 100 - availPct
   const lighter = capacity.level === 'busy' || capacity.level === 'high'
+  const rawSustained = x.sustained !== null && typeof x.sustained === 'object' ? x.sustained : null
+  const guardOn = capacity.guard === undefined || capacity.guard === 'on'
+  const sustainedActive = guardOn && rawSustained !== null && rawSustained.active === true && rawSustained.paused !== true
+  const sustainedScope = rawSustained !== null && typeof rawSustained.scope === 'string' && DEPLOYMENT_SCOPES.indexOf(rawSustained.scope) >= 0 ? rawSustained.scope : 'unknown'
+  const sustainedLevel = rawSustained !== null && LEVELS.indexOf(rawSustained.level) >= 0 ? rawSustained.level : (LEVELS.indexOf(capacity.level) >= 0 ? capacity.level : 'ok')
+  const sustained = {
+    active: sustainedActive,
+    paused: guardOn !== true || (rawSustained !== null && rawSustained.paused === true),
+    level: sustainedLevel,
+    openedBy: sustainedActive && (rawSustained.openedBy === 'level' || rawSustained.openedBy === 'queue') ? rawSustained.openedBy : null,
+    forMs: sustainedActive && rawSustained !== null ? wholeAtLeast(rawSustained.forMs, 0) : 0,
+    oldestWaitingMs: rawSustained !== null ? wholeAtLeast(rawSustained.oldestWaitingMs, 0) : 0,
+    scope: sustainedScope,
+    advice: sustainedActive ? pressureAdvice(sustainedScope) : null,
+  }
   const runs = (Array.isArray(x.runs) ? x.runs : []).filter((r) => r !== null && typeof r === 'object' && typeof r.taskId === 'string' && ID.test(r.taskId)).slice(0, 50).map((r) => ({
     taskId: r.taskId,
     sessions: wholeAtLeast(r.sessions, 1),
@@ -366,10 +536,12 @@ const viewOf = (capacity, sample, waiting, subagents, extra) => {
     allowed: Number.isSafeInteger(capacity.allowed) ? capacity.allowed : 0,
     maxParallel: Number.isSafeInteger(capacity.maxParallel) ? capacity.maxParallel : DEFAULT_MAX_PARALLEL,
     waiting: Number.isSafeInteger(waiting) && waiting > 0 ? waiting : 0,
+    oldestWaitingMs: wholeAtLeast(x.oldestWaitingMs, 0),
     memAvailablePct: availPct,
     loadPerCpu: num(sample && sample.loadPerCpu) === null ? null : Math.round(sample.loadPerCpu * 100) / 100,
     // What the micro-graphs and the rows draw: the last readings, the two signals apart, the memory split, the runs going, who waits.
     held: x.held === true,
+    sustained,
     waitingIds: (Array.isArray(x.waitingIds) ? x.waitingIds : []).filter((id) => typeof id === 'string' && ID.test(id)).slice(0, 100),
     series: { total: seriesOf(pts.total, HISTORY_POINTS), cpu: seriesOf(pts.cpu, HISTORY_POINTS), mem: seriesOf(pts.mem, HISTORY_POINTS), runs: (Array.isArray(pts.runs) ? pts.runs : []).slice(-HISTORY_POINTS).map((v) => (num(v) === null ? null : wholeAtLeast(Math.round(v), 0))) },
     cpu: { pressure: parts.cpu, loadPerCpu: num(sample && sample.loadPerCpu) === null ? null : Math.round(sample.loadPerCpu * 100) / 100 },
