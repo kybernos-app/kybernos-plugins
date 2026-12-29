@@ -41,15 +41,42 @@ const PROTOS = [['openai-completions', 'OpenAI Chat'], ['openai-responses', 'Ope
 const accessModel = m => textM(m) && m.id === `${m.route}/${m.m}` && m.id.split('/').every(part => /^[a-zA-Z0-9][a-zA-Z0-9_.:@+-]{0,255}$/.test(part) && !Object.hasOwn(Object.prototype, part));
 const accessRoutes = x => [...new Set(msOf(x).filter(accessModel).map(m => m.route))];
 const accessTab = enabled => ML.access && enabled ? [['access', mqT('Accès', 'Access'), 'lock']] : [];
+const accessParent = (scope, key) => scope === 'models' ? ML.access.providers[key.split('/')[0]] : undefined;
+const accessAllowed = (agents, parent) => agents.filter(a => !parent || (Array.isArray(parent) && parent.includes(a.id)));
+const accessSave = (scope, key, change, revision) => busyO('access', async () => {
+  const result = await mlJ('/kybernos-auto/routing/access', { scope, key, ...change, revision });
+  await MLREAD.access();
+  if (result?.code === 'changed') throw new Error(mqT('Les accès ont changé. Vérifie la nouvelle règle.', 'Access changed. Review the latest rule.'));
+  const expected = change.selected || (change.blocked ? 'blocked' : undefined);
+  return result?.ok === true && ML.access?.revision === result.revision && JSON.stringify(ML.access?.[scope]?.[key]) === JSON.stringify(expected);
+}, saved => saved ? mqT('Accès enregistré', 'Access saved') : mqT('Accès non confirmé. Recharge la page.', 'Access not confirmed. Reload the page.'));
+let accessDraft = null;
+const accessPicker = () => {
+  const { key, agents, selected } = accessDraft;
+  const row = a => {
+    const name = a.name || mqT('Sous-agent', 'Subagent'), ref = a.id.slice(0, 8);
+    return it('user', name, ref, `<button class="msw" role="switch" data-k="agent${h(a.id)}" data-a="moagentflip:${h(a.id)}" aria-label="${h(name + ' · ' + ref)}" aria-checked="${selected.has(a.id)}"><i></i></button>`);
+  };
+  const hint = mqT('Seules les sessions sélectionnées pourront utiliser cette connexion. Une nouvelle session du même nom ne récupère pas cet accès.', 'Only the selected sessions can use this connection. A new session with the same name does not inherit access.');
+  const save = selected.size ? btnS('moagentsave', mqT(`Enregistrer (${selected.size})`, `Save (${selected.size})`), 'dark') : `<button class="bt dark" disabled>${mqT('Enregistrer', 'Save')}</button>`;
+  dlg(mqT('Choisir les sous-agents', 'Choose subagents'), `<p><strong>${h(key)}</strong></p><p class="hint">${hint}</p>` + long('agentAccess', agents, row, mqT('Aucune session admissible.', 'No eligible sessions.'), 6), cancelO() + save);
+};
 const accessPanel = (scope, keys) => {
   const rows = keys.map(key => {
-    const parent = scope === 'models' && ML.access.providers[key.split('/')[0]];
+    const parent = accessParent(scope, key);
     const own = ML.access[scope][key];
-    const label = parent ? mqT('Accès limité par le fournisseur', 'Restricted by the provider') : own === 'managed' ? mqT('Règle gérée séparément', 'Managed separately') : own ? mqT('Bloqué pour les sous-agents', 'Blocked for subagents') : mqT('Autorisé pour les sous-agents', 'Allowed for subagents');
-    const action = parent || own === 'managed' ? '' : waitB('access', own ? mqT('Autoriser', 'Allow') : mqT('Bloquer', 'Block'), `moaccess:${scope}|${key}`, 'soft');
-    return it(own || parent ? 'lock' : 'users', key, label, action);
+    const locked = parent === 'blocked' || parent === 'managed' || own === 'managed';
+    const limited = Array.isArray(own), inherited = Array.isArray(parent);
+    const count = limited ? own.filter(id => !inherited || parent.includes(id)).length : inherited ? parent.length : 0;
+    const label = locked && parent ? mqT('Accès limité par le fournisseur', 'Restricted by the provider') : own === 'managed' ? mqT('Règle gérée séparément', 'Managed separately') : own === 'blocked' ? mqT('Bloqué pour les sous-agents', 'Blocked for subagents') : limited || inherited ? mqT(`Sessions autorisées : ${count}`, `Allowed sessions: ${count}`) : mqT('Autorisé pour les sous-agents', 'Allowed for subagents');
+    const choose = !locked && accessAllowed(ML.access.agents || [], parent).length ? btnS(`moagents:${scope}|${key}`, mqT('Choisir', 'Choose')) : '';
+    const action = locked ? '' : waitB('access', own ? inherited ? mqT('Hériter', 'Inherit') : limited ? mqT('Tout autoriser', 'Allow all') : mqT('Autoriser', 'Allow') : mqT('Bloquer', 'Block'), `moaccess:${scope}|${key}`, 'soft');
+    const deny = limited ? btnS(`modeny:${scope}|${key}`, mqT('Bloquer', 'Block')) : '';
+    return it(own || parent ? 'lock' : 'users', key, label, locked ? '' : `<div class="rowb model-access-actions">${ML.busy.access ? '' : choose + deny}${action}</div>`);
   });
-  return sec(mqT('Chats délégués', 'Delegated chats'), rows, '', mqT('Ces règles concernent les sous-agents du chat Kybernos. Elles ne changent ni ton chat principal ni les programmes externes.', 'These rules apply to Kybernos chat subagents. They do not change your main chat or external programs.'));
+  const reload = waitB('access', mqT('Actualiser', 'Refresh'), 'moagentrefresh', 'soft', 'refresh-cw');
+  const tip = ML.access.agents?.length ? mqT('Les droits individuels suivent la session du sous-agent, pas son nom.', 'Individual access follows the subagent session, not its name.') : mqT('Après le démarrage d’un sous-agent, actualise la liste pour le choisir.', 'After a subagent starts, refresh to select it.');
+  return sec(mqT('Chats délégués', 'Delegated chats'), rows, reload, tip + ' ' + mqT('Ces règles ne changent ni ton chat principal ni les programmes externes.', 'These rules do not change your main chat or external programs.'));
 };
 const VP = {
   access: x => accessPanel('providers', accessRoutes(x)),
@@ -192,15 +219,27 @@ const areaK = (id, l, help = '') => fdL(id, l, '', '', 'password', help), linkO 
 const workO = async (a, f) => { const b = $(`#dlg [data-a="${CSS.escape(a)}"]`), was = b?.innerHTML; if (b?.disabled) return null; if (b) { b.disabled = true; b.textContent = mqT('Un instant…', 'One moment…'); } $('#dlg .merr')?.remove(); const r = await mlTry(f); if (b?.isConnected) { b.disabled = false; b.innerHTML = was; } if (r?.bad || r === false) { errO(r?.bad || NOTO()); return null; } return r ?? true; };
 const jobTick = async () => { const was = ML.job; await MLREAD.job(); const j = ML.job; if (j?.running) { if (S.page === 'mlocal') quiet(); return void setTimeout(jobTick, 900); } if (!was?.running || !j) return; const t = String(j.cible || ''), w = W1(); ML.locNow = true; await MLREAD.loc(); if (j.ok === true) { delete ML.jobBad[t]; delete ML.jobBad._; const c = locL()?.find(x => x.target === t); if (c?.chats && !c.chat) { await w.wire(c.id); await mlTry(() => mlS('read', true)); } mlDraw(mqT(`${t} est prêt`, `${t} is ready`)); } else { if (j.annule !== true) { const why = w?.why(j.ligne || j.cmd) || mqT('L’installation a échoué', 'The install failed'); ML.jobBad[locL()?.some(x => x.target === t) ? t : '_'] = why; } mlDraw(j.annule ? mqT('Arrêté', 'Stopped') : ''); } };
 Object.assign(A, {
-  moaccess: value => busyO('access', async () => {
-    const [scope, key] = cutO(value), snapshot = ML.access;
-    if (!snapshot || !['providers', 'models'].includes(scope)) return false;
-    const blocked = !snapshot[scope][key];
-    const result = await mlJ('/kybernos-auto/routing/access', { scope, key, blocked, revision: snapshot.revision });
-    await MLREAD.access();
-    if (result?.code === 'changed') throw new Error(mqT('Les accès ont changé. Vérifie la nouvelle règle.', 'Access changed. Review the latest rule.'));
-    return result?.ok === true && ML.access?.revision === result.revision && ML.access?.[scope]?.[key] === (blocked ? 'blocked' : undefined);
-  }, saved => saved ? mqT('Accès enregistré', 'Access saved') : mqT('Accès non confirmé. Recharge la page.', 'Access not confirmed. Reload the page.')),
+  moagentrefresh: () => busyO('access', async () => { await MLREAD.access(); return !!ML.access; }, ok => ok ? '' : NOTO()),
+  moaccess: value => {
+    const [scope, key] = cutO(value), own = ML.access[scope][key];
+    const change = own && accessParent(scope, key) ? { inherit: true } : { blocked: !own };
+    return accessSave(scope, key, change, ML.access.revision);
+  },
+  modeny: value => { const [scope, key] = cutO(value); return accessSave(scope, key, { blocked: true }, ML.access.revision); },
+  moagents: value => {
+    const [scope, key] = cutO(value), own = ML.access[scope][key];
+    const agents = accessAllowed(ML.access.agents, accessParent(scope, key));
+    accessDraft = { scope, key, agents, revision: ML.access.revision, selected: new Set(agents.filter(a => Array.isArray(own) && own.includes(a.id)).map(a => a.id)) };
+    MK.filt.agentAccess = ''; MK.pg.agentAccess = 0; MK.dlg = accessPicker; accessPicker();
+  },
+  moagentflip: id => {
+    const { selected } = accessDraft; selected.has(id) ? selected.delete(id) : selected.add(id);
+    redraw('agent' + id); return 'keep';
+  },
+  moagentsave: () => {
+    const { scope, key, selected, revision } = accessDraft; A.close(); accessDraft = null;
+    return accessSave(scope, key, { selected: [...selected] }, revision);
+  },
   mogo: id => { const x = PV1(id); if (!x) return; TB = { of: 'prov|' + id, k: 'link' }; A.mkgo('prov|' + id); if (x.st === 'none' && (x.kind === 'free' || x.kind === 'key')) A.mokey(id); }, monav: k => A.nav(k), modet: id => { delete ML.det[id]; draw(); detL(id); }, moopen: v => mlP('open', v), mochat: id => mlP('openChat', chOf(id)?.sid || id), mocloud: () => mlS('cloud', 'account'), mogpu: () => mlS('cloud', 'gpu'), mousage: k => { UX.tab = k; A.nav('musage'); },
   moway: a => { const [n, k] = cutO(a); ML.way = { ...ML.way, [n]: k }; redraw('moway:' + a); },
   mokey: id => { const x = PV1(id), t = x?.t || ML.cat?.find(y => y.id === id)?.t || id, url = x?.getKey || x?.doc; dlg(mqT(`Clé de ${h(t)}`, `Key of ${h(t)}`), areaK('mv', mqT('Colle ta clé', 'Paste your key')) + `<p class="hint">${mqT('Elle reste sur cet ordinateur et n’est jamais remontrée. Kybernos la vérifie sans rien dépenser.', 'It stays on this computer and is never shown again. Kybernos checks it, without spending anything.')}</p>${linkO(url, mqT('Où trouver cette clé ?', 'Where do I find this key?'))}`, cancelO() + btnS('mokey2:' + id, mqT('Vérifier et enregistrer', 'Check and save'), 'dark'), 'sm'); $('#mv').focus(); },

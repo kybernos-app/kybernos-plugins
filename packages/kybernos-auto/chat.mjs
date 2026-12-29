@@ -857,6 +857,7 @@ export function createChatRouting (io) {
   /** `agent/pre-step`: keep work advice independent of permission to select a model. */
   async function onPreStep (payload, next) {
     const child = payload?.agent
+    io.observeDelegation?.(child)
     if (estMembre(child)) {
       const id = child.session.header.parentSession
       const parent = agentsVus.get(id)?.deref()

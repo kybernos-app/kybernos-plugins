@@ -25,7 +25,7 @@ import { SCOPES, cleDeRoute, etendre, modelesConnus, refuserListe, scopeEnVigueu
 import { creerClesRefusees, empreinteDeCle } from './cles.mjs'
 import { installerGarde } from './garde-prive.mjs'
 import { writeGuard } from './session-guard.mjs'
-import { createAgentAccessStore, validateAgentAccess } from './agent-access.mjs'
+import { createAgentAccessStore, createDelegationDirectory, validateAgentAccess } from './agent-access.mjs'
 import { createHash as accessHash } from 'node:crypto'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, creationGpu, lecteurJson, maxima, scoresTexte } from './scores.mjs'
@@ -724,7 +724,10 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
   // The providers whose key was refused, for every chat, the tasks and the teams (cles.mjs).
   const refuseesFichier = join(home, 'kybernos', 'refused-keys.json')
   const cles = creerClesRefusees({ lire: () => lireObjet(refuseesFichier), ecrire: (o) => writeFileAtomically(refuseesFichier, JSON.stringify(o) + '\n'), empreinte: async (route) => empreinteDeCle(route, await cleActuelle(route)), now: horloge, log: journal })
+  const delegations = createDelegationDirectory()
   const chat = createChatRouting({
+    observeDelegation: delegations.observe,
+    verifiedRole: delegations.resolve,
     agentAccess: createAgentAccessStore(join(home, 'kybernos')).read,
     clesRefusees: () => cles.routes(),
     refuserCle: (route) => cles.refuser(route),
@@ -794,7 +797,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
       recettes: n.recettes.map((x) => ({ id: x.id, text: x.text, recipe: x.recipe, pending: x.pending === true, uses: Number.isFinite(c[x.id]) ? c[x.id] : 0 }))
     }
   }
-  return { chat, pool, cles, vueMemoire, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier, recettesFichier, cartesDossier } }
+  return { chat, pool, cles, vueMemoire, delegations, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier, recettesFichier, cartesDossier } }
 }
 
 /** The workers (external coding agents) as the page shows them: plan usage, next-task model, tasks this week. Read-only. */
@@ -941,29 +944,46 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
   // The screen can toggle one delegated-chat restriction, never replace team grants.
   const grants = createAgentAccessStore(join(home, 'kybernos'))
   const revision = policy => accessHash('sha256').update(JSON.stringify(policy)).digest('hex')
-  const scopes = table => Object.fromEntries(Object.entries(table).map(([id, roles]) => [id, roles.length ? 'managed' : 'blocked']))
+  const managed = roles => roles?.some(role => !/^session\/[a-f0-9]{64}$/.test(role))
+  const scopes = table => Object.fromEntries(Object.entries(table).map(([id, roles]) =>
+    [id, !roles.length ? 'blocked' : managed(roles) ? 'managed' : roles.map(role => role.slice(8))]))
   webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/access', handler: async (req, res) => {
     res.setHeader?.('Cache-Control', 'no-store')
     if (!lireOrigine(req, res) || !ecritureAutorisee(req, res)) return
     const reject = (status, code) => envoyer(res, status, { ok: false, code })
     if (!['GET', 'POST'].includes(req.method)) return reject(405, 'method')
-    const edit = req.method === 'POST' ? await lireCorps(req, res, 4096) : undefined
+    const edit = req.method === 'POST' ? await lireCorps(req, res, 16384) : undefined
     if (edit === null) return
     try {
       const policy = grants.read()
+      const agents = routage.delegations?.list() || []
       if (edit !== undefined) {
-        const { scope, key, blocked } = edit
-        if (Object.keys(edit).sort().join(',') !== 'blocked,key,revision,scope' || !['providers', 'models'].includes(scope) ||
-            typeof key !== 'string' || typeof blocked !== 'boolean') return reject(400, 'invalid')
+        const { scope, key, blocked, selected } = edit
+        const fields = Object.keys(edit).sort().join(',')
+        const individual = fields === 'key,revision,scope,selected'
+        const inherit = fields === 'inherit,key,revision,scope' && edit.inherit === true && scope === 'models'
+        if (!['providers', 'models'].includes(scope) || typeof key !== 'string' ||
+            (!individual && !inherit && (fields !== 'blocked,key,revision,scope' || typeof blocked !== 'boolean'))) return reject(400, 'invalid')
         try { validateAgentAccess({ providers: {}, models: {}, [scope]: { [key]: [] } }) } catch { return reject(400, 'invalid') }
         if (edit.revision !== revision(policy)) return reject(409, 'changed')
-        if (policy[scope][key]?.length) return reject(409, 'managed')
-        if (!blocked && scope === 'models' && Object.hasOwn(policy.providers, key.split('/')[0])) return reject(409, 'inherited')
-        if (blocked) policy[scope][key] = []
+        if (managed(policy[scope][key])) return reject(409, 'managed')
+        const parent = scope === 'models' ? policy.providers[key.split('/')[0]] : undefined
+        if (individual) {
+          const known = new Set(agents.map(a => a.id))
+          if (!Array.isArray(selected) || !selected.length || new Set(selected).size !== selected.length ||
+              selected.some(id => !known.has(id))) return reject(400, 'invalid')
+          const roles = selected.map(id => `session/${id}`)
+          if (parent && roles.some(role => !parent.includes(role))) return reject(409, 'inherited')
+          policy[scope][key] = roles
+        } else if (inherit) {
+          if (!parent?.length || managed(parent)) return reject(409, 'inherited')
+          delete policy.models[key]
+        } else if (blocked) policy[scope][key] = []
+        else if (parent) return reject(409, 'inherited')
         else delete policy[scope][key]
         grants.write(policy)
       }
-      envoyer(res, 200, { ok: true, revision: revision(policy), providers: scopes(policy.providers), models: scopes(policy.models) })
+      envoyer(res, 200, { ok: true, revision: revision(policy), agents, providers: scopes(policy.providers), models: scopes(policy.models) })
     } catch { return reject(503, 'unavailable') }
   } })
 
