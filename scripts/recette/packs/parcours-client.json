@@ -1,0 +1,61 @@
+{
+  "id": "parcours-client",
+  "lane": 1,
+  "title": { "en": "Client journey: admin and member", "fr": "Parcours client : admin et membre" },
+  "summary": {
+    "en": "Team spaces, members, request attribution and the plan an admin or a member sees.",
+    "fr": "Équipe, espaces de travail, attribution des requêtes et formule visible par l’admin ou le membre."
+  },
+  "patterns": [
+    "packages/kybernos-cloud/workspace",
+    "packages/kybernos-cloud/team",
+    "packages/kybernos-cloud/client.js",
+    "packages/kybernos-cloud/index.js",
+    "packages/kybernos-cloud/kyby-account.mjs",
+    "packages/kybernos-cloud/account-state.mjs"
+  ],
+  "cases": [
+    {
+      "ref": "REC-CLI-01",
+      "title": { "en": "Workspace members: eligibility, roles and stale answers", "fr": "Membres d’un espace : éligibilité, rôles et réponses périmées" },
+      "script": "packages/kybernos-cloud/test-workspace-members.mjs",
+      "severity": "p2",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-CLI-02",
+      "title": { "en": "Team menu: spaces, plan card by role and switch wait", "fr": "Menu d’équipe : espaces, carte de formule par rôle et attente de bascule" },
+      "script": "packages/kybernos-cloud/test-teams-menu.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-CLI-03",
+      "title": { "en": "Request attribution: privacy and bounded store", "fr": "Attribution d’une requête : confidentialité et stockage borné" },
+      "script": "packages/kybernos-cloud/test-workspace-attribution.mjs",
+      "severity": "p2",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-CLI-04",
+      "title": { "en": "Account data is not served by a team's own DSH", "fr": "Les données du compte ne sont pas servies par le DSH propre à une équipe" },
+      "script": "packages/kybernos-cloud/test-team-personal-only.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-CLI-05",
+      "title": { "en": "Team DSH launcher: home, port, start and stop", "fr": "Lanceur du DSH d’une équipe : dossier, port, démarrage et arrêt" },
+      "script": "packages/kybernos-cloud/test-team-instances.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-CLI-06",
+      "title": { "en": "Account state from DSH: refused token, pairing and team plan", "fr": "État du compte vu de DSH : jeton refusé, appairage et formule d’équipe" },
+      "script": "packages/kybernos-cloud/test-account-state.mjs",
+      "severity": "p2",
+      "level": "critical"
+    }
+  ]
+}

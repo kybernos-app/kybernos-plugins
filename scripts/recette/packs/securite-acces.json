@@ -1,0 +1,70 @@
+{
+  "id": "securite-acces",
+  "lane": 3,
+  "title": { "en": "Access security", "fr": "Sécurité des accès" },
+  "summary": {
+    "en": "Role rules, shared links, session guard and fleet access boundaries.",
+    "fr": "Règles de rôles, liens partagés, garde de session et frontières d’accès de la flotte."
+  },
+  "patterns": [
+    "packages/kybernos-db/access/",
+    "packages/kybernos-db/core/roles.mjs",
+    "packages/kybernos-db/session-guard.mjs",
+    "packages/kybernos-db/share",
+    "packages/kybernos-db/lib-share",
+    "packages/kybernos-db/client.js",
+    "packages/kybernos-db/index.js",
+    "packages/kybernos-cloud/fleet-access.mjs"
+  ],
+  "cases": [
+    {
+      "ref": "REC-SEC-01",
+      "title": { "en": "Roles, profiles and people: rights on the page and through tools", "fr": "Rôles, profils et personnes : droits sur la page et via les outils" },
+      "script": "packages/kybernos-db/test-rights.mjs",
+      "severity": "p1",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-SEC-02",
+      "title": { "en": "Business rules stay inactive until configured", "fr": "Les règles métier restent inactives tant qu’elles ne sont pas configurées" },
+      "script": "packages/kybernos-db/test-rule-admin.mjs",
+      "severity": "p2",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-SEC-03",
+      "title": { "en": "Shared dashboard: sealing with a password and snapshot limits", "fr": "Tableau de bord partagé : scellement par mot de passe et limites de l’instantané" },
+      "script": "packages/kybernos-db/test-share.mjs",
+      "severity": "p1",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-SEC-04",
+      "title": { "en": "Two share links asked at once are both recorded", "fr": "Deux liens de partage demandés en même temps sont enregistrés tous les deux" },
+      "script": "packages/kybernos-db/test-share-race.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-SEC-05",
+      "title": { "en": "Agent share service: check, publish, update and revoke", "fr": "Service de partage de l’agent : vérifier, publier, mettre à jour et révoquer" },
+      "script": "packages/kybernos-db/test-share-service.mjs",
+      "severity": "p1",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-SEC-06",
+      "title": { "en": "Fleet access tickets: scope and expiry", "fr": "Tickets d’accès de la flotte : portée et expiration" },
+      "script": "packages/kybernos-cloud/test-fleet-access.mjs",
+      "severity": "p1",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-SEC-07",
+      "title": { "en": "Signed-session write guard copies stay honest", "fr": "Les copies du garde de session signée restent conformes" },
+      "script": "scripts/test-session-guard.mjs",
+      "severity": "p1",
+      "level": "critical"
+    }
+  ]
+}
