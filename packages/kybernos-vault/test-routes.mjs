@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough, Readable } from 'node:stream'
 import { createVaultRoutes, IMPORT_LIMIT } from './vault-routes.mjs'
+import { createFeeds } from './vault-feeds.mjs'
+import { reviewHistory } from './vault-notices.mjs'
 import { mountRoutes, registerVaultRoutes, hostOK } from './host-routes.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { AUTHORITY, OTHER_SECRET, SESSION_SECRET, browserHeaders, sessionCookie } from './lib-session-test.mjs'
@@ -127,9 +129,49 @@ console.log('── on a cloud computer: nothing is stored there (vault lot 2) �
     ok(path.slice(15) + ' on a cloud computer → 409 on_cloud_computer, and the value is not in the answer', r.status === 409 && r.json?.error === 'on_cloud_computer' && !JSON.stringify(r.json).includes(PW), r.json)
   }
   ok('… and none of it reached Hands', calls === 0, calls)
+  const cloud = await GET(routes, '/kybernos-vault/status')
+  ok('the dedicated module sees cloud as unavailable and never opens a local vault', cloud.json.cloudComputer && cloud.json.readOnly && !cloud.json.available && calls === 0)
   ok('the list still answers there (an empty vault, for the page)', (await GET(routes, '/kybernos-vault/list')).status === 200)
 }
 
+console.log('── live numbers: independent stop handles without reads ──')
+{
+  let reads = 0, locked = false
+  const feeds = createFeeds({ call: async () => { reads++; return { status: 200, body: '{"v":3}' } } })
+  const grant = path => feeds.grant({ chat: 'opaque-chat', entry: ROW, feed: { url: 'https://service.test/hidden', origin: 'https://service.test', path, every: 60, label: 'Count' } })
+  const a = grant('v'), b = grant('other')
+  const routes = createVaultRoutes({ feeds, seam: { hands: async () => ({ call: async () => ({ locked }) }) } })
+  const url = '/kybernos-vault/feeds', phone = { headers: { ...browserHeaders(), 'x-kybernos-tunnel': '1' } }
+  const r = await GET(routes, url), item = r.json.feeds[0]
+  ok('management reveals neither grant, chat ID, address nor value', r.json.feeds.length === 2 && ![a.id, b.id, 'opaque-chat', 'service.test', 'points'].some(k => r.text.includes(k)) && reads === 0)
+  const body = { op: 'stop', stopId: item.stopId, confirm: true }
+  ok('a stop handle cannot read a number', !(await feeds.read(item.stopId)).ok && reads === 0)
+  ok('a linked phone can neither list nor stop', (await GET(routes, url, phone)).status === 403 && (await POST(routes, url, body, phone)).status === 403)
+  locked = true
+  ok('a locked vault neither lists nor stops', (await GET(routes, url)).status === 423 && (await POST(routes, url, body)).status === 423)
+  locked = false
+  ok('unconfirmed stop rejected', (await POST(routes, url, { ...body, confirm: false })).status === 400 && feeds.list().length === 2)
+  ok('stop exactly one, leave the other in the same chat untouched', (await POST(routes, url, body)).json.stopped === true && feeds.list().length === 1 && feeds.list()[0].id === b.id && reads === 0)
+  const newer = grant('v')
+  ok('a stale stop does not stop a replacement', (await POST(routes, url, body)).json.stopped === false && feeds.list().some(g => g.id === newer.id) && reads === 0)
+  ok('stale edits and deletes do not reach the store', await (async () => {
+    const calls = [], fake = createVaultRoutes({ seam: { hands: async () => ({ call: async op => { calls.push(op); return [ROW] } }) } })
+    for (const action of ['update', 'remove']) if ((await POST(fake, '/kybernos-vault/' + action, { id: ROW.id, name: 'New', updatedAt: 1 })).json.error !== 'changed') return false
+    return calls.join() === 'list,list'
+  })())
+}
+{
+  const day = 864e5, at = day * 500, entry = { ...ROW, access: ['chats'] }
+  const added = { itemId: entry.id, at: 1, action: 'add' }, used = { itemId: entry.id, action: 'use', at: at - day, by: 'direct ws:books' }
+  const history = (...rows) => reviewHistory([entry], rows, at)
+  ok('no age or scope inference without the original add', !history(used, used).reviews.length && !history().inactive.length)
+  ok('a year of recorded inactivity is reviewable without any automatic deletion', history(added).inactive[0] === entry.id && !history(added, used).inactive.length)
+  ok('a single workspace is only suggested when all recorded uses agree', history(added, used, { ...used, at: at - 2 * day }).reviews[0]?.workspace === 'books' && !history(added, used, { ...used, by: 'direct ws:shop' }).reviews.length && !history(added, used, { ...used, by: null }).reviews.length)
+  ok('no workspace suggestions for restricted items', !reviewHistory([{ ...entry, access: ['chats', 'workspace:shop'] }], [added, used, used], at).reviews.length)
+  const same = workspace => { const event = { ...used, by: 'direct ws:' + workspace }; return history(added, event, event).reviews[0]?.workspace }
+  ok('workspace labels retain spaces, dots and colons, but not ambiguous suffixes', ['My Space','team.alpha','org:west'].every(s => same(s) === s) && !same('shop ws:other'))
+  ok('a future use cannot support an inactivity reminder', !history(added, { ...used, at: at + day }).reviews.length)
+}
 console.log('── payments: the panel routes ──')
 {
   const RID = 'pay-' + 'c3'.repeat(12)
@@ -144,6 +186,10 @@ console.log('── payments: the panel routes ──')
   const p = await GET(withQuery(routes), '/kybernos-vault/pay/pending?session=chat-1')
   ok('pending: asks Hands for this chat only and lists its requests with the words for the owner', p.status === 200 && calls[0][0] === 'payPending' && calls[0][1].chat === 'chat-1' && p.json.requests.length === 1 && p.json.requests[0].requestId === RID && p.json.requests[0].view.title.en === 'Pay 49.90 EUR to shop.test?' && p.json.requests[0].needsCvv === true, p.json)
   ok('pending: no card number, no expiry, no code anywhere in the answer', !p.text.includes(NUM) && !/"(number|expiry|cvv|holder)"/.test(p.text))
+  pending = [{ ...row, chat: 'dummy-chat' }, { ...row, chat: 'expired', expiresAt: 1 }, row]
+  const links = await GET(routes, '/kybernos-vault/pay/links')
+  ok('home: only live links with a chat, amount and shop, never form details', links.json.links.length === 1 && links.json.links[0].amount.value === 49.9 && links.json.links[0].shop === row.shop.origin && !/checkout|needsCvv|last4|fields|submit|expired/.test(links.text))
+  ok('home: no payment links through a phone', !(await GET(routes, '/kybernos-vault/pay/links', { headers: { ...browserHeaders(), 'x-kybernos-tunnel': '1' } })).json.links.length)
   pending = []
   ok('pending: nothing waiting is an empty list, not an error', (await GET(withQuery(routes), '/kybernos-vault/pay/pending')).json.requests.length === 0)
   calls.length = 0

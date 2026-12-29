@@ -76,13 +76,28 @@ test('clipboard cleanup waits 30 seconds, respects newer text and handles write-
 })
 
 test('a legacy limit is visible and can only be removed after confirming; no payment is executed', async () => {
-  const items = src('vault-items.js'), A = {}, VLT = { readonly: false }, card = { kind: 'card', name: 'Example', id: 'one', payMode: 'auto', autoLimit: 20, currency: 'EUR' }
+  const items = src('vault-items.js'), A = {}, VLT = { readonly: false }, card = { kind: 'card', name: 'Example', id: 'one', updatedAt: 42, payMode: 'auto', autoLimit: 20, currency: 'EUR' }
   let confirm, write
   const render = runInNewContext(items.slice(items.indexOf('const vPaymentPage ='), items.indexOf('PARTS.page.sec =')) + '; vPaymentPage', {
     A, VLT, vItem: () => card, h: s => s, vItemsText: (_, en) => en, it: (...a) => a.join(' '), sec: (_, rows) => rows.join(' '), vSecButton: s => s,
     sure: (_t, _body, _yes, f) => { confirm = f }, vChangeAccess: (path, data) => { write = [path, data] }
   })
-  assert.match(render(card), /20 EUR vaask:one/)
+  assert.match(render(card), /20 EUR does not bypass chat approval vaask:one/)
+  assert.match(render(card), /vacode:one/)
+  assert.doesNotMatch(render({ ...card, hasCvv: true }), /vacode:one/)
   A.vaask('one'); assert.equal(write, undefined); await confirm()
-  assert.deepEqual(JSON.parse(JSON.stringify(write)), ['update', { id: 'one', secret: { payMode: 'ask', autoLimit: null, currency: null } }])
+  assert.deepEqual(JSON.parse(JSON.stringify(write)), ['update', { id: 'one', updatedAt: 42, secret: { payMode: 'ask', autoLimit: null, currency: null } }])
+})
+test('attempts are not successful sessions, edits are not displays and only uses count', () => {
+  const core = src('vault.js')
+  const api = runInNewContext(core.slice(core.indexOf('const vUsed ='), core.indexOf('const vRead =')) + core.slice(core.indexOf('const vLabels ='), core.indexOf('const vEventLine =')) + ';({vBy,vWhat,vState,vUsed,vSite})', { vt: (_, en) => en, URL })
+  assert.equal(api.vWhat({ action: 'signin' }), 'Sign-in attempted')
+  assert.equal(api.vWhat({ action: 'signin_self' }), 'Personal window opened')
+  assert.equal(api.vWhat({ action: 'reveal', reason: 'owner:edit' }), 'Opened for editing')
+  assert.equal(api.vState({ action: 'reveal', reason: 'owner:edit' }), 'Change')
+  assert.equal(api.vBy({ action: 'use', task: 'scheduled: example' }), 'An automation')
+  assert.equal(api.vSite({ action: 'use', origin: 'https://other.example', purpose: 'http GET https://api.example' }), 'api.example')
+  assert.equal(api.vSite({ action: 'use', purpose: 'http GET https://api.example/path?private=1' }), '')
+  assert.equal(api.vWhat({ action: 'pay', reason: 'approved · 2 EUR · stayed' }), 'Submission attempted, outcome unknown')
+  assert.equal(['use','pay_prepared','pay','use','signin'].filter(action => api.vUsed({ action })).length, 2)
 })

@@ -19,6 +19,7 @@ const vFail = r => {
   const msg = $('#verror'); if (!msg) return;
   msg.hidden = false;
   msg.textContent = ({ bad_origin: vFormsText('Vérifie l’adresse du site.', 'Check the website address.'), bad_totp: vFormsText('Vérifie la clé de double authentification.', 'Check the two-factor key.'), bad_card_number: vFormsText('Vérifie le numéro de carte.', 'Check the card number.'), bad_card_expiry: vFormsText('Vérifie la date d’expiration.', 'Check the expiry date.'), bad_csv: vFormsText('Fichier CSV non reconnu.', 'CSV file not recognised.'), too_large: vFormsText('Fichier trop volumineux.', 'File too large.'), not_found: vFormsText('Champ absent.', 'Field not found.'), unavailable: vFormsText('Réponse non reçue. Vérifie le coffre avant de réessayer.', 'No response. Check the vault before retrying.') })[r.error] || vFormsText('Vérifie les champs et réessaie.', 'Check the fields and try again.');
+  if (r.error === 'changed') msg.textContent = vFormsText('La fiche a changé. Ferme cette fenêtre et actualise avant de modifier.', 'This item changed. Close this window and refresh before editing.');
   if (r.field) $('#vf-' + CSS.escape(r.field))?.focus();
 };
 const vInputs = { login: ['username','password','totp'], apikey: ['value'], secret: ['value'], s3: ['bucket','accessKeyId','secretAccessKey'], card: ['holder','number','expiry','cvv'] };
@@ -37,7 +38,10 @@ const vEditItem = (kind, item, sitesOnly = false) => {
   const hint = item ? `<p class="hint">${vFormsText('Laisse les champs privés vides pour conserver les valeurs.', 'Leave private fields blank to keep saved values.')}</p>` : '';
   const info = kind === 'card' ? `<p class="hint">${vFormsText('Chaque paiement dans le chat demande ton accord. Pour plus de sécurité, ne conserve pas le code avec la carte. Tu pourras le saisir au moment de payer.', 'Every payment in chat needs approval. It is safer not to keep the security code with the card. You can enter it at payment time.')}</p>` : kind === 's3' ? `<p class="hint">${vFormsText('Pour changer les clés, renseigne les trois champs S3.', 'To replace the keys, fill in all three S3 fields.')}</p>` : '';
   const action = 'vasave:' + kind + '|' + (item?.id || '') + '|' + (sitesOnly ? 'sites' : 'all');
-  vDialog(sitesOnly ? vFormsText('Sites autorisés', 'Allowed websites') : vKind({ kind }), sitesOnly ? addresses : input('name', vFormLabels.name, 'text') + hint + info + addresses + fields + input('note') + clear, vCancel() + btnS(action, vFormsText('Enregistrer', 'Save'), 'dark'));
+  const title = sitesOnly ? vFormsText('Sites autorisés', 'Allowed websites') : item ? vFormsText('Modifier : ', 'Change: ') + item.name : vKind({ kind });
+  const siteHint = `<p>${vFormsText('Seuls le protocole, le domaine et le port exacts seront autorisés.', 'Only the exact scheme, host and port will be allowed.')}</p>`;
+  vDialog(title, sitesOnly ? siteHint + addresses : input('name', vFormLabels.name, 'text') + hint + info + addresses + fields + input('note') + clear, vCancel() + btnS(action, vFormsText('Enregistrer', 'Save'), 'dark'));
+  if (item) $('#dlg [data-vprivate]').dataset.revision = item.updatedAt;
   if (!sitesOnly) $('#vf-name').maxLength = 80;
   if (item) {
     if (!sitesOnly) $('#vf-name').value = item.name;
@@ -48,9 +52,12 @@ const vEditItem = (kind, item, sitesOnly = false) => {
 const vSaveItem = async arg => {
   const [kind, id, mode] = arg.split('|'), box = $('#dlg [data-vprivate]'), seq = vPrivateSeq;
   if (vWriting || !vCurrent(seq, box) || (id && !vItem(id))) return;
-  const val = k => $('#vf-' + k)?.value || '', body = id ? { id } : { kind };
+  const val = k => $('#vf-' + k)?.value || '', body = id ? { id, updatedAt: Number(box.dataset.revision) } : { kind };
   if (['login','apikey'].includes(kind)) body.origins = [0,1,2].map(n => val('origin' + n).trim());
-  if (mode === 'all') {
+  if (mode === 'code') {
+    if (kind !== 'card' || !id || vItem(id).hasCvv || !/^\d{3,4}$/.test(val('cvv'))) return vFail({ error: 'bad_cvv', field: 'cvv' });
+    body.secret = { cvv: val('cvv') };
+  } else if (mode === 'all') {
     body.name = val('name').trim();
     const secret = {};
     for (const k of vInputs[kind]) if (k !== 'totp' && val(k)) secret[k] = val(k);
@@ -140,13 +147,29 @@ const vImport = () => {
     finally { file.disabled = false; }
   };
 };
+const vNewHints = {
+  login: vFormsText('Identifiant et mot de passe d’un site', 'User name and password for a website'),
+  apikey: vFormsText('Pour un service que Kaby appelle', 'For a service Kaby calls'),
+  card: vFormsText('Paiement après ton accord', 'Pay after your approval'),
+  secret: vFormsText('Un code ou une phrase, sans site', 'A code or phrase, with no website'),
+  s3: vFormsText('Scaleway, Paris. Lecture des réglages uniquement.', 'Scaleway, Paris. Read settings only.')
+};
 Object.assign(A, {
-  vanew: () => vDialog(vFormsText('Ajouter au coffre', 'Add to Vault'), lines(Object.entries(vKinds).map(([k, [title, icon]]) => it(icon, title, '', go1, 'vakind:' + k))), vCancel()),
+  vacode: id => {
+    const item = vItem(id);
+    if (VLT.readonly || vUnavailable() || item?.kind !== 'card' || item.hasCvv) return;
+    vDialog(vFormsText('Enregistrer le code de sécurité ?', 'Save the security code?'), `<p><b>${h(item.name)}</b></p><p>${vFormsText('Le code sera conservé avec le numéro. Une personne qui ouvre ce coffre pourrait lire les deux. Tu peux plutôt le saisir à chaque paiement.', 'The code is stored alongside the number. Anyone who opens this vault could read both. You can enter it at checkout instead.')}</p><label class="fd"><span>${vFormsText('Code de sécurité', 'Security code')}</span><input id="vf-cvv" class="in" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>`, vCancel() + btnS('vasave:card|' + id + '|code', vFormsText('Enregistrer', 'Save'), 'dark'));
+    $('#dlg [data-vprivate]').dataset.revision = item.updatedAt;
+  },
+  vanew: () => vDialog(vFormsText('Ajouter au coffre', 'Add to Vault'), lines([...Object.entries(vKinds).map(([k, [title, icon]]) => it(icon, title, vNewHints[k], go1, 'vakind:' + k)), it('upload', vFormsText('Importer mes mots de passe', 'Bring all my passwords'), 'Chrome, 1Password, Bitwarden · CSV', go1, 'vaimp')]), vCancel()),
   vakind: k => vEditItem(k), vachg: id => vItem(id) && vEditItem(vItem(id).kind, vItem(id)), vasadd: id => vItem(id) && vEditItem(vItem(id).kind, vItem(id), true), vasave: vSaveItem,
   vagenerate: () => { const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%_-'; $('#vf-password').value = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => alphabet[n % alphabet.length]).join(''); toast(vFormsText('Mot de passe généré', 'Password generated')); },
-  vadel: id => { if (VLT.readonly || !vItem(id)) return; sure(vFormsText('Supprimer définitivement ?', 'Delete permanently?'), `<p>${h(vItem(id).name)}</p>`, vFormsText('Supprimer', 'Delete'), async () => {
+  vadel: id => { const item = vItem(id); if (VLT.readonly || !item) return;
+    const recent = VLT.usage.get(id)?.at >= Date.now() - 30 * 864e5;
+    const impact = item.kind === 's3' ? vFormsText('Le compartiment reste intact.', 'The bucket stays unchanged.') : recent ? vFormsText('Kaby a utilisé cet élément ces 30 derniers jours. Les prochains usages ne seront plus possibles.', 'Kaby used this item in the last 30 days. Future uses will no longer work.') : vFormsText('Rien ne change sur le site.', 'Nothing changes on the website.');
+    sure(vFormsText('Supprimer définitivement ?', 'Delete permanently?'), `<p><b>${h(item.name)}</b></p><p>${impact}</p>`, vFormsText('Supprimer', 'Delete'), async () => {
     if (vWriting) return; vWriting = true;
-    try { const r = await vCall('remove', { id }); if (!r.ok) return toast(vFormsText('Suppression non confirmée.', 'Deletion not confirmed.')); await vRefresh(); A.nav(T1('sec').name); } finally { vWriting = false; }
+    try { const r = await vCall('remove', { id, updatedAt: item.updatedAt }); if (!r.ok) return toast(vFormsText('Suppression non confirmée. Actualise la liste.', 'Deletion not confirmed. Refresh the list.')); await vRefresh(); A.nav(T1('sec').name); } finally { vWriting = false; }
   }); },
   vaimp: vImport, vasee: a => vReadField(a, 'show'), vacopy: a => vReadField(a, 'copy'), vaconfirm: vConfirmField
 });

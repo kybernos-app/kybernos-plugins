@@ -23,7 +23,7 @@
 //     `payMode` and `autoLimit` (the last only for 'auto'): never the code. `cvv: null` / `autoLimit: null` on an update remove it. 'auto' needs a saved code and a limit.
 //     The payment step (lot 5) is the only reader: `withSecret` gives it `cvv`, `payMode` and `autoLimit`; the vault does not enforce the mode, it stores it.
 //   - `totp(id)` gives the current code and logs a `totp` action; the seed does not leave the vault.
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, appendFileSync, openSync, closeSync, fsyncSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, appendFileSync, openSync, closeSync, fsyncSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { binding, keyMatches, openValue, sealKeyCheck, sealValue } from './vault-crypto.mjs'
@@ -34,6 +34,7 @@ import { isValidSeed, totp as totpCode } from './vault-totp.mjs'
 import { AccessError, accessOf, normalizeAccess } from './vault-access.mjs'
 import { validS3Pair, S3_OPERATIONS } from './vault-s3.mjs'
 import { automationStore } from './vault-automation.mjs'
+import { usageIndex } from './vault-notices.mjs'
 
 export class VaultError extends Error {
   constructor (message, code) { super(message); this.code = code }
@@ -168,12 +169,33 @@ function compose (kind, core0, { note, totp }, previous = {}) {
 }
 
 /** What `record` may write (no value ever goes with these). */
-export const RECORDABLE = new Set(['signin', 'signin_self', 'signin_self_done', 'browser_forget', 'pay', 'pay_refused'])
+export const RECORDABLE = new Set(['signin', 'signin_self', 'signin_self_done', 'browser_forget', 'pay_prepared', 'pay', 'pay_refused'])
 
 export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = join(dir, 'vault.json')
   const activityFile = join(dir, 'activity.jsonl')
+  // Both screen requests use one snapshot. Cache only the latest page and constant-size counters per current item.
+  let cachedLog
+  const journal = (limit = 500) => {
+    const s = statSync(activityFile, { bigint: true, throwIfNoEntry: false })
+    if (!s) { cachedLog = null; return { recent: [], index: new Map() } }
+    const stamp = `${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`
+    if (limit <= 500 && cachedLog?.stamp === stamp) return cachedLog
+    const rows = []
+    let intact = true
+    for (const line of readFileSync(activityFile, 'utf8').split('\n')) {
+      if (!line.trim()) continue
+      try {
+        const row = JSON.parse(line)
+        if (typeof row?.action !== 'string' || !Number.isSafeInteger(row.at)) intact = false
+        else rows.push(row)
+      } catch { intact = false }
+    }
+    const index = intact ? usageIndex(doc.entries, rows) : new Map()
+    cachedLog = { stamp, index, recent: rows.slice(-500) }
+    return limit > 500 ? { index, recent: rows } : cachedLog
+  }
   const key = await keyStore.getKey()
   const doc = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { v: 1, keyCheck: null, entries: [] }
   if (!Array.isArray(doc.entries)) throw new VaultError('The vault file is damaged.', 'damaged')
@@ -265,8 +287,9 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
      * Change the name, the websites, the note, the 2FA key, or replace the secret (its note and 2FA key stay unless given; an empty text removes them).
      * A card changes version when its number, expiry or holder changes (a pending payment then dies).
      */
-    async update (id, { name, origin, origins, access, secret, note, totp, expectedAccess, allWorkspaces } = {}) {
+    async update (id, { name, origin, origins, access, secret, note, totp, expectedAccess, allWorkspaces, expectedUpdatedAt } = {}) {
       const current = find(id)
+      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== current.updatedAt) throw new VaultError('This item changed.', 'changed')
       const e = { ...current } // A rejected edit must not change the in-memory name or grants.
       if (name !== undefined) e.name = checkName(name)
       const grants = parseAccess(access)
@@ -303,8 +326,9 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
       return summary(e)
     },
 
-    async remove (id) {
+    async remove (id, expectedUpdatedAt) {
       const e = find(id)
+      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== e.updatedAt) throw new VaultError('This item changed.', 'changed')
       doc.entries = doc.entries.filter((x) => x.id !== id)
       await save()
       log('delete', e)
@@ -387,10 +411,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     },
     masker () { return createMasker(this.maskSecrets()) },
 
-    activity ({ limit = 100 } = {}) {
-      if (!existsSync(activityFile)) return []
-      const rows = readFileSync(activityFile, 'utf8').split('\n').filter((l) => l.trim() !== '').map((l) => { try { return JSON.parse(l) } catch (e) { return null } }).filter(Boolean)
-      return rows.slice(-limit).reverse()
-    }
+    reviewIndex () { return journal().index },
+    activity ({ limit = 100 } = {}) { return journal(limit).recent.slice(-limit).reverse().map(row => ({ ...row })) }
   }
 }

@@ -1,6 +1,34 @@
 .ccm { margin:0 0 10px; padding:14px; border-radius:calc(10px*var(--rk)); background:color-mix(in srgb,var(--ink) 7%,transparent); font-size:calc(14px*var(--tk)); white-space:pre-wrap; overflow-wrap:anywhere; text-align:center }
 .ccm { width:100%; color:var(--ink); border:0; resize:vertical }
 .lt .lr .t2>span { white-space:normal; overflow-wrap:anywhere; line-height:1.25 }
+.lt .lr>.x { white-space:normal; overflow-wrap:anywhere; line-height:1.35; padding-block:8px }
+.lt .lr { min-height:60px; height:auto!important }
+.lt .lr>.t { padding-block:8px }
+.lt .lr .bs:not(:has(select)) { white-space:normal; height:auto; line-height:1.3; padding-block:4px }
+/* Leave room for a site and its outcome. The kit's default final column is for social controls. */
+@media(min-width:1101px){
+  .lt.wd1[style*="--c:4;"] :is(.lh,.lr){grid-template-columns:30px minmax(155px,1.3fr) minmax(105px,.7fr) minmax(195px,1.45fr) minmax(120px,1fr) minmax(95px,.68fr) minmax(76px,.5fr)}
+  .lt.wd1[style*="--c:3;"] :is(.lh,.lr){grid-template-columns:30px minmax(168px,1.35fr) minmax(182px,1.25fr) minmax(165px,1.2fr) minmax(118px,.74fr) minmax(76px,.48fr)}
+}
+@media(min-width:921px) and (max-width:1100px){
+  .lt.wd1 :is(.lh,.lr)>.m { display:none }
+  .lt.wd1[style*="--c:3;"] :is(.lh,.lr){grid-template-columns:30px minmax(135px,1.3fr) minmax(185px,1.25fr) minmax(115px,1fr) minmax(98px,.7fr)}
+  .lt.wd1[style*="--c:4;"] :is(.lh,.lr){grid-template-columns:30px minmax(155px,1.4fr) minmax(96px,.7fr) minmax(190px,1.5fr) minmax(90px,.7fr)}
+}
+@media(min-width:761px) and (max-width:920px){
+  .lt.wd1 :is(.lh,.lr){grid-template-columns:30px minmax(130px,1fr) minmax(184px,1fr) 68px!important}
+  .lt.wd1[style*="--c:4;"] :is(.lh,.lr)>:nth-child(3){display:none}
+  .lt.wd1[style*="--c:4;"] :is(.lh,.lr)>:nth-child(4){display:block}
+}
+@media(max-width:760px){
+  /* Keep the issue or the event visible below the item when the kit hides desktop columns. */
+  .lt.wd1 .lr { grid-template-columns:0 minmax(0,1fr) auto; padding:2px 6px 9px 10px }
+  .lt.wd1 .lr>.t { grid-column:2; grid-row:1; padding-bottom:3px }
+  .lt.wd1 .lr>.st { grid-column:3; grid-row:1; padding:0 6px }
+  .lt.wd1 .lr>.m { display:none }
+  .lt.wd1[style*="--c:3;"] .lr>.x:nth-child(3),.lt.wd1[style*="--c:4;"] .lr>.x:nth-child(4) { display:block; grid-column:2/-1; grid-row:2; padding:0 6px 0 53px; color:var(--ink2); font-size:calc(13px*var(--tk)) }
+  .lt.wd1 .lh { grid-template-columns:0 minmax(0,1fr) auto auto; padding-left:17px }
+}
 .vgn { display:flex; gap:8px; align-items:end }
 .vgn .fd { flex:1; min-width:0 }
 .vgn>button { margin-bottom:12px; white-space:nowrap; flex:none }

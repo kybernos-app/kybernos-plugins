@@ -6,7 +6,8 @@ const vWaiting = () => {
   const rows = [];
   if (VLT.readonly) return [it('lock', vStartText('Lecture seule', 'Read only'), vStartText('Gère le coffre sur ton ordinateur.', 'Manage the vault on your computer.'))];
   for (const link of VLT.links) if (link.expiresAt > Date.now()) {
-    rows.push(it('credit-card', vStartText('Kaby demande un paiement', 'Kaby asks to pay'), link.shop || '', btnS('vapayment:' + link.requestId, vStartText('Voir', 'Look'), 'dark')));
+    const amount = link.amount ? new Intl.NumberFormat(LANG, { style: 'currency', currency: link.amount.currency }).format(link.amount.value) : '';
+    rows.push(it('credit-card', [vStartText('Kaby demande un paiement', 'Kaby asks to pay'), amount].filter(Boolean).join(' · '), [link.shop, vItem(link.itemId)?.name, link.title].filter(Boolean).join(' · '), btnS('vapayment:' + link.requestId, vStartText('Voir le chat', 'Open chat'), 'dark')));
   }
   if (vCanKit() && VLT.notices.kit && !VLT.notices.kit.confirmedAt) rows.push(it('life-buoy', vStartText('Note ton kit de secours', 'Write down your recovery kit'), VLT.notices.kit.shownAt ? vStartText('Sauvegarde non confirmée', 'Backup not confirmed') : vStartText('Garde-le à l’abri, loin de cet ordinateur', 'Keep it safe, away from this computer'), btnS('vakit', vStartText('Vérifier', 'Review'), 'dark')));
   for (const v of MK.recs.sec) {
@@ -22,10 +23,14 @@ A.vapayment = async id => {
   if (!VLT.readonly && link && fresh.links?.some(x => x.requestId === id && x.chat === link.chat && x.expiresAt > Date.now()) && host('__KB_VAULT_PAGE__')?.('chat', [link.chat]) === true) return;
   await vRefresh(); toast(vStartText('Vérifie la demande dans la conversation.', 'Check the request in the chat.'));
 };
-const vSuggestions = () => VLT.readonly ? [] : (VLT.notices.suggestions || []).filter(s => vItem(s.id)).map(s => {
+const vSuggestions = () => VLT.readonly ? [] : (VLT.notices.suggestions || []).filter(s => vItem(s.id) && (s.kind !== 'review-space' || VLT.scopes.workspaces?.some(w => w.id === s.workspace))).map(s => {
   const v = vItem(s.id);
-  return it(vBox(v, 'sm'), vStartText(`Vérifier les accès à « ${v.name} »`, `Review access to “${v.name}”`), vStartText(`Équipes autorisées : ${s.count}`, `Teams with access: ${s.count}`), `<div class="mduo">${btnS('vadismiss:' + s.id, vStartText('Non', 'No'))}${btnS('vawhoitem:' + s.id, vStartText('Vérifier', 'Review'), 'dark')}</div>`);
+  const age = s.kind === 'review-age', space = s.kind === 'review-space';
+  const title = age ? vStartText(`Conserver « ${v.name} » ?`, `Keep “${v.name}”?`) : space ? vStartText(`Limiter « ${v.name} » à un espace ?`, `Limit “${v.name}” to one workspace?`) : vStartText(`Vérifier les accès à « ${v.name} »`, `Review access to “${v.name}”`);
+  const detail = age ? vStartText('Aucun usage enregistré depuis au moins un an', 'No recorded use for at least a year') : space ? vStartText(`${s.count} usages enregistrés, tous dans ${vWorkspaceName(s.workspace)}`, `${s.count} recorded uses, all in ${vWorkspaceName(s.workspace)}`) : vStartText(`Équipes autorisées : ${s.count}`, `Teams with access: ${s.count}`);
+  return it(vBox(v, 'sm'), title, detail, `<div class="mduo">${btnS('vadismiss:' + s.id, vStartText('Ignorer', 'Dismiss'))}${btnS((age ? 'vareviewage:' : 'vawhoitem:') + s.id, vStartText('Vérifier', 'Review'), 'dark')}</div>`);
 });
+A.vareviewage = id => vOpen(id, 'set');
 A.vadismiss = async id => { if ((await vCall('notices', { op: 'dismiss', id })).ok) await vRefresh(); else toast(vStartText('Refus non enregistré.', 'Not dismissed.')); };
 const vWindow = () => MK.recs.use.length >= 500 && MK.recs.use.at(-1).at > Date.now() - 7 * 864e5 ? vStartText('sur les 500 derniers événements', 'in the last 500 events') : vStartText('sur 7 jours', 'in 7 days');
 const vWeek = match => VLT.logError ? '—' : numF(MK.recs.use.filter(a => a.at > Date.now() - 7 * 864e5 && match(a)).length);
@@ -58,6 +63,7 @@ window.KB_START = async () => {
   const tidy = (m, on) => {
     const key = [S.page, S.dt, S.name, TB.k].join('|');
     if (key !== pageKey) { vPrivateExit(); pageKey = key; }
+    if (vCatalog && (!on || S.name !== vCatalog.id || TB.k !== 'who')) vAccessReset();
     if (on && (D().key === 'use' || TB.k === 'use')) noName(m);
     if (VLT.readonly && S.page !== 'vlok' && S.page !== 'home' && !$('.vnotice', m)) $('.hd', m)?.insertAdjacentHTML('afterend', `<div class="vnotice">${vStartText('Lecture seule sur ce téléphone', 'Read only on this phone')}</div>`);
   };
@@ -81,7 +87,9 @@ window.KB_START = async () => {
     const seq = VLT.seq, s = await vCall('status');
     if (seq !== VLT.seq) return;
     if (!s.available || s.locked || s.readOnly === true && !VLT.readonly) { vPrivateExit(); A.close(); await vRefresh(); }
-    else if (S.page === 'home' && !$('#dlg').open && !typing1() && !MK.busy && !popAt) await vRefresh();
+    else if ((['home','vsec'].includes(S.page) || S.name && TB.k === 'who') && !$('#dlg').open && !typing1() && !MK.busy && !popAt && !vAccessBusy && !vSecBusy) await vRefresh();
   }, 15000);
+  addEventListener('focus', vPollBrowser);
+  setInterval(vPollBrowser, 3000);
   draw();
 };

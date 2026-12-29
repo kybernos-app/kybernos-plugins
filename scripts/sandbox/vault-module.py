@@ -217,6 +217,9 @@ with sync_playwright() as pw:
     tile.wait_for()
     assert not errors, errors
     print('Verified mobile, French, linked-phone read only, deletion and return to Applications')
-    p.close()
+    # Detach the test shell and its open connections before closing the driver.
+    p.goto('about:blank', wait_until='commit')
+    context.unroute_all(behavior='wait')
     context.close()
     browser.close()
+print('Integrated sandbox and browser closed')
