@@ -133,6 +133,8 @@ One button fills an app with made-up rows, the same one takes them out: `POST /k
 `alm.json` holds the versions, milestones, scenarios, test cases, plans, runs, results and bugs of a project; `alm-fixes.json` adds the fix campaigns, their worktrees and the deliveries
 (a project whose code is connected; an outside app is tested without it). `module_turn` adds them by name. A run copies the cases of its plans and takes over what is already known for the
 same version and platform; work is reserved before it starts; the status of a bug follows its campaign and its results (`modules/alm.mjs`, the agent's `alm_*` tools).
+Every create or update of a bug also checks its linked scenario: through `bug.cases` and each case's `scenario`, if no live scenario is found, `modules/alm-rules.mjs` creates one from the bug,
+reuses a linked case without a scenario or creates a reproduction test case and links it in `bug.cases`, in the same transaction. An inactive ALM module never touches a user table named `bug`.
 `tools/kpm-to-alm.mjs` brings an older test base in: it only reads it, and a second pass adds what is new. Tests: `test-alm.mjs`.
 
 ### Its screens (`screens/`, `screen-layouts.mjs`, since 2026-12-26)
