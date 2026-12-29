@@ -104,6 +104,17 @@ function makeDb (handle, file, ports) {
   }
 
   /**
+   * Many reads as one: the same moment of the db for all of them, and one lock for all of them. Without a WAL each read outside a transaction takes the file's lock again, which on the
+   * disk of a cloud computer costs half a millisecond: 20 seconds for the Applications page once every module was installed (2026-12-27). `fn` only reads.
+   */
+  const reading = (fn) => {
+    live()
+    if (depth > 0 || handle.isTransaction === true) return fn()
+    handle.exec('BEGIN')
+    try { return fn() } finally { try { handle.exec('COMMIT') } catch (e) { /* the engine already ended it */ } }
+  }
+
+  /**
    * Several writes that stand or fall together: `fn` makes them through the calls below, and an answer that is not `ok` (or a throw) takes all of them back.
    * Inside another one it joins it, and its refusal then takes back the whole.
    */
@@ -952,6 +963,7 @@ function makeDb (handle, file, ports) {
     listViews,
     getView,
     viewStamps,
+    reading,
     removeView,
     create,
     update,

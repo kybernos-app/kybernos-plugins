@@ -5373,9 +5373,12 @@ window.__ModuleLoader__.load({
       // The modules of this plugin on the Applications page (the core's registry, window.__KB_LAUNCHER__), each opened alone on the app that holds it: the one open last, else the first.
       // Put away with its app, the tile says « Archived » and leads to the archived apps. With no such app, a shipped module says « Install »: the page confirms what it adds, then
       // calls `install` and opens it. Any other says « To create » and asks Kaby for one (the page of the apps when no chat can open).
+      // Every tile asks at the same time when the Applications page opens: one answer for all of them.
+      let asking = null
+      const stateNow = () => { if (asking === null) asking = call('GET', '/state' + qs({ lang: kt('fr', 'en') })).finally(() => { asking = null }); return asking }
       const launcherTiles = () => MODULES.map((m) => {
         const find = async () => {
-          const r = await call('GET', '/state' + qs({ lang: kt('fr', 'en') }))
+          const r = await stateNow()
           const from = (r.ok && Array.isArray(r.dbs) ? r.dbs : []).filter((d) => holds(m, d))
           const shops = m.any === true ? from.filter((d) => d.objects.some(isShop)) : []
           let last = null

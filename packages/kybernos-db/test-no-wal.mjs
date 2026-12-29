@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { makeApi } from './api.mjs'
 import { makeService } from './agent/service.mjs'
 import { inWal, noWalSqlite } from './lib-no-wal-test.mjs'
 import { ensureBusiness } from './modules/engine.mjs'
@@ -98,6 +99,28 @@ test('a base made in WAL elsewhere and moved here opens with everything its jour
   assert.equal(o.db.fingerprint(), print)
   o.db.close()
   assert.deepEqual(real(touched), [])
+})
+
+test('the list of the apps reads the base in one go: a lock for every small read made the Applications page wait 20 s', () => {
+  const { DatabaseSync: NoWal } = noWalSqlite()
+  let alone = 0; let began = 0
+  class Counting extends NoWal {
+    exec (sql) { if (/^BEGIN$/.test(sql)) began += 1; return super.exec(sql) }
+    prepare (sql) { if (/^\s*(SELECT|WITH)/i.test(sql) && this.isTransaction !== true) alone += 1; return super.prepare(sql) }
+  }
+  const ports = { sqlite: { DatabaseSync: Counting } }
+  const service = makeService({ dir: join(root, 'list', 'kybernos-db', 'dbs'), ports }); const paths = pathsOf(service.dir)
+  const { db } = ensureBusiness({ service, file: paths.business, lang: 'fr' })
+  for (const id of OFFERED) installShipped(service, { id, lang: 'fr', snapshots: paths.snapshots })
+  const api = makeApi({ service, ports: { by: 'noor' } })
+  alone = 0; began = 0
+  const r = api.state({ lang: 'fr' })
+  assert.equal(r.ok, true); assert.equal(r.dbs.length, 1); assert.ok(r.dbs[0].objects.length > 50)
+  assert.equal(began, 1); assert.ok(alone < 10, alone + ' reads outside of it')
+  // it is over once it has answered, or has failed: the next write goes through
+  assert.throws(() => db.reading(() => { throw new Error('stop') }), /stop/)
+  assert.equal(db.reading(() => db.reading(() => 7)), 7)
+  assert.equal(createDb(join(root, 'list', 'other.sqlite'), DEF, ports).db.reading(() => 1), 1)
 })
 
 test('two connections write the same base in turn', () => {

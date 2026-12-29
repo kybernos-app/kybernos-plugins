@@ -196,14 +196,14 @@ try {
   console.log('── a module with its own settings (Composio) ──')
   {
     const p = await ouvrir('en', scenarioBase())
-    const avec = await p.$$eval('[data-kb="suite-card"]', (els) => els.filter((e) => [...e.querySelectorAll('button')].some((b) => b.textContent === 'Settings')).map((e) => e.dataset.id))
+    const avec = await p.$$eval('[data-kb="suite-card"]', (els) => els.filter((e) => [...e.querySelectorAll('button')].some((b) => b.textContent === 'Settings' && b.hasAttribute('aria-expanded'))).map((e) => e.dataset.id))
     ok('only Composio shows a Settings button (the others registered no config)', avec.join() === 'kybernos-composio', avec.join())
     ok('the config is hidden until asked', (await p.$('#fake-composio-config')) === null)
-    await p.click('[data-id="kybernos-composio"] button:has-text("Settings")')
+    await p.click('[data-id="kybernos-composio"] button[aria-expanded]:has-text("Settings")')
     ok('Settings unfolds the module\'s own screen inside the card', (await p.textContent('[data-id="kybernos-composio"] [data-kb="suite-config"]')).includes('Clé Composio'))
     ok('an unfolded card spans the full row', await p.$eval('[data-id="kybernos-composio"]', (e) => e.classList.contains('open')))
     await montrer(p, 'suite-composio-ouvert')
-    await p.click('[data-id="kybernos-composio"] button:has-text("Settings")')
+    await p.click('[data-id="kybernos-composio"] button[aria-expanded]:has-text("Settings")')
     ok('clicking again folds it', (await p.$('#fake-composio-config')) === null)
     await p.close()
   }

@@ -243,5 +243,7 @@ ok('Free LLMs and Ollama open AI Providers and Models on their filter of the Pro
   ok('V2-B1/V8-B4: listBundles calls with {} options object and banner shows when bundles are unavailable', /mgr\.listBundles\(\{\}\)/.test(source) && /\(mgr === null \|\| bundlesIndispo\)/.test(source))
 }
 
+ok('R25-10: the panel toggle and the Settings page button carry distinct names, and the page button is not a second « Settings »', source.includes("kt('Paramètres', 'Settings')") && source.includes("kt('Ouvrir les réglages', 'Open settings')") && !/data-kb': 'suite-reglages'[^\n]*kt\('Réglages', 'Settings'\)/.test(source))
+
 console.log('\n' + (total - echecs) + '/' + total + ' passed')
 process.exit(echecs === 0 ? 0 : 1)

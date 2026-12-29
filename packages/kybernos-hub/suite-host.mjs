@@ -343,7 +343,7 @@ export function basculer ({ catalogue, brut, id, actif }) {
  * it was: `brut`, the file as it was read, or `null` for « there was no file » (`ecrire(null)` removes it; with no file everything is on). Before this, a module whose
  * install failed stayed « wanted » and the file appeared with the full list (L3-95). `activationRestauree` says whether the previous state is back.
  */
-export async function installer ({ catalogue, effectif, brut, lire, id, ecrire, executer }) {
+export async function installer ({ catalogue, effectif, brut, lire, lireBrut, id, ecrire, ecrireBrut, executer }) {
   const m = idConnu(catalogue, id)
   if (m === null) {
     // Module announced by the signed release but not in this shipped copy (lane-hub-03): say suite update required instead of 404 unknown-module.
@@ -353,10 +353,21 @@ export async function installer ({ catalogue, effectif, brut, lire, id, ecrire, 
     return { ok: false, error: 'unknown-module' }
   }
   let ecritIci = null
+  let ecritTexte = null
+  let avantTexte
   if (!m.socle) {
     const b = basculer({ catalogue, brut, id, actif: true })
     if (!b.ok) return b
-    try { ecrire(b.ecrit) } catch (e) { return { ok: false, error: 'activation-write-failed', detail: String(e?.message ?? e) } }
+    try {
+      if (typeof lireBrut === 'function') avantTexte = lireBrut()
+      if (typeof ecrireBrut === 'function' && (typeof avantTexte === 'string' || avantTexte === null)) {
+        // Keep the file's own bytes: a rollback must put back exactly what was there, not a pretty-printed copy (R25-52).
+        ecritTexte = JSON.stringify(b.ecrit, null, 2) + '\n'
+        ecrireBrut(ecritTexte)
+      } else {
+        ecrire(b.ecrit)
+      }
+    } catch (e) { return { ok: false, error: 'activation-write-failed', detail: String(e?.message ?? e) } }
     ecritIci = b.ecrit
   }
   const defaire = () => {
@@ -371,6 +382,16 @@ export async function installer ({ catalogue, effectif, brut, lire, id, ecrire, 
           const b2 = basculer({ catalogue, brut: actuel, id, actif: false })
           if (b2.ok) { ecrire(b2.ecrit); return { activationRestauree: true } }
         }
+      }
+      if (typeof ecrireBrut === 'function' && ecritTexte !== null) {
+        const actuelTexte = typeof lireBrut === 'function' ? lireBrut() : undefined
+        if (actuelTexte === ecritTexte) {
+          ecrireBrut(avantTexte ?? null)
+          return { activationRestauree: true }
+        }
+        if (actuelTexte === null && avantTexte === null) return { activationRestauree: true }
+        // Another window changed or removed the file meanwhile: keep its change, never write our old bytes over it.
+        return { activationRestauree: false, conflit: true }
       }
       ecrire(brut ?? null)
       return { activationRestauree: true }

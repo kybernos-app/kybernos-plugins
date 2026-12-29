@@ -934,6 +934,8 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         // Phone: a one-line pill at the top centre, clear of the account bar and the composer at the bottom and of the menu button at the top left.
         // Its own keyframe keeps translateX(-50%). Before the reduced-motion rule, which must still win.
         '@keyframes kbmu-in-phone{from{opacity:0;transform:translate(-50%,-8px)}}@media (max-width:760px){.kbmu-card{top:calc(env(safe-area-inset-top,0px) + 8px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:auto;max-width:calc(100vw - 96px);display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border-radius:999px;white-space:nowrap;animation-name:kbmu-in-phone}.kbmu-head{flex:1 1 auto;min-width:0;font-size:13px}.kbmu-t{min-width:0;overflow:hidden;text-overflow:ellipsis}.kbmu-sub{display:none}.kbmu-card .kbmu-actions{flex:none;flex-wrap:nowrap;gap:4px;margin-top:0}.kbmu-card .kbmu-b{height:28px;padding:0 10px;border-radius:999px}.kbmu-card .kbmu-later{width:28px;padding:0;font-size:0}.kbmu-card .kbmu-later::before{content:"\\00d7";font-size:16px;line-height:1}}',
+        // Defer the phone notice while Settings owns the header; closing it restores the same notice.
+        '@media (max-width:760px){body:has([data-shortcut-modal="settings"]:not([hidden],[aria-hidden="true"])) .kbmu-card{display:none}}',
         '@keyframes kbmu-in{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){.kbmu-card{animation:none}}',
         '.kbmu-head{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px}',
         '.kbmu-dot{flex:none;width:8px;height:8px;border-radius:50%;background:#f5a524}',

@@ -2329,7 +2329,7 @@ window.__ModuleLoader__.load(((m) => {
         const actionsSurvol = (m, p) => {
           const direct = p.etat === 'active' && celluleReglages(m.id) !== null
           return h('div', { className: 'kbsu-acts' },
-            direct ? h('button', { type: 'button', className: 'kbsu-act', 'data-kb': 'suite-reglages', title: kt('Ouvrir la page de réglages de ce module', 'Open this module’s Settings page'), onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Réglages', 'Settings')) : null,
+            direct ? h('button', { type: 'button', className: 'kbsu-act', 'data-kb': 'suite-reglages', title: kt('Ouvrir la page de réglages de ce module', 'Open this module’s Settings page'), onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Ouvrir les réglages', 'Open settings')) : null,
             h('button', { type: 'button', className: 'kbsu-act', 'data-kb': 'suite-fiche-btn', onClick: () => { setDetail(m.id); setOngletFiche('description') } }, kt('Détails', 'Details')))
         }
         /** What the last press answered, else why an ability's switch cannot go on. */
@@ -2422,7 +2422,7 @@ window.__ModuleLoader__.load(((m) => {
             h('div', { className: 'kbsu-crumb' }, h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-retour', onClick: () => setDetail(null) }, ic('back'), 'Kybernos Suite'), h('span', null, '/'), h('span', null, titreDe(m))),
             h('section', { className: 'kbsu-hero' }, artwork(m, p.fam, 'big'),
               h('div', { className: 'kbsu-htitle' }, h('h4', null, titreDe(m)), h('p', null, accroche), h('div', { className: 'kbsu-badges' }, chipFamille(p.fam), chipEtape(m), p.statut, chipCompat(true))),
-              h('div', { className: 'kbsu-hact' }, p.install, p.reglages, p.etat === 'active' && celluleReglages(m.id) !== null ? h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-reglages', onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Ouvrir les réglages', 'Open Settings')) : null, p.sw)),
+              h('div', { className: 'kbsu-hact' }, p.install, p.reglages, p.etat === 'active' && celluleReglages(m.id) !== null ? h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-reglages', onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Ouvrir les réglages', 'Open settings')) : null, p.sw)),
             ligneNote(m),
             p.estOuvert ? h('div', { className: 'kbsu-cfg', 'data-kb': 'suite-config' }, h(p.comp, { key: m.nom })) : null,
             h('div', { className: 'kbsu-cols' },
@@ -2502,7 +2502,7 @@ window.__ModuleLoader__.load(((m) => {
               h('div', { className: 'kbsu-rowname' }, h('b', { title: m.id }, titreDe(m), chipEtape(m)), h('span', { className: 'kbsu-promise', title: kt(m.promesse.fr, m.promesse.en) }, kt(m.promesse.fr, m.promesse.en))),
               h('span', { className: 'kbsu-famcol' }, h('span', { className: 'kbsu-b kbsu-famtag', title: p.fam.fr ? kt(p.fam.fr, p.fam.en) : undefined }, p.fam.fr ? kt(p.fam.fr, p.fam.en) : '')),
               p.statut,
-              h('span', { className: 'kbsu-right kbsu-rowact' }, p.install, p.reglages, p.etat === 'active' && celluleReglages(m.id) !== null ? h('button', { type: 'button', className: 'kbsu-act kbsu-rowacts', 'data-kb': 'suite-reglages', title: kt('Ouvrir la page de réglages de ce module', 'Open this module’s Settings page'), onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Réglages', 'Settings')) : null, p.sw),
+              h('span', { className: 'kbsu-right kbsu-rowact' }, p.install, p.reglages, p.etat === 'active' && celluleReglages(m.id) !== null ? h('button', { type: 'button', className: 'kbsu-act kbsu-rowacts', 'data-kb': 'suite-reglages', title: kt('Ouvrir la page de réglages de ce module', 'Open this module’s Settings page'), onClick: () => ouvrirReglages(m.id) }, ic('plug'), kt('Ouvrir les réglages', 'Open settings')) : null, p.sw),
               h('span', { className: 'kbsu-mv' },
                 h('button', { type: 'button', className: 'kbsu-ib', 'data-kb': 'suite-up', disabled: i === 0, 'aria-label': kt('Monter ', 'Move up ') + titreDe(m), title: kt('Monter', 'Move up'), onClick: () => moveRow(m.id, -1) }, ic('up')),
                 h('button', { type: 'button', className: 'kbsu-ib', 'data-kb': 'suite-down', disabled: i === n - 1, 'aria-label': kt('Descendre ', 'Move down ') + titreDe(m), title: kt('Descendre', 'Move down'), onClick: () => moveRow(m.id, 1) }, ic('down')))),

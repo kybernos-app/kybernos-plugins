@@ -152,6 +152,7 @@ export function guardDb ({ db, rights, mine }) {
     recordActivity: (key, id, keys) => (reach(key, id) === null ? [] : db.recordActivity(key, id, keys)),
     listViews: (key) => (objectOf(key) === undefined ? [] : db.listViews(key)),
     getView: (key, id) => (objectOf(key) === undefined ? null : db.getView(key, id)),
+    reading: (fn) => (typeof db.reading === 'function' ? db.reading(fn) : fn()),
     viewStamps: (key) => (objectOf(key) === undefined ? {} : db.viewStamps(key)),
     recordRules: (key) => (typeof db.recordRules === 'function' ? db.recordRules(key) : []),
     create: (key, values, by, sign) => write('create', key, undefined, values, () => db.create(key, values, by, sign)),

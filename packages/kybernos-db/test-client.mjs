@@ -312,6 +312,17 @@ await okAsync('a module of the Applications page opens alone on the app that hol
     assert.deepEqual([sel().object, sel().solo, sel().row], ['supplier', undefined, 's1'])
     pages.length = 3
     dbs = [app('bare', 'contact'), app('shop', 'contact', 'orders')]
+    {
+      // the Applications page asks every tile at once: one question to the host, and a new one the next time
+      const answers = globalThis.fetch; let asked = 0
+      globalThis.fetch = (url, init) => { if (/\/state/.test(String(url))) asked += 1; return answers(url, init) }
+      try {
+        await Promise.all(T.launcherTiles().map((t) => t.ready()))
+        assert.equal(asked, 1)
+        await Promise.all(T.launcherTiles().map((t) => t.ready()))
+        assert.equal(asked, 2)
+      } finally { globalThis.fetch = answers }
+    }
     await tile('sales').open()
     assert.equal(sel().db + '/' + sel().object + '/' + sel().solo, 'shop/orders/sales')
     assert.equal(await tile('inventory').ready(), 'install', 'no locations and no transfers: the shipped Inventory can be installed')
