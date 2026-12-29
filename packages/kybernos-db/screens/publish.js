@@ -15,14 +15,14 @@ async function siteAct(b) { await LINE; const r = await api('POST', '/site-act',
 /* ---------- a page in small: its HTML is kept by record and date, and drawn without running anything ---------- */
 const PV = new Map();
 const pvKey = (k, r) => [k, real(r.name), r._m, k === 'form' ? recs('form_question').filter(q => q.form === r.name).map(q => q._m).join() : '', SITE?.site.color].join('|');
-const pageV = (k, r, c = '') => String(r.name).startsWith('new-') || k === 'site_page' && !String(r.html).trim() ? `<span class="pbv none ${c}" aria-hidden="true">${ic(BYKEY[k].icon, c ? 17 : 28)}</span>` : `<span class="pbv ${c}" data-pv="${h(pvKey(k, r))}" aria-hidden="true">${pvFrame(PV.get(pvKey(k, r)))}</span>`;
-const pvFrame = t => t ? `<iframe inert tabindex="-1" sandbox title="" srcdoc="${h(t)}"></iframe>` : '';
+const pageV = (k, r, c = '', read = '') => String(r.name).startsWith('new-') || k === 'site_page' && !String(r.html).trim() ? `<span class="pbv none ${c}" aria-hidden="true">${ic(BYKEY[k].icon, c ? 17 : 28)}</span>` : `<span class="pbv ${c}${read ? ' read' : ''}" data-pv="${h(pvKey(k, r))}"${read ? ` data-read="${h(read)}"` : ' aria-hidden="true"'}>${pvFrame(PV.get(pvKey(k, r)), read)}</span>`;
+const pvFrame = (t, read = '') => t ? `<iframe ${read ? `title="${h(read)}"` : 'inert tabindex="-1"'} sandbox srcdoc="${h(t)}"></iframe>` : '';
 const pvSize = () => $$('.pbv').forEach(e => { e.style.setProperty('--s', e.clientWidth / 1120); });
 function pvFill() {
   pvSize(); $$('.pbv[data-pv]').forEach(async e => {
     const id = e.dataset.pv; if (PV.has(id)) return; PV.set(id, ''); const [object, rec] = id.split('|'); await LINE;
     const t = await fetch(siteUrl({ object, id: rec }), { credentials: 'same-origin', cache: 'no-store' }).then(x => x.ok ? x.text() : '', () => ''); if (!t) return PV.delete(id);
-    if (PV.size > 300) PV.delete(PV.keys().next().value); PV.set(id, t); $$('.pbv').forEach(x => { if (x.dataset.pv === id && !x.firstChild) x.innerHTML = pvFrame(t); });
+    if (PV.size > 300) PV.delete(PV.keys().next().value); PV.set(id, t); $$('.pbv').forEach(x => { if (x.dataset.pv === id && !x.firstChild) x.innerHTML = pvFrame(t, x.dataset.read || ''); });
   });
 }
 
@@ -181,7 +181,7 @@ if (PUBS) {
     },
     pboff: async a => { const [k, id] = a.split('|'), r = await siteAct({ op: 'unpublish', object: k, ...(id ? { id: real(id) } : {}) }); if (r.ok) toast(SITE.sent ? bkt('Retiré de cet ordinateur. Pour l’enlever d’Internet, publie à nouveau avec Kaby.', 'Taken off this computer. To take it off the Internet, publish again with Kaby.') : bkt('Retiré', 'Taken off')); },
     pbun: a => siteAct({ op: 'unschedule', id: real(a.split('|')[1]) }), pbcol: c => siteAct({ op: 'site', color: c }), pblang: l => siteAct({ op: 'site', lang: l }), pbfield: a => { const [object, field] = a.split('|'); siteAct({ op: 'field', object, field }); },
-    pbsee: a => { const [k, id] = a.split('|'); dlg(h(recd(k, id).title), `<div class="pbz">${pageV(k, recd(k, id))}</div>`, '', 'lg'); pvFill(); },
+    pbsee: a => { const [k, id] = a.split('|'); const r = recd(k, id); dlg(h(r.title), `<div class="pbz">${pageV(k, r, '', r.title)}</div>`, '', 'lg'); pvFill(); },
     pbedit: id => { Object.assign(PE, { id, sel: null, pick: null, y: 0, tab: 'page' }); $('#edx')?.remove(); go({ page: 'edit' }); },
     edtab: t => { PE.tab = t; edPanel(); edSpot(); }, edfile: f => { PE.file = f; edPanel(); }, edwide: w => { PE.wide = w === '1'; edDraw(); }, ednone: () => { PE.sel = PE.pick = null; tell({ unpick: 1 }); edPanel(); edSpot(); },
     edstart: k => edWrite({ html: START[k][2](edRec()) }), edapply: () => { const v = $('#edc').value; if (v === edRec()[PE.file]) return toast(bkt('Rien n’a changé', 'Nothing changed')); document.activeElement.blur(); edWrite({ [PE.file]: v }); toast(T('Saved')); },
