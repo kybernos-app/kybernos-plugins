@@ -34,7 +34,7 @@ const routes = {}
 const services = {
   fs: {},
   webServer: { register: (r) => { routes[r.path] = r.handler; return () => {} } },
-  workspaceRegistry: { list: () => [{ id: 'ws1' }] },
+  workspaceRegistry: { list: () => [{ id: 'ws1' }], create: async () => ({ id: 'ws-auto' }) },
   sessions: { get: () => undefined },
   sessionController: { async create() { return { ok: true, value: { sessionId: 'sess-1' } } }, async prompt() { return { ok: true } }, async selectModel() { return { ok: true } } },
 }

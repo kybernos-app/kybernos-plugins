@@ -12155,8 +12155,9 @@ function boot(ctx) {
             const key = queryOf(req).get('id')
             if (key === null) return sendJson(res, 200, { ok: true, documents: await listDocuments(home, id) })
             const { document, bytes } = await readDocument(home, id, key)
+            const encodedName = encodeURIComponent(document.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))
             res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': bytes.length,
-              'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(document.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))}`,
+              'Content-Disposition': `attachment; filename*=UTF-8''${encodedName}`,
               'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" })
             return res.end(bytes)
           }
