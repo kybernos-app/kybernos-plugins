@@ -87,18 +87,39 @@ let MINI = false;
 const wide = () => innerWidth > 760;
 A.sidefold = () => { MINI = !MINI; drawSide(); $('#side [data-a=sidefold]').focus({ preventScroll: true }); };
 addEventListener('resize', () => { if (MINI !== document.body.classList.contains('mini') || MINI) drawSide(); });
+/* ---------- Kaby launcher ---------- */
+function kabyLaunch(label, count, open, seen) {
+  return `<button type="button" class="kaby-launch${open ? ' on' : ''}${!open && !seen ? ' wink' : ''}" data-a="kabyopen" aria-label="${h(label)}" title="${h(label)}" aria-pressed="${!!open}">${ic('kaby-comment')}<span class="kaby-launch-label">${h(label)}</span>${count ? `<b class="cnt">${count}</b>` : ''}</button>`;
+}
+function kabySideRows(rows, launcher) {
+  const out = rows.map(x => x.html);
+  if (!launcher) return out;
+  const home = rows.findIndex(x => x.home);
+  if (home < 0) out.unshift(launcher); else out.splice(home + 1, 0, launcher);
+  return out;
+}
 function drawSide() {
   const mini = MINI && wide(), al = l => mini ? ` aria-label="${h(l)}"` : ''; document.body.classList.toggle('mini', mini);
   const a = APPS[S.app]; let sec = null;
   const items = a.side.filter(e => { if (!e.sub) sec = e; return !e.off && !(e.sub && sec?.off); });
   let cur = null;
-  $('#side').innerHTML = `<div class="ah"><button class="appsw" data-a="appmenu" aria-haspopup="menu"${al(S.app + T(': change module or edit the sidebar'))}>${mini ? `<i style="background:${a.color}">${ic(a.icon, 15)}</i>` : `<span>${h(S.app)}</span>${ic('chevron-down')}`}</button>${`<button class="ib${document.body.classList.contains('kwon') ? ' on' : BSEEN ? '' : ' wink'}" data-a="brush" aria-label="Kaby" aria-pressed="${document.body.classList.contains('kwon')}">${ic('kaby-comment')}${cOpen().length ? `<b class="cnt">${cOpen().length}</b>` : ''}</button>`}</div><nav>${items.map(e => {
+  const kchat = typeof kabyChat === 'function' && kabyChat(), open = document.body.classList.contains('kwon');
+  const oldBrush = `<button class="ib${open ? ' on' : BSEEN ? '' : ' wink'}" data-a="brush" aria-label="Kaby" aria-pressed="${open}">${ic('kaby-comment')}${cOpen().length ? `<b class="cnt">${cOpen().length}</b>` : ''}</button>`;
+  const rendered = [];
+  for (const e of items) {
+    let html = '';
     if (!e.sub) cur = e; const key = S.app + e.id;
-    if (e.to === 'section') return `<button class="si" data-a="sec:${key}" aria-expanded="${!mini && !!S.open[key]}"${al(e.l)}>${ic(e.i)}<span>${h(e.l)}</span>${ic(S.open[key] ? 'chevron-down' : 'chevron-right')}</button>`;
-    if (e.sub && mini) return '';
-    if (e.sub && cur?.to === 'section' && !S.open[S.app + cur.id]) return '';
-    const on = S.page !== 'doc' ? e.to === S.page : S.page === 'doc' && (S.rep && S.view === 'report' ? e.to === `report:${S.dt}:${S.group}` : e.to === S.dt);
-    return `<button class="si${on ? ' on' : ''}${e.sub ? ' sub' : ''}" data-a="nav:${h(e.to)}"${on ? ' aria-current="page"' : ''}${al(e.l)}>${ic(e.i)}<span>${h(e.l)}</span></button>`; }).join('')}</nav>
+    if (e.to === 'section') html = `<button class="si" data-a="sec:${key}" aria-expanded="${!mini && !!S.open[key]}"${al(e.l)}>${ic(e.i)}<span>${h(e.l)}</span>${ic(S.open[key] ? 'chevron-down' : 'chevron-right')}</button>`;
+    else if (e.sub && mini) html = '';
+    else if (e.sub && cur?.to === 'section' && !S.open[S.app + cur.id]) html = '';
+    else {
+      const on = S.page !== 'doc' ? e.to === S.page : S.page === 'doc' && (S.rep && S.view === 'report' ? e.to === `report:${S.dt}:${S.group}` : e.to === S.dt);
+      html = `<button class="si${on ? ' on' : ''}${e.sub ? ' sub' : ''}" data-a="nav:${h(e.to)}"${on ? ' aria-current="page"' : ''}${al(e.l)}>${ic(e.i)}<span>${h(e.l)}</span></button>`;
+    }
+    if (html) rendered.push({ html, home: !e.sub && e.to === 'home' });
+  }
+  const launch = kchat ? kabyLaunch(kt('Demander à Kaby', 'Ask Kaby'), cOpen().length, open, BSEEN) : '';
+  $('#side').innerHTML = `<div class="ah"><button class="appsw" data-a="appmenu" aria-haspopup="menu"${al(S.app + T(': change module or edit the sidebar'))}>${mini ? `<i style="background:${a.color}">${ic(a.icon, 15)}</i>` : `<span>${h(S.app)}</span>${ic('chevron-down')}`}</button>${kchat ? '' : oldBrush}</div><nav>${kabySideRows(rendered, launch).join('')}</nav>
     <div class="sf"><button class="swt" data-a="apps"${al(T('All apps'))}><i style="background:${a.color}">${ic('grid-2x2', 12)}</i><span>${T('All apps')}</span></button><button class="ib" data-a="sidefold" aria-expanded="${!mini}" aria-label="${mini ? T('Expand') : T('Collapse')} ${T('the sidebar (⌘B)')}">${ic(mini ? 'panel-left-open' : 'panel-left-close')}</button></div>`;
 }
 A.sec = (k) => { if (document.body.classList.contains('mini')) { MINI = false; S.open[k] = true; } else S.open[k] = !S.open[k]; drawSide(); };

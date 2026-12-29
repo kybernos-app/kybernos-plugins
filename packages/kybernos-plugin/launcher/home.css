@@ -5,6 +5,7 @@
 .khh button:disabled { cursor: default; }
 .khh :is(button, input, [data-item]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .khh :is(h2, h3, p) { margin: 0; font-size: 16px; font-weight: 650; }
+.khh header h2 { margin: 0; min-width: 0; font-size: 22px; font-weight: 500; line-height: 1.25; letter-spacing: -.012em; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
 .khh p { font-size: 14px; font-weight: 400; line-height: 1.5; color: var(--soft); }
 .khh input:not([type=file]) { width: 100%; min-width: 0; min-height: 34px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: inherit; font: inherit; }
 .khh label { display: grid; gap: 5px; font-size: 13px; color: var(--soft); }
@@ -30,13 +31,13 @@
 .kh-hits span:last-child { font-weight: 550; font-size: 13px; }
 :is(.khh, .khla) .kh-hits button:hover { background: color-mix(in srgb, currentColor 5%, transparent); }
 .khh-row { display: flex; align-items: center; gap: 8px; }
-.khh .khh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--dsw-alias-label-primary); font-weight: 550; white-space: nowrap; }
+.khh .khh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--dsw-alias-label-primary); font-weight: 400; white-space: nowrap; }
 .khh .khh-btn:hover:not(:disabled) { border-color: currentColor; }
 .khh .khh-btn:disabled { opacity: .45; }
 .khh .khh-btn.main { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .khh .khh-btn[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
 .khh-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); }
-.khh .khh-seg button { min-height: 30px; padding: 4px 12px; border-radius: 8px; color: var(--soft); font-weight: 550; }
+.khh .khh-seg button { min-height: 36px; padding: 4px 12px; border-radius: 8px; color: var(--soft); font-weight: 400; }
 .khh .khh-seg [aria-pressed=true] { background: var(--bg); color: var(--dsw-alias-label-primary); box-shadow: 0 1px 2px rgb(0 0 0 / .14); }
 .khh .khh-note { flex: none; padding: 8px 22px; }
 .khh-mid { flex: 1; display: flex; min-height: 0; }
@@ -57,7 +58,13 @@
 .khh-item.sel { outline: 2px solid var(--accent); outline-offset: -3px; }
 .khh-held { opacity: .25; }
 .khh .khh-app { position: relative; display: grid; place-items: center; align-content: center; gap: 6px; width: 100%; height: 100%; min-width: 0; }
-.khh-app > b, .khh-big > b { max-width: 100%; padding: 0 4px; overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.khh-app > b, .khh-big > b { max-width: 100%; padding: 0 4px; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+/* Reserve the same two lines for every tile without moving neighbouring icons. */
+.khh-grid .khh-item.app { container-type: size; }
+@container (min-height: 96px) {
+  .khh-item.app > .khh-app { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .khh-item.app > .khh-app > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: 2.5em; line-height: 1.25; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+}
 .khh-pic { display: grid; place-items: center; width: 64px; height: 64px; overflow: hidden; border: 1px solid var(--line); border-radius: 17px; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .07); font-size: 24px; }
 .khh-pic img { width: 74%; height: 74%; }
 .khh-pic > svg { width: 44%; height: 44%; }
@@ -152,12 +159,14 @@
 
 /* The phone. */
 @media (max-width: 600px) {
+  .khh header h2 { font-size: 17px; }
   .khh-demo { padding-top: 8px; }
   .khh .khh-demo > header { position: fixed; z-index: 3; top: 0; left: 0; right: 0; flex-wrap: nowrap; gap: 4px; height: calc(56px + var(--kb-sat, env(safe-area-inset-top, 0px))); min-height: 0; padding: var(--kb-sat, env(safe-area-inset-top, 0px)) 8px 0 52px; }
   .khh-demo > header > p { display: none; }
   .khh .khh-demo > header > h1.kb6-title { margin: 0 !important; min-width: 0; overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
 }
 .khh.m header { gap: 6px; min-height: 52px; padding: 6px 12px; }
+.khh.m header h2 { font-size: 17px; }
 .khh.m.ed header h2 { display: none; }
 .khh.m .khh-page { padding: 8px 8px 0; }
 .khh.m .khh-pic { width: 58px; height: 58px; border-radius: 15px; }
@@ -168,6 +177,7 @@
 .khh.m .khh-app > b { font-size: 12px; }
 .khh.m .khh-bar { gap: 8px; max-height: 132px; padding: 8px 12px; overflow: auto; }
 .khh.m :is(.khh-btn, .khh-dots button) { min-height: 40px; }
+.khh.m .khh-seg button { min-height: 40px; }
 .khh.m .khh-add { position: absolute; z-index: 30; inset: auto 0 0; width: auto; height: 72%; border: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -14px 44px rgb(16 24 40 / .28); }
 .khh.m .khh-line .khh-pic { width: 44px; height: 44px; border-radius: 12px; }
 @media (prefers-reduced-motion: reduce) { .khh-strip, .khh-page { transition: none; } }

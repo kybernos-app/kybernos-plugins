@@ -857,7 +857,7 @@ body{--kb-soft:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,var(--dsw-ali
 .kb-home:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
 /* « Comment » and « Ask Kaby » at the right of every page (KbModuleActions): quiet beside the page's own action, which wears the accent. */
 .kb-modacts{display:flex;align-items:center;gap:8px;flex:none}
-.kb-ask{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border:0;border-radius:12px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.kb-ask{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;border:0;border-radius:12px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:13px;font-weight:400;white-space:nowrap;cursor:pointer}
 .kb-ask:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .kb6-headrow:has(>.kb-modacts){gap:14px 12px;align-items:center}
 .kb6-headrow:has(>.kb-modacts)>.kb6-headcol{max-width:none}
@@ -865,7 +865,7 @@ body{--kb-soft:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,var(--dsw-ali
 .kb6-headrow:has(>.kb-modacts)>.kb6-headacts{order:3;padding-top:0;margin:0;align-self:center}
 .kb6-headrow>.kb-modacts{order:2}
 .kb-modacts .kb-ask{color:var(--dsw-alias-label-primary-foreground)}
-@media (min-width:601px){.kb6-headrow .kb-ask{min-height:36px;border-radius:var(--kb-bar-r);background:var(--kb-soft);color:var(--dsw-alias-label-primary);font-size:calc(var(--kb-fs)*14.5/15);font-weight:560}}
+@media (min-width:601px){.kb6-headrow .kb-ask{min-height:36px;border-radius:var(--kb-bar-r);background:var(--kb-soft);color:var(--dsw-alias-label-primary);font-size:calc(var(--kb-fs)*14.5/15);font-weight:400}}
 @media (max-width:600px){
 .kb-home{width:44px;height:44px;background:transparent}
 .kb6-headrow>.kb6-headcol>.kb6-titlerow:has(>.kb-home){gap:0;padding-inline-end:100px}
@@ -1444,16 +1444,17 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-dtitle{flex:1;min-width:220px}
 .kba-dtitle h1{margin:0;font-size:18px;font-weight:700;color:var(--dsw-alias-label-primary)}
 .kba-dmeta{font-size:12.5px;color:var(--dsw-alias-label-secondary);margin-top:3px}
-.kba-btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.kba-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:400;cursor:pointer;white-space:nowrap}
 .kba-btn:hover{border-color:var(--dsw-alias-border-l3)}
 .kba-btn.pri{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}
 .kba-btn:disabled{opacity:.45;cursor:default}
+@media (max-width:600px){.kba-btn{height:auto;min-height:40px}}
 .kba-tabver{font-size:11.5px;color:var(--dsw-alias-label-tertiary)}
 .kba-body{flex:1;min-height:0;display:flex;flex-direction:column}
 .kba-sesscroll{flex:1;min-height:0;overflow-y:auto;padding-bottom:16px}
 .kba-sub{align-self:flex-start;display:inline-flex;align-items:center;gap:2px;padding:3px;margin:0 0 14px;border-radius:calc(var(--dsw-radius-md,12px)*11/12);background:var(--kb-soft);border:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .kba-sub::-webkit-scrollbar{display:none}
-.kba-sub button{display:inline-flex;align-items:center;gap:8px;height:30px;border:0;border-radius:calc(var(--dsw-radius-md,12px)*2/3);padding:0 13px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:calc(var(--kb-fs)*14.5/15);font-weight:560;cursor:pointer;flex:none;white-space:nowrap}
+.kba-sub button{display:inline-flex;align-items:center;gap:8px;height:30px;border:0;border-radius:calc(var(--dsw-radius-md,12px)*2/3);padding:0 13px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:calc(var(--kb-fs)*14.5/15);font-weight:400;cursor:pointer;flex:none;white-space:nowrap}
 .kba-sub button:hover{color:var(--dsw-alias-label-primary)}
 .kba-sub button.on{background:var(--dsw-alias-bg-layer-1);color:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 55%,var(--dsw-alias-label-primary));box-shadow:0 1px 3px rgba(20,20,19,.14)}
 .kbtd{display:flex;flex-direction:column;gap:14px;min-width:0}

@@ -1565,7 +1565,7 @@ html:not([data-kb-mode-pref="creator"]) [role="menu"]:has([data-kb="fold-last"])
 `), 'kybers: teams chip styles')
     // Unified Settings page header and column geometry (720px max width).
     ctx.effect(() => styles.insert(`
-[class$="_options"] :is(h2[class*="_title"],h2[class*="_heading"],.kbhp-title){font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.01em;margin:0}
+[class$="_options"] :is(h2[class*="_title"],h2[class*="_heading"],.kbhp-title){font-size:18px;font-weight:500;line-height:1.3;letter-spacing:-.01em;margin:0}
 [class$="_options"] :is(p[class*="_intro"],.kbsl-sub,.kbth-sub,.kb8-sub,.kbm-pagehead .kbm-sub){font-size:13px;font-weight:400;line-height:1.5;color:var(--dsw-alias-label-secondary);margin:6px 0 0;max-width:none}
 [class$="_options"] [data-slot="settings.section"]>:where(:not([data-slot-item])),
 [class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>*{width:100%;max-width:720px;margin-inline:0;box-sizing:border-box}

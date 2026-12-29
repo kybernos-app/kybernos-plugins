@@ -2154,7 +2154,7 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 /* Skills page: the component (another bundle) draws the page's only title in its header row, like Connectors. */
 /* (28/09, audit) margin:0 — le h1 gardait la marge UA (17,4px) que le div
    de Livrables n'a pas : 15px d'écart de hauteur de titre entre pages. */
-.kb6-title{margin:0;font-size:calc(var(--kb-fs)*22/15);font-weight:640;color:var(--dsw-alias-label-primary);letter-spacing:-.012em;line-height:1.25}
+.kb6-title{margin:0;min-width:0;font-size:calc(var(--kb-fs)*22/15);font-weight:500;color:var(--dsw-alias-label-primary);letter-spacing:-.012em;line-height:1.25;overflow-wrap:anywhere}
 /* (28/09, audit) Sous-titre unifié : même corps 13px que .kb8-sub /
    (le sous-titre des Automations vit maintenant dans son guide « ? ») — une seule taille de sous-titre par page. */
 .kb6-desc{margin-top:6px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:62ch}

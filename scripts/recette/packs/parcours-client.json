@@ -14,7 +14,15 @@
     "packages/kybernos-cloud/kyby-account.mjs",
     "packages/kybernos-cloud/account-state.mjs",
     "sources/kybernos-plugin-client/07-row-dots.js",
+    "sources/kybernos-plugin-client/05-certification-gate-flow.js",
+    "sources/kybernos-plugin-client/26-chat-header-tools.js",
+    "sources/kybernos-plugin-client/28-workspace-settings.js",
+    "packages/kybernos-plugin/launcher/home.css",
     "packages/kybernos-db/screens/screens.css",
+    "packages/kybernos-db/screens/smart.css",
+    "packages/kybernos-db/screens/app.js",
+    "packages/kybernos-db/screens/kaby.js",
+    "packages/kybernos-db/screens/comment.js",
     "packages/kybernos-theme/studio/studio.css",
     "packages/kybernos-theme/studio/order.css"
   ],
@@ -65,6 +73,27 @@
       "ref": "REC-CLI-07",
       "title": { "en": "Switches: states, unavailable reasons and unaffected checkboxes", "fr": "Interrupteurs : états, motifs d’indisponibilité et cases à cocher préservées" },
       "script": "scripts/test-switch-states.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-CLI-08",
+      "title": { "en": "Shared business screens: readable narrow headers and controls", "fr": "Écrans métier : titres et commandes lisibles sur écran étroit" },
+      "script": "packages/kybernos-db/test-harmony-business.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-CLI-09",
+      "title": { "en": "Launcher, Settings and Automations: heading and action hierarchy", "fr": "Lanceur, Réglages et Automatisations : hiérarchie des titres et actions" },
+      "script": "scripts/test-harmony-shell.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-CLI-10",
+      "title": { "en": "Kaby: default chat, explicit selection and draft isolation", "fr": "Kaby : discussion par défaut, sélection explicite et isolation des brouillons" },
+      "script": "packages/kybernos-db/test-kaby-window.mjs",
       "severity": "p2",
       "level": "journey"
     }

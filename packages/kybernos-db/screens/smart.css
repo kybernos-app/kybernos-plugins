@@ -506,3 +506,46 @@ button:is(.rgln>:first-child):hover>span:first-of-type{text-decoration:underline
 [data-fields=blocks] .fd:has(>.cv){min-height:52px;padding:8px 13px 0;box-shadow:inset 0 0 0 1px var(--line);border-radius:calc(10px*var(--rk))}
 [data-fields=blocks] .fd:has(>.cv)>:is(label,.lb){margin:0 0 3px}
 @media(max-width:760px){[data-fields=blocks] .fd>.qf :is(input,select){font-size:16px}}
+/* harmony-business:start */
+html.kbsc :is(.lq,.pl1,.sadd,.pinr){font-weight:400}
+html.kbsc :is(.pl1,.sadd){font-size:calc(14px*var(--tk))}
+html.kbsc .pinr:empty{display:none}
+html.kbsc .pinr:empty+*{margin-left:auto}
+@media(min-width:761px){html.kbsc .lw>.lt.cs2{min-width:calc((314px + var(--c,1)*122px)*var(--tk))}}
+/* harmony-business:end */
+
+/* A conversation is the default. Picking a target leaves the page visible. */
+#side .kaby-launch{position:relative;display:flex;align-items:center;gap:10px;flex:none;min-height:38px;padding:0 11px;margin:2px 0 6px;border:1px solid var(--line2);border-radius:calc(11px*var(--rk));background:var(--card);color:var(--ink);font-size:calc(14px*var(--tk));font-weight:500}
+#side .kaby-launch-label{overflow-wrap:anywhere}
+.mini #side .kaby-launch{width:40px;padding:0;justify-content:center}
+.mini #side .kaby-launch-label{display:none}
+#side .kaby-launch:is(:hover,[aria-pressed=true]){background:var(--tint);color:var(--tink)}
+#side .kaby-launch .ic{color:var(--tink)}
+#kw .kwn b{font-weight:500}
+#kw:has(.kaby-modes)>.tabs{gap:12px;flex-wrap:wrap;row-gap:0}
+#br .kaby-modes{padding:3px;gap:3px;background:var(--soft);border:1px solid var(--line);border-radius:calc(12px*var(--rk))}
+#br .kaby-modes button{flex:1 1 auto;min-width:0;min-height:36px;display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px;text-align:center;overflow-wrap:anywhere;border-radius:calc(9px*var(--rk));font-size:calc(14px*var(--tk));color:var(--ink2)}
+#br .kaby-modes button:hover{background:var(--soft2);color:var(--ink)}
+#br .kaby-modes [aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--sh1);font-weight:500}
+#br .kaby-modes [data-a=kwpick][aria-pressed=true]{color:var(--tink);background:var(--tint)}
+#br .kaby-hint{color:var(--ink2);font-size:calc(14px*var(--tk));line-height:1.45;overflow-wrap:anywhere}
+#br textarea~.kaby-hint{font-size:calc(13px*var(--tk))}
+#br:has(.kaby-modes)>div:has([data-a=brgo]){flex-wrap:wrap}
+#br:has(.kaby-modes) [data-a=brgo]{margin-inline-start:auto}
+#kw:has(.kaby-modes):has(#kwb:empty){overflow-y:auto}
+#kw:has(#kwb:empty) #br:has(.kaby-modes){border-bottom:0}
+body.kwdock #main{container-type:inline-size}
+@container (max-width:740px){
+  .kwdock .hd:has(.split){height:auto;min-height:60px;flex-wrap:wrap;gap:8px;padding:10px 14px}
+  .kwdock .hd:has(.split) h1.w{flex:1 0 100%}
+  .kwdock .pg:has(>select){flex-wrap:wrap;row-gap:0}
+  .kwdock .pg:has(>select) .tot{order:-1;flex:1 0 100%}
+  .kwdock .prow:has(.pinr:empty) .lq{flex:1 1 180px}
+}
+@media(max-width:900px){
+  #br .kaby-modes button{min-height:40px}
+  body:has(.kaby-modes):has(#kwb:empty){grid-template-rows:minmax(0,1fr) auto}
+  body:has(.kaby-modes):has(#kwb:empty) #main{grid-row:1;height:auto;min-height:0;padding-bottom:0}
+  body:has(.kaby-modes) #main[inert] .v-gallery>.pg{position:static}
+  #kw:has(.kaby-modes):has(#kwb:empty){position:relative;grid-row:2;max-height:90dvh;border-top:1px solid var(--line2)}
+}

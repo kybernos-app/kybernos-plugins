@@ -59,11 +59,12 @@ function bPicking(on) { BR = on ? { t: '', q: '', el: null, all: false, k: bCtx(
 const wider = () => BR?.el?.isConnected && BR.el.parentElement.closest('#main') ? BR.el.parentElement.closest(PICK) : null;
 const pathOf = el => { const p = []; for (; el && el.id !== 'main'; el = el.parentElement) p.unshift([...el.parentElement.children].indexOf(el)); return p; };
 const small = () => innerWidth <= 900;
-function choose(el) {
+function choose(el, expand = false) {
+  if (kabyChat() && !expand && el !== BR.el) BR.q = '';
   Object.assign(BR, { el, path: pathOf(el), t: bName(el), all: false }); KW.ask = null; if (KCHAT) KW.tab = 'chat'; drawBr();
   place(); $('#brq').focus({ preventScroll: true });
 }
-A.bwide = () => { const w = wider(); if (w) choose(w); };
+A.bwide = () => { const w = wider(); if (w) choose(w, true); };
 const frame = (id, el, name) => { let f = $('#' + id); if (!el) { f?.remove(); return; } if (!f) { f = document.createElement('div'); f.id = id; f.className = 'frm'; f.setAttribute('aria-hidden', 'true'); document.body.append(f); }
   const r = el.getBoundingClientRect(), m = (el.closest('.pk') || $('#main')).getBoundingClientRect(), l = Math.max(r.left - 3, m.left + 1), t = Math.max(r.top - 3, m.top + 1), R = Math.min(r.right + 3, m.right - 1), B = Math.min(r.bottom + 3, innerHeight - 1); f.hidden = R <= l || B <= t; f.style.cssText = `left:${l}px;top:${t}px;width:${R - l}px;height:${B - t}px`; f.classList.toggle('low', t < 26); f.innerHTML = `<b>${h(name)}</b>`; };
 function place() {
@@ -71,16 +72,16 @@ function place() {
   if (BR.t && !BR.el?.isConnected) { const e = (BR.path || []).reduce((a, i) => a?.children[i], $('#main')); if (e?.matches(PICK) && e.id !== 'main') BR.el = e; else { BR.t = ''; BR.el = null; return drawBr(); } }
   if (!BR.t) BR.el = null; frame('frs', BR.el, BR.t); const hv = $('.pick'); frame('frh', hv && hv !== BR.el ? hv : null, hv ? bName(hv) : ''); pins();
 }
-new MutationObserver(() => { if (!BR) return; const k = bCtx() + (S.name || '') + !!BOARDS[bkey()]; if (k !== BR.k) { if (BR.k) Object.assign(BR, { t: '', el: null, all: false }); BR.k = k; drawBr(); } else place(); }).observe($('#main'), { childList: true, subtree: true });
+new MutationObserver(() => { if (!BR) return; const k = bCtx() + (S.name || '') + !!BOARDS[bkey()]; if (k !== BR.k) { if (BR.k) { KW.paused = null; Object.assign(BR, { t: '', el: null, all: false, q: '' }); } BR.k = k; drawBr(); } else place(); }).observe($('#main'), { childList: true, subtree: true });
 document.addEventListener('scroll', e => BR && !e.target.closest?.('#kw') && place(), { capture: true, passive: true }); addEventListener('resize', () => BR && place());
 let BSEEN = false; // the icon winks until it has been tried once
-A.bwhole = () => { Object.assign(BR, { t: '', el: null, all: true }); if (KCHAT) KW.tab = 'chat'; drawBr(); $('#brq').focus(); };
-A.bshut = () => { KW.ask = null; if (BR) Object.assign(BR, { t: '', el: null, all: false, q: '' }); drawBr(); };
+A.bwhole = () => { if (kabyChat() && !BR.all) BR.q = ''; Object.assign(BR, { t: '', el: null, all: true }); if (KCHAT) KW.tab = 'chat'; drawBr(); $('#brq').focus(); };
+A.bshut = () => { KW.ask = null; KW.paused = null; if (BR) Object.assign(BR, { t: '', el: null, all: false, q: '' }); drawBr(); };
 A.ctab = t => { cTab = t; drawKw(); };
 const cOf = id => CM.find(c => c.id === +id);
 const cGo = c => { if (!cHere(c)) { const n = c.nav; if (!n.home && !DT[n.dt]) return false; go(n.home ? { page: 'home' } : n.name ? { dt: n.dt, name: n.name } : { dt: n.dt, view: n.view }); } return cHere(c); };
 A.cshow = id => { const c = cOf(id); cHot = c.id; if (!cGo(c)) return drawKw(); drawKw(); const e = cEl(c); if (e) { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1600); } };
-A.cpin = id => { cHot = +id; cTab = 'open'; KW.tab = 'com'; drawKw(); $(`[data-c="${id}"]`)?.scrollIntoView({ block: 'nearest' }); };
+A.cpin = id => { if (kabyChat() && kabySelecting()) kabyLeave(false); KW.paused = null; cHot = +id; cTab = 'open'; KW.tab = 'com'; drawKw(); $(`[data-c="${id}"]`)?.scrollIntoView({ block: 'nearest' }); };
 A.cres = id => cAct(cOf(id).st === 'resolved' ? 'reopen' : 'resolve', { id: cOf(id).cid });
 A.creply = id => { cRe = cHot = +id; cDraft = ''; drawKw(); $('#crq').focus(); };
 A.csend = async id => { const v = cDraft.trim(); if (!v) return $('#crq').focus(); const r = await cAct('reply', { id: cOf(id).cid, text: v }); if (r.ok) { cRe = 0; cDraft = ''; drawKw(); } };
@@ -96,6 +97,7 @@ async function cTake(send) {
   const own = KW.ask, q = (own || BR).q.trim(), skill = own?.skill; if (!q) return void $('#brq').focus();
   if (KALONE) { const t = `[${bCtx()} › ${(own ? own.label : BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}`; BR = KW.ask = null; drawBr(); return void kaby({ text: t, skill }); }
   const r = await cAct('add', own ? { at: own.at, text: q } : { at: cAt(), text: `[${bCtx()} › ${(BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}` }); if (!r.ok) return;
+  if (kabyChat() && kabySelecting()) kabyLeave(false);
   cHot = +r.id.slice(1); cTab = 'open'; KW.ask = null; if (BR) Object.assign(BR, { t: '', el: null, all: false, q: '' }); if (!send || !KCHAT) KW.tab = 'com'; drawBr(); drawSide(); if (send) await cAct('send', { ids: [r.id], ...(skill ? { skill } : {}) });
 }
 A.bnote = () => cTake(false);
@@ -116,12 +118,46 @@ document.addEventListener('keydown', e => {
 const TIPS = { save: T('Save the record (⌘S)'), add: () => `${T('Create:')} ${S.dt}`, addmore: T('Import from a file or a text'), filters: T('Filter the rows'), fclear: T('Remove all the filters'), more: T('Settings, saved views and permissions'), moreF: T('Rename, duplicate, print or delete'), refresh: T('Refresh the page'), appmenu: T('Change module or edit the sidebar'), brush: () => KW.open ? cmt('Fermer Kaby (C)', 'Close Kaby (C)') : cmt('Kaby : écris, ou montre une partie de l’écran (C)', 'Kaby: write, or point at a part of the screen (C)'), bnote: T('Keep the comment without asking Kaby'), bshut: T('Close without commenting'), cshow: T('Show this part of the page'), cpin: T('Open this comment'), cres: (a, t) => t === T('Reopen') ? T('Open this comment again') : T('Close this comment'), creply: T('Answer Kaby'), cundo: T('Take back what Kaby changed'), cask: T('Kaby makes this change'), csend: T('Send to Kaby'), ctab: a => a === 'done' ? T('Show the resolved comments') : T('Show the open comments'), bstd: T('Go back to the standard page'), badd: T('Add a number, a chart, a list or a text'), brgo: T('Kaby changes this view for you'), act: () => `${T('Set the status to')} ${S.draft?.[D().status] === D().act.to ? D().act.from : D().act.to}`, create: T('Create a linked record'), exp: T('Export these rows'), hsort: (a, t) => vst().sort === a ? (vst().dir < 0 ? T('Sorted down, click for up') : T('Sorted up, click for down')) : `${T('Sort by')} ${t}`, bwide: T('Select the section around'), bwhole: T('Write a comment for the whole page'), imp: T('Import from a file or a text'), impf: T('Choose files on this device'), impr: T('Sort the content into fields'), impgo: T('Import the complete rows'), nav: (a, t) => T('Open') + ' ' + (t || a), sec: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') + ' ' : T('Unfold') + ' ') + t, fold: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') + ' ' : T('Unfold') + ' ') + t, gfold: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') : T('Unfold')) + ' ' + T('this group'), stf: a => vst().flt.some(f => f[0] === D().status && f[2] === a) ? T('Show every status') : `${T('Show only')} ${a}`, tab: (a, t) => `${T('Show')} ${t}`, ct: a => a === 'audit' ? T('See who changed what, and when') : T('Read and write comments'), conn: a => T('See the linked records'), openRec: (a, t) => `${T('Open')} ${t || a.slice(a.indexOf('/') + 1)}`, bopen: T('See these records'), bdr: a => `${T('Show')} ${a.slice(a.indexOf('|') + 1)}`, bfold: (a, t, b) => b.ariaExpanded === 'true' ? T('Hide the summary') : T('Show the summary'), like: (a, t, b) => b.classList.contains('on') ? T('Unpin') : T('Pin at the top'), likeF: (a, t, b) => b.classList.contains('on') ? T('Unpin') : T('Pin at the top'), liked: T('Show pinned rows only'), kadd: a => `${T('Add a')} ${S.dt} ${T('in')} ${a.split('|')[1]}`, addrow: T('Link another record'), undo: T('Cancel this change'), close: T('Close without saving'), discard: T('Leave without saving'), saveGo: T('Save, then continue'), bsave: T('Save this block'), czSave: T('Save for this table'), dset2: T('Save the settings'), esSave: T('Save the sidebar'), esStd: T('Go back to the standard sidebar'), copyexp: T('Copy the rows'), saveView2: T('Save this view'), rename2: T('Save the new name'), del2: T('Delete this record'), menu: T('Open the menu'), askf: T('Ask Kaby in a chat'), apps: T('Back to the applications'), byv: a => `${T('Show only')} ${a}`, rmore: T('Show more rows'), kmore: T('Show more cards'), cdel: T('Delete this note'), impk: T('Continue in a chat'), attach: T('Add files from this device') };
 const tipOf = b => { const s = b.dataset.a || '', i = s.indexOf(':'), k = i < 0 ? s : s.slice(0, i), t = b.innerText.replace(/\s+/g, ' ').trim(), v = Object.hasOwn(TIPS, k) && TIPS[k]; let r = b.closest('.mini #side') ? b.getAttribute('aria-label') : v ? (typeof v === 'function' ? v(i < 0 ? '' : s.slice(i + 1), $('span', b)?.innerText.trim() || t, b) : v) : b.getAttribute('aria-label') || b.getAttribute('title') || b.dataset.tt || ''; if (!r && t) r = b.scrollWidth > b.clientWidth || !b.closest('#pop') ? t : ''; return b.disabled && r ? r + ' ' + T('(not available)') : r; };
 let tipT, tipB = null; const tipEl = document.createElement('div'); tipEl.id = 'tip'; tipEl.setAttribute('role', 'tooltip'); tipEl.hidden = true;
-function tipOff() { clearTimeout(tipT); tipEl.hidden = true; if (tipB?.dataset.tt) { tipB.title = tipB.dataset.tt; delete tipB.dataset.tt; } tipB?.removeAttribute('aria-describedby'); tipB = null; }
+function tipOff() {
+  clearTimeout(tipT); tipEl.hidden = true;
+  if (tipB?.dataset.tt) { tipB.title = tipB.dataset.tt; delete tipB.dataset.tt; }
+  if (tipB) {
+    const ids = (tipB.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== 'tip');
+    if (ids.length) tipB.setAttribute('aria-describedby', ids.join(' ')); else tipB.removeAttribute('aria-describedby');
+  }
+  tipB = null;
+}
+// The parent paints the chat on top of the iframe. A higher z-index cannot cover it.
+function tipPosition(r, w, h, chat, mini) {
+  const clamp = (n, max) => Math.round(Math.max(6, Math.min(n, max - 6)));
+  let x = clamp(mini ? r.right + 8 : r.left + (r.width - w) / 2, innerWidth - w);
+  let y = mini ? r.top + (r.height - h) / 2 : r.bottom + 6;
+  if (y + h + 6 > innerHeight) y = r.top - h - 6;
+  if (chat?.height && x < chat.right && x + w > chat.left && y < chat.bottom && y + h > chat.top) {
+    if (r.left >= chat.right) x = clamp(chat.right + 6, innerWidth - w);
+    else y = r.top - h - 6;
+  }
+  return [x, clamp(y, innerHeight - h)];
+}
 function tipOn(b, ms) { if (tipB === b) return; const quick = !tipEl.hidden; tipOff(); tipB = b; if (b.title) { b.dataset.tt = b.title; b.removeAttribute('title'); }
-  tipT = setTimeout(() => { if (!b.isConnected || b.getAttribute('aria-expanded') === 'true' && b.ariaHasPopup) return; const t = tipOf(b); if (!t) return; (b.closest('dialog') || document.body).append(tipEl); tipEl.textContent = t; tipEl.hidden = false; b.setAttribute('aria-describedby', 'tip'); const r = b.getBoundingClientRect(), w = tipEl.offsetWidth, H = tipEl.offsetHeight; tipEl.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px'; tipEl.style.top = (r.bottom + 6 + H > innerHeight ? r.top - H - 6 : r.bottom + 6) + 'px'; if (b.closest('.mini #side')) { tipEl.style.left = r.right + 8 + 'px'; tipEl.style.top = r.top + (r.height - H) / 2 + 'px'; } }, quick ? 60 : ms); }
+  tipT = setTimeout(() => {
+    if (!b.isConnected || !b.getClientRects().length || (b.getAttribute('aria-expanded') === 'true' && b.ariaHasPopup)) return tipOff();
+    const t = tipOf(b); if (!t) return tipOff();
+    const dialog = b.closest('dialog');
+    (dialog || document.body).append(tipEl); tipEl.textContent = t; tipEl.hidden = false;
+    b.setAttribute('aria-describedby', [b.getAttribute('aria-describedby'), 'tip'].filter(Boolean).join(' '));
+    tipEl.style.left = '0px'; tipEl.style.top = '0px';
+    const chat = !dialog && !b.closest('#pop') && $('#kwc')?.getBoundingClientRect();
+    const [x, y] = tipPosition(b.getBoundingClientRect(), tipEl.offsetWidth, tipEl.offsetHeight, chat, b.closest('.mini #side'));
+    tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+  }, quick ? 60 : ms);
+}
 document.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; const b = e.target.closest?.('button,.bs'); b && !BR?.t0 ? tipOn(b, 380) : tipOff(); });
 document.addEventListener('focusin', e => { const b = e.target.closest?.('button'); if (b?.matches(':focus-visible')) tipOn(b, 380); else tipOff(); });
 ['pointerdown', 'keydown', 'wheel'].forEach(n => document.addEventListener(n, tipOff, { capture: true, passive: true }));
+document.addEventListener('pointerout', e => { if (!e.relatedTarget) tipOff(); });
+document.addEventListener('focusout', e => { if (e.target === tipB) tipOff(); });
+addEventListener('resize', tipOff);
 
 /* ---------- layouts: what a screen shows, shared by every window of the app and by Kaby (screen-layouts.mjs) ---------- */
 const toKey = b => { const o = { ...b }, d = DT[b.dt]; if (d) { o.dt = d.key; o.f = (b.f || []).map(([n, op, v]) => [n, op, fld(d, n)?.keys?.[v] ?? v]); } if (b.to) o.to = b.to.map(n => DT[n]?.key).filter(Boolean); return o; };

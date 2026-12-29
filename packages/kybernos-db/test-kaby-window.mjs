@@ -11,19 +11,20 @@ const read = (f) => readFileSync(new URL('./' + f, import.meta.url), 'utf8')
 const settle = () => new Promise((r) => setTimeout(r, 5))
 
 /** The window alone, with what app.js gives it. `chat`: opened by the page around it; `answer`: what the host says to `open`; `takes`: what the message box says to a draft. */
-function page ({ db = 'base', chat = true, answer = { ok: true, session: 'ses-1', made: true }, takes = () => true } = {}) {
+function page ({ db = 'base', chat = true, app = 'products', answer = { ok: true, session: 'ses-1', made: true }, takes = () => true } = {}) {
   const el = new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => '' : el), set: () => true, apply: () => el })
   const out = { asked: [], drafts: [], fresh: [], rooms: [], toasts: [], taken: [] }
   const later = []
   const box = vm.createContext({
-    QS: new URLSearchParams(chat ? 'chat=1' : ''), DB: db, APP: { id: 'products', name: 'Products' }, S: { page: 'doc' }, A: {}, PARTS: { after: [] }, CM: [], BR: null, D: () => ({ key: 'product', plural: 'Products' }),
-    $: () => null, $$: () => [], small: () => false, T: (x) => x, kt: (fr, en) => en, h: (x) => x, ic: () => '', why: (r) => r.error, isBoard: () => false, draw () {}, drawSide () {}, cOpen: () => [],
+    QS: new URLSearchParams(chat ? 'chat=1' : ''), DB: db, APP: { id: app, name: app === 'products' ? 'Products' : app }, S: { page: 'doc' }, A: {}, PARTS: { after: [] }, CM: [], BR: null, D: () => ({ key: 'product', plural: 'Products' }),
+    $: () => null, $$: () => [], small: () => false, innerWidth: 1200, cKey: () => 'list', wider: () => null, bTools: () => '', T: (x) => x, kt: (fr, en) => en, h: (x) => x, ic: () => '', why: (r) => r.error, isBoard: () => false, draw () {}, drawSide () {}, cOpen: () => [],
     document: { body: el, addEventListener () {} }, location: { origin: 'http://here' }, localStorage: { getItem: () => null, setItem () {} }, requestAnimationFrame () {}, setTimeout: (f) => later.push(f),
     api: async (m, u, b) => { out.asked.push([m, u, b]); return typeof answer === 'function' ? answer() : answer }, toast: (t) => out.toasts.push(t), cTake: (s) => out.taken.push(s),
     addEventListener () {}, host: (name) => ({ __KB_DRAFT__: (s, t) => { out.drafts.push([s, t]); return takes() }, __KB_ASK__: (t) => out.fresh.push(t) })[name],
   })
   box.window = box
   box.parent = chat ? { postMessage: (m, to) => out.rooms.push([m, to]) } : box
+  box.bPicking = (on) => { box.BR = on ? { t: '', q: '', el: null, all: false, k: '' } : null }
   vm.runInContext(read('screens/kaby.js') + '\ndrawKw = () => {}', box)
   return { ...out, run: (code) => vm.runInContext(code, box), wait: () => { for (const f of later.splice(0)) f() } }
 }
@@ -178,4 +179,173 @@ test('the launcher opens the app chat without starting the picker, and reuses it
   assert.equal(p.run('kwDocked()'), false)
   p.run('A.kwshut(); A.brush()')
   assert.equal(p.asked.length, 1)
+})
+
+test('a generic DB app gets the chat mode switch, explicit selection, hints and one editor', async () => {
+  const p = page({ app: 'sales' })
+  p.run('let BSEEN = false; A.kabyopen()')
+  await settle()
+  assert.equal(p.run('KW.tab'), 'chat')
+  assert.equal(p.run('BR'), null)
+  assert.equal(p.run('kabySelecting()'), false)
+  assert.equal(p.asked.length, 1)
+  assert.equal(p.run('kabyChat()'), true)
+  const modes = p.run('kabyModes()')
+  assert.match(modes, /class="kaby-modes"/)
+  assert.equal((modes.match(/data-a="kabyview:chat"/g) || []).length, 1)
+  assert.match(modes, /data-a="kabyview:chat" aria-pressed="true"/)
+  assert.match(modes, /data-a="kwpick" aria-pressed="false"/)
+  assert.match(modes, /Select element/)
+  p.run('A.kwpick()')
+  assert.equal(p.run('kabySelecting()'), true)
+  assert.match(p.run('kabyModes()'), /data-a="kwpick" aria-pressed="true"/)
+  const hint = p.run('kwStrip()')
+  assert.match(hint, /class="kaby-hint" role="status"/)
+  assert.match(hint, /Click a card, column or field on the page, then describe the change\./)
+  assert.doesNotMatch(hint, /<textarea/)
+  assert.match(hint, /data-a="bwhole"/)
+  assert.match(p.run('isBoard = () => true; const BOARDS = {}, bkey = () => "home"; kwStrip()'), /data-a="badd"/)
+  p.run('isBoard = () => false')
+  p.run('small = () => true')
+  assert.match(p.run('kwStrip()'), /Tap a card, column or field, then describe the change\./)
+  p.run('small = () => false; BR.t = "Stage"; BR.q = "Rename this field"')
+  const editor = p.run('kwStrip()')
+  assert.equal((editor.match(/<textarea/g) || []).length, 1)
+  assert.match(editor, /id="brq"/)
+  assert.match(editor, /data-a="bnote"[^>]*>.*Save note/)
+  assert.match(editor, /data-a="brgo"/)
+  assert.match(p.run('kabyModes()'), /data-a="kwpick" aria-pressed="true"/)
+  p.run('A.kabyview("chat")')
+  assert.equal(p.run('kabySelecting()'), false)
+  assert.equal(p.run('KW.tab'), 'chat')
+  p.run('A.kwpick()')
+  assert.equal(p.run('BR.t'), 'Stage')
+  assert.equal(p.run('BR.q'), 'Rename this field')
+  assert.equal(p.run('KW.tab'), 'chat')
+  assert.deepEqual(p.asked.map(([, , body]) => body.op), ['open'])
+  assert.equal(p.taken.length, 0)
+  assert.equal(p.drafts.length, 0)
+  assert.equal(p.fresh.length, 0)
+})
+
+test('a recycled target must not inherit a draft; a retained target restores editor focus', () => {
+  const p = page({ app: 'crm' })
+  p.run(`let node = { isConnected: true, name: 'Stage', path: [1, 3] }, focused = 0;
+    const bName = e => e.name, pathOf = e => e.path;
+    $ = s => s === '#main' ? { contains: e => e === node } : s === '#brq' ? { focus: () => focused++ } : null;
+    A.kwpick(); Object.assign(BR, { t: 'Stage', el: node, path: [1, 3], q: 'Draft' }); A.kabyview('chat'); A.kwpick()`)
+  assert.equal(p.run('focused'), 1)
+  assert.equal(p.run('BR.q'), 'Draft')
+  p.run(`A.kabyview('chat'); node.name = 'City'; A.kwpick()`)
+  assert.equal(p.run('BR.q'), '')
+  p.run(`Object.assign(BR, { t: 'City', el: node, path: [1, 3], q: 'Draft' }); A.kabyview('chat'); node.path = [2, 3]; A.kwpick()`)
+  assert.equal(p.run('BR.q'), '')
+  assert.equal(p.run('focused'), 1)
+})
+
+test('keyboard shortcuts distinguish typing, composed text, removal, picker exit and close', () => {
+  const src = read('screens/comment.js')
+  const events = [], ctx = { BR: null, KW: { open: true }, popAt: null, kwShut: () => events.push('close'),
+    bPicking: on => events.push(on), A: { brush: () => events.push('toggle'), brgo: () => events.push('submit'), bshut: () => events.push('remove') },
+    document: { addEventListener: (type, f) => { ctx.keydown = f } }, $: id => id === '#dlg' ? { open: false } : ctx.editor }
+  vm.runInNewContext(src.slice(src.indexOf("document.addEventListener('keydown'"), src.indexOf('/* ---------- a tip')), ctx)
+  const press = (key, id = '', extra = {}) => ctx.keydown({ key, target: { id, matches: () => !!id }, preventDefault () {}, stopImmediatePropagation () {}, ...extra })
+  press('c'); press('C', 'brq'); press('c', '', { ctrlKey: true }); press('Enter', 'brq', { isComposing: true }); press('Enter', 'brq', { shiftKey: true }); press('Enter', 'brq')
+  ctx.BR = {}; ctx.editor = true; press('Escape', 'brq'); ctx.editor = false; press('Escape'); ctx.BR = null; press('Escape')
+  assert.deepEqual(events, ['toggle', 'submit', 'remove', false, 'close'])
+})
+
+test('the generic draft resets on navigation, secondary tabs and close, and never auto-sends', async () => {
+  const p = page({ app: 'crm' })
+  p.run('let BSEEN = false, pageKey = "list"; cKey = () => pageKey; A.brush()')
+  await settle()
+  p.run('A.kwpick(); BR.t = "Stage"; BR.q = "Rename this field"; A.kabyview("chat")')
+  assert.equal(p.run('KW.paused.key'), 'list')
+  assert.equal(p.run('KW.tab'), 'chat')
+  p.run('pageKey = "other"; A.kwpick()')
+  assert.equal(p.run('KW.paused'), null)
+  assert.equal(p.run('BR.t'), '')
+  assert.equal(p.run('BR.q'), '')
+  p.run('BR.el = { isConnected: false }; BR.t = "Stage"; BR.q = "Detached"; A.kabyview("chat"); A.kwpick()')
+  assert.equal(p.run('KW.paused'), null)
+  assert.equal(p.run('BR.q'), '')
+  p.run('BR.el = null; BR.t = "Stage"; BR.q = "Leave to comments"; A.kwtab("com")')
+  assert.equal(p.run('KW.tab'), 'com')
+  assert.equal(p.run('BR'), null)
+  assert.equal(p.run('KW.paused'), null)
+  p.run('A.kabyview("chat"); A.kwpick()')
+  assert.equal(p.run('BR.q'), '')
+  p.run('BR.t = "Stage"; BR.q = "Close draft"; A.kabyview("chat")')
+  assert.equal(p.run('KW.paused.key'), 'other')
+  p.run('A.kwshut()')
+  assert.equal(p.run('KW.paused'), null)
+  assert.equal(p.run('KW.open'), false)
+  p.run('A.brush()')
+  await settle()
+  p.run('A.kwpick()')
+  assert.equal(p.run('BR.q'), '')
+  assert.equal(p.asked.length, 1)
+  assert.equal(p.taken.length, 0)
+  assert.equal(p.drafts.length, 0)
+  assert.equal(p.fresh.length, 0)
+})
+
+test('eligible apps keep one Chat control, Comments Actions Knowledge tabs, and kwShut restores the new launcher', async () => {
+  const p = page({ app: 'sales' })
+  p.run('let BSEEN = false; APP.rules = true; A.brush()')
+  await settle()
+  const tabs = p.run('kabyTabs()')
+  assert.doesNotMatch(tabs, /kwtab:chat/)
+  assert.match(tabs, /data-a="kwtab:com"/)
+  assert.match(tabs, /data-a="kwtab:actions"/)
+  assert.match(tabs, /data-a="kwtab:know"/)
+  assert.match(tabs, /role="tab"/)
+  assert.equal((p.run('kabyModes()').match(/data-a="kabyview:chat"/g) || []).length, 1)
+  p.run(`window.focused = []; innerWidth = 1200;
+    $ = s => s === '#side [data-a="kabyopen"]' ? { getClientRects: () => [1], focus: () => window.focused.push(s) } : null;
+    A.kwshut()`)
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('window.focused'))), ['#side [data-a="kabyopen"]'])
+  p.run(`window.focused = []; KW.open = true;
+    $ = s => s === '#main .burger' ? { focus: () => window.focused.push(s) } : null;
+    A.kwshut()`)
+  assert.deepEqual(JSON.parse(JSON.stringify(p.run('window.focused'))), ['#main .burger'])
+  const k = page({ db: '', app: 'skills' })
+  assert.equal(k.run('kabyChat()'), false)
+  assert.equal(k.run('kabyModes()'), '')
+  assert.equal(k.run('kabyTabs()'), '')
+  const n = page({ chat: false })
+  assert.equal(n.run('kabyChat()'), false)
+  assert.equal(n.run('kabyModes()'), '')
+  assert.doesNotMatch(n.run('kabyTabs()'), /kwtab:chat/)
+})
+
+test('mode tooltips stay above the embedded host chat and inside the frame', () => {
+  const src = read('screens/comment.js')
+  const position = vm.runInNewContext(src.slice(src.indexOf('function tipPosition('), src.indexOf('function tipOn(')) + '\ntipPosition', { innerWidth: 332, innerHeight: 740 })
+  const [x, y] = position({ top: 105, bottom: 141, left: 164, width: 140 }, 220, 42, { left: 0, right: 332, top: 150, bottom: 740, height: 590 }, false)
+  assert.ok(x >= 0 && x + 220 <= 332 && y >= 0 && y + 42 <= 105)
+})
+
+test('the labelled Kaby launcher follows Home, leads without Home and is wired to the generic action', () => {
+  const source = read('screens/app.js')
+  const start = source.indexOf('/* ---------- Kaby launcher ---------- */')
+  const end = source.indexOf('function drawSide()', start)
+  assert.ok(start >= 0 && end > start)
+  const h = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const ic = (n) => `<svg data-ic="${n}"></svg>`
+  const ctx = vm.createContext({ h, ic })
+  vm.runInContext(source.slice(start, end) + '\nthis.api = { kabyLaunch, kabySideRows }', ctx)
+  const launch = ctx.api.kabyLaunch('Ask Kaby', 2, false, false)
+  assert.match(launch, /^<button type="button" class="kaby-launch(?: on| wink)*"/)
+  assert.match(launch, /data-a="kabyopen"/)
+  assert.match(launch, /aria-label="Ask Kaby"/)
+  assert.match(launch, /title="Ask Kaby"/)
+  assert.match(launch, /<svg data-ic="kaby-comment"><\/svg><span class="kaby-launch-label">Ask Kaby<\/span><b class="cnt">2<\/b>/)
+  assert.deepEqual([...ctx.api.kabySideRows([{ html: '<home>', home: true }, { html: '<list>' }], launch)], ['<home>', launch, '<list>'])
+  assert.deepEqual([...ctx.api.kabySideRows([{ html: '<a>', home: false }, { html: '<b>' }], launch)], [launch, '<a>', '<b>'])
+  assert.deepEqual([...ctx.api.kabySideRows([{ html: '<home>', home: true }], '')], ['<home>'])
+  assert.match(source, /data-a="kabyopen"/)
+  assert.match(read('screens/kaby.js'), /kabyopen:\s*\(\)\s*=>\s*A\.brush\(\)/, 'the launcher action is wired')
+  assert.doesNotMatch(read('screens/app.js'), /products-screen/)
+  assert.doesNotMatch(read('screens/kaby.js'), /productChat|products-screen/)
 })
