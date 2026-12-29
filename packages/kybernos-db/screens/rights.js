@@ -201,12 +201,10 @@ A.addagent2 = async () => { const n = $('#agn').value.trim(), id = 'agent:' + n;
 const slugOf = (t, k) => { const b = flat(t).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || k, ids = new Set(dk(k).rows.map(r => r.name)); let s = /^[a-z]/.test(b) ? b : k + '-' + b; for (let n = 2; ids.has(s); n++) s = b.slice(0, 26) + '-' + n; return s; };
 /* what cannot be done here is not offered */
 function tidy() {
-  const m = $('#main'), k = S.page === 'doc' && D().key, off = l => l.forEach(q => $$(q, m).forEach(x => x.remove())); document.body.dataset.t = k || 'home'; off(['[data-a=create]', '[data-a=print]', '.cs', 'aside', '[data-a="view:dashboard"]']);
-  if (k && k !== 'member') $$('.split', m).forEach(x => { x.outerHTML = `<button class="bt dark" data-a="add">${ic('plus')}<span>${T('Add')} ${h(S.dt)}</span></button>`; });
+  const m = $('#main'), k = S.page === 'doc' && D().key, off = l => l.forEach(q => $$(q, m).forEach(x => x.remove())); document.body.dataset.t = k || 'home'; off(['[data-a=create]', '[data-a=print]', '.cs', 'aside']);
   const lw = $('.lw', m), b = banner(); if (b && S.page === 'home') $('.ho', m)?.insertAdjacentHTML('afterbegin', b); else if (b && k && k !== 'request' && k !== 'activity' && lw) lw.insertAdjacentHTML('afterbegin', b);
   if (!k) return;
   if (k === 'activity') { $('.lt', m)?.insertAdjacentHTML('afterend', activityFoot()); off(['.lh .cb input', '.lr .cb input']); }
-  const add = $$('[data-a=add]', m); if (k === 'request' || k === 'activity') add.forEach(x => (x.closest('.split') || x).remove()); else if (k === 'member') add.forEach(x => { (x.closest('.split') || x).outerHTML = `<button class="bt dark" data-a="invite">${ic('user-plus')}<span>${fe('Inviter', 'Invite')}</span></button>`; });
   if (!S.name) return; if (k === 'activity' && !S.draft.why) off(['.fd[data-fd=why]']);
   const r = S.draft, f = $('.fb', m), dis = (q, on) => $$(q, f).forEach(x => { x.disabled = on; }), lock = k === 'request' || k === 'activity' || LOCKED(r) || !!r.own;
   if (k === 'member') { dis('#f_email,#f_status,#f_kind', true); if (isAgent(r)) dis('#f_title', true); $('[data-a=rename]', m)?.remove(); }
@@ -221,6 +219,14 @@ window.KB_START = async () => {
   const form0 = formBody; formBody = () => { const s = form0(), b = rightsBox(), i = s.lastIndexOf('<section class="cs">'); return i < 0 ? s.replace(/<\/div>\s*<\/div>\s*$/, () => b + '</div></div>') : s.slice(0, i) + b + s.slice(i); };
   const draw0 = draw; draw = () => { const log = S.page === 'doc' && D().key === 'activity'; if (log) layActivity(); draw0(); tidy(); if (log && !ACT.src && !ACT.busy) readActivity().then(() => draw()); };
   A.refresh = async () => { if (D().key === 'activity') await readActivity(true); else await readRequests(); draw(); };
+  /* List and empty actions are declared for the shared renderer, never rewritten after draw. */
+  const invite = h(fe('Inviter', 'Invite'));
+  const primary = (d, empty = false) => {
+    if (d.key === 'request' || d.key === 'activity') return '';
+    if (d.key === 'member') return `<button class="bt dark" data-a="invite" aria-label="${invite}">${ic('user-plus')}<span>${invite}</span></button>`;
+    return listAdd(undefined, { empty });
+  };
+  PARTS.chrome = { kaby: 'none', primary, emptyPrimary: d => primary(d, true) };
   stdBoard = () => [{ t: 'number', dt: NM.request, l: fe('Demandes en attente', 'Requests waiting'), f: [['status', '=', st('request', 'status', 'waiting')]], w: 2 }, { t: 'number', dt: NM.member, l: fe('Membres et agents', 'Members and agents'), f: [], w: 2 }, { t: 'links', l: T('Shortcuts') }];
   A.brush = () => {}; A.dset = A.editSide = A.quick = A.cols = A.imp = A.dup = () => toast(fe('Cette page garde sa forme', 'This page keeps its shape'));
   A.moreF = (_, el) => pop(el, mi('', T('Delete'), 'del1'), { w: 203, right: 1, cls: 'more' }); A.more = (_, el) => pop(el, D().key === 'member' ? mi('bot', fe('Un agent avec ses propres droits', 'An agent with its own rights'), 'addagent') : mi('', T('Export'), 'exp'), { w: 290, right: 1, cls: 'more' });

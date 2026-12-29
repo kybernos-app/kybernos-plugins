@@ -137,8 +137,7 @@ function memoryBox() {
   return box(fe('Qui s’en sert', 'Who uses it'), `${can ? `<div class="mm">${b('proposeAsk', ic('users') + `<span>${fe('Proposer à l’équipe', 'Propose to the team')}</span>`)}</div>` : ''}${nt(when + ' ' + fe('Il reste à toi : ton équipe ne le reçoit pas.', 'It stays yours: your team does not get it.') + (sent ? ' ' + fe('Il est aussi dans les leçons de l’équipe.', 'It is also in the lessons of the team.') : ''))}`);
 }
 function tidy() {
-  const m = $('#main'), k = S.page === 'doc' && K, off = l => l.forEach(q => $$(q, m).forEach(x => x.remove())); document.body.dataset.t = k || 'home'; if (!MM.me) off(['.split', '[data-a=add]']); off(['[data-a=create]', '[data-a=print]', '.cs', 'aside', '[data-a="view:dashboard"]', '[data-a=addmore]', '.lh .cb input', '.lr .cb input']);
-  $$('.split', m).forEach(x => { x.outerHTML = `<button class="bt dark" data-a="add">${ic('plus')}<span>${T('Add')}</span></button>`; });
+  const m = $('#main'), k = S.page === 'doc' && K, off = l => l.forEach(q => $$(q, m).forEach(x => x.remove())); document.body.dataset.t = k || 'home'; off(['[data-a=create]', '[data-a=print]', '.cs', 'aside', '.lh .cb input', '.lr .cb input']);
   const b = banners(); if (b && S.page === 'home') $('.ho', m)?.insertAdjacentHTML('afterbegin', b); else if (b) $('.lw', m)?.insertAdjacentHTML('afterbegin', b); if (!S.name) return;
   const free = freeOf(S.draft), nw = S.draft.name === '*', at = nw ? placeOf(S.draft) : S.draft.from, gone = at === 'note' ? ['kyber', 'tags'] : ['pinned', 'keep']; if (nw) gone.push('state', 'source'); if (at === 'team') gone.push('kind'); if (!nw && !free.includes('tags')) gone.push(...['kyber', 'tags'].filter(n => !S.draft[n]));
   gone.forEach(n => $(`[data-fd="${n}"]`, m)?.remove()); $$('.fd :is(input,select,textarea)[data-e]', m).forEach(x => { if (gone.includes(x.dataset.e)) x.closest('.fd').remove(); else if (!free.includes(x.dataset.e)) { x.disabled = true; if (x.matches('textarea')) { x.disabled = false; x.readOnly = true; } } });
@@ -157,6 +156,8 @@ window.KB_START = async () => {
   A.brush = () => {}; A.dset = A.editSide = A.quick = A.cols = A.imp = A.dup = A.rename = () => toast(fe('Cette page garde sa forme', 'This page keeps its shape'));
   A.moreF = (_, el) => pop(el, mi('', T('Delete'), 'del1'), { w: 203, right: 1, cls: 'more' }); A.more = (_, el) => pop(el, mi('', T('Export'), 'exp'), { w: 230, right: 1, cls: 'more' });
   A.appmenu = (_, el) => { el.classList.add('up'); pop(el, mi('grid-2x2', T('All apps'), 'apps'), { w: 230 }); }; if (typeof TIPS === 'object') Object.assign(TIPS, { more: '', moreF: '' });
+  /* List and empty actions are declared for the shared renderer, never rewritten after draw. */
+  PARTS.chrome = { kaby: 'none', primary: () => MM.me ? listAdd(T('Add')) : '', emptyPrimary: () => MM.me ? undefined : '' };
   /* The memory settings (« Mémoire & Leçons ») live in this module: the Settings entry opens their window in the host page. */
   const nav0 = A.nav;
   A.nav = t => {

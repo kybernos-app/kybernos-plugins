@@ -267,8 +267,6 @@ A.nav = t => { const D0 = v => { V.Note = { flt: v, sort: 'modified', dir: -1 };
 function sidesN() { const pins = K('note').rows.filter(r => r._like), l = [[nokt('Accueil', 'Home'), 'house', 'home'], ['Notes', 'notepad-text', 'Note'], [nokt('Graphe', 'Graph'), 'network', 'graph'], [KINDS.board[1], 'swatch-book', K(NB).name], ...(pins.length ? [[nokt('Épinglées', 'Pinned'), 'pin', 'section'], ...pins.map(r => [cut(tN(r), 40), tk(r)[3], 'pin:' + r.name, 1])] : []), [nokt('Carnets', 'Notebooks'), 'folder', 'section'], ...books().map(b => [b, BOOKI[b] || 'folder', 'book:' + b, 1])]; return side(l).map((e, i) => { e.id = e.to === 'section' ? e.i : 'e' + i; return e; }); }
 function tidyN() {
   const m = $('#main'), k = S.page === 'doc' ? D().key : S.page, note = k === 'note' && S.name, bd = k === NB; document.body.dataset.t = bd ? 'board' : k; document.body.dataset.v = S.page === 'doc' && !(S.name && !S.peek) ? S.view : ''; if (S.page !== 'doc') return;
-  const ad = $('.hd:not(.fm) [data-a=add] span', m); if (ad) ad.textContent = bd ? nokt('Nouveau tableau', 'New board') : nokt('Nouvelle note', 'New note'); $$('.em [data-a=add]', m).forEach(x => { x.textContent = bd ? nokt('Nouveau tableau', 'New board') : nokt('Nouvelle note', 'New note'); }); if (bd) $$('.split [data-a=addmore]', m).forEach(x => x.remove());
-  if (S.view === 'graph') $$('.hd:not(.fm) :is([data-a=refresh],[data-a=more])', m).forEach(x => x.remove());
   if (!S.name) return; const f = $('.hd.fm', m), r = live(), more = $('[data-a=moreF]', f), h1 = $('h1>span:last-child', f); if (h1) h1.textContent = tN(r); $$('[data-a=save],[data-a=create],.st0,.sm', f).forEach(x => x.remove()); $('#hst').innerHTML = '<span class="svd" id="svd"></span>'; saysave();
   more?.insertAdjacentHTML('beforebegin', note ? `<button class="ib soft${r._like ? ' on2' : ''}" data-a="pinN" aria-label="${T('Pin')}" title="${T('Pin')}">${ic('pin')}</button>` : `<span class="prs bdp">${scopeP(r)}</span>`);
 }
@@ -286,6 +284,14 @@ window.KB_START = async () => {
   tableOf = o => { const d = table0(o), as = AS[o.key]; if (!as) return d; vf(d).forEach(f => { if (as[f.n]) f.n = as[f.n]; }); d.title = 'title'; d.sort0 = 'modified'; d.dview = 'gallery'; d.off = noView(o.key); vf(d).forEach(f => { if (['about', 'data'].includes(f.n)) f.lock = true; }); return d; };
   const layouts0 = takeLayouts; takeLayouts = all => { layouts0(all); ['note', NB].forEach(k => { const d = K(k); if (d) d.off = [...new Set([...d.off, ...noView(k)])]; }); };
   sideOf = () => sidesN(); band = () => ''; PARTS.band = null; KEPT.pins = { note: ['kind', 'scope', '#look', '#sort'], [NB]: ['#sort'], ...KEPT.pins };
+  /* List actions come from the shared renderer; Notes only supplies labels and view options. */
+  const label = d => d.key === NB ? nokt('Nouveau tableau', 'New board') : nokt('Nouvelle note', 'New note');
+  PARTS.chrome = {
+    primary: d => listAdd(label(d), { split: d.key !== NB }),
+    emptyPrimary: d => listAdd(label(d), { empty: true }),
+    refresh: () => S.view !== 'graph',
+    more: () => S.view !== 'graph',
+  };
   VIEWS.gallery = [nokt('Cartes', 'Cards'), 'layout-grid']; VIEWS.kanban = [nokt('Colonnes', 'Columns'), 'square-kanban']; VIEWS.graph = [nokt('Graphe', 'Graph'), 'network']; MORE_VIEWS.graph = { fits: d => d.key === 'note', body: graphH }; MORE_VIEWS.gallery = { fits: d => ['note', NB].includes(d.key), body: () => { const l = rows(), n = S.gn || 60; return `<div class="lw">${l.length ? `<div class="gl">${l.slice(0, n).map(SMART[D().key].tile).join('')}</div>${l.length > n ? `<p class="nt">${b1('gmore', nokt(`Montrer plus (${numF(l.length - n)})`, `Show more (${numF(l.length - n)})`))}</p>` : ''}` : empty()}</div>`; } };
   Object.entries(HOMEB).forEach(([k, f]) => { BLOCK_BODY[k] = f; BT[k] = [k, 'layout-grid', ['recent', 'boards', 'quick'].includes(k) ? 4 : 2]; });
   PARTS.calc.push(() => { if (!K('note') || !K(NB)) return; records(); reind(); }); PARTS.refs = refsIn;

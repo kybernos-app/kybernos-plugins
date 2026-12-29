@@ -176,21 +176,30 @@ const firstView = d => viewsOf(d).includes(d.dview) ? d.dview : 'list';
 const grpF = d => S.view === 'report' ? S.group : S.view === 'kanban' ? (S.kan[S.dt] || (fld(d, d.status)?.calc ? '' : d.status) || vf(d).find(f => f.t === 'Select' && !f.calc)?.n) : d.grp;
 const burger = `<button class="ib burger" data-a="menu" aria-label="${T('Menu')}">${ic('menu')}</button>`;
 // One frame for Home, lists, records and domain pages. Only internal controls supply markup.
-function moduleHeader({ kind = 'page', icon, title, count, actions = '', menu = true, leading = '', parentTitle, status = '' }) {
+function moduleHeader({ kind = 'page', icon, title, count, titleTools = '', actions = '', menu = true, leading = '', parentTitle, status = '' }) {
   const record = kind === 'record';
   const crumb = parentTitle ? `<button data-a="nav:${h(parentTitle)}">${h(parentTitle)}</button><i>/</i>` : '';
   const badge = count == null || count === '' ? '' : `<small class="ct0">${h(count)}</small>`;
   const extra = PARTS.chrome?.actions?.(kind) ?? '';
-  return `<header class="hd${record ? ' fm' : ''}">${menu ? burger : ''}${leading}<h1${icon ? ' class="w"' : ''}>${icon ? `<i class="hi">${ic(icon, 19)}</i>` : ''}${crumb}<span>${h(title)}</span>${badge}</h1>${status}<span class="sp"></span>${extra}${actions}</header>`;
+  return `<header class="hd${record ? ' fm' : ''}">${menu ? burger : ''}${leading}<h1${icon ? ' class="w"' : ''}>${icon ? `<i class="hi">${ic(icon, 19)}</i>` : ''}${crumb}<span>${h(title)}</span>${badge}${titleTools}</h1>${status}<span class="sp"></span>${extra}${actions}</header>`;
+}
+// Keep an accessible name even when a narrow layout hides the visible label.
+function listAdd(label = `${T('Add')} ${S.dt}`, { split = false, empty = false } = {}) {
+  const text = h(label);
+  if (empty) return `<button class="bt soft" data-a="add">${text}</button>`;
+  const add = `<button class="bt dark" data-a="add" aria-label="${text}">${ic('plus')}<span>${text}</span></button>`;
+  return split ? `<span class="split">${add}<button class="bt dark" data-a="addmore" aria-label="${T('Import')}" aria-haspopup="menu">${ic('chevron-down')}</button></span>` : add;
 }
 function listHead() {
   const d = D(), chrome = PARTS.chrome, views = viewsOf(d);
   const title = S.rep && S.view === 'report' ? APPS[S.app].side.find(e => e.to === `report:${S.dt}:${S.group}`)?.l || S.dt : d.plural;
   const picker = views.length > 1 ? `<span class="seg" role="group" aria-label="${T('View')}">${views.map(k => `<button data-a="view:${k}" aria-pressed="${S.view === k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${ic(VIEWS[k][1])}</button>`).join('')}</span>` : '';
-  const more = chrome?.more === false ? '' : `<button class="ib soft" data-a="more" aria-label="${T('More')}" aria-haspopup="menu">${ic('ellipsis')}</button>`;
-  const primary = chrome?.primary?.(d) ?? `<span class="split"><button class="bt dark" data-a="add">${ic('plus')}<span>${T('Add')} ${h(S.dt)}</span></button><button class="bt dark" data-a="addmore" aria-label="${T('Import')}" aria-haspopup="menu">${ic('chevron-down')}</button></span>`;
-  const actions = `${picker}${PARTS.tools()}<button class="ib soft" data-a="refresh" aria-label="${T('Refresh')}">${ic('refresh-cw')}</button>${more}${primary}`;
-  return moduleHeader({ kind: 'list', icon: d.icon || 'list', title, count: PARTS.count(), actions }) + PARTS.bar();
+  const show = option => (typeof option === 'function' ? option(d) : option) !== false;
+  const refresh = show(chrome?.refresh) ? `<button class="ib soft" data-a="refresh" aria-label="${T('Refresh')}">${ic('refresh-cw')}</button>` : '';
+  const more = show(chrome?.more) ? `<button class="ib soft" data-a="more" aria-label="${T('More')}" aria-haspopup="menu">${ic('ellipsis')}</button>` : '';
+  const primary = chrome?.primary?.(d) ?? listAdd(undefined, { split: true });
+  const actions = `${picker}${PARTS.tools()}${refresh}${more}${primary}`;
+  return moduleHeader({ kind: 'list', icon: d.icon || 'list', title, count: PARTS.count(), titleTools: chrome?.titleTools?.(d), actions }) + PARTS.bar();
 }
 A.refresh = (_, el) => { draw(); $('[data-a=refresh] svg').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], 500); };
 /* the order is set in the column header: first click up, second click down */
@@ -248,7 +257,11 @@ function listBody() {
 }
 A.gfold = k => { S.open[k] = !S.open[k]; draw(); };
 A.pgo = n => { S.pg += +n; S.sel.clear(); draw(); $('.lw').scrollTop = 0; };
-const empty = () => `<div class="em"><p>${vst().flt.length ? T('Nothing matches these filters.') : T('Nothing here yet.')}</p>${vst().flt.length ? `<button class="bt soft" data-a="fclear">${T('Clear Filters')}</button>` : ''}<button class="bt soft" data-a="add">${T('Add')} ${h(S.dt)}</button>${vst().flt.length ? '' : PARTS.empty?.() ?? ''}</div>`;
+const empty = () => {
+  const filtered = vst().flt.length > 0;
+  const primary = PARTS.chrome?.emptyPrimary?.(D()) ?? listAdd(undefined, { empty: true });
+  return `<div class="em"><p>${filtered ? T('Nothing matches these filters.') : T('Nothing here yet.')}</p>${filtered ? `<button class="bt soft" data-a="fclear">${T('Clear Filters')}</button>` : ''}${primary}${filtered ? '' : PARTS.empty?.() ?? ''}</div>`;
+};
 A.liked = () => { S.liked = !S.liked; draw(); };
 A.like = n => { const r = D().rows.find(r => r.name === n); r._like ^= 1; draw(); };
 /* what an undo puts back is only what this one action changed: the rows somebody else wrote meanwhile stay as they are */

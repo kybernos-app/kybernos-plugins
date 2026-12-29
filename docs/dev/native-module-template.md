@@ -9,7 +9,7 @@ Use the existing `packages/kybernos-db/screens` engine. The unit of adoption is 
 | Sidebar, folding and mobile drawer | `app.js` (`drawSide`), `screens.css` | Supply `APPS[S.app].side`. Keep optional Home routing in `PARTS.homeRoute`. |
 | Kaby availability and placement | `app.js` (`moduleLauncher`, `kabySideRows`) | `PARTS.chrome.kaby` below. `kaby.js` still owns window, focus, selection and drafts. |
 | Heading, icon, count, breadcrumb, status, trailing controls | `app.js` (`moduleHeader`) | Pass plain text for `title`, `parentTitle` and `count`. Omit a count with `null` or an empty string; zero is meaningful. |
-| View chooser, refresh, list actions | `app.js` (`listHead`) | `PARTS.tools`, `chrome.more` and `chrome.primary`. |
+| View chooser, refresh, list and empty actions | `app.js` (`listHead`, `listAdd`, `empty`) | `PARTS.tools`, `chrome.titleTools`, `chrome.refresh`, `chrome.more`, `chrome.primary`, `chrome.emptyPrimary`. |
 | Filters, chips, summaries, list totals | `smart.js`, `smart.css` | Configure smart fields, pins and `PARTS.bar`; preserve the filtering state. |
 | Home, record and custom content | `homeBody`, `formBody`, `PARTS.pages` | Supply board blocks, field renderers and domain content, not a duplicate frame. |
 
@@ -20,22 +20,24 @@ The engine creates one `PARTS` object per screen frame. Register options in the 
 PARTS.chrome = {
   kaby: 'host', more: false,
   primary: d => addActionFor(d.key),
+  emptyPrimary: () => '', // No generic Add when the list is empty or filtered out.
   actions: kind => kind === 'home' ? editHomeButton() : '',
 };
 // Custom content still inherits the title and mobile navigation.
 PARTS.pages.summary = () => moduleHeader({ icon: 'list', title: summaryLabel(), count: rows().length }) + summaryBody();
 ```
 
-- `primary(d)` replaces the default Add/Import pair. Return `''` to hide it. Omission inherits the pair. `more: false` hides only the standard list overflow menu.
+- `primary(d)` replaces the default Add/Import pair. `emptyPrimary(d)` independently replaces the soft Add in a blank or filtered list. Return `''` to hide the control or `undefined` to inherit that location's default. Check **both** locations for restricted views. `PARTS.empty` still supplies extra unfiltered content; clearing filters stays independent.
+- Use `listAdd(label)` for one Add, `{ split: true }` as its second argument for Add plus the existing menu, or `{ empty: true }` for a soft empty-state button. Labels are plain text, escaped centrally. `refresh` and `more` accept booleans or functions of the table evaluated on each draw; only `false` hides a button. `titleTools(d)` supplies trusted list-only controls after the title count.
 - `actions(kind)` prepends controls to `home`, `list` (including reports), `record` or `page`. A side peek renders both a list and a record. Use `menu: false` for an embedded detail without its own menu. Only trusted, local control builders may supply `actions`, `leading` or `status` markup. Escape values within those builders. Never pass row data as markup or use UI visibility as authorization.
 - Default launcher: a labelled row for a database with chat, otherwise the existing compact comment control. `host` requires the host and supports a module without a database. `comments` keeps a labelled comment picker when standalone. `none` hides the launcher. Labelled rows follow visible Home, or lead when Home is absent. Chat capability is checked separately; no mode grants access or submits anything.
 
 ## Adoption and remaining work
 
 1. Native lists, reports, Home and records inherit by default. Products, Agents, Approvals and the host-backed app kit now declare their controls. Domain pages include Team, Supply, Vault, Workspaces, Creations, Providers, Computers, Publishing and Rules. This is source coverage, not a claim that every route was opened.
-2. Next, remove residual post-render action adjustments in Notes, Skills, Memory and Rights. Preserve read-only behavior, empty states and keyboard actions with individual case tests. Keep the visual page editor's own editing controls separate.
-3. Then adapt the standalone CRM and the older Sales view to the same contract. Their renderers, the launcher, and Settings do not automatically inherit this JavaScript. Avoid copying CSS as a substitute for shared behavior.
+2. Notes, Skills, Memory and Rights declare list and empty actions before rendering. New native modules must use these slots, not query and replace toolbar buttons. Keep record editors and form restrictions separate. The host kit still places a summary shortcut beside Refresh, and Agents and Approvals still prune generic empty controls after rendering.
+3. Standalone CRM and the older Sales view need separate adapters. Route the CRM frame through its own static entry and render the legacy Sales controls as React elements. Share the behavior contract (labels, action IDs, visibility and disabled state), not the native runtime or raw markup. Check that Sales renewal stays distinct from Add and CRM rules remain separate from its main toolbar.
 
 ## Regression checks
 
-Run `node packages/kybernos-db/test-harmony-business.mjs` (REC-CLI-08) and `node packages/kybernos-db/test-kaby-window.mjs` (REC-CLI-10). The first exercises native builders, three adapters and negative fixtures for duplicate standard headers and launcher selectors. The second covers selection and focus. A source scan cannot detect every dynamically assembled replacement. Check the real route in the isolated sandbox, including no host, phone, dark mode and localized text, following `docs/tests/module-template-strategy.md`. A fresh grouped gate remains mandatory before integration.
+Run `node packages/kybernos-db/test-harmony-business.mjs` (REC-CLI-08) and `node packages/kybernos-db/test-kaby-window.mjs` (REC-CLI-10). The first exercises native builders, header and action adapters, and negative fixtures for copied headers and DOM patches. The second covers selection and focus. A source scan cannot detect every dynamically assembled replacement. Check the real route in the isolated sandbox, including no host, phone, dark mode and localized text, following `docs/tests/module-template-strategy.md` and `docs/tests/module-actions-strategy.md`. A fresh grouped gate remains mandatory before integration.

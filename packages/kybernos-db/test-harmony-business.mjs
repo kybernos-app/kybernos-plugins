@@ -92,6 +92,9 @@ test('mobile sidebar clamps to the frame width without changing desktop behavior
 
 const standardHeader = /<header\b[^>]*class=["'][^"']*\bhd\b[^"']*["'][^>]*>[\s\S]*?<\/header>/gi
 const legacyBrushRewrite = /#side\s*\[data-a=["']?(?:brush|kabyopen)["']?\]/
+const listPatch = /["'`]\.(?:hd:not\(\.fm\)\s+(?:\.sp|h1|[^"'`\n]*\[data-a=)|split(?=["'`\s]))/i
+// A lookup can also be a focus or insertion anchor (kit.js); flag direct mutations.
+const actionMutation = /\.hd\s+\[data-a=["']?(?:add|addmore|refresh|more)["']?\][^;\n]*?\.(?:remove\(|replaceWith\(|(?:outerHTML|textContent)\s*=)/
 const kabyFocusLookup = /const\s+trigger\s*=\s*\$\('#side \[data-a="kabyopen"\]'\)\s*\|\|\s*\$\('#side \[data-a="brush"\]'\);/
 const copiedHeaderRewrite = (name, src) => {
   const found = []
@@ -102,6 +105,7 @@ const copiedHeaderRewrite = (name, src) => {
   }
   const audited = name === 'kaby.js' ? src.replace(kabyFocusLookup, '') : src
   if (legacyBrushRewrite.test(audited)) found.push(`${name}: post-render sidebar brush rewrite`)
+  if (listPatch.test(src) || actionMutation.test(src)) found.push(`${name}: use list action slots instead of patching the rendered toolbar`)
   return found
 }
 
@@ -114,6 +118,9 @@ test('screen scripts reuse the module header and never rewrite the sidebar launc
   assert.ok(copiedHeaderRewrite('clone.js', clonedHeader).length > 0, 'synthetic copied header must fail the guard')
   const clonedRewrite = "const patch = () => { $('#side [data-a=brush]')?.remove() }"
   assert.ok(copiedHeaderRewrite('clone.js', clonedRewrite).length > 0, 'synthetic brush rewrite must fail the guard')
+  for (const patch of ["off(['.split'])", "$('.hd:not(.fm) .sp').insertAdjacentHTML('afterend', x)", "$('.hd [data-a=add]').remove()", "$('.hd:not(.fm) [data-a=more]').remove()"])
+    assert.ok(copiedHeaderRewrite('clone.js', patch).length, patch)
+  assert.deepEqual(copiedHeaderRewrite('focus.js', "$('.hd [data-a=refresh]')?.focus()"), [])
   assert.deepEqual(violations, [])
 })
 
@@ -170,12 +177,87 @@ function nativeFrame() {
   const PARTS = { page: { box: () => ({ bar: '', body: '<main/>' }) }, count: () => 0, bar: () => '<filters/>', tools: () => '<tools/>' }
   const context = vm.createContext({ S, PARTS, D: () => d, T: t => t, ICONS: {}, viewsOf: () => ['list'],
     APPS: { [S.app]: { icon: 'box', side: [] } }, boardHtml: () => '<blocks/>', LAY: {}, rows: () => [],
-    oneOf: () => false, cOpen: () => [], BSEEN: true, stBtn: () => '', conns: () => [] })
+    oneOf: () => false, cOpen: () => [], BSEEN: true, stBtn: () => '', conns: () => [], vst: () => ({ flt: S.filters || [] }) })
   const run = text => vm.runInContext(text, context)
   run(part('const h = ', 'const S = ') + part('function kabyLaunch(', 'function drawSide(') +
-    part('const burger =', 'A.refresh =') + part('function formBody()', '\n}') + '\n}\n' + part('const homeBody =', '/* ---------- draw'))
-  return { run, PARTS, S }
+    part('const burger =', 'A.refresh =') + part('const empty =', 'A.liked =') + part('function formBody()', '\n}') + '\n}\n' + part('const homeBody =', '/* ---------- draw'))
+  return { run, PARTS, S, d, context }
 }
+
+// Exercise the actual startup declarations, without running the surrounding host calls.
+function actionFrame(name, lang = 'en') {
+  const { run, PARTS, S, d, context } = nativeFrame()
+  const src = readFileSync(new URL(`./screens/${name}.js`, import.meta.url), 'utf8')
+  const first = { notes: 'const label = d =>', skills: 'const helpBtn =', memory: 'PARTS.chrome =', rights: 'const invite =' }[name]
+  const start = src.indexOf(first, src.indexOf('window.KB_START ='))
+  const end = src.indexOf('};\n', src.indexOf('PARTS.chrome =', start))
+  assert.ok(start >= 0 && end > start, `${name}: missing startup adapter`)
+  const translate = (fr, en) => lang === 'fr' ? fr : en
+  const SK = {}, MM = { me: false }
+  Object.assign(context, { SK, MM, NB: 'note_board', fe: translate, nokt: translate, pill1: (tone, icon, text) => text })
+  run(src.slice(start, end + 2))
+  const render = (key, view = 'list') => {
+    d.key = key; S.view = view
+    const header = run('listHead()'), empty = run('empty()')
+    const ids = html => [...html.matchAll(/data-a="([^"]+)"/g)].map(m => m[1]).join(' ')
+    return { header, empty, actions: ids(header), blank: ids(empty) }
+  }
+  return { S, SK, MM, PARTS, render, run }
+}
+
+test('Notes redraws graph, board and bilingual creation labels without stale actions', () => {
+  const { render, S } = actionFrame('notes', 'fr')
+  const note = render('note')
+  assert.equal(note.actions, 'menu refresh more add addmore')
+  assert.match(note.header, /aria-label="Nouvelle note"/)
+  assert.match(note.empty, />Nouvelle note<\/button>/)
+  assert.equal(render('note', 'graph').actions, 'menu add addmore')
+  S.filters = [['book']]
+  const board = render('note_board')
+  assert.equal(board.actions, 'menu refresh more add')
+  assert.equal(board.blank, 'fclear add')
+  assert.match(board.empty, />Nouveau tableau<\/button>/)
+  assert.doesNotMatch(board.header, /class="split"/)
+})
+
+test('Skills keeps creation, title help, scanning and log controls on their own lists', () => {
+  const { render, SK, S, run } = actionFrame('skills')
+  const skill = render('skill')
+  assert.equal(skill.actions, 'menu help refresh add addmore')
+  assert.match(skill.header, /data-a="help".*<\/h1>.*aria-label="Create with Kaby"/)
+  assert.equal(skill.blank, '')
+  assert.equal(render('catalog').actions, 'menu help kimp kscout refresh')
+  SK.scanning = true
+  assert.match(render('catalog').header, /data-a="kscout"[^>]+ disabled>/)
+  assert.doesNotMatch(run('homeBody()'), /kimp|kscout|data-a="help"/)
+  S.name = 'preview'
+  assert.equal(render('catalog').actions, 'menu help refresh')
+  SK.journal = { verified: true }
+  assert.match(render('log').header, /Chain checked/)
+  SK.journal.verified = false
+  assert.match(render('log').header, /Chain broken/)
+  for (const key of ['ask', 'settings', 'log']) assert.equal(render(key).actions, 'menu refresh')
+})
+
+test('Memory seat and Rights table govern both the header and empty list', () => {
+  const memory = actionFrame('memory'), rights = actionFrame('rights')
+  for (const frame of [memory, rights]) assert.equal(frame.PARTS.chrome.kaby, 'none')
+  memory.MM.me = true
+  assert.match(memory.render('memory').header, /aria-label="Add"/)
+  assert.equal(memory.render('memory').blank, 'add')
+  memory.MM.me = false
+  assert.equal(memory.render('memory').actions, 'menu refresh more')
+  assert.equal(memory.render('memory').blank, '')
+  for (const key of ['request', 'activity', 'member', 'role', 'profile']) {
+    const want = key === 'member' ? 'invite' : ['role', 'profile'].includes(key) ? 'add' : ''
+    const row = rights.render(key)
+    assert.equal(row.actions, `menu refresh more ${want}`.trim())
+    assert.equal(row.blank, want)
+    if (want === 'add') assert.match(row.header, /aria-label="Add A&quot;&amp;"/)
+  }
+  rights.S.filters = [['name']]
+  assert.equal(rights.render('request').blank, 'fclear')
+})
 
 test('one frame renders Home, lists and records; slots do not alter escaped data or filters', () => {
   const { run, PARTS, S } = nativeFrame()

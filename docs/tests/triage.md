@@ -1,4 +1,7 @@
 path: complet
+raison: Four native list adapters still alter rendered controls. Move those decisions into the shared renderer and verify restricted views, empty states and responsive layouts without changing authorization or persistence.
+
+path: complet
 raison: Native business and host-backed pages share a script but still copy the title structure and move sidebar actions after rendering. Consolidating these across families needs route checks, a propagation experiment and a regression guard. No new host route or change to stored data.
 
 # Products integration and shared navigation

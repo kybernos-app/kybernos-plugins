@@ -369,22 +369,18 @@ A.addmore = (_, el) => pop(el, [['kaby-comment', fe('Créer avec Kaby', 'Create 
 
 /* ---------- the page ---------- */
 function tidy() {
-  const m = $('#main'), k = S.page === 'doc' ? D().key : S.page, off = l => l.forEach(q => $$(q, m).forEach(x => x.remove())), n = K('ask').rows.length, bar = $('.hd:not(.fm) .sp', m), put = x => bar?.insertAdjacentHTML('afterend', x); document.body.dataset.t = k;
+  const m = $('#main'), k = S.page === 'doc' ? D().key : S.page, off = l => l.forEach(q => $$(q, m).forEach(x => x.remove())), n = K('ask').rows.length; document.body.dataset.t = k;
   const b = $(`#side [data-a="nav:${CSS.escape(K('ask').name)}"]`); if (b && n) b.insertAdjacentHTML('beforeend', `<b class="ct1">${n}</b>`);
   if (SK.bad && (k === 'skill' || k === 'home')) (k === 'home' ? $('.ho', m) : $('.lw,.gl', m)?.parentElement)?.insertAdjacentHTML('afterbegin', ban(`<b>${fe('Tes skills ne sont pas affichés.', 'Your skills are not shown.')}</b> ${h(sayS(SK.bad))}`, b1('refresh', T('Try again')))); if (S.page !== 'doc') return;
-  const ad = $('.hd:not(.fm) [data-a=add] span', m); if (ad) ad.textContent = fe('Créer avec Kaby', 'Create with Kaby'); off(['.hd:not(.fm) [data-a=more]', 'aside', '.fm [data-a=create]', '.em [data-a=add]']);
-  if (k === 'skill' || k === 'catalog') $('.hd:not(.fm) h1', m)?.insertAdjacentHTML('beforeend', `<button class="ib" data-a="help" aria-label="${fe('À quoi sert un skill', 'What a skill is for')}">${ic('info', 17)}</button>`);
+  off(['aside', '.fm [data-a=create]']);
   if (k === 'catalog' && !S.name) {
     const s = vst(), l = fitting(D(), s.flt.filter(f => f[0] !== 'cat')), cur = s.flt.find(f => f[0] === 'cat')?.[2], c = catOpts.map(([x]) => [x, x, l.filter(r => r.cat === x).length]).filter(x => x[2]), wt = SK.queue.length, at = $('.prow', m);
     if (at && c.length > 1) at.insertAdjacentHTML('afterend', `<div class="cch" role="group" aria-label="${fe('Domaine', 'Field')}">${[['', fe('Tous les domaines', 'Every field'), 0], ...c].map(([v, t, x]) => `<button data-a="cchip:${h(v)}" aria-pressed="${(cur || '') === v}">${h(t)}${x ? ` <small>${x}</small>` : ''}</button>`).join('')}</div>`);
-    // on a narrow page the two buttons are icons: their name stays for the pointer and for a screen reader
-    const imp = fe('Importer avec Kaby', 'Import with Kaby'), look = SK.scanning ? fe('Kaby cherche…', 'Kaby is looking…') : fe('Chercher pour moi', 'Look for me');
     if (wt) at?.insertAdjacentHTML('afterend', ban(fe(`${plu(wt, 'proposition')} de ton équipe à relire.`, `${plu(wt, 'proposal')} of your team to read.`), b1('nav:' + K('ask').name, fe('Relire', 'Read')), 'users'));
     if (SK.indexBad) $('#body', m)?.insertAdjacentHTML('beforebegin', ban(`<b>${fe('L’index public n’est pas affiché.', 'The public index is not shown.')}</b> ${h(sayS(SK.indexBad))}`, b1('refresh', T('Try again'))));
-    put(`<button class="bt dark" data-a="kimp" title="${imp}" aria-label="${imp}">${ic('kaby-comment')}<span>${imp}</span></button><button class="bt soft" data-a="kscout" title="${look}" aria-label="${look}"${SK.scanning ? ' disabled' : ''}>${ic('sparkles')}<span>${look}</span></button>`); seek();
+    seek();
   }
-  if (k !== 'skill') off(['.split', '.lh .cb input', '.lr .cb input', ...(k === 'settings' ? [] : ['.fm [data-a=save]', '[data-a=moreF]', '.fm [data-a=beside]'])]);
-  if (k === 'log') { const j = SK.journal; if (j) put(j.verified ? pill1('pok', 'shield-check', fe('Chaîne vérifiée', 'Chain checked')) : pill1('pno', 'triangle-alert', fe('Chaîne rompue', 'Chain broken'))); }
+  if (k !== 'skill') off(['.lh .cb input', '.lr .cb input', ...(k === 'settings' ? [] : ['.fm [data-a=save]', '[data-a=moreF]', '.fm [data-a=beside]'])]);
   if (k !== 'skill' || !S.name) return; const r = S.draft, nw = r.name === '*';
   $('[data-fd=origin]', m)?.closest('.fc')?.classList.add('one1'); ['origin', 'scope'].forEach(x => $(`[data-fd=${x}]`, m)?.remove()); if (nw || !r.when) $('[data-fd=when]', m)?.remove();
   if (!nw && lock(r)) { ['desc', 'when'].forEach(x => $('#f_' + x)?.setAttribute('readonly', '')); $('#f_title')?.setAttribute('readonly', ''); off(['.fm [data-a=save]']); }
@@ -392,6 +388,24 @@ function tidy() {
 window.KB_START = async () => {
   document.documentElement.lang = LANG; document.title = 'Skills'; watchDocTheme(); $('#main').innerHTML = `<div class="em" role="status"><p>${T('Loading…')}</p></div>`;
   sync = () => {}; remember = () => {}; watch = async () => {}; saveLayout = async () => {}; saveCols = async () => {}; cRead = async () => true; band = () => ''; PARTS.band = null;
+  const helpBtn = () => `<button class="ib" data-a="help" aria-label="${fe('À quoi sert un skill', 'What a skill is for')}">${ic('info', 17)}</button>`;
+  const catalogActions = () => {
+    const imp = fe('Importer avec Kaby', 'Import with Kaby'), look = SK.scanning ? fe('Kaby cherche…', 'Kaby is looking…') : fe('Chercher pour moi', 'Look for me');
+    return `<button class="bt dark" data-a="kimp" title="${imp}" aria-label="${imp}">${ic('kaby-comment')}<span>${imp}</span></button><button class="bt soft" data-a="kscout" title="${look}" aria-label="${look}"${SK.scanning ? ' disabled' : ''}>${ic('sparkles')}<span>${look}</span></button>`;
+  };
+  PARTS.chrome = {
+    more: false,
+    primary: d => d.key === 'skill' ? listAdd(fe('Créer avec Kaby', 'Create with Kaby'), { split: true }) : '',
+    emptyPrimary: () => '',
+    titleTools: d => d.key === 'skill' || d.key === 'catalog' ? helpBtn() : '',
+    actions: kind => {
+      if (kind !== 'list') return '';
+      const k = D().key;
+      if (k === 'catalog' && !S.name) return catalogActions();
+      if (k === 'log' && SK.journal) return SK.journal.verified ? pill1('pok', 'shield-check', fe('Chaîne vérifiée', 'Chain checked')) : pill1('pno', 'triangle-alert', fe('Chaîne rompue', 'Chain broken'));
+      return '';
+    },
+  };
   bulk = async v => { const l = K('skill').rows.filter(r => S.sel.has(r.name)); S.sel.clear(); if (v === 'del') { draw(); return toast(fe('Supprime un skill depuis sa fiche', 'Delete a skill from its record')); } const on = keyS('skill', 'state', v.slice(2)) === 'on'; for (const r of l) if (isOn(r) !== on) { const x = await toggle1(r.name, on); if (!x.ok) { refuse1(x); break; } } reload(); };
   /* the opened record asks for what the lists do not hold: the text of a skill, the sheet of one of the catalogue; the audit trail is the journal of the skill */
   aboutRow = async () => { if (!S.name || S.name === '*') return; const k = D().key; if (k === 'catalog') return openSheet(S.name); if (k === 'ask' && S.draft?.k === 'team') return openProposal(S.draft.q); if (k === 'ask' && ['improve', 'change'].includes(S.draft?.k)) return openSkill(S.draft.skill); if (k !== 'skill') return; WRITING = ''; RAW = false; openSkill(S.name); };
