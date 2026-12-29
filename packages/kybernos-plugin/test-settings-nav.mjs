@@ -29,6 +29,7 @@ check('the override comes AFTER the group order (else the group order wins)', gr
 const unknown = /cellule\.style\.order = String\((\d+) \+ idx\)/.exec(block)
 check('9000 sits after every page a plugin can add (unknown labels start at 450)', unknown !== null && Number(unknown[1]) + 200 < 9000, unknown && unknown[1])
 check('About is still a known label, so the Settings nav is still recognised from it', /'about', 'a propos'/.test(block))
+check('Audio & Video Calls then Kybernos Connect are placed after About', block.indexOf("cellule.style.order = '9010'") > endOrder && block.indexOf("cellule.style.order = '9020'") > block.indexOf("cellule.style.order = '9010'") && /if \(\['audio & video calls', 'appels audio et vidéo', 'appels audio et video'\]\.indexOf\(n\) !== -1\) cellule\.style\.order = '9010'/.test(block) && /if \(n === 'kybernos connect'\) cellule\.style\.order = '9020'/.test(block))
 
 // ── The sections, as the organiser reads them (the GROUPES literal, run with a stub for kbt) ──────────────────────
 const gStart = SRC.indexOf('const GROUPES = [')
@@ -61,8 +62,8 @@ console.log('pages hidden from the menu: moved into modules or merged into the S
 const movedStart = SRC.indexOf('const KB_SETTINGS_MODULE_TITLES = Object.freeze([')
 const movedEnd = movedStart < 0 ? -1 : SRC.indexOf('])', movedStart)
 const movedList = movedStart < 0 || movedEnd < 0 ? [] : new Function(SRC.slice(movedStart, movedEnd + 2).replace('const KB_SETTINGS_MODULE_TITLES = ', 'return '))()
-check('the pages kept registered but out of the Settings menu are Web Search, the Suite\'s duplicated Plugins page and Learned skills', Array.isArray(movedList) && ['web search', 'plugins', 'learned skills'].every((t) => movedList.indexOf(t) >= 0) && movedList.length === 3, movedList)
-check('Kybernos Connect, Usage and Vault stay in the Settings menu', ['kybernos connect', 'usage', 'vault'].every((t) => movedList.indexOf(t) < 0), movedList)
+check('the pages kept registered but out of the Settings menu are Web Search, Plugins, Learned skills, Activity log, Vault and AI Providers & Models', Array.isArray(movedList) && ['web search', 'plugins', 'learned skills', 'activity log', 'vault', 'ai providers and models'].every((t) => movedList.indexOf(t) >= 0) && movedList.length === 6, movedList)
+check('Kybernos Connect and Usage stay in the Settings menu', ['kybernos connect', 'usage'].every((t) => movedList.indexOf(t) < 0), movedList)
 const popupsStart = SRC.indexOf('const KB_SETTINGS_POPUPS = Object.freeze([')
 const popupsEnd = popupsStart < 0 ? -1 : SRC.indexOf('])', popupsStart)
 const popupsList = popupsStart < 0 || popupsEnd < 0 ? [] : new Function(SRC.slice(popupsStart, popupsEnd + 2).replace('const KB_SETTINGS_POPUPS = ', 'return '))()

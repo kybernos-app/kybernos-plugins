@@ -266,6 +266,9 @@
             cellule.style.order = String(g * 100 + 10 + wi)
             // « About » closes the list, after the pages the plugins add (those fall at 450+).
             if (FIN_DE_LISTE.indexOf(n) !== -1) cellule.style.order = '9000'
+            // Audio & Video Calls then Kybernos Connect sit at the very bottom, after About (owner, 2026-12-29).
+            if (['audio & video calls', 'appels audio et vidéo', 'appels audio et video'].indexOf(n) !== -1) cellule.style.order = '9010'
+            if (n === 'kybernos connect') cellule.style.order = '9020'
           })
           suivrePli(liste, cellules)
         }
