@@ -528,6 +528,16 @@ the internet is the server's routing), a shop-specific call back (Shopify fulfil
 Tests: `test-live.mjs` (the shapes, the signatures, the feed over a real base, the call back, the routes over a real HTTP server, the stream under a second) and, on a sandbox,
 `node scripts/check-live-orders-live.mjs [--shots <dir>]` (the person, a real test shop with Shopify signatures, and Kaby's write path, in the real GUI).
 
+## A whole list of a connected app (`import_source`)
+
+`import_source` reads every page of a read action through the connector seam and writes a prepared file in `<DSH home>/kybernos/imports/` (mode 0600), the one `records_import` loads.
+The rows never pass through the conversation: the answer holds counts, column titles and a fingerprint. It writes nothing in a table and nothing in the app.
+Only the actions listed in `SOURCES` (`agent/import-source.mjs`) may run, with the arguments listed there, and only for an administrator.
+It fails closed: a page in error, a cursor that loops, a record seen twice, a total that does not match or a full last page without a total leaves no file.
+
+The id of a linked record is loaded as text. `import_links_plan` (`agent/import-links.mjs`) then compares those ids with the ones the other table holds, and answers the certain links as `updates` for `records_update`.
+It writes nothing itself; a missing, shared or conflicting id is counted and left out. Test of the whole path: `test-import-links.mjs`.
+
 ## Live links (`live/links*.mjs`, since 2026-12-12)
 
 The generic way to keep a table in step with **another app**: Shopify, WooCommerce, HubSpot, an ERP, a CRM, anything a connector reaches. The person never types a webhook,

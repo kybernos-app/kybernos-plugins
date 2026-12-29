@@ -469,7 +469,7 @@ export function tools (service, ports = {}) {
   const importRecords = {
     name: 'records_import',
     description: 'Loads the rows of a file prepared by the data-feed skill (a CSV, an Excel sheet, a text table or the JSON of an API) into an object, up to 50000 rows in one call, without the rows going through the conversation. '
-      + '`import` is the id feed.mjs printed; `columns` maps the title of each column of the file to a field key (or { "field": key, "decimal": ",", "dateOrder": "dmy" } when a column needs telling). '
+      + '`import` is the id feed.mjs printed, or the one import_source answered for a connected app; `columns` maps the title of each column of the file to a field key (or { "field": key, "decimal": ",", "dateOrder": "dmy" } when a column needs telling). '
       + 'Cells are converted for you: "1 234,50" or "$12.50" become numbers, "05/01/2026" a date (give `dateOrder` "dmy" or "mdy" when the file does not settle it), "Yes" or "oui" a checkbox, an option\'s label its key. A cell that fits nothing is refused with the reason. '
       + 'ALWAYS call it first with `dryRun: true`: nothing is written and the answer says how many rows are valid, which are refused and why, and which choice values are not options yet (add them with field_update, or map the column to a text field). '
       + 'Give `key` (a field key from `columns`, for example an order number) to make it repeatable: a row whose key is already in the object updates that record instead of adding a second one. '
@@ -480,7 +480,7 @@ export function tools (service, ports = {}) {
       properties: {
         db: DB,
         object: OBJECT,
-        import: { type: 'string', description: 'The id of the prepared file, printed by feed.mjs parse.' },
+        import: { type: 'string', description: 'The id of the prepared file, from feed.mjs parse or import_source.' },
         columns: { type: 'object', description: 'Column title → field key, or column title → { "field": key, "decimal": "." or ",", "dateOrder": "dmy" or "mdy" }.' },
         decimal: { type: 'string', enum: ['.', ','], description: 'The decimal mark of every number column that does not say its own (default: deduced from each cell).' },
         dateOrder: { type: 'string', enum: ['dmy', 'mdy'], description: 'The order of 05/01/2026-style dates for every date column that does not say its own.' },

@@ -469,6 +469,7 @@ await ok('through apply(): the routes and the tools all carry the rights, a publ
   assert.deepEqual((await T.get('db_list').execute({})).dbs[0].objects.map((o) => o.key), ['issue', 'customer'])
   assert.equal((await T.get('live_link_list').execute({})).error, 'forbidden')
   assert.equal((await T.get('signature_status').execute({})).error, 'forbidden')
+  assert.equal((await T.get('import_source').execute({ tool: 'HUBSPOT_LIST_CONTACTS', columns: { ID: 'id' } })).error, 'forbidden', 'the owner’s connected account is not read for somebody else')
   const prompt = sections[0].text()
   assert.deepEqual([prompt.includes('issue'), prompt.includes('lead')], [true, false], 'the prompt does not name what the agent may not see')
   const next = async () => 'next'

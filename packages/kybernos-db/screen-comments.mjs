@@ -273,7 +273,7 @@ export const ALONE = Object.freeze({
 })
 
 /** `controller()` is the engine's `sessionController`; `archived()` the ids of the chats put away; `folder` where the chats of the apps start; `waiting()` the requests that wait for the person (held.mjs). */
-export function makeScreenComments ({ service, file, controller = () => null, archived = () => [], folder = null, waiting = () => [], now = Date.now, layouts = undefined }) {
+export function makeScreenComments ({ service, file, controller = () => null, archived = () => [], folder = null, waiting = () => [], now = Date.now, layouts = undefined, recall = () => '' }) {
   const appChats = makeKeptChats({ controller, archived, folder })
   // what the screens of the app show (screen-layouts.mjs) goes back with the rest; only what an agent wrote is part of a pass
   const screensNow = (id) => (layouts === undefined ? {} : layouts.stamped(id))
@@ -502,7 +502,8 @@ export function makeScreenComments ({ service, file, controller = () => null, ar
     if (at === undefined) return ''
     const cut = at[0].lastIndexOf('#')
     if (cut === 0) return Object.hasOwn(ALONE, at[0].slice(1)) ? ALONE[at[0].slice(1)](at[1].name) : ''
-    return run(() => { const t = service.byId(at[0].slice(0, cut)); return t.ok ? appText(t.db, at[0].slice(cut + 1), at[1].name) : '' }) || ''
+    const [id, app] = [at[0].slice(0, cut), at[0].slice(cut + 1)]
+    return run(() => { const t = service.byId(id); return t.ok ? [appText(t.db, app, at[1].name), recall(id, app)].filter(Boolean).join('\n\n') : '' }) || ''
   }
 
   const tool = (signer) => ({

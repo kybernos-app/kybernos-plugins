@@ -134,15 +134,15 @@ function drawKw() {
   const n = cOpen().length, tab = (k, t) => `<button role="tab" aria-selected="${KW.tab === k}" data-a="kwtab:${k}">${t}</button>`, act = document.activeElement, id = x.contains(act) && (act.id || act.dataset.a), sel = act?.selectionStart, body = $('#kwb'), top = body.scrollTop;
   x.className = (dock ? 'dock' : '') + (small() && aim ? ' aim' : '');
   kwPut($('header', x), `<span class="kwn">${ic('kaby-comment', 19)}<b>Kaby</b><small>${h(kwName())}</small></span><button class="ib${BR ? ' on' : ''}" data-a="kwpick" aria-pressed="${!!BR}" aria-label="${kwt('Montrer une partie de l’écran', 'Point at a part of the screen')}">${ic('message-square-plus', 18)}</button><button class="ib" data-a="kwshut" aria-label="${T('Close')}">${ic('x', 18)}</button>`);
-  kwPut($('.tabs', x), KALONE ? '' : (KCHAT ? tab('chat', 'Chat') : '') + (APP.solo ? '' : tab('com', `${kwt('Commentaires', 'Comments')} <small>${n}</small>`)) + ((APP.rules || APP.id === 'crm') && DB && APP.id !== 'skills' ? tab('actions', 'Actions') : ''));
+  kwPut($('.tabs', x), KALONE ? '' : (KCHAT ? tab('chat', 'Chat') : '') + (APP.solo ? '' : tab('com', `${kwt('Commentaires', 'Comments')} <small>${n}</small>`)) + ((APP.rules || APP.id === 'crm') && DB && APP.id !== 'skills' ? tab('actions', 'Actions') + tab('know', kwt('Savoir', 'Knowledge')) : ''));
   const s = $('#br'), box = () => $('#brq'); kwPut(s, kwStrip()); s.hidden = !s._s; if (box() && box().value !== (KW.ask || BR).q) box().value = (KW.ask || BR).q;
   body.className = KW.tab === 'chat' ? 'chat' : 'cml';
-  kwPut(body, KW.tab === 'actions' ? modulePanel() : KW.tab === 'com' ? kwComments() : KW.st === 'on' ? '<div id="kwc"></div>' : KW.st === 'bad' ? `<p role="status">${h(KW.why)}</p><button class="bt soft" data-a="kwagain">${T('Try again')}</button>` : `<p role="status">${T('Opening the chat…')}</p>`);
+  kwPut(body, KW.tab === 'actions' ? modulePanel() : KW.tab === 'know' ? knowPanel() : KW.tab === 'com' ? kwComments() : KW.st === 'on' ? '<div id="kwc"></div>' : KW.st === 'bad' ? `<p role="status">${h(KW.why)}</p><button class="bt soft" data-a="kwagain">${T('Try again')}</button>` : `<p role="status">${T('Opening the chat…')}</p>`);
   body.scrollTop = top; if (id && !x.contains(document.activeElement)) { const e = document.getElementById(id) || $(`[data-a="${CSS.escape(id)}"]`, x); e?.focus({ preventScroll: true }); if (sel != null && e?.setSelectionRange) e.setSelectionRange(sel, sel); }
   pins(); kwFrames();
 }
 Object.assign(A, {
-  kwshut: kwShut, kwtab: t => { KW.tab = t; drawKw(); if (t === 'actions') moduleLoad(); }, kwpick: () => { KW.ask = null; bPicking(!BR); },
+  kwshut: kwShut, kwtab: t => { KW.tab = t; drawKw(); if (t === 'actions') moduleLoad(); if (t === 'know') knowLoad(); }, kwpick: () => { KW.ask = null; bPicking(!BR); },
   brush: () => { BSEEN = true; if (KW.open) return kwShut(); kwOpen(); if (!KCHAT) bPicking(true); },
 });
 addEventListener('resize', () => KW.open && drawKw());
@@ -212,3 +212,41 @@ Object.assign(A, {
   },
 });
 addEventListener('input', e => { if (!MA.edit) return; if (e.target.id === 'matxt') MA.edit.text = e.target.value; if (e.target.id === 'maev') MA.edit.event = e.target.value; });
+
+/* What Kaby is told in the chat of this module: kept per app of one database, off until an administrator turns it on (modules/module-knowledge.mjs). */
+const KN = { r: null, busy: false, error: '', edit: null };
+const knKind = k => ({ memory: kwt('Mémoire', 'Memory'), lesson: kwt('Leçon', 'Lesson'), skill: kwt('Compétence', 'Skill') }[k]);
+const knNow = () => (KN.r?.db === DB ? KN.r : null);
+async function knowLoad(action = 'list', extra = {}) {
+  if (KN.busy) return;
+  const db = DB;
+  KN.busy = true;
+  if (!knNow()) { Object.assign(KN, { r: null, edit: null, error: '' }); drawKw(); }
+  try {
+    const r = await api('POST', '/module-knowledge', { db, app: APP.id, action, ...extra });
+    if (r.ok) { Object.assign(KN, { r: { ...r, db }, error: '' }); if (action !== 'list') KN.edit = null; }
+    else KN.error = { forbidden: kwt('Accès administrateur requis.', 'Administrator access required.'), duplicate: kwt('Déjà présent.', 'Already there.'), too_many: kwt('Limite atteinte : retire d’abord un élément.', 'Limit reached: remove an item first.'), unknown_skill: kwt('Cette compétence n’est plus approuvée.', 'This skill is no longer approved.') }[r.error] || why(r);
+  } catch { KN.error = kwt('Service indisponible.', 'Service unavailable.'); }
+  finally { KN.busy = false; if (KW.open && KW.tab === 'know') drawKw(); }
+}
+function knowPanel() {
+  const bt = (a, text, primary = false) => `<button class="bt ${primary ? 'dark' : 'soft'}" data-a="${a}">${text}</button>`;
+  const r = knNow(), e = KN.edit, error = KN.error ? `<p role="alert">${h(KN.error)}</p>` : '';
+  if (!r) return KN.busy ? `<p role="status">${kwt('Chargement…', 'Loading…')}</p>` : error + bt('knagain', T('Try again'));
+  if (e) return `<div class="maq"><b>${knKind(e.kind)}</b><label>${e.kind === 'skill' ? kwt('Compétence approuvée', 'Approved skill') : kwt('Ce que Kaby doit savoir ici', 'What Kaby should know here')}${e.kind === 'skill' ? `<select id="kntxt">${r.skills.map(s => `<option value="${h(s.name)}"${s.name === e.text ? ' selected' : ''}>${h(s.title)}</option>`).join('')}</select>` : `<textarea id="kntxt" maxlength="600" rows="5">${h(e.text)}</textarea>`}</label>
+    <p>${kwt('Visible par ceux qui ont accès à ce module. N’écris aucun secret.', 'Visible to those who can open this module. Do not write secrets.')}</p>${error}<div class="cmb">${bt('knsave', kwt('Enregistrer', 'Save'), true)}${bt('kncancel', kwt('Annuler', 'Cancel'))}</div></div>`;
+  const rows = r.items.map(i => `<div class="maq"><small>${knKind(i.kind)}${i.available === false ? ' · ' + kwt('Indisponible, non transmise', 'Unavailable, not shared') : ''}</small><span>${h(i.kind === 'skill' ? r.skills.find(s => s.name === i.text)?.title || i.text : i.text)}</span><small>${i.by ? h(i.by) + ' · ' : ''}${h(new Date(i.at).toLocaleDateString(LANG))}</small>
+    ${r.edit ? `<div class="cmb">${i.kind === 'skill' ? '' : bt('knedit:' + i.id, kwt('Modifier', 'Edit'))}${bt('knremove:' + i.id, kwt('Retirer', 'Remove'))}</div>` : ''}</div>`);
+  return `<div class="maq"><b>${r.on ? kwt('Transmis à Kaby dans ce module', 'Shared with Kaby in this module') : kwt('Non transmis à Kaby', 'Not shared with Kaby')}</b><p>${kwt('Propre à ce module. Ta mémoire personnelle n’est ni lue ni modifiée.', 'For this module only. Your personal memory is neither read nor changed.')}</p>${r.edit ? `<div class="cmb">${bt('kntoggle', r.on ? kwt('Désactiver', 'Turn off') : kwt('Activer', 'Turn on'), !r.on)}</div>` : ''}</div>
+    ${r.edit ? `<div class="cmb">${['memory', 'lesson', ...(r.skills.length ? ['skill'] : [])].map(k => bt('knnew:' + k, '+ ' + knKind(k))).join('')}</div>` : ''}${error}${rows.join('') || `<p class="hint">${kwt('Rien pour ce module.', 'Nothing for this module yet.')}</p>`}`;
+}
+Object.assign(A, {
+  knagain: () => knowLoad(),
+  kntoggle: () => { const r = knNow(); if (r) knowLoad('toggle', { on: !r.on }); },
+  knnew: kind => { const r = knNow(); if (!r) return; Object.assign(KN, { error: '', edit: { kind, text: kind === 'skill' ? r.skills[0]?.name || '' : '' } }); drawKw(); $('#kntxt')?.focus(); },
+  knedit: id => { const i = knNow()?.items.find(x => x.id === id); if (!i) return; Object.assign(KN, { error: '', edit: { id, kind: i.kind, text: i.text } }); drawKw(); $('#kntxt')?.focus(); },
+  kncancel: () => { Object.assign(KN, { error: '', edit: null }); drawKw(); },
+  knsave: () => { const { id, kind } = KN.edit, text = $('#kntxt').value.trim(); if (!text) return $('#kntxt').focus(); knowLoad(id ? 'edit' : 'add', { id, kind, text }); },
+  knremove: id => { if (confirm(kwt('Retirer cet élément ?', 'Remove this item?'))) knowLoad('remove', { id }); },
+});
+addEventListener('input', e => { if (KN.edit && e.target.id === 'kntxt') KN.edit.text = e.target.value; });

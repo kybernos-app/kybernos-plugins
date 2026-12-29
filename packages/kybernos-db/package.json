@@ -13,7 +13,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "test": "node test-core.mjs && node test-business-rules.mjs && node test-store.mjs && node test-sign.mjs && node test-rights.mjs && node test-creative.mjs && node test-orders.mjs && node test-commerce-screens.mjs && node test-notes.mjs && node test-history.mjs && node test-agent.mjs && node test-import.mjs && node test-share.mjs && node test-share-page.mjs && node test-share-service.mjs && node test-live.mjs && node test-links.mjs && node test-host.mjs && node test-routes.mjs && node test-client.mjs && node test-remote.mjs && node test-publish.mjs && node test-esign.mjs && node test-signatures.mjs && node test-finance.mjs && node test-documents.mjs && node test-services.mjs && node test-money-screens.mjs && node test-signing.mjs && node test-esign-owner.mjs"
+    "test": "node test-core.mjs && node test-business-rules.mjs && node test-store.mjs && node test-sign.mjs && node test-rights.mjs && node test-creative.mjs && node test-orders.mjs && node test-commerce-screens.mjs && node test-notes.mjs && node test-history.mjs && node test-agent.mjs && node test-import.mjs && node test-import-source.mjs && node test-share.mjs && node test-share-page.mjs && node test-share-service.mjs && node test-live.mjs && node test-links.mjs && node test-host.mjs && node test-routes.mjs && node test-client.mjs && node test-remote.mjs && node test-publish.mjs && node test-esign.mjs && node test-signatures.mjs && node test-finance.mjs && node test-documents.mjs && node test-services.mjs && node test-money-screens.mjs && node test-signing.mjs && node test-esign-owner.mjs"
   },
   "engines": {
     "node": ">=22.19"
