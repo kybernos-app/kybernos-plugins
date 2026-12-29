@@ -12308,6 +12308,26 @@ function boot(ctx, workerScope) {
           })
         } catch (e) { console.warn('[kybernos] workspace instructions not injected: ' + String(e && e.message ? e.message : e)) }
       })
+      // Goals: the same standard for every Kybernos chat. The engine's goal tools stay optional (another harness may have none):
+      // the model records the goal itself when the tools are missing, and never waits for the person to ask for a goal.
+      ctx.inject(['systemPrompt'], (scope) => {
+        try {
+          scope.systemPrompt.context({
+            name: 'kybernos:goals',
+            order: 170,
+            interpolate: false,
+            text: () => [
+              'Goals — work this way in every chat:',
+              '- As soon as the request states a real objective (not a simple question), create or update the goal immediately, without asking whether to create one. Use create_goal/update_goal when the goal tools are available; otherwise record the same goal and its progress in the Timeline.',
+              '- Write the objective as a specific, measurable, achievable, relevant and time-bound (SMART) result. State an explicit duration or time box, in the objective when possible.',
+              '- Update progress at every meaningful checkpoint: what was done, measured evidence or figures, what remains, and the next concrete step. Never mark a goal complete before its completion criteria are verified.',
+              '- When a goal closes, check whether the work naturally continues and chain 2 to 3 follow-up goals; finish one before arming the next, and keep completed goals as history rather than replacing them.',
+              '- Split independent work into parallel agents or team members with clear scopes and stop conditions; keep dependent steps in order, then integrate and verify their results.',
+              '- When a decision, approval or validation is needed, ask clearly and tell the person they can validate it from the Kybernos mobile app with notifications enabled.'
+            ].join('\n')
+          })
+        } catch (e) { /* no system prompt on this engine */ }
+      })
       // Only a unique session binding can supply document context. Never use a path or a browser selection.
       const readPresented = createWorkspaceCreations({ persistence })
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-creations', handler: async (req, res) => {

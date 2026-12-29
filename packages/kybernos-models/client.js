@@ -3199,7 +3199,7 @@ window.__ModuleLoader__.load({
           if (addModel === true) d.focusAdd = true
           setDr(d); patch({ drawer: { mode: 'edit', id: route }, menu: null, err: null, note: null })
         }
-        const openAdd = () => { setDr(pvAddDraft()); patch({ drawer: { mode: 'add' }, menu: null, err: null, note: null }) }
+        const openAdd = (presetId) => { const d = pvAddDraft(); if (typeof presetId === 'string' && presetId !== '') { const p = catDe(presetId); if (p !== null) Object.assign(d, { prov: p.id, id: p.id, url: typeof p.url === 'string' ? p.url : '', adv: true, liste: false }) } setDr(d); patch({ drawer: { mode: 'add' }, menu: null, err: null, note: null }) }
         const dsCards = kbDsCardsOf(KBM.ds, KBM.dsDir, KBM.baseRows)
         // DeepSeek (the two adapters outside llm-pi-ai): the draft holds the catalog rows as full records.
         const openDs = (ns) => {
@@ -3614,7 +3614,16 @@ window.__ModuleLoader__.load({
             h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, h('button', { type: 'button', className: 'kbpv-link', onClick: () => openSubscription(p) }, p.nom)), h('span', { className: 'kbpv-meta' }, h('span', { className: 'kbpv-one' }, [p.worker && cliOn(p) ? p.app : null, apiOn(p) ? p.apiName : null].filter(Boolean).join(' + ') || p.app))),
             h('div', { className: 'kbpv-right' }, h(SubscriptionSwitch, { p, ro, on: cliOn(p), apiRoute: !cliOn(p) && apiOn(p) ? p.api : null, open: () => openSubscription(p), offApi: (route) => patch({ dlg: { type: 'off', id: route } }) })))
         }))
-        const allCards = subscriptionCards.concat(allCards0.filter((x) => fkIds.indexOf(x.route) < 0), fkCards)
+        const tpEntry = catDe('vercel-token-pass')
+        const tpConfigured = routes.indexOf('vercel-token-pass') >= 0 || parkedShown.some((p) => p.slug === 'vercel-token-pass') || kbCompanionOf('vercel-token-pass', knownRoutes) !== null
+        const tokenPassCard = tpEntry !== null && !tpConfigured ? {
+          route: 'vercel-token-pass', tier: 'premium', waiting: false, hay: 'vercel-token-pass Vercel Token Pass',
+          node: h('div', { key: 'vercel-token-pass', className: 'kbpv-card kbpv-sub-card', 'data-kbm': 'prov-token-pass', 'data-prov': 'vercel-token-pass', onClick: kbPvCardOpen(() => openAdd('vercel-token-pass')) },
+            h(LogoTile, { p: tpEntry, taille: 30, tuile: 46 }),
+            h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, h('button', { type: 'button', className: 'kbpv-link', onClick: () => openAdd('vercel-token-pass') }, 'Vercel Token Pass')), h('span', { className: 'kbpv-meta' }, h('span', { className: 'kbpv-one' }, say(['Pass API · 9 modèles phares', 'Token Pass · 9 featured models'])))),
+            h('div', { className: 'kbpv-right' }, h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kbm': 'prov-token-pass-setup', onClick: (ev) => { ev.stopPropagation(); openAdd('vercel-token-pass') } }, say(['Configurer', 'Set up']))))
+        } : null
+        const allCards = subscriptionCards.concat(tokenPassCard === null ? [] : [tokenPassCard], allCards0.filter((x) => fkIds.indexOf(x.route) < 0), fkCards)
         const cards = tier === 'all' ? allCards : allCards.filter((x) => x.tier === tier)
         // While a search is typed the answer is the matching providers, all of them (a provider with no key included), with no fold and no Cloud card.
         const searching = String(UI.pq).trim() !== ''
