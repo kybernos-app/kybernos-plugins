@@ -50,8 +50,22 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         c=await self.m.enqueue('b',JOB)
         with self.assertRaises(BlockingIOError): await self.m.enqueue('c',JOB)
         await self.m.drain()
-        self.assertEqual([a.result(),b.result(),c.result()],[1,2,3])
+        self.assertEqual([a.result(),b.result(),c.result()],[1,3,2])
+        self.assertEqual(self.b.calls,['a','b','a'])
         self.assertEqual(self.m.waves,[2,1])
+        self.assertFalse(self.m.counts)
+
+    async def test_abandoned_tickets_release_capacity_before_refill(self):
+        a = await self.m.enqueue('a', JOB)
+        b = await self.m.enqueue('a', JOB)
+        a.cancel()
+        self.m.queue[-1].deadline = 0
+        c = await self.m.enqueue('a', JOB)
+        d = await self.m.enqueue('a', JOB)
+        with self.assertRaises(TimeoutError): await b
+        await self.m.drain()
+        self.assertEqual([c.result(), d.result()], [1, 2])
+        self.assertEqual(self.m.waves, [2])
         self.assertFalse(self.m.counts)
 
     async def test_revoked_during_preparation(self):

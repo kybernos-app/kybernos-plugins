@@ -35,6 +35,12 @@ class Manager:
         who = await self.broker.principal(token)
         if who['space'] != self.space or (request['task']=='projects.report' and who['role']!='owner'):
             raise PermissionError()
+        # A cancelled or expired waiter must not occupy a seat until the next refill.
+        now = time.monotonic()
+        for ticket in tuple(self.queue):
+            if ticket.result.cancelled() or now >= ticket.deadline:
+                self.queue.remove(ticket)
+                self.finish(ticket, error=TimeoutError('Queue lease expired'))
         if self.blocked or sum(self.counts.values()) >= self.capacity or self.counts[who['id']] >= self.per_person:
             raise BlockingIOError('Admission closed')
         future = asyncio.get_running_loop().create_future()
@@ -64,6 +70,17 @@ class Manager:
         except (PermissionError, TimeoutError) as err:
             return err
 
+    def next_ticket(self, wave):
+        # First slot always goes to the oldest waiter. Prefer a different
+        # member for the second slot, retaining FIFO order within each member.
+        if wave:
+            first = wave[0].principal['id']
+            for ticket in self.queue:
+                if ticket.principal['id'] != first:
+                    self.queue.remove(ticket)
+                    return ticket
+        return self.queue.popleft()
+
     async def drain(self):
         if self.busy or self.blocked: raise BlockingIOError('Refill unavailable')
         self.busy = True
@@ -72,7 +89,7 @@ class Manager:
         try:
             while self.queue:
                 while self.queue and len(wave)<self.seats:
-                    ticket=self.queue.popleft()
+                    ticket=self.next_ticket(wave)
                     wave.append(ticket)
                     try: await self.check(ticket)
                     except (PermissionError,TimeoutError) as err:
