@@ -174,6 +174,12 @@ ok('a run tone is green only when every case passed, red on a failure, amber on 
   assert.equal(recetteStatusWord({ status: 'done', count: { total: 2, passed: 2 } }), 'Green')
   assert.equal(recetteStatusWord({ status: 'done', count: { total: 2, passed: 1, failed: 1 } }), 'Failed')
 })
+ok('every recette run card opens its ALM test run record', () => {
+  assert.match(source, /className: 'kbrec-open', 'data-open-run': r\.id/)
+  assert.match(source, /openRowOf\(\{ db: data\.db, object: 'test_run', id: r\.id \}\)/)
+  assert.match(source, /Ouvrir le run', 'Open run'\) \+ ' →'/)
+  assert.match(source, /\.kbrec-open\{/)
+})
 ok('the menu row waits for the registry when it is not there yet, and gives up cleanly', () => {
   const saved = window.__KB_MENU__
   window.__KB_MENU__ = undefined
