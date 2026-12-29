@@ -1,3 +1,10 @@
+# Products integration and shared navigation
+
+path: complet
+raison: Native Products and the shared business screens introduce overlapping Kaby controls and tests. The mobile drawer needs a separate layout check. No change to the host, permissions or persistence is requested.
+
+## Previous Vault work
+
 chemin: complet
 raison: Vault must open independently of Settings using the common module kit. Multiple UI and launcher boundaries and sensitive records require the full pipeline.
 sensibles: packages/kybernos-vault/client.js, packages/kybernos-db/screens, sources/kybernos-plugin-client
