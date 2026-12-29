@@ -316,19 +316,28 @@ function watchActivity() {
   }
   poll();
 }
-function almTickRows() {
+var ALM_ACTIVE = ALM_ACTIVE || new Map();
+function almRowRun(el) {
+  const a = el.getAttribute('data-a') || '';
+  return a.slice(a.lastIndexOf('/') + 1);
+}
+/** Keep the last /alm-live reading on a redrawn row, so its État cell does not blink back to "Sans activité". */
+function almApplyLive() {
   if (APP.id !== 'alm' || !D() || D().key !== 'test_run') return;
-  const now = Date.now();
   document.querySelectorAll('#main .lr[data-a^="openRec:"]').forEach(el => {
-    const run = el.getAttribute('data-a').slice(el.getAttribute('data-a').lastIndexOf('/') + 1);
-    const f = ALM_FLASH.get(run);
-    if (!f || now - f.at > 4000) return;
-    const k = String(f.at);
-    if (el.dataset.almTick === k) return;
-    el.dataset.almTick = k;
-    el.classList.remove('alm-tick-up', 'alm-tick-down');
-    void el.offsetWidth;
-    el.classList.add(f.dir === 'down' ? 'alm-tick-down' : 'alm-tick-up');
+    const run = almRowRun(el);
+    if (ALM_ACTIVE.has(run)) el.classList.toggle('is-live', ALM_ACTIVE.get(run) === true);
+  });
+}
+/** The État clock of every live row in the Test runs list advances every second, independently of the DB refresh. */
+function almListElapsed() {
+  if (APP.id !== 'alm' || !D() || D().key !== 'test_run' || S.page !== 'doc' || (S.name && !S.peek)) return;
+  const now = Date.now();
+  document.querySelectorAll('#main .lr .alm-elapsed[data-since]').forEach(el => {
+    const since = Number(el.getAttribute('data-since'));
+    if (!Number.isFinite(since) || since <= 0) return;
+    const next = almElapsed(now - since);
+    if (el.textContent !== next) el.textContent = next;
   });
 }
 let almLiveBusy = false;
@@ -339,18 +348,21 @@ async function watchAlmLive() {
   almLiveBusy = true;
   try {
     for (const el of rows) {
-      const run = el.getAttribute('data-a').slice(el.getAttribute('data-a').lastIndexOf('/') + 1);
+      const run = almRowRun(el);
       const r = await api('GET', '/alm-live' + qs({ run }));
       if (!el.isConnected) continue;
-      el.classList.toggle('is-live', r.ok === true && Array.isArray(r.active) && r.active.length > 0);
+      const active = r.ok === true && Array.isArray(r.active) && r.active.length > 0;
+      ALM_ACTIVE.set(run, active);
+      el.classList.toggle('is-live', active);
     }
   } finally { almLiveBusy = false; }
 }
 if (APP.id === 'alm') {
   PARTS.after.push(watchActivity);
-  PARTS.after.push(() => { almTickRows(); watchAlmLive(); });
+  PARTS.after.push(() => { almApplyLive(); watchAlmLive(); almListElapsed(); });
   document.addEventListener('visibilitychange', watchActivity);
   setInterval(watchAlmLive, 1000);
+  setInterval(almListElapsed, 1000);
 }
 async function start() {
   document.documentElement.lang = LANG; watchDocTheme();

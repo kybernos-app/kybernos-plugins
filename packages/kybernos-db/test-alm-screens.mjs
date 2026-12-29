@@ -170,7 +170,7 @@ test('run summary scopes verdicts to one run and treats evidence-free passes as 
   const rows = ['passed', 'blocked', 'failed', 'passed', 'not_run'].map((verdict, i) => ({ run: 'one', verdict, evidence: i === 3 ? '\u200b' : 'proof' }))
   rows.push({ run: 'other', verdict: 'failed' })
   const keys = Object.fromEntries(rows.map(r => [r.verdict, r.verdict]))
-  const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows }, test_run: { rows: [run] } }, fld: () => ({ keys }), kt: (fr, en) => en, h: String, run }
+  const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows }, test_run: { rows: [run] } }, fld: () => ({ keys }), kt: (fr, en) => en, h: String, ic: (n) => '[' + n + ']', ago: () => '1 h', run }
   const html = vm.runInNewContext(src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:')) + "\ncalc(); PARTS.top.test_run({title:'title'}, run)", ctx)
   assert.deepEqual([...html.matchAll(/<b>(\d+)<\/b>/g)].map(m => Number(m[1])), [1, 1, 1, 2])
   assert.equal(run['%progress'], 60)
@@ -196,7 +196,7 @@ test('a running run shows a spinner and its elapsed time, ticking, and a finishe
   const keys = { passed: 'passed', failed: 'failed', blocked: 'blocked', not_run: 'not_run', 'En cours': 'running', 'Terminé': 'done' }
   const ctx = {
     PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows: [{ run: 'one', verdict: 'not_run' }] }, test_run: { rows: [run] } },
-    fld: () => ({ keys }), kt: (fr, en) => en, h: String, run, Date: { now: () => 1000000 + 125000 },
+    fld: () => ({ keys }), kt: (fr, en) => en, h: String, ic: (n) => '[' + n + ']', ago: () => '1 h', run, Date: { now: () => 1000000 + 125000 },
   }
   const render = () => vm.runInNewContext(src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:')) + "\ncalc(); PARTS.top.test_run({title:'title'}, run)", ctx)
   let html = render()
@@ -230,7 +230,7 @@ test('the live activity loop ticks the displayed elapsed time every second and s
   for (const c of ['.alm-run-head', '.alm-running', '.alm-spin', 'prefers-reduced-motion:no-preference']) assert.ok(css.includes(c), c)
 })
 
-test('the Test runs list shows a spinner and live counters for a running row, and a plain title once finished', () => {
+test('the Test runs list shows a segmented counter bar for a running row, and a plain title once finished', () => {
   const src = readFileSync(join(DIR, 'model.js'), 'utf8')
   const slice = src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:'))
   const keys = { passed: 'passed', failed: 'failed', blocked: 'blocked', not_run: 'not_run', 'En cours': 'running', 'Terminé': 'done' }
@@ -241,52 +241,114 @@ test('the Test runs list shows a spinner and live counters for a running row, an
       { run: 'one', verdict: 'failed', evidence: 'proof' }, { run: 'one', verdict: 'blocked', evidence: 'proof' },
       { run: 'one', verdict: 'not_run', evidence: '' }, { run: 'one', verdict: 'not_run', evidence: '' }, { run: 'one', verdict: 'not_run', evidence: '' },
     ]
-    const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows }, test_run: { rows: [run] } }, fld: () => ({ keys }), kt: (fr, en) => en, h: String, run }
+    const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows }, test_run: { rows: [run] } }, fld: () => ({ keys }), kt: (fr, en) => en, h: String, run, Date: { now: () => 1000000 } }
     return JSON.parse(vm.runInNewContext(slice + "\ncalc(); JSON.stringify(almRunListLead({title:'title'}, run))", ctx))
   }
   const html = make('En cours')
   assert.match(html, /class="alm-row-live"/)
-  assert.match(html, /class="alm-row-title".*class="alm-spin"/)
-  assert.match(html, /class="alm-chip ok">2 done</)
-  assert.match(html, /class="alm-chip wait">3 waiting</)
-  assert.match(html, /class="alm-chip fail">1 failed</)
-  assert.match(html, /class="alm-chip hold">1 blocked</)
+  assert.match(html, /class="alm-row-title">Run</)
+  assert.doesNotMatch(html, /alm-spin/, 'the spinner is in the État cell, not in the title')
+  assert.match(html, /class="alm-counters"/)
+  assert.match(html, /alm-counter ok[^"]*">.*2 done/)
+  assert.match(html, /alm-counter wait[^"]*">.*3 waiting/)
+  assert.match(html, /alm-counter fail[^"]*">.*1 failed/)
+  assert.match(html, /alm-counter hold[^"]*">.*1 blocked/)
   assert.equal(make('Terminé'), null)
 })
 
-test('changed run counters mark the row for a green or red tick, never the first load', () => {
+test('changed run counters light only the segments that changed, never the first load', () => {
   const src = readFileSync(join(DIR, 'model.js'), 'utf8')
   const slice = src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:'))
   const keys = { passed: 'passed', failed: 'failed', blocked: 'blocked', not_run: 'not_run', 'En cours': 'running', 'Terminé': 'done' }
   const run = { name: 'one', title: 'Run', status: 'En cours' }
   const rows = [{ run: 'one', verdict: 'not_run', evidence: '' }, { run: 'one', verdict: 'not_run', evidence: '' }, { run: 'one', verdict: 'not_run', evidence: '' }]
-  const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows }, test_run: { rows: [run] } }, fld: () => ({ keys }), kt: (fr, en) => en, h: String, run }
+  const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows }, test_run: { rows: [run] } }, fld: () => ({ keys }), kt: (fr, en) => en, h: String, run, Date: { now: () => 1000000 } }
   const out = vm.runInNewContext(slice + `
     calc();
-    var first = ALM_FLASH.size;
+    var first = ALM_FLASH.size, firstLead = almRunListLead({title:'title'}, run);
     BYKEY.test_result.rows[0].verdict = 'passed'; BYKEY.test_result.rows[0].evidence = 'proof'; calc();
-    var up = (ALM_FLASH.get('one') || {}).dir;
+    var up = ALM_FLASH.get('one') || {}, upLead = almRunListLead({title:'title'}, run);
     BYKEY.test_result.rows[1].verdict = 'failed'; BYKEY.test_result.rows[1].evidence = 'failed proof'; calc();
-    var down = (ALM_FLASH.get('one') || {}).dir;
-    JSON.stringify({ first, up, down, progress: run['%progress'], failed: run['%failed'] });
+    var down = ALM_FLASH.get('one') || {}, downLead = almRunListLead({title:'title'}, run);
+    JSON.stringify({
+      first, firstBump: /bump/.test(firstLead), up: up.dir, upPrev: up.prev, upNext: up.next,
+      upOk: /alm-counter ok bump/.test(upLead), upWait: /alm-counter wait bump/.test(upLead), upFail: /alm-counter fail bump/.test(upLead),
+      down: down.dir, downFail: /alm-counter fail bump/.test(downLead), downOk: /alm-counter ok bump/.test(downLead),
+      progress: run['%progress'], failed: run['%failed']
+    });
   `, ctx)
-  assert.deepEqual(JSON.parse(out), { first: 0, up: 'up', down: 'down', progress: 67, failed: 1 })
+  assert.deepEqual(JSON.parse(out), {
+    first: 0, firstBump: false, up: 'up', upPrev: [0, 0, 0, 3], upNext: [1, 0, 0, 2],
+    upOk: true, upWait: true, upFail: false, down: 'down', downFail: true, downOk: false, progress: 67, failed: 1,
+  })
 })
 
-test('the Test runs list polls live activity and counters faster, and carries its tick hooks', () => {
+test('the État cell carries the spinner and ticking elapsed text for a live run, and a stale variant without a spinner', () => {
+  const src = readFileSync(join(DIR, 'model.js'), 'utf8')
+  const slice = src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:'))
+  const keys = { passed: 'passed', failed: 'failed', blocked: 'blocked', not_run: 'not_run', 'En cours': 'running', 'Terminé': 'done' }
+  const run = { name: 'one', title: 'Run', status: 'En cours', _c: 1000000, _m: 1000000 + 3600000 }
+  const d = { key: 'test_run', status: 'status', colors: { 'En cours': 'blue' } }
+  const f = { n: 'status', l: 'Status', o: ['En cours', 'Terminé', 'Arrêté'] }
+  const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows: [{ run: 'one', verdict: 'not_run' }] }, test_run: { rows: [run] } }, fld: () => ({ keys, ro: false }), kt: (fr, en) => en, h: String, ic: (n) => '[' + n + ']', ago: () => '1 h', T: (s) => s, Date: { now: () => 1000000 + 125000 }, run, d, f }
+  const out = vm.runInNewContext(slice + `
+    var html = PARTS.statusCell(d, run, f);
+    var non = PARTS.statusCell(d, { ...run, status: 'Terminé' }, f);
+    JSON.stringify({ html, non, elapsed: almElapsed(125000) });
+  `, ctx)
+  const r = JSON.parse(out)
+  assert.match(r.html, /class="alm-state-live"/)
+  assert.match(r.html, /class="alm-spin"/)
+  assert.match(r.html, /En cours/)
+  assert.match(r.html, /data-since="1000000">2 min 5 s</)
+  assert.match(r.html, /class="alm-state-stale"/)
+  assert.match(r.html, /No activity/)
+  assert.match(r.html, /last activity · 1 h/)
+  assert.match(r.html, /<select data-st="one"/)
+  assert.equal(r.non, null, 'non-running rows keep the standard status cell')
+})
+
+test('the run detail shows the Agent with the robot icon, the model and the cost', () => {
+  const src = readFileSync(join(DIR, 'model.js'), 'utf8')
+  const slice = src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:'))
+  const keys = { passed: 'passed', failed: 'failed', blocked: 'blocked', not_run: 'not_run', 'En cours': 'running', 'Terminé': 'done' }
+  const run = { name: 'one', title: 'Run', status: 'En cours', _c: 1000000, model: 'DeepSeek V4.1 Flash', cost: '0,19 €', agent: 'Kaby' }
+  const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows: [{ run: 'one', verdict: 'not_run' }] }, test_run: { rows: [run] } }, fld: () => ({ keys, ro: false }), kt: (fr, en) => en, h: String, ic: (n) => '[' + n + ']', ago: () => '1 h', T: (s) => s, Date: { now: () => 1000000 + 125000 }, run }
+  const html = vm.runInNewContext(slice + "\ncalc(); PARTS.top.test_run({title:'title'}, run)", ctx)
+  assert.match(html, /class="alm-meta"/)
+  assert.match(html, /\[bot\]/)
+  assert.match(html, /Agent<\/small><b>Kaby</)
+  assert.match(html, /Model<\/small><b>DeepSeek V4\.1 Flash</)
+  assert.match(html, /Cost<\/small><b>0,19 €</)
+  const html2 = vm.runInNewContext(slice + "\nvar r = { name:'two', title:'Run', status:'En cours', _c:1000000 }; run = r; JSON.stringify({ cell: almAgentCell({ _by: 'Kaby' }), label: almAgentLabel({ _by: 'Kybernos' }), top: PARTS.top.test_run({title:'title'}, r) })", ctx)
+  const o = JSON.parse(html2)
+  assert.match(o.cell, /\[bot\]/)
+  assert.match(o.cell, /Kaby/)
+  assert.equal(o.label, 'Continuous test')
+  assert.match(o.top, /Model<\/small><b>—</)
+  assert.match(o.top, /Cost<\/small><b>—</)
+})
+
+test('the Test runs list polls live activity and clocks, with the Agent cell and segmented counters wired', () => {
   const app = readFileSync(join(DIR, 'app.js'), 'utf8')
   assert.match(app, /d\.key === 'test_run' \? ' alm-run-list'/)
+  assert.match(app, /PARTS\.statusCell\?\.\(d, r, f\)/)
   const smart = readFileSync(join(DIR, 'smart.js'), 'utf8')
   assert.match(smart, /almRunListLead\(d, r\)/)
+  assert.match(smart, /d\.key === 'test_run' && f\.n === 'agent' \? almAgentCell\(r\)/)
+  const model = readFileSync(join(DIR, 'model.js'), 'utf8')
+  assert.match(model, /cols: \['status', '%progress', '%failed', 'agent', 'version'\]/)
   const comment = readFileSync(join(DIR, 'comment.js'), 'utf8')
-  for (const re of [/function almTickRows/, /ALM_FLASH\.get\(run\)/, /classList\.toggle\('is-live'/, /function watchAlmLive/, /setInterval\(watchAlmLive, 1000\)/, /\}, 1250\)/]) assert.match(comment, re)
-  // The list stays live while its detail panel is open beside it (S.peek), and a running row keeps its spinner even without activity.
+  for (const re of [/function almListElapsed/, /function almApplyLive/, /ALM_ACTIVE/, /classList\.toggle\('is-live'/, /function watchAlmLive/, /setInterval\(watchAlmLive, 1000\)/, /setInterval\(almListElapsed, 1000\)/, /almElapsed\(now - since\)/, /\}, 1250\)/]) assert.match(comment, re)
+  // The list stays live while its detail panel is open beside it (S.peek), and the État clock ticks without a redraw.
   assert.match(comment, /S\.page !== 'doc' \|\| \(S\.name && !S\.peek\)/)
   assert.match(comment, /\(!S\.name \|\| S\.peek\)/)
   const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
-  for (const c of ['.alm-run-list', '.alm-row-live', '.alm-row-chips', '.alm-chip.ok', '.alm-chip.fail', 'almTickUp', 'almTickDown']) assert.ok(css.includes(c), c)
-  assert.match(css, /\.alm-row-live \.alm-spin\{display:inline-block/)
-  assert.doesNotMatch(css, /\.alm-run-list \.lr\.is-live \.alm-row-live \.alm-spin/)
+  for (const c of ['.alm-run-list', '.alm-row-live', '.alm-counters', '.alm-counter.ok', '.alm-counter.wait', '.alm-counter.fail', '.alm-counter.hold', '.alm-counter.bump', '.alm-state-cell', '.alm-state-live', '.alm-state-stale', '.alm-state-meta', '.alm-agent', '.alm-agent-ico', '.alm-meta', 'almCounterPulse']) assert.ok(css.includes(c), c)
+  assert.doesNotMatch(css, /\.alm-chip|almTickUp|almTickDown/)
+  const icons = readFileSync(join(DIR, 'icons.js'), 'utf8')
+  assert.match(icons, /'bot':/)
+  assert.match(readFileSync(join(DIR, 'model.js'), 'utf8'), /ic\('bot', 14\)/)
 })
 
 test('the state classes the scripts put on <body> are inside the scope of the stylesheet', () => {
