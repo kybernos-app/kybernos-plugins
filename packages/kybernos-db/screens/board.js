@@ -52,7 +52,7 @@ function bTools() {
   const w = l[i].w || BT[l[i].t][2]; return `<div class="bto">${b('bchg:' + i, 'pencil', T('Change'))}${x(`bmv:${i}|${i - 1}`, 'chevron-left', T('Move earlier'), !i)}${x(`bmv:${i}|${i + 1}`, 'chevron-right', T('Move later'), i > l.length - 2)}<span class="seg" role="group" aria-label="${T('Width')}">${[[1, '¼'], [2, '½'], [4, T('Full')]].map(([n, t]) => `<button data-a="bw:${i}|${n}" aria-pressed="${w === n}" aria-label="${{ 1: T('Quarter'), 2: T('Half'), 4: T('Full') }[n]} ${T('width')}">${t}</button>`).join('')}</span><span class="sp"></span>${x('brm:' + i, 'x', T('Remove'))}</div>`;
 }
 A.bstd = () => { const k = bkey(), old = BOARDS[k]; delete BOARDS[k]; draw(); saveLayout(k); toast(T('Back to the standard page'), () => { if (old) BOARDS[k] = old; saveLayout(k); }); };
-const bGo = (b, extra) => { if (BR) return; V[b.dt] = { ...vst(b.dt), flt: [...(b.f || []).map(f => [...f]), ...extra] }; go({ dt: b.dt, view: 'list' }); };
+const bGo = (b, extra) => { if (BR) return; V[b.dt] = { ...vst(b.dt), ...(b.productView ? { say: '' } : {}), flt: [...(b.f || []).map(f => [...f]), ...extra] }; go({ dt: b.dt, view: b.productView || 'list' }); };
 A.bopen = i => bGo(board()[i], []);
 A.bdr = a => { const j = a.indexOf('|'), b = board()[+a.slice(0, j)], v = a.slice(j + 1), n = b.t === 'donut' ? DT[b.dt].status : b.by; bGo(b, [v === T('Not Set') ? [n, '!set', ''] : [n, '=', v]]); };
 const bMove = (i, j) => { const l = [...board()]; if (j < 0 || j >= l.length) return; l.splice(j, 0, l.splice(i, 1)[0]); setBoard(l); };
@@ -71,7 +71,11 @@ function bForm() {
 }
 document.addEventListener('input', e => { const k = e.target.dataset?.bf; if (k && e.target.tagName !== 'SELECT') BE.b[k] = e.target.value; });
 document.addEventListener('change', e => { const k = e.target.dataset?.bf, v = e.target.value; if (!k || e.target.tagName !== 'SELECT') return; const b = BE.b, d = DT[b.dt]; if (k === 'st') { b.f = (b.f || []).filter(f => f[0] !== d.status); if (v) b.f.push([d.status, '=', v]); } else { b[k] = v; if (k === 'dt') { b.f = []; delete b.by; b.l = ''; } if (k === 't') { delete b.w; b.dt ||= apDts()[0]?.to; if (v === 'donut' && !DT[b.dt].status) b.dt = Object.keys(DT).find(n => DT[n].status); if (v === 'bars' && !byF(DT[b.dt]).length) b.dt = Object.keys(DT).find(n => byF(DT[n]).length); } } bForm(); $(`[data-bf="${k}"]`)?.focus(); });
-A.bsave = () => { const l = [...board()], b = cleanB(BE.b); if (!b) return toast(T('This block needs a type and records')); if (BE.i < 0) l.push(b); else l[BE.i] = b; A.close(); setBoard(l); };
+A.bsave = () => {
+  const b = cleanB(BE.b); if (!b) return toast(T('This block needs a type and records'));
+  if (BE.home) return PARTS.addHome(b);
+  const l = [...board()]; if (BE.i < 0) l.push(b); else l[BE.i] = b; A.close(); setBoard(l);
+};
 const linkVal = (d, n, v) => { const l = fld(d, n); return l?.t === 'Link' && DT[l.o] ? DT[l.o].rows.find(z => norm(z[DT[l.o].title]) === norm(v))?.name || v : v; };
 function cleanB(b) {
   if (!b || typeof b !== 'object' || !Object.hasOwn(BT, b.t)) return null; const s = (v, n) => String(v ?? '').trim().slice(0, n), o = { t: b.t, l: s(b.l, 60) };
@@ -81,6 +85,15 @@ function cleanB(b) {
   if (b.t === 'panel') return panelOf(b.k) ? { ...o, k: b.k } : null;
   if (!Object.hasOwn(DT, b.dt)) return null; const d = DT[b.dt]; o.dt = b.dt;
   o.f = (Array.isArray(b.f) ? b.f : []).filter(f => Array.isArray(f) && (f[0] === '*' || fld(d, f[0])) && Object.hasOwn(OPS, f[1])).map(f => [f[0], f[1], s(linkVal(d, f[0], s(f[2], 80)), 80)]);
+  if (APP.id === 'products' && d.key === 'product') {
+    for (const f of b.f || []) {
+      if (!Array.isArray(f)) continue;
+      const [n, op, v] = f;
+      if (op === 'flag' && flagOf(d, n)) o.f.push([n, op, '']);
+      if (Array.isArray(v) && ((op === 'word' && n === '*') || (['in', 'range'].includes(op) && fld(d, n)))) o.f.push([n, op, v.slice()]);
+    }
+    if (['gallery', 'kanban', 'list'].includes(b.productView)) o.productView = b.productView;
+  }
   if (+b.days > 0) o.days = Math.min(3650, +b.days); if (b.m === 'done' && d.status) o.m = 'done'; if (+b.n > 0) o.n = Math.min(10, Math.round(+b.n));
   if (b.t === 'bars') { if (!byF(d).some(f => f.n === b.by)) return null; o.by = b.by; } if (b.t === 'donut' && !d.status) return null; return o;
 }

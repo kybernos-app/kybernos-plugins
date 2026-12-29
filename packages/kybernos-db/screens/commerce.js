@@ -2,6 +2,81 @@
    The stock is only read here: it changes through a movement (`POST /stock`), and leaves with an order, in the base (modules/stock.mjs, modules/orders.mjs). */
 const ckt = (fr, en) => kt(fr, en);
 const COMMERCE = ['products', 'sales', 'shop'].includes(APP.id);
+/* Products keeps the shared sidebar, forms, filter actions and Home blocks. */
+if (APP.id === 'products' && typeof document !== 'undefined' && document.documentElement) {
+  document.documentElement.classList.add('products-screen');
+  PARTS.afterSide = () => {
+    const b = $('#side [data-a=brush]'), home = $('#side [data-a="nav:home"]');
+    if (!b || !home) return;
+    b.className = 'si ask-products'; b.setAttribute('aria-label', T('Ask Kaby'));
+    $('svg', b).insertAdjacentHTML('afterend', `<span>${h(T('Ask Kaby'))}</span>`);
+    home.after(b);
+  };
+
+  const full = () => KEPT.expanded?.[D().key] || [];
+  PARTS.facetTool = (d, k) => {
+    if (d.key !== 'product' || k === '#sort' || k === '#grp') return '';
+    const on = full().includes(k), label = (on ? ckt('Replier', 'Collapse') : ckt('Afficher toutes les valeurs', 'Show all values')) + ': ' + partName(d, k);
+    return `<button class="pn" data-a="expandFacet:${h(k)}" aria-label="${h(label)}" title="${h(label)}" aria-pressed="${on}">${ic('list', 15)}</button>`;
+  };
+  A.expandFacet = k => {
+    (KEPT.expanded ||= {})[D().key] = full().includes(k) ? full().filter(n => n !== k) : [...full(), k];
+    keepLists(); if ($('#pop .pf1')) closePop(); again();
+  };
+  const bar = PARTS.bar, summary = PARTS.sums;
+  PARTS.sums = () => {
+    const add = ckt('Ajouter à l’accueil', 'Add to Home');
+    return (summary?.() || '') + (D().key === 'product' ? `<button class="sadd" data-a="productHome" aria-label="${add}" title="${add}">${ic('house')}<span>${add}</span></button>` : '');
+  };
+  PARTS.bar = () => {
+    const base = bar();
+    if (!base || D().key !== 'product' || !full().length) return base;
+    const fc = facets(D(), full());
+    return base + `<div class="product-facets">${full().map(k => partF(D(), k, fc, true)).join('')}</div>`;
+  };
+
+  A.productHome = () => {
+    const d = D(), filters = vst().flt.map(([n, op, v]) => [n, op, v]);
+    if (filters.length > 12 || filters.some(([, , v]) => [].concat(v).length > 64 || [].concat(v).some(x => String(x).length > 80))) return toast(ckt('Réduisez les filtres avant de continuer.', 'Narrow the filters before continuing.'));
+    const label = [d.plural, ...filters.map(f => chipT(d, f))].join(' · ').slice(0, 60);
+    BE = { i: -1, home: true, b: { t: 'list', dt: d.name, f: filters, l: label, productView: S.view } };
+    bForm();
+  };
+  PARTS.addHome = async b => {
+    const save = $('#dlg [data-a=bsave]'); if (!save || save.disabled) return;
+    save.disabled = true;
+    if (!await readLayout()) { save.disabled = false; return toast(T('The local server is not answering.')); }
+    const old = BOARDS.home, blocks = old || APP.home().filter(Boolean);
+    if (blocks.length >= 24) { save.disabled = false; return toast(ckt('Accueil : 24 blocs maximum.', 'Home has a 24-block limit.')); }
+    BOARDS.home = [...blocks, b];
+    if (!await saveLayout('home')) { if (old) BOARDS.home = old; else delete BOARDS.home; save.disabled = false; return; }
+    A.close(); go({ page: 'home' }); $('.gd .bk:last-child')?.scrollIntoView({ block: 'nearest' });
+  };
+  let editing = false;
+  A.editProductFields = () => {
+    const field = $('#main input[data-e=title]');
+    field?.scrollIntoView({ block: 'center' }); field?.focus({ preventScroll: true });
+  };
+  A.editProductsHome = () => { editing = !editing; draw(); };
+  PARTS.after.push(() => {
+    const hero = S.name && D()?.key === 'product' && $('#main .phero > div');
+    if (hero && $('#main input[data-e=title]:not([readonly]):not(:disabled)') && !$('[data-a=editProductFields]', hero)) {
+      const actions = $('.rowb', hero) || hero.appendChild(document.createElement('div'));
+      actions.classList.add('rowb'); actions.insertAdjacentHTML('afterbegin', btnS('editProductFields', ckt('Modifier', 'Edit'), 'soft', 'pencil'));
+    }
+    if (S.page !== 'home' || BR) { editing = false; return; }
+    const head = $('#main .hd');
+    if (editing) head.insertAdjacentHTML('beforeend', btnS('badd', T('Add Block'), 'soft', 'plus'));
+    head.insertAdjacentHTML('beforeend', btnS('editProductsHome', editing ? ckt('Terminé', 'Done') : ckt('Modifier', 'Edit'), 'soft', editing ? 'check' : 'pencil'));
+    $$('#main .bk').forEach((el, i) => {
+      const b = board()[i], title = $('.kpi > span', el);
+      if (title && b?.l) title.textContent = b.l;
+      if (!editing) return;
+      const tool = (a, icon, label) => `<button class="ib" data-a="${a}" title="${label}" aria-label="${label}">${ic(icon)}</button>`;
+      el.insertAdjacentHTML('afterbegin', `<div class="product-edit">${tool('bchg:' + i, 'pencil', T('Change'))}${i ? tool(`bmv:${i}|${i - 1}`, 'chevron-left', T('Move earlier')) : ''}${i + 1 < board().length ? tool(`bmv:${i}|${i + 1}`, 'chevron-right', T('Move later')) : ''}${tool('brm:' + i, 'x', T('Remove'))}</div>`);
+    });
+  });
+}
 if (COMMERCE) {
   Object.assign(FR, { Stock: 'Stock', Delivery: 'Livraison', Note: 'Note', Amounts: 'Montants', Photo: 'Photo' });
   Object.assign(LAY, {

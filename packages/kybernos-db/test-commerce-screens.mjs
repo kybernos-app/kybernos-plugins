@@ -110,6 +110,17 @@ test('a sentence becomes conditions, in French and in English', () => {
   assert.equal(say('remise de moins de 40 %').some(([n]) => n === 'price'), false, 'a share is not a price')
 })
 
+test('only Products Home keeps the native product selection and view, with bounded values', () => {
+  const objects = [{ key: 'product', fields: [{ key: 'status' }, { key: 'price' }] }]
+  const f = [['status', 'in', ['draft', 'live']], ['price', 'range', [20, 40, 1]], ['!restock', 'flag', ''], ['*', 'word', ['lamp']]]
+  const invalid = [['!other', 'flag', ''], ['price', 'range', [null, 'all']], ['status', 'in', ['x'.repeat(81)]], ['unknown', 'in', ['yes']]]
+  const keep = screen => cleanLayout(objects, screen, { blocks: [{ t: 'list', dt: 'product', f: [...f, ...invalid], productView: 'gallery' }] }).blocks[0]
+  assert.deepEqual(keep('home:products').f, f)
+  assert.equal(keep('home:products').productView, 'gallery')
+  assert.deepEqual(keep('home:sales').f, [])
+  assert.equal(keep('product').productView, undefined)
+})
+
 test('a block drawn by the app keeps its name in a layout, and only a plain name', () => {
   const objects = Object.values(objectsOf(SALES))
   const keep = (k) => JSON.stringify(cleanLayout(objects, 'home:sales', { blocks: [{ t: 'panel', l: 'Ideas', w: 2, k }] }) ?? {})

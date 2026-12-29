@@ -124,8 +124,12 @@ document.addEventListener('focusin', e => { const b = e.target.closest?.('button
 ['pointerdown', 'keydown', 'wheel'].forEach(n => document.addEventListener(n, tipOff, { capture: true, passive: true }));
 
 /* ---------- layouts: what a screen shows, shared by every window of the app and by Kaby (screen-layouts.mjs) ---------- */
-const toKey = b => { const o = { ...b }, d = DT[b.dt]; if (d) { o.dt = d.key; o.f = (b.f || []).map(([n, op, v]) => [n, op, fld(d, n)?.keys?.[v] ?? v]); } if (b.to) o.to = b.to.map(n => DT[n]?.key).filter(Boolean); return o; };
-const fromKey = b => { const d = BYKEY[b.dt], o = { ...b }; if (d) { o.dt = d.name; o.f = (b.f || []).map(([n, op, v]) => { const f = fld(d, n); return [n, op, f?.keys ? f.o.find(l => f.keys[l] === v) || v : v]; }); } if (b.to) o.to = b.to.map(k => BYKEY[k]?.name).filter(Boolean); return cleanB(o); };
+const layoutFilters = (b, d, read) => (b.f || []).map(([n, op, v]) => {
+  const f = fld(d, n), translate = x => read ? f?.o.find(l => f.keys[l] === x) || x : f.keys[x] ?? x;
+  return [n, op, !f?.keys ? v : Array.isArray(v) ? v.map(translate) : translate(v)];
+});
+const toKey = b => { const o = { ...b }, d = DT[b.dt]; if (d) { o.dt = d.key; o.f = layoutFilters(b, d, false); } if (b.to) o.to = b.to.map(n => DT[n]?.key).filter(Boolean); return o; };
+const fromKey = b => { const d = BYKEY[b.dt], o = { ...b }; if (d) { o.dt = d.name; o.f = layoutFilters(b, d, true); } if (b.to) o.to = b.to.map(k => BYKEY[k]?.name).filter(Boolean); return cleanB(o); };
 const sideKey = l => l.map(e => ({ ...e, to: DT[e.to]?.key || e.to.replace(/^report:([^:]+):/, (_, n) => `report:${DT[n]?.key || n}:`) }));
 const sideName = l => l.map(e => ({ ...e, to: BYKEY[e.to]?.name || String(e.to).replace(/^report:([^:]+):/, (_, k) => `report:${BYKEY[k]?.name || k}:`) }));
 /* a menu arranged before the app had rules gets the entry at its end */
@@ -140,6 +144,7 @@ async function readLayout() { const r = await api('GET', '/layouts' + qs({})); i
 async function saveLayout(n) {
   const k = DT[n]?.key || n, d = BYKEY[k], v = d ? { group: d.grp, view: d.dview, off: d.off, ...(d.quick ? { quick: d.quick } : {}) } : JSON.stringify(APPS[APP.name].side) === stdSide[APP.name] ? {} : { side: sideKey(APPS[APP.name].side) };
   if (BOARDS[k]) v.blocks = BOARDS[k].map(toKey); const r = await api('POST', '/layout', { db: DB, screen: k === 'home' ? HOME : k, value: v }); if (r.ok) LAYSEEN = JSON.stringify(r.layouts); else toast(T('Not saved:') + ' ' + why(r));
+  return r.ok;
 }
 
 /* ---------- start ---------- */

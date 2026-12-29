@@ -100,6 +100,7 @@ function drawSide() {
     const on = S.page !== 'doc' ? e.to === S.page : S.page === 'doc' && (S.rep && S.view === 'report' ? e.to === `report:${S.dt}:${S.group}` : e.to === S.dt);
     return `<button class="si${on ? ' on' : ''}${e.sub ? ' sub' : ''}" data-a="nav:${h(e.to)}"${on ? ' aria-current="page"' : ''}${al(e.l)}>${ic(e.i)}<span>${h(e.l)}</span></button>`; }).join('')}</nav>
     <div class="sf"><button class="swt" data-a="apps"${al(T('All apps'))}><i style="background:${a.color}">${ic('grid-2x2', 12)}</i><span>${T('All apps')}</span></button><button class="ib" data-a="sidefold" aria-expanded="${!mini}" aria-label="${mini ? T('Expand') : T('Collapse')} ${T('the sidebar (⌘B)')}">${ic(mini ? 'panel-left-open' : 'panel-left-close')}</button></div>`;
+  PARTS.afterSide?.();
 }
 A.sec = (k) => { if (document.body.classList.contains('mini')) { MINI = false; S.open[k] = true; } else S.open[k] = !S.open[k]; drawSide(); };
 A.appmenu = (_, el) => { el.classList.add('up'); pop(el, `${mi('grid-2x2', T('All apps'), 'apps')}<hr>${mi('pencil', T('Edit Sidebar'), 'editSide')}<hr>${mi('info', T('Help'), 'help', { r: ic('chevron-right') })}<div class="inl" id="helpsub" hidden>${mi('', T('Documentation'), 'docs')}${mi('', T('Keyboard Shortcuts'), 'keys')}</div>`, { w: 210, cls: 'app', focus: false }); };
