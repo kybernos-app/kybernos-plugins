@@ -13,7 +13,7 @@ import {
   harnessPath,
   mergeDiscoveredModels,
   parseCliModelOutput,
-  readHarnessFile,
+  normalizeHarness, readHarnessFile,
   removeInstance,
   toggleFavorite,
   updateInstanceModels,
@@ -125,6 +125,12 @@ console.log('── role engines, proven scopes, favorites & removal cleanup ─
   check('proven scope (preset:standard) is accepted', goodScope.ok === true && goodScope.harness.policies['preset:standard'].deny[0] === 'hermes')
   h = goodScope.harness
 
+  const scoped = updateScopePolicy(h, { scope: 'automation:st-night', expectedRevision: h.revision, deny: ['codex'] }, now())
+  check('automation-specific deny persists', scoped.ok && normalizeHarness(scoped.harness).policies['automation:st-night'].deny[0] === 'codex')
+  check('automation-specific allows refused', !updateScopePolicy(h, { scope: 'automation:st-night', expectedRevision: h.revision, allow: ['codex'], deny: [] }, now()).ok)
+  check('untrusted automation key refused', !updateScopePolicy(h, { scope: 'automation:../x', deny: [] }, now()).ok)
+  check('a stale revision cannot clear an automation restriction', updateScopePolicy(scoped.harness, { scope: 'automation:st-night', expectedRevision: h.revision, deny: [] }, now()).error === 'revision-conflict')
+  check('malformed entries cannot silently clear a restriction', !updateScopePolicy(scoped.harness, { scope: 'automation:st-night', expectedRevision: scoped.harness.revision, deny: ['?'] }, now()).ok)
   const favOn = toggleFavorite(h, { kind: 'worker', ownerId: 'codex-work', modelId: 'gpt-5.2-codex' }, now())
   check('toggleFavorite pins worker model and updates instance flag', favOn.ok === true && favOn.favorite === true && favOn.harness.instances[0].models[0].favorite === true)
   h = favOn.harness

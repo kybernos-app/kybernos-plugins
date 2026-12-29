@@ -3,11 +3,11 @@
 // real apply() on a fake context).
 //   node packages/kybernos-plugin/test-automation-runs.mjs   (exit 0 = everything passes)
 import assert from 'node:assert/strict'
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { writeFileSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { RUN_LABEL_MAX, RUN_NODES_DETAIL, RUN_NODES_LIST, RUN_TEXT_MAX, scrub, summarizeRun } from './automation-runs.mjs'
+import { RUN_LABEL_MAX, RUN_NODES_DETAIL, RUN_NODES_LIST, RUN_TEXT_MAX, scrub, summarizeRun, occurrenceEvents } from './automation-runs.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -194,6 +194,36 @@ try {
   const two = await get('?ids=session-ok,session-open&detail=1')
   assert.equal(Object.prototype.hasOwnProperty.call(two.json.runs['session-ok'].nodes[0], 'out'), false)
   ok('input and output come only with detail=1 and exactly one session')
+
+  const first = '1'.repeat(24), second = '2'.repeat(24), missing = '3'.repeat(24)
+  const key = id => 'shared~' + id
+  const rpc = id => 'kb-task-st-shared-' + id
+  const message = (time, id) => ev('user/message', time, { source: { kind: 'user', rpcId: rpc(id) } })
+  const shared = [
+    ev('turn/start', 0, { turn: 1 }), message(1, first), call(2, 1, 'a', 'read', { name: 'first only' }),
+    ev('turn/end', 10, { turn: 1, reason: { kind: 'completed' } }),
+    ev('turn/start', 15, { turn: 2 }), ev('user/message', 16, { content: rpc(second) }),
+    call(17, 1, 'b', 'bash', { command: 'private human message' }), ev('turn/end', 20, { turn: 2, reason: { kind: 'completed' } }),
+    ev('turn/start', 30, { turn: 3 }), message(31, second), call(32, 1, 'c', 'glob', { name: 'second only' }),
+    ev('turn/end', 50, { turn: 3, reason: { kind: 'error', error: { code: 'SAMPLE', message: 'failed' } } }),
+  ]
+  journals.shared = shared
+  mkdirSync(join(process.env.DSH_HOME, 'kybernos'), { recursive: true })
+  writeFileSync(join(process.env.DSH_HOME, 'kybernos', 'tasks.json'), JSON.stringify([{ id: 'st-shared', history: [first, second, missing].map(runId => ({ sessionId: 'shared', runId })) }]))
+  opened.length = 0
+  const refs = [first, second, missing, '4'.repeat(24)].map(key)
+  const response = await get('?ids=' + refs.join(','))
+  assert.deepEqual(opened, ['shared'])
+  assert.deepEqual(Object.keys(response.json.runs), refs.slice(0, 2))
+  assert.deepEqual(refs.slice(0, 2).map(k => response.json.runs[k].outcome.state), ['completed', 'failed'])
+  assert.deepEqual(refs.slice(0, 2).map(k => response.json.runs[k].durationMs), [10, 20])
+  const laterDetail = await get('?ids=' + key(second) + '&detail=1')
+  assert.equal(laterDetail.json.runs[key(second)].nodes[0].kind, 'glob')
+  assert.doesNotMatch(JSON.stringify(laterDetail.json), /private human message|first only/)
+  assert.equal(occurrenceEvents(shared.concat(shared), rpc(first)), null)
+  assert.equal(occurrenceEvents(shared.slice(0, 3).concat(shared.slice(4)), rpc(first)), null)
+  assert.equal(summarizeRun(occurrenceEvents(shared.slice(0, -1), rpc(second))).outcome.state, 'open')
+  ok('two runs in a shared chat have separate verdicts; missing or duplicate matches stay unknown and a human turn is excluded')
 
   opened.length = 0
   const many = await get('?ids=' + Array.from({ length: 40 }, (_, i) => 'session-' + i).join(',') + ',../../etc/passwd,' + 'a'.repeat(200))

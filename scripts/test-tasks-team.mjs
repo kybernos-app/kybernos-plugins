@@ -213,6 +213,8 @@ await api({ action: 'bind-home', id: i1.taskId, sessionId: 'sess-home-1' })
 await api({ action: 'hook-generate', id: i1.taskId })
 await api({ action: 'hook-revoke', id: i1.taskId })
 const linked = await api({ action: 'cloud-link', id: i1.taskId, cloud: { computerId: '3f2a1c10-0000-4000-8000-000000000001', name: 'Home' } })
+const removal = await api({ action: 'cloud-return', id: i1.taskId, computerId: linked.task.cloud.computerId, linkedAt: linked.task.cloud.at })
+globalThis[Symbol.for('kybernos.automationRuns')].noteRemoval(linked.task.cloud.computerId, i1.taskId, removal.returnId, true)
 const unlinked = await api({ action: 'cloud-link', id: i1.taskId, cloud: null })
 eq('mark: binding a home, making and revoking a webhook, linking to a cloud computer and bringing it back keep it', linked.ok && unlinked.ok && markOfId(i1.taskId) === mark1, true)
 // a page cannot write or move a mark through the task routes

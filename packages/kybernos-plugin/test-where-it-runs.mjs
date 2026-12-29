@@ -16,7 +16,16 @@ const cli = readFileSync(join(here, 'client.js'), 'utf8')
 const from = cli.indexOf('// <kbwr-core>')
 const to = cli.indexOf('// </kbwr-core>')
 assert.ok(from > 0 && to > from, 'the rules are where the test looks for them')
-const mod = await import('data:text/javascript,' + encodeURIComponent(cli.slice(from, to) + '\nexport { kbwDirty, kbwCount, kbwBlock, kbwPhase, kbwDefaultPick, kbwDefinition, kbwLinkedIds, kbwRunsFor, kbwRunLast, kbwRunBad, kbwRunningNow, kbwSpan, kbwHistoryOf, kbwCanAsk, kbwPending, kbwAnswered }'))
+const mod = await import('data:text/javascript,' + encodeURIComponent(cli.slice(from, to) + '\nexport { kbwUncertain, kbwDirty, kbwCount, kbwBlock, kbwPhase, kbwDefaultPick, kbwDefinition, kbwLinkedIds, kbwRunsFor, kbwRunLast, kbwRunBad, kbwRunningNow, kbwSpan, kbwHistoryOf, kbwCanAsk, kbwPending, kbwAnswered }'))
+const { applyOp } = await import('./automation-published.mjs')
+for (const field of ['callLimits', 'budget', 'failureLimit']) {
+  const tasks = [{ id: 'existing', published: { ref: 'ref' }, active: false }]
+  const previous = JSON.stringify(tasks)
+  const unsupported = { approvals: 'auto', [field]: { run: 1 } }
+  assert.deepEqual(applyOp(tasks, 'put', 'ref', unsupported, {}), { ok: false, code: 'invalid_task' })
+  assert.equal(JSON.stringify(tasks), previous, 'a refusal preserves the computer copy')
+  assert.deepEqual(applyOp(tasks, 'delete', 'ref', unsupported, {}), { ok: true, state: 'applied', removed: 1 })
+}
 const HOME = '3f2a1c10-0000-4000-8000-000000000001'
 const PROS = '3f2a1c10-0000-4000-8000-000000000002'
 const linkedTask = (o) => ({ id: 'st-1', name: 'Collecteur', prompt: 'Collect', schedule: { mode: 'cron', cron: '0 3 * * *', tz: 'UTC' }, approvals: 'auto', active: false, updatedAt: '2026-10-23T10:00:00.000Z', cloud: { computerId: HOME, name: 'Home', at: '2026-10-23T10:00:00.000Z', wasActive: true }, ...(o || {}) })
@@ -29,6 +38,10 @@ assert.equal(mod.kbwCount([linkedTask(), linkedTask({ id: 'st-2' }), linkedTask(
 assert.equal(mod.kbwCount(null, HOME), 0)
 const computers = [{ id: PROS, name: 'Prospection', isHome: false, state: 'asleep' }, { id: HOME, name: 'Home', isHome: true, state: 'awake' }]
 const canAsk = (c) => ({ ...c, capabilities: ['ask_approvals'] })
+for (const key of ['callLimits', 'budget', 'failureLimit']) assert.equal(mod.kbwBlock(linkedTask({ [key]: 1 }), computers, true), 'local_limits')
+for (const error of ['publication_uncertain', 'unreachable', 'unknown', undefined]) assert.equal(mod.kbwUncertain({ ok: false, error }), true)
+assert.equal(mod.kbwUncertain({ ok: false, error: 'not_allowed' }), false)
+assert.equal(mod.kbwUncertain({ ok: true }), false)
 assert.equal(mod.kbwBlock(linkedTask({ approvals: 'auto' }), computers, true), null)
 assert.equal(mod.kbwBlock(linkedTask({ approvals: 'ask' }), computers, true), 'old', 'an automation that asks first cannot go to computers that cannot ask (an image from before)')
 assert.equal(mod.kbwBlock(linkedTask({ approvals: undefined }), computers, true), 'old', 'anything that is not auto asks first')
@@ -131,21 +144,24 @@ const body = (name) => { const i = comp.indexOf('const ' + name + ' = async'); a
 const before = (src, a, b, label) => { const x = src.indexOf(a); const y = src.indexOf(b); assert.ok(x > 0 && y > 0 && x < y, label) }
 const publish = body('publish')
 before(publish, "props.link({ computerId: to.id", "kbwPost(to.id, [{ op: 'put'", 'publish: the copy here is paused BEFORE the definition is sent')
-assert.ok(/if \(r\.ok !== true\) \{ await props\.link\(null\); fail\(r\.error\) \}/.test(publish), 'publish: a refusal brings the copy here back')
+assert.ok(publish.includes('await kbwRollback(t.id, receipt, () => props.link(null))'), 'a definite refusal needs fresh proof before returning')
+before(publish, 'if (kbwUncertain(r))', 'await kbwRollback(', 'uncertain publication keeps the local copy paused before any rollback')
+assert.ok(publish.includes("if (kbwUncertain(r)) { fail('publication_uncertain'); return finish() }"))
 const back = body('back')
 before(back, "kbwPost(linked.computerId, [{ op: 'delete'", 'await props.link(null)', 'back: taken away from the computer BEFORE the copy here comes back')
-assert.ok(/if \(d\.ok !== true && d\.error !== 'no_computer'\) \{ fail\(d\.error\); return finish\(\) \}/.test(back), 'back: if it cannot be taken away, nothing changes')
-const move = body('move')
-before(move, "kbwPost(to.id, [{ op: 'put'", 'await props.link({ computerId: to.id', 'move: put on the new one, then link')
-before(move, 'await props.link({ computerId: to.id', "kbwPost(from.computerId, [{ op: 'delete'", 'move: the old copy is removed last')
-assert.ok(/if \(r\.ok !== true\) \{ fail\(r\.error\); return finish\(\) \}/.test(move), 'move: if the new one refuses, the old one stays')
+before(back, "action: 'cloud-return'", "kbwPost(linked.computerId, [{ op: 'delete'", 'persist the return before dispatch')
+before(back, "observed !== 'absent'", 'await props.link(null)', 'pending and ambiguous states cannot resume local scheduling')
+assert.ok(back.includes('if (intent.send)') && back.includes('if (!d.ok) return fail(d.error)'), 'do not repeat after reload or resume after a failed delete')
+before(back, "observed !== 'absent'", 'const claimed = await props.link', 'move: require absence on the source first')
+before(back, 'if (!claimed) return', "kbwPost(to.id, [{ op: 'put'", 'move: only the winning sender may publish')
+assert.ok(back.includes('transferId: intent.returnId') && back.includes('expectedUpdatedAt: t.updatedAt'))
 const update = body('update')
 before(update, "kbwPost(linked.computerId, [{ op: 'put'", 'props.link({ computerId: linked.computerId', 'update: send, then date the link')
-ok('order: pause before sending, take away before bringing back, put on the new before removing from the old')
+ok('order: pause before sending, take away before bringing back, verify source removal before publishing on the new computer')
 
 // 4. the tab is on the page
 assert.ok(/whereBody: h\(KbWhereTab, \{ key: t\.id, bare: true, task: t, computers: computersPair\[0\]\.list, connected: computersPair\[0\]\.connected === true, tasks: tasks,/.test(cli), 'the tab gets the computers and the tasks')
-assert.ok(/action: 'cloud-link', id: t\.id, cloud/.test(cli), 'the link goes through the task store')
+assert.ok(/action: 'cloud-link', id, cloud/.test(cli) && cli.includes('cloudLink(t.id, cloud, onLinked)'), 'the link goes through the task store')
 assert.ok(!/'data-kb': 'tab-where'/.test(cli) && !/tab === 'where'/.test(cli) && !/setTab\('where'\)/.test(cli), 'no tab of its own: it lives in the Where card of the Overview sheet')
 assert.ok(/h\('div', \{ key: 'wb', className: 'kba-sheet-where', 'data-kb': 'sheet-where-body' \}, props\.whereBody\)/.test(cli) && /'data-kb': 'sheet-edit-where', 'aria-expanded'/.test(cli), 'the card unfolds the controls the page handed over (Change / Hide)')
 assert.ok(/const whereOpenPair = React\.useState\(f\.cloud !== null\)/.test(cli), 'an automation already on a cloud computer shows how it is going without a click')

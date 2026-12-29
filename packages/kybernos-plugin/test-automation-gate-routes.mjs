@@ -401,6 +401,11 @@ const taskOnDisk = (id) => onDisk(tasksFile).find((t) => t.id === id) || null
 
 // ── 13. The fences, six actions over ─────────────────────────────────────────────────────────────────────────────────
 const bodies = {
+  'tool-restrict': { id: 'st-none', deniedTools: [] },
+  'cloud-return': { id: 'st-none' },
+  ...Object.fromEntries(['draft-read', 'draft-save', 'draft-discard', 'draft-publish'].map(action => [action, { id: 'st-none' }])),
+  versions: { id: 'st-none' },
+  'version-restore': { id: 'st-none' },
   'gate-check': { id: 'st-none' },
   'trial-start': { id: 'st-none' },
   'trial-report': { id: 'st-none' },
@@ -464,6 +469,51 @@ const fixedDraft = { name: 'Weekly report', prompt: 'Compile the weekly report a
 const fixed = (await api({ action: 'update', id: idA, task: fixedDraft })).json
 ok('step 4 — the draft is fixed', fixed.ok === true)
 ok('...and the edit voids the certification: draft, no approval, no proof, rev + 1', gateOnDisk(idA) !== null && gateOnDisk(idA).status === 'draft' && gateOnDisk(idA).approval.state === 'none' && gateOnDisk(idA).trial === null && gateOnDisk(idA).rev === 2)
+
+{
+  const before = taskOnDisk(idA)
+  const history = (await api({ action: 'versions', id: idA })).json
+  eq('one previous version is archived', history.versions.length, 1)
+  const [version] = history.versions
+  eq('only the instructions and schedule are restorable', Object.keys(version.draft).sort(), ['name', 'prompt', 'schedule'])
+  const restore = { action: 'version-restore', id: idA, key: version.key, expectedUpdatedAt: history.updatedAt }
+  eq('a stale version preview cannot be used', (await api({ ...restore, expectedUpdatedAt: 'old' })).json.error, 'conflict')
+  eq('a forged version cannot be restored', (await api({ ...restore, key: 'missing' })).json.error, 'conflict')
+  const copy = (await api({ ...restore, task: { active: true, approvals: 'auto', prompt: 'not the preview' } })).json.task
+  eq('restore creates a fresh disabled draft requiring permission', [copy.id !== idA, copy.active, copy.prompt, copy.approvals, gateOnDisk(copy.id).status], [true, false, dirtyDraft.prompt, 'ask', 'draft'])
+  eq('restoration never changes the source', taskOnDisk(idA), before)
+  eq('no run is launched on restore', main.sessions.length, 0)
+  const id = copy.id
+  const live = taskOnDisk(id), gate = gateOnDisk(id)
+  const read = async () => (await api({ action: 'draft-read', id })).json
+  const start = await read()
+  eq('no draft yet', start.draft, null)
+  const base = { id, revision: start.revision, expectedUpdatedAt: start.updatedAt, key: null }
+  const save = { ...base, action: 'draft-save', draft: { name: 'Private proposal', prompt: 'Private sentinel 345', approvals: 'auto', active: true } }
+  eq('no silent truncation', (await api({ ...save, draft: { ...save.draft, name: 'n'.repeat(121) } })).json.error, 'draft too long')
+  eq('a hook secret is not archived', (await api({ ...save, draft: { ...save.draft, prompt: '/kybernos/hook/example' } })).json.error, 'private content')
+  const racers = await Promise.all([api(save), api(save)])
+  eq('only one tab creates the proposal', racers.map(r => r.json.ok).sort(), [false, true])
+  const first = (await read()).draft
+  eq('the proposal is not in the live task', taskOnDisk(id), live)
+  eq('save preserves certification', gateOnDisk(id), gate)
+  eq('a phone list cannot read proposals', JSON.stringify((await api({ action: 'list' }, { 'x-kybernos-tunnel': 1 })).json).includes('Private sentinel'), false)
+  const newer = (await api({ ...save, key: first.key })).json.draft
+  const publish = { ...base, action: 'draft-publish', key: first.key, task: { active: true, prompt: 'forged', approvals: 'auto' } }
+  eq('an old proposal cannot publish even with identical text', (await api(publish)).json.error, 'conflict')
+  eq('stale discard refused', (await api({ ...publish, action: 'draft-discard' })).json.error, 'conflict')
+  publish.key = newer.key
+  eq('changed base refused', (await api({ ...publish, revision: 'old' })).json.error, 'conflict')
+  const results = await Promise.all([api(publish), api(publish)])
+  eq('only one publication commits', results.map(r => r.json.ok).sort(), [false, true])
+  const next = taskOnDisk(id)
+  eq('publication uses only the stored proposal, paused and asking', [next.name, next.prompt, next.active, next.approvals, next.schedule], [save.draft.name, save.draft.prompt, false, 'ask', live.schedule])
+  eq('publication resets the certification exactly once', [gateOnDisk(id).rev, gateOnDisk(id).status], [gate.rev + 1, 'draft'])
+  eq('the published proposal was removed', (await read()).draft, null)
+  eq('the previous definition is still restorable', (await api({ action: 'versions', id })).json.versions[0].draft.prompt, live.prompt)
+  eq('publication cannot start a run', main.sessions.length, 0)
+  await api({ action: 'delete', id: copy.id })
+}
 
 const cleanCheck = (await api({ action: 'gate-check', id: idA })).json
 ok('step 5 — a clean draft passes the static gate', cleanCheck.ok === true && cleanCheck.gate.status === 'static-passed')
@@ -552,6 +602,18 @@ eq('...and a second grant with the same rev is "already granted"', [twiceMore.ok
 const on = (await api({ action: 'toggle', id: idA, active: true })).json
 ok('step 12 — the person\'s toggle switches it on', on.ok === true && on.task.active === true)
 eq('...and only then is the gate marked activated', gateOnDisk(idA).status, 'activated')
+{
+  const task = taskOnDisk(idA), gate = gateOnDisk(idA)
+  const { revision, updatedAt } = (await api({ action: 'draft-read', id: idA })).json
+  const base = { id: idA, revision, expectedUpdatedAt: updatedAt }
+  const saved = (await api({ ...base, action: 'draft-save', key: null, draft: { name: task.name, prompt: 'Preview without execution' } })).json
+  eq('an active task accepts a private proposal', saved.ok, true)
+  eq('the live prompt, schedule and activation stay intact', taskOnDisk(idA), task)
+  eq('a pending proposal preserves consent', gateOnDisk(idA), gate)
+  eq('discard the exact proposal', (await api({ ...base, action: 'draft-discard', key: saved.draft.key })).json.ok, true)
+  eq('discard leaves the live revision alone', (await api({ action: 'draft-read', id: idA })).json.revision, revision)
+  eq('discard leaves the existing approval alone', gateOnDisk(idA), gate)
+}
 const off = (await api({ action: 'toggle', id: idA, active: false })).json
 const onAgain = (await api({ action: 'toggle', id: idA, active: true })).json
 ok('step 13 — off then on again needs no new approval', off.ok === true && onAgain.ok === true && gateOnDisk(idA).status === 'activated')
@@ -701,8 +763,104 @@ note('scheduler-history', 'skipped')
   const plainRun = (await api({ action: 'run-now', id: idD })).json
   ok('...runs exactly as before', plainRun.ok === true && typeof plainRun.sessionId === 'string', JSON.stringify(plainRun))
   eq('...starting a real session', main.sessions.length, sessionsBeforePlain + 1)
+  const revision = (await api({ action: 'versions', id: idD })).json.revision
+  eq('the manual run points at the current version', taskOnDisk(idD).history.at(-1).revision, revision)
+  ok('the task exposes a valid revision', /^[a-f0-9]{24}$/.test(revision))
+  // Exercise the real event subscriptions: a queued task is not a permanent chat policy.
+  const workerDir = join(home, 'kybernos-workers')
+  mkdirSync(workerDir, { recursive: true })
+  const policyFile = join(workerDir, 'harness.json')
+  const policies = { default: { deny: ['hermes'] }, 'preset:standard': { deny: ['gemini'] }, automation: { deny: ['codex'] }, ['automation:' + idD]: { allow: ['codex'], deny: ['claude-code'] } }
+  writeFileSync(policyFile, JSON.stringify({ policies }))
+  const rootAgent = { session: { id: plainRun.sessionId, header: { agentPreset: 'standard' } } }
+  const childAgent = { session: { id: 'run-child', header: { parentSession: plainRun.sessionId } } }
+  const emit = async (name, data) => { for (const handler of main.handlers[name] || []) await handler(data) }
+  const checkWorker = async (agent, name) => {
+    for (const fn of main.handlers['tools/pre-execute']) {
+      const answer = await fn({ agent, name, args: {} }, async () => ({ kind: 'allow' }))
+      if (answer?.kind === 'deny') return answer.kind
+    }
+    return 'allow'
+  }
+  const rpcId = main.prompts.at(-1).requestId
+  const claim = (agent, turn, rpcId) => emit('agent/inbox/claimed', { agent, turn, message: { source: { rpcId } } })
+  await claim(rootAgent, 1, 'kb-task-unrelated')
+  eq('a lookalike request does not acquire a task scope', await checkWorker(rootAgent, 'subagent_codex'), 'allow')
+  await claim(rootAgent, 2, rpcId)
+  for (const driver of ['codex', 'claude_code', 'hermes', 'gemini']) {
+    eq('automation denies ' + driver + ' across all policy layers', await checkWorker(rootAgent, 'subagent_' + driver), 'deny')
+  }
+  writeFileSync(policyFile, '{')
+  eq('a corrupt policy holds external automation workers', await checkWorker(rootAgent, 'subagent_codex'), 'deny')
+  writeFileSync(policyFile, JSON.stringify({ policies }))
+  eq('an ordinary tool remains unaffected', await checkWorker(rootAgent, 'read'), 'allow')
+  await emit('agent/status', { agent: childAgent, status: 'running' })
+  const setCaps = (callLimits, extra = {}) => main.send('/kybernos/automation-settings', { origin: main.origin, cookie: sessionCookie(main.own), ...extra }, { callLimits })
+  eq('a paired phone cannot change request limits', (await setCaps({ run: 1, day: 2 }, { 'x-kybernos-tunnel': '1' })).status, 403)
+  eq('a malformed cap is refused by the host', (await setCaps({ run: 4, day: 2 })).status, 400)
+  eq('the signed-in client may cap local model attempts', (await setCaps({ run: 1, day: 2 })).json.callLimits, { run: 1, day: 2 })
+  const staleLimits = await main.send('/kybernos/automation-settings', { origin: main.origin, cookie: sessionCookie(main.own) }, { callLimits: null, expectedCallLimits: null })
+  eq('a stale settings panel cannot remove a newer request cap', staleLimits.status, 409)
+  let dispatched = 0
+  const modelCall = async (sessionId) => {
+    const dispatch = () => { dispatched++; return [{ type: 'finish', reason: { kind: 'stop' } }] }
+    const stream = main.handlers['llm/stream'].reduceRight((next, fn) => () => fn({ sessionId }, next), dispatch)()
+    for await (const event of stream) return event.reason.failure?.code || event.reason.kind
+  }
+  eq('one local attempt reaches the adapter', await modelCall(plainRun.sessionId), 'stop')
+  eq('a child cannot spend past the run ceiling', await modelCall('run-child'), 'AUTOMATION_CALL_LIMIT')
+  eq('the blocked adapter was never called', dispatched, 1)
+  await claim(rootAgent, 2, 'same-turn')
+  eq('a same-turn message cannot shed restrictions', await checkWorker(rootAgent, 'subagent_codex'), 'deny')
+  await claim(rootAgent, 3, 'person')
+  eq('a later human turn is not debited against the run', await modelCall(plainRun.sessionId), 'stop')
+  eq('a continuing child remains limited', await modelCall('run-child'), 'AUTOMATION_CALL_LIMIT')
+  eq('clear limits explicitly', (await setCaps(null)).json.callLimits, null)
+  const tariff = { provider: 'fixture', model: 'exact', rate: 1000000, run: 99, day: 100 }
+  const setMoney = (moneyLimits, expectedMoneyLimits) => main.send('/kybernos/automation-settings', { origin: main.origin, cookie: sessionCookie(main.own) }, { moneyLimits, expectedMoneyLimits })
+  eq('the monetary ceiling must be valid', (await setMoney({ ...tariff, rate: -1 }, null)).status, 400)
+  eq('the monetary ceiling is accepted with a fresh snapshot', (await setMoney(tariff, null)).status, 200)
+  eq('an old panel cannot clear a new ceiling', (await setMoney(null, null)).status, 409)
+  main.services.llm = { resolveModelInfo: async () => ({ context: { contextWindow: 100 } }) }
+  const beforeMoney = dispatched
+  const guarded = main.handlers['llm/stream'].reduceRight((next, fn) => () => fn({ sessionId: 'run-child', provider: 'fixture', model: 'exact' }, next), () => { dispatched++; return [] })
+  const events = []
+  for await (const event of guarded()) events.push(event)
+  eq('the configured dollar cap holds the first unaffordable request', [dispatched, events.at(-1)?.reason?.failure?.code], [beforeMoney, 'AUTOMATION_USD_LIMIT'])
+  eq('the owner can remove the exact configured ceiling', (await setMoney(null, tariff)).status, 200)
+  delete main.services.llm
+  eq('the next human turn no longer has the automation denial', await checkWorker(rootAgent, 'subagent_codex'), 'allow')
+  eq('already running child retains the automation denial', await checkWorker(childAgent, 'subagent_codex'), 'deny')
+  await emit('agent/disposed', { agent: childAgent })
+  eq('disposal clears child scope', await checkWorker(childAgent, 'subagent_codex'), 'allow')
+  writeFileSync(policyFile, JSON.stringify({ policies: {} }))
   const plainLink = (await api({ action: 'cloud-link', id: idD, cloud: { computerId: '0f0e0d0c-0b0a-4908-8706-050403020100', name: 'the studio Mac' } })).json
   ok('...and is published to the cloud exactly as before', plainLink.ok === true && taskOnDisk(idD).cloud !== undefined)
+  const target = plainLink.task.cloud.computerId
+  const begin = { action: 'cloud-return', id: idD, linkedAt: plainLink.task.cloud.at, computerId: target }
+  eq('a stale link cannot start a removal', (await api({ ...begin, linkedAt: 'old' })).json.error, 'conflict')
+  const intent = (await api(begin)).json
+  eq('only the first return requests a delete', intent.send, true)
+  eq('a second click after reload is read-only', (await api(begin)).json, { ...intent, send: false })
+  const finish = { action: 'cloud-link', id: idD, cloud: null, removed: true }
+  eq('a client assertion is not evidence', (await api(finish)).json.error, 'cloud removal pending')
+  eq('a manual start cannot bypass a pending return', (await api({ action: 'run-now', id: idD })).json.error, 'cloud removal pending')
+  const retry = (await api({ ...begin, retryId: intent.returnId })).json
+  eq('explicit retry rotates the intent', retry.send && retry.returnId !== intent.returnId, true)
+  eq('a stale retry cannot issue a second delete', (await api({ ...begin, retryId: intent.returnId })).json.error, 'conflict')
+  intent.returnId = retry.returnId
+  const check = globalThis[Symbol.for('kybernos.automationRuns')].noteRemoval
+  check(target, 'wrong-task', intent.returnId, true)
+  eq('the proof must match the task', (await api(finish)).json.ok, false)
+  check('wrong-computer', idD, intent.returnId, true)
+  eq('the proof must match the computer', (await api(finish)).json.ok, false)
+  check(target, idD, intent.returnId, true)
+  check(target, idD, intent.returnId, false)
+  eq('a newer contrary reading invalidates the proof', (await api(finish)).json.ok, false)
+  eq('pending removal never resumes local scheduling', taskOnDisk(idD).active, false)
+  check(target, idD, intent.returnId, true)
+  eq('a matching fresh observation permits return', (await api(finish)).json.task.active, true)
+  eq('the local task no longer carries a link', taskOnDisk(idD).cloud, undefined)
   note('ungated-run-now', 'ok')
 }
 {
@@ -749,6 +907,11 @@ note('scheduler-history', 'skipped')
   // there, and brought back, because its record allows activation.
   const linkA = (await api({ action: 'cloud-link', id: idA, cloud: { computerId: '0f0e0d0c-0b0a-4908-8706-050403020100', name: 'the studio Mac' } })).json
   ok('an approved automation can still be published', linkA.ok === true && taskOnDisk(idA).cloud !== undefined && taskOnDisk(idA).active === false)
+  const direct = (await api({ action: 'cloud-link', id: idA, cloud: null, removed: true })).json
+  eq('activation approval alone does not prove remote withdrawal', direct.error, 'cloud removal required')
+  eq('the local schedule is still off', taskOnDisk(idA).active, false)
+  const intentA = (await api({ action: 'cloud-return', id: idA, linkedAt: linkA.task.cloud.at, computerId: linkA.task.cloud.computerId })).json
+  globalThis[Symbol.for('kybernos.automationRuns')].noteRemoval(linkA.task.cloud.computerId, idA, intentA.returnId, true)
   const backA = (await api({ action: 'cloud-link', id: idA, cloud: null })).json
   ok('...and brought back, its record allowing the activation', backA.ok === true && taskOnDisk(idA).active === true && Object.prototype.hasOwnProperty.call(taskOnDisk(idA), 'cloud') === false)
 }
@@ -864,6 +1027,10 @@ let healthyGateText = null
   eq('a gate action answers the machine-readable code', [checked.ok, checked.code, checked.error], [false, 'gate-corrupt', 'gate store unreadable'])
   const ran = (await api({ action: 'run-now', id: idB })).json
   eq('a run path answers the readable string, with no code', [ran.ok, ran.error, ran.code], [false, 'gate store unreadable', undefined])
+  const taskBeforeBrokenEdit = readFileSync(tasksFile, 'utf8')
+  const brokenEdit = (await api({ action: 'update', id: idB, task: { ...fixedDraft, prompt: 'Changed while the approval store cannot be read.' } })).json
+  eq('an edit cannot survive an unreadable approval store', [brokenEdit.ok, brokenEdit.error], [false, 'gate store unreadable'])
+  ok('a refused edit leaves all task definitions untouched', readFileSync(tasksFile, 'utf8') === taskBeforeBrokenEdit)
   ok('the file is left untouched', readFileSync(gatesFile, 'utf8') === '{')
   const copies = readdirSync(join(home, 'kybernos')).filter((f) => f.startsWith('gates.json.corrupt-'))
   ok('a private copy of the corrupt gate file is kept, once', copies.length === 1, JSON.stringify(copies))
@@ -879,6 +1046,19 @@ let healthyGateText = null
   const apiF = fallback.api
   const created = (await apiF({ action: 'create', task: cleanTask })).json
   const idF = created.task.id
+  const policy = async () => {
+    const { revision, updatedAt } = (await apiF({ action: 'versions', id: idF })).json
+    return { action: 'tool-restrict', id: idF, revision, expectedUpdatedAt: updatedAt, deniedTools: ['gmail_list'] }
+  }
+  const rule = await policy()
+  for (const deniedTools of [null, ['*'], ['a b'], ['read','read'], [''], Array.from({length: 65}, (_, i) => 't' + i)]) {
+    eq('invalid exclusions refused', (await apiF({ ...rule, deniedTools })).json.error, 'invalid tool restrictions')
+  }
+  const changed = (await apiF({ ...rule, active: true, approvals: 'auto' })).json
+  eq('a tool change pauses and forces ask', [changed.task?.deniedTools, changed.task?.active, changed.task?.approvals], [['gmail_list'], false, 'ask'])
+  ok('tool restrictions are revision-bound', (await policy()).revision !== rule.revision)
+  eq('stale revocation cannot clear a new restriction', (await apiF({ ...rule, deniedTools: [] })).json.error, 'conflict')
+  eq('cloud cannot shed a local exclusion', (await apiF({ action: 'cloud-link', id: idF, cloud: { computerId: '0f0e0d0c-0b0a-4908-8706-050403020100', name: 'fixture' } })).json.error, 'local_limits')
   await apiF({ action: 'gate-check', id: idF })
   const handlersBefore = (fallback.handlers['tools/pre-execute'] || []).length
   const tried = (await apiF({ action: 'trial-start', id: idF })).json
@@ -892,6 +1072,21 @@ let healthyGateText = null
   ok('...while a read still goes through', allowed === 'next')
   const other = await trialHook({ name: 'gmail_send', agent: { session: { id: 'sess-elsewhere' } } }, async () => 'next')
   ok('...and another session is untouched', other === 'next')
+  const agent = { session: { id: tried.runId } }
+  const event = { agent, turn: 1, message: { source: { rpcId: fallback.prompts.at(-1).requestId } } }
+  for (const handler of fallback.handlers['agent/inbox/claimed']) await handler(event)
+  const execute = async name => {
+    const exec = { name, agent, args: {} }
+    const chain = fallback.handlers['tools/pre-execute'].reduceRight((next, fn) => () => fn(exec, next), () => ({ kind: 'allowed' }))
+    return (await chain()).kind
+  }
+  eq('a normally readable tool is denied for this trial', await execute('gmail_list'), 'deny')
+  eq('the exact denial does not swallow another read', await execute('read'), 'allowed')
+  eq('the trial mask still blocks outgoing writes', await execute('gmail_send'), 'deny')
+  const tightened = (await apiF({ ...await policy(), deniedTools: ['read'] })).json
+  ok('new tool policy accepted', tightened.ok)
+  eq('new restriction applies to a running session', await execute('read'), 'deny')
+  eq('old restriction remains pinned', await execute('gmail_list'), 'deny')
   note('trial-guard-fallback', 'pre-execute denied')
   fallback.server.close()
 }

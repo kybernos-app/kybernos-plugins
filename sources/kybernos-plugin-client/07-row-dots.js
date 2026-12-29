@@ -502,6 +502,8 @@ const kbPinsBoot = () => {
   obs.observe(document.body, { childList: true, subtree: true })
 }
 
+// Same timer contract as release d49d9805, without changing file access or other plugins.
+const kbTimerKey = /^v?0\.4\.0(?:-rc\.|\+|$)/.test(window.__DSH_BOOT__?.release?.version || '') ? 'std:timer' : 'timer'
 return {
   // `remote` seul : les sièges `remote.*` restent accessibles via ctx.remote
   // quand le service existe, mais ne bloquent plus le boot quand il est absent

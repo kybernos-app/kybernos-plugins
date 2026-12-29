@@ -4964,6 +4964,7 @@ const kbwBlock = (t, computers, connected) => {
   if (t === null || t === undefined || typeof t !== 'object') return 'none'
   // Said before anything else: a cloud computer has no door for a webhook yet (the platform serves no `POST /v1/hooks/{id}`), so the automation would be paused here and never start there.
   if (t.schedule !== null && t.schedule !== undefined && typeof t.schedule === 'object' && t.schedule.mode === 'webhook') return 'webhook'
+  if (t.callLimits != null || t.budget != null || t.failureLimit != null) return 'local_limits'
   if (connected !== true) return 'off'
   if (!Array.isArray(computers) || computers.length === 0) return 'none'
   if (t.approvals !== 'auto' && computers.some(kbwCanAsk) !== true) return 'old'
@@ -5025,6 +5026,8 @@ const kbwRunningNow = (computer, ref) => {
   const x = l !== null && Array.isArray(l.runningTasks) ? l.runningTasks.find((r) => r !== null && typeof r === 'object' && r.taskRef === ref) : undefined
   return x !== undefined && Number.isFinite(Date.parse(x.startedAt)) ? x : null
 }
+// Only a definite rejection permits a rollback of the local pause.
+const kbwUncertain = result => result?.ok !== true && (!result?.error || ['publication_uncertain', 'unreachable', 'unknown'].includes(result.error))
 // </kbwr-core>
 // When a run will happen, in the person's zone and language, as the board writes it.
 const kbwWhen = (iso) => {
@@ -5039,7 +5042,31 @@ const kbwErrText = (code) => {
   return text === key ? kbt('kbwr.err.other').replace('{code}', String(code)) : text
 }
 const kbwPost = (computerId, ops) => fetch('/kybernos-cloud/computers/publish', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ computerId, ops }) })
-  .then((r) => r.json()).then((j) => (j !== null && typeof j === 'object' ? j : { ok: false, error: 'unreachable' })).catch(() => ({ ok: false, error: 'unreachable' }))
+  .then(async r => {
+    const result = await r.json()
+    if (r.status >= 500 || r.status === 408 || typeof result?.ok !== 'boolean') return { ok: false, error: 'publication_uncertain' }
+    if (!result.ok) return kbwUncertain(result) ? { ok: false, error: 'publication_uncertain' } : result
+    const pending = new Set(ops.map(op => op.ref))
+    if (!r.ok || !Array.isArray(result.ops) || result.ops.length !== ops.length || !result.ops.every(o => o?.state === 'pending' && pending.delete(o.ref))) return { ok: false, error: 'publication_uncertain' }
+    return result
+  }).catch(() => ({ ok: false, error: 'publication_uncertain' }))
+const kbwCheckRemoval = async (computerId, ref, returnId) => {
+  const query = new URLSearchParams({ computerId, verifyRemoval: ref, returnId })
+  const response = await fetch('/kybernos-cloud/computers/tasks?' + query, { cache: 'no-store', credentials: 'same-origin' })
+  const observed = response.ok ? await response.json() : null
+  return observed?.ok === true ? observed.removal : 'unknown'
+}
+// Do not take a negative publication receipt as evidence that no schedule
+// exists. A read-only check must match the exact link the host just issued.
+const kbwRollback = async (id, link, unlink) => {
+  if (!link?.computerId || !link.at) return false
+  try {
+    const intent = await host.call('kybers/tasks', { action: 'cloud-return', id, computerId: link.computerId, linkedAt: link.at, verifyOnly: true })
+    if (!intent?.ok || !intent.returnId || intent.send !== false) return false
+    if (await kbwCheckRemoval(link.computerId, id, intent.returnId) !== 'absent') return false
+    return await unlink() === true
+  } catch { return false }
+}
 // « Where it runs » of an automation: this computer or a cloud computer, the publishing, and how it went. It is drawn inside the Where card of the Overview sheet
 // (`bare`: the card already says what it is), handed to the sheet by the page, because the sheet itself never calls the host.
 const KbWhereTab = (props) => {
@@ -5082,17 +5109,22 @@ const KbWhereTab = (props) => {
   const pickId = pickPair[0] !== null && computers.some((c) => c.id === pickPair[0] && (needAsk !== true || kbwCanAsk(c) === true)) ? pickPair[0] : kbwDefaultPick(computers, needAsk)
   const target = computers.find((c) => c.id === pickId)
   const sending = busy === 'publish' || busy === 'move' || busy === 'update'
-  const dirty = kbwDirty(t)
+  const dirty = linked?.needsPublish === true || kbwDirty(t)
   const fail = (code) => errPair[1](code)
   const finish = () => { busyPair[1](null); if (typeof props.onChanged === 'function') props.onChanged() }
   const wasOn = linked !== null ? linked.wasActive === true : t.active !== false
   const publish = async (to) => {
     busyPair[1]('publish'); errPair[1](null)
-    // Paused here first: a failure then brings it back, never the other way round (two copies running).
-    const l = await props.link({ computerId: to.id, name: to.name })
+    // Pause before dispatch. A lost acknowledgement must leave the local copy paused.
+    let receipt = null
+    const l = await props.link({ computerId: to.id, name: to.name }, value => { receipt = value })
     if (l !== true) { fail('refused'); return finish() }
     const r = await kbwPost(to.id, [{ op: 'put', ref: t.id, task: kbwDefinition(t, wasOn) }])
-    if (r.ok !== true) { await props.link(null); fail(r.error) } else { movingPair[1](false); choicePair[1]('cloud') }
+    if (kbwUncertain(r)) { fail('publication_uncertain'); return finish() }
+    if (r.ok !== true) {
+      const restored = await kbwRollback(t.id, receipt, () => props.link(null))
+      fail(restored ? r.error : 'removal_pending')
+    } else { movingPair[1](false); choicePair[1]('cloud') }
     finish()
   }
   const update = async () => {
@@ -5103,27 +5135,34 @@ const KbWhereTab = (props) => {
     else await props.link({ computerId: linked.computerId, name: linked.name })
     finish()
   }
-  const move = async (to) => {
-    if (linked === null) return
-    const from = linked
-    busyPair[1]('move'); errPair[1](null)
-    const r = await kbwPost(to.id, [{ op: 'put', ref: t.id, task: kbwDefinition(t, wasOn) }])
-    if (r.ok !== true) { fail(r.error); return finish() }
-    await props.link({ computerId: to.id, name: to.name })
-    movingPair[1](false)
-    const d = await kbwPost(from.computerId, [{ op: 'delete', ref: t.id }])
-    if (d.ok !== true && d.error !== 'no_computer') fail('oldcopy')
-    finish()
-  }
-  const back = async () => {
-    if (linked === null) return
-    busyPair[1]('back'); errPair[1](null)
-    // Taken away from the computer first: if that fails nothing changes, and the copy here is never on while the other one still is.
-    const d = await kbwPost(linked.computerId, [{ op: 'delete', ref: t.id }])
-    if (d.ok !== true && d.error !== 'no_computer') { fail(d.error); return finish() }
-    await props.link(null)
-    choicePair[1]('here')
-    finish()
+  // A move shares the durable removal protocol with a return. Never publish
+  // to the destination while the source still owns a scheduled copy.
+  const back = async (retry = false, destination = linked?.moveTo) => {
+    if (!linked || busy !== null) return
+    const to = destination && computers.find(c => c.id === destination.computerId)
+    if (destination && (!to || (needAsk && !kbwCanAsk(to)))) return fail('move_unavailable')
+    busyPair[1](to ? 'move' : 'back'); errPair[1](null)
+    try {
+      const intent = await host.call('kybers/tasks', { action: 'cloud-return', id: t.id, computerId: linked.computerId, linkedAt: linked.at, ...(to ? { moveTo: destination, expectedUpdatedAt: t.updatedAt } : {}), ...(retry === true ? { retryId: linked.returnId } : {}), ...(destination === null && linked.moveTo ? { returnInstead: linked.returnId } : {}) })
+      if (!intent?.ok || !intent.returnId) return fail('refused')
+      if (intent.send) {
+        const d = await kbwPost(linked.computerId, [{ op: 'delete', ref: t.id }])
+        if (!d.ok) return fail(d.error)
+      }
+      const observed = await kbwCheckRemoval(linked.computerId, t.id, intent.returnId)
+      if (observed !== 'absent') return fail(observed === 'error' || observed === 'listed' ? 'removal_retry' : 'removal_pending')
+      if (to) {
+        const claimed = await props.link({ computerId: to.id, name: to.name, transferId: intent.returnId, expectedUpdatedAt: t.updatedAt })
+        if (!claimed) return fail('refused')
+        movingPair[1](false)
+        const sent = await kbwPost(to.id, [{ op: 'put', ref: t.id, task: kbwDefinition(t, wasOn) }])
+        if (!sent.ok) return fail(sent.error)
+        if (!await props.link({ computerId: to.id, name: to.name })) return fail('publication_uncertain')
+        return
+      }
+      if (await props.link(null) !== true) return fail('refused')
+      choicePair[1]('here')
+    } catch { fail('removal_pending') } finally { finish() }
   }
   const dot = (cls) => h('i', { className: 'kbwr-dot ' + cls })
   const fact = (icon, a, b) => h('div', { className: 'kbwr-fact' }, Icon(icon, 16), h('div', null, h('b', null, kbt(a)), h('div', { className: 'kbwr-d' }, kbt(b))))
@@ -5142,9 +5181,15 @@ const KbWhereTab = (props) => {
         typeof t.agentTeam === 'string' && t.agentTeam !== '' && !teams.some((x) => x.id === t.agentTeam) ? h('option', { value: t.agentTeam }, t.agentTeam) : null),
       h('div', { className: 'kbwr-d' }, kbt('kbwr.team.d')))
     : null
-  const err = errPair[0] === null ? null : h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'where-error' }, dot('err'), h('div', null, h('b', null, kbt('kbwr.err.title')), h('div', { className: 'kbwr-d' }, errPair[0] === 'oldcopy' ? kbt('kbwr.err.oldcopy') : kbwErrText(errPair[0]))))
+  const err = errPair[0] === null ? null : h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'where-error' }, dot('err'), h('div', null, h('b', null, kbt(['publication_uncertain', 'removal_pending'].includes(errPair[0]) ? 'kbwr.uncertain.title' : 'kbwr.err.title')), h('div', { className: 'kbwr-d' }, errPair[0] === 'oldcopy' ? kbt('kbwr.err.oldcopy') : kbwErrText(errPair[0]))))
   let body = null
-  if (choice === 'here') body = h('p', { className: 'kbwr-note', 'data-kb': 'where-local' }, kbt('kbwr.local.note'))
+  if (linked?.returnId) {
+    body = h('div', { className: 'kbwr-stack', 'data-kb': 'return-pending' },
+      h('div', { className: 'kbwr-card kbwr-warn', role: 'status' }, dot('warn'), h('span', null, linked.moveTo ? kbt('kbwr.moveWaiting').replace('{name}', () => linked.moveTo.name) : kbt('kbwr.returnWaiting'))),
+      h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-check-return', disabled: busy !== null, onClick: () => back() }, kbt(linked.moveTo ? 'kbwr.checkMove' : 'kbwr.checkReturn')),
+      linked.moveTo ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-return-instead', disabled: busy !== null, onClick: () => back(false, null) }, kbt('kbwr.returnInstead')) : null,
+      errPair[0] === 'removal_retry' ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-retry-return', disabled: busy !== null, onClick: () => back(true) }, kbt('kbwr.retryReturn')) : null)
+  } else if (choice === 'here') body = h('p', { className: 'kbwr-note', 'data-kb': 'where-local' }, kbt('kbwr.local.note'))
   else if (linked !== null && moving !== true) {
     const st = statePair[0] === null ? null : statePair[0].st
     const phase = kbwPhase(st, sending)
@@ -5163,12 +5208,12 @@ const KbWhereTab = (props) => {
     const bad = phase === 'error' ? h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'where-refused' }, dot('err'), h('div', null, h('b', null, kbt('kbwr.err.title')), h('div', { className: 'kbwr-d' }, kbwErrText(st.code === null || st.code === undefined ? 'refused' : st.code)))) : null
     body = h('div', { className: 'kbwr-stack' },
       phase === 'running' ? done : phase === 'error' ? bad : steps,
-      dirty === true && busy === null ? h('div', { className: 'kbwr-card kbwr-warn', 'data-kb': 'where-dirty' }, dot('warn'), h('span', null, kbt('kbwr.dirty'))) : null,
+      dirty === true && busy === null ? h('div', { className: 'kbwr-card kbwr-warn', 'data-kb': 'where-dirty' }, dot('warn'), h('span', null, kbt(linked.needsPublish ? 'kbwr.moveIncomplete' : 'kbwr.dirty'))) : null,
       h('div', { className: 'kbwr-actions' },
         dirty === true || busy === 'update' ? h('button', { type: 'button', className: 'kba-btn kbwr-pri', 'data-kb': 'where-update', disabled: busy !== null, onClick: update }, kbt('kbwr.update')) : null,
         phase === 'error' ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-retry', disabled: busy !== null, onClick: update }, kbt('kbwr.retry')) : null,
         h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-change', disabled: busy !== null || computers.length < 2, title: computers.length < 2 ? kbt('kbwr.more') : undefined, onClick: () => { movingPair[1](true); pickPair[1](null) } }, kbt('kbwr.change')),
-        h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-back', disabled: busy !== null, onClick: back }, kbt('kbwr.back'))))
+        h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-back', disabled: busy !== null, onClick: () => back() }, kbt('kbwr.back'))))
   } else if (block !== null) {
     body = h('div', { className: 'kbwr-card kbwr-warn', 'data-kb': 'where-blocked', 'data-reason': block }, dot('warn'), h('span', null, kbt('kbwr.block.' + block)))
   } else {
@@ -5181,7 +5226,7 @@ const KbWhereTab = (props) => {
       return h('button', { key: c.id, type: 'button', role: 'radio', 'aria-checked': on ? 'true' : 'false', disabled: stale, className: 'kbwr-opt' + (on ? ' on' : ''), 'data-kb': 'where-opt', 'data-kb-id': c.id, onClick: () => pickPair[1](c.id) },
         h('i', { className: 'kbwr-radio' + (on ? ' on' : '') }),
         h('span', { className: 'kbwr-optt' },
-          h('span', { className: 'kbwr-optn' }, c.name, c.isHome === true ? h('span', { className: 'kbld-chip' }, 'Default') : null),
+          h('span', { className: 'kbwr-optn' }, c.name, c.isHome === true ? h('span', { className: 'kbld-chip' }, kbt('kbwr.defaultComputer')) : null),
           h('span', { className: 'kbwr-d' }, stale ? kbt('kbwr.opt.old') : here ? kbt('kbwr.opt.here') : n === 0 ? kbt('kbwr.opt.0') : n === 1 ? kbt('kbwr.opt.1') : kbt('kbwr.opt.N').replace('{n}', String(n)))),
         h('span', { className: 'kbld-chip', 'data-kbld-level': c.state === 'awake' ? 'ok' : 'asleep' }, h('i', { className: 'kbld-dot' }), c.state === 'awake' ? kbt('kbwr.awake') : kbt('kbld.st.' + c.state)))
     })
@@ -5190,8 +5235,9 @@ const KbWhereTab = (props) => {
       h('div', { className: 'kbwr-opts', role: 'radiogroup', 'aria-label': kbt('kbwr.cloud') }, options),
       computers.length < 2 ? h('p', { className: 'kbwr-d' }, kbt('kbwr.more')) : null,
       facts,
+      h('div', { className: 'kbwr-card kbwr-warn', 'data-kb': 'where-local-rules' }, dot('warn'), h('span', null, kbt('kbwr.localRules'))),
       h('div', { className: 'kbwr-actions' },
-        h('button', { type: 'button', className: 'kba-btn kbwr-pri', 'data-kb': 'where-publish', disabled: busy !== null || target === undefined || same, onClick: () => (moving === true ? move(target) : publish(target)) },
+        h('button', { type: 'button', className: 'kba-btn kbwr-pri', 'data-kb': 'where-publish', disabled: busy !== null || target === undefined || same, onClick: () => (moving === true ? back(false, { computerId: target.id, name: target.name }) : publish(target)) },
           busy === 'publish' || busy === 'move' ? kbt('kbwr.step.send') : (moving === true ? kbt('kbwr.move') : kbt('kbwr.publish')).replace('{name}', target === undefined ? '' : target.name)),
         moving === true ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-cancel', onClick: () => movingPair[1](false) }, kbt('kbwr.cancel')) : null,
         h('span', { className: 'kbwr-d' }, moving === true && linked !== null ? kbt('kbwr.move.note').replace('{name}', linked.name) : kbt('kbwr.publish.note'))))
@@ -5849,6 +5895,19 @@ const KB_RUNS_NOTE_WINDOW_MS = 10 * 60 * 1000
 const KB_RUNS_GRAPH_TOOLS = 6
 
 /** The history of an automation → its runs, newest first. */
+// A home session can contain several runs. A legacy repeated session without
+// a request ID cannot safely be attributed to any one occurrence.
+const kbRunLookup = r => !r || !r.sessionId ? null : r.runId ? r.sessionId + '~' + r.runId : r.shared ? null : r.sessionId
+const kbRunSummary = (r, sums) => {
+  const key = kbRunLookup(r)
+  return key && sums && Object.hasOwn(sums, key) ? sums[key] : undefined
+}
+const kbRunKey = (r, i, runs) => {
+  if (r.runId) return kbRunLookup(r)
+  let duplicate = 0
+  for (let j = i + 1; j < runs.length; ++j) if (runs[j].at === r.at && runs[j].sessionId === r.sessionId) duplicate++
+  return JSON.stringify([r.sessionId, r.at, duplicate])
+}
 const kbRunsOf = (history) => {
   const list = Array.isArray(history) === true ? history : []
   const entries = []
@@ -5859,6 +5918,8 @@ const kbRunsOf = (history) => {
     if (e.status === 'trial' || e.status === 'skipped') continue
     const ms = new Date(e.at).getTime()
     entries.push({
+      runId: typeof e.runId === 'string' && /^[a-f0-9]{24}$/.test(e.runId) ? e.runId : null,
+      revision: typeof e.revision === 'string' && /^[a-f0-9]{24}$/.test(e.revision) ? e.revision : null,
       at: typeof e.at === 'string' ? e.at : '',
       ms: Number.isFinite(ms) === true ? ms : null,
       sessionId: typeof e.sessionId === 'string' && e.sessionId.length > 0 ? e.sessionId : null,
@@ -5870,8 +5931,8 @@ const kbRunsOf = (history) => {
   entries.sort((a, b) => (a.ms === null ? Infinity : a.ms) - (b.ms === null ? Infinity : b.ms))
   const runs = []
   for (const e of entries) {
-    if (e.sessionId !== null) { runs.push({ at: e.at, ms: e.ms, sessionId: e.sessionId, via: e.via, status: e.status, error: e.error, noted: false }); continue }
-    if (e.status === 'error' && e.ms !== null) {
+    // A stamped failure is a distinct start attempt, not a legacy note on a nearby run.
+    if (e.sessionId === null && e.revision === null && e.status === 'error' && e.ms !== null) {
       let host = null
       for (let i = runs.length - 1; i >= 0; i -= 1) {
         const r = runs[i]
@@ -5880,7 +5941,15 @@ const kbRunsOf = (history) => {
       }
       if (host !== null) { host.status = 'error'; host.error = e.error; host.noted = true; continue }
     }
-    runs.push({ at: e.at, ms: e.ms, sessionId: null, via: e.via, status: e.status, error: e.error, noted: false })
+    runs.push({ ...e, noted: false })
+  }
+  const seen = new Map()
+  for (const r of runs) {
+    if (!r.sessionId) continue
+    if (r.runId) r.shared = true
+    const other = seen.get(r.sessionId)
+    if (other) { other.shared = true; r.shared = true }
+    seen.set(r.sessionId, r)
   }
   return runs.reverse()
 }
@@ -5933,6 +6002,42 @@ const kbRunState = (run, sum) => {
   return 'unread'
 }
 
+// Home reads the same records as the list. A start is not a completion, and
+// only the scheduler can say when the next occurrence is due.
+const kbAutomationHome = (tasks, nowMs, sums) => {
+  const attention = [], upcoming = [], recent = []
+  let total = 0, enabled = 0
+  for (const t of Array.isArray(tasks) ? tasks : []) {
+    if (!t || typeof t.id !== 'string' || !t.id) continue
+    total++
+    const item = (reason, at) => ({ id: t.id, name: t.name || t.id, reason, at })
+    const pending = t.gate && t.gate.status === 'awaiting-approval'
+    if (t.active !== false) {
+      enabled++
+      const next = typeof t.nextRun === 'string' ? Date.parse(t.nextRun) : t.nextRun
+      if (!pending && Number.isFinite(next) && next > nowMs && next <= 8640000000000000) upcoming.push(item('scheduled', new Date(next).toISOString()))
+    }
+    const last = kbRunsOf(t.history)[0]
+    const failed = last && kbRunState(last, kbRunSummary(last, sums)) === 'failed'
+    if (pending) attention.push(item('approval', null))
+    else if (failed) attention.push(item('failure', last.at))
+    if (last && last.ms !== null && last.at && last.ms <= nowMs) recent.push(item(failed ? 'failure' : 'started', last.at))
+  }
+  upcoming.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  recent.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  attention.sort((a, b) => Number(b.reason === 'approval') - Number(a.reason === 'approval'))
+  return { total, enabled, attention, upcoming, recent }
+}
+
+// Slice before collecting journal IDs. A filter may remove the current page.
+const kbAutoCardPage = (rows, requested) => {
+  const size = 20
+  const pages = Math.max(1, Math.ceil(rows.length / size))
+  const page = Math.max(1, Math.min(requested, pages))
+  const start = (page - 1) * size
+  return { page, pages, tasks: rows.slice(start, start + size) }
+}
+
 const kbRunMedian = (values) => {
   const s = values.slice().sort((a, b) => a - b)
   return s.length === 0 ? null : s[Math.floor(s.length / 2)]
@@ -5942,12 +6047,15 @@ const kbRunMedian = (values) => {
 const kbRunStats = (runs, sums) => {
   const durations = []
   let failed = 0
+  let completed = 0
   for (const r of runs) {
-    const sum = r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined
-    if (kbRunState(r, sum) === 'failed') failed += 1
+    const sum = kbRunSummary(r, sums)
+    const state = kbRunState(r, sum)
+    if (state === 'failed') failed += 1
+    if (state === 'completed') completed += 1
     if (sum !== undefined && sum !== null && typeof sum.durationMs === 'number' && Number.isFinite(sum.durationMs) === true) durations.push(sum.durationMs)
   }
-  return { runs: runs.length, failed, median: kbRunMedian(durations), slowest: durations.length === 0 ? null : Math.max(...durations), read: durations.length }
+  return { runs: runs.length, failed, completed, median: kbRunMedian(durations), slowest: durations.length === 0 ? null : Math.max(...durations), read: durations.length }
 }
 
 /**
@@ -5988,16 +6096,16 @@ const kbRunAgo = (ms, now, locale) => {
 /**
  * The figures of the card of one automation (the Cards view), from its history and from the journals that were read.
  *   runs      the runs the history holds (the host keeps the last 20)
- *   success   the share of the last 20 runs that are not failed, in percent; null when there is no run. A run counts as failed when
- *             the history says so or when its journal, if it was read, says so: a run whose journal was not read is not counted failed
+ *   success   completed / decided among the last 20 runs. An unread journal is not a success.
  *   lastAt / lastMs / lastState   the newest run: its time and how it stands (see kbRunState)
  *   lastDurationMs / tools        what the journal of the newest run says, null and empty when it was not read
  */
 const kbRunCardFigures = (history, sums) => {
   const runs = kbRunsOf(history)
   const recent = runs.slice(0, 20)
-  const sumOf = (r) => (r !== null && r !== undefined && r.sessionId !== null && sums !== null && typeof sums === 'object' && sums[r.sessionId] !== undefined && sums[r.sessionId] !== null ? sums[r.sessionId] : undefined)
-  const failed = recent.filter((r) => kbRunState(r, sumOf(r)) === 'failed').length
+  const sumOf = (r) => kbRunSummary(r, sums)
+  const { completed, failed } = kbRunStats(recent, sums)
+  const decided = completed + failed
   const last = runs.length > 0 ? runs[0] : null
   const lastSum = sumOf(last)
   const tools = []
@@ -6005,7 +6113,8 @@ const kbRunCardFigures = (history, sums) => {
   return {
     runs: runs.length,
     failed,
-    success: recent.length === 0 ? null : Math.round(((recent.length - failed) / recent.length) * 100),
+    decided,
+    success: decided === 0 ? null : Math.round(completed * 100 / decided),
     lastAt: last !== null ? last.at : null,
     lastMs: last !== null ? last.ms : null,
     lastState: last !== null ? kbRunState(last, lastSum) : null,
@@ -6020,7 +6129,7 @@ const kbRunCardFigures = (history, sums) => {
  */
 const kbRunBars = (history, sums) => {
   const runs = kbRunsOf(history).slice(0, 10)
-  const bars = runs.map((r) => (kbRunState(r, r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined) === 'failed' ? 'bad' : 'ok')).reverse()
+  const bars = runs.map((r) => (kbRunState(r, kbRunSummary(r, sums)) === 'failed' ? 'bad' : 'ok')).reverse()
   const bad = bars.filter((b) => b === 'bad').length
   return { bars, pct: runs.length === 0 ? null : Math.round(((runs.length - bad) / runs.length) * 100) }
 }
@@ -6045,7 +6154,7 @@ const kbRunUses = (history, sums, limit) => {
   let latest = ''
   const add = (map, name, extra) => { if (typeof name !== 'string' || name === '') return; const e = map.get(name); if (e === undefined) map.set(name, Object.assign({ name, count: 1 }, extra)); else e.count += 1 }
   for (const r of runs) {
-    const sum = r.sessionId !== null && sums !== null && typeof sums === 'object' ? sums[r.sessionId] : undefined
+    const sum = kbRunSummary(r, sums)
     if (sum === undefined || sum === null) continue
     read += 1
     if (sum.selected === true) chosen = true
@@ -9288,6 +9397,8 @@ const kbPinsBoot = () => {
   obs.observe(document.body, { childList: true, subtree: true })
 }
 
+// Same timer contract as release d49d9805, without changing file access or other plugins.
+const kbTimerKey = /^v?0\.4\.0(?:-rc\.|\+|$)/.test(window.__DSH_BOOT__?.release?.version || '') ? 'std:timer' : 'timer'
 return {
   // `remote` seul : les sièges `remote.*` restent accessibles via ctx.remote
   // quand le service existe, mais ne bloquent plus le boot quand il est absent
@@ -27485,12 +27596,13 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // The journals of the newest runs of an automation, read into the page's cache (five per call), for what the Workflow tab says the runs used.
     const kbUseRunSums = (history, limit) => {
       const pair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
-      const ids = kbRunsOf(history).filter((r) => r.sessionId !== null).slice(0, limit).map((r) => r.sessionId)
+      const ids = kbRunsOf(history).slice(0, limit).map(kbRunLookup).filter(Boolean)
       const key = ids.join(',')
       React.useEffect(() => kbRunsRead(ids, (add) => pair[1]((prev) => Object.assign({}, prev, add))), [key])
       return pair[0]
     }
-    const kbRunKey = (r, i) => (r.sessionId !== null ? r.sessionId : 'x:' + r.at + ':' + String(i))
+    const kbRevisionLabel = revision => typeof revision === 'string' && /^[a-f0-9]{24}$/.test(revision)
+      ? h('small', { className: 'kbrn-mono', 'data-kb': 'run-revision', title: revision }, kbt('tasks.versions.ref') + ' ' + revision.slice(0, 8)) : null
     const KB_RUN_ICONS = { bash: '>_', skill: '✦', read: '▤', write: '✎', edit: '✎', job_output: '⧗', lesson_write: '✎' }
     const kbRunIcon = (kind) => (KB_RUN_ICONS[kind] !== undefined ? KB_RUN_ICONS[kind] : String(kind).slice(0, 1).toUpperCase())
     const kbRunStateText = (state, dur, run) => {
@@ -27512,8 +27624,10 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const sums = props.sums !== null && typeof props.sums === 'object' ? props.sums : {}
       const locale = kbBoardLocale()
       const runs = kbRunsOf(t.history)
-      // One entry per chat: an automation that keeps to ONE chat has the same session on many runs, and its journal must be counted once.
-      const ids = Array.from(new Set(runs.filter((r) => r.sessionId !== null).slice(0, KB_ASHEET_RUNS).map((r) => r.sessionId)))
+      // Session-level spend also includes human turns. Never bill it to a shared run.
+      const measured = runs.filter(r => r.sessionId !== null).slice(0, KB_ASHEET_RUNS)
+      const sharedCosts = measured.some(r => r.shared || t.sessionMode === 'home')
+      const ids = sharedCosts ? [] : Array.from(new Set(measured.map(kbRunLookup)))
       const key = ids.join(',')
       const fullPair = React.useState(false)
       // The Where card opens on the publishing controls (this computer or a cloud computer); it opens by itself for an automation that is already on a cloud computer, to show how it is going.
@@ -27540,9 +27654,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const cost = kbAutoSheetCostOf(ids, costs)
       const stats = kbRunStats(runs, sums)
       // The verdict of a run is its journal's when it was read, the history's otherwise (kbRunState): the bars and the figures say the same.
-      const bars = runs.slice(0, 10).map((r) => (kbRunState(r, r.sessionId !== null ? sums[r.sessionId] : undefined) === 'failed' ? 'bad' : 'ok')).reverse()
+      const bars = runs.slice(0, 10).map((r) => kbRunState(r, kbRunSummary(r, sums))).filter((state) => state === 'completed' || state === 'failed').reverse()
       const last = runs.length > 0 ? runs[0] : null
-      const lastSum = last !== null && last.sessionId !== null ? sums[last.sessionId] : undefined
+      const lastSum = kbRunSummary(last, sums)
       const kv = (k, label, val, first) => h('div', { key: k, className: 'kba-sk' + (first === true ? ' first' : ''), 'data-kb': 'sheet-' + k },
         h('span', { className: 'kba-sk-k' }, label), h('span', { className: 'kba-sk-v' }, val))
       const small = (k, text) => h('small', { key: k }, text)
@@ -27592,21 +27706,21 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         kv('approvals', kbe('Approvals'), f.approvals === 'auto' ? kbt('tasks.auto') : kbt('tasks.ask'), true),
         kv('limit', kbe('Time limit'), f.maxMinutes > 0 ? f.maxMinutes + ' ' + kbe('min') : kbe('None')),
         kv('onwrite', kbe('If I write in it'), f.onWrite === 'stop' ? kbe('The run stops') : kbe('The run finishes'))])
-      const calls = ids.map((id) => { const s = sums[id]; return s !== undefined && s !== null && typeof s.nodeCount === 'number' ? s.nodeCount : null })
+      const calls = measured.map((run) => { const s = kbRunSummary(run, sums); return s !== undefined && s !== null && typeof s.nodeCount === 'number' ? s.nodeCount : null })
       const costBig = cost.pending > 0 || cost.read === 0 || cost.eur === null ? '—' : kbFmtMoney(cost.eur, 'EUR', 2)
-      const costSub = ids.length === 0 ? kbe('Not run yet') : (cost.pending > 0 ? kbe('Reading the journals…') : cost.read === 0 ? kbe('No journal could be read')
+      const costSub = sharedCosts ? kbt('tasks.runs.sharedCost') : ids.length === 0 ? kbe('Not run yet') : (cost.pending > 0 ? kbe('Reading the journals…') : cost.read === 0 ? kbe('No journal could be read')
         : (cost.tokens > 0 ? kbFmtNum(cost.tokens) + ' ' + kbe('tokens') : kbe('No model call')) + (cost.unpriced > 0 || (cost.eur === null && cost.tokens > 0) ? ' · ' + kbe('not priced') : ''))
       const costCard = card('cost', 'chart', kbe('Cost'), ids.length > 0 ? kbe('last {n} sessions').replace('{n}', () => String(ids.length)) : '', null, [
         h('div', { key: 'b', className: 'kba-sheet-bigrow' }, h('span', { className: 'kba-sheet-big', 'data-kb': 'sheet-cost-total' }, costBig), h('span', { className: 'kba-sheet-note' }, costSub)),
         (calls.some((n) => n !== null) ? h('div', { key: 'c', className: 'kba-sheet-note', 'data-kb': 'sheet-calls' }, kbe('Tool calls per run') + ': ' + calls.map((n) => (n === null ? '—' : String(n))).join(' · ')) : null)])
-      const doneN = stats.runs - stats.failed
+      const doneN = stats.completed
       const runsLine = stats.runs === 0 ? kbe('Not run yet')
         : kbe('{a} of {b} completed').replace('{a}', () => String(doneN)).replace('{b}', () => String(stats.runs))
           + (stats.median !== null ? ' · ' + kbe('median') + ' ' + kbRunFmtDur(stats.median) : '')
           + (last !== null && last.at !== '' ? ' · ' + kbe('last run') + ' ' + kbRunFmtDT(last.at, locale) + (lastSum !== undefined && lastSum !== null && typeof lastSum.durationMs === 'number' ? ', ' + kbRunFmtDur(lastSum.durationMs) : '') : '')
       const recent = card('runs', 'waypoints', kbe('Recent runs'), '', btn('all-sessions', kbe('All {n} sessions').replace('{n}', () => String(stats.runs)) + ' ›', props.onSessions), [
         h('div', { key: 'l', className: 'kba-sheet-runs' },
-          (bars.length > 0 ? h('span', { className: 'kba-sheet-bars', role: 'img', 'aria-label': runsLine }, bars.map((b, i) => h('i', { key: i, className: b === 'bad' ? 'bad' : '' }))) : null),
+          (bars.length > 0 ? h('span', { className: 'kba-sheet-bars', role: 'img', 'aria-label': runsLine }, bars.map((b, i) => h('i', { key: i, className: b === 'failed' ? 'bad' : '' }))) : null),
           h('span', { className: 'kba-sheet-note', 'data-kb': 'sheet-runs-line' }, runsLine)),
         (props.steps > 0 ? h('div', { key: 's', className: 'kba-sheet-fold', 'data-kb': 'sheet-steps' },
           h('span', null, kbe('{n} steps found in the text').replace('{n}', () => String(props.steps))), h('span', { className: 'kba-sheet-note' }, kbe('indicative: what really happened is in each session')),
@@ -27657,24 +27771,25 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             else lessonErrPair[1](kbt('tasks.lesson.err').replace('{why}', () => (j !== null && typeof j === 'object' && typeof j.error === 'string' ? j.error : '?')))
           }).catch(() => lessonErrPair[1](kbt('tasks.lesson.err').replace('{why}', () => '?')))
       }
-      const keys = runs.map(kbRunKey)
+      const keys = runs.map((run, index) => kbRunKey(run, index, runs))
       const selKey = props.sel !== null && keys.indexOf(props.sel) >= 0 ? props.sel : (keys.length > 0 ? keys[0] : null)
       const selRun = selKey !== null ? runs[keys.indexOf(selKey)] : null
       const selId = selRun !== null ? selRun.sessionId : null
-      const ids = runs.filter((r) => r.sessionId !== null).slice(0, 20).map((r) => r.sessionId)
+      const selLookup = kbRunLookup(selRun)
+      const ids = runs.slice(0, 20).map(kbRunLookup).filter(Boolean)
       const idsKey = ids.join(',')
       // What each run did: five journals per call, so the list fills in as they are read. A run still open is read again next time.
       React.useEffect(() => kbRunsRead(ids, (add) => setSums((prev) => Object.assign({}, prev, add))), [idsKey])
       // The input and output of the steps of the run that is open, asked for that one run only.
       React.useEffect(() => {
-        if (selId === null || det[selId] !== undefined) return undefined
+        if (selLookup === null || (det[selLookup] !== undefined && det[selLookup] !== 'loading')) return undefined
         let alive = true
-        setDet((prev) => Object.assign({}, prev, { [selId]: 'loading' }))
-        kbRunsFetch([selId], true).then((got) => { if (alive === true) setDet((prev) => Object.assign({}, prev, { [selId]: got[selId] !== undefined ? got[selId] : 'none' })) })
+        setDet((prev) => Object.assign({}, prev, { [selLookup]: 'loading' }))
+        kbRunsFetch([selLookup], true).then((got) => { if (alive === true) setDet((prev) => Object.assign({}, prev, { [selLookup]: got[selLookup] !== undefined ? got[selLookup] : 'none' })) })
         return () => { alive = false }
-      }, [selId])
+      }, [selLookup])
       if (runs.length === 0) return h('div', { className: 'kba-sesscroll' }, h('div', { className: 'kba-empty' }, props.emptyText))
-      const sumOf = (r) => (r.sessionId !== null && sums[r.sessionId] !== undefined && sums[r.sessionId] !== null ? sums[r.sessionId] : null)
+      const sumOf = (r) => kbRunSummary(r, sums) ?? null
       const sel = sumOf(selRun)
       const state = kbRunState(selRun, sel)
       const stats = kbRunStats(runs, sums)
@@ -27687,8 +27802,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // Sessions: the executions on the left; on the right the one that is open: what it says about itself, its graph, an inspector for the
       // card that is chosen, and what it used.
       const g = kbRunGraph(sel, state === 'failed')
+      const startLabel = kbt(selId === null ? (state === 'failed' ? 'tasks.runs.attempt' : 'tasks.runs.pending') : 'tasks.runs.started')
       const nodeView = g.nodes.map((n) => {
-        if (n.type === 'start') return { kind: 'trg', icon: '▶', title: kbt('tasks.runs.started'), sub: kbRunFmtHm(selRun.at, locale), st: null }
+        if (n.type === 'start') return { kind: 'trg', icon: '▶', title: startLabel, sub: kbRunFmtHm(selRun.at, locale), st: null }
         if (n.type === 'more') return { kind: 'gry', icon: '…', title: kbt('tasks.runs.more').replace('{n}', String(n.n)), sub: kbt('tasks.runs.moresub'), st: null }
         if (n.type === 'final') return { kind: 'gry', icon: '≡', title: kbt('tasks.runs.final'), sub: kbRunFmtDur(n.thinkMs), st: n.ok === false ? 'bad' : 'ok' }
         // What the call stands for (a skill, an app, a teammate of the Agent Team, a plain tool); a host that does not say reads the kind.
@@ -27704,7 +27820,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const runLinks = g.nodes.slice(1).map((n, i) => ({ from: 'n' + i, to: 'n' + (i + 1), label: g.labels[i] !== null && g.labels[i] !== undefined ? kbRunFmtBytes(g.labels[i]) : null, tone: nodeView[i + 1].st === 'bad' ? 'bad' : (nodeView[i].st !== 'bad' && nodeView[i + 1].st === 'ok' ? 'ok' : null) }))
       const graph = h(KbFlowCanvas, { nodes: runCards, links: runLinks, selId: ix === null ? null : 'n' + ix, onSelect: (id) => { const i = Number(String(id).slice(1)); setNodeIdx(ix === i ? null : i); setRaw(false) }, storeKey: 'run.' + String(props.taskId), fitHeight: 480 })
       // The inspector of the card that is chosen: how that step went, what it did, what it got and gave, and what it used.
-      const detail = selId !== null && det[selId] !== undefined && det[selId] !== 'loading' && det[selId] !== 'none' ? det[selId] : null
+      const detail = selId !== null && det[selLookup] !== undefined && det[selLookup] !== 'loading' && det[selLookup] !== 'none' ? det[selLookup] : null
       const toolNode = ix !== null && g.nodes[ix] !== undefined && g.nodes[ix].type === 'tool' ? g.nodes[ix] : null
       const exact = detail !== null && Array.isArray(detail.nodes) === true && toolNode !== null ? detail.nodes[ix - 1] : null
       const oneLine = (v) => { const t = String(v).replace(/\s+/g, ' ').trim(); return t.length > 160 ? t.slice(0, 159) + '…' : t }
@@ -27719,12 +27835,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           if (typeof n.outBytes === 'number') rows.push(kv(kbt('tasks.runs.outsize'), kbRunFmtBytes(n.outBytes)))
           if (typeof n.approval === 'string') rows.push(kv(kbt('tasks.journal.approval'), n.approval))
         } else if (n.type === 'final') rows.push(kv(kbt('tasks.runs.think'), kbRunFmtDur(n.thinkMs)))
-        else if (n.type === 'start') rows.push(kv(kbt('tasks.runs.started'), kbRunFmtHm(selRun.at, locale)))
+        else if (n.type === 'start') rows.push(kv(startLabel, kbRunFmtHm(selRun.at, locale)))
         const body = [isec('run', kbt('tasks.runs.thisrun'), rows)]
         if (n.type === 'tool') {
           body.push(isec('did', kbt('tasks.runs.whatdid'), h('p', { className: 'kbrn-p' }, n.label)))
           body.push(isec('io', kbt('tasks.runs.input') + ' · ' + kbt('tasks.runs.output'),
-            (selId !== null && det[selId] === 'loading') ? h('span', { className: 'kbrn-dim' }, kbt('tasks.runs.reading'))
+            (selId !== null && det[selLookup] === 'loading') ? h('span', { className: 'kbrn-dim' }, kbt('tasks.runs.reading'))
               : (exact === null || exact === undefined || typeof exact.in !== 'string') ? h('span', { className: 'kbrn-dim' }, kbt('tasks.runs.noio'))
                 : h('div', { className: 'kbrn-io' },
                   kv(kbt('tasks.runs.input'), oneLine(exact.in)),
@@ -27784,12 +27900,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const stage = h('div', { className: 'kbrn-stage' + (insp !== null ? ' insp' : '') }, h('div', { className: 'kbrn-main' }, graph, about), insp)
       // The run is read as the chat's Journal (Story, Flow); « Advanced » is this pane's own view of it (who ran, the graph, the inspector, the cards).
       // A run with no chat, or a host where the Journal did not start, keeps that view as it was.
-      const asJournal = selId !== null && kbJournalShell !== null
+      const asJournal = selId !== null && kbJournalShell !== null && !selRun.shared
       return h('div', { className: 'kba-sesscroll', 'data-kb': 'runs-sessions' },
         h('div', { className: 'kbrn-strip', 'data-kb': 'runs-strip' }, [[kbt('tasks.runs.stat.runs'), String(stats.runs), false], [kbt('tasks.runs.stat.failed'), String(stats.failed), stats.failed > 0], [kbt('tasks.runs.stat.median'), kbRunFmtDur(stats.median), false], [kbt('tasks.runs.stat.slowest'), kbRunFmtDur(stats.slowest), false]].map((x, k) => h('span', { key: k, className: x[2] === true ? 'bad' : '' }, x[0] + ' ', h('b', null, x[1])))),
         h('div', { className: 'kbrn-sess' }, listCol,
           h('div', { className: 'kbrn-xp' },
-            h('div', { className: 'kbrn-xph' }, h('div', { className: 'kbrn-xpt' }, h('h3', null, kbRunFmtDT(selRun.at, locale), badge), asJournal ? null : meta), openChat),
+            h('div', { className: 'kbrn-xph' }, h('div', { className: 'kbrn-xpt' }, h('h3', null, kbRunFmtDT(selRun.at, locale), badge), kbRevisionLabel(selRun.revision), asJournal ? null : meta), openChat),
             failNote, readNote,
             asJournal ? h(kbJournalShell, { key: selId, sessionId: selId, embedded: true, classic: h(React.Fragment, null, meta, stage) }) : stage,
             lessonCard)),
@@ -27928,13 +28044,19 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const locale = kbBoardLocale()
       const sumPair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
       const sums = sumPair[0]
-      const tasks = props.tasks
-      const lastIds = tasks.map((t) => { const r = kbRunsOf(t.history)[0]; return r !== undefined ? r.sessionId : null }).filter((x) => x !== null)
+      const [requested, setPage] = React.useState(1)
+      const { tasks, page, pages } = kbAutoCardPage(props.tasks, requested)
+      React.useEffect(() => { if (requested !== page) setPage(page) }, [requested, page])
+      const lastIds = tasks.map((t) => { const r = kbRunsOf(t.history)[0]; return kbRunLookup(r) }).filter((x) => x !== null)
       const idsKey = lastIds.join(',')
       React.useEffect(() => kbRunsRead(lastIds, (add) => sumPair[1]((prev) => Object.assign({}, prev, add))), [idsKey])
       const now = Date.now()
       const runIds = (KB_MENU_STATE.get('tasks') !== null && Array.isArray(KB_MENU_STATE.get('tasks').ids) === true) ? KB_MENU_STATE.get('tasks').ids : []
       return h('div', { className: 'kbcc', 'data-kb': 'cards-view' },
+        pages > 1 ? h('div', { className: 'kbcc-pages', 'data-kb': 'card-pages' },
+          h('button', { type: 'button', className: 'kba-btn', disabled: page === 1, onClick: () => setPage(page - 1) }, kbt('tasks.flow.prev')),
+          h('span', { role: 'status' }, page + ' / ' + pages),
+          h('button', { type: 'button', className: 'kba-btn', disabled: page === pages, onClick: () => setPage(page + 1) }, kbt('tasks.flow.next'))) : null,
         h('div', { className: 'kbcc-grid' }, tasks.map((t) => {
           const f = kbRunCardFigures(t.history, sums)
           const attn = f.lastState === 'failed'
@@ -27952,7 +28074,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             weight !== null ? kbLdBlock(weight, kbt('tasks.board.chip.running')) : null,
             h('div', { className: 'kbcc-figs' },
               fig('last', f.lastMs !== null ? (kbRunAgo(f.lastMs, now, locale) || kbWhenOf(f.lastAt)) : kbt('tasks.cards.never')),
-              fig('success', f.success === null ? '—' : f.success + ' %', f.success !== null && f.success < 70),
+              fig('success', f.success === null ? '—' : f.success + ' % (' + f.decided + '/' + f.runs + ')', f.success !== null && f.success < 70),
               fig('runs', String(f.runs)),
               fig('duration', kbRunFmtDur(f.lastDurationMs))),
             h('div', { className: 'kbcc-tools' }, h('span', { className: 'kbcc-fk' }, kbt('tasks.cards.tools')),
@@ -29218,11 +29340,16 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           let cloudErr = ''
           if (place === 'cloud') {
             const like = { id: j.taskId, name: def.name, prompt: def.prompt, schedule: Object.assign({}, kbtaSchedule(def.schedule), { tz: kbMachineTz() }), approvals, needs: def.needs }
-            const linked = await props.link(j.taskId, { computerId: target.id, name: target.name })
+            let receipt = null
+            const linked = await props.link(j.taskId, { computerId: target.id, name: target.name }, value => { receipt = value })
             if (linked !== true) cloudErr = kbwErrText('refused')
             else {
               const r = await kbwPost(target.id, [{ op: 'put', ref: j.taskId, task: kbwDefinition(like, wantOn) }])
-              if (r.ok !== true) { await props.link(j.taskId, null); cloudErr = kbwErrText(r.error) }
+              if (kbwUncertain(r)) cloudErr = kbwErrText('publication_uncertain')
+              else if (r.ok !== true) {
+                const restored = await kbwRollback(j.taskId, receipt, () => props.link(j.taskId, null))
+                cloudErr = kbwErrText(restored ? r.error : 'removal_pending')
+              }
             }
           }
           if (alive.current !== true) return
@@ -29268,6 +29395,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           ? h('select', { key: 'sel', className: 'kbta-input kbta-select', 'aria-label': kbt('kbwr.cloud'), 'data-kb': 'ti-computer', value: chosenId === null ? '' : chosenId, onChange: (e) => setPickId(e.target.value) }, candidates.map((c) => h('option', { key: c.id, value: c.id }, c.name)))
           : null,
         h('div', { key: 'wh', className: 'kbwr-d kbta-whyline', 'data-kb': 'ti-where-hint' }, cloudOk !== true && block !== null ? kbt('kbwr.block.' + block) : whereHint),
+        place === 'cloud' ? h('div', { key: 'local-rules', className: 'kbwr-d' }, kbt('kbwr.localRules')) : null,
         kbtaLab(kbt('kbta.i.asks'), { key: 'l4' }),
         h('div', { key: 'ak', className: 'kbwr-opts', role: 'radiogroup', 'aria-label': kbt('kbta.i.asks') },
           askOpt('ask', kbt('kbta.i.ask'), kbt('kbta.i.ask.b'), true),
@@ -29583,6 +29711,322 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     }
     // </kbta-block>
 
+    // Home is a projection, never a second task store. Rows navigate only;
+    // approvals and execution stay behind the existing detail-page checks.
+    const KbAutomationHomeGroup = ({ title, rows, onOpen, activity }) => {
+      const [limit, setLimit] = React.useState(5)
+      if (rows.length === 0) return null
+      return h('section', { className: 'kba-card kba-jcard kba-home-group' },
+        h('h2', null, title),
+        rows.slice(0, limit).map((row) => {
+          const review = !activity && (row.reason === 'approval' || row.reason === 'failure')
+          const label = review ? kbt(row.reason === 'failure' ? 'tasks.home.failure' : 'tasks.home.approval') : kbWhenOf(row.at)
+          return h('button', { type: 'button', key: row.id, className: 'kba-jrow', 'data-kb': 'home-' + row.reason, onClick: () => onOpen(row) },
+            h('span', { className: 'kba-jname' }, row.name),
+            h('span', { className: 'kba-jwhen' + (row.reason === 'failure' ? ' fail' : '') }, label), Icon('chevronRight', 14))
+        }),
+        rows.length > 5 ? h('button', { type: 'button', className: 'kba-btn', onClick: () => setLimit(limit < rows.length ? limit + 10 : 5) }, kbt(limit < rows.length ? 'tasks.home.more' : 'tasks.home.less')) : null)
+    }
+    const KbAutomationHome = ({ tasks, sums, onOpen, onList }) => {
+      const data = kbAutomationHome(tasks, Date.now(), sums)
+      const group = (title, rows, activity) => h(KbAutomationHomeGroup, { title, rows, onOpen, activity })
+      return h('div', { className: 'kba-home', 'data-kb': 'automation-home' },
+        group(kbt('tasks.home.attention'), data.attention),
+        h('button', { type: 'button', className: 'kba-jrow kba-card', onClick: onList },
+          h('strong', null, kbt('tasks.home.enabled').replace('{enabled}', String(data.enabled)).replace('{total}', String(data.total))),
+          h('span', { className: 'kba-jwhen' }, kbt('tasks.tab.yours'))),
+        group(kbt('tasks.home.upcoming'), data.upcoming),
+        group(kbt('tasks.home.recent'), data.recent, true))
+    }
+
+    // KB-AUTO-MONEY-BEGIN
+    // Convert through digit strings: no binary rounding at the microdollar boundary.
+    const kbUsdMicros = text => {
+      const match = /^([0-9]{1,10})(?:[.,]([0-9]{1,6}))?$/.exec(String(text).trim())
+      if (!match) return null
+      const n = Number(match[1] + (match[2] || '').padEnd(6, '0'))
+      return Number.isSafeInteger(n) && n > 0 ? n : null
+    }
+    const kbUsdText = n => {
+      if (!Number.isSafeInteger(n) || n <= 0) return ''
+      const digits = String(n).padStart(7, '0')
+      const fraction = digits.slice(-6).replace(/0+$/, '')
+      return digits.slice(0, -6) + (fraction ? '.' + fraction : '')
+    }
+    const kbMoneyDraft = fields => {
+      const provider = fields.provider.trim(), model = fields.model.trim()
+      if (![provider, model].every(s => /^[a-zA-Z0-9._:/@+-]{1,160}$/.test(s))) return null
+      const [rate, run, day] = [fields.rate, fields.run, fields.day].map(kbUsdMicros)
+      return rate && run && day && run <= day ? { provider, model, rate, run, day } : null
+    }
+    const kbMoneyRoutes = list => {
+      const pairs = new Map()
+      for (const row of Array.isArray(list?.mods) ? list.mods : []) {
+        if (!row?.on || row.made || ![row.route, row.m].every(s => typeof s === 'string' && /^[a-zA-Z0-9._:/@+-]{1,160}$/.test(s))) continue
+        pairs.set(JSON.stringify([row.route, row.m]), { provider: row.route, model: row.m })
+      }
+      return [...pairs.values()]
+    }
+    // KB-AUTO-MONEY-END
+    const KbCallLimits = ({ initial, url, money = false }) => {
+      const [saved, setSaved] = React.useState(initial)
+      const [enabled, setEnabled] = React.useState(initial !== null)
+      const [fields, setFields] = React.useState(() => {
+        const format = money ? kbUsdText : n => String(n ?? '')
+        return { run: format(initial?.run), day: format(initial?.day), rate: kbUsdText(initial?.rate), provider: initial?.provider || '', model: initial?.model || '' }
+      })
+      const [phase, setPhase] = React.useState('ready')
+      const { run, day } = fields
+      const whole = [run, day].every(v => /^[1-9][0-9]{0,5}$/.test(v) && Number(v) <= 100000) && Number(run) <= Number(day)
+      const value = !enabled ? null : money ? kbMoneyDraft(fields) : whole ? { run: Number(run), day: Number(day) } : null
+      const valid = !enabled || value !== null
+      const keys = money ? ['run', 'day', 'rate', 'provider', 'model'] : ['run', 'day']
+      const same = (a, b) => (a === null) === (b === null) && keys.every(k => a?.[k] === b?.[k])
+      const pending = phase === 'saving'
+      const prefix = money ? 'money' : 'calls'
+      const routes = React.useMemo(() => {
+        if (!money || !enabled) return []
+        try { return kbMoneyRoutes(window.__KB_MODEL_SCREEN__?.('list')) } catch { return [] }
+      }, [money, enabled])
+      const currentRoute = routes.findIndex(r => r.provider === fields.provider && r.model === fields.model)
+      const save = async () => {
+        if (pending || !valid || same(value, saved) || phase === 'conflict') return
+        setPhase('saving')
+        try {
+          const patch = money ? { moneyLimits: value, expectedMoneyLimits: saved } : { callLimits: value, expectedCallLimits: saved }
+          const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) })
+          const j = await r.json()
+          if (r.status === 409 && j.error === 'conflict') { setPhase('conflict'); return }
+          if (!r.ok || !j?.ok || !same(money ? j.moneyLimits : j.callLimits, value)) { setPhase('error'); return }
+          setSaved(value); setPhase('saved')
+        } catch { setPhase('error') }
+      }
+      const field = (name, label) => {
+        const route = name === 'provider' || name === 'model'
+        return h('label', { key: name }, kbt(label), h('input', {
+          type: money ? 'text' : 'number', inputMode: route ? 'text' : money ? 'decimal' : 'numeric',
+          ...(money ? { maxLength: route ? 160 : 17, autoComplete: 'off', spellCheck: false } : { min: 1, max: 100000, step: 1 }),
+          value: fields[name], disabled: pending || phase === 'conflict', 'data-kb': prefix + '-' + name,
+          onChange: e => { const text = e.target.value; setFields(old => ({ ...old, [name]: text, ...(route ? { rate: '' } : {}) })); setPhase('ready') },
+        }))
+      }
+      return h('section', { className: 'kba-card kba-rule', 'data-kb': money ? 'money-limits' : 'call-limits' },
+        h('strong', null, kbt(money ? 'tasks.money.title' : 'tasks.calls.title')),
+        h('p', null, kbt(money ? 'tasks.money.description' : 'tasks.calls.description')),
+        h('label', null, h('input', { type: 'checkbox', checked: enabled, disabled: pending || phase === 'conflict', onChange: e => { setEnabled(e.target.checked); setPhase('ready') } }), ' ', kbt(money ? 'tasks.money.enable' : 'tasks.calls.enable')),
+        enabled && money ? h(React.Fragment, null,
+          routes.length ? h('label', { className: 'kba-route-choice' }, kbt('tasks.money.route'),
+            h('select', { value: currentRoute, disabled: pending || phase === 'conflict', 'data-kb': 'money-route', onChange: e => {
+              const route = routes[Number(e.target.value)]
+              setFields(old => ({ ...old, provider: route?.provider ?? '', model: route?.model ?? '', rate: '' })); setPhase('ready')
+            } }, h('option', { value: -1 }, kbt('tasks.money.manual')), routes.map((r, i) => h('option', { key: i, value: i }, r.provider + ' · ' + r.model)))) : null,
+          h('div', { className: 'kba-call-fields kba-money-fields' }, field('provider', 'tasks.money.provider'), field('model', 'tasks.money.model')),
+          h('p', null, kbt('tasks.money.scope'))) : null,
+        enabled ? h('div', { className: money ? 'kba-call-fields kba-money-fields' : 'kba-rule-controls kba-call-fields' },
+          money ? field('rate', 'tasks.money.rate') : null, field('run', money ? 'tasks.money.run' : 'tasks.calls.run'), field('day', money ? 'tasks.money.day' : 'tasks.calls.day')) : null,
+        !valid ? h('p', { role: 'alert' }, kbt(money ? 'tasks.money.invalid' : 'tasks.calls.invalid')) : null,
+        phase === 'conflict' ? h('p', { role: 'alert' }, kbt('tasks.money.conflict')) :
+          !same(value, saved) || !valid ? h('button', { type: 'button', className: 'kba-btn', style: { justifySelf: 'start' }, disabled: pending || !valid, onClick: save }, kbt('tasks.calls.apply')) : null,
+        phase === 'saved' || phase === 'error' ? h('span', { role: phase === 'error' ? 'alert' : 'status' }, kbt(phase === 'error' ? 'tasks.module.error' : 'tasks.module.saved')) : null)
+    }
+
+    const KbToolLimits = ({ items, refresh }) => {
+      const [id, select] = React.useState('')
+      const [base, setBase] = React.useState(null)
+      const [value, setValue] = React.useState('')
+      const [phase, setPhase] = React.useState('ready')
+      const options = items.map(a => a._t).filter(t => t?.gate && !t.team && !t.suggested && !t.cloud && !t.published)
+      const task = options.find(t => t.id === id)
+      const text = key => kbt('tasks.tools.' + key)
+      const names = value.split(/[\s,]+/).filter(Boolean).sort()
+      const valid = names.length <= 64 && names.length === new Set(names).size && names.every(n => /^[a-zA-Z0-9_][a-zA-Z0-9_.:-]{0,159}$/.test(n))
+      const stale = phase === 'conflict' || (base && task?.updatedAt !== base.updatedAt)
+      const busy = phase === 'saving' || phase === 'loading'
+      const choose = async next => {
+        select(next); setBase(null); setValue(''); setPhase('ready')
+        if (!next) return
+        const t = options.find(row => row.id === next)
+        setPhase('loading')
+        try {
+          const r = await host.call('kybers/tasks', { action: 'draft-read', id: next })
+          if (!r?.ok || !r.revision || !r.updatedAt || r.updatedAt !== t.updatedAt) { setPhase('conflict'); return }
+          setBase({ updatedAt: r.updatedAt, revision: r.revision, names: [...(t.deniedTools || [])].sort() })
+          setValue((t.deniedTools || []).join(', ')); setPhase('ready')
+        } catch { setPhase('error') }
+      }
+      const save = async () => {
+        if (!base || !valid || busy || stale) return
+        setPhase('saving')
+        try {
+          const r = await host.call('kybers/tasks', { action: 'tool-restrict', id, revision: base.revision, expectedUpdatedAt: base.updatedAt, deniedTools: names })
+          if (!r?.ok || r.task?.active !== false || JSON.stringify(r.task.deniedTools || []) !== JSON.stringify(names)) { setPhase(r?.error === 'conflict' ? 'conflict' : 'error'); return }
+          await refresh(); setBase(null); select(''); setPhase('saved')
+        } catch { setPhase('error') }
+      }
+      if (!options.length && !id) return null
+      return h('section', { className: 'kba-card kba-rule', 'data-kb': 'tool-limits' },
+        h('strong', null, text('title')), h('p', null, text('info')),
+        h('div', { className: 'kba-rule-controls' }, h('select', { value: id, disabled: busy, style: { maxWidth: '100%', minWidth: 0 }, 'aria-label': text('choose'), onChange: e => choose(e.target.value) },
+          h('option', { value: '' }, text('choose')), options.map(t => h('option', { key: t.id, value: t.id }, t.name + ' · ' + (t.deniedTools?.length || 0))))),
+        base ? h('div', { className: 'kba-proposal' }, h('label', null, text('names'), h('textarea', { rows: 2, value, disabled: busy, readOnly: !!stale, spellCheck: false, onChange: e => { setValue(e.target.value); setPhase('ready') } })),
+          h('p', null, text('pause')), h('div', { className: 'kba-rule-controls' }, h('button', { type: 'button', className: 'kba-btn pri', disabled: busy || !!stale || !valid || JSON.stringify(names) === JSON.stringify(base.names), onClick: save }, text('save')))) : null,
+        stale || !valid || phase === 'error' ? h('span', { role: 'alert' }, text(stale ? 'conflict' : valid ? 'error' : 'invalid')) : phase === 'saved' ? h('span', { role: 'status' }, text('saved')) : null)
+    }
+
+    const KbAutomationRules = ({ items, onOpen, refresh }) => {
+      const [callCaps, setCallCaps] = React.useState(undefined)
+      const [moneyCaps, setMoneyCaps] = React.useState(undefined)
+      const [limit, setLimit] = React.useState(null)
+      const [saved, setSaved] = React.useState(null)
+      const [phase, setPhase] = React.useState('loading')
+      const [count, setCount] = React.useState(10)
+      const url = '/kybernos/automation-settings'
+      React.useEffect(() => {
+        const controller = new AbortController()
+        fetch(url, { cache: 'no-store', credentials: 'same-origin', signal: controller.signal })
+          .then(r => r.ok ? r.json() : null).then(j => {
+            if (controller.signal.aborted) return
+            if (!j || !j.ok || !Number.isInteger(j.failureLimit)) { setPhase('unavailable'); return }
+            if (j.callMeter === true) { setCallCaps(j.callLimits); setMoneyCaps(j.moneyLimits) }
+            setLimit(j.failureLimit); setSaved(j.failureLimit); setPhase('ready')
+          }).catch(() => { if (!controller.signal.aborted) setPhase('error') })
+        return () => controller.abort()
+      }, [])
+      const save = async () => {
+        if (phase === 'saving' || limit === null || limit === saved) return
+        setPhase('saving')
+        try {
+          const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ failureLimit: limit }) })
+          const j = r.ok ? await r.json() : null
+          if (!j || !j.ok || j.failureLimit !== limit) { setPhase('error'); return }
+          setSaved(limit); setPhase('saved')
+        } catch (e) { setPhase('error') }
+      }
+      return h('div', { className: 'kba-home', 'data-kb': 'automation-rules' },
+        phase === 'unavailable' || phase === 'loading' ? null : h('section', { className: 'kba-card kba-rule' },
+          h('strong', null, kbt('tasks.module.schedules')),
+          h('p', null, kbt('tasks.module.hold')),
+          limit === null ? null : h('div', { className: 'kba-rule-controls' },
+            h('select', { 'aria-label': kbt('tasks.module.hold'), value: limit, disabled: phase === 'saving', onChange: e => { setLimit(Number(e.target.value)); setPhase('ready') } },
+              Array.from({ length: 11 }, (_, n) => h('option', { key: n, value: n }, n === 0 ? kbt('tasks.module.off') : String(n)))),
+            h('button', { type: 'button', className: 'kba-btn', disabled: phase === 'saving' || limit === saved, onClick: save }, kbt('tasks.module.save'))),
+          phase === 'saved' || phase === 'error' ? h('span', { role: phase === 'error' ? 'alert' : 'status' }, kbt(phase === 'error' ? 'tasks.module.error' : 'tasks.module.saved')) : null),
+        callCaps !== undefined ? h(KbCallLimits, { initial: callCaps, url }) : null,
+        moneyCaps !== undefined ? h(KbCallLimits, { initial: moneyCaps, url, money: true }) : null,
+        h(KbToolLimits, { items, refresh }),
+        h('section', { className: 'kba-card kba-jcard kba-home-group' },
+          h('h2', null, kbt('tasks.module.permissions')),
+          items.length === 0 ? h('div', { className: 'kba-empty' }, kbt('tasks.module.empty')) : null,
+          items.slice(0, count).map(a => h('button', { type: 'button', className: 'kba-jrow', key: a.id, onClick: () => onOpen(a.id) },
+            h('span', { className: 'kba-jname' }, a.name),
+            h('span', { className: 'kba-jwhen' }, kbt(a._t.approvals === 'auto' ? 'tasks.module.auto' : 'tasks.module.ask')))),
+          count < items.length ? h('button', { type: 'button', className: 'kba-btn', onClick: () => setCount(count + 10) }, kbt('tasks.home.more')) : null))
+    }
+
+    const KbTaskVersions = ({ task, onCreated, notify }) => {
+      const [snapshot, setSnapshot] = React.useState(null)
+      const [fields, setFields] = React.useState(null)
+      const [phase, setPhase] = React.useState('loading')
+      const [open, setOpen] = React.useState(false)
+      const [reload, setReload] = React.useState(0)
+      const lock = React.useRef(false)
+      const eligible = !!task.gate && !task.team && !task.cloud && !task.published
+      const text = key => kbt('tasks.proposal.' + key)
+      React.useEffect(() => {
+        if (!eligible) return
+        let alive = true
+        setPhase('loading')
+        host.call('kybers/tasks', { action: 'draft-read', id: task.id }).then(r => {
+          if (!alive) return
+          if (!r?.ok || !r.revision || !r.updatedAt) { setPhase('failed'); return }
+          setSnapshot(r)
+          setFields({ name: r.draft?.name ?? task.name, prompt: r.draft?.prompt ?? task.prompt })
+          setOpen(!!r.draft); setPhase('ready')
+        }).catch(() => { if (alive) setPhase('failed') })
+        return () => { alive = false }
+      }, [task.id, reload, eligible])
+      const draft = snapshot?.draft
+      const busy = phase === 'saving' || phase === 'loading'
+      const conflict = phase === 'conflict' || (snapshot && snapshot.updatedAt !== task.updatedAt)
+      const blocked = busy || conflict || phase === 'failed'
+      const changed = fields && (fields.name !== (draft ?? task).name || fields.prompt !== (draft ?? task).prompt)
+      const submit = async op => {
+        if (lock.current || blocked || !snapshot) return
+        lock.current = true; setPhase('saving')
+        try {
+          const r = await host.call('kybers/tasks', { action: 'draft-' + op, id: task.id, key: draft?.key ?? null,
+            revision: snapshot.revision, expectedUpdatedAt: snapshot.updatedAt, ...(op === 'save' ? { draft: fields } : {}) })
+          if (!r?.ok) { setPhase(r?.error === 'conflict' ? 'conflict' : r?.error === 'private content' ? 'private' : r?.error === 'unchanged' ? 'unchanged' : 'failed'); return }
+          if (op === 'publish') {
+            if (r.task?.active !== false || r.task.id !== task.id) { setPhase('failed'); return }
+            notify(text('published')); setOpen(false); setSnapshot(null); await onCreated(); setReload(n => n + 1); return
+          }
+          if (op === 'discard') { setReload(n => n + 1); return }
+          if (!r.draft?.key) { setPhase('failed'); return }
+          setSnapshot({ ...snapshot, draft: r.draft }); setFields({ name: r.draft.name, prompt: r.draft.prompt }); setPhase('saved')
+        } catch { setPhase('failed') } finally { lock.current = false }
+      }
+      const button = (key, click, disabled = false, primary = false) => h('button', { type: 'button', className: 'kba-btn' + (primary ? ' pri' : ''), 'data-kb': 'draft-' + key, disabled: busy || disabled, onClick: click }, text(key))
+      const field = (key, maxLength) => h('label', null, text(key), h(key === 'name' ? 'input' : 'textarea', {
+        'data-kb': 'draft-' + key, value: fields[key], maxLength, readOnly: !!blocked || !!draft?.stale, rows: key === 'prompt' ? 5 : undefined,
+        onChange: e => { setFields({ ...fields, [key]: e.target.value }); setPhase('ready') }
+      }))
+      return h('section', { className: 'kba-versions', 'data-kb': 'local-versions' },
+        eligible && (conflict || phase === 'failed') ? h('div', { className: 'kba-rule-controls', role: 'alert' }, text(conflict ? 'conflict' : 'failed'), button('reload', async () => { await onCreated(); setReload(n => n + 1) })) : null,
+        eligible && snapshot && fields ? (!open ? button(draft ? 'resume' : 'open', () => setOpen(true), blocked, true) : h('section', { className: 'kba-proposal' },
+          h('div', { className: 'kba-version-grid' },
+            h('div', { className: 'kba-card kba-version' }, h('strong', null, kbt('tasks.versions.current')), h('span', null, task.name), h('small', null, kbScheduleLabel(task)), h('pre', null, task.prompt)),
+            h('div', { className: 'kba-card kba-version' }, h('strong', null, text('title')), field('name', 120), field('prompt', 8000))),
+          h('p', null, text(draft?.stale ? 'stale' : 'info')),
+          ['saved','private','unchanged'].includes(phase) ? h('strong', { role: phase === 'saved' ? 'status' : 'alert' }, text(phase)) : null,
+          phase === 'confirm' || phase === 'remove' ? h('div', { className: 'kba-rule-controls' }, h('strong', null, text(phase)), button('cancel', () => setPhase('ready')), button(phase === 'confirm' ? 'accept' : 'delete', () => submit(phase === 'confirm' ? 'publish' : 'discard'), blocked, true)) :
+            h('div', { className: 'kba-rule-controls' },
+              !draft?.stale ? button('save', () => submit('save'), blocked || !changed || !fields.name.trim() || !fields.prompt.trim(), !draft || changed) : null,
+              draft && !draft.stale ? button('publish', () => setPhase('confirm'), blocked || changed, !changed) : null,
+              draft && !changed ? button('history', () => setOpen(false)) : null,
+              draft ? button('discard', () => setPhase('remove'), blocked) : button('cancel', () => { setOpen(false); setFields({ name: task.name, prompt: task.prompt }); setPhase('ready') })))) : null,
+        !open || !eligible ? h(KbVersionHistory, { key: task.updatedAt, task, onCreated }) : null)
+    }
+
+    const KbVersionHistory = ({ task, onCreated }) => {
+      const [history, setHistory] = React.useState(null)
+      const [selected, setSelected] = React.useState(0)
+      const [phase, setPhase] = React.useState('loading')
+      const lock = React.useRef(false)
+      React.useEffect(() => {
+        let alive = true
+        host.call('kybers/tasks', { action: 'versions', id: task.id }).then(r => {
+          if (!alive) return
+          if (!r?.ok || !Array.isArray(r.versions)) { setPhase('unavailable'); return }
+          setHistory(r); setPhase('ready')
+        }).catch(() => { if (alive) setPhase('unavailable') })
+        return () => { alive = false }
+      }, [task.id])
+      if (!history) return h('div', { className: 'kba-empty', role: 'status' }, kbt(phase === 'loading' ? 'tasks.versions.loading' : 'tasks.versions.unavailable'))
+      const row = history.versions[selected]
+      const copy = async () => {
+        if (lock.current || !row || phase !== 'ready') return
+        lock.current = true
+        setPhase('saving')
+        try {
+          const r = await host.call('kybers/tasks', { action: 'version-restore', id: task.id, key: row.key, expectedUpdatedAt: history.updatedAt })
+          if (r?.ok && r.task?.active === false) { setPhase('created'); onCreated(); return }
+        } catch { /* Do not retry an uncertain create. */ }
+        setPhase('failed')
+      }
+      const preview = (label, data, revision) => h('section', { className: 'kba-card kba-version' },
+        h('strong', null, label), kbRevisionLabel(revision), h('span', null, data.name), h('small', null, kbScheduleLabel(data)), h('pre', null, data.prompt))
+      return h(React.Fragment, null,
+        h('p', null, kbt('tasks.versions.info')),
+        !row ? h('div', null, kbRevisionLabel(history.revision), h('p', null, kbt('tasks.versions.empty'))) : h(React.Fragment, null,
+          h('select', { 'aria-label': kbt('tasks.versions.previous'), value: selected, disabled: phase !== 'ready', onChange: e => setSelected(Number(e.target.value)) },
+            history.versions.map((r, i) => h('option', { key: r.key, value: i }, (history.versions.length - i) + ' · ' + kbWhenOf(r.at)))),
+          h('div', { className: 'kba-version-grid' }, preview(kbt('tasks.versions.previous'), row.draft, row.revision), preview(kbt('tasks.versions.current'), task, history.revision)),
+          h('p', null, kbt('tasks.versions.note')),
+          phase === 'created' || phase === 'failed' ? h('strong', { role: 'status' }, kbt(phase === 'created' ? 'tasks.versions.created' : 'tasks.versions.failed')) :
+            h('button', { type: 'button', className: 'kba-btn pri', 'data-kb': 'version-copy', disabled: phase !== 'ready', onClick: copy }, kbt('tasks.versions.copy'))))
+    }
+
     const ScheduledTasksPage = () => {
       const tasksPair = React.useState(null)
       const tasks = tasksPair[0]
@@ -29625,8 +30069,16 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // What the journals of the runs drawn in the list say, the newest of each automation first: a run that started and then failed is « ok » in the history, and never on this page.
       const listSumPair = React.useState(() => { const o = {}; kbRunsCache.forEach((v, k) => { o[k] = v }); return o })
       const listSums = listSumPair[0]
-      const listRuns = (Array.isArray(tasks) ? tasks : []).map((t) => kbRunsOf(t !== null && typeof t === 'object' ? t.history : null).slice(0, 10))
-      const listRunIds = Array.from({ length: 10 }, (x, i) => listRuns.map((r) => (r[i] !== undefined ? r[i].sessionId : null))).flat().filter((x) => x !== null)
+      // Keep navigation stable across refreshes and preserve the original page without Tables.
+      const [moduleMode] = React.useState(() => typeof window !== 'undefined' && !!window.__KB_TABLES__)
+      const sectionPair = React.useState(moduleMode ? 'home' : 'yours')
+      const section = sectionPair[0]
+      const setSection = sectionPair[1]
+      // Cards request their own visible journals. A global failure filter needs all latest verdicts.
+      const scanFailures = Array.isArray(tbAuto[0].types) && tbAuto[0].types.includes('attention')
+      const readList = detail === null && (section === 'journal' || (section === 'yours' && (boardView !== 'cards' || scanFailures)))
+      const listRuns = (readList && Array.isArray(tasks) ? tasks : []).map((t) => kbRunsOf(t !== null && typeof t === 'object' ? t.history : null).slice(0, 10))
+      const listRunIds = Array.from({ length: 10 }, (x, i) => listRuns.map((r) => kbRunLookup(r[i]))).flat().filter((x) => x !== null)
       React.useEffect(() => kbRunsRead(listRunIds, (add) => listSumPair[1]((prev) => Object.assign({}, prev, add))), [listRunIds.join(',')])
       // The computer's load, for the banner: an automation held back by the cap is not a stopped scheduler.
       const machineLoadPair = React.useState(null)
@@ -29698,10 +30150,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const runSelPair = React.useState({})
       const runSel = runSelPair[0]
       const setRunSel = runSelPair[1]
-      // Yours (the automations) or Discover (templates)
-      const sectionPair = React.useState('yours')
-      const section = sectionPair[0]
-      const setSection = sectionPair[1]
       // Team: what the page knows of the team before its tab is opened (the segment's initial and count), and the request of a row of Yours
       // (« Propose to team… ») to open the tab with the Propose sheet. A server or a build without the Team routes hides the segment altogether.
       const team = kbtaUseSummary(section)
@@ -30009,9 +30457,10 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // Team: « Propose to team… » (a row, or the menu of the page of an automation) opens the Team tab with the Propose sheet on that automation.
       const proposeTask = (id) => { setDetail(null); setNodeSel(null); setSection('team'); setProposeReq({ taskId: id, n: Date.now() }) }
       // Team: the cloud computer an installed copy is sent to follows the page's own « Where it runs » order (linked and paused here first).
-      const cloudLink = async (id, cloud) => {
+      const cloudLink = async (id, cloud, onLinked) => {
         let r = null
         try { r = await host.call('kybers/tasks', { action: 'cloud-link', id, cloud }) } catch (e) { r = null }
+        if (r?.ok && onLinked) onLinked(r.task?.cloud)
         return r !== null && r !== undefined && r.ok === true
       }
 
@@ -30057,7 +30506,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const cloudWait = cloudLinked === true && kbwPending(cloudAsksPair[0][t.cloud.computerId], t.id).length > 0
         const cloudHist = cloudLinked === true ? kbwHistoryOf(cloudRunsPair[0][t.cloud.computerId], t.id) : null
         const newest = kbRunsOf(t.history)[0]
-        const failed = (last !== null && last.status === 'error') || cloudBad === true || (cloudLinked !== true && newest !== undefined && newest.sessionId !== null && kbRunState(newest, listSums[newest.sessionId]) === 'failed')
+        const failed = (last !== null && last.status === 'error') || cloudBad === true || (cloudLinked !== true && newest !== undefined && newest.sessionId !== null && kbRunState(newest, kbRunSummary(newest, listSums)) === 'failed')
         let lastLabel = kbt('tasks.no.session')
         let lastCls = ''
         if (runIds.indexOf(t.id) >= 0) { lastLabel = kbt('tasks.board.chip.running'); lastCls = 'run' }
@@ -30276,12 +30725,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const viewBtns = [viewBtn('flow', 'flowView'), viewBtn('text', 'textView'), viewBtn('code', 'codeView')]
         const frame = (inner) => h('div', { className: 'kbfc kbfc-frame', 'data-kb': 'flow-frame' }, h('div', { className: 'kbfc-body' }, inner), h('div', { className: 'kbfc-tools' }, viewBtns), h('span', { className: 'kbfc-note' }, kbt('tasks.flow.hint')))
         const folderOf = (() => { const c = kbWsChoice(t.workspaceHint, kbPinsSnapshots().items); return c.kind === 'ws' ? c.name : kbt(c.kind === 'gone' ? 'tasks.ws.meta.gone' : 'tasks.ws.meta.dedicated') })()
-        const bodyEl = tab === 'overview'
+        const bodyEl = tab === 'versions' ? h(KbTaskVersions, { key: t.id, task: t, onCreated: refresh, notify: toast }) : tab === 'overview'
           ? h(KbAutoSheet, { key: t.id, task: t, uses: wfUses, sums: wfSums, logos: appLogos, scheduleLabel: kbScheduleLabel(t), nextRun: t.nextRun ? kbWhenOf(t.nextRun) : '', machineTz: kbMachineTz(), folderText: folderOf, steps: kbTaskSteps(t).length,
             onEditChat: () => editInChat(t), onEditText: () => { setView('text'); setTab('flow'); setNodeSel(null) }, onEdit: () => setModal(t), onWorkflow: () => setTab('flow'), onSessions: () => setTab('sessions'),
             onCreateHook: () => { setTab('flow'); genHook() }, onShowHook: () => { setTab('flow'); setNodeSel('hook') },
             whereBody: h(KbWhereTab, { key: t.id, bare: true, task: t, computers: computersPair[0].list, connected: computersPair[0].connected === true, tasks: tasks,
-              link: async (cloud) => { let r = null; try { r = await host.call('kybers/tasks', { action: 'cloud-link', id: t.id, cloud }) } catch (e) { r = null } return r !== null && r !== undefined && r.ok === true },
+              link: (cloud, onLinked) => cloudLink(t.id, cloud, onLinked),
               setTeam: async (team) => { let r = null; try { r = await host.call('kybers/tasks', { action: 'team-set', id: t.id, team }) } catch (e) { r = null } return r !== null && r !== undefined && r.ok === true },
               onChanged: refresh }) })
           : tab === 'sessions'
@@ -30326,7 +30775,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                           })))))))
         return h('div', { className: 'kba-detail' },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--dsw-alias-label-secondary)', flexWrap: 'wrap' } },
-            h('button', { type: 'button', className: 'kba-crumb', onClick: () => { setDetail(null); setNodeSel(null) } }, 'Automations'),
+            h('button', { type: 'button', className: 'kba-crumb', onClick: () => { setDetail(null); setNodeSel(null) } }, kbt('tasks.module.yours')),
             h('span', null, '/'),
             h('span', { style: { color: 'var(--dsw-alias-label-primary)' } }, kbCoreName(t, kbTplPick) || t.id)),
           h('div', { className: 'kba-dhead' },
@@ -30373,7 +30822,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           h('div', { className: 'kba-sub', role: 'tablist', 'data-kb': 'detail-tabs' },
             h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'overview' ? 'true' : 'false', className: tab === 'overview' ? 'on' : '', 'data-kb': 'tab-overview', onClick: () => setTab('overview') }, kbe('Overview')),
             h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'flow' ? 'true' : 'false', className: tab === 'flow' ? 'on' : '', 'data-kb': 'tab-flow', onClick: () => setTab('flow') }, kbt('tasks.tab.workflow')),
-            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'sessions' ? 'true' : 'false', className: tab === 'sessions' ? 'on' : '', 'data-kb': 'tab-sessions', onClick: () => setTab('sessions') }, kbt('tasks.tab.sessions').replace('{n}', String(t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' ? kbwRunsFor(cloudRunsPair[0][t.cloud.computerId], t.id).length : kbRunsOf(t.history).length)))),
+            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'sessions' ? 'true' : 'false', className: tab === 'sessions' ? 'on' : '', 'data-kb': 'tab-sessions', onClick: () => setTab('sessions') }, kbt('tasks.tab.sessions').replace('{n}', String(t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' ? kbwRunsFor(cloudRunsPair[0][t.cloud.computerId], t.id).length : kbRunsOf(t.history).length))),
+            moduleMode && !t.cloud && !t.published && !t.suggested && !kbIsReminder(t) ? h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'versions', className: tab === 'versions' ? 'on' : '', 'data-kb': 'tab-versions', onClick: () => setTab('versions') }, kbt('tasks.versions.title')) : null),
           h('div', { className: 'kba-body' }, bodyEl),
           (msg !== null ? h('div', { className: 'kba-toast', role: 'status' }, h('span', { className: 'kba-kdot ok' }), h('span', { style: { flex: 1 } }, msg), h('button', { type: 'button', 'aria-label': kbt('tasks.dismiss'), onClick: () => setMsg(null) }, '\u2715')) : null),
           (confirmAsk !== null ? h(KbConfirm, { title: confirmAsk.title, body: confirmAsk.body, confirmLabel: confirmAsk.confirmLabel, onConfirm: confirmAsk.onConfirm, onClose: () => setConfirm(null) }) : null),
@@ -30425,11 +30875,17 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         }))
       // The tabs (list item 07, mockup 2026-11-24): Suggestions with its count first while something waits, then the automations (« Active » on a phone, where the tab is short), the Journal, Discover, and the Team segment.
       const autoTabs = [
+        list.length > 0 ? { id: 'home', label: kbt('tasks.home.title') } : null,
         waitingCount > 0 ? { id: 'suggestions', label: kbt('tasks.tab.suggestions').replace('{n}', String(waitingCount)) } : null,
         { id: 'yours', label: kbt(kbOnPhone() === true ? 'tasks.tab.active' : 'tasks.tab.yours') },
         list.length > 0 ? { id: 'journal', label: kbt('tasks.tab.journal') } : null,
         { id: 'discover', label: kbt('tasks.tab.discover') },
       ]
+      const moduleTabs = ['home', 'yours', 'journal', 'rules', 'discover', 'settings'].map((id) => ({ id, label: kbt(id === 'home' ? 'tasks.home.title' : 'tasks.module.' + id) }))
+      const moduleSection = section === 'team' ? 'yours' : section === 'suggestions' ? 'home' : section
+      const moduleExtra = moduleSection === 'home' && waitingCount > 0
+        ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'section-suggestions', 'aria-pressed': section === 'suggestions', onClick: () => setSection(section === 'suggestions' ? 'home' : 'suggestions') }, kbt('tasks.tab.suggestions').replace('{n}', String(waitingCount)))
+        : moduleSection === 'yours' && team.phase !== 'absent' ? h(KbTabsBar, { dataKb: 'automation-ownership', value: section === 'team' ? 'team' : 'personal', onChange: () => setSection('yours'), tabs: [{ id: 'personal', label: kbt('tasks.tab.yours') }], extra: [kbtaSegment(team, section, () => setSection('team'))] }) : null
       // The Journal: what each automation did last, newest first, in the words of the list (a paused or failed one says so); a row opens the automation on its sessions.
       const kbaJournal = () => h('div', { className: 'kba-card kba-lcard kba-jcard', 'data-kb': 'automations-journal' },
         kbJournalOrder(items).map((a) => h('button', { key: a.id, type: 'button', className: 'kba-jrow', 'data-kb': 'journal-row', onClick: () => { setDetail(a.id); setTab('sessions'); setNodeSel(null) } },
@@ -30448,7 +30904,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
               // The empty « Yours » tab already shows the home the « ? » would open: there the button would do nothing visible, so it is not drawn (UJ-15).
               // On a phone the home below is cut down to its three doors and its button, and the words that were around them wait behind this « ? ».
               (list.length === 0 && section === 'yours' ? (kbOnPhone() ? kbPagePill('automations', kbt('tasks.subtitle'), kbDomainTitle('tasks', kbt('tasks.title'))) : null) : h(KbHelpButton, { open: guide === true, dataKb: 'automation-help', title: kbt('tasks.help'), onClick: () => setGuide(guide === false) })))),
-          h(KbSettingsGear, { page: 'kybernos-automations', dataKb: 'automations-settings' }),
+          moduleMode ? null : h(KbSettingsGear, { page: 'kybernos-automations', dataKb: 'automations-settings' }),
           h(KbModuleActions, { id: 'tasks', title: kbDomainTitle('tasks', kbt('tasks.title')) }),
           (list.length > 0 && section === 'yours'
             ? h(KbToolbar, {
@@ -30469,18 +30925,34 @@ function renderScene(ctx, W, H, bricks, cam, opts){
               total: items.length, shown: filtered.length,
               trailing: autoActions,
             })
-            : h('div', { className: 'kb6-headacts' }, autoActions))),
+            : section === 'rules' || section === 'settings' ? null : h('div', { className: 'kb6-headacts' }, autoActions))),
         // Aide ( ? ) : l'accueil onboarding rouvre AU-DESSUS de la liste, sur chaque onglet ;
         // seul l'onglet « Yours » vide l'a déjà à l'écran (et n'a alors pas de « ? »).
         (guide === true && !(list.length === 0 && section === 'yours') ? kbaOnboard(true) : null),
         h('div', { className: 'kbld-row' },
-          h(KbTabsBar, { dataKb: 'automations-sections', value: section, onChange: setSection, tabs: autoTabs, extra: [kbtaSegment(team, section, () => setSection('team'))] }),
+          moduleMode ? h(KbTabsBar, { dataKb: 'automations-module', value: moduleSection, onChange: setSection, tabs: moduleTabs }) : h(KbTabsBar, { dataKb: 'automations-sections', value: section, onChange: setSection, tabs: autoTabs, extra: [kbtaSegment(team, section, () => setSection('team'))] }),
           h(KbLoadStrip, { load: machineLoadPair[0], computers: computersPair[0].list, computersAt: computersPair[0].at })),
-        // Barre unifiée (comme Projets et Kybers) : les anciens chips
+        moduleMode ? moduleExtra : null,
         sugEl,
         initEl,
         (section === 'suggestions' ? (sug.length === 0 && initEl === null ? h('div', { className: 'kba-card' }, h('div', { className: 'kba-empty', 'data-kb': 'suggestions-empty' }, kbt('tasks.sug.tabempty'))) : null)
-          : section === 'journal' ? kbaJournal()
+          : section === 'settings' ? h(KbAutomationsSettings)
+          : moduleMode && section !== 'discover' && section !== 'team' && loadErr !== null ? kbaLoadError()
+          : moduleMode && (section === 'rules' || section === 'journal') && tasks === null ? kbaSkeleton()
+          : section === 'rules' ? h(KbAutomationRules, { items, refresh, onOpen: (id) => { setDetail(id); setTab('overview'); setNodeSel(null) } })
+          : section === 'home' && loadErr !== null ? kbaLoadError()
+          : section === 'home' && list.length > 0 ? h(KbAutomationHome, {
+            tasks: items.map((item) => ({ ...item._t, name: item.name })), sums: listSums, onList: () => setSection('yours'),
+            onOpen: (row) => {
+              const task = list.find((entry) => entry.id === row.id)
+              if (!task) return
+              if (row.reason === 'approval') gateSetOpen(task, true)
+              setTab(row.reason === 'failure' || row.reason === 'started' ? 'sessions' : 'overview')
+              setNodeSel(null)
+              setDetail(task.id)
+            },
+          })
+          : section === 'journal' ? (list.length === 0 ? h('div', { className: 'kba-empty' }, kbt('tasks.module.noRuns')) : kbaJournal())
           : section === 'team' ? h(KbTeamAutomations, { sum: team, tasks, computers: computersPair[0].list, connected: computersPair[0].connected === true, req: proposeReq, onReq: () => setProposeReq(null), notify: toast, refreshTasks: refresh, link: cloudLink, onOpenYours: () => { setSection('yours') } }) : section === 'discover' ? h(KbDiscover, { onUse: useTemplate }) : kbListState(tasks, loadErr) === 'loading' ? (boardView === 'list' ? kbaSkeleton() : kbBoardSkeleton(boardView)) : kbListState(tasks, loadErr) === 'error' ? kbaLoadError() : (list.length === 0 || filtered.length === 0)
           ? (list.length === 0
             ? kbaOnboard(false)
@@ -45619,6 +46091,32 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-last.run{color:var(--dsw-alias-label-primary)}
 /* The suggested automations: a dashed card above the list, as the suggested skills. */
 /* The Journal tab: one row per automation, its name and what it did last (the words of the list). */
+@media(max-width:600px){
+.kba-root [data-kb="automations-sections"].kba-sub{flex-wrap:wrap;max-height:none;height:auto;justify-content:center}
+.kba-root [data-kb="automations-sections"].kba-sub>button{padding-inline:7px;min-height:44px}
+.kba-root>.kb6-headrow>.kb6-headcol{flex:1 1 auto;min-width:0;width:auto}
+.kba-home{padding-bottom:64px}
+}
+.kba-root [data-kb="automations-module"].kba-sub{flex-wrap:wrap!important;height:auto;max-height:none;max-width:100%}
+.kba-root .kba-rule{display:grid;gap:12px;padding:16px;align-items:start}
+.kba-rule p{margin:0;color:var(--dsw-alias-label-secondary);line-height:1.5}
+.kba-rule-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kba-rule-controls select{background:var(--dsw-alias-bg-layer-1);color:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font:inherit;padding:6px}
+@media(max-width:680px){.kba-root [data-kb="automations-module"].kba-sub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;box-sizing:border-box}.kba-root [data-kb="automations-module"].kba-sub>button{padding-inline:3px;white-space:normal;overflow-wrap:anywhere;min-height:44px;justify-content:center;font-size:13px}}
+.kba-route-choice{display:grid;min-width:0;gap:6px}
+.kba-route-choice select{box-sizing:border-box;min-width:0;width:100%;max-width:100%;padding:8px;font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px}
+.kba-money-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:12px;align-items:end}
+.kba-money-fields input{min-width:0}
+.kba-call-fields label{display:grid;gap:6px;min-width:0;flex:0 1 155px}
+.kba-call-fields input{box-sizing:border-box;width:100%;min-height:40px;padding:8px;font:inherit;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px}
+.kba-home{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.kba-home .kba-home-group{padding:0;gap:0}
+.kba-home-group h2{margin:0;padding:14px 16px;font-size:1em;font-weight:650;color:var(--dsw-alias-label-primary)}
+.kba-home .kba-jname,.kba-home .kba-jwhen{overflow-wrap:anywhere}
+.kba-home .kba-jwhen{max-width:48%}
+.kba-home .kba-jrow>svg{flex:none;color:var(--kybernos-accent)}
+.kba-home .kba-btn{align-self:center;margin:8px;min-height:40px}
+.kba-home>.kba-card.kba-jrow{border:1px solid var(--dsw-alias-border-l1);flex-direction:row}
 .kba-jcard{display:flex;flex-direction:column;padding:2px 0}
 .kba-jrow{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;width:100%;min-height:52px;padding:8px 16px;border:0;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
 .kba-jrow:first-child{border-top:0}
@@ -45796,6 +46294,24 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-crumb{border:0;background:transparent;color:var(--dsw-alias-label-secondary);padding:0;font:inherit;font-size:13px;cursor:pointer}
 .kba-crumb:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}
 /* détail */
+.kba-versions{display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-height:0;overflow:auto;padding:2px 2px 24px;color:var(--dsw-alias-label-primary)}
+.kba-versions>*{flex:none;box-sizing:border-box;max-width:100%}
+.kba-versions p,.kba-version small{margin:0;color:var(--dsw-alias-label-secondary);line-height:1.55}
+.kba-versions select{font:inherit;background:var(--dsw-alias-bg-layer-1);color:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px}
+.kba-proposal{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%}
+.kba-proposal label{display:grid;gap:6px;min-width:0}
+.kba-proposal :is(input,textarea){font:inherit;color:inherit;line-height:1.5;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:9px;background:var(--dsw-alias-bg-layer-1);resize:vertical}
+.kba-proposal .kba-rule-controls strong{width:100%;line-height:1.5}
+.kba-version-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;width:100%}
+.kba-version-grid .kba-version{display:flex;flex-direction:column;gap:8px;padding:16px;overflow-wrap:anywhere;min-width:0}
+.kba-version pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.55}
+@media(max-width:640px){
+.kba-detail:has(.kba-versions){overflow-y:auto;overflow-x:hidden}
+.kba-detail:has(.kba-versions)>*{flex:none}
+.kba-detail .kba-body:has(.kba-versions){flex:0 0 auto;min-height:auto}
+.kba-detail .kba-versions{overflow:visible}
+.kba-detail .kba-versions :is(select,button){min-height:44px}
+.kba-detail [data-kb="detail-tabs"].kba-sub:has([data-kb="tab-versions"]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;height:auto;max-height:none;box-sizing:border-box}.kba-detail [data-kb="detail-tabs"]>button{min-height:40px;justify-content:center}}
 .kba-detail{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;box-sizing:border-box;padding:16px 28px 20px}
 .kba-detail>.kba-sub{margin:0}
 .kba-dhead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;column-gap:10px}
@@ -45866,6 +46382,9 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kbtd-qo{color:var(--dsw-alias-label-secondary);font-size:12.5px;line-height:1.45}
 .kbtd-ul{margin:0;padding-left:18px;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:4px}
 .kbcc{display:flex;flex-direction:column;gap:12px;min-width:0}
+.kbcc-pages{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;font-variant-numeric:tabular-nums}
+.kbcc-pages .kba-btn:disabled{opacity:.55;cursor:default}
+@media(max-width:480px){.kbcc-pages .kba-btn{min-height:44px}}
 .kbcc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:14px}
 .kbcc-card{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:calc(var(--dsw-radius-md,12px)*4/3);background:var(--dsw-alias-bg-layer-1);cursor:pointer;min-width:0}
 .kbcc-card:hover,.kbcc-card:focus-visible{border-color:var(--kybernos-accent,var(--dsw-alias-brand-primary));outline:none}
