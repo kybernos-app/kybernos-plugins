@@ -181,7 +181,7 @@ const tree = kbEquipeModel(byId, 'root', word, NOW)
   assert.match(src, /'data-kb': 'subagents-interrupted'/, 'interrupted agents get their own pinned block')
   assert.match(src, /'data-kb': 'subagents-inactive'/, 'idle/external agents and partial teams get their own inactive block')
   assert.match(src, /'data-kb': 'subagents-errors'/, 'failed agents get their own folded block')
-  assert.match(src, /else if \(!orphanIdSet\.has\(n\.id\)\) out\.push\(\.\.\.drawAgent\(n, mode\)\)/, 'a pinned orphan is not drawn a second time under its parent')
+  assert.match(src, /else if \(!orphanIdSet\.has\(n\.id\)\) out\.push\(\.\.\.drawAgent\(n, mode, teamId\)\)/, 'a pinned orphan is not drawn a second time under its parent')
 ok('the section is « Subagents », agents open natively, the duplicate native list is hidden only while the merge renders')
 }
 
