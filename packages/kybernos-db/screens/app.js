@@ -64,6 +64,7 @@ A.close = () => $('#dlg').close();
 /* a table that holds one record, like settings: `single` in its layout. It has no list: asking for the table opens the record, on the whole page */
 const oneOf = d => !!d && LAY[d.key]?.single === true;
 const go = (o, force) => {
+  if (o.page === 'home') o = PARTS.homeRoute?.() || o;
   if (oneOf(DT[o.dt]) && !o.name) o = { ...o, name: DT[o.dt].rows[0]?.name || '*' };
   if (S.dirty && !force) { A._go = o; return dlg(T('Unsaved changes'), `<p>${T('This record has changes that are not saved.')}</p>`, `<button class="bt soft" data-a="discard">${T('Discard')}</button><button class="bt dark" data-a="saveGo">${T('Save')}</button>`, 'sm'); }
   remember(); const { full, keep: kp, ...q } = o, was = S.dt, same = S.page === 'doc' && q.dt === S.dt && (!S.name || S.peek), pk = same && !!q.name && !full && !LAY[DT[q.dt].key]?.page && !oneOf(DT[q.dt]), open = S.peek && S.name;

@@ -44,7 +44,7 @@ function bBlock(b, i) {
   return `<div class="bk w${b.w || BT[b.t][2]}" data-bk="${i}"${BR ? ' draggable="true"' : ''}>${c}</div>`;
 }
 const boardHtml = () => `<div class="gd">${board().map(bBlock).join('') || `<p class="hint">${T('This page is empty. Add a block to start.')}</p>`}</div>`;
-/* a page of blocks is changed with Kaby Comment only: click a block, then ask or use the actions of the box */
+/* Kaby Comment can edit a block on Home or on the table dashboard. */
 const isBoard = () => S.page === 'home' || S.page === 'doc' && S.view === 'dashboard' && !S.name;
 function bTools() {
   if (!isBoard()) return ''; const i = BR.el?.matches?.('.bk') ? +BR.el.dataset.bk : -1, l = board(), b = (a, i, t) => `<button class="bt soft" data-a="${a}">${ic(i, 14)}<span>${t}</span></button>`, x = (a, i, t, off) => `<button class="ib soft" data-a="${a}" aria-label="${t}"${off ? ' disabled' : ''}>${ic(i, 15)}</button>`;
@@ -68,6 +68,7 @@ function bForm() {
   const b = BE.b, d = DT[b.dt], sel = (l, k, o, v) => `<label class="fd"><span>${l}</span><span class="qf sel w"><select data-bf="${k}">${o.map(([x, t]) => `<option value="${h(x)}"${x === v ? ' selected' : ''}>${h(t)}</option>`).join('')}</select>${ic('chevrons-up-down', 14)}</span></label>`, data = !['links', 'text', 'panel'].includes(b.t);
   if (b.t === 'bars' && !byF(d).some(f => f.n === b.by)) b.by = byF(d)[0]?.n; const st = d?.status && data ? fld(d, d.status).o : null, cur = st && (b.f || []).find(f => f[0] === d.status && f[1] === '=')?.[2];
   dlg(BE.i < 0 ? T('Add Block') : T('Change Block'), `${sel(T('Type'), 't', Object.entries(BT).filter(([k]) => k === 'panel' ? b.t === k : k !== 'donut' || !d || d.status).map(([k, v]) => [k, v[0]]), b.t)}${data ? sel(T('Records'), 'dt', Object.keys(DT).filter(n => (b.t !== 'donut' || DT[n].status) && (b.t !== 'bars' || byF(DT[n]).length)).map(n => [n, n]), b.dt) : ''}${b.t === 'bars' ? sel(T('Group by'), 'by', byF(d).map(f => [f.n, f.l]), b.by) : ''}${st && b.t !== 'donut' ? sel(fld(d, d.status).l, 'st', [['', T('Any')], ...st.map(o => [o, o])], cur || '') : ''}<label class="fd"><span>${T('Title')}</span><input class="in" data-bf="l" value="${h(b.l)}" placeholder="${h(bTitle({ ...b, l: '' }))}"></label>${b.t === 'text' ? `<label class="fd"><span>Text</span><textarea class="in" data-bf="text">${h(b.text)}</textarea></label>` : ''}`, `<button class="bt soft" data-a="close">${T('Cancel')}</button><button class="bt dark" data-a="bsave">${T('Save')}</button>`, 'sm');
+  if (BE.i < 0) PARTS.blockModes?.();
 }
 document.addEventListener('input', e => { const k = e.target.dataset?.bf; if (k && e.target.tagName !== 'SELECT') BE.b[k] = e.target.value; });
 document.addEventListener('change', e => { const k = e.target.dataset?.bf, v = e.target.value; if (!k || e.target.tagName !== 'SELECT') return; const b = BE.b, d = DT[b.dt]; if (k === 'st') { b.f = (b.f || []).filter(f => f[0] !== d.status); if (v) b.f.push([d.status, '=', v]); } else { b[k] = v; if (k === 'dt') { b.f = []; delete b.by; b.l = ''; } if (k === 't') { delete b.w; b.dt ||= apDts()[0]?.to; if (v === 'donut' && !DT[b.dt].status) b.dt = Object.keys(DT).find(n => DT[n].status); if (v === 'bars' && !byF(DT[b.dt]).length) b.dt = Object.keys(DT).find(n => byF(DT[n]).length); } } bForm(); $(`[data-bf="${k}"]`)?.focus(); });

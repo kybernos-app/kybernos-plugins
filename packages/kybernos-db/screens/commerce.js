@@ -5,12 +5,46 @@ const COMMERCE = ['products', 'sales', 'shop'].includes(APP.id);
 /* Products keeps the shared sidebar, forms, filter actions and Home blocks. */
 if (APP.id === 'products' && typeof document !== 'undefined' && document.documentElement) {
   document.documentElement.classList.add('products-screen');
+  // The switch and Edit Sidebar share a single visibility flag. Never drop Home's blocks.
+  const homeItem = () => APPS[S.app].side.find(e => e.to === 'home');
+  const showHome = () => !!homeItem() && !homeItem().off;
+  PARTS.homeRoute = () => !showHome() && BYKEY.product ? { dt: BYKEY.product.name, rep: 0 } : null;
   PARTS.afterSide = () => {
     const b = $('#side [data-a=brush]'), home = $('#side [data-a="nav:home"]');
-    if (!b || !home) return;
+    if (!b) return;
     b.className = 'si ask-products'; b.setAttribute('aria-label', T('Ask Kaby'));
-    $('svg', b).insertAdjacentHTML('afterend', `<span>${h(T('Ask Kaby'))}</span>`);
-    home.after(b);
+    $('svg', b).outerHTML = `${ic('sparkles', 17)}<span>${h(T('Ask Kaby'))}</span>`;
+    if (home) home.before(b); else $('#side nav').prepend(b);
+  };
+  const settings = A.dset, saveSettings = A.dset2, saveSide = A.esSave;
+  A.esSave = () => {
+    const shown = showHome(); saveSide();
+    if (shown !== showHome()) { if (!showHome() && S.page === 'home') go({ page: 'home' }); else draw(); }
+  };
+  A.dset = () => {
+    settings();
+    if (D().key !== 'product') return;
+    const label = ckt('Afficher l’accueil', 'Show Home');
+    $('#dlg .db').insertAdjacentHTML('afterbegin', `<div class="product-home-setting"><div><label for="showProductHome">${label}</label><small id="homeHelp">${ckt('Masquer l’accueil conserve ses blocs.', 'Hiding Home keeps its blocks.')}</small></div><button class="sw" id="showProductHome" role="switch" aria-label="${label}" aria-describedby="homeHelp" data-a="toggleProductHome" aria-checked="${showHome()}" data-initial="${showHome()}"><i></i></button></div>`);
+  };
+  A.toggleProductHome = (_, el) => el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true'));
+  A.dset2 = async () => {
+    const toggle = $('#showProductHome');
+    if (!toggle || toggle.getAttribute('aria-checked') === toggle.dataset.initial) return saveSettings();
+    const submit = $('#dlg [data-a=dset2]'), visible = toggle.getAttribute('aria-checked') === 'true';
+    if (submit.disabled) return;
+    const changedViews = $('#ds2').value !== D().dview || $$('[data-vw]').some(x => x.checked === D().off.includes(x.dataset.vw));
+    submit.disabled = toggle.disabled = true;
+    try {
+      if (!await readLayout()) return toast(T('The local server is not answering.'));
+      if (!toggle.isConnected || !$('#dlg').open) return;
+      const app = APPS[S.app], previous = app.side;
+      app.side = homeItem() ? previous.map(e => e.to === 'home' ? { ...e, off: !visible } : e) : [sideOf()[0], ...previous];
+      if (!await saveLayout('home')) { app.side = previous; return; }
+      if (!toggle.isConnected || !$('#dlg').open) return draw();
+      if (changedViews) return saveSettings();
+      A.close(); draw(); toast(T('Settings saved'));
+    } finally { submit.disabled = toggle.disabled = false; }
   };
 
   const full = () => KEPT.expanded?.[D().key] || [];
@@ -26,7 +60,7 @@ if (APP.id === 'products' && typeof document !== 'undefined' && document.documen
   const bar = PARTS.bar, summary = PARTS.sums;
   PARTS.sums = () => {
     const add = ckt('Ajouter à l’accueil', 'Add to Home');
-    return (summary?.() || '') + (D().key === 'product' ? `<button class="sadd" data-a="productHome" aria-label="${add}" title="${add}">${ic('house')}<span>${add}</span></button>` : '');
+    return (summary?.() || '') + (D().key === 'product' && showHome() ? `<button class="sadd" data-a="productHome" aria-label="${add}" title="${add}">${ic('house')}<span>${add}</span></button>` : '');
   };
   PARTS.bar = () => {
     const base = bar();
@@ -35,6 +69,29 @@ if (APP.id === 'products' && typeof document !== 'undefined' && document.documen
     return base + `<div class="product-facets">${full().map(k => partF(D(), k, fc, true)).join('')}</div>`;
   };
 
+  // Keep the manual editor intact when switching between it and a custom request.
+  const blockModes = ask => `<div class="seg product-block-modes" role="group" aria-label="${T('Add Block')}"><button data-a="productBlockMode:manual" aria-pressed="${!ask}">${ckt('Configurer', 'Configure')}</button><button data-a="productBlockMode:ask" aria-pressed="${ask}">${ic('sparkles')}${T('Ask Kaby')}</button></div>`;
+  PARTS.blockModes = () => $('#dlg .db').insertAdjacentHTML('afterbegin', blockModes(false));
+  A.productBlockMode = (mode, el) => {
+    if (el.getAttribute('aria-pressed') === 'true') return;
+    if (mode === 'manual') { BE.request = $('#productBlockRequest').value; bForm(); $('#dlg [data-bf=t]').focus(); return; }
+    const example = ckt('Ex. : montre les cinq produits les plus proches de la rupture, avec leur stock restant.', 'For example, show the five products closest to selling out and how many are left.');
+    dlg(T('Add Block'), `${blockModes(true)}<label class="fd"><span>${ckt('Quel bloc veux-tu ajouter ?', 'What block would you like to add?')}</span><textarea class="in" rows="5" maxlength="1200" id="productBlockRequest" placeholder="${h(example)}">${h(BE.request || '')}</textarea></label><p class="hint">${ckt('Tu pourras relire et modifier ta demande dans Kaby avant de l’envoyer.', 'Review and edit your request in Kaby before sending it.')}</p>`, btnS('close', T('Cancel')) + btnS('productBlockReview', ckt('Relire dans Kaby', 'Review in Kaby'), 'dark'), 'sm');
+    const field = $('#productBlockRequest'), review = $('#dlg [data-a=productBlockReview]');
+    const check = () => { review.disabled = !field.value.trim(); };
+    field.addEventListener('input', check); check(); field.focus();
+  };
+  A.productBlockReview = () => {
+    const request = $('#productBlockRequest').value.trim();
+    if (!request) return;
+    if (KW.ask?.q?.trim() || BR?.q?.trim()) {
+      $('#dlg .hint').textContent = ckt('Une demande est déjà en cours dans Kaby. Termine-la avant de continuer.', 'Finish your current request in Kaby first.'); return;
+    }
+    const home = BE.home || S.page === 'home', target = home ? ckt('Accueil de Produits', 'Products Home') : ckt(`Tableau de bord : ${D().plural}`, `${D().plural} dashboard`);
+    const filters = BE.home ? (BE.b.f || []).map(f => chipT(D(), f)).join(', ') : '';
+    const text = `[${target} › ${T('Add Block')}] ${request}` + (filters ? '\n' + ckt('Filtres : ', 'Filters: ') + filters : '');
+    A.close(); kaby({ at: { object: home ? 'product' : D().key }, label: target, text, send: false });
+  };
   A.productHome = () => {
     const d = D(), filters = vst().flt.map(([n, op, v]) => [n, op, v]);
     if (filters.length > 12 || filters.some(([, , v]) => [].concat(v).length > 64 || [].concat(v).some(x => String(x).length > 80))) return toast(ckt('Réduisez les filtres avant de continuer.', 'Narrow the filters before continuing.'));

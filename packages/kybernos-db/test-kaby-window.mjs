@@ -11,12 +11,12 @@ const read = (f) => readFileSync(new URL('./' + f, import.meta.url), 'utf8')
 const settle = () => new Promise((r) => setTimeout(r, 5))
 
 /** The window alone, with what app.js gives it. `chat`: opened by the page around it; `answer`: what the host says to `open`; `takes`: what the message box says to a draft. */
-function page ({ db = 'base', chat = true, answer = { ok: true, session: 'ses-1', made: true }, takes = () => true } = {}) {
+function page ({ db = 'base', app = 'products', chat = true, answer = { ok: true, session: 'ses-1', made: true }, takes = () => true } = {}) {
   const el = new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => '' : el), set: () => true, apply: () => el })
   const out = { asked: [], drafts: [], fresh: [], rooms: [], toasts: [], taken: [] }
   const later = []
   const box = vm.createContext({
-    QS: new URLSearchParams(chat ? 'chat=1' : ''), DB: db, APP: { id: 'products', name: 'Products' }, S: { page: 'doc' }, A: {}, PARTS: { after: [] }, CM: [], BR: null, D: () => ({ key: 'product', plural: 'Products' }),
+    QS: new URLSearchParams(chat ? 'chat=1' : ''), DB: db, APP: { id: app, name: app === 'products' ? 'Products' : 'Sales' }, S: { page: 'doc' }, A: {}, PARTS: { after: [] }, CM: [], BR: null, D: () => ({ key: 'product', plural: 'Products' }),
     $: () => null, $$: () => [], small: () => false, T: (x) => x, kt: (fr, en) => en, h: (x) => x, ic: () => '', why: (r) => r.error, isBoard: () => false, draw () {}, drawSide () {}, cOpen: () => [],
     document: { body: el, addEventListener () {} }, location: { origin: 'http://here' }, localStorage: { getItem: () => null, setItem () {} }, requestAnimationFrame () {}, setTimeout: (f) => later.push(f),
     api: async (m, u, b) => { out.asked.push([m, u, b]); return typeof answer === 'function' ? answer() : answer }, toast: (t) => out.toasts.push(t), cTake: (s) => out.taken.push(s),
@@ -66,14 +66,20 @@ test('the knowledge of a module is escaped, read only without the right to write
   assert.doesNotMatch(p.run('knowPanel()'), /img/)
 })
 
-test('without a chat nothing is asked of the host', () => {
-  const p = page({ chat: false })
-  assert.equal(p.run("kaby({ text: 'Hello' })"), false)
-  assert.equal(p.run('importWithKaby()'), false)
-  assert.equal(p.run('KW.open'), false)
-  assert.equal(p.run("kaby({ at: { screen: 'Rules' }, label: 'Rules' })"), true)
-  assert.equal(p.run('KW.tab'), 'com', 'a window without a chat shows the comments')
-  assert.deepEqual([p.asked.length, p.rooms.length], [0, 0])
+test('Products opens with just the picker hint and lets the user return to chat without sending', async () => {
+  const p = page()
+  p.run('let BSEEN = false; function bPicking(on) { BR = on ? { t: "", q: "" } : null } A.brush()')
+  await settle()
+  assert.equal(p.run('kwIcon'), 'sparkles')
+  assert.equal(p.run('kwStrip()'), '<p>Click what you want to change.</p>')
+  assert.match(p.run('productChatTools(true)'), /productChatMore/)
+  p.run("A.productChatView('com')")
+  assert.equal(p.run('BR'), null)
+  assert.equal(p.run('KW.tab'), 'com')
+  p.run("A.productChatView('chat')")
+  assert.match(p.run('kwStrip()'), /data-a="kwpick"/)
+  assert.deepEqual(p.asked.map(([, , body]) => body.op), ['open'])
+  assert.equal(p.taken.length, 0)
 })
 
 test('the words go in the message box after the skill, once the chat is there, and are never sent', async () => {
@@ -165,8 +171,8 @@ test('an app without a database has the chat alone: no comments, and what is sai
   assert.doesNotMatch(read('screens/kaby.js'), /addEventListener\('blur'/); assert.match(read('screens/kaby.js'), /out\.addEventListener\('pointerdown', leave, true\)/)
 })
 
-test('the launcher opens the app chat without starting the picker, and reuses its session', async () => {
-  const p = page()
+test('other apps still open without starting the picker and reuse the session', async () => {
+  const p = page({ app: 'sales' })
   p.run('let BSEEN = false; A.brush()')
   await settle()
   assert.equal(p.run('KW.tab'), 'chat')

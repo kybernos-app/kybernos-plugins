@@ -110,6 +110,27 @@ test('a sentence becomes conditions, in French and in English', () => {
   assert.equal(say('remise de moins de 40 %').some(([n]) => n === 'price'), false, 'a share is not a price')
 })
 
+test('Products routes around a hidden Home and prepares a block request without sending or replacing a draft', () => {
+  const A = { close () {} }, PARTS = { after: [] }, home = { to: 'home', off: false }, requests = []
+  const field = { value: '  Compare stock  ' }, KW = {}, hint = {}
+  runInNewContext(between(src('commerce.js'), 'const ckt =', 'if (COMMERCE)'), {
+    APP: { id: 'products' }, APPS: { Products: { side: [home] } }, S: { app: 'Products', page: 'home' }, BYKEY: { product: { name: 'Product' } },
+    document: { documentElement: { classList: { add () {} } } }, A, PARTS, KW, BR: null, BE: {}, kt: (fr, en) => en, T: s => s,
+    $: s => s === '#productBlockRequest' ? field : hint, kaby: draft => requests.push(draft),
+  })
+  assert.equal(PARTS.homeRoute(), null)
+  home.off = true
+  assert.equal(PARTS.homeRoute().dt, 'Product')
+  home.off = false
+  KW.ask = { q: 'Existing question' }
+  A.productBlockReview()
+  assert.equal(requests.length, 0)
+  assert.match(hint.textContent, /current request/)
+  KW.ask = null
+  A.productBlockReview()
+  assert.deepEqual(JSON.parse(JSON.stringify(requests)), [{ at: { object: 'product' }, label: 'Products Home', text: '[Products Home › Add Block] Compare stock', send: false }])
+})
+
 test('only Products Home keeps the native product selection and view, with bounded values', () => {
   const objects = [{ key: 'product', fields: [{ key: 'status' }, { key: 'price' }] }]
   const f = [['status', 'in', ['draft', 'live']], ['price', 'range', [20, 40, 1]], ['!restock', 'flag', ''], ['*', 'word', ['lamp']]]

@@ -496,9 +496,15 @@ export function makeScreenComments ({ service, file, controller = () => null, ar
     if (t !== undefined && !t.err) passPatch(pass.id, { from: seqNow(t.db), before: viewsNow(t.db), screens: screensNow(pass.db) })
   }
 
+  // Only an actual app session selects a smaller schema, never an app name from a message.
+  const appSlot = session => session ? Object.entries(load().apps).find(([, x]) => x?.chat === session) : undefined
+  function productsDbFor (session) {
+    const key = appSlot(session)?.[0]
+    return key?.endsWith('#products') ? key.slice(0, -'#products'.length) : undefined
+  }
   /** What the agent of this session is told: '' in every chat that is not the one of an app. */
   function textFor (session, run = (fn) => fn()) {
-    const at = Object.entries(load().apps).find(([, x]) => x?.chat === session)
+    const at = appSlot(session)
     if (at === undefined) return ''
     const cut = at[0].lastIndexOf('#')
     if (cut === 0) return Object.hasOwn(ALONE, at[0].slice(1)) ? ALONE[at[0].slice(1)](at[1].name) : ''
@@ -526,5 +532,5 @@ export function makeScreenComments ({ service, file, controller = () => null, ar
     async execute (args, exec) { return answer(signer(exec)?.chat, isPlain(args) ? args : {}) },
   })
 
-  return { read, act, answer, heard, textFor, tool }
+  return { read, act, answer, heard, textFor, productsDbFor, tool }
 }

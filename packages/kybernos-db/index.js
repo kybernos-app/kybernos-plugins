@@ -210,7 +210,7 @@ function agentCanUseDb (agent) {
 }
 
 /** Mounts the system prompt block for every agent; returns what to undo. Same two paths as kybernos-memory: a section per agent, the durable context as the last resort. */
-function mountPrompt (ctx, snapshotFor, guide = () => []) {
+function mountPrompt (ctx, snapshotFor, guide = () => [], productsDbFor = () => undefined) {
   const fibers = new WeakMap()
   let fallback = null
   let installed = 0
@@ -219,7 +219,7 @@ function mountPrompt (ctx, snapshotFor, guide = () => []) {
   const textFor = (agent) => () => {
     try {
       if (agent !== undefined && agentCanUseDb(agent) === false) return ''
-      return renderBlock(snapshotFor(agent), guide())
+      return renderBlock(snapshotFor(agent), guide(), productsDbFor(agent?.session?.id))
     } catch (e) { return '' }
   }
   const disposeFallback = () => {
@@ -525,7 +525,7 @@ export function apply (ctx, options = {}) {
       if (typeof heard === 'function') retraits.push(heard)
     }
 
-    try { retraits.push(mountPrompt(ctx, (agent) => access.asAgent({ agent }, () => seen.snapshot()), rules.guide)) } catch (e) { say('prompt block not mounted: ' + why(e)) }
+    try { retraits.push(mountPrompt(ctx, (agent) => access.asAgent({ agent }, () => seen.snapshot()), rules.guide, comments.productsDbFor)) } catch (e) { say('prompt block not mounted: ' + why(e)) }
 
     // The skill that says how to design a database is shipped here and seeded into <dsh home>/skills (a skill the user edited is never overwritten).
     try {

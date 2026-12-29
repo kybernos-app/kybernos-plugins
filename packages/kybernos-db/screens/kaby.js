@@ -11,6 +11,8 @@ const kwt = (fr, en) => kt(fr, en);
 const KCHAT = QS.get('chat') === '1' && parent !== window;
 /* an app without a database (Skills): no comment is kept, what is said about a part of the page goes in the message box */
 const KALONE = KCHAT && !DB;
+const productChat = APP.id === 'products';
+const kwIcon = productChat ? 'sparkles' : 'kaby-comment';
 const KW = { open: false, tab: 'chat', st: '', sid: '', why: '', ask: null, side: '', draft: '', n: 0, said: 'null', on: false };
 const kwDocked = () => KW.open && !small();
 const kwName = () => S.app || APP.name;
@@ -112,7 +114,12 @@ const SIDES = { imp: () => `<p>${kwt('Joins un fichier, ou colle un lien ou un t
 function kwStrip() {
   const q = KW.ask || (BR && (BR.t || BR.all) ? BR : null), b = (a, i, t) => `<button class="bt soft" data-a="${a}">${ic(i)}<span>${t}</span></button>`;
   if (q) { const l = KW.ask ? KW.ask.label : BR.t || T('Whole page'); return `<div>${KW.ask?.skill ? `<b class="chip">${ic('sparkles', 14)}/${h(KW.ask.skill)}</b>` : ''}<b class="chip">${ic('message-square-plus', 14)}<span>${h(l)}</span></b>${!KW.ask && BR.t && wider() ? `<button class="ib" data-a="bwide" aria-label="${T('Select the section around')}">${ic('expand', 15)}</button>` : ''}<span class="sp"></span><button class="ib" data-a="bshut" aria-label="${kwt('Retirer cette partie', 'Remove this part')}">${ic('x')}</button></div>
-    <textarea id="brq" rows="${Math.max(3, Math.min(8, Math.ceil(q.q0 / 44) || 0))}" aria-label="${T('What should change?')}" placeholder="${T('What should change here?')}"></textarea><div>${KALONE ? '' : `<button class="bt soft" data-a="bnote">${kwt('Noter sans envoyer', 'Note without sending')}</button>`}<span class="sp"></span><button class="bt dark" data-a="brgo">${ic('kaby-comment')}<span>${KALONE ? kwt('Mettre dans le message', 'Put in the message') : T('Ask Kaby')}</span></button></div>${!KW.ask && BR.t && !KALONE ? bTools() : ''}`; }
+    <textarea id="brq" rows="${Math.max(3, Math.min(8, Math.ceil(q.q0 / 44) || 0))}" aria-label="${T('What should change?')}" placeholder="${T('What should change here?')}"></textarea><div>${KALONE ? '' : `<button class="bt soft" data-a="bnote">${kwt('Noter sans envoyer', 'Note without sending')}</button>`}<span class="sp"></span><button class="bt dark" data-a="brgo">${ic(kwIcon)}<span>${KALONE ? kwt('Mettre dans le message', 'Put in the message') : T('Ask Kaby')}</span></button></div>${!KW.ask && BR.t && !KALONE ? bTools() : ''}`; }
+  if (productChat && !KW.side) {
+    const hint = kwt('Clique sur ce que tu veux changer.', 'Click what you want to change.');
+    if (BR) return `<p>${hint}</p>`;
+    if (KW.tab === 'chat') return `<button class="product-hint" data-a="kwpick">${hint}</button>`;
+  }
   if (BR) return `<p>${kwt('Clique sur ce que tu veux changer.', 'Click what you want to change.')}</p><div class="cmb">${b('bwhole', 'message-square-plus', T('Comment on the whole page'))}${isBoard() && !KALONE ? b('badd', 'plus', T('Add Block')) + (BOARDS[bkey()] ? b('bstd', 'undo-2', T('Reset')) : '') : ''}</div>`;
   return SIDES[KW.side]?.() || '';
 }
@@ -133,17 +140,35 @@ function drawKw() {
   if (dock) kwSize($('#kwResize'));
   const n = cOpen().length, tab = (k, t) => `<button role="tab" aria-selected="${KW.tab === k}" data-a="kwtab:${k}">${t}</button>`, act = document.activeElement, id = x.contains(act) && (act.id || act.dataset.a), sel = act?.selectionStart, body = $('#kwb'), top = body.scrollTop;
   x.className = (dock ? 'dock' : '') + (small() && aim ? ' aim' : '');
-  kwPut($('header', x), `<span class="kwn">${ic('kaby-comment', 19)}<b>Kaby</b><small>${h(kwName())}</small></span><button class="ib${BR ? ' on' : ''}" data-a="kwpick" aria-pressed="${!!BR}" aria-label="${kwt('Montrer une partie de l’écran', 'Point at a part of the screen')}">${ic('message-square-plus', 18)}</button><button class="ib" data-a="kwshut" aria-label="${T('Close')}">${ic('x', 18)}</button>`);
-  kwPut($('.tabs', x), KALONE ? '' : (KCHAT ? tab('chat', 'Chat') : '') + (APP.solo ? '' : tab('com', `${kwt('Commentaires', 'Comments')} <small>${n}</small>`)) + ((APP.rules || APP.id === 'crm') && DB && APP.id !== 'skills' ? tab('actions', 'Actions') + tab('know', kwt('Savoir', 'Knowledge')) : ''));
+  const tools = productChat ? productChatTools(aim) : `<button class="ib${BR ? ' on' : ''}" data-a="kwpick" aria-pressed="${!!BR}" aria-label="${kwt('Montrer une partie de l’écran', 'Point at a part of the screen')}">${ic('message-square-plus', 18)}</button>`;
+  kwPut($('header', x), `<span class="kwn">${ic(kwIcon, 19)}<b>Kaby</b><small>${h(kwName())}</small></span>${tools}<button class="ib" data-a="kwshut" aria-label="${T('Close')}">${ic('x', 18)}</button>`);
+  kwPut($('.tabs', x), KALONE || productChat ? '' : (KCHAT ? tab('chat', 'Chat') : '') + (APP.solo ? '' : tab('com', `${kwt('Commentaires', 'Comments')} <small>${n}</small>`)) + ((APP.rules || APP.id === 'crm') && DB && APP.id !== 'skills' ? tab('actions', 'Actions') + tab('know', kwt('Savoir', 'Knowledge')) : ''));
   const s = $('#br'), box = () => $('#brq'); kwPut(s, kwStrip()); s.hidden = !s._s; if (box() && box().value !== (KW.ask || BR).q) box().value = (KW.ask || BR).q;
   body.className = KW.tab === 'chat' ? 'chat' : 'cml';
   kwPut(body, KW.tab === 'actions' ? modulePanel() : KW.tab === 'know' ? knowPanel() : KW.tab === 'com' ? kwComments() : KW.st === 'on' ? '<div id="kwc"></div>' : KW.st === 'bad' ? `<p role="status">${h(KW.why)}</p><button class="bt soft" data-a="kwagain">${T('Try again')}</button>` : `<p role="status">${T('Opening the chat…')}</p>`);
   body.scrollTop = top; if (id && !x.contains(document.activeElement)) { const e = document.getElementById(id) || $(`[data-a="${CSS.escape(id)}"]`, x); e?.focus({ preventScroll: true }); if (sel != null && e?.setSelectionRange) e.setSelectionRange(sel, sel); }
   pins(); kwFrames();
 }
+// Secondary Products tools remain accessible, without a permanent tab strip.
+function productChatTools(aim) {
+  const back = KCHAT && (KW.tab !== 'chat' || (small() && aim));
+  return (back ? `<button class="ib" data-a="productChatView:chat" aria-label="Chat">${ic('message-circle', 18)}</button>` : '') + `<button class="ib" data-a="productChatMore" aria-label="${T('More')}" aria-haspopup="true">${ic('ellipsis', 18)}</button>`;
+}
+if (productChat) {
+  A.productChatMore = (_, el) => {
+    const entries = [[kwt('Commentaires', 'Comments') + ' · ' + cOpen().length, 'com'], ['Actions', 'actions'], [kwt('Savoir', 'Knowledge'), 'know']];
+    if (KCHAT) entries.unshift(['Chat', 'chat']);
+    const whole = !KW.ask && !BR?.q && BR ? '<hr>' + mi('', T('Comment on the whole page'), 'bwhole') + (isBoard() ? mi('', T('Add Block'), 'badd') + (BOARDS[bkey()] ? mi('', T('Reset'), 'bstd') : '') : '') : '';
+    pop(el, entries.map(([label, key]) => mi('', label, 'productChatView:' + key, { on: KW.tab === key && !BR })).join('') + whole, { right: 1, w: 240 });
+  };
+  A.productChatView = tab => {
+    if (BR && !BR.t && !BR.all) bPicking(false);
+    KW.side = ''; A.kwtab(tab);
+  };
+}
 Object.assign(A, {
   kwshut: kwShut, kwtab: t => { KW.tab = t; drawKw(); if (t === 'actions') moduleLoad(); if (t === 'know') knowLoad(); }, kwpick: () => { KW.ask = null; bPicking(!BR); },
-  brush: () => { BSEEN = true; if (KW.open) return kwShut(); kwOpen(); if (!KCHAT) bPicking(true); },
+  brush: () => { BSEEN = true; if (KW.open) return kwShut(); kwOpen(); if (!KCHAT || productChat) bPicking(true); },
 });
 addEventListener('resize', () => KW.open && drawKw());
 /* a click in the chat, which is outside this frame: the page answers to clicks again. (Not its focus: the chat takes it by itself when it opens, and nothing could be pointed at.) */
