@@ -209,4 +209,4 @@ export function makeAccess ({ file, account = accountPerson, seat = (req) => pag
 export const isReserved = (path) => /^\/kybernos-db\/(?:app|module|impact|publish-check|publish|unpublish|open-web|pages|page|refresh|layout|alm-live|live|live-secret|services|contract|esign\/(?!owner\.mjs$).*)$/.test(path)
 const FORBIDDEN = Object.freeze({ error: 'forbidden', message: 'only an administrator may do this' })
 /** The tools that build. */
-const BUILDS = /^(?:db_(?:create|archive|restore)|object_define|field_add|field_update|relation_add|view_\w+|module_\w+|live_link_\w+|signature_\w+|app_screen_layout)$/
+const BUILDS = /^(?:db_(?:create|archive|restore)|object_define|field_add|field_update|relation_add|view_\w+|module_\w+|live_link_\w+|import_source|signature_\w+|app_screen_layout)$/

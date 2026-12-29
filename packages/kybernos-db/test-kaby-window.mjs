@@ -53,6 +53,29 @@ test('without a chat the caller is told, and keeps its own way; a place can stil
   assert.deepEqual([p.asked.length, p.rooms.length], [0, 0])
 })
 
+test('the knowledge of a module is escaped, read only without the right to write, and never shown for another database', async () => {
+  let edit = true
+  const p = page({ answer: () => ({ ok: true, on: false, edit, skills: [], items: [{ id: 'k1', kind: 'memory', text: '<img>', by: 'Nora', at: 1 }] }) })
+  p.run("LANG = 'en'; h = (s) => String(s).replace(/</g, '&lt;')")
+  await p.run('knowLoad()')
+  assert.deepEqual(JSON.parse(JSON.stringify(p.asked)), [['POST', '/module-knowledge', { db: 'base', app: 'products', action: 'list' }]])
+  assert.match(p.run('knowPanel()'), /Not shared with Kaby[\s\S]*data-a="kntoggle"[\s\S]*&lt;img>[\s\S]*data-a="knremove:k1"/)
+  edit = false; await p.run('knowLoad()')
+  assert.doesNotMatch(p.run('knowPanel()'), /data-a=/)
+  p.run("DB = 'other'")
+  assert.doesNotMatch(p.run('knowPanel()'), /img/)
+})
+
+test('without a chat nothing is asked of the host', () => {
+  const p = page({ chat: false })
+  assert.equal(p.run("kaby({ text: 'Hello' })"), false)
+  assert.equal(p.run('importWithKaby()'), false)
+  assert.equal(p.run('KW.open'), false)
+  assert.equal(p.run("kaby({ at: { screen: 'Rules' }, label: 'Rules' })"), true)
+  assert.equal(p.run('KW.tab'), 'com', 'a window without a chat shows the comments')
+  assert.deepEqual([p.asked.length, p.rooms.length], [0, 0])
+})
+
 test('the words go in the message box after the skill, once the chat is there, and are never sent', async () => {
   let ready = false
   const p = page({ takes: () => ready })

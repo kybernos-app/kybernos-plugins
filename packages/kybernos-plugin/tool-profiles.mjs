@@ -149,6 +149,8 @@ export const PROFILE_TOOLS = {
     // The workspace's own mailbox, numbers and CRM (recette 2026-12-07: « résume mes mails » found the tools described in the prompt and hidden from the session).
     ...BUSINESS_TOOLS,
     ...MAKING_TOOLS,
+    // One-off migration is interactive. Scheduled work must not start a CRM export.
+    'import_source', 'import_links_plan',
   ],
   automation: [
     'schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete',
@@ -310,7 +312,7 @@ export const profileNote = (profile) => {
 const words = (text) => String(text === undefined || text === null ? '' : text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 const CODE_WORDS = ['code', 'bug', 'fix', 'test', 'tests', 'refactor', 'commit', 'merge', 'branch', 'lint', 'build', 'compile', 'error', 'stack', 'trace', 'regex', 'function', 'module', 'api', 'endpoint', 'typescript', 'javascript', 'python', 'rust', 'sql', 'docker', 'ci', 'patch', 'diff', 'pull request', 'repo', 'repository', 'git']
-const OFFICE_WORDS = ['document', 'documents', 'word', 'docx', 'excel', 'xlsx', 'spreadsheet', 'csv', 'slide', 'slides', 'presentation', 'deck', 'report', 'letter', 'mail', 'email', 'invoice', 'contract', 'note', 'notes', 'meeting', 'appointment', 'appointments', 'knowledge', 'memory', 'resume', 'cv', 'translation', 'translate', 'crm', 'contact', 'customer', 'client', 'prospect', 'lead', 'company', 'quote', 'dashboard', 'table', 'database']
+const OFFICE_WORDS = ['document', 'documents', 'word', 'docx', 'excel', 'xlsx', 'spreadsheet', 'csv', 'slide', 'slides', 'presentation', 'deck', 'report', 'letter', 'mail', 'email', 'invoice', 'contract', 'note', 'notes', 'meeting', 'appointment', 'appointments', 'knowledge', 'memory', 'resume', 'cv', 'translation', 'translate', 'crm', 'hubspot', 'contact', 'customer', 'client', 'prospect', 'lead', 'company', 'quote', 'dashboard', 'table', 'database']
 const AUTOMATION_WORDS = ['schedule', 'scheduled', 'cron', 'automation', 'automate', 'pipeline', 'collect', 'scrape', 'scraping', 'monitor', 'watch', 'background', 'every day', 'every hour', 'every week', 'routine']
 
 // The person's own language. These are DATA, not user-facing text: they sit in a JSON file next to this module so the
