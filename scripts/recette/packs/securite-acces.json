@@ -14,7 +14,11 @@
     "packages/kybernos-db/lib-share",
     "packages/kybernos-db/client.js",
     "packages/kybernos-db/index.js",
-    "packages/kybernos-cloud/fleet-access.mjs"
+    "packages/kybernos-cloud/fleet-access.mjs",
+    "packages/kybernos-models/key-pool.mjs",
+    "packages/kybernos-models/index.js",
+    "packages/kybernos-auto/pool-routing.mjs",
+    "packages/kybernos-auto/chat.mjs"
   ],
   "cases": [
     {
@@ -63,6 +67,27 @@
       "ref": "REC-SEC-07",
       "title": { "en": "Signed-session write guard copies stay honest", "fr": "Les copies du garde de session signée restent conformes" },
       "script": "scripts/test-session-guard.mjs",
+      "severity": "p1",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-SEC-08",
+      "title": { "en": "Provider keys: slot selection and health transitions", "fr": "Clés fournisseur : sélection des emplacements et changements d’état" },
+      "script": "packages/kybernos-models/test-key-pool.mjs",
+      "severity": "p1",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-SEC-09",
+      "title": { "en": "Provider keys: protected management routes and secret isolation", "fr": "Clés fournisseur : protection des routes de gestion et isolation des secrets" },
+      "script": "packages/kybernos-models/test-key-pool-host.mjs",
+      "severity": "p1",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-SEC-10",
+      "title": { "en": "Automatic routing: key affinity and failure handling", "fr": "Routage automatique : affinité des clés et gestion des échecs" },
+      "script": "packages/kybernos-auto/test-pool-routing.mjs",
       "severity": "p1",
       "level": "critical"
     }
