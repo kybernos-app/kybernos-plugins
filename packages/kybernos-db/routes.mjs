@@ -461,6 +461,7 @@ export const SCREEN_FILES = {
   'spaces.html': ['spaces.html', 'text/html; charset=utf-8'],
   'computers.html': ['computers.html', 'text/html; charset=utf-8'],
   'computers-devices.js': ['computers-devices.js', 'text/javascript; charset=utf-8'],
+  'computers-jobs.js': ['computers-jobs.js', 'text/javascript; charset=utf-8'],
   'computers.js': ['computers.js', 'text/javascript; charset=utf-8'],
   'computers.css': ['computers.css', 'text/css; charset=utf-8'],
   'made.html': ['made.html', 'text/html; charset=utf-8'],

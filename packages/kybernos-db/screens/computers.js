@@ -18,11 +18,76 @@ window.KB_START = () => {
   document.title = S.app = APP.name;
   watchDocTheme();
   const devices = window.ccDevices({ redraw: render });
-  APPS[S.app] = { icon: APP.icon, color: APP.color, side: side([[home, 'house', 'home'], [list, 'server', 'computers'], [ccT('Appareils', 'Devices'), 'smartphone', 'devices']]) };
+  const jobs = window.ccJobs({ redraw: render }), tasks = ccT('Tâches', 'Tasks');
+  let jobsRead;
+  function readJobs() {
+    jobsRead?.abort();
+    const controller = jobsRead = new AbortController();
+    if (document.hidden || !['home', 'jobs'].includes(S.page)) return;
+    jobs.load(controller.signal).then(() => { if (!controller.signal.aborted) render(); });
+  }
+  APPS[S.app] = { icon: APP.icon, color: APP.color, side: side([[home, 'house', 'home'], [list, 'server', 'computers'], [tasks, 'list-checks', 'jobs'], [ccT('Appareils', 'Devices'), 'smartphone', 'devices']]) };
   const originalSide = drawSide;
   drawSide = () => { originalSide(); $('#side [data-a=brush]')?.remove(); };
   A.appmenu = (_, el) => pop(el, mi('grid-2x2', T('All apps'), 'apps'), { w: 200 });
   const current = () => selected ? cloud?.computers?.find(x => x.id === selected) : local;
+  const controls = {
+    resume: [ccT('Démarrer', 'Start'), ccT('Les tâches pourront reprendre. Le temps de fonctionnement sera décompté du forfait.', 'Tasks may resume. Runtime counts against the plan.')],
+    suspend: [ccT('Mettre en veille', 'Sleep'), ccT('La mémoire est conservée. Une tâche pourra réveiller cet ordinateur.', 'Memory is preserved. A task may wake this computer.')],
+    stop: [ccT('Arrêter', 'Stop'), ccT('Les tâches en cours seront interrompues. Les fichiers restent, mais la mémoire est perdue. Seul un démarrage manuel le réveillera.', 'Running tasks will stop. Files are kept, but memory is lost. A manual start is required.')],
+    network: [ccT('Accès Internet', 'Internet access'), ccT('Ce changement redémarre la machine et interrompt les tâches de toutes les personnes qui l’utilisent.', 'This change restarts the computer and interrupts tasks for everyone using it.')],
+    mode: [ccT('Mode de veille', 'Sleep mode'), ccT('Ce réglage affecte tout le monde. Le mode permanent peut consommer plus d’heures.', 'This affects everyone. Always-on mode may consume more hours.')],
+  };
+  const choices = { public: ccT('Tout Internet', 'All sites'), list: ccT('Sites autorisés', 'Selected sites'), closed: ccT('Fermé', 'Closed'), sleep: ccT('Veille automatique', 'Automatic sleep'), always: ccT('Toujours actif', 'Always on') };
+  const refused = {
+    stale: ccT('La situation a changé ou la confirmation a expiré. Actualise la fiche.', 'The state changed or the confirmation expired. Refresh the computer.'),
+    forbidden: ccT('Action indisponible pour ce compte ou cet état.', 'Not available to this account or in this state.'),
+    budget_exhausted: ccT('Le budget cloud est épuisé.', 'Cloud budget exhausted.'),
+    run_hours_exhausted: ccT('Le quota d’heures est épuisé.', 'No runtime hours left.'),
+    invalid_request: ccT('Vérifie les réglages et les noms de domaine.', 'Check the settings and domain names.'),
+    uncertain: ccT('Résultat inconnu. Vérifie la machine avant toute autre action.', 'Outcome unknown. Check the computer before doing anything else.'),
+  };
+  let pending = null, saving = false;
+  const cancel = () => btnS('close', ccT('Annuler', 'Cancel'), 'soft');
+  const showError = code => dlg(ccT('Commande non confirmée', 'Command not confirmed'), `<p>${refused[code] || ccT('Action refusée ou serveur indisponible.', 'Action refused or server unavailable.')}</p>`, btnS('close', ccT('Fermer', 'Close'), 'soft'));
+  const command = async (data, confirm) => {
+    if (saving || current()?.id !== data.id || !current()?.actions?.includes(data.action)) return;
+    saving = true;
+    const name = current().name;
+    pending = null;
+    try {
+      const r = await fetch('/kybernos-cloud/fleet/control', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...data, confirm }), signal: AbortSignal.timeout(36000) });
+      const ans = await r.json();
+      if (!r.ok || !ans.ok) return showError(ans.error);
+      if (confirm) {
+        if (!ans.accepted) return showError('uncertain');
+        A.close(); toast(ccT('Demande acceptée. Vérification de l’état…', 'Request accepted. Checking status…')); load(); return;
+      }
+      if (!ans.ticket || ans.name !== name || current()?.id !== data.id || ans.action !== data.action) return showError('stale');
+      const [label, warning] = controls[data.action];
+      const net = ans.changes?.network;
+      const value = choices[net?.mode || ans.changes?.mode];
+      const sites = net?.allow?.map(site => `<li>${h(site)}</li>`).join('');
+      pending = { ...data, ticket: ans.ticket };
+      dlg(h(label), `<h3>${h(name)}</h3>${value ? `<p>${h(value)}</p>` : ''}${sites ? `<ul class="cc-sites">${sites}</ul>` : ''}<p>${warning}</p>`, cancel() + btnS('ccConfirm', ccT('Confirmer', 'Confirm'), 'dark'));
+    } catch { showError(confirm ? 'uncertain' : 'unavailable'); } finally { saving = false; }
+  };
+  A.ccConfirm = () => { if (pending && $('#dlg').open) return command(pending, true); };
+  A.ccControl = action => {
+    const x = current();
+    if (!x?.actions?.includes(action) || saving) return;
+    if (action !== 'network') return command({ id: x.id, action, ...(action === 'mode' ? { mode: x.info.mode === 'always' ? 'sleep' : 'always' } : {}) }, false);
+    const options = ['closed', 'list', 'public'].map(k => `<option value="${k}" ${x.info.network === k ? 'selected' : ''}>${choices[k]}</option>`).join('');
+    dlg(controls.network[0], `<h3>${h(x.name)}</h3><select class="in" id="cc-net" aria-label="${controls.network[0]}">${options}</select><label id="cc-hosts-label">${ccT('Remplacer toute la liste (20 domaines maximum, un par ligne)', 'Replace the entire list (up to 20 domains, one per line)')}<textarea class="in" id="cc-hosts" rows="6" maxlength="5100"></textarea></label>`, cancel() + btnS('ccNetwork', ccT('Vérifier', 'Review'), 'dark'));
+    const select = $('#cc-net');
+    select.onchange = () => { $('#cc-hosts-label').hidden = select.value !== 'list'; };
+    select.onchange();
+  };
+  A.ccNetwork = () => {
+    const mode = $('#cc-net').value;
+    const allow = mode === 'list' ? $('#cc-hosts').value.split(/\s+/).filter(Boolean) : [];
+    return command({ id: selected, action: 'network', network: { mode, allow } }, false);
+  };
   function localView(r) {
     const stats = r ? { level: r.level, cpuPerCore: r.loadPerCpu, cpu: r.cpu?.pressure, memoryUsedPct: r.mem?.usedPct,
       running: r.inFlight, waiting: r.waiting, allowed: r.allowed, sub: r.subagents, memory: r.mem } : null;
@@ -68,7 +133,10 @@ window.KB_START = () => {
     const notice = x.info?.repair === 'team' ? ccT('L’équipe Kybernos a été avertie.', 'The Kybernos team has been notified.') : x.info?.repair === 'auto' ? ccT('Réparation automatique en cours.', 'Automatic repair in progress.') : x.info?.resizing ? ccT('Changement de taille en cours.', 'Changing size.') : '';
     const title = `<div class="cc-line"><h2>${h(x.name)}</h2>${badge(x)}</div>` + (notice ? `<p class="cc-note" role="status">${notice}</p>` : '') +
       (x.info ? `<div class="cc-line">${tabs.map(([key, label]) => `<button class="bt ${tab === key ? 'dark' : 'soft'}" aria-pressed="${tab === key}" data-a="ccTab:${key}">${label}</button>`).join('')}</div>` : '');
-    if (x.info && tab === 'overview') return title + identity(x.info);
+    if (x.info && tab === 'overview') {
+      const buttons = (x.actions || []).filter(key => Object.hasOwn(controls, key)).map(key => btnS('ccControl:' + key, controls[key][0], 'soft')).join('');
+      return title + identity(x.info) + (buttons ? `<div class="cc-line">${buttons}</div>` : '');
+    }
     if (!s) return title + `<p class="cc-note">${x.state === 'asleep' ? ccT('Aucune mesure pendant la veille.', 'No readings while asleep.') : missing}</p>`;
     const pair = (label, v) => `<div class="cc-pair"><span>${label}</span><b>${v}</b></div>`;
     const card = (icon, label, value, pct, fields, trend) => `<section><h3>${ic(icon, 17)}${label}</h3><div class="cc-value">${Number.isFinite(pct) ? `<i style="--pct:${Math.max(0, Math.min(100, pct))}%"></i>` : ''}${value}</div>${fields}<footer>${trend}</footer></section>`;
@@ -83,19 +151,23 @@ window.KB_START = () => {
   }
   function render() {
     if (S.page === 'devices') { $('#main').innerHTML = devices.html(); return; }
+    if (S.page === 'jobs') {
+      $('#main').innerHTML = `<header class="hd">${burger}<h1>${tasks}</h1><span class="sp"></span><button class="ib soft" data-a="ccRefresh" aria-label="${refresh}" title="${refresh}">${ic('rotate-ccw', 17)}</button></header><div class="mfi"><div class="mcols"><div>${jobs.html()}</div></div></div>`;
+      return;
+    }
     const focus = document.activeElement?.dataset?.a;
     const rows = cloud?.computers || [];
     const row = x => `<button class="cc-machine" data-a="ccSelect:${h(x.id)}" aria-pressed="${selected === x.id && S.page === 'home'}">${ic(x.id ? 'cloud' : 'monitor', 18)}<span>${h(x.name)}</span>${badge(x)}${go1}</button>`;
     const note = cloud === undefined ? ccT('Lecture…', 'Loading…') : !cloud ? ccT('Liste cloud indisponible.', 'Cloud list unavailable.') : !cloud.connected ? ccT('Connecte-toi à Kybernos Cloud pour voir tes ordinateurs.', 'Sign in to Kybernos Cloud to see your computers.') : !rows.length ? (query ? ccT('Aucun résultat.', 'No results.') : ccT('Aucun ordinateur cloud dans cet espace.', 'No cloud computers in this workspace.')) : '';
     const pages = Math.ceil(cloud?.total / cloud?.pageSize);
-    $('#cc-detail').innerHTML = S.page === 'home' ? (!selected ? summary() : '') + (local || selected ? detail(current()) : '') : '';
+    $('#cc-detail').innerHTML = S.page === 'home' ? (!selected ? jobs.home() + summary() : '') + (local || selected ? detail(current()) : '') : '';
     $('#cc-rows').innerHTML = (local ? row(local) : '') + rows.map(row).join('') + (note ? `<p class="cc-note" role="status">${note}</p>` : '') + (pages > 1 ? `<div class="cc-pages"><button class="bt soft" data-a="ccPrev" ${page <= 1 ? 'disabled' : ''}>${ccT('Précédent', 'Previous')}</button>${page} / ${pages}<button class="bt soft" data-a="ccNext" ${page >= pages ? 'disabled' : ''}>${ccT('Suivant', 'Next')}</button></div>` : '');
     if (focus && document.activeElement === document.body) $(`[data-a="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   }
   async function load() {
     clearTimeout(timer);
     request?.abort();
-    if (document.hidden) return;
+    if (document.hidden || S.page === 'jobs') return;
     const controller = request = new AbortController();
     if (S.page === 'devices') {
       await devices.load(controller.signal);
@@ -123,14 +195,15 @@ window.KB_START = () => {
   A.ccNext = () => change(page + 1);
   A.ccSelect = id => { selected = id || ''; tab = 'performance'; A.nav('home'); };
   A.ccTab = key => { tab = key; render(); };
-  A.ccRefresh = () => { load(); };
+  A.ccRefresh = () => { readJobs(); load(); };
   A.nav = key => {
     const previous = S.page;
-    S.page = ['computers', 'devices'].includes(key) ? key : 'home';
+    S.page = ['computers', 'devices', 'jobs'].includes(key) ? key : 'home';
     document.body.classList.remove('nav');
     drawSide();
-    if (S.page === 'devices') { render(); $('#main').scrollTop = 0; load(); return; }
-    if (previous === 'devices') load();
+    if (previous !== S.page) readJobs();
+    if (S.page === 'devices' || S.page === 'jobs') { render(); $('#main').scrollTop = 0; load(); return; }
+    if (previous === 'devices' || previous === 'jobs') load();
     $('#main').innerHTML = `<header class="hd">${burger}<h1>${S.page === 'home' ? h(APP.name) : list}</h1><span class="sp"></span><button class="ib soft" data-a="ccRefresh" aria-label="${refresh}" title="${refresh}">${ic('rotate-ccw', 17)}</button></header><div class="cc-body"><div id="cc-detail"></div><div class="cc-line"><h2>${list}</h2><input class="in" id="cc-q" type="search" maxlength="60" aria-label="${search}" placeholder="${search}" value="${h(query)}"></div><div id="cc-rows"></div></div>`;
     $('#main').scrollTop = 0;
     $('#cc-q').oninput = e => {
@@ -140,6 +213,8 @@ window.KB_START = () => {
     render();
   };
   A.nav('home');
+  if (!jobsRead) readJobs();
+  document.addEventListener('visibilitychange', readJobs);
   document.addEventListener('visibilitychange', load);
   load();
 };

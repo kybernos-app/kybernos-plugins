@@ -26,3 +26,5 @@
 .cc-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-facts dl{margin:10px 0 0}.cc-facts dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:10px 0}
 .cc-facts dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere;color:var(--ink)}
 @container(max-width:710px){.cc-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-facts{grid-template-columns:1fr}.cc-summary>div{padding:10px}}
+.cc-sites{max-height:30vh;overflow:auto;overflow-wrap:anywhere;padding:10px 24px}
+#cc-net,#cc-hosts{display:block;width:100%;margin:12px 0}#cc-hosts{height:auto;resize:vertical}

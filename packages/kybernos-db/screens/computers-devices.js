@@ -212,14 +212,14 @@ window.ccDevices = ({ redraw } = {}) => {
 
   const accountHtml = () => {
     const s = state.account;
-    const title = T('Appareils connectés à votre compte', 'Devices signed in to your account');
-    const hint = T('Sessions ouvertes sur votre compte Kybernos. Lecture seule.', 'Sessions open on your Kybernos account. Read only.');
+    const title = T('Appareils connectés à ton compte', 'Devices signed in to your account');
+    const hint = T('Sessions ouvertes sur ton compte Kybernos. Lecture seule.', 'Sessions open on your Kybernos account. Read only.');
     if (s.state === 'loading') return sec(title, line(T('Lecture des appareils connectés…', 'Reading signed-in devices…')), '', hint);
     if (s.state === 'missing') return sec(title, line(T('Kybernos Cloud n’est pas disponible sur cet ordinateur.', 'Kybernos Cloud is not available on this computer.')), '', hint);
     if (s.state === 'signed-out') {
       const message = s.revoked
-        ? T('Votre session Kybernos Cloud a pris fin. Reconnectez-vous dans Kybernos.', 'Your Kybernos Cloud session has ended. Sign in again in Kybernos.')
-        : T('Vous n’êtes pas connecté à Kybernos Cloud.', 'You are not signed in to Kybernos Cloud.');
+        ? T('Ta session Kybernos Cloud a pris fin. Reconnecte-toi dans Kybernos.', 'Your Kybernos Cloud session has ended. Sign in again in Kybernos.')
+        : T('Tu n’es pas connecté à Kybernos Cloud.', 'You are not signed in to Kybernos Cloud.');
       return sec(title, line(message), '', hint);
     }
     if (s.state === 'error') return sec(title, line(T('Les appareils connectés n’ont pas pu être lus.', 'The signed-in devices could not be read.'), 'alert') + retry(), '', hint);
@@ -248,7 +248,7 @@ window.ccDevices = ({ redraw } = {}) => {
   const linkedHtml = () => {
     const s = state.linked;
     const title = T('Téléphones associés', 'Paired phones');
-    const hint = T('Téléphones appairés à cet ordinateur par un code. Ils peuvent ouvrir vos chats à distance.', 'Phones paired to this computer with a code. They can reach your chats remotely.');
+    const hint = T('Téléphones associés à cet ordinateur par un code. Ils peuvent ouvrir tes chats à distance.', 'Phones paired to this computer with a code. They can reach your chats remotely.');
     if (s.state === 'loading') return sec(title, line(T('Lecture des téléphones associés…', 'Reading paired phones…')));
     if (s.state === 'missing' || s.state === 'unsupported') return sec(title, line(T('L’appairage de téléphone n’est pas disponible sur cet ordinateur.', 'Phone pairing is not available on this computer.')));
     if (s.state === 'disabled') return sec(title, line(T('L’appairage de téléphone est désactivé dans les réglages de cet ordinateur.', 'Phone pairing is turned off in this computer’s settings.')));
@@ -279,7 +279,7 @@ window.ccDevices = ({ redraw } = {}) => {
     if (s.state === 'missing') return sec(title, line(T('Android USB n’est pas disponible sur cet ordinateur.', 'Android USB is not available on this computer.')));
     if (s.state === 'unavailable') return sec(title, line(T('ADB n’est pas installé ou n’est pas accessible sur cet ordinateur.', 'ADB is not installed or not reachable on this computer.')));
     if (s.state === 'error') return sec(title, line(T('Les téléphones Android n’ont pas pu être lus.', 'The Android phones could not be read.'), 'alert') + retry());
-    if (s.state === 'empty') return sec(title, line(T('Aucun téléphone Android détecté. Activez le débogage USB dans les options pour développeur, puis branchez le téléphone.', 'No Android phone found. Turn on USB debugging in the phone’s developer options, then plug it in.')));
+    if (s.state === 'empty') return sec(title, line(T('Aucun téléphone Android détecté. Active le débogage USB dans les options pour développeur, puis branche le téléphone.', 'No Android phone found. Turn on USB debugging in the phone’s developer options, then plug it in.')));
     return sec(title, long('ccdev-usb', s.rows.map(usbRow), x => x, '', 8), '', hint);
   };
 

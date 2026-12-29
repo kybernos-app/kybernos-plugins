@@ -174,7 +174,7 @@ test('ready lists show only display fields, escaped, with one read-only refresh 
   assert.ok(frHtml.includes('&lt;b&gt;Galaxy&lt;/b&gt;'))
   assert.deepEqual([...frHtml.matchAll(/data-a="([^"]*)"/g)].map((m) => m[1]), ['ccDevicesRefresh'])
   assert.equal((frHtml.match(/data-it=/g) || []).length, 7)
-  for (const word of ['Appareils', 'Appareils connectés à votre compte', 'Téléphones associés', 'Téléphones Android en USB', 'Dernière activité ', 'Actuelle', 'Navigateur', 'En ligne', 'Hors ligne', 'Vu ', 'Prêt', 'À accepter', 'Sur le téléphone', '2 sur 10 sessions affichées.']) {
+  for (const word of ['Appareils', 'Appareils connectés à ton compte', 'Téléphones associés', 'Téléphones Android en USB', 'Dernière activité ', 'Actuelle', 'Navigateur', 'En ligne', 'Hors ligne', 'Vu ', 'Prêt', 'À accepter', 'Sur le téléphone', '2 sur 10 sessions affichées.']) {
     assert.ok(frHtml.includes(word), word)
   }
   assert.equal((frHtml.match(/role="alert"/g) || []).length, 0)
@@ -244,8 +244,8 @@ test('empty, missing, unavailable and disabled states stay distinct in both lang
 
 test('account signed-out, ended session, unreadable answer and missing device list are told apart', async () => {
   const cases = [
-    [{ ok: false, connected: false, status: 'none' }, 'Vous n’êtes pas connecté à Kybernos Cloud.', 0],
-    [{ ok: false, connected: false, status: 'revoked', error: 'session_ended' }, 'Votre session Kybernos Cloud a pris fin.', 0],
+    [{ ok: false, connected: false, status: 'none' }, 'Tu n’es pas connecté à Kybernos Cloud.', 0],
+    [{ ok: false, connected: false, status: 'revoked', error: 'session_ended' }, 'Ta session Kybernos Cloud a pris fin.', 0],
     [{ ok: false, connected: false, status: 'unreadable' }, 'Les appareils connectés n’ont pas pu être lus.', 1],
     [{ ok: true, connected: true, devices: null }, 'Les appareils connectés n’ont pas pu être lus.', 1],
     [{ ok: false, connected: true, error: 'refuse', status: 403 }, 'Les appareils connectés n’ont pas pu être lus.', 1],
