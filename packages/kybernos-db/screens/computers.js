@@ -18,6 +18,9 @@ window.KB_START = () => {
   document.title = S.app = APP.name;
   watchDocTheme();
   const devices = window.ccDevices({ redraw: render });
+  const provision = window.ccProvision({ reload: load });
+  A.ccNew = () => { if (cloud?.canCreate) return provision.open(); };
+  A.ccResize = () => { if (current()?.actions?.includes('mode')) return provision.open(current()); };
   const jobs = window.ccJobs({ redraw: render }), tasks = ccT('Tâches', 'Tasks');
   let jobsRead;
   function readJobs() {
@@ -135,7 +138,8 @@ window.KB_START = () => {
       (x.info ? `<div class="cc-line">${tabs.map(([key, label]) => `<button class="bt ${tab === key ? 'dark' : 'soft'}" aria-pressed="${tab === key}" data-a="ccTab:${key}">${label}</button>`).join('')}</div>` : '');
     if (x.info && tab === 'overview') {
       const buttons = (x.actions || []).filter(key => Object.hasOwn(controls, key)).map(key => btnS('ccControl:' + key, controls[key][0], 'soft')).join('');
-      return title + identity(x.info) + (buttons ? `<div class="cc-line">${buttons}</div>` : '');
+      const size = x.actions?.includes('mode') ? btnS('ccResize', ccT('Changer de taille', 'Change size'), 'soft') : '';
+      return title + identity(x.info) + (buttons ? `<div class="cc-line">${buttons}${size}</div>` : '');
     }
     if (!s) return title + `<p class="cc-note">${x.state === 'asleep' ? ccT('Aucune mesure pendant la veille.', 'No readings while asleep.') : missing}</p>`;
     const pair = (label, v) => `<div class="cc-pair"><span>${label}</span><b>${v}</b></div>`;
@@ -157,6 +161,9 @@ window.KB_START = () => {
     }
     const focus = document.activeElement?.dataset?.a;
     const rows = cloud?.computers || [];
+    const toolbar = $('#cc-q').parentElement;
+    toolbar.querySelector('[data-a=ccNew]')?.remove();
+    if (cloud?.canCreate) toolbar.insertAdjacentHTML('beforeend', btnS('ccNew', ccT('Nouvel ordinateur', 'New computer'), 'dark', 'plus'));
     const row = x => `<button class="cc-machine" data-a="ccSelect:${h(x.id)}" aria-pressed="${selected === x.id && S.page === 'home'}">${ic(x.id ? 'cloud' : 'monitor', 18)}<span>${h(x.name)}</span>${badge(x)}${go1}</button>`;
     const note = cloud === undefined ? ccT('Lecture…', 'Loading…') : !cloud ? ccT('Liste cloud indisponible.', 'Cloud list unavailable.') : !cloud.connected ? ccT('Connecte-toi à Kybernos Cloud pour voir tes ordinateurs.', 'Sign in to Kybernos Cloud to see your computers.') : !rows.length ? (query ? ccT('Aucun résultat.', 'No results.') : ccT('Aucun ordinateur cloud dans cet espace.', 'No cloud computers in this workspace.')) : '';
     const pages = Math.ceil(cloud?.total / cloud?.pageSize);

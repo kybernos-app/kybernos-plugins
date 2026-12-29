@@ -28,3 +28,4 @@
 @container(max-width:710px){.cc-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.cc-facts{grid-template-columns:1fr}.cc-summary>div{padding:10px}}
 .cc-sites{max-height:30vh;overflow:auto;overflow-wrap:anywhere;padding:10px 24px}
 #cc-net,#cc-hosts{display:block;width:100%;margin:12px 0}#cc-hosts{height:auto;resize:vertical}
+.cc-form{display:grid;gap:14px;min-width:0;overflow-wrap:anywhere}.cc-form label{display:grid;gap:6px;min-width:0}.cc-form .in{width:100%;min-width:0}.cc-form .cc-pair{flex-wrap:wrap}.cc-form [role=alert]{color:var(--red)}.cc-form [role=alert]:empty{display:none}

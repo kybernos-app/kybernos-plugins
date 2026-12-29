@@ -99,6 +99,9 @@ export function createFleetReader({ readState, isConnected, apiCall, activeSpace
       if (!seen.has(id) || points.at(-1).at <= now - 300000) current.history.delete(id)
     }
     const computers = rows.slice(start, start + pageSize).map(item => ({ ...item, history: current.history.get(item.id) || [] }))
-    return { ok: true, connected: true, page, pageSize, total: rows.length, summary, computers }
+    const standing = response.body.standing
+    const canCreate = response.body.policy?.enabled === true && standing?.can_create === true &&
+      (standing.places === null || standing.places?.free?.length > 0) && standing.catalogue?.regions?.length > 0
+    return { ok: true, connected: true, page, pageSize, total: rows.length, summary, computers, canCreate }
   }
 }
