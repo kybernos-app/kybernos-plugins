@@ -990,10 +990,16 @@ ok('instructions de la personne : le panneau prete a la page Instructions de Kab
   await click(page, 'acc-retry')
   let html = page.html()
   assert.ok(html.includes('Ada Lovelace') && html.includes('ada@example.test') && html.includes('>AL<') && html.includes('Signed in'), 'who')
-  assert.ok(html.includes('Free. Allowance used up.') && html.includes('This account has no password.') && html.includes('Off. It needs a password first.'), 'plan, password and second factor as the server says them')
+  assert.ok(html.includes('Free. Allowance used up.'), 'the plan shows the exhausted allowance')
+  const checkSecurityAbsent = () => {
+    for (const kb of ['acc-password', 'acc-mfa', 'acc-password-open', 'acc-mfa-open']) {
+      assert.equal(page.get(kb), null, kb + ' is not exposed on the compact account page')
+    }
+    assert.ok(!page.html().includes('This account has no password.') && !page.html().includes('Off. It needs a password first.'), 'the compact page does not disclose security status')
+  }
+  checkSecurityAbsent()
   assert.ok(html.includes('Study laptop') && html.includes('This device') && html.includes('Web browser') && html.includes('and 8 more'), 'devices: this one marked, an unnamed one worded, the rest counted')
   assert.equal(page.get('acc-device-open-0'), null, 'this device carries no « Manage »')
-  assert.equal(page.get('acc-mfa-open'), null, 'MFA setup requires a password first')
   // Off by default in the app: the section is only drawn where the flag is on.
   globalThis.window.__KB_ACCOUNT_DEVICES__ = false
   await act(async () => { await page.close(); page = await draw(MyAccount) })
@@ -1007,7 +1013,8 @@ ok('instructions de la personne : le panneau prete a la page Instructions de Kab
   await click(page, 'acc-plan-open')
   assert.deepEqual(world.calls, ['POST /console/link {"section":"plan","open":true,"workspace_id":"11111111-2222-3333-4444-555555555555"}'], 'the plan page of the person\'s own space, opened by the host')
   assert.equal(world.toasts.at(-1), 'Your account page is opening in your browser.')
-  for (const [kb, section] of [['acc-edit', 'overview'], ['acc-password-open', 'security'], ['acc-mfa-open', 'security'], ['acc-device-open-1', 'devices'], ['acc-devices-all', 'devices'], ['acc-export-open', 'data'], ['acc-delete-open', 'data'], ['acc-support', 'support']]) {
+  checkSecurityAbsent()
+  for (const [kb, section] of [['acc-edit', 'overview'], ['acc-device-open-1', 'devices'], ['acc-devices-all', 'devices'], ['acc-export-open', 'data'], ['acc-delete-open', 'data'], ['acc-support', 'support']]) {
     world.calls.length = 0
     await click(page, kb)
     assert.deepEqual(world.calls, ['POST /console/link {"section":"' + section + '","open":true}'], kb + ' opens « ' + section + ' » on the web')
