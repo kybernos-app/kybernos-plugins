@@ -229,10 +229,22 @@ function watchActivity() {
   stopActivity?.();
   const box = document.querySelector('#main .alm-run'), run = S.name;
   if (!box || document.hidden || !run || fld(BYKEY.test_run, 'status')?.keys?.[S.draft?.status] !== 'running') return;
+  const tick = () => {
+    const now = Date.now();
+    box.querySelectorAll('.alm-elapsed[data-since]').forEach(el => {
+      const since = Number(el.getAttribute('data-since'));
+      if (Number.isFinite(since) && since > 0) {
+        const next = almElapsed(now - since);
+        if (el.textContent !== next) el.textContent = next;
+      }
+    });
+  };
+  tick();
+  const ticker = setInterval(tick, 1000);
   const line = document.createElement('div');
   line.className = 'alm-live'; line.setAttribute('role', 'status'); box.append(line);
   let next, expiry, request, stopped = false;
-  stopActivity = () => { stopped = true; clearTimeout(next); clearTimeout(expiry); request?.abort(); line.remove(); };
+  stopActivity = () => { stopped = true; clearInterval(ticker); clearTimeout(next); clearTimeout(expiry); request?.abort(); line.remove(); };
   async function poll() {
     if (stopped || !line.isConnected || run !== S.name || document.hidden) return;
     const start = performance.now();
