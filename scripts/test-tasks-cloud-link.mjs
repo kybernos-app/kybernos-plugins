@@ -81,11 +81,42 @@ const edited = (await api({ action: 'update', id: made.id, task: task({ name: 'C
 eq('an edit here keeps the copy paused, whatever the form says', JSON.stringify([edited.active, edited.nextRun, edited.name]), JSON.stringify([false, null, 'Collecteur (v2)']))
 eq('...keeps the link', edited.cloud.computerId, HOME)
 eq('...and is dated after the link: the page can say "changed since the last publish"', edited.updatedAt > edited.cloud.at, true)
-const moved = (await api({ action: 'cloud-link', id: made.id, cloud: { computerId: PROS, name: 'Prospection' } })).task
+const destination = { computerId: PROS, name: 'Prospection' }
+const relink = cloud => api({ action: 'cloud-link', id: made.id, cloud })
+eq('direct reassignment is refused', (await relink(destination)).error, 'cloud removal required')
+const begin = { action: 'cloud-return', id: made.id, linkedAt: linked.cloud.at, computerId: HOME, expectedUpdatedAt: edited.updatedAt, moveTo: destination }
+eq('a move cannot target its source', (await api({ ...begin, moveTo: { computerId: HOME, name: 'Home' } })).ok, false)
+eq('a move cannot start from a stale edit', (await api({ ...begin, expectedUpdatedAt: 'old' })).error, 'conflict')
+const intent = await api(begin)
+eq('only the first move can request deletion', intent.send, true)
+eq('reload does not issue another deletion', (await api(begin)).send, false)
+eq('the pending destination survives a reload', (await list()).find(t => t.id === made.id).cloud.moveTo.computerId, PROS)
+const transfer = { ...destination, transferId: intent.returnId, expectedUpdatedAt: edited.updatedAt }
+eq('no claim before proof', (await relink(transfer)).error, 'cloud removal pending')
+const confirm = globalThis[Symbol.for('kybernos.automationRuns')].noteRemoval
+confirm(PROS, made.id, intent.returnId, true)
+eq('absence on the destination is not proof of removal from source', (await relink(transfer)).ok, false)
+confirm(HOME, made.id, intent.returnId, true)
+eq('wrong destination rejected', (await relink({ ...transfer, computerId: '3f2a1c10-0000-4000-8000-000000000003' })).ok, false)
+eq('stale claim rejected', (await relink({ ...transfer, expectedUpdatedAt: 'other' })).ok, false)
+const results = await Promise.all([relink(transfer), relink(transfer)])
+eq('only one concurrent sender can claim the new destination', results.filter(x => x.ok).length, 1)
+const claimed = results.find(x => x.ok).task
+eq('after a crash before publish the pending destination is visible', claimed.cloud.needsPublish, true)
+const moved = (await relink(destination)).task
+eq('confirming the publication clears the recovery flag', moved.cloud.needsPublish, undefined)
 eq('moving to another computer keeps what it was before it left', JSON.stringify([moved.cloud.computerId, moved.cloud.name, moved.cloud.wasActive, moved.active]), JSON.stringify([PROS, 'Prospection', true, false]))
 eq('...and a publish of the update (the same link again) dates the link again', moved.cloud.at >= edited.updatedAt, true)
 
 /* ── bringing it back ────────────────────────────────────────────────────── */
+const returnInstead = { ...begin, computerId: PROS, linkedAt: moved.cloud.at, expectedUpdatedAt: moved.updatedAt, moveTo: { computerId: HOME, name: 'Home' } }
+const pending = await api(returnInstead)
+confirm(PROS, made.id, pending.returnId, true)
+eq('a pending move cannot silently become a return', (await relink(null)).error, 'conflict')
+const fallback = await api({ ...returnInstead, moveTo: null, returnInstead: pending.returnId })
+eq('changing the destination to local does not resend deletion', fallback.send, false)
+eq('switching to local needs a fresh proof', (await relink(null)).error, 'cloud removal pending')
+confirm(PROS, made.id, fallback.returnId, true)
 const back = (await api({ action: 'cloud-link', id: made.id, cloud: null })).task
 eq('bringing it back removes the link', back.cloud, undefined)
 eq('...and the copy is on again, with a next run, as it was', JSON.stringify([back.active, typeof back.nextRun]), JSON.stringify([true, 'string']))

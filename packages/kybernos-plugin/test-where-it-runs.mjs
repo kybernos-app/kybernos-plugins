@@ -152,13 +152,12 @@ before(back, "kbwPost(linked.computerId, [{ op: 'delete'", 'await props.link(nul
 before(back, "action: 'cloud-return'", "kbwPost(linked.computerId, [{ op: 'delete'", 'persist the return before dispatch')
 before(back, "observed.removal !== 'absent'", 'await props.link(null)', 'pending and ambiguous states cannot resume local scheduling')
 assert.ok(back.includes('if (intent.send)') && back.includes('if (!d.ok) return fail(d.error)'), 'do not repeat after reload or resume after a failed delete')
-const move = body('move')
-before(move, "kbwPost(to.id, [{ op: 'put'", 'await props.link({ computerId: to.id', 'move: put on the new one, then link')
-before(move, 'await props.link({ computerId: to.id', "kbwPost(from.computerId, [{ op: 'delete'", 'move: the old copy is removed last')
-assert.ok(/if \(r\.ok !== true\) \{ fail\(r\.error\); return finish\(\) \}/.test(move), 'move: if the new one refuses, the old one stays')
+before(back, "observed.removal !== 'absent'", 'const claimed = await props.link', 'move: require absence on the source first')
+before(back, 'if (!claimed) return', "kbwPost(to.id, [{ op: 'put'", 'move: only the winning sender may publish')
+assert.ok(back.includes('transferId: intent.returnId') && back.includes('expectedUpdatedAt: t.updatedAt'))
 const update = body('update')
 before(update, "kbwPost(linked.computerId, [{ op: 'put'", 'props.link({ computerId: linked.computerId', 'update: send, then date the link')
-ok('order: pause before sending, take away before bringing back, put on the new before removing from the old')
+ok('order: pause before sending, take away before bringing back, verify source removal before publishing on the new computer')
 
 // 4. the tab is on the page
 assert.ok(/whereBody: h\(KbWhereTab, \{ key: t\.id, bare: true, task: t, computers: computersPair\[0\]\.list, connected: computersPair\[0\]\.connected === true, tasks: tasks,/.test(cli), 'the tab gets the computers and the tasks')

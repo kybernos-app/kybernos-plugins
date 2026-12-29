@@ -3011,7 +3011,7 @@ function boot(ctx, workerScope) {
       }).catch(() => null)
     }
     const kbFireTask = async (task, fire) => {
-      if (task.cloud?.returnId) return { refused: 'cloud removal pending' }
+      if (task.cloud?.returnId || task.cloud?.needsPublish) return { refused: 'cloud removal pending' }
       const fireOpts = fire !== null && typeof fire === 'object' ? fire : {}
       // The single masked run of the lot, and it is set by `trial-start` only — never read from a wire body.
       const trialRun = fireOpts.trial === true
@@ -3544,16 +3544,33 @@ function boot(ctx, workerScope) {
         })
         return found === null ? { ok: false, error: 'not found' } : { ok: true, task: found }
       }
+      const validCloudLink = link => link !== null && !(typeof link !== 'object' || Array.isArray(link) === true || typeof link.computerId !== 'string' || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(link.computerId) !== true || typeof link.name !== 'string' || link.name.trim().length === 0)
       if (action === 'cloud-return') {
         if (!human || opts.via !== 'http') return { ok: false, error: 'human required' }
+        const to = body.moveTo ?? null
+        if (to !== null && (!validCloudLink(to) || to.computerId.toLowerCase() === String(body.computerId).toLowerCase())) return { ok: false, error: 'invalid cloud link' }
+        if (to) {
+          const gate = await kbGateRecordOf(body.id)
+          if (!gate.state.ok || kbGateActivationRefusal(gate.record, kbTrialFn('mayActivate')) !== null) return { ok: false, error: 'approval required' }
+        }
         return kbTasksMutate(async tasks => {
           const task = tasks.find(t => t?.id === body.id)
           const link = task?.cloud
           if (!link || link.computerId !== body.computerId || link.at !== body.linkedAt || task.active !== false) return { ok: false, error: 'conflict' }
+          if (to && (typeof body.expectedUpdatedAt !== 'string' || body.expectedUpdatedAt !== task.updatedAt)) return { ok: false, error: 'conflict' }
+          if (body.returnInstead !== undefined) {
+            if (!link.moveTo || !link.returnId || body.returnInstead !== link.returnId || to !== null || body.retryId !== undefined) return { ok: false, error: 'conflict' }
+            removalProofs.delete(link.returnId)
+            delete link.moveTo
+            link.returnId = randomBytes(16).toString('hex')
+            return { ok: true, returnId: link.returnId, send: false }
+          }
+          if (link.returnId && link.moveTo?.computerId !== to?.computerId) return { ok: false, error: 'conflict' }
           if (body.retryId !== undefined && (!link.returnId || body.retryId !== link.returnId)) return { ok: false, error: 'conflict' }
           if (link.returnId && body.retryId === undefined) return { ok: true, returnId: link.returnId, send: false }
           if (link.returnId) removalProofs.delete(link.returnId)
           link.returnId = randomBytes(16).toString('hex')
+          if (to) link.moveTo = { computerId: to.computerId, name: kbClip(to.name.trim(), 60) }
           return { ok: true, returnId: link.returnId, send: true }
         })
       }
@@ -3561,7 +3578,7 @@ function boot(ctx, workerScope) {
         const id = str(body.id)
         if (id === null) return { ok: false, error: 'id required' }
         const link = body.cloud
-        if (link !== null && (typeof link !== 'object' || Array.isArray(link) === true || typeof link.computerId !== 'string' || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(link.computerId) !== true || typeof link.name !== 'string' || link.name.trim().length === 0)) return { ok: false, error: 'invalid cloud link' }
+        if (link !== null && !validCloudLink(link)) return { ok: false, error: 'invalid cloud link' }
         // Both directions consult the gate record (finding P2 #4). Bringing an automation back restores what it was doing
         // there, and publishing hands it to a computer that runs it: on a gated record both are activation transitions,
         // refused unless the record's own evidence allows them, and nothing is written (the link stays as it is). An
@@ -3580,9 +3597,16 @@ function boot(ctx, workerScope) {
               const had = t.cloud !== null && typeof t.cloud === 'object' ? t.cloud : null
               // Bringing back what is not linked is nothing to do.
               if (link === null && had === null) { found = t; break }
+              const move = had !== null && link !== null && had.computerId !== link.computerId
+              if (move && !had.returnId) { refusal = 'cloud removal required'; break }
+              if (link?.transferId && !move) { refusal = 'conflict'; break }
               if (had?.returnId) {
+                if (had.moveTo && link === null) { refusal = 'conflict'; break }
+                if (link !== null && (!move || had.moveTo?.computerId !== link.computerId || link.transferId !== had.returnId || link.expectedUpdatedAt !== t.updatedAt)) {
+                  refusal = 'conflict'; break
+                }
                 const proof = removalProofs.get(had.returnId)
-                if (link !== null || !human || !proof || proof.ref !== id || proof.computerId !== had.computerId || proof.until <= Date.now()) {
+                if (!human || !proof || proof.ref !== id || proof.computerId !== had.computerId || proof.until <= Date.now()) {
                   refusal = 'cloud removal pending'; break
                 }
                 removalProofs.delete(had.returnId)
@@ -3599,7 +3623,7 @@ function boot(ctx, workerScope) {
                 // A static-failed draft must not become runnable somewhere else: a record that may not activate here
                 // may not be published either.
                 if (cloudNo !== null) { refusal = cloudNo; break }
-                t.cloud = { computerId: link.computerId, name: kbClip(link.name.trim(), 60), at: now, wasActive: had !== null ? had.wasActive === true : t.active !== false }
+                t.cloud = { computerId: link.computerId, name: move ? had.moveTo.name : kbClip(link.name.trim(), 60), ...(move ? { needsPublish: true } : {}), at: now, wasActive: had !== null ? had.wasActive === true : t.active !== false }
                 t.active = false
                 t.nextRun = null
               }

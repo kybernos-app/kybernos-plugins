@@ -5090,7 +5090,7 @@ const KbWhereTab = (props) => {
   const pickId = pickPair[0] !== null && computers.some((c) => c.id === pickPair[0] && (needAsk !== true || kbwCanAsk(c) === true)) ? pickPair[0] : kbwDefaultPick(computers, needAsk)
   const target = computers.find((c) => c.id === pickId)
   const sending = busy === 'publish' || busy === 'move' || busy === 'update'
-  const dirty = kbwDirty(t)
+  const dirty = linked?.needsPublish === true || kbwDirty(t)
   const fail = (code) => errPair[1](code)
   const finish = () => { busyPair[1](null); if (typeof props.onChanged === 'function') props.onChanged() }
   const wasOn = linked !== null ? linked.wasActive === true : t.active !== false
@@ -5112,23 +5112,15 @@ const KbWhereTab = (props) => {
     else await props.link({ computerId: linked.computerId, name: linked.name })
     finish()
   }
-  const move = async (to) => {
-    if (linked === null) return
-    const from = linked
-    busyPair[1]('move'); errPair[1](null)
-    const r = await kbwPost(to.id, [{ op: 'put', ref: t.id, task: kbwDefinition(t, wasOn) }])
-    if (r.ok !== true) { fail(r.error); return finish() }
-    await props.link({ computerId: to.id, name: to.name })
-    movingPair[1](false)
-    const d = await kbwPost(from.computerId, [{ op: 'delete', ref: t.id }])
-    if (d.ok !== true && d.error !== 'no_computer') fail('oldcopy')
-    finish()
-  }
-  const back = async (retry = false) => {
+  // A move shares the durable removal protocol with a return. Never publish
+  // to the destination while the source still owns a scheduled copy.
+  const back = async (retry = false, destination = linked?.moveTo) => {
     if (!linked || busy !== null) return
-    busyPair[1]('back'); errPair[1](null)
+    const to = destination && computers.find(c => c.id === destination.computerId)
+    if (destination && (!to || (needAsk && !kbwCanAsk(to)))) return fail('move_unavailable')
+    busyPair[1](to ? 'move' : 'back'); errPair[1](null)
     try {
-      const intent = await host.call('kybers/tasks', { action: 'cloud-return', id: t.id, computerId: linked.computerId, linkedAt: linked.at, ...(retry === true ? { retryId: linked.returnId } : {}) })
+      const intent = await host.call('kybers/tasks', { action: 'cloud-return', id: t.id, computerId: linked.computerId, linkedAt: linked.at, ...(to ? { moveTo: destination, expectedUpdatedAt: t.updatedAt } : {}), ...(retry === true ? { retryId: linked.returnId } : {}), ...(destination === null && linked.moveTo ? { returnInstead: linked.returnId } : {}) })
       if (!intent?.ok || !intent.returnId) return fail('refused')
       if (intent.send) {
         const d = await kbwPost(linked.computerId, [{ op: 'delete', ref: t.id }])
@@ -5138,6 +5130,15 @@ const KbWhereTab = (props) => {
       const response = await fetch('/kybernos-cloud/computers/tasks?' + query, { cache: 'no-store', credentials: 'same-origin' })
       const observed = response.ok ? await response.json() : null
       if (!observed?.ok || observed.removal !== 'absent') return fail(observed?.removal === 'error' || observed?.removal === 'listed' ? 'removal_retry' : 'removal_pending')
+      if (to) {
+        const claimed = await props.link({ computerId: to.id, name: to.name, transferId: intent.returnId, expectedUpdatedAt: t.updatedAt })
+        if (!claimed) return fail('refused')
+        movingPair[1](false)
+        const sent = await kbwPost(to.id, [{ op: 'put', ref: t.id, task: kbwDefinition(t, wasOn) }])
+        if (!sent.ok) return fail(sent.error)
+        if (!await props.link({ computerId: to.id, name: to.name })) return fail('publication_uncertain')
+        return
+      }
       if (await props.link(null) !== true) return fail('refused')
       choicePair[1]('here')
     } catch { fail('removal_pending') } finally { finish() }
@@ -5163,8 +5164,9 @@ const KbWhereTab = (props) => {
   let body = null
   if (linked?.returnId) {
     body = h('div', { className: 'kbwr-stack', 'data-kb': 'return-pending' },
-      h('div', { className: 'kbwr-card kbwr-warn', role: 'status' }, dot('warn'), h('span', null, kbt('kbwr.returnWaiting'))),
-      h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-check-return', disabled: busy !== null, onClick: () => back() }, kbt('kbwr.checkReturn')),
+      h('div', { className: 'kbwr-card kbwr-warn', role: 'status' }, dot('warn'), h('span', null, linked.moveTo ? kbt('kbwr.moveWaiting').replace('{name}', () => linked.moveTo.name) : kbt('kbwr.returnWaiting'))),
+      h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-check-return', disabled: busy !== null, onClick: () => back() }, kbt(linked.moveTo ? 'kbwr.checkMove' : 'kbwr.checkReturn')),
+      linked.moveTo ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-return-instead', disabled: busy !== null, onClick: () => back(false, null) }, kbt('kbwr.returnInstead')) : null,
       errPair[0] === 'removal_retry' ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-retry-return', disabled: busy !== null, onClick: () => back(true) }, kbt('kbwr.retryReturn')) : null)
   } else if (choice === 'here') body = h('p', { className: 'kbwr-note', 'data-kb': 'where-local' }, kbt('kbwr.local.note'))
   else if (linked !== null && moving !== true) {
@@ -5185,12 +5187,12 @@ const KbWhereTab = (props) => {
     const bad = phase === 'error' ? h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'where-refused' }, dot('err'), h('div', null, h('b', null, kbt('kbwr.err.title')), h('div', { className: 'kbwr-d' }, kbwErrText(st.code === null || st.code === undefined ? 'refused' : st.code)))) : null
     body = h('div', { className: 'kbwr-stack' },
       phase === 'running' ? done : phase === 'error' ? bad : steps,
-      dirty === true && busy === null ? h('div', { className: 'kbwr-card kbwr-warn', 'data-kb': 'where-dirty' }, dot('warn'), h('span', null, kbt('kbwr.dirty'))) : null,
+      dirty === true && busy === null ? h('div', { className: 'kbwr-card kbwr-warn', 'data-kb': 'where-dirty' }, dot('warn'), h('span', null, kbt(linked.needsPublish ? 'kbwr.moveIncomplete' : 'kbwr.dirty'))) : null,
       h('div', { className: 'kbwr-actions' },
         dirty === true || busy === 'update' ? h('button', { type: 'button', className: 'kba-btn kbwr-pri', 'data-kb': 'where-update', disabled: busy !== null, onClick: update }, kbt('kbwr.update')) : null,
         phase === 'error' ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-retry', disabled: busy !== null, onClick: update }, kbt('kbwr.retry')) : null,
         h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-change', disabled: busy !== null || computers.length < 2, title: computers.length < 2 ? kbt('kbwr.more') : undefined, onClick: () => { movingPair[1](true); pickPair[1](null) } }, kbt('kbwr.change')),
-        h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-back', disabled: busy !== null, onClick: back }, kbt('kbwr.back'))))
+        h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-back', disabled: busy !== null, onClick: () => back() }, kbt('kbwr.back'))))
   } else if (block !== null) {
     body = h('div', { className: 'kbwr-card kbwr-warn', 'data-kb': 'where-blocked', 'data-reason': block }, dot('warn'), h('span', null, kbt('kbwr.block.' + block)))
   } else {
@@ -5214,7 +5216,7 @@ const KbWhereTab = (props) => {
       facts,
       h('div', { className: 'kbwr-card kbwr-warn', 'data-kb': 'where-local-rules' }, dot('warn'), h('span', null, kbt('kbwr.localRules'))),
       h('div', { className: 'kbwr-actions' },
-        h('button', { type: 'button', className: 'kba-btn kbwr-pri', 'data-kb': 'where-publish', disabled: busy !== null || target === undefined || same, onClick: () => (moving === true ? move(target) : publish(target)) },
+        h('button', { type: 'button', className: 'kba-btn kbwr-pri', 'data-kb': 'where-publish', disabled: busy !== null || target === undefined || same, onClick: () => (moving === true ? back(false, { computerId: target.id, name: target.name }) : publish(target)) },
           busy === 'publish' || busy === 'move' ? kbt('kbwr.step.send') : (moving === true ? kbt('kbwr.move') : kbt('kbwr.publish')).replace('{name}', target === undefined ? '' : target.name)),
         moving === true ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-cancel', onClick: () => movingPair[1](false) }, kbt('kbwr.cancel')) : null,
         h('span', { className: 'kbwr-d' }, moving === true && linked !== null ? kbt('kbwr.move.note').replace('{name}', linked.name) : kbt('kbwr.publish.note'))))
