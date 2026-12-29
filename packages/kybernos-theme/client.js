@@ -151,7 +151,10 @@ window.__ModuleLoader__.load({
         }
         let at = o.acc ? acc : t.link, i = 0
         while (ratio(at, t.l1) < 4.5 && i < 30) { at = mix(at, dark ? '#FFFFFF' : '#000000', 0.06); i++ }
-        t.brand = acc; t.acc = acc; t.fill = fill; t.onAcc = on; t.accText = at
+        // On a light surface the shell paints primary controls with white ink. When
+        // the accent had to be darkened for white text, publish that checked fill as
+        // the brand colour too; otherwise only the required 3:1 brand lift is kept.
+        t.brand = !dark && on === '#FFFFFF' ? fill : acc; t.acc = acc; t.fill = fill; t.onAcc = on; t.accText = at
         t.accSoft = rgba(acc, dark ? 0.2 : 0.1); t.accRing = rgba(acc, 0.5)
         // The tone of the sidebar, taken from the sidebar colour the scheme ended up with (a theme's own, or an edit): darker, lighter, or tinted by the accent.
         if (o.sideTone === 'darker') t.side = mix(t.side, '#000000', dark ? 0.35 : 0.06)

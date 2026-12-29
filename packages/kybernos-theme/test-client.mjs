@@ -431,6 +431,8 @@ section('wallpaper, import, counters, brand colour (found by the live check)')
   check('the neutral brand (no accent): the warm off-white on dark, DSH\'s near-black on light', T.makeTheme('dark', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }).brand === '#F2F1EC' && T.makeTheme('light', { acc: null, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }).brand === '#0F1115')
   const strong = T.ACCS.every((a) => ['light', 'dark'].every((m) => { const t = T.makeTheme(m, { acc: a, ov: {}, lvl: 0, cb: false, tint: 0, dom: '' }); return T.ratio(t.brand, t.l1) >= 3 }))
   check('every accent dot of the page gives a brand colour ≥ 3:1 on both schemes', strong)
+  const bright = T.makeTheme('light', { acc: '#2DD4BF', ov: {}, lvl: 0, cb: false, tint: 0, dom: '' })
+  check('a bright custom accent keeps white text on the published light brand ≥ 4.5:1', T.ratio('#FFFFFF', bright.brand) >= 4.5 && bright.brand === bright.fill)
   const link1 = T.makeTheme('light', { acc: null, ov: {}, lvl: 1, cb: false, tint: 0, dom: '' })
   check('Renforcé lifts the link to AA, a user override of the link still wins', T.ratio(link1.link, link1.l1) >= 4.5 && T.makeTheme('light', { acc: null, ov: { 'light:link': '#4176E6' }, lvl: 1, cb: false, tint: 0, dom: '' }).link === '#4176E6')
 }
