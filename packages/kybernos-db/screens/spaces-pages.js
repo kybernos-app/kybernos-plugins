@@ -52,20 +52,24 @@ const policyView = x => {
     const choices = `<div class="mks" role="radiogroup" aria-label="${title}">${[
       ['all', 'messages-square', wqT('Tous les chats', 'All chats'), wqT('Y compris les prochains chats de cet espace.', 'Includes future chats in this workspace.')],
       ['selected', 'message-circle', wqT('Certains chats', 'Selected chats'), wqT('Seuls les chats que tu actives ci-dessous.', 'Only the chats you turn on below.')],
+      ...((Array.isArray(p.availableTeams) && p.availableTeams.length) || p.mode === 'teams' ? [['teams', 'users', wqT('Équipes sélectionnées', 'Selected teams'), wqT('Le chat doit avoir au moins une équipe active, toutes doivent être autorisées.', 'The chat must have at least one active team, and all of them must be allowed.')]] : []),
       ['off', 'lock', wqT('Aucun chat', 'No chats'), wqT('Ne plus ajouter ce contexte aux messages.', 'Stop adding this context to messages.')]
     ].map(([mode, icon, name, sub]) => radio(`wspolicy:${x.id}|${mode}`, p.mode === mode, icon, name, sub)).join('')}</div>`;
     const chats = p.mode === 'selected' ? sec(wqT('Chats autorisés', 'Allowed chats'), long('policy' + x.id, x.chats, c => it('message-circle', c.t, c.at ? agoT(c.at) : '', `<button class="msw" role="switch" aria-label="${h(c.t)}" aria-checked="${p.sessionIds.includes(c.id)}" data-a="${h('wspickchat:' + x.id + '|' + c.id)}"><i></i></button>`), wqT('Aucun chat à sélectionner. Commence un chat dans cet espace.', 'No chats to select. Start a chat in this workspace.')), `<small>${p.sessionIds.length}</small>`) : '';
-    return sec(wqT('Partage automatique', 'Automatic sharing'), choices) + chats;
+    const teams = p.mode === 'teams' ? sec(wqT('Équipes autorisées pour le contexte', 'Teams allowed for this context'), long('policyteams' + x.id, Array.isArray(p.availableTeams) ? p.availableTeams : [], t => it('users', t.name, '', `<button class="msw" role="switch" aria-label="${h(t.name)}" aria-checked="${(Array.isArray(p.teamIds) ? p.teamIds : []).includes(t.id)}" data-a="${h('wspickteam:' + x.id + '|' + t.id)}"><i></i></button>`), wqT('Aucune équipe installée à sélectionner.', 'No installed team to select.')), `<small>${(Array.isArray(p.teamIds) ? p.teamIds : []).length}</small>`) : '';
+    return sec(wqT('Partage automatique', 'Automatic sharing'), choices) + chats + teams;
   })}<p class="hint">${wqT('Ce choix ne modifie pas les droits sur les fichiers, les consignes enregistrées dans AGENTS.md ni les messages déjà envoyés.', 'This does not change file permissions, instructions saved in AGENTS.md or messages already sent.')}</p>${viewerSection(x.id)}</div></div>`;
 };
-const saveChatPolicy = async (id, policy, mode, sessionIds) => {
+const saveChatPolicy = async (id, policy, mode, sessionIds, teamIds = []) => {
   if (wsPolicyWrites.has(id)) return;
   wsPolicyWrites.add(id);
   try {
-    const result = await spCall('POST', wsPolicyPath, { workspaceId: id, rev: policy.rev, mode, sessionIds });
+    const wantedTeams = mode === 'teams' ? [...new Set(teamIds)] : [];
+    const result = await spCall('POST', wsPolicyPath, mode === 'teams' ? { workspaceId: id, rev: policy.rev, mode, teamIds: wantedTeams, sessionIds: [] } : { workspaceId: id, rev: policy.rev, mode, sessionIds });
     await READ.policy(id);
     const fresh = wsPolicies.get(id);
-    const confirmed = spOk(result) && fresh?.rev === result.j.rev && fresh?.mode === mode && fresh.sessionIds.length === sessionIds.length && sessionIds.every(s => fresh.sessionIds.includes(s));
+    const teamsMatch = list => Array.isArray(list) && list.length === wantedTeams.length && wantedTeams.every(t => list.includes(t));
+    const confirmed = spOk(result) && fresh?.rev === result.j.rev && fresh?.mode === mode && fresh.sessionIds.length === sessionIds.length && sessionIds.every(s => fresh.sessionIds.includes(s)) && (mode !== 'teams' || (teamsMatch(result.j.teamIds) && teamsMatch(fresh.teamIds)));
     spDone(confirmed || (result.status === 409 ? wqT('Accès modifié ailleurs. Vérifie le nouveau choix.', 'Access changed elsewhere. Review the current selection.') : wqT('Modification non confirmée.', 'Change not confirmed.')), wqT('Accès mis à jour', 'Access updated'));
   } finally { wsPolicyWrites.delete(id); }
 };
@@ -171,6 +175,10 @@ Object.assign(A, {
   },
   wspolicy: a => {
     const [x, mode] = X2(a), p = wsPolicies.get(x.id); if (!p?.ok || mode === p.mode) return;
+    if (mode === 'teams') {
+      if (!(Array.isArray(p.availableTeams) && p.availableTeams.length)) return;
+      return saveChatPolicy(x.id, p, 'teams', [], []);
+    }
     if (mode === 'all') return sure(wqT('Autoriser tous les chats ?', 'Allow all chats?'), `<p>${wqT('Les chats actuels et futurs de cet espace recevront le contexte autorisé.', 'Current and future chats in this workspace will receive the approved context.')}</p>`, wqT('Autoriser', 'Allow'), () => saveChatPolicy(x.id, p, mode, []));
     return saveChatPolicy(x.id, p, mode, []);
   },
@@ -178,6 +186,12 @@ Object.assign(A, {
     const [x, sid] = X2(a), p = wsPolicies.get(x.id); if (p?.mode !== 'selected' || !x.chats.some(c => c.id === sid)) return;
     const ids = new Set(p.sessionIds); if (!ids.delete(sid)) ids.add(sid);
     return saveChatPolicy(x.id, p, 'selected', [...ids]);
+  },
+  wspickteam: a => {
+    const [x, tid] = X2(a), p = wsPolicies.get(x.id);
+    if (p?.mode !== 'teams' || !Array.isArray(p.teamIds) || !Array.isArray(p.availableTeams) || !p.availableTeams.some(t => t.id === tid)) return;
+    const ids = new Set(p.teamIds); if (!ids.delete(tid)) ids.add(tid);
+    return saveChatPolicy(x.id, p, 'teams', [], [...ids]);
   },
   wsdel: async id => {
     const x = M('space', id), title = wqT(`Supprimer ${x.t} ?`, `Delete ${x.t}?`);

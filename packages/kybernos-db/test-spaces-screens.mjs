@@ -501,3 +501,291 @@ test('membership moves and denied replies clear cached docs/goals, and loading, 
   assert.equal(api.SP.act.s1, undefined)
   assert.equal(api.SP.at['logs|w1'], undefined, 'the next workspace load may fetch again immediately')
 })
+
+// ── document access policy: automatic context modes incl. explicit teams ─────
+const policyEsc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+const deferredReply = () => {
+  let resolve
+  const promise = new Promise((r) => { resolve = r })
+  return { promise, resolve }
+}
+const policyOps = (lang = 'en') => {
+  const calls = [], done = [], queue = []
+  const box = {
+    LANG: lang,
+    SPR: '/kybernos/',
+    wqT: (fr, en) => lang === 'fr' ? fr : en,
+    h: policyEsc,
+    X2: (a) => { const i = a.indexOf('|'), id = i < 0 ? a : a.slice(0, i); return [{ id }, i < 0 ? '' : a.slice(i + 1)] },
+    spOk: (r) => r.status === 200 && r.j.ok === true,
+    spDone: (result, title) => { done.push({ result, title }) },
+    sure: (title, body, label, run) => run(),
+    wsPolicies: new Map()
+  }
+  box.spCall = async (method, url, body) => {
+    calls.push({ method, url, body: body === undefined ? undefined : plain(body) })
+    if (!queue.length) throw new Error('unexpected request: ' + method + ' ' + url)
+    const next = queue.shift()
+    if (next && typeof next === 'object' && next.promise) return next.promise
+    return typeof next === 'function' ? next(calls.at(-1)) : next
+  }
+  const code = between(made, 'const NEED =', 'const spLoad =') + '\n' +
+    between(pages, 'const saveChatPolicy =', 'const V1 =') +
+    '\n;globalThis.api={READ,wsPolicies,wsPolicyWrites,wsPolicyPath,saveChatPolicy};' +
+    '\nglobalThis.acts=({' + between(pages, '  wspolicy: a =>', '  wsdel: async') + '});'
+  runInNewContext(code, box)
+  return { api: box.api, acts: box.acts, box, calls, done, push: (...items) => queue.push(...items) }
+}
+const policyUi = (lang, policy, chats = []) => {
+  const box = {
+    LANG: lang,
+    wqT: (fr, en) => lang === 'fr' ? fr : en,
+    fe: (fr, en) => lang === 'fr' ? fr : en,
+    h: policyEsc,
+    ic: () => '',
+    norm: (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
+    numF: String,
+    lines: (l) => l.join(''),
+    MK: { pg: {}, filt: {} },
+    wsPolicies: new Map([['w1', policy]]),
+    pgS: (t, sub) => `<header><h2>${t}</h2><p>${sub}</p></header>`,
+    rdS: (v, f) => v === undefined ? '<p>loading</p>' : v === null ? '<p>none</p>' : f(v),
+    sec: (t, l, more = '', hint = '') => `<section data-sec="${t}"><h3>${t}</h3>${l}${more}${hint}</section>`,
+    radio: (a, on, i, t, sub) => `<button role="radio" data-a="${a}" aria-checked="${on}"><b>${t}</b><small>${sub}</small></button>`,
+    it: (i, t, sub = '', end = '') => `<div class="it"><span>${policyEsc(t)}${sub ? `<small>${policyEsc(sub)}</small>` : ''}</span>${end}</div>`,
+    viewerSection: () => '<section data-sec="Viewers"></section>'
+  }
+  const kitLong = between(src('kit.js'), 'const pgr =', 'A.mkpg =')
+  const code = kitLong + '\n' + between(pages, 'const policyView =', 'const saveChatPolicy =') + '\n;globalThis.api={policyView};'
+  runInNewContext(code, box)
+  const x = { id: 'w1', chats, path: '/work', at: 0 }
+  return { box, html: box.api.policyView(x), render: () => box.api.policyView(x) }
+}
+const basePolicy = (over = {}) => ({ ok: true, rev: 1, mode: 'all', sessionIds: [], teamIds: [], availableTeams: [], ...over })
+const teamsList = (n, name = (i) => 'Team ' + i) => Array.from({ length: n }, (_, i) => ({ id: 'team-' + (i + 1), name: name(i + 1) }))
+
+test('policy GET validates teams and normalizes the trusted installed list; other modes stay valid', async () => {
+  const ops = policyOps()
+  const old = deferredReply(), fresh = deferredReply()
+  ops.push(old, fresh)
+  const first = ops.api.READ.policy('w1')
+  const second = ops.api.READ.policy('w1')
+  fresh.resolve({
+    status: 200,
+    j: {
+      ok: true,
+      rev: 5,
+      mode: 'teams',
+      sessionIds: [],
+      teamIds: ['team-2', 'team-2', 'team-1', 'uninstalled'],
+      availableTeams: [
+        { id: 'team-1', name: 'Alpha' },
+        { id: 'team-2', name: 'Beta', other: 'ignored' },
+        { id: 'bad' },
+        null,
+        { id: 'team-1', name: 'Duplicate' }
+      ]
+    }
+  })
+  await second
+  old.resolve({ status: 200, j: { ok: true, rev: 4, mode: 'all', sessionIds: [] } })
+  await first
+  assert.deepEqual(plain(ops.api.wsPolicies.get('w1')), {
+    ok: true,
+    rev: 5,
+    mode: 'teams',
+    sessionIds: [],
+    teamIds: ['team-2', 'team-1'],
+    availableTeams: [{ id: 'team-1', name: 'Alpha' }, { id: 'team-2', name: 'Beta' }]
+  }, 'an older policy reply never replaces the newer one; only trusted id/name fields remain')
+  assert.equal(ops.calls[0].url, '/kybernos/workspace-chat-policy?workspaceId=w1')
+
+  ops.push({ status: 200, j: { ok: true, rev: 2, mode: 'selected', sessionIds: ['s1'], teamIds: ['ignored'], availableTeams: [{ id: 'team-1', name: 'Alpha' }] } })
+  await ops.api.READ.policy('w1')
+  assert.deepEqual(plain(ops.api.wsPolicies.get('w1')), { ok: true, rev: 2, mode: 'selected', sessionIds: ['s1'], teamIds: [], availableTeams: [{ id: 'team-1', name: 'Alpha' }] })
+
+  for (const mode of ['all', 'selected', 'off']) {
+    ops.push({ status: 200, j: { ok: true, rev: 3, mode, sessionIds: mode === 'selected' ? ['s1'] : [] } })
+    await ops.api.READ.policy('w1')
+    assert.equal(ops.api.wsPolicies.get('w1')?.mode, mode, 'mode remains supported: ' + mode)
+    assert.deepEqual(plain(ops.api.wsPolicies.get('w1')?.teamIds), [], 'teamIds are not kept for non-team modes')
+  }
+
+  for (const bad of [
+    { ok: true, rev: 3, mode: 'teams', sessionIds: [] },
+    { ok: true, rev: 3, mode: 'teams', sessionIds: [], teamIds: [42] },
+    { ok: true, rev: 3, mode: 'teams', sessionIds: [], teamIds: [''] }
+  ]) {
+    ops.push({ status: 200, j: bad })
+    await ops.api.READ.policy('w1')
+    assert.equal(ops.api.wsPolicies.get('w1'), null, 'malformed teams policy fails closed')
+  }
+  ops.push({ status: 403, j: { ok: false, error: 'no-workspace' } })
+  await ops.api.READ.policy('w1')
+  assert.equal(ops.api.wsPolicies.get('w1'), 'local-only')
+})
+
+test('Access shows the teams mode only when offered (or already selected), between selected and off', () => {
+  const hidden = policyUi('en', basePolicy(), [{ id: 's1', t: 'Chat 1', at: 0 }])
+  assert.ok(!hidden.html.includes('wspolicy:w1|teams'), 'no teams mode without availableTeams or an existing teams policy')
+  assert.ok(!hidden.html.includes('Selected teams'))
+  assert.ok(!hidden.html.includes('wspickteam:'))
+
+  const offered = policyUi('en', basePolicy({ availableTeams: teamsList(2) }), [{ id: 's1', t: 'Chat 1', at: 0 }])
+  const order = ['wspolicy:w1|all', 'wspolicy:w1|selected', 'wspolicy:w1|teams', 'wspolicy:w1|off'].map(a => offered.html.indexOf(a))
+  assert.ok(order.every((i) => i >= 0) && order.every((i, n) => n === 0 || i > order[n - 1]), 'teams sits after selected and before off')
+  assert.ok(offered.html.includes('<b>Selected teams</b><small>The chat must have at least one active team, and all of them must be allowed.</small>'))
+  assert.ok(!offered.html.includes('wspickteam:'), 'team toggles appear only in teams mode')
+
+  const fr = policyUi('fr', basePolicy({ availableTeams: teamsList(1) }))
+  assert.ok(fr.html.includes('<b>Équipes sélectionnées</b><small>Le chat doit avoir au moins une équipe active, toutes doivent être autorisées.</small>'))
+  const en = policyUi('en', basePolicy({ availableTeams: teamsList(1) }))
+  assert.ok(en.html.includes('<b>Selected teams</b><small>The chat must have at least one active team, and all of them must be allowed.</small>'))
+
+  const forced = policyUi('en', basePolicy({ mode: 'teams', availableTeams: [] }))
+  assert.ok(forced.html.includes('wspolicy:w1|teams'), 'an existing teams policy still shows its mode when no team is installed')
+  assert.ok(forced.html.includes('No installed team to select.'))
+  assert.ok(forced.html.includes('<b>Selected teams</b>'))
+})
+
+test('teams mode lists only the trusted installed teams with search, pagination, explicit switches, and escaped names', () => {
+  const chats = [{ id: 's1', t: 'Chat 1', at: 0 }]
+  const r = policyUi('en', basePolicy({ mode: 'teams', teamIds: ['team-2'], availableTeams: teamsList(8) }), chats)
+  assert.ok(r.html.includes('<h3>Teams allowed for this context</h3>'))
+  assert.ok(r.html.includes('data-mkq="policyteamsw1"'), 'search is offered for the team list')
+  assert.ok(r.html.includes('1–6') && r.html.includes('of 8'), 'pagination shows the first page of eight')
+  assert.ok(r.html.includes('wspickteam:w1|team-1') && r.html.includes('aria-checked="false"'))
+  assert.ok(r.html.includes('wspickteam:w1|team-2') && r.html.includes('aria-checked="true"'))
+  assert.ok(!r.html.includes('wspickteam:w1|team-7'), 'a later page is not rendered on the first page')
+  assert.ok(r.html.includes('<small>1</small>'), 'selected count reflects the policy')
+
+  r.box.MK.pg['policyteamsw1'] = 1
+  const page2 = r.render()
+  assert.ok(page2.includes('7–8') && page2.includes('wspickteam:w1|team-7') && page2.includes('wspickteam:w1|team-8'))
+  assert.ok(!page2.includes('wspickteam:w1|team-1'))
+
+  r.box.MK.pg['policyteamsw1'] = 0
+  r.box.MK.filt['policyteamsw1'] = 'team 8'
+  const found = r.render()
+  assert.ok(found.includes('wspickteam:w1|team-8') && found.includes('aria-checked="false"'))
+  assert.ok(!found.includes('wspickteam:w1|team-1'), 'search filters the trusted list')
+  assert.ok(found.includes('value="team 8"'))
+
+  r.box.MK.filt['policyteamsw1'] = ''
+  const hostile = policyUi('en', basePolicy({ mode: 'teams', teamIds: ['team-1'], availableTeams: [{ id: 'team-1', name: '<img src=x onerror=alert(1)>' }] }), chats)
+  assert.ok(!hostile.html.includes('<img src=x onerror='), 'a team name cannot inject markup')
+  assert.ok(hostile.html.includes('&lt;img src=x onerror=alert(1)&gt;'))
+  assert.ok(hostile.html.includes('aria-label="&lt;img src=x onerror=alert(1)&gt;"'))
+})
+
+test('teams policy writes send the exact contract, start empty, toggle explicit teams, and confirm from fresh state', async () => {
+  const ops = policyOps('en')
+  const availableTeams = [{ id: 'team-1', name: 'Alpha' }, { id: 'team-2', name: 'Beta' }]
+  ops.api.wsPolicies.set('w1', basePolicy({ rev: 2, mode: 'teams', teamIds: ['team-1'], availableTeams }))
+  ops.push(
+    { status: 200, j: { ok: true, rev: 3, mode: 'teams', teamIds: ['team-1', 'team-2'], sessionIds: [] } },
+    { status: 200, j: { ok: true, rev: 3, mode: 'teams', teamIds: ['team-1', 'team-2'], sessionIds: [], availableTeams } }
+  )
+  await ops.api.saveChatPolicy('w1', { rev: 2 }, 'teams', [], ['team-1', 'team-2'])
+  assert.deepEqual(ops.calls[0], {
+    method: 'POST', url: '/kybernos/workspace-chat-policy',
+    body: { workspaceId: 'w1', rev: 2, mode: 'teams', teamIds: ['team-1', 'team-2'], sessionIds: [] }
+  })
+  assert.equal(ops.calls[1].method, 'GET')
+  assert.equal(ops.calls[1].url, '/kybernos/workspace-chat-policy?workspaceId=w1')
+  assert.equal(ops.done[0].result, true, 'confirmed only when the fresh policy matches the requested teams')
+  assert.equal(ops.done[0].title, 'Access updated')
+  assert.deepEqual(plain(ops.api.wsPolicies.get('w1')), { ok: true, rev: 3, mode: 'teams', teamIds: ['team-1', 'team-2'], sessionIds: [], availableTeams })
+
+  // Other modes keep their existing payload: no teamIds are sent or needed to confirm.
+  for (const [mode, sessionIds] of [['all', []], ['selected', ['s1']], ['off', []]]) {
+    const o = policyOps('en')
+    o.api.wsPolicies.set('w1', basePolicy({ rev: 1, mode: 'all' }))
+    o.push(
+      { status: 200, j: { ok: true, rev: 2, mode, sessionIds } },
+      { status: 200, j: { ok: true, rev: 2, mode, sessionIds, availableTeams } }
+    )
+    await o.api.saveChatPolicy('w1', { rev: 1 }, mode, sessionIds)
+    assert.deepEqual(o.calls[0].body, { workspaceId: 'w1', rev: 1, mode, sessionIds })
+    assert.equal(Object.hasOwn(o.calls[0].body, 'teamIds'), false)
+    assert.equal(o.done[0].result, true, 'non-team mode still confirms: ' + mode)
+  }
+
+  // A response without teamIds, or a fresh policy with different teams, is not confirmed.
+  for (const [post, freshTeams] of [
+    [{ status: 200, j: { ok: true, rev: 4, mode: 'teams', sessionIds: [] } }, ['team-1', 'team-2']],
+    [{ status: 200, j: { ok: true, rev: 4, mode: 'teams', teamIds: ['team-1', 'team-2'], sessionIds: [] } }, ['team-1']]
+  ]) {
+    const o = policyOps('en')
+    o.api.wsPolicies.set('w1', basePolicy({ rev: 3, mode: 'teams', teamIds: ['team-1'], availableTeams }))
+    o.push(post, { status: 200, j: { ok: true, rev: 4, mode: 'teams', teamIds: freshTeams, sessionIds: [], availableTeams } })
+    await o.api.saveChatPolicy('w1', { rev: 3 }, 'teams', [], ['team-1', 'team-2'])
+    assert.equal(o.done[0].result, 'Change not confirmed.')
+  }
+
+  // A stale revision is a conflict and the fresh policy replaces the cache.
+  const conflict = policyOps('en')
+  conflict.api.wsPolicies.set('w1', basePolicy({ rev: 3, mode: 'teams', teamIds: ['team-1'], availableTeams }))
+  conflict.push({ status: 409, j: { ok: false, error: 'changed' } }, { status: 200, j: { ok: true, rev: 5, mode: 'teams', teamIds: ['team-1'], sessionIds: [], availableTeams } })
+  await conflict.api.saveChatPolicy('w1', { rev: 3 }, 'teams', [], ['team-1', 'team-2'])
+  assert.equal(conflict.done[0].result, 'Access changed elsewhere. Review the current selection.')
+  assert.equal(conflict.api.wsPolicies.get('w1').rev, 5)
+
+  // Mode switch starts empty; toggles add/remove only trusted installed teams.
+  const switchOps = policyOps('en')
+  switchOps.api.wsPolicies.set('w1', basePolicy({ rev: 1, mode: 'all', teamIds: ['team-1'], availableTeams }))
+  switchOps.push(
+    { status: 200, j: { ok: true, rev: 2, mode: 'teams', teamIds: [], sessionIds: [] } },
+    { status: 200, j: { ok: true, rev: 2, mode: 'teams', teamIds: [], sessionIds: [], availableTeams } }
+  )
+  await switchOps.acts.wspolicy('w1|teams')
+  assert.deepEqual(switchOps.calls[0].body, { workspaceId: 'w1', rev: 1, mode: 'teams', teamIds: [], sessionIds: [] })
+  assert.equal(switchOps.done[0].result, true)
+
+  const beforeUnknown = switchOps.calls.length
+  switchOps.acts.wspickteam('w1|ghost')
+  await Promise.resolve()
+  assert.equal(switchOps.calls.length, beforeUnknown, 'a team outside the trusted installed list is never granted')
+  switchOps.api.wsPolicies.set('w1', { ok: true, rev: 2, mode: 'all', teamIds: [], availableTeams })
+  switchOps.acts.wspickteam('w1|team-1')
+  await Promise.resolve()
+  assert.equal(switchOps.calls.length, beforeUnknown, 'a stale or non-teams policy rejects team toggles')
+
+  const toggle = policyOps('en')
+  toggle.api.wsPolicies.set('w1', basePolicy({ rev: 2, mode: 'teams', teamIds: ['team-1'], availableTeams }))
+  toggle.push(
+    { status: 200, j: { ok: true, rev: 3, mode: 'teams', teamIds: ['team-1', 'team-2'], sessionIds: [] } },
+    { status: 200, j: { ok: true, rev: 3, mode: 'teams', teamIds: ['team-1', 'team-2'], sessionIds: [], availableTeams } },
+    { status: 200, j: { ok: true, rev: 4, mode: 'teams', teamIds: ['team-2'], sessionIds: [] } },
+    { status: 200, j: { ok: true, rev: 4, mode: 'teams', teamIds: ['team-2'], sessionIds: [], availableTeams } }
+  )
+  await toggle.acts.wspickteam('w1|team-2')
+  assert.deepEqual(toggle.calls[0].body, { workspaceId: 'w1', rev: 2, mode: 'teams', teamIds: ['team-1', 'team-2'], sessionIds: [] })
+  assert.equal(toggle.done[0].result, true)
+  await toggle.acts.wspickteam('w1|team-1')
+  assert.deepEqual(toggle.calls[2].body, { workspaceId: 'w1', rev: 3, mode: 'teams', teamIds: ['team-2'], sessionIds: [] })
+  assert.equal(toggle.done[1].result, true)
+})
+
+test('teams writes ignore overlaps while a write is pending and guard a mode with no offered teams', async () => {
+  const availableTeams = [{ id: 'team-1', name: 'Alpha' }, { id: 'team-2', name: 'Beta' }]
+  const ops = policyOps('en')
+  ops.api.wsPolicies.set('w1', basePolicy({ rev: 3, mode: 'teams', teamIds: ['team-1'], availableTeams }))
+  const post = deferredReply()
+  ops.push(post, { status: 200, j: { ok: true, rev: 4, mode: 'teams', teamIds: ['team-1', 'team-2'], sessionIds: [], availableTeams } })
+  const first = ops.acts.wspickteam('w1|team-2')
+  await Promise.resolve()
+  assert.equal(ops.calls.length, 1, 'the first write is in flight')
+  await ops.acts.wspickteam('w1|team-1')
+  assert.equal(ops.calls.length, 1, 'a second toggle cannot start a competing write')
+  post.resolve({ status: 200, j: { ok: true, rev: 4, mode: 'teams', teamIds: ['team-1', 'team-2'], sessionIds: [] } })
+  await first
+  assert.equal(ops.calls.length, 2, 'the first write completes with its refreshed GET')
+  assert.equal(ops.api.wsPolicyWrites.has('w1'), false)
+  assert.equal(ops.done.length, 1)
+
+  const unoffered = policyOps('en')
+  unoffered.api.wsPolicies.set('w1', basePolicy({ rev: 1, mode: 'all', availableTeams: [] }))
+  await unoffered.acts.wspolicy('w1|teams')
+  assert.equal(unoffered.calls.length, 0, 'teams mode is not selectable when no installed team list is offered')
+})

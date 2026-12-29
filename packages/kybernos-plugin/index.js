@@ -12062,6 +12062,9 @@ function boot(ctx) {
         if (!wsDocumentAccess.owner(req)) return sendJson(res, 403, { ok: false, error: 'owner-only' })
         res.setHeader('Cache-Control', 'no-store')
         const result = req.method === 'GET' ? wsChatPolicy.get(queryOf(req).get('workspaceId')) : wsChatPolicy.set(await readJsonBody(req, 512 * 1024))
+        if (result.ok && req.method === 'GET') {
+          result.availableTeams = wsChatPolicy.availableTeamIds().map(id => ({ id, name: id }))
+        }
         return sendJson(res, result.ok ? 200 : result.error === 'changed' ? 409 : 400, result)
       } }), 'kybernos: route workspace-chat-policy')
       // RC1 supplies AssembleContext.session directly. On older releases it lived on
@@ -12295,7 +12298,14 @@ function boot(ctx) {
         // L6-02: a socle write needs DSH's signed session too (the page sends it), not only a strict Origin.
         const refused = writeGuard(req)
         if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
-        sendJson(res, 200, await setActiveKyber(await readJsonBody(req)))
+        const input = await readJsonBody(req)
+        if (!wsDocumentAccess.owner(req)) {
+          // With a team-only policy, changing the active team would change what the next step sees.
+          const workspaceId = docHosts.ownerOfSession(input?.sessionId)
+          const policy = workspaceId && wsChatPolicy.get(workspaceId)
+          if (!policy?.ok || policy.mode === 'teams') return sendJson(res, 403, { ok: false, error: 'owner-only' })
+        }
+        sendJson(res, 200, await setActiveKyber(input))
       } }), 'kybernos: route active-set')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/project-data', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })

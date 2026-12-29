@@ -23,6 +23,21 @@ function withHome (fn) {
   }
 }
 
+function teamDir (home, id, file = 'kyber.yml') {
+  const dir = join(home, 'kybers', id)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, file), 'id: ' + id + '\n')
+  return dir
+}
+
+function writeActive (home, name, value) {
+  const dir = join(home, 'kybers', '.active')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, name)
+  writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value))
+  return file
+}
+
 test('legacy workspaces default to all without creating a store; unknown and invalid sessions are refused', () => {
   withHome(({ home, storePath, writeWorkspaces, ws }) => {
     writeWorkspaces({ w1: ws(['s1', 's2'], 'A'), w2: ws(['s3'], 'B') })
@@ -383,5 +398,270 @@ test('a missing or damaged DSH workspace registry fails closed and never creates
     writeFileSync(join(home, 'storages', 'workspace.json'), JSON.stringify({ tables: { workspaces: { w1: ws(['s1']) } } }))
     assert.deepEqual(policy.get('w1'), { ok: true, rev: 0, mode: 'all', sessionIds: [] })
     assert.equal(policy.allows('s1'), true)
+  })
+})
+
+test('availableTeamIds lists only real installed teams with kyber.yml or kyber.yaml, never symlinks or path tricks', () => {
+  withHome(({ root, home }) => {
+    const policy = createWorkspaceChatPolicy({ home })
+    assert.deepEqual(policy.availableTeamIds(), [], 'no kybers root yet')
+    mkdirSync(join(home, 'kybers'), { recursive: true })
+    teamDir(home, 'sales', 'kyber.yml')
+    teamDir(home, 'ops', 'kyber.yaml')
+    const both = teamDir(home, 'both', 'kyber.yml')
+    writeFileSync(join(both, 'kyber.yaml'), 'id: both\n')
+    mkdirSync(join(home, 'kybers', 'empty'), { recursive: true })
+    teamDir(home, '.hidden')
+    teamDir(home, 'Bad')
+    teamDir(home, 'team.dot')
+    writeFileSync(join(home, 'kybers', 'a-file'), 'not a directory')
+    const outside = join(root, 'outside-team')
+    mkdirSync(outside)
+    writeFileSync(join(outside, 'kyber.yml'), 'id: evil\n')
+    symlinkSync(outside, join(home, 'kybers', 'sym-dir'), 'dir')
+    const symFile = teamDir(home, 'sym-file')
+    unlinkSync(join(symFile, 'kyber.yml'))
+    symlinkSync(join(outside, 'kyber.yml'), join(symFile, 'kyber.yml'))
+    const symYaml = teamDir(home, 'sym-yaml')
+    writeFileSync(join(symYaml, 'kyber.yaml'), 'id: sym\n')
+    unlinkSync(join(symYaml, 'kyber.yaml'))
+    symlinkSync(join(outside, 'kyber.yml'), join(symYaml, 'kyber.yaml'))
+    assert.deepEqual(policy.availableTeamIds(), ['both', 'ops', 'sales'])
+
+    // A symlinked kybers root itself is not trusted: no team is listed.
+    rmSync(join(home, 'kybers'), { recursive: true, force: true })
+    symlinkSync(outside, join(home, 'kybers'), 'dir')
+    assert.deepEqual(policy.availableTeamIds(), [])
+    assert.deepEqual(createWorkspaceChatPolicy({ home: '' }).availableTeamIds(), [])
+  })
+})
+
+test('mode teams persists normalized teamIds only for teams; legacy old modes without teamIds stay unchanged', () => {
+  withHome(({ root, home, storePath, writeWorkspaces, ws }) => {
+    teamDir(home, 'sales')
+    teamDir(home, 'ops')
+    teamDir(home, 'support', 'kyber.yaml')
+    writeWorkspaces({ w1: ws(['s1']), w2: ws(['s2']) })
+    mkdirSync(join(home, 'kybernos'), { recursive: true })
+    // Legacy file: old modes have no teamIds property at all.
+    writeFileSync(storePath, JSON.stringify({ v: 1, workspaces: { w2: { rev: 4, mode: 'selected', sessionIds: ['s2'] } } }))
+    const policy = createWorkspaceChatPolicy({ home })
+    assert.deepEqual(policy.get('w2'), { ok: true, rev: 4, mode: 'selected', sessionIds: ['s2'] })
+    assert.equal(Object.hasOwn(policy.get('w2'), 'teamIds'), false)
+    assert.equal(policy.allows('s2'), true)
+    assert.deepEqual(policy.set({ workspaceId: 'w2', rev: 4, mode: 'off', sessionIds: [], teamIds: ['sales'] }), { ok: true, rev: 5, mode: 'off', sessionIds: [] })
+    assert.equal(Object.hasOwn(JSON.parse(readFileSync(storePath, 'utf8')).workspaces.w2, 'teamIds'), false)
+    assert.equal(Object.hasOwn(policy.get('w2'), 'teamIds'), false)
+
+    const teams = policy.set({ workspaceId: 'w1', rev: 0, mode: 'teams', sessionIds: [], teamIds: ['Sales', 'sales', 'ops', 'SUPPORT'] })
+    assert.deepEqual(teams, { ok: true, rev: 1, mode: 'teams', sessionIds: [], teamIds: ['sales', 'ops', 'support'] })
+    assert.deepEqual(policy.get('w1'), teams)
+    assert.deepEqual(JSON.parse(readFileSync(storePath, 'utf8')).workspaces.w1, { rev: 1, mode: 'teams', sessionIds: [], teamIds: ['sales', 'ops', 'support'] })
+    assert.deepEqual(policy.get('w2'), { ok: true, rev: 5, mode: 'off', sessionIds: [] }, 'old-mode records stay without teamIds')
+
+    // Selected teams may be empty; stale revisions and foreign teams are refused.
+    assert.deepEqual(policy.set({ workspaceId: 'w1', rev: 1, mode: 'teams', sessionIds: [], teamIds: [] }), { ok: true, rev: 2, mode: 'teams', sessionIds: [], teamIds: [] })
+    assert.deepEqual(policy.set({ workspaceId: 'w1', rev: 1, mode: 'teams', teamIds: ['sales'] }), { ok: false, error: 'changed' })
+    assert.deepEqual(policy.set({ workspaceId: 'w1', rev: 2, mode: 'teams', teamIds: ['ghost'] }), { ok: false, error: 'foreign-team' })
+    for (const bad of [undefined, null, 'sales', 42, {}, ['../sales'], ['sales/x'], [''], [42], ['sales', ''], ['bad id']]) {
+      const input = { workspaceId: 'w1', rev: 2, mode: 'teams', sessionIds: [] }
+      if (bad !== undefined) input.teamIds = bad
+      assert.deepEqual(policy.set(input), { ok: false, error: 'bad-team-ids' }, 'bad teamIds ' + String(JSON.stringify(bad)))
+    }
+    // A team whose kyber.yml is a symlink is not installed and cannot be selected.
+    const outside = join(root, 'outside.yml')
+    writeFileSync(outside, 'id: sym\n')
+    const symTeam = join(home, 'kybers', 'symteam')
+    mkdirSync(symTeam)
+    symlinkSync(outside, join(symTeam, 'kyber.yml'))
+    assert.equal(policy.availableTeamIds().includes('symteam'), false)
+    assert.deepEqual(policy.set({ workspaceId: 'w1', rev: 2, mode: 'teams', teamIds: ['symteam'] }), { ok: false, error: 'foreign-team' })
+    assert.deepEqual(policy.get('w1'), { ok: true, rev: 2, mode: 'teams', sessionIds: [], teamIds: [] }, 'refused writes change nothing')
+    // Old modes ignore a teamIds selection while still validating its shape/format.
+    assert.deepEqual(policy.set({ workspaceId: 'w2', rev: 5, mode: 'all', teamIds: ['ghost'] }), { ok: true, rev: 6, mode: 'all', sessionIds: [] })
+    assert.equal(Object.hasOwn(policy.get('w2'), 'teamIds'), false)
+    assert.deepEqual(policy.set({ workspaceId: 'w2', rev: 6, mode: 'all', teamIds: 'sales' }), { ok: false, error: 'bad-team-ids' })
+  })
+})
+
+test('teams mode allows only a unique valid workspace chat with at least one active team, all selected and installed', () => {
+  withHome(({ home, writeWorkspaces, ws }) => {
+    teamDir(home, 'sales')
+    teamDir(home, 'ops')
+    teamDir(home, 'support', 'kyber.yaml')
+    writeWorkspaces({ w1: ws(['s1', 's2']), w2: ws(['s3']) })
+    const policy = createWorkspaceChatPolicy({ home })
+    assert.deepEqual(policy.set({ workspaceId: 'w1', rev: 0, mode: 'teams', sessionIds: [], teamIds: ['sales', 'ops'] }), {
+      ok: true, rev: 1, mode: 'teams', sessionIds: [], teamIds: ['sales', 'ops'],
+    })
+    assert.equal(policy.allows('s1'), false, 'no active team marker -> teams mode denies')
+    assert.equal(policy.allows('s2'), false)
+
+    writeActive(home, 's1', { kybers: [{ id: 'sales', scope: 'session', since: '2026-12-10T10:00:00Z' }], ts: '2026-12-10T10:00:00Z' })
+    assert.equal(policy.allows('s1'), true)
+    writeActive(home, 's2', { kybers: [{ id: 'Sales' }, { id: 'OPS' }] })
+    assert.equal(policy.allows('s2'), true, 'mixed active teams all selected -> allowed')
+    writeActive(home, 's2', { kybers: [{ id: 'sales' }, { id: 'ops' }, { id: 'support' }] })
+    assert.equal(policy.allows('s2'), false, 'one active team is not selected -> denied')
+
+    // Revoke ops from the policy: a chat carrying sales+ops is refused, a sales-only chat still passes.
+    assert.deepEqual(policy.set({ workspaceId: 'w1', rev: 1, mode: 'teams', sessionIds: [], teamIds: ['sales'] }), {
+      ok: true, rev: 2, mode: 'teams', sessionIds: [], teamIds: ['sales'],
+    })
+    assert.equal(policy.allows('s2'), false)
+    writeActive(home, 's2', { kybers: [{ id: 'sales' }] })
+    assert.equal(policy.allows('s2'), true)
+
+    // Restore both, then uninstall ops: an active uninstalled team denies, sales-only still passes, get keeps the stored selection.
+    assert.deepEqual(policy.set({ workspaceId: 'w1', rev: 2, mode: 'teams', sessionIds: [], teamIds: ['sales', 'ops'] }), {
+      ok: true, rev: 3, mode: 'teams', sessionIds: [], teamIds: ['sales', 'ops'],
+    })
+    rmSync(join(home, 'kybers', 'ops'), { recursive: true, force: true })
+    writeActive(home, 's2', { kybers: [{ id: 'sales' }, { id: 'ops' }] })
+    assert.equal(policy.allows('s2'), false)
+    writeActive(home, 's2', { kybers: [{ id: 'sales' }] })
+    assert.equal(policy.allows('s2'), true)
+    assert.deepEqual(policy.get('w1'), { ok: true, rev: 3, mode: 'teams', sessionIds: [], teamIds: ['sales', 'ops'] })
+    assert.deepEqual(policy.availableTeamIds(), ['sales', 'support'])
+    writeActive(home, 's2', { kybers: [{ id: 'ops' }] })
+    assert.equal(policy.allows('s2'), false, 'uninstalled active team -> denied')
+
+    // Legacy marker shape and the union of kybers + legacy kyber.
+    writeActive(home, 's2', { kyber: 'Sales', ts: 'x' })
+    assert.equal(policy.allows('s2'), true)
+    writeActive(home, 's2', { kybers: [{ id: 'sales' }], kyber: 'support' })
+    assert.equal(policy.allows('s2'), false)
+    writeActive(home, 's2', { kybers: [], ts: 'x' })
+    assert.equal(policy.allows('s2'), false, 'explicit empty marker has no active team')
+
+    // Other modes keep their legacy no-team behaviour and ignore markers (even malformed ones).
+    assert.deepEqual(policy.set({ workspaceId: 'w2', rev: 0, mode: 'selected', sessionIds: ['s3'] }), { ok: true, rev: 1, mode: 'selected', sessionIds: ['s3'] })
+    writeActive(home, 's3', '{broken')
+    assert.equal(policy.allows('s3'), true)
+    assert.equal(policy.set({ workspaceId: 'w2', rev: 1, mode: 'all' }).mode, 'all')
+    assert.equal(policy.allows('s3'), true)
+    assert.equal(policy.set({ workspaceId: 'w2', rev: 2, mode: 'off' }).mode, 'off')
+    assert.equal(policy.allows('s3'), false)
+
+    // Empty team selection denies even when an installed team is active.
+    assert.deepEqual(policy.set({ workspaceId: 'w1', rev: 3, mode: 'teams', sessionIds: [], teamIds: [] }), {
+      ok: true, rev: 4, mode: 'teams', sessionIds: [], teamIds: [],
+    })
+    writeActive(home, 's1', { kybers: [{ id: 'sales' }] })
+    assert.equal(policy.allows('s1'), false)
+  })
+})
+
+test('teams mode reads .active markers strictly: aliases, malformed, symlinks and workspace errors deny', () => {
+  withHome(({ root, home, writeWorkspaces, ws }) => {
+    teamDir(home, 'sales')
+    teamDir(home, 'ops')
+    const uuid = '11111111-1111-1111-1111-111111111111'
+    const canonical = 'session-' + uuid
+    writeWorkspaces({ w1: ws([canonical]) })
+    const policy = createWorkspaceChatPolicy({ home })
+    assert.deepEqual(policy.set({ workspaceId: 'w1', rev: 0, mode: 'teams', sessionIds: [], teamIds: ['sales'] }), {
+      ok: true, rev: 1, mode: 'teams', sessionIds: [], teamIds: ['sales'],
+    })
+
+    // One legacy alias (<uuid>) is legitimate; both aliases are ambiguous and refused, even with the same team.
+    writeActive(home, uuid, { kyber: 'sales' })
+    assert.equal(policy.allows(canonical), true)
+    const canonicalFile = writeActive(home, canonical, { kybers: [{ id: 'sales' }] })
+    assert.equal(policy.allows(canonical), false, 'both session-uuid and uuid markers -> ambiguous aliases')
+    unlinkSync(join(home, 'kybers', '.active', uuid))
+    assert.equal(policy.allows(canonical), true)
+
+    // A workspace in error denies teams even when its marker and selection are valid.
+    writeFileSync(join(home, 'storages', 'workspace.json'), JSON.stringify({
+      global: { pendingMutation: { operation: 'delete', workspaceId: 'w1' } },
+      tables: { workspaces: { w1: ws([canonical]) } },
+    }))
+    assert.equal(policy.allows(canonical), false)
+    writeWorkspaces({ w1: ws([canonical]) })
+    assert.equal(policy.allows(canonical), true)
+
+    for (const bad of [
+      '', '   ', '{broken', 'null', '[]', '{}',
+      JSON.stringify({ kybers: 'sales' }), JSON.stringify({ kybers: [null] }),
+      JSON.stringify({ kybers: [{ id: 42 }] }), JSON.stringify({ kybers: [{ id: '' }] }),
+      JSON.stringify({ kyber: 42 }), JSON.stringify({ kyber: '' }),
+      JSON.stringify({ kybers: [{ id: 'sales' }, { id: '' }] }),
+      JSON.stringify({ kybers: [{ id: '../sales' }] }),
+      JSON.stringify({ kybers: [{ id: 'sales/ops' }] }),
+    ]) {
+      writeFileSync(canonicalFile, bad)
+      assert.equal(policy.allows(canonical), false, 'malformed/stale marker denied: ' + bad)
+    }
+
+    // A symlinked marker file, even to valid JSON outside, is refused.
+    const outside = join(root, 'outside-active.json')
+    writeFileSync(outside, JSON.stringify({ kybers: [{ id: 'sales' }] }))
+    unlinkSync(canonicalFile)
+    symlinkSync(outside, canonicalFile)
+    assert.equal(policy.allows(canonical), false)
+    unlinkSync(canonicalFile)
+
+    // A symlinked .active directory is refused (the valid marker sits outside).
+    rmSync(join(home, 'kybers', '.active'), { recursive: true, force: true })
+    const outsideDir = join(root, 'outside-active')
+    mkdirSync(outsideDir)
+    writeFileSync(join(outsideDir, canonical), JSON.stringify({ kybers: [{ id: 'sales' }] }))
+    symlinkSync(outsideDir, join(home, 'kybers', '.active'), 'dir')
+    assert.equal(policy.allows(canonical), false)
+
+    // A symlinked kybers root: availableTeamIds is empty, teams are not selectable, and a stored teams record denies.
+    const home2 = join(root, 'home2')
+    mkdirSync(join(home2, 'storages'), { recursive: true })
+    mkdirSync(join(home2, 'kybernos'), { recursive: true })
+    writeFileSync(join(home2, 'storages', 'workspace.json'), JSON.stringify({
+      tables: { workspaces: { w2: { title: 'W2', sessionIds: ['s2'], path: home2 } } },
+    }))
+    writeFileSync(join(home2, 'kybernos', 'workspace-chat-policy.json'), JSON.stringify({
+      v: 1,
+      workspaces: { w2: { rev: 1, mode: 'teams', sessionIds: [], teamIds: ['sales'] } },
+    }))
+    symlinkSync(join(home, 'kybers'), join(home2, 'kybers'), 'dir')
+    const policy2 = createWorkspaceChatPolicy({ home: home2 })
+    assert.deepEqual(policy2.availableTeamIds(), [])
+    assert.equal(policy2.allows('s2'), false)
+    assert.deepEqual(policy2.set({ workspaceId: 'w2', rev: 1, mode: 'teams', teamIds: ['sales'] }), { ok: false, error: 'foreign-team' })
+  })
+})
+
+test('teamIds records are strictly validated: legacy old modes need none, missing/malformed teams fail closed', () => {
+  withHome(({ home, storePath, writeWorkspaces, ws }) => {
+    teamDir(home, 'sales')
+    writeWorkspaces({ w1: ws(['s1']) })
+    mkdirSync(join(home, 'kybernos'), { recursive: true })
+    const policy = createWorkspaceChatPolicy({ home })
+
+    writeFileSync(storePath, JSON.stringify({ v: 1, workspaces: { w1: { rev: 2, mode: 'all', sessionIds: [] } } }))
+    assert.deepEqual(policy.get('w1'), { ok: true, rev: 2, mode: 'all', sessionIds: [] })
+    assert.equal(policy.allows('s1'), true)
+
+    // A teamIds key on an old mode is not the legacy shape: damaged file, fail closed.
+    writeFileSync(storePath, JSON.stringify({ v: 1, workspaces: { w1: { rev: 2, mode: 'off', sessionIds: [], teamIds: [] } } }))
+    assert.deepEqual(policy.get('w1'), { ok: false, error: 'store-unreadable' })
+    assert.equal(policy.allows('s1'), false)
+
+    for (const record of [
+      { rev: 1, mode: 'teams', sessionIds: [] },
+      { rev: 1, mode: 'teams', sessionIds: [], teamIds: 'sales' },
+      { rev: 1, mode: 'teams', sessionIds: [], teamIds: ['Sales'] },
+      { rev: 1, mode: 'teams', sessionIds: [], teamIds: ['sales', 'sales'] },
+      { rev: 1, mode: 'teams', sessionIds: [], teamIds: ['../sales'] },
+      { rev: 1, mode: 'teams', sessionIds: ['s1'], teamIds: ['sales'] },
+      { rev: 1, mode: 'teams', sessionIds: [], teamIds: null },
+    ]) {
+      writeFileSync(storePath, JSON.stringify({ v: 1, workspaces: { w1: record } }))
+      const reason = JSON.stringify(record)
+      assert.deepEqual(policy.get('w1'), { ok: false, error: 'store-unreadable' }, reason)
+      assert.equal(policy.allows('s1'), false, reason)
+      assert.deepEqual(policy.set({ workspaceId: 'w1', rev: 1, mode: 'teams', teamIds: ['sales'] }), { ok: false, error: 'store-unreadable' }, reason)
+    }
+
+    writeFileSync(storePath, JSON.stringify({ v: 1, workspaces: { w1: { rev: 3, mode: 'teams', sessionIds: [], teamIds: ['sales'] } } }))
+    assert.deepEqual(policy.get('w1'), { ok: true, rev: 3, mode: 'teams', sessionIds: [], teamIds: ['sales'] })
   })
 })

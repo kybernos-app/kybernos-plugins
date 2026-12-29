@@ -160,6 +160,16 @@ const NEED = { over: ['instr', 'mem', 'logs', 'made'], chats: ['logs'], ctx: ['i
 const wsViewerPath = SPR + 'workspace-document-viewers', wsViewerState = new Map(), wsViewerReads = new Map(), wsFileAccess = new Map();
 const wsPolicies = new Map(), wsPolicyReads = new Map(), wsPolicyWrites = new Set();
 const wsPolicyPath = SPR + 'workspace-chat-policy';
+const wsPolicyTeams = raw => {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set(), out = [];
+  for (const team of raw) {
+    if (team === null || typeof team !== 'object' || Array.isArray(team) || typeof team.id !== 'string' || team.id === '' || typeof team.name !== 'string' || seen.has(team.id)) continue;
+    seen.add(team.id);
+    out.push({ id: team.id, name: team.name });
+  }
+  return out;
+};
 const wsFiles = new Map(), wsFileReads = new Map();
 const wsFilesUrl = id => SPR + 'workspace-documents?workspaceId=' + encodeURIComponent(id);
 const READ = {
@@ -172,8 +182,14 @@ const READ = {
     const token = Symbol(); wsPolicyReads.set(id, token);
     const r = await spCall('GET', wsPolicyPath + '?workspaceId=' + encodeURIComponent(id));
     if (wsPolicyReads.get(id) !== token) return;
-    const valid = spOk(r) && ['all', 'selected', 'off'].includes(r.j.mode) && Number.isSafeInteger(r.j.rev) && Array.isArray(r.j.sessionIds);
-    wsPolicies.set(id, valid ? r.j : r.status === 403 ? 'local-only' : null);
+    const j = r.j !== null && typeof r.j === 'object' && !Array.isArray(r.j) ? r.j : {};
+    const validTeams = j.mode !== 'teams' || (Array.isArray(j.teamIds) && j.teamIds.every(t => typeof t === 'string' && t !== ''));
+    const valid = spOk(r) && ['all', 'selected', 'teams', 'off'].includes(j.mode) && Number.isSafeInteger(j.rev) && Array.isArray(j.sessionIds) && validTeams;
+    const availableTeams = wsPolicyTeams(j.availableTeams);
+    const installed = new Set(availableTeams.map(t => t.id));
+    // An uninstalled team cannot contribute context or block saving the remaining selection.
+    const teamIds = valid && j.mode === 'teams' ? [...new Set(j.teamIds)].filter(t => installed.has(t)) : [];
+    wsPolicies.set(id, valid ? { ok: true, rev: j.rev, mode: j.mode, sessionIds: [...j.sessionIds], teamIds, availableTeams } : r.status === 403 ? 'local-only' : null);
   },
   files: async id => {
     const token = Symbol(); wsFileReads.set(id, token);
