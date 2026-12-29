@@ -264,6 +264,17 @@ function almCounts(r) {
   for (const x of res.rows) if (x.run === r.name) counts[almVerdict(x)]++;
   return Object.values(counts);
 }
+/** Compact elapsed time for a running test run: seconds under a minute, then minutes, hours and days. */
+function almElapsed(ms) {
+  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  if (total < 60) return total + ' s';
+  const m = Math.floor(total / 60), s = total % 60;
+  if (m < 60) return s ? `${m} min ${s} s` : `${m} min`;
+  const hr = Math.floor(m / 60), mm = m % 60;
+  if (hr < 24) return mm ? `${hr} h ${String(mm).padStart(2, '0')}` : `${hr} h`;
+  const d = Math.floor(hr / 24), hh = hr % 24, day = kt('j', 'd');
+  return hh ? `${d} ${day} ${hh} h` : `${d} ${day}`;
+}
 function refreshRun(previous) {
   const box = $('#main .alm-run'), draft = S.draft;
   if (!box || !previous || previous.name !== S.name || draft?.name !== S.name || D() !== BYKEY.test_run) return;
@@ -280,12 +291,19 @@ function refreshRun(previous) {
     if (input) input.value = row[key] || '';
   }
   if (!S.dirty && $('#hst')) $('#hst').innerHTML = stBtn(D(), row);
-  if (fld(D(), 'status')?.keys?.[row.status] !== 'running') stopActivity?.();
+  const runState = fld(D(), 'status')?.keys?.[row.status] ?? row.status;
+  if (runState !== 'running') stopActivity?.();
+  if (runState !== 'running') box.querySelector?.('.alm-running')?.remove?.();
 }
 PARTS.top.test_run = (d, r) => {
   const counts = almCounts(r); if (!counts) return '';
   const labels = [kt('Réussis', 'Passed'), kt('Échecs', 'Failed'), kt('Bloqués', 'Blocked'), kt('À jouer', 'Pending')];
-  return `<section class="fs alm-run"><strong>${h(r[d.title])}</strong><div class="alm-counts" role="status">${counts.map((n, i) => `<span><b>${n}</b>${labels[i]}</span>`).join('')}</div></section>`;
+  const runState = fld(d, 'status')?.keys?.[r.status] ?? r.status;
+  const since = Number(r._c), hasSince = Number.isFinite(since) && since > 0;
+  const running = runState === 'running'
+    ? `<span class="alm-running"><i class="alm-spin" aria-hidden="true"></i><span>${hasSince ? h(kt('En cours depuis ', 'Running for ')) + `<span class="alm-elapsed" data-since="${since}">${h(almElapsed(Date.now() - since))}</span>` : h(kt('En cours', 'Running'))}</span></span>`
+    : '';
+  return `<section class="fs alm-run"><div class="alm-run-head"><strong>${h(r[d.title])}</strong>${running}</div><div class="alm-counts" role="status">${counts.map((n, i) => `<span><b>${n}</b>${labels[i]}</span>`).join('')}</div></section>`;
 };
 /* numbers that come from other tables: the progress of a run, the last verdict of a case */
 function calc() {

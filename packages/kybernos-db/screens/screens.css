@@ -10,6 +10,11 @@
 html[data-kbth-reduced] *,html[data-kbth-reduced] *::before,html[data-kbth-reduced] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 html[data-kbth-large] :is(button,[role="button"],[role="tab"],[role="menuitem"],[role="option"],[role="switch"],select,summary,input:not([type="hidden"]):not([type="range"]):not([type="checkbox"]):not([type="radio"])){min-height:44px!important}
 :where(.kbsc) .alm-run strong{display:block;color:var(--ink);font-size:16px;overflow-wrap:anywhere}
+:where(.kbsc) .alm-run-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+:where(.kbsc) .alm-run-head>strong{flex:1 1 auto;min-width:0}
+:where(.kbsc) .alm-running{display:inline-flex;align-items:center;gap:7px;flex:none;padding:3px 9px 3px 8px;border-radius:999px;color:var(--blue);background:var(--blueb);font-size:calc(12px*var(--tk));font-weight:500;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
+:where(.kbsc) .alm-spin{flex:none;display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){:where(.kbsc) .alm-spin{animation:sp .9s linear infinite}}
 :where(.kbsc) .alm-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:12px}
 :where(.kbsc) .alm-counts span{padding:8px 0;text-align:center;border-radius:calc(8px*var(--rk));background:var(--soft);font-size:calc(12px*var(--tk));color:var(--ink2)}
 :where(.kbsc) .alm-counts b{display:block;font-size:calc(20px*var(--tk));line-height:1.3;font-variant-numeric:tabular-nums}
@@ -254,3 +259,11 @@ button.tl{width:100%;text-align:left}:where(.kbsc) .cz label{display:flex;align-
 #kwb .maq{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px;border:1px solid var(--line2);border-radius:calc(14px*var(--rk));background:var(--card);overflow-wrap:anywhere;line-height:1.45}#kwb .maq label{display:grid;gap:6px;min-width:0}#kwb .maq :is(select,textarea){width:100%;min-width:0;padding:9px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:calc(8px*var(--rk))}#kwb .maq :is(p,small){margin:0;color:var(--ink3);font-size:calc(13px*var(--tk))}#kwb .maq>span{white-space:pre-wrap}#kwb .maq .cmb .bt,#kwb.cml>.cmb:has([data-a^="ma"]) .bt{font-size:calc(13px*var(--tk));padding:7px 10px}#kw .tabs{gap:12px;overflow-x:auto}
 /* the sample data (samples.js): a quiet line at the foot of the sidebar, tinted while samples are shown */
 :where(.kbsc) .smp{flex:none;padding:4px 10px 0}:where(.kbsc) .smp .si{width:100%;color:var(--ink2)}:where(.kbsc) .smp.on .si{background:var(--tint);color:var(--tink)}:where(.kbsc) .smp .si[disabled]{opacity:.5}:where(.kbsc) .mini .smp{padding:4px 0 0;display:flex;justify-content:center}:where(.kbsc) .mini .smp .si{width:40px}
+
+/* Loading placeholders: every native screen that sets .em[role=status] shows bones instead of a blank page. Text remains for screen readers. */
+:where(.kbsc) .em[role=status]{align-items:stretch;justify-items:stretch;gap:14px;padding:28px clamp(16px,4vw,40px);text-align:start}
+:where(.kbsc) .em[role=status]>p{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:where(.kbsc) .em[role=status]::before{content:"";display:block;width:min(340px,62%);height:30px;border-radius:calc(10px*var(--rk));background:var(--soft);animation:kbsc-bone 1.3s ease-in-out infinite}
+:where(.kbsc) .em[role=status]::after{content:"";display:block;width:100%;height:min(48vh,360px);border-radius:calc(14px*var(--rk));background:linear-gradient(100deg,var(--soft) 20%,var(--soft2) 38%,var(--soft) 56%);background-size:220% 100%;animation:kbsc-bone 1.3s ease-in-out infinite}
+@keyframes kbsc-bone{0%,100%{opacity:.62}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){:where(.kbsc) .em[role=status]::before,:where(.kbsc) .em[role=status]::after{animation:none;background:var(--soft)}}

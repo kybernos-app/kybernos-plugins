@@ -918,7 +918,7 @@
 .khla .khla-open{display:flex;align-items:center;flex-direction:column;width:100%;gap:9px;font-weight:600;line-height:1.25;font-size:14px;overflow-wrap:anywhere}
 .khla-pic{display:grid;place-items:center;box-sizing:border-box;width:82px;height:82px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base));border:1px solid var(--dsw-alias-border-l2);border-radius:17px;box-shadow:0 3px 8px color-mix(in srgb,currentColor 6%,transparent)}
 .khla-open:hover .khla-pic{border-color:currentColor;transform:translateY(-2px)}
-.khla-pic img{width:74%;height:74%}.khla-off img{filter:grayscale(.85);opacity:.69}
+.khla-pic img{width:74%;height:74%;filter:saturate(.58) contrast(.94);opacity:.9;transition:filter .16s,opacity .16s}.khla-open:hover .khla-pic img,.khla-open:focus-visible .khla-pic img{filter:saturate(.86) contrast(1);opacity:1}.khla-off img{filter:grayscale(.85);opacity:.69}
 .khla small{font-size:12px;color:var(--dsw-alias-label-secondary);font-weight:500;line-height:1.2}
 .khla .khla-star{position:absolute;top:-9px;left:calc(50% + 24px);width:29px;height:29px;border-radius:50%;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);opacity:0;font-size:18px}
 .khla-tile:hover .khla-star,.khla-star:focus-visible,.khla .khla-star[aria-pressed=true]{opacity:1}

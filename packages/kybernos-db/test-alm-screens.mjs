@@ -176,16 +176,58 @@ test('run summary scopes verdicts to one run and treats evidence-free passes as 
   assert.equal(run['%progress'], 60)
   assert.equal(run['%failed'], 1)
   const cells = Array.from({ length: 4 }, () => ({ textContent: '' }))
+  const pill = { removed: 0, remove () { this.removed += 1 } }
   const draft = { ...run, title: 'Local edit', status: 'running' }, previous = { ...run, status: 'running' }
   let stopped = 0
   Object.assign(ctx, { S: { draft, dirty: true, name: run.name }, D: () => ctx.BYKEY.test_run, live: () => run,
-    $: selector => selector === '#main .alm-run' ? { querySelectorAll: () => cells } : null, stopActivity: () => { stopped++ } })
+    $: selector => selector === '#main .alm-run' ? { querySelectorAll: () => cells, querySelector: s => s === '.alm-running' ? pill : null } : null, stopActivity: () => { stopped++ } })
   Object.assign(run, { status: 'done', ended_on: '2026-12-27' })
   ctx.refreshRun({ name: 'other' }); assert.equal(stopped, 0)
   ctx.refreshRun(previous)
   assert.deepEqual(cells.map(c => c.textContent), ['1', '1', '1', '2'])
   assert.deepEqual([draft.title, draft.status, draft.ended_on, stopped], ['Local edit', 'done', run.ended_on, 1])
+  assert.equal(pill.removed, 1, 'the running pill leaves the header when the run is done')
   draft.status = 'stopped'; ctx.refreshRun(previous); assert.equal(draft.status, 'stopped')
+})
+
+test('a running run shows a spinner and its elapsed time, ticking, and a finished run shows neither', () => {
+  const src = readFileSync(join(DIR, 'model.js'), 'utf8')
+  const run = { name: 'one', title: 'Run', status: 'En cours', _c: 1000000 }
+  const keys = { passed: 'passed', failed: 'failed', blocked: 'blocked', not_run: 'not_run', 'En cours': 'running', 'Terminé': 'done' }
+  const ctx = {
+    PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows: [{ run: 'one', verdict: 'not_run' }] }, test_run: { rows: [run] } },
+    fld: () => ({ keys }), kt: (fr, en) => en, h: String, run, Date: { now: () => 1000000 + 125000 },
+  }
+  const render = () => vm.runInNewContext(src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:')) + "\ncalc(); PARTS.top.test_run({title:'title'}, run)", ctx)
+  let html = render()
+  assert.match(html, /class="alm-running"/)
+  assert.match(html, /class="alm-spin"/)
+  assert.match(html, />Running for </)
+  assert.match(html, /class="alm-elapsed" data-since="1000000">2 min 5 s</)
+  assert.equal(ctx.almElapsed(45000), '45 s')
+  assert.equal(ctx.almElapsed(125000), '2 min 5 s')
+  assert.equal(ctx.almElapsed(120000), '2 min')
+  assert.equal(ctx.almElapsed(3725000), '1 h 02')
+  assert.equal(ctx.almElapsed(7200000), '2 h')
+  assert.equal(ctx.almElapsed(90000000), '1 d 1 h')
+  assert.equal(ctx.almElapsed(86400000), '1 d')
+  run.status = 'Terminé'
+  html = render()
+  assert.doesNotMatch(html, /alm-running|alm-spin|alm-elapsed/)
+  run.status = 'En cours'; delete run._c
+  html = render()
+  assert.match(html, /class="alm-spin"/)
+  assert.doesNotMatch(html, /alm-elapsed/, 'without a creation date the spinner still runs but no duration is invented')
+})
+
+test('the live activity loop ticks the displayed elapsed time every second and stops its timer with the run', () => {
+  const comment = readFileSync(join(DIR, 'comment.js'), 'utf8')
+  assert.match(comment, /const tick = \(\) => \{/)
+  assert.match(comment, /almElapsed\(now - since\)/)
+  assert.match(comment, /const ticker = setInterval\(tick, 1000\)/)
+  assert.match(comment, /clearInterval\(ticker\)/)
+  const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
+  for (const c of ['.alm-run-head', '.alm-running', '.alm-spin', 'prefers-reduced-motion:no-preference']) assert.ok(css.includes(c), c)
 })
 
 test('the state classes the scripts put on <body> are inside the scope of the stylesheet', () => {

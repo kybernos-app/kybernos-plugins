@@ -752,6 +752,26 @@
       }
       /** The icon of an agent: what its name says it does, else a plain agent. */
       const agentIcon = (name, size = 12) => teamSvg(teamTone(name), size, 'bot')
+      const kbTeamSeam = () => { try { return globalThis[Symbol.for('kybernos.agentTeams')] || null } catch (e) { return null } }
+      /** The portrait saved for a team member, when the team seam knows that member; null otherwise. */
+      const agentPortrait = (teamId, name) => {
+        if (!teamId || !name) return null
+        const seam = kbTeamSeam()
+        if (seam === null || typeof seam.member !== 'function') return null
+        try {
+          let m = seam.member(teamId + '-' + name)
+          if ((m === null || m === undefined || !m.portrait) && typeof seam.resolve === 'function') {
+            const t = seam.resolve(teamId)
+            const r = t && Array.isArray(t.roles) ? t.roles.find((x) => x !== null && x !== undefined && (x.id === name || x.name === name)) : null
+            if (r !== null && r !== undefined) m = seam.member(teamId + '-' + r.id)
+          }
+          return m !== null && m !== undefined && typeof m.portrait === 'string' && m.portrait !== '' ? m.portrait : null
+        } catch (e) { return null }
+      }
+      const agentFace = (name, size, teamId) => {
+        const src = agentPortrait(teamId, name)
+        return src === null ? agentIcon(name, size) : h('img', { src: src, alt: '', loading: 'lazy', onError: (ev) => { try { ev.currentTarget.style.display = 'none' } catch (e) { /* gone */ } } })
+      }
       const tag = (txt, tone) => h('span', { className: 'eq-tag', 'data-tone': tone || 'neutral' }, txt)
       const chronoPill = (ms, live = true) => {
         const title = live ? w('Running, elapsed time', 'En cours, temps écoulé') : w('Completed, working time', 'Terminé, temps de travail')
@@ -810,15 +830,16 @@
         const label = st === 'sending' ? w('Relaunching…', 'Relance…') : st === 'sent' ? w('Relaunched', 'Relancé') : st === 'failed' ? w('Retry', 'Réessayer') : w('Relaunch', 'Relancer')
         return h('button', { type: 'button', className: 'eq-rl', 'data-kb': 'subagent-relaunch', 'data-relaunch': st || 'idle', disabled: st === 'sending' || st === 'sent', title: st === 'failed' ? w('Relaunch failed', 'Échec de la relance') : w('Resume this subagent from where it stopped', 'Reprendre ce sous-agent là où il s’est arrêté'), onClick: () => doRelaunch(node) }, label)
       }
-      const drawAgent = (node, mode) => {
+      const drawAgent = (node, mode, teamId = null) => {
         const k = 'agent:' + node.id; const flat = mode === 'flat'; const has = flat !== true && node.children.length > 0; const op = !collapsed.has(k)
         const right = node.statusKey === 'running' ? rr(node.elapsedMs) : h('span', { className: 'eq-rt' }, flat ? null : node.statusKey === 'done' ? chronoPill(node.elapsedMs, false) : stateTag(node), relaunchBtn(node))
         const displayName = (isFillerSub(node.role) && metaById[node.id]?.name ? metaById[node.id].name : node.role).replace(/\s+\(kybernos-(?:plugins|server|website)\)$/, '')
-        const out = [row(flat ? 'orphan:' + node.id : node.id, has ? fold(k, op, displayName, tg) : (mode === 'comp' ? null : bl()), h('span', { className: 'eq-av', 'aria-hidden': 'true' }, agentIcon(displayName)), lab(displayName, null, node.statusKey !== 'external' ? () => openAgent(node) : null, node), right, mode === 'comp' ? 'eq-comp-row' : '')]
-        if (has && op) out.push(h('div', { key: k + ':k', className: 'eq-kd' }, drawLevel(node.children, 'dot')))
+        const hasPortrait = agentPortrait(teamId, node.role) !== null
+        const out = [row(flat ? 'orphan:' + node.id : node.id, has ? fold(k, op, displayName, tg) : null, h('span', { className: 'eq-av' + (hasPortrait ? ' has-pic' : ''), 'aria-hidden': 'true' }, agentFace(displayName, 12, teamId)), lab(displayName, null, node.statusKey !== 'external' ? () => openAgent(node) : null, node), right, mode === 'comp' ? 'eq-comp-row' : '')]
+        if (has && op) out.push(h('div', { key: k + ':k', className: 'eq-kd' }, drawLevel(node.children, 'dot', teamId)))
         return out
       }
-      const drawLevel = (items, mode) => { const out = []; for (const n of items) { if (n.kind === 'team') out.push(...drawLevel(n.agents, mode)); else if (!orphanIdSet.has(n.id)) out.push(...drawAgent(n, mode)) } return out }
+      const drawLevel = (items, mode, teamId = null) => { const out = []; for (const n of items) { if (n.kind === 'team') out.push(...drawLevel(n.agents, mode, n.kyber)); else if (!orphanIdSet.has(n.id)) out.push(...drawAgent(n, mode, teamId)) } return out }
       const drawPin = (node) => {
         const tm = node.kind === 'team'
         const sg = tm ? (node.agents.length === 1 ? node.agents[0] : null) : node
@@ -830,10 +851,11 @@
         const hasBody = subItems.length > 0 || act !== ''
         const op = !collapsed.has(k)
         const ms = elOf(node)
-        const head = row(k + ':h', hasBody ? fold(k, op, mainName, tg) : bl(), h('span', { className: 'eq-tl', 'data-tone': teamTone(mainName), 'aria-hidden': 'true' }, agentIcon(mainName, 14)), lab(mainName, subName, sg && sg.statusKey !== 'external' ? () => openAgent(sg) : null, sg || node), rr(ms))
+        const headTeam = tm ? node.kyber : null
+        const head = row(k + ':h', hasBody ? fold(k, op, mainName, tg) : null, h('span', { className: 'eq-tl', 'data-tone': teamTone(mainName), 'aria-hidden': 'true' }, agentFace(mainName, 14, headTeam)), lab(mainName, subName, sg && sg.statusKey !== 'external' ? () => openAgent(sg) : null, sg || node), rr(ms))
         const bodyParts = []
         if (act !== '') bodyParts.push(h('p', { key: k + ':a', className: 'eq-act' }, act))
-        if (subItems.length > 0) bodyParts.push(h('div', { key: k + ':b', className: 'eq-kd' }, drawLevel(subItems, 'dot')))
+        if (subItems.length > 0) bodyParts.push(h('div', { key: k + ':b', className: 'eq-kd' }, drawLevel(subItems, 'dot', headTeam)))
         return [h('div', { key: k, className: 'eq-lv' }, head, hasBody && op ? h('div', { key: k + ':w', className: 'eq-body' }, bodyParts) : null)]
       }
       const drawDoneGroup = (node) => {
@@ -896,7 +918,7 @@
           const current = live.agents.find(n => n.running)
           const activity = current?.role.replace(/\s+\(kybernos-(?:plugins|server|website)\)$/, '')
           const diagram = !list && pipeline(live.agents, kbAgentTeamsNow.find(k => k.id === entry.id))
-          inner.push(h('div', { key: key + ':k', className: list ? 'eq-kd eq-kd-tm' : 'eq-flow' }, list ? drawLevel(live.agents, 'member') : diagram || drawFlow(live.agents)))
+          inner.push(h('div', { key: key + ':k', className: list ? 'eq-kd eq-kd-tm' : 'eq-flow' }, list ? drawLevel(live.agents, 'member', entry.id) : diagram || drawFlow(live.agents)))
           inner.push(h('div', { key: key + ':view', className: 'eq-view' },
             h('span', { className: 'eq-mu', title: current?.role }, current ? activity : live.done + '/' + live.total),
             h('button', { type: 'button', className: 'eq-switch', onClick: () => tog(setListViews)(key) }, list ? w('Flow', 'Flux') : w('List', 'Liste'))))
