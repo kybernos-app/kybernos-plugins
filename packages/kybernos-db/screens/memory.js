@@ -3,11 +3,12 @@
      the memories of the account        kybernos-cloud, `/memory/*`; one person's: this page shows them to the owner of this Kybernos only
      the lessons of the agent teams     kybernos-memory, `/lessons/*`; files of this computer, one person's too
      the lessons of the workspace       kybernos-cloud, `/team/lessons/*`; a member proposes, an owner or an administrator approves
-   A place that does not answer says so in a banner, and the two others are still shown. The settings of the memory (Settings, Memory & Lessons) stay there. */
+   A place that does not answer says so in a banner, and the two others are still shown. The memory settings (« Mémoire & Leçons ») open from this module's Settings entry in a window. */
 const fe = (fr, en) => LANG === 'fr' ? fr : en;
 Object.assign(ICONS, {
   'brain': '<path d="M12 18V5" /> <path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4" /> <path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5" /> <path d="M17.997 5.125a4 4 0 0 1 2.526 5.77" /> <path d="M18 18a4 4 0 0 0 2-7.464" /> <path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517" /> <path d="M6 18a4 4 0 0 1-2-7.464" /> <path d="M6.003 5.125a4 4 0 0 0-2.526 5.77" />',
   'users': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" />',
+  'settings': '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" />',
 });
 const K = 'memory', NAME1 = fe('Souvenir', 'Memory'), NAMES = fe('Souvenirs', 'Memories'), PAGE = 200, MOST = 5000, MAX = { note: 2000, lesson: 500, team: 500 };
 const txf = (key, label, more) => ({ key, label, type: 'text', ...more }), chf = (key, label, l, more) => ({ key, label, type: 'choice', options: l.map(([k, t, color]) => ({ key: k, label: t, color })), ...more });
@@ -156,11 +157,23 @@ window.KB_START = async () => {
   A.brush = () => {}; A.dset = A.editSide = A.quick = A.cols = A.imp = A.dup = A.rename = () => toast(fe('Cette page garde sa forme', 'This page keeps its shape'));
   A.moreF = (_, el) => pop(el, mi('', T('Delete'), 'del1'), { w: 203, right: 1, cls: 'more' }); A.more = (_, el) => pop(el, mi('', T('Export'), 'exp'), { w: 230, right: 1, cls: 'more' });
   A.appmenu = (_, el) => { el.classList.add('up'); pop(el, mi('grid-2x2', T('All apps'), 'apps'), { w: 230 }); }; if (typeof TIPS === 'object') Object.assign(TIPS, { more: '', moreF: '' });
+  /* The memory settings (« Mémoire & Leçons ») live in this module: the Settings entry opens their window in the host page. */
+  const nav0 = A.nav;
+  A.nav = t => {
+    if (t === 'memory-settings') {
+      try {
+        const parentWin = window.parent && window.parent !== window ? window.parent : null;
+        if (parentWin !== null && typeof parentWin.__KB_SETTINGS_PAGE__ === 'function') { parentWin.__KB_SETTINGS_PAGE__(['kybernos-memory']); return; }
+      } catch (e) { /* host seam absent */ }
+      toast(fe('Les réglages ne sont pas disponibles ici.', 'Settings are not available here.')); return;
+    }
+    return nav0(t);
+  };
   /* a new memory is a fact for its person, unless a filter says otherwise */
   const go0 = A.add; A.add = () => { const said = n => vst().flt.find(f => f[0] === n && f[1] === '=')?.[2]; go0(); const r = S.draft; if (S.name !== '*' || !r) return; r.scope = said('scope') || opt('scope', 'me'); r.kind = said('kind') || opt('kind', 'fact'); if (!MM.teams.length && placeOf(r) === 'lesson') r.kind = opt('kind', 'fact'); r.kyber = said('kyber') || MM.teams[0] || ''; S.dirty = false; draw(); $('#f_text')?.focus(); };
   document.addEventListener('change', e => { if (['scope', 'kind'].includes(e.target.dataset?.e)) draw(); });
   const app = fe('Mémoire', 'Memory'), d = tableOf({ ...specOf([]), views: [] }); d.grp0 = d.grp; d.std0 = vf(d).filter(f => f.std).map(f => f.n); d.off = ['dashboard', 'kanban', 'report']; d.sort0 = 'creation'; DT[d.name] = BYKEY[K] = d; fld(d, 'title').hid = true; ['state', 'source'].forEach(n => { fld(d, n).ro = true; });
-  V[d.name] = { flt: [], sort: 'creation', dir: -1 }; S.app = app; S.dt = d.name; APPS[app] = { icon: 'brain', color: '#7048e8', side: side([[fe('Accueil', 'Home'), 'house', 'home'], [NAMES, 'brain', d.name]]) };
+  V[d.name] = { flt: [], sort: 'creation', dir: -1 }; S.app = app; S.dt = d.name; APPS[app] = { icon: 'brain', color: '#7048e8', side: side([[fe('Accueil', 'Home'), 'house', 'home'], [NAMES, 'brain', d.name], [fe('Réglages', 'Settings'), 'settings', 'memory-settings']]) };
   stdBoard = () => [...['me', ...(MM.team.on ? ['team'] : [])].map(k => ({ t: 'number', dt: d.name, l: k === 'me' ? fe('Pour moi', 'For Me') : fe('Pour l’équipe', 'For the Team'), f: [['scope', '=', opt('scope', k)]] })), ...(MM.team.on ? [{ t: 'number', dt: d.name, l: fe('À valider', 'To Approve'), f: [['state', '=', opt('state', 'pending')]] }] : []), { t: 'number', dt: d.name, l: fe('Leçons', 'Lessons'), f: [['kind', '=', opt('kind', 'lesson')]] }, { t: 'list', dt: d.name, l: fe('Retenus récemment', 'Recently Remembered'), f: [], w: 4, n: 8 }];
   const seat = await api('GET', '/rights'); if (!seat.ok) return sorry(T('The local server is not answering.')); MM.me = seat.me.owner === true;
   await readAll(); go({ dt: d.name, view: 'list' });
