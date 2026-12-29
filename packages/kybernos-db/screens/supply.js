@@ -106,7 +106,7 @@ if (SUI) {
   const verdict = (c, i, t, sub = '', btns = '') => `<section class="ws vd ${c}"><div>${ic(i, 20)}<span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>${btns ? `<div class="rowb">${btns}</div>` : ''}</section>`;
   const bar1 = (v, max, c = '') => `<i class="bar1"><u class="${c}" style="width:${Math.max(0, Math.min(100, max > 0 ? v / max * 100 : 0))}%"></u></i>`;
   const icR = i => `<i class="hi">${ic(i, 17)}</i>`, figs = (...l) => `<div class="fgs">${l.join('')}</div>`, mins = m => m >= 60 ? `${Math.floor(m / 60)} h${Math.round(m % 60) ? ' ' + String(Math.round(m % 60)).padStart(2, '0') : ''}` : `${Math.round(m)} min`;
-  const pageH = (icon, t, more = '') => `<header class="hd">${burger}<h1 class="w"><i class="hi">${ic(icon, 19)}</i><span>${h(t)}</span></h1><span class="sp"></span>${more}</header>`;
+  const pageH = (icon, t, more = '') => moduleHeader({ icon, title: t, actions: more });
   const sel1 = (n, l, v, label) => `<span class="qf sel w"><select data-n="${h(n)}" aria-label="${h(label)}">${l.map(([k, t]) => `<option value="${h(k)}"${String(k) === String(v) ? ' selected' : ''}>${h(t)}</option>`).join('')}</select>${ic('chevrons-up-down', 14)}</span>`;
   const num1 = (n, v, a = '') => `<input class="in nb" type="number" inputmode="decimal" step="any" min="0" data-n="${h(n)}" value="${h(v)}"${a}>`, text1 = (n, v, hint = '', type = 'text') => `<input class="in" type="${type}" data-n="${h(n)}" value="${h(v)}" placeholder="${h(hint)}">`, fd = (t, x) => `<label class="fd"><span>${t}</span>${x}</label>`;
   const numb = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : 0; };

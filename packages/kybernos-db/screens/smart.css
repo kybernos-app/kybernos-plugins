@@ -272,9 +272,6 @@ button:is(.rl>*):hover>span:first-of-type{text-decoration:underline}
 .products-screen :is(.hd h1,.appsw,.gt b,.bt.dark,.si.on,dialog h2,.kwn b){font-weight:500;letter-spacing:normal}
 .products-screen #kw .bt:is(:hover,:focus-visible):not(:disabled){opacity:1;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 30%,transparent)}
 .products-screen #kw .bt.dark:hover:not(:disabled){background:color-mix(in srgb,var(--dark) 91%,var(--on))}
-.products-screen #side .ask-products{border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:500;margin:2px 0 6px;position:relative}
-.products-screen #side .ask-products:is(:hover,[aria-pressed=true]){background:var(--tint);color:var(--tink)}
-.products-screen #side .ask-products .ic{color:var(--tink)}
 .products-screen #kw>.tabs:empty{display:none}
 .products-screen #kw:has(#kwb:empty){overflow-y:auto}
 .products-screen #kw:has(#kwb:empty) #br{border-bottom:0}
@@ -573,6 +570,10 @@ html.kbsc :is(.lq,.pl1,.sadd,.pinr){font-weight:400}
 html.kbsc :is(.pl1,.sadd){font-size:calc(14px*var(--tk))}
 html.kbsc .pinr:empty{display:none}
 html.kbsc .pinr:empty+*{margin-left:auto}
+/* Wrap short filter groups in embedded phones; keep long custom sets scrollable. */
+@media(max-width:760px){
+  html.kbsc .pinr:not(:has(>:nth-child(5),.chip)){flex-wrap:wrap}
+}
 @media(min-width:761px){html.kbsc .lw>.lt.cs2{min-width:calc((314px + var(--c,1)*122px)*var(--tk))}}
 /* harmony-business:end */
 

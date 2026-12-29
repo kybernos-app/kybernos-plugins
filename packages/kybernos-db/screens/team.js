@@ -14,7 +14,7 @@ const dayOf = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate(
 const closedOn = d => recs('closed_day').find(r => r.date === d), closedSet = () => new Set(recs('closed_day').map(r => r.date));
 /* the hours somebody should work that day: none when they are off or the company is closed */
 const planned = (p, d) => !WDAYS || closedOn(d) || (has1(OFF) && offOf(p?.name, d)) ? 0 : WDAYS.plannedOn(p?.hours)[wdOf(d)] / 60;
-const pageH = (icon, t, r = '') => `<header class="hd">${burger}<h1 class="w"><i class="hi">${ic(icon, 19)}</i><span>${h(t)}</span></h1><span class="sp"></span>${r}</header>`;
+const pageH = (icon, t, r = '') => moduleHeader({ icon, title: t, actions: r });
 const pick1 = (id, l, v, lab) => `<span class="qf sel wkp"><select data-wk="${id}" aria-label="${h(lab)}">${l.map(([a, t]) => `<option value="${h(a)}"${a === v ? ' selected' : ''}>${h(t)}</option>`).join('')}</select>${ic('chevrons-up-down', 14)}</span>`;
 const stepper = (a, now) => `<span class="wks"><button class="ib soft" data-a="${a}:-1" aria-label="${tkt('Avant', 'Earlier')}">${ic('chevron-left')}</button><button class="bt soft" data-a="${a}:0">${now}</button><button class="ib soft" data-a="${a}:1" aria-label="${tkt('Après', 'Later')}">${ic('chevron-right')}</button></span>`;
 const figs = l => `<section class="wfg">${l.filter(Boolean).join('')}</section>`;

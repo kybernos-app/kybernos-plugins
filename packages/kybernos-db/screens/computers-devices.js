@@ -283,9 +283,11 @@ window.ccDevices = ({ redraw } = {}) => {
     return sec(title, long('ccdev-usb', s.rows.map(usbRow), x => x, '', 8), '', hint);
   };
 
-  const title = () => (typeof burger === 'string' ? burger : '');
   const refreshLabel = () => T('Actualiser', 'Refresh');
-  const html = () => `<header class="hd">${title()}<h1 class="w"><i class="hi">${ic('smartphone', 19)}</i><span>${h(T('Appareils', 'Devices'))}</span></h1><span class="sp"></span><button class="ib soft" data-a="ccDevicesRefresh" aria-label="${h(refreshLabel())}" title="${h(refreshLabel())}">${ic('rotate-ccw', 17)}</button></header><div class="mfi"><div class="mcols"><div>${accountHtml()}${linkedHtml()}${usbHtml()}</div></div></div>`;
+  const html = () => moduleHeader({
+    icon: 'smartphone', title: T('Appareils', 'Devices'),
+    actions: `<button class="ib soft" data-a="ccDevicesRefresh" aria-label="${h(refreshLabel())}" title="${h(refreshLabel())}">${ic('rotate-ccw', 17)}</button>`,
+  }) + `<div class="mfi"><div class="mcols"><div>${accountHtml()}${linkedHtml()}${usbHtml()}</div></div></div>`;
 
   /* The one user action of this screen is a fresh read; it repaints once the read is stored. */
   A.ccDevicesRefresh = async () => {

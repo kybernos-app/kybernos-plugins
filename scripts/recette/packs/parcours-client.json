@@ -78,7 +78,7 @@
     },
     {
       "ref": "REC-CLI-08",
-      "title": { "en": "Business screens: bilingual headers, narrow lists and legacy Sales", "fr": "Écrans métier : colonnes bilingues, listes étroites et Ventes classiques" },
+      "title": { "en": "Business screens: shared template, bilingual headers, narrow lists and legacy Sales", "fr": "Écrans métier : gabarit commun, colonnes bilingues, listes étroites et Ventes classiques" },
       "script": "packages/kybernos-db/test-harmony-business.mjs",
       "severity": "p2",
       "level": "journey"

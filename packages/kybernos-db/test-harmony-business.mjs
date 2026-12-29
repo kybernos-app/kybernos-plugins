@@ -1,9 +1,10 @@
-// Shared business-screen harmony CSS: typography ladder, mobile titles, toolbars and table geometry.
+// Shared native template, typography ladder, mobile titles, toolbars and table geometry.
 // Run alone: node packages/kybernos-db/test-harmony-business.mjs
 
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
+import vm from 'node:vm'
 
 const screens = readFileSync(new URL('./screens/screens.css', import.meta.url), 'utf8')
 const smart = readFileSync(new URL('./screens/smart.css', import.meta.url), 'utf8')
@@ -52,6 +53,7 @@ test('smart.css harmonizes toolbars and only constrains multi-column table geome
   assert.ok(s.includes('html.kbsc:is(.pl1,.sadd){font-size:calc(14px*var(--tk))}'))
   assert.ok(s.includes('html.kbsc.pinr:empty{display:none}'))
   assert.ok(s.includes('html.kbsc.pinr:empty+*{margin-left:auto}'))
+  assert.ok(s.includes('@media(max-width:760px){html.kbsc.pinr:not(:has(>:nth-child(5),.chip)){flex-wrap:wrap}'))
   assert.ok(s.includes('@media(min-width:761px){html.kbsc.lw>.lt.cs2{min-width:calc((314px+var(--c,1)*122px)*var(--tk))}}'))
   assert.ok(!s.includes('.lt{min-width'), 'no blanket min-width on all tables')
   assert.ok(screens.includes('body.kwdock{padding-left:calc(var(--kw-width) + 10px)}'))
@@ -86,4 +88,128 @@ test('mobile sidebar clamps to the frame width without changing desktop behavior
   assert.ok(screens.includes('@media(max-width:760px){body,body.mini{grid-template-columns:minmax(0,1fr)}#side{width:min(280px,100%)}'))
   assert.ok(screens.includes('body{font-size:calc(15px*var(--tk));line-height:1.35;grid-template-columns:248px minmax(0,1fr)}'))
   assert.ok(!screens.includes('#side{width:280px}'), 'mobile sidebar rule is clamped')
+})
+
+const standardHeader = /<header\b[^>]*class=["'][^"']*\bhd\b[^"']*["'][^>]*>[\s\S]*?<\/header>/gi
+const legacyBrushRewrite = /#side\s*\[data-a=["']?(?:brush|kabyopen)["']?\]/
+const kabyFocusLookup = /const\s+trigger\s*=\s*\$\('#side \[data-a="kabyopen"\]'\)\s*\|\|\s*\$\('#side \[data-a="brush"\]'\);/
+const copiedHeaderRewrite = (name, src) => {
+  const found = []
+  for (const match of src.matchAll(standardHeader)) {
+    if (/<h1\b/i.test(match[0])) {
+      found.push(`${name}: copied standard .hd title header`)
+    }
+  }
+  const audited = name === 'kaby.js' ? src.replace(kabyFocusLookup, '') : src
+  if (legacyBrushRewrite.test(audited)) found.push(`${name}: post-render sidebar brush rewrite`)
+  return found
+}
+
+test('screen scripts reuse the module header and never rewrite the sidebar launcher', () => {
+  const dir = new URL('./screens/', import.meta.url)
+  const files = readdirSync(dir).filter(name => name.endsWith('.js') && name !== 'app.js')
+  const sources = Object.fromEntries(files.map(name => [name, readFileSync(new URL(name, dir), 'utf8')]))
+  const violations = Object.entries(sources).flatMap(([name, src]) => copiedHeaderRewrite(name, src))
+  const clonedHeader = 'const pageH = (icon, t) => `<header class="hd"><h1 class="w"><i class="hi"></i><span>${t}</span></h1></header>`'
+  assert.ok(copiedHeaderRewrite('clone.js', clonedHeader).length > 0, 'synthetic copied header must fail the guard')
+  const clonedRewrite = "const patch = () => { $('#side [data-a=brush]')?.remove() }"
+  assert.ok(copiedHeaderRewrite('clone.js', clonedRewrite).length > 0, 'synthetic brush rewrite must fail the guard')
+  assert.deepEqual(violations, [])
+})
+
+function extractBinding(src, name) {
+  const m = new RegExp('\\b(?:const|let|var)\\s+' + name + '\\s*=\\s*[\\s\\S]*?;').exec(src)
+  assert.ok(m, `${name} binding exists`)
+  return m[0]
+}
+
+function exerciseAdapter(file, name, args) {
+  const src = readFileSync(new URL('./screens/' + file, import.meta.url), 'utf8')
+  const calls = []
+  const moduleHeader = arg => { calls.push(arg); return '[[HEADER]]' }
+  const declaration = extractBinding(src, name)
+  const expression = declaration.replace(/^\s*(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*/, '').replace(/;\s*$/, '')
+  const fn = vm.runInNewContext('(' + expression + ')', { moduleHeader })
+  assert.equal(typeof fn, 'function', `${file}: ${name}`)
+  assert.equal(fn(...args), '[[HEADER]]', `${file}: ${name} returns moduleHeader result`)
+  assert.equal(calls.length, 1, `${file}: ${name} calls moduleHeader once`)
+  return calls[0]
+}
+const noActions = call => call.actions === undefined || call.actions === '' || call.actions === null
+
+test('domain header adapters keep positional APIs and delegate raw content to moduleHeader', () => {
+  const team = exerciseAdapter('team.js', 'pageH', ['users', '<b>Équipe & co</b>', '<button data-x="1">Go</button>'])
+  assert.equal(team.icon, 'users')
+  assert.equal(team.title, '<b>Équipe & co</b>')
+  assert.equal(team.actions, '<button data-x="1">Go</button>')
+  assert.ok(noActions(exerciseAdapter('team.js', 'pageH', ['users', 'Équipe'])))
+
+  const supply = exerciseAdapter('supply.js', 'pageH', ['package', '<span>Stock & co</span>', '<button>Add</button>'])
+  assert.equal(supply.icon, 'package')
+  assert.equal(supply.title, '<span>Stock & co</span>')
+  assert.equal(supply.actions, '<button>Add</button>')
+  assert.ok(noActions(exerciseAdapter('supply.js', 'pageH', ['package', 'Stock'])))
+
+  const vault = exerciseAdapter('vault-security.js', 'vHeader', ['shield-check', '<em>Sécurité</em>', '<button>Lock</button>'])
+  assert.equal(vault.icon, 'shield-check')
+  assert.equal(vault.title, '<em>Sécurité</em>')
+  assert.equal(vault.actions, '<button>Lock</button>')
+  assert.ok(noActions(exerciseAdapter('vault-security.js', 'vHeader', ['shield-check', 'Sécurité'])))
+})
+
+// Run the actual frame, list, Home, record and sidebar renderers without a browser or database.
+function nativeFrame() {
+  const src = readFileSync(new URL('./screens/app.js', import.meta.url), 'utf8')
+  const part = (from, to) => {
+    const a = src.indexOf(from), b = src.indexOf(to, a)
+    assert.ok(a >= 0 && b > a, from)
+    return src.slice(a, b)
+  }
+  const S = { app: 'A&B', dt: 'A"&', draft: { name: '*', title: '<title>' } }
+  const d = { icon: 'box', key: 'box', plural: 'Boxes & <text>', fields: [], title: 'title' }
+  const PARTS = { page: { box: () => ({ bar: '', body: '<main/>' }) }, count: () => 0, bar: () => '<filters/>', tools: () => '<tools/>' }
+  const context = vm.createContext({ S, PARTS, D: () => d, T: t => t, ICONS: {}, viewsOf: () => ['list'],
+    APPS: { [S.app]: { icon: 'box', side: [] } }, boardHtml: () => '<blocks/>', LAY: {}, rows: () => [],
+    oneOf: () => false, cOpen: () => [], BSEEN: true, stBtn: () => '', conns: () => [] })
+  const run = text => vm.runInContext(text, context)
+  run(part('const h = ', 'const S = ') + part('function kabyLaunch(', 'function drawSide(') +
+    part('const burger =', 'A.refresh =') + part('function formBody()', '\n}') + '\n}\n' + part('const homeBody =', '/* ---------- draw'))
+  return { run, PARTS, S }
+}
+
+test('one frame renders Home, lists and records; slots do not alter escaped data or filters', () => {
+  const { run, PARTS, S } = nativeFrame()
+  const list = run('listHead()')
+  assert.match(list, /Boxes &amp; &lt;text&gt;<\/span><small class="ct0">0<\/small>/)
+  assert.match(list, /<tools\/>.*data-a="more".*data-a="addmore".*<\/header><filters\/>/)
+  assert.match(run('homeBody()'), /A&amp;B.*<blocks\/>/)
+  PARTS.chrome = { actions: kind => `<em>${kind}</em>`, primary: d => `<button>${d.key}</button>`, more: false }
+  const custom = run('listHead()')
+  assert.match(custom, /<em>list<\/em>.*data-a="refresh".*<button>box<\/button><\/header><filters\/>/)
+  assert.doesNotMatch(custom, /data-a="(?:more|addmore|add)"/)
+  PARTS.chrome.primary = () => ''
+  assert.doesNotMatch(run('listHead()'), /class="split"/)
+  assert.match(run('homeBody()'), /<em>home<\/em>/)
+  assert.match(run('formBody()'), /class="hd fm".*data-a="menu".*nav:A&quot;&amp;.*id="hst".*<em>record<\/em>.*data-a="save"/)
+  S.peek = true; S.draft.name = '1'
+  const peek = run('formBody()')
+  assert.doesNotMatch(peek, /data-a="(?:menu|nav:)/)
+  assert.match(peek, /&lt;title&gt;.*data-a="full".*data-a="shut"/)
+  assert.doesNotMatch(run('moduleHeader({ title: "Rules", menu: false, count: "" })'), /ct0|data-a="menu"/)
+})
+
+test('one sidebar decision separates embedded, standalone and hidden launchers', () => {
+  const { run } = nativeFrame()
+  const render = run('moduleLauncher')
+  for (const [mode, host, chat, row, tool] of [
+    [undefined, true, true, 'kabyopen', ''], [undefined, false, false, '', 'brush'],
+    ['comments', false, false, 'brush', ''], ['comments', true, true, 'kabyopen', ''],
+    ['host', true, false, 'kabyopen', ''], ['host', false, false, '', ''], ['none', true, true, '', ''],
+  ]) {
+    const result = render(mode, host, chat, true)
+    for (const [html, expected] of [[result.row, row], [result.tool, tool]]) {
+      assert.deepEqual([...html.matchAll(/data-a="(.*?)"/g)].map(m => m[1]), expected ? [expected] : [])
+      if (expected) assert.match(html, /aria-pressed="true"/)
+    }
+  }
 })

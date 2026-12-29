@@ -1,6 +1,6 @@
 /* Security and the separate browser. Never infer signed-in sites from the list of allowed origins. */
 const vSecurityText = (fr, en) => vt(fr, en);
-const vHeader = (icon, title, action = '') => `<header class="hd">${burger}<h1 class="w"><i class="hi">${ic(icon, 19)}</i><span>${h(title)}</span></h1><span class="sp"></span>${action}</header>`;
+const vHeader = (icon, title, action = '') => moduleHeader({ icon, title, actions: action });
 const vColumn = content => `<div class="mcols"><div>${content}</div></div>`;
 const vSecButton = (...args) => VLT.readonly ? '' : btnS(...args);
 const vCancel = () => btnS('close', vSecurityText('Annuler', 'Cancel'));

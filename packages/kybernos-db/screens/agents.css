@@ -1,8 +1,5 @@
 /* kybernos-db screens: what only « AI Agents » and « Teams » draw (agents.js) */
 :root{--blk:color-mix(in srgb,var(--ink) 2.6%,var(--bg))}
-/* ---------- Kaby, a line of the menu ---------- */
-#side .mkby{display:flex;align-items:center;gap:11px;flex:none;height:38px;margin:2px 10px 6px;padding:0 11px;border:1px solid var(--line);border-radius:calc(11px*var(--rk));background:var(--bg);color:var(--ink);font-size:calc(14.5px*var(--tk));font-weight:560;text-align:left}#side .mkby span{flex:1}#side .mkby:hover{background:var(--soft)}#side .mkby.on{background:var(--tint);color:var(--tink)}
-.mini #side .mkby{width:40px;margin:2px auto 4px;padding:0;justify-content:center}.mini #side .mkby span{display:none}
 /* ---------- faces ---------- */
 .mav{--c:#6f6f6f;display:grid;place-content:center;place-items:center;flex:none;width:42px;height:42px;border-radius:calc(13px*var(--rk));background:color-mix(in srgb,var(--c) 20%,var(--bg));color:color-mix(in srgb,var(--c) 58%,var(--ink));font-style:normal;overflow:hidden;padding:0!important}
 .mav.sm{gap:0;margin:0;width:34px;height:34px;border-radius:calc(10px*var(--rk))}.mav.lg{width:84px;height:84px;border-radius:calc(22px*var(--rk))}.mav.mpf,.mav.mpf.lg{border-radius:50%}

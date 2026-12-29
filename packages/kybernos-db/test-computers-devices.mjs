@@ -55,7 +55,7 @@ function makeHarness({ lang = 'fr', routes = {} } = {}) {
   }
   runInNewContext(SRC, {
     window: win, A, MK: { filt: {}, pg: {} }, fe, h, ic, sec, it, long, bdg, btnS, agoT,
-    burger: '<button class="burger" type="button"></button>',
+    moduleHeader: ({ icon, title, actions }) => ic(icon) + h(title) + actions,
     fetch, setTimeout, clearTimeout, AbortController, AbortSignal, console,
   })
   const devices = win.ccDevices({ redraw: () => { redraws++ } })

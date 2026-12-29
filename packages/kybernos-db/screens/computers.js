@@ -45,8 +45,7 @@ window.KB_START = () => {
     jobs.load(controller.signal).then(() => { if (!controller.signal.aborted) render(); });
   }
   APPS[S.app] = { icon: APP.icon, color: APP.color, side: side([[home, 'house', 'home'], [list, 'server', 'computers'], [gpuLabel, 'cpu', 'gpu'], [tasks, 'list-checks', 'jobs'], [ccT('Appareils', 'Devices'), 'smartphone', 'devices'], [settings, 'settings', 'settings']]) };
-  const originalSide = drawSide;
-  drawSide = () => { originalSide(); $('#side [data-a=brush]')?.remove(); };
+  PARTS.chrome = { kaby: 'none' };
   A.appmenu = (_, el) => pop(el, mi('grid-2x2', T('All apps'), 'apps'), { w: 200 });
   const current = () => selected ? cloud?.computers?.find(x => x.id === selected) : local;
   const controls = {
@@ -188,11 +187,12 @@ window.KB_START = () => {
       pair(ccT('En attente', 'Waiting'), fmt(s.waiting)) + (s.sub ? pair(ccT('Sous-agents actifs', 'Active subagents'), fmt(s.sub.active)) + pair(ccT('Appels retenus', 'Calls held back'), fmt(s.sub.refused)) : ''), series('runs', 'running', 1));
     return title + `<div class="cc-caption">${ccT('5 dernières minutes · actualisation toutes les 10 s', 'Last 5 minutes · refreshes every 10 s')}${s.at ? ' · ' + ccT('Mesure à ', 'Reading at ') + new Date(s.at).toLocaleTimeString(LANG) : ''}</div><div class="cc-grid" data-tone="${tone(x)}">${cpu}${mem}${runs}</div>`;
   }
+  const headingBar = title => moduleHeader({ title, actions: `<button class="ib soft" data-a="ccRefresh" aria-label="${h(refresh)}" title="${h(refresh)}">${ic('rotate-ccw', 17)}</button>` });
   function render() {
     if (S.page === 'devices') { $('#main').innerHTML = devices.html(); return; }
     if (['jobs', 'settings', 'gpu'].includes(S.page)) {
       const [heading, section] = { jobs: [tasks, jobs], settings: [settings, preferences], gpu: [gpuLabel, gpu] }[S.page];
-      $('#main').innerHTML = `<header class="hd">${burger}<h1>${heading}</h1><span class="sp"></span><button class="ib soft" data-a="ccRefresh" aria-label="${refresh}" title="${refresh}">${ic('rotate-ccw', 17)}</button></header><div class="mfi"><div class="mcols"><div>${section.html()}</div></div></div>`;
+      $('#main').innerHTML = headingBar(heading) + `<div class="mfi"><div class="mcols"><div>${section.html()}</div></div></div>`;
       return;
     }
     const focus = document.activeElement?.dataset?.a;
@@ -250,7 +250,7 @@ window.KB_START = () => {
     if (previous !== S.page) readJobs();
     if (separate.includes(S.page)) { render(); $('#main').scrollTop = 0; load(); return; }
     if (separate.includes(previous)) load();
-    $('#main').innerHTML = `<header class="hd">${burger}<h1>${S.page === 'home' ? h(APP.name) : list}</h1><span class="sp"></span><button class="ib soft" data-a="ccRefresh" aria-label="${refresh}" title="${refresh}">${ic('rotate-ccw', 17)}</button></header><div class="cc-body"><div id="cc-detail"></div><div class="cc-line"><h2>${list}</h2><input class="in" id="cc-q" type="search" maxlength="60" aria-label="${search}" placeholder="${search}" value="${h(query)}"></div><div id="cc-rows"></div></div>`;
+    $('#main').innerHTML = headingBar(S.page === 'home' ? APP.name : list) + `<div class="cc-body"><div id="cc-detail"></div><div class="cc-line"><h2>${list}</h2><input class="in" id="cc-q" type="search" maxlength="60" aria-label="${search}" placeholder="${search}" value="${h(query)}"></div><div id="cc-rows"></div></div>`;
     $('#main').scrollTop = 0;
     $('#cc-q').oninput = e => {
       query = e.target.value;

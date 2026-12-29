@@ -55,7 +55,7 @@ const roomFit = () => { const el = $('#mdroom'); if (el) { const m = $('#main'),
 addEventListener('resize', roomFit); addEventListener('pagehide', () => mdHost('view', null));
 
 /* ---------- the trash and the settings ---------- */
-const pageM = (i, t, n, body, end = '') => `<header class="hd">${burger}<h1 class="w"><i class="hi">${ic(i, 19)}</i><span>${t}</span>${n === '' ? '' : `<small class="ct0">${n}</small>`}</h1>${end}</header><div class="mfi">${colM(body)}</div>`;
+const pageM = (i, t, n, body, end = '') => moduleHeader({ icon: i, title: t, count: n, actions: end }) + `<div class="mfi">${colM(body)}</div>`;
 const trashL = () => [...(MD.trash || []).map(x => ({ k: 'made', x, at: x.at, c: kindM({ name: x.name, ...(MDX(x.name)) }) })), ...(MD.dtrash || []).map(x => ({ k: 'file', x, at: Date.parse(x.at) || 0 }))].sort((a, b) => b.at - a.at);
 /* the kind of a file that is not in the list any more, from its name alone */
 const MDX = n => { const e = (n.split('.').pop() || '').toLowerCase(); return /\.miniapp\.json$/i.test(n) ? { kind: 'miniapp' } : ['quiz', 'cards', 'resume', 'fiche', 'engine', 'deck'].includes(e) ? { kind: e } : { kind: /^(png|jpe?g|webp|gif|svg|avif|bmp)$/.test(e) ? 'image' : /^(js|mjs|ts|sh|jsx|tsx)$/.test(e) ? 'js' : '', fam: /^html?$/.test(e) ? 'websites' : /^(csv|xlsx?|json|ya?ml)$/.test(e) ? 'spreadsheets' : /^(pptx?|key|odp)$/.test(e) ? 'slides' : /^(mp[34]|wav|mov|webm|m4a)$/.test(e) ? 'av' : 'documents' }; };

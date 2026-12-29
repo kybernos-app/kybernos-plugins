@@ -9,13 +9,6 @@ if (APP.id === 'products' && typeof document !== 'undefined' && document.documen
   const homeItem = () => APPS[S.app].side.find(e => e.to === 'home');
   const showHome = () => !!homeItem() && !homeItem().off;
   PARTS.homeRoute = () => !showHome() && BYKEY.product ? { dt: BYKEY.product.name, rep: 0 } : null;
-  PARTS.afterSide = () => {
-    const b = $('#side [data-a=brush]'), home = $('#side [data-a="nav:home"]');
-    if (!b) return;
-    b.className = 'si ask-products'; b.setAttribute('aria-label', T('Ask Kaby'));
-    $('svg', b).outerHTML = `${ic('sparkles', 17)}<span>${h(T('Ask Kaby'))}</span>`;
-    if (home) home.before(b); else $('#side nav').prepend(b);
-  };
   const settings = A.dset, saveSettings = A.dset2, saveSide = A.esSave;
   A.esSave = () => {
     const shown = showHome(); saveSide();
@@ -140,6 +133,12 @@ if (APP.id === 'products' && typeof document !== 'undefined' && document.documen
     A.close(); go({ page: 'home' }); $('.gd .bk:last-child')?.scrollIntoView({ block: 'nearest' });
   };
   let editing = false;
+  PARTS.chrome = {
+    kaby: 'comments',
+    actions: kind => kind !== 'home' || BR ? '' :
+      (editing ? btnS('badd', T('Add Block'), 'soft', 'plus') : '') +
+      btnS('editProductsHome', editing ? ckt('Terminé', 'Done') : ckt('Modifier', 'Edit'), 'soft', editing ? 'check' : 'pencil'),
+  };
   A.editProductFields = () => {
     const field = $('#main input[data-e=title]');
     field?.scrollIntoView({ block: 'center' }); field?.focus({ preventScroll: true });
@@ -152,9 +151,6 @@ if (APP.id === 'products' && typeof document !== 'undefined' && document.documen
       actions.classList.add('rowb'); actions.insertAdjacentHTML('afterbegin', btnS('editProductFields', ckt('Modifier', 'Edit'), 'soft', 'pencil'));
     }
     if (S.page !== 'home' || BR) { editing = false; return; }
-    const head = $('#main .hd');
-    if (editing) head.insertAdjacentHTML('beforeend', btnS('badd', T('Add Block'), 'soft', 'plus'));
-    head.insertAdjacentHTML('beforeend', btnS('editProductsHome', editing ? ckt('Terminé', 'Done') : ckt('Modifier', 'Edit'), 'soft', editing ? 'check' : 'pencil'));
     $$('#main .bk').forEach((el, i) => {
       const b = board()[i], title = $('.kpi > span', el);
       if (title && b?.l) title.textContent = b.l;

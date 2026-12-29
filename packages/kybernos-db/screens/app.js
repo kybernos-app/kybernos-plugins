@@ -89,8 +89,18 @@ const wide = () => innerWidth > 760;
 A.sidefold = () => { MINI = !MINI; drawSide(); $('#side [data-a=sidefold]').focus({ preventScroll: true }); };
 addEventListener('resize', () => { if (MINI !== document.body.classList.contains('mini') || MINI) drawSide(); });
 /* ---------- Kaby launcher ---------- */
-function kabyLaunch(label, count, open, seen) {
-  return `<button type="button" class="kaby-launch${open ? ' on' : ''}${!open && !seen ? ' wink' : ''}" data-a="kabyopen" aria-label="${h(label)}" title="${h(label)}" aria-pressed="${!!open}">${ic('kaby-comment')}<span class="kaby-launch-label">${h(label)}</span>${count ? `<b class="cnt">${count}</b>` : ''}</button>`;
+function kabyLaunch(label, count, open, seen, comments = false) {
+  const action = comments ? 'data-a="brush"' : 'data-a="kabyopen"';
+  return `<button type="button" class="kaby-launch${open ? ' on' : ''}${!open && !seen ? ' wink' : ''}" ${action} aria-label="${h(label)}" title="${h(label)}" aria-pressed="${!!open}">${comments ? ic('sparkles', 17) : ic('kaby-comment')}<span class="kaby-launch-label">${h(label)}</span>${count ? `<b class="cnt">${h(count)}</b>` : ''}</button>`;
+}
+// Resolve capabilities before rendering: a missing host must never acquire a chat action.
+function moduleLauncher(mode, hosted, chat, open) {
+  if (mode === 'none' || (mode === 'host' && !hosted)) return { row: '', tool: '' };
+  const count = cOpen().length;
+  if (chat || mode === 'host' || mode === 'comments') {
+    return { row: kabyLaunch(T('Ask Kaby'), count, open, BSEEN, !hosted), tool: '' };
+  }
+  return { row: '', tool: `<button type="button" class="ib${open ? ' on' : BSEEN ? '' : ' wink'}" data-a="brush" aria-label="Kaby" aria-pressed="${open}">${ic('kaby-comment')}${count ? `<b class="cnt">${count}</b>` : ''}</button>` };
 }
 function kabySideRows(rows, launcher) {
   const out = rows.map(x => x.html);
@@ -104,8 +114,8 @@ function drawSide() {
   const a = APPS[S.app]; let sec = null;
   const items = a.side.filter(e => { if (!e.sub) sec = e; return !e.off && !(e.sub && sec?.off); });
   let cur = null;
-  const kchat = typeof kabyChat === 'function' && kabyChat(), open = document.body.classList.contains('kwon');
-  const oldBrush = `<button class="ib${open ? ' on' : BSEEN ? '' : ' wink'}" data-a="brush" aria-label="Kaby" aria-pressed="${open}">${ic('kaby-comment')}${cOpen().length ? `<b class="cnt">${cOpen().length}</b>` : ''}</button>`;
+  const launch = moduleLauncher(PARTS.chrome?.kaby, typeof KCHAT !== 'undefined' && KCHAT,
+    typeof kabyChat === 'function' && kabyChat(), document.body.classList.contains('kwon'));
   const rendered = [];
   for (const e of items) {
     let html = '';
@@ -119,10 +129,8 @@ function drawSide() {
     }
     if (html) rendered.push({ html, home: !e.sub && e.to === 'home' });
   }
-  const launch = kchat ? kabyLaunch(T('Ask Kaby'), cOpen().length, open, BSEEN) : '';
-  $('#side').innerHTML = `<div class="ah"><button class="appsw" data-a="appmenu" aria-haspopup="menu"${al(S.app + T(': change module or edit the sidebar'))}>${mini ? `<i style="background:${a.color}">${ic(a.icon, 15)}</i>` : `<span>${h(S.app)}</span>${ic('chevron-down')}`}</button>${kchat ? '' : oldBrush}</div><nav>${kabySideRows(rendered, launch).join('')}</nav>
+  $('#side').innerHTML = `<div class="ah"><button class="appsw" data-a="appmenu" aria-haspopup="menu"${al(S.app + T(': change module or edit the sidebar'))}>${mini ? `<i style="background:${a.color}">${ic(a.icon, 15)}</i>` : `<span>${h(S.app)}</span>${ic('chevron-down')}`}</button>${launch.tool}</div><nav>${kabySideRows(rendered, launch.row).join('')}</nav>
     <div class="sf"><button class="swt" data-a="apps"${al(T('All apps'))}><i style="background:${a.color}">${ic('grid-2x2', 12)}</i><span>${T('All apps')}</span></button><button class="ib" data-a="sidefold" aria-expanded="${!mini}" aria-label="${mini ? T('Expand') : T('Collapse')} ${T('the sidebar (⌘B)')}">${ic(mini ? 'panel-left-open' : 'panel-left-close')}</button></div>`;
-  PARTS.afterSide?.();
 }
 A.sec = (k) => { if (document.body.classList.contains('mini')) { MINI = false; S.open[k] = true; } else S.open[k] = !S.open[k]; drawSide(); };
 A.appmenu = (_, el) => { el.classList.add('up'); pop(el, `${mi('grid-2x2', T('All apps'), 'apps')}<hr>${mi('pencil', T('Edit Sidebar'), 'editSide')}<hr>${mi('info', T('Help'), 'help', { r: ic('chevron-right') })}<div class="inl" id="helpsub" hidden>${mi('', T('Documentation'), 'docs')}${mi('', T('Keyboard Shortcuts'), 'keys')}</div>`, { w: 210, cls: 'app', focus: false }); };
@@ -167,12 +175,22 @@ const viewsOf = d => Object.keys(VIEWS).filter(k => !d.off.includes(k) && (MORE_
 const firstView = d => viewsOf(d).includes(d.dview) ? d.dview : 'list';
 const grpF = d => S.view === 'report' ? S.group : S.view === 'kanban' ? (S.kan[S.dt] || (fld(d, d.status)?.calc ? '' : d.status) || vf(d).find(f => f.t === 'Select' && !f.calc)?.n) : d.grp;
 const burger = `<button class="ib burger" data-a="menu" aria-label="${T('Menu')}">${ic('menu')}</button>`;
+// One frame for Home, lists, records and domain pages. Only internal controls supply markup.
+function moduleHeader({ kind = 'page', icon, title, count, actions = '', menu = true, leading = '', parentTitle, status = '' }) {
+  const record = kind === 'record';
+  const crumb = parentTitle ? `<button data-a="nav:${h(parentTitle)}">${h(parentTitle)}</button><i>/</i>` : '';
+  const badge = count == null || count === '' ? '' : `<small class="ct0">${h(count)}</small>`;
+  const extra = PARTS.chrome?.actions?.(kind) ?? '';
+  return `<header class="hd${record ? ' fm' : ''}">${menu ? burger : ''}${leading}<h1${icon ? ' class="w"' : ''}>${icon ? `<i class="hi">${ic(icon, 19)}</i>` : ''}${crumb}<span>${h(title)}</span>${badge}</h1>${status}<span class="sp"></span>${extra}${actions}</header>`;
+}
 function listHead() {
-  const d = D();
-  return `<header class="hd">${burger}<h1 class="w"><i class="hi">${ic(d.icon || 'list', 19)}</i><span>${h(S.rep && S.view === 'report' ? APPS[S.app].side.find(e => e.to === `report:${S.dt}:${S.group}`)?.l || S.dt : d.plural)}</span>${PARTS.count()}</h1><span class="sp"></span>
-  ${viewsOf(d).length > 1 ? `<span class="seg" role="group" aria-label="${T('View')}">${viewsOf(d).map(k => `<button data-a="view:${k}" aria-pressed="${S.view === k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${ic(VIEWS[k][1])}</button>`).join('')}</span>` : ''}${PARTS.tools()}<button class="ib soft" data-a="refresh" aria-label="${T('Refresh')}">${ic('refresh-cw')}</button><button class="ib soft" data-a="more" aria-label="${T('More')}" aria-haspopup="menu">${ic('ellipsis')}</button>
-  <span class="split"><button class="bt dark" data-a="add">${ic('plus')}<span>${T('Add')} ${h(S.dt)}</span></button><button class="bt dark" data-a="addmore" aria-label="${T('Import')}" aria-haspopup="menu">${ic('chevron-down')}</button></span></header>
-  ${PARTS.bar()}`;
+  const d = D(), chrome = PARTS.chrome, views = viewsOf(d);
+  const title = S.rep && S.view === 'report' ? APPS[S.app].side.find(e => e.to === `report:${S.dt}:${S.group}`)?.l || S.dt : d.plural;
+  const picker = views.length > 1 ? `<span class="seg" role="group" aria-label="${T('View')}">${views.map(k => `<button data-a="view:${k}" aria-pressed="${S.view === k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${ic(VIEWS[k][1])}</button>`).join('')}</span>` : '';
+  const more = chrome?.more === false ? '' : `<button class="ib soft" data-a="more" aria-label="${T('More')}" aria-haspopup="menu">${ic('ellipsis')}</button>`;
+  const primary = chrome?.primary?.(d) ?? `<span class="split"><button class="bt dark" data-a="add">${ic('plus')}<span>${T('Add')} ${h(S.dt)}</span></button><button class="bt dark" data-a="addmore" aria-label="${T('Import')}" aria-haspopup="menu">${ic('chevron-down')}</button></span>`;
+  const actions = `${picker}${PARTS.tools()}<button class="ib soft" data-a="refresh" aria-label="${T('Refresh')}">${ic('refresh-cw')}</button>${more}${primary}`;
+  return moduleHeader({ kind: 'list', icon: d.icon || 'list', title, count: PARTS.count(), actions }) + PARTS.bar();
 }
 A.refresh = (_, el) => { draw(); $('[data-a=refresh] svg').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], 500); };
 /* the order is set in the column header: first click up, second click down */
@@ -291,7 +309,13 @@ function formBody() {
   const secs = []; let s = { cols: [[]] }; secs.push(s); d.fields.forEach(f => { if (f.t === 'Section') secs.push(s = { l: f.l, n: f.n, fold: f.fold, cols: [[]] }); else if (f.t === 'Column') s.cols.push([]); else if (!f.hid) s.cols.at(-1).push(f); });
   const act = d.act && !nw && (!LAY[d.key]?.only || [d.act.from, d.act.to].includes(st)) ? (st === d.act.to ? d.act.back : d.act.l) : '';
   const moreB = `<button class="ib soft" data-a="moreF" aria-label="${T('More')}" aria-haspopup="menu">${ic('ellipsis')}</button>`;
-  const head = `<header class="hd fm">${S.peek ? '' : burger}<h1${one ? ' class="w"' : ''}>${one ? `<i class="hi">${ic(d.icon, 19)}</i><span>${h(d.plural)}</span>` : S.peek ? `<span>${nw ? T('New') + ' ' + h(S.dt) : h(r[d.title])}</span>` : `<button data-a="nav:${h(S.dt)}">${h(S.dt)}</button><i>/</i><span>${nw ? T('New') + ' ' + h(S.dt) : h(r[d.title])}</span>`}</h1><span id="hst">${S.dirty ? `<span class="bd orange">${T('Not Saved')}</span>` : one ? '' : stBtn(d, r)}</span><span class="sp"></span>${act ? `<button class="bt soft hm" data-a="act">${act}</button>` : ''}${cs.length && !S.peek ? `<button class="bt soft hm" data-a="create" aria-haspopup="menu"><span>${T('Create')}</span>${ic('chevrons-up-down', 14)}</button>` : ''}${nw || one ? (one ? moreB : '') : `<button class="ib soft hm" data-a="step:-1" aria-label="${T('Previous')}"${i <= 0 ? ' disabled' : ''}>${ic('chevron-left')}</button><button class="ib soft hm" data-a="step:1" aria-label="${T('Next')}"${i < 0 || i >= rows().length - 1 ? ' disabled' : ''}>${ic('chevron-right')}</button>${moreB}`}${S.peek ? `<button class="ib soft hm" data-a="full" aria-label="${T('Full page')}" title="${T('Full page')}">${ic('maximize-2')}</button>` : one || LAY[d.key]?.page ? '' : `<button class="ib soft hm" data-a="beside" aria-label="${T('Open beside the list')}" title="${T('Open beside the list')}">${ic('panel-right')}</button>`}<button class="bt dark" data-a="save">${T('Save')}</button>${S.peek ? `<button class="ib" data-a="shut" aria-label="${T('Close')}" title="${T('Close')}">${ic('x')}</button>` : ''}</header>`;
+  const head = moduleHeader({
+    kind: 'record', menu: !S.peek, icon: one ? d.icon : null,
+    title: one ? d.plural : nw ? T('New') + ' ' + S.dt : r[d.title],
+    parentTitle: one || S.peek ? null : S.dt,
+    status: `<span id="hst">${S.dirty ? `<span class="bd orange">${T('Not Saved')}</span>` : one ? '' : stBtn(d, r)}</span>`,
+    actions: `${act ? `<button class="bt soft hm" data-a="act">${act}</button>` : ''}${cs.length && !S.peek ? `<button class="bt soft hm" data-a="create" aria-haspopup="menu"><span>${T('Create')}</span>${ic('chevrons-up-down', 14)}</button>` : ''}${nw || one ? (one ? moreB : '') : `<button class="ib soft hm" data-a="step:-1" aria-label="${T('Previous')}"${i <= 0 ? ' disabled' : ''}>${ic('chevron-left')}</button><button class="ib soft hm" data-a="step:1" aria-label="${T('Next')}"${i < 0 || i >= rows().length - 1 ? ' disabled' : ''}>${ic('chevron-right')}</button>${moreB}`}${S.peek ? `<button class="ib soft hm" data-a="full" aria-label="${T('Full page')}" title="${T('Full page')}">${ic('maximize-2')}</button>` : one || LAY[d.key]?.page ? '' : `<button class="ib soft hm" data-a="beside" aria-label="${T('Open beside the list')}" title="${T('Open beside the list')}">${ic('panel-right')}</button>`}<button class="bt dark" data-a="save">${T('Save')}</button>${S.peek ? `<button class="ib" data-a="shut" aria-label="${T('Close')}" title="${T('Close')}">${ic('x')}</button>` : ''}`,
+  });
   const sec = (s, k) => { if (!s.cols.flat().length) return ''; const key = S.dt + s.n, op = s.fold ? (S.open[key] ?? (s.fold === 2 || (nw && s.n !== 'sec-more'))) : true; return `<section class="fs">${s.l ? (s.fold ? `<button class="sh" data-a="fold:${h(key)}|${s.fold}" aria-expanded="${op}">${h(s.l)}${ic(op ? 'chevron-down' : 'chevron-right')}</button>` : `<h3>${h(s.l)}</h3>`) : ''}${op ? `<div class="fc c${s.cols.length}">${s.cols.map(c => `<div>${c.map(f => field(d, f, r)).join('')}</div>`).join('')}</div>` : ''}</section>`; };
   const own = nw ? null : PARTS.page[d.key]?.(d, r); if (own?.body) return head + own.bar + own.body;
   return `${head}${own?.bar || ''}<div class="fw${one ? ' one' : ''}"><div class="fb">${nw ? '' : PARTS.top[d.key]?.(d, r) || ''}${cs.length && !PARTS.below[d.key] ? `<section class="fs"><h3>${T('Activity')}</h3><div class="cn">${cs.map(c => { const n = linked(c, r.name); return `<div><button class="lk" data-a="conn:${h(c[0])}|${c[1]}">${h(DT[c[0]].plural)}${n ? `<b>${n}</b>` : ''}</button><button class="ib soft" data-a="cnew:${h(c[0])}|${c[1]}" aria-label="${T('New')} ${h(c[0])}">${ic('plus')}</button></div>`; }).join('')}</div></section>` : ''}${nw ? '' : PARTS.tail[d.key]?.(d, r) || ''}${secs.map((s, k) => sec(s, k) + (k || nw ? '' : PARTS.below[d.key]?.(d, r) || '')).join('')}
@@ -346,7 +370,7 @@ A.docs = () => { const d = D(); if (!d) return; dlg(h(S.dt) + ' ' + T('Documenta
 
 /* ---------- home, all apps ---------- */
 const viewBody = () => (MORE_VIEWS[S.view]?.body || { list: listBody, report: reportBody, dashboard: dashBody, kanban: kanBody }[S.view])() + (PARTS.total && !['list', 'report', 'dashboard'].includes(S.view) ? `<div class="pg">${PARTS.total()}</div>` : '');
-const homeBody = () => `<header class="hd">${burger}<h1 class="w"><i class="hi">${ic(APPS[S.app].icon, 19)}</i><span>${h(S.app)}</span></h1><span class="sp"></span></header><div class="ho">${boardHtml()}</div>`;
+const homeBody = () => moduleHeader({ kind: 'home', icon: APPS[S.app].icon, title: S.app }) + `<div class="ho">${boardHtml()}</div>`;
 
 /* ---------- draw + events ---------- */
 function draw() {

@@ -183,7 +183,7 @@ const guard = fn => { if (S.name === '*' || S.dirty) return toast(T('Save the re
 const change = (d, r, values) => { Object.assign(r, values); r._m = Date.now(); r._mby = who('person'); };
 
 {
-  Object.assign(PARTS, { bar: smartBar, tools: smartTools, total: totalHtml, count: () => { const n = rows().length, a = D().rows.length; return `<small class="ct0">${n === a ? numF(a) : skt(`${numF(n)} sur ${numF(a)}`, `${numF(n)} of ${numF(a)}`)}</small>`; } });
+  Object.assign(PARTS, { bar: smartBar, tools: smartTools, total: totalHtml, count: () => { const n = rows().length, a = D().rows.length; return n === a ? numF(a) : skt(`${numF(n)} sur ${numF(a)}`, `${numF(n)} of ${numF(a)}`); } });
   /* dates and money as people read them, in every cell; a table says the rest */
   PARTS.show = (d, r, f) => SMART[d.key]?.show?.[f.n]?.(r[f.n], r) ?? (f.t === 'Date' ? h(dates(r[f.n])) : f.money ? (r[f.n] === '' ? '' : `<b class="pr">${cash(r[f.n], f.dec)}</b>`) : f.t === 'Int' ? (r[f.n] === '' ? '' : numF(r[f.n], 2)) : null);
   PARTS.lead = (d, r) => SMART[d.key]?.lead?.(r) ?? null; PARTS.card = (d, r) => SMART[d.key]?.card?.(r) ?? null; PARTS.sum = (d, l) => l.length && SMART[d.key]?.sum ? `<em>${h(SMART[d.key].sum(l))}</em>` : ''; PARTS.tile = (d, r) => SMART[d.key]?.tile?.(r) ?? card(d, r);

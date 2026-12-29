@@ -79,16 +79,15 @@ const homeOf = o => {
 const T1a = (k, nm) => { const l = LAY[k]; return nm ? (LANG === 'fr' ? l.fr : l.en) : l.plural[LANG === 'fr' ? 1 : 0]; };
 const kitStart = async o => {
   sync = () => {}; remember = () => {}; watch = async () => {}; aboutRow = async () => { if (S.name) o.opened?.(D().key, S.name); }; saveLayout = async () => {}; saveCols = async () => {}; cRead = async () => true; bulk = () => { S.sel.clear(); draw(); }; band = () => ''; PARTS.band = null;
+  PARTS.chrome = { kaby: 'host', more: false, primary: d => o.add(d.key) };
   o.tables.forEach(t => { const d = tableOf({ ...t, views: [] }); d.grp0 = ''; d.std0 = []; DT[d.name] = BYKEY[d.key] = d; d.off = ['dashboard', 'kanban', 'report']; d.dview = 'gallery'; d.sort0 = 'title'; if (t.sorts) d.sorts = t.sorts; V[d.name] = { flt: [], sort: t.sort || 'title', dir: t.dir || 1 }; });
   FILL = o.fill; fillAll(); o.tables.forEach(t => vf(T1(t.key)).forEach(f => { f.ro = true; })); KEPT.pins = { ...o.pins, ...KEPT.pins }; VIEWS.gallery = [fe('Cartes', 'Cards'), 'layout-grid'];
   S.app = APP.name; S.dt = T1(o.tables[0].key).name; APPS[S.app] = { icon: APP.icon, color: APP.color, side: side(o.side) }; stdSide[S.app] = JSON.stringify(APPS[S.app].side); homeOf({ key: o.tables[0].key, ...o.home });
-  const side0 = drawSide; drawSide = () => { side0(); const b = $('#side [data-a=brush]'); if (!KCHAT) return void b?.remove(); if (!b) return; b.className = 'mkby'; if (!b.querySelector('span')) b.insertAdjacentHTML('beforeend', `<span>${fe('Demander à Kaby', 'Ask Kaby')}</span>`); b.setAttribute('aria-label', fe('Demander à Kaby', 'Ask Kaby')); $('#side .ah').after(b); };
   const draw0 = draw; draw = () => {
     draw0(); const m = $('#main'), doc = S.page === 'doc'; document.body.dataset.t = doc ? D().key : S.page;
     if (doc) {
       const em = $('.em', m), e = o.empty?.[D().key]?.(); if (em && e && !vst().flt.length) em.innerHTML = `<p>${e[0]}</p>${e[2] ? btnS(e[2], e[1], 'dark') : ''}`;
-      ['.lr time', '.hd:not(.fm) [data-a=more]', '.fm [data-a=save]', '.lh .cb input', '.lr .cb input', '.lh .hb', '.lr .hb', '.lr .cm', '.lr .m>i', '.fm [data-a=moreF]'].forEach(q => $$(q, m).forEach(x => x.remove()));
-      $$('.hd:not(.fm) .split', m).forEach(x => { x.outerHTML = o.add(D().key); });
+      ['.lr time', '.fm [data-a=save]', '.lh .cb input', '.lr .cb input', '.lh .hb', '.lr .hb', '.lr .cm', '.lr .m>i', '.fm [data-a=moreF]'].forEach(q => $$(q, m).forEach(x => x.remove()));
       if (S.name) { const hn = $('.hd.fm h1 span', m), t = o.crumb?.(D().key, S.name); if (hn && t !== undefined) hn.textContent = t; }
       const sm = $('.sadd', m), rf = $('.hd [data-a=refresh]', m); if (sm && rf) { sm.className = 'ib soft'; sm.querySelector('span')?.remove(); sm.setAttribute('aria-label', fe('Ajouter un résumé', 'Add a summary')); sm.title = fe('Ajouter un résumé', 'Add a summary'); rf.before(sm); }
     }
