@@ -152,7 +152,7 @@ function drawKw() {
 // Secondary Products tools remain accessible, without a permanent tab strip.
 function productChatTools(aim) {
   const back = KCHAT && (KW.tab !== 'chat' || (small() && aim));
-  return (back ? `<button class="ib" data-a="productChatView:chat" aria-label="Chat">${ic('message-circle', 18)}</button>` : '') + `<button class="ib" data-a="productChatMore" aria-label="${T('More')}" aria-haspopup="true">${ic('ellipsis', 18)}</button>`;
+  return (back ? `<button class="ib" data-a="productChatView:chat" aria-label="Chat">${ic('message-circle', 18)}</button>` : '') + `<button class="ib" data-a="productChatMore" aria-label="${kwt('Options de Kaby', 'Kaby options')}" aria-controls="pop" aria-expanded="false" aria-haspopup="true">${ic('ellipsis', 18)}</button>`;
 }
 if (productChat) {
   A.productChatMore = (_, el) => {

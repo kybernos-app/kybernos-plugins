@@ -10,6 +10,19 @@ import vm from 'node:vm'
 const read = (f) => readFileSync(new URL('./' + f, import.meta.url), 'utf8')
 const settle = () => new Promise((r) => setTimeout(r, 5))
 
+test('action tips clear the host chat, including on narrow screens and next to the sidebar', () => {
+  const source = read('screens/comment.js')
+  const position = vm.runInNewContext(source.slice(source.indexOf('function tipPosition('), source.indexOf('function tipOn(')) + '\ntipPosition', { innerWidth: 1104, innerHeight: 872 })
+  const note = { left: 14, right: 190, top: 205, bottom: 241, width: 176, height: 36 }
+  const chat = { top: 254, left: 0, right: 369, bottom: 854, height: 600 }
+  assert.deepEqual([...position(note, 250, 27)], [6, 247])
+  assert.deepEqual([...position(note, 250, 27, chat)], [6, 172])
+  const side = { ...note, left: 375, right: 411, width: 36, top: 300, bottom: 336 }
+  assert.ok(position(side, 250, 27, chat)[0] > chat.right)
+  const mobile = vm.runInNewContext(`(${position})`, { innerWidth: 390, innerHeight: 845 })
+  assert.deepEqual([...mobile({ ...note, left: 245, right: 375, width: 130 }, 250, 27, { ...chat, right: 390 })], [134, 172])
+})
+
 /** The window alone, with what app.js gives it. `chat`: opened by the page around it; `answer`: what the host says to `open`; `takes`: what the message box says to a draft. */
 function page ({ db = 'base', app = 'products', chat = true, answer = { ok: true, session: 'ses-1', made: true }, takes = () => true } = {}) {
   const el = new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => '' : el), set: () => true, apply: () => el })

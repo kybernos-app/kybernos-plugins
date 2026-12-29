@@ -110,6 +110,27 @@ test('a sentence becomes conditions, in French and in English', () => {
   assert.equal(say('remise de moins de 40 %').some(([n]) => n === 'price'), false, 'a share is not a price')
 })
 
+test('Products shortcut preferences are independent of saved summaries and other tables', () => {
+  const home = { to: 'home' }, table = { key: 'product' }, KEPT = { sum: { product: 'stock' } }
+  const PARTS = { after: [], sums: () => '<summary>' }
+  runInNewContext(between(src('commerce.js'), 'const ckt =', 'if (COMMERCE)'), {
+    APP: { id: 'products' }, APPS: { Products: { side: [home] } }, S: { app: 'Products' }, D: () => table,
+    document: { documentElement: { classList: { add () {} } } }, A: {}, PARTS, KEPT, kt: (fr, en) => en, ic: () => '',
+  })
+  assert.equal(PARTS.sums(), '')
+  KEPT.productShortcuts = { addHome: true, summary: false }
+  assert.match(PARTS.sums(), /^<button.*productHome/)
+  KEPT.productShortcuts.summary = true
+  assert.match(PARTS.sums(), /^<summary><button.*productHome/)
+  home.off = true
+  assert.equal(PARTS.sums(), '<summary>')
+  KEPT.productShortcuts.summary = false
+  assert.equal(PARTS.sums(), '')
+  table.key = 'product_variant'
+  assert.equal(PARTS.sums(), '<summary>')
+  assert.deepEqual(KEPT.sum, { product: 'stock' })
+})
+
 test('Products routes around a hidden Home and prepares a block request without sending or replacing a draft', () => {
   const A = { close () {} }, PARTS = { after: [] }, home = { to: 'home', off: false }, requests = []
   const field = { value: '  Compare stock  ' }, KW = {}, hint = {}

@@ -21,30 +21,58 @@ if (APP.id === 'products' && typeof document !== 'undefined' && document.documen
     const shown = showHome(); saveSide();
     if (shown !== showHome()) { if (!showHome() && S.page === 'home') go({ page: 'home' }); else draw(); }
   };
+  // Shortcut visibility is a browser preference, separate from shared blocks and saved summaries.
+  const shortcuts = () => KEPT.productShortcuts || {};
+  const checked = el => el.getAttribute('aria-checked') === 'true';
+  const setting = (id, label, on, help = '') => `<div class="product-setting"><div><label for="${id}">${h(label)}</label>${help ? `<small id="${id}Help">${h(help)}</small>` : ''}</div><button class="sw" id="${id}" role="switch" aria-label="${h(label)}"${help ? ` aria-describedby="${id}Help"` : ''} data-a="toggleProductSetting" aria-checked="${!!on}" data-initial="${!!on}"><i></i></button></div>`;
+  const syncHomeShortcut = () => {
+    const add = $('#showAddHome'), visible = checked($('#showProductHome'));
+    add.disabled = !visible;
+    if (visible) add.removeAttribute('aria-describedby'); else add.setAttribute('aria-describedby', 'homeShortcutHelp');
+    add.setAttribute('aria-checked', String(visible && add.dataset.preferred === 'true'));
+    $('#homeShortcutHelp').hidden = visible;
+  };
   A.dset = () => {
     settings();
     if (D().key !== 'product') return;
-    const label = ckt('Afficher l’accueil', 'Show Home');
-    $('#dlg .db').insertAdjacentHTML('afterbegin', `<div class="product-home-setting"><div><label for="showProductHome">${label}</label><small id="homeHelp">${ckt('Masquer l’accueil conserve ses blocs.', 'Hiding Home keeps its blocks.')}</small></div><button class="sw" id="showProductHome" role="switch" aria-label="${label}" aria-describedby="homeHelp" data-a="toggleProductHome" aria-checked="${showHome()}" data-initial="${showHome()}"><i></i></button></div>`);
+    const { summary, addHome } = shortcuts();
+    $('#dlg .db').insertAdjacentHTML('afterbegin', `<div class="product-settings">
+      ${setting('showProductHome', ckt('Afficher l’accueil', 'Show Home'), showHome(), ckt('Masquer l’accueil conserve ses blocs.', 'Hiding Home keeps its blocks.'))}
+      <fieldset><legend>${ckt('Raccourcis de la barre d’outils', 'Toolbar shortcuts')}</legend>
+      ${setting('showAddSummary', ckt('Ajouter un résumé', 'Add a summary'), summary)}
+      ${setting('showAddHome', ckt('Ajouter à l’accueil', 'Add to Home'), addHome)}
+      <small id="homeShortcutHelp">${ckt('Affiche l’accueil pour activer ce raccourci.', 'Show Home to enable this shortcut.')}</small></fieldset></div>`);
+    $('#showAddHome').dataset.preferred = String(!!addHome);
+    syncHomeShortcut();
   };
-  A.toggleProductHome = (_, el) => el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true'));
+  A.toggleProductSetting = (_, el) => {
+    if (el.disabled) return;
+    el.setAttribute('aria-checked', String(!checked(el)));
+    if (el.id === 'showAddHome') el.dataset.preferred = String(checked(el));
+    if (el.id === 'showProductHome') syncHomeShortcut();
+  };
   A.dset2 = async () => {
     const toggle = $('#showProductHome');
-    if (!toggle || toggle.getAttribute('aria-checked') === toggle.dataset.initial) return saveSettings();
-    const submit = $('#dlg [data-a=dset2]'), visible = toggle.getAttribute('aria-checked') === 'true';
+    if (!toggle) return saveSettings();
+    const submit = $('#dlg [data-a=dset2]'), visible = checked(toggle);
     if (submit.disabled) return;
+    const summary = checked($('#showAddSummary')), addHome = $('#showAddHome').dataset.preferred === 'true';
     const changedViews = $('#ds2').value !== D().dview || $$('[data-vw]').some(x => x.checked === D().off.includes(x.dataset.vw));
-    submit.disabled = toggle.disabled = true;
-    try {
-      if (!await readLayout()) return toast(T('The local server is not answering.'));
-      if (!toggle.isConnected || !$('#dlg').open) return;
-      const app = APPS[S.app], previous = app.side;
-      app.side = homeItem() ? previous.map(e => e.to === 'home' ? { ...e, off: !visible } : e) : [sideOf()[0], ...previous];
-      if (!await saveLayout('home')) { app.side = previous; return; }
-      if (!toggle.isConnected || !$('#dlg').open) return draw();
-      if (changedViews) return saveSettings();
-      A.close(); draw(); toast(T('Settings saved'));
-    } finally { submit.disabled = toggle.disabled = false; }
+    if (String(visible) !== toggle.dataset.initial) {
+      const inputs = $$('#dlg :is(button,select,input):enabled');
+      inputs.forEach(el => { el.disabled = true; });
+      try {
+        if (!await readLayout()) return toast(T('The local server is not answering.'));
+        if (!toggle.isConnected || !$('#dlg').open) return;
+        const app = APPS[S.app], previous = app.side;
+        app.side = homeItem() ? previous.map(e => e.to === 'home' ? { ...e, off: !visible } : e) : [sideOf()[0], ...previous];
+        if (!await saveLayout('home')) { app.side = previous; return; }
+        if (!toggle.isConnected || !$('#dlg').open) return draw();
+      } finally { inputs.forEach(el => { el.disabled = false; }); }
+    }
+    KEPT.productShortcuts = { summary, addHome }; keepLists();
+    if (changedViews) return saveSettings();
+    A.close(); draw(); toast(T('Settings saved'));
   };
 
   const full = () => KEPT.expanded?.[D().key] || [];
@@ -59,8 +87,10 @@ if (APP.id === 'products' && typeof document !== 'undefined' && document.documen
   };
   const bar = PARTS.bar, summary = PARTS.sums;
   PARTS.sums = () => {
+    if (D().key !== 'product') return summary?.() || '';
     const add = ckt('Ajouter à l’accueil', 'Add to Home');
-    return (summary?.() || '') + (D().key === 'product' && showHome() ? `<button class="sadd" data-a="productHome" aria-label="${add}" title="${add}">${ic('house')}<span>${add}</span></button>` : '');
+    const prefs = shortcuts();
+    return (prefs.summary ? summary?.() || '' : '') + (prefs.addHome && showHome() ? `<button class="sadd" data-a="productHome" aria-label="${add}" title="${add}">${ic('house')}<span>${add}</span></button>` : '');
   };
   PARTS.bar = () => {
     const base = bar();
