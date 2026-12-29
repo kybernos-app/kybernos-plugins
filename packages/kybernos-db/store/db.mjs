@@ -242,7 +242,7 @@ function makeDb (handle, file, ports) {
    * Applies a finished operation (it has its id, author and time): the way to replay what another device did. Applying the same operation twice does nothing.
    * `sign`, here and in the writes below, is who really acted (core/sign.mjs): optional, given by the host only, and never a reason to refuse.
    */
-  const applyOperation = (op, sign, enforce) => write(() => {
+  const applyOperation = (op, sign, enforce, related) => write(() => {
     const obj = objOf(isPlain(op) ? op.object : undefined)
     if (!obj) return refuse('unknown-object', 'no such object')
     if (typeof op.id === 'string' && prepare('SELECT 1 AS x FROM ops WHERE id = ?').get(op.id) !== undefined) return { ok: true, record: readRecord(obj, op.record), applied: false }
@@ -272,7 +272,7 @@ function makeDb (handle, file, ports) {
     // Every bug of the active shipped ALM module has a linked scenario; the refusal takes the bug write back too.
     let record = r.record
     if (enforce && (op.kind === 'create' || op.kind === 'update') && op.object === 'bug' && activeAlmBugRule(modules())) {
-      const enforced = ensureBugScenario({ get, list, create, update }, op.record, op.by, sign)
+      const enforced = ensureBugScenario({ get, list, create: related?.create ?? create, update: related?.update ?? update }, op.record, op.by, sign)
       if (!enforced.ok) throw Object.assign(new Error(enforced.message || 'the bug needs a linked scenario'), { refusal: enforced })
       if (enforced.bugChanged) record = readRecord(obj, op.record)
     }
@@ -327,7 +327,7 @@ function makeDb (handle, file, ports) {
     return owned ? errors : []
   })
 
-  const create = (objectKey, values, by, sign) => settled(() => write(() => {
+  const create = (objectKey, values, by, sign, related) => settled(() => write(() => {
     const obj = objOf(objectKey)
     if (!obj) return refuse('unknown-object', 'no such object')
     if (sealed(obj)) return sealed(obj)
@@ -335,10 +335,10 @@ function makeDb (handle, file, ports) {
     const built = buildCreate(obj, values, { id: nextId(t), record: nextId(t), by, at })
     if (!built.ok) return invalid(built.errors)
     const broken = [...against(obj, built.op.set, null), ...unlinked(obj, built.op.set), ...brokenLinks(obj, built.op.set, null), ...brokenRules(obj, built.op.set)]
-    return broken.length ? invalid(broken) : applyOperation(built.op, sign, true)
+    return broken.length ? invalid(broken) : applyOperation(built.op, sign, true, related)
   }))
 
-  const update = (objectKey, id, changes, by, sign) => settled(() => write(() => {
+  const update = (objectKey, id, changes, by, sign, related) => settled(() => write(() => {
     const obj = objOf(objectKey)
     if (!obj) return refuse('unknown-object', 'no such object')
     if (sealed(obj)) return sealed(obj)
@@ -352,7 +352,7 @@ function makeDb (handle, file, ports) {
     // emptying a total is typing it too
     const typed = Object.fromEntries(Object.entries(built.op.set).map(([k, v]) => [k, v === null && obj.fields.some((f) => f.key === k && f.total !== undefined) ? 0 : v]))
     const broken = [...against(obj, typed, id), ...brokenLinks(obj, built.op.set, before), ...brokenRules(obj, built.op.set)]
-    return broken.length ? invalid(broken) : applyOperation(built.op, sign, true)
+    return broken.length ? invalid(broken) : applyOperation(built.op, sign, true, related)
   }))
 
   const mark = (kind) => (objectKey, id, by, sign) => write(() => {

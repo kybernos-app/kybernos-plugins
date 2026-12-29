@@ -341,6 +341,20 @@ test('the tools answer through the agent door, and say why when they refuse', as
   assert.match(tools.alm_campaign.output.render({}, refused)[0].text, /^Not done/)
 })
 
+test('derived scenario and case writes respect the caller’s rights and roll back together', async (t) => {
+  const { guardDb } = await import('./access/guard.mjs')
+  const { db } = setup(t)
+  const keys = ['bug', 'test_scenario', 'test_case']
+  const counts = () => keys.map(k => db.list(k).length)
+  const before = counts()
+  for (const [table, level, code] of [['test_scenario', 0, 'forbidden'], ['test_case', 1, 'needs_approval'], ['bug', 0, 'forbidden']]) {
+    const limited = guardDb({ db, mine: null, rights: key => ({ see: [2, 2], create: key === table && key !== 'bug' ? [level, level] : [2, 2], edit: key === table ? [level, level] : [2, 2] }) })
+    const result = limited.create('bug', { title: 'Denied side effect' }, 'Ada')
+    assert.equal(result.code, code)
+    assert.deepEqual(counts(), before)
+  }
+})
+
 test('a bug always has a linked scenario: created on first write, never duplicated', (t) => {
   const s = setup(t)
   const project = s.add('project', { title: 'App', code_source: 'local' })
