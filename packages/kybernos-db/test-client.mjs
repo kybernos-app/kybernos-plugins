@@ -717,6 +717,29 @@ ok('only the open menu draws its panel, and it is labelled as a dialog', () => {
   }
   assert.equal(all(barOf(pageApi()), (n) => n.props.role === 'dialog').length, 0)
 })
+ok('classic Sales opens Add independently of renewal, and keeps Kaby separate from clearing filters', () => {
+  const solo = { id: 'sales', tables: ['orders'], adds: 'sales', screens: 'sales', whole: ['orders', 'order_line'] }
+  const obj = { ...TASK, key: 'orders', rights: {} }
+  const db = { id: 'orders-app', objects: [obj], modules: [{ id: 'core', state: 'active' }] }
+  const p = pageApi({ solo, db, obj })
+  const bar = patch => tree(el(P.Bar, { p: { ...p, ...patch } }))
+  assert.equal(T.canRenew(solo, db), false)
+  const [add] = kb(bar(), 'tables-new')
+  assert.equal(add.props['aria-label'], 'New order')
+  assert.equal(add.props['aria-haspopup'], 'dialog')
+  assert.equal(add.props.disabled, false)
+  assert.equal(kb(bar(), 'module-renew-go').length, 0)
+  for (const patch of [{ solo: null }, { db: { ...db, published: { url: 'https://example.test' } } }, { obj: { ...obj, log: true } }])
+    assert.equal(kb(bar(patch), 'tables-new').length, 0)
+  const empty = tree(el(P.Empty, { p, why: 'none' }))
+  const filtered = tree(el(P.Empty, { p, why: 'filtered' }))
+  assert.equal(kb(empty, 'tables-new').length, 0)
+  assert.equal(kb(filtered, 'tables-empty-ask').length, 0)
+  const start = calls.length
+  const event = { type: 'click' }
+  click(add); click(kb(empty, 'tables-empty-ask')[0]); click(all(filtered, n => n.type === 'button')[0], event)
+  assert.deepEqual(calls.splice(start), [['setMenu', null], ['askKaby'], ['clearAll', event]])
+})
 ok('a module shown alone adds a row by hand: a form of plain fields, nothing protected, the first column of the board chosen', () => {
   const solo = { id: 'issues', tables: ['task'] }
   const board = view({ kind: 'board', by: 'status' })

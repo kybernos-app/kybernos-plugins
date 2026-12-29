@@ -1083,6 +1083,7 @@ body { font-weight: 400; }
 .lhead.on-record h1 { flex: none; min-width: 0; max-width: 100%; font-size: calc(13px*var(--tk)); font-weight: 500; line-height: 1.25; color: var(--ink-3); }
 .rec-title { font-weight: 500; color: var(--ink); }
 #lhead #primary-cta { flex: none; white-space: nowrap; font-weight: 500; }
+#lhead #primary-cta:disabled { background:var(--surface-2); color:var(--ink-3); cursor:not-allowed; filter:none; }
 #page-count, .chip.active, .bv-tab.active, th, .card-title, .rec-card h3, .kpi-val, .tile .tn, .lr .amt, .lrow > .amt { font-weight: 500; }
 .btn, .chip { font-weight: 400; }
 @media (min-width: 860px) {
@@ -2637,9 +2638,9 @@ function docIdentity(kind, value, options, h) {
       return `<section ${board ? `data-drop="${esc(key)}"` : ''}>${key === null ? '' : `<h3 class="group-name">${field.n === 'stage' ? `<i style="background:var(--${tones[key] || 'gray'})"></i>` : ''}<span class="u">${esc(pickText(field, key))}</span><small>${all.length}</small><em class="u">${sumOfGroup(kind, all)}</em></h3>`}${header}${mine.map(draw).join('')}</section>`;
     }).join('')}</div>`;
   }
-  function dealList() { return listPage('deals', lempty('deal', word('No deals yet', 'Aucune affaire pour le moment'), word('Add the first one with the button at the top.', 'Ajoute la première avec le bouton en haut.'))); }
-  function renderContacts() { return (ui.recordType ? '' : bvContactsBar()) + listPage('contacts', lempty('users', 'No contacts yet', 'Add your first contact with the button at the top, or ask Kaby to import your list.')); }
-  function renderCompanies() { return listPage('companies', lempty('building', 'No companies yet', 'Add your first company with the button at the top.')); }
+  function dealList() { return listPage('deals', lempty('deal', word('No deals yet', 'Aucune affaire pour le moment'), held ? '' : word('Add the first one with the button at the top.', 'Ajoute la première avec le bouton en haut.'))); }
+  function renderContacts() { return (ui.recordType ? '' : bvContactsBar()) + listPage('contacts', lempty('users', 'No contacts yet', held ? '' : 'Add your first contact with the button at the top, or ask Kaby to import your list.')); }
+  function renderCompanies() { return listPage('companies', lempty('building', 'No companies yet', held ? '' : 'Add your first company with the button at the top.')); }
   function renderActivities() { return listPage('activities', lempty('activity', word('No activity yet', 'Aucune activité pour le moment'), word('Calls, emails and planned steps come here.', 'Les appels, les e-mails et les étapes prévues arrivent ici.'))); }
 
   // A card dropped in another column changes the stage. A closed deal opens its form: its probability has to be said again.
@@ -3718,6 +3719,22 @@ function docDisplay(kind, value, options = {}) {
     return true;
   }
 
+  function crmChrome({ page, recordType, listing, held, loaded }) {
+    if (page === 'rules') return { primary: null, emptyPrimary: null };
+    const onRecord = Boolean(recordType);
+    let id = 'new-contact', label = word('New contact', 'Nouveau contact'), icon = 'plus';
+    if (page === 'companies' && !onRecord) { id = 'new-company'; label = word('New company', 'Nouvelle entreprise'); }
+    if (page === 'changes') { id = 'refresh-changes'; label = word('Refresh', 'Actualiser'); icon = 'refresh'; }
+    if (page === 'deals') { id = 'new-deal'; label = word('New deal', 'Nouvelle affaire'); }
+    if (page === 'activities') { id = 'plan'; label = word('Schedule', 'Planifier'); }
+    if (listing && id !== 'plan') {
+      const add = ({ contacts: word('a contact', 'un contact'), companies: word('a company', 'une entreprise'), deals: word('a deal', 'une affaire') })[page];
+      if (add) label = word('Add ', 'Ajouter ') + add;
+    }
+    const disabled = id !== 'refresh-changes' && (held != null || !loaded);
+    return { primary: { id, label, icon, disabled }, emptyPrimary: null };
+  }
+
   function renderHead() {
     const head = document.getElementById('lhead');
     const back = document.getElementById('back-btn');
@@ -3754,16 +3771,22 @@ function docDisplay(kind, value, options = {}) {
     fb.setAttribute('aria-label', fb.title);
     if (!listing) document.getElementById('page-count').textContent = '';
     // The one main action of the page
-    let action = 'new-contact', label = 'New contact', icon = 'plus';
-    if (ui.page === 'companies' && !onRecord) { action = 'new-company'; label = 'New company'; }
-    if (ui.page === 'changes') { action = 'refresh-changes'; label = 'Refresh'; icon = 'refresh'; }
-    if (ui.page === 'deals') { action = 'new-deal'; label = 'New deal'; }
-    if (ui.page === 'activities') { action = 'plan'; label = 'Schedule'; }
-    if (listing && action !== 'plan') label = word('Add ', 'Ajouter ') + ({ contacts: word('a contact', 'un contact'), companies: word('a company', 'une entreprise'), deals: word('a deal', 'une affaire') })[ui.page];
-    cta.dataset.action = action;
-    cta.setAttribute('aria-label', label);
-    cta.title = label;
-    cta.innerHTML = ic(icon) + '<span class="lbl">' + esc(label) + '</span>';
+    const primary = crmChrome({ page: ui.page, recordType: ui.recordType, listing, held, loaded }).primary;
+    if (primary === null) {
+      cta.hidden = true;
+      cta.disabled = true;
+      cta.removeAttribute('data-action');
+      cta.setAttribute('aria-label', '');
+      cta.removeAttribute('title');
+      cta.innerHTML = '';
+    } else {
+      cta.hidden = false;
+      cta.disabled = primary.disabled === true;
+      cta.dataset.action = primary.id;
+      cta.setAttribute('aria-label', primary.label);
+      cta.title = primary.label;
+      cta.innerHTML = ic(primary.icon) + '<span class="lbl">' + esc(primary.label) + '</span>';
+    }
   }
 
   // Above every page: the CRM cannot be written to, or it holds sample records.

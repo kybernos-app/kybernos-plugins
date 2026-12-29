@@ -2,6 +2,7 @@
 // 500 brand/active nav, distinct record name, wrapped 320px header with intact CTA.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
 
 const html = readFileSync(new URL('./apps/crm/index.html', import.meta.url), 'utf8')
 const style = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'))
@@ -32,4 +33,29 @@ assert.match(block, /pointer:\s*coarse\)\s*\{\s*#lhead\s+:is\(#primary-cta,#filt
 assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(block), 'harmony block uses theme variables only')
 assert.ok(html.includes('<h1 id="page-title">Contacts</h1>'), 'page title markup remains')
 
+// Reuse the same button through multiple draws, including the Rules page with no action.
+assert.match(html, /class="iconbtn" id="primary-cta"/)
+assert.match(style, /\.iconbtn\[hidden\]\s*\{\s*display:\s*none/)
+assert.match(style, /\.on-rules #primary-cta\s*\{\s*display:\s*none/)
+const cta = {
+  dataset: {},
+  setAttribute(name, value) { this[name] = value },
+  removeAttribute(name) { if (name === 'data-action') delete this.dataset.action; else delete this[name] },
+}
+const stub = { dataset: {}, classList: { toggle() {} }, setAttribute() {}, querySelector: () => ({}) }
+const ui = { page: 'companies' }
+const context = {
+  document: { getElementById: id => id === 'primary-cta' ? cta : stub, querySelector: () => null },
+  ui, loaded: true, held: null, PAGE_TITLE: {}, SEARCH: {}, word: en => en, esc: s => s, ic: () => '',
+  isListPage: () => ui.page !== 'rules', listState: () => ({ flt: [] }), listHead: () => '',
+}
+const draw = vm.runInNewContext(html.slice(html.indexOf('function crmChrome('), html.indexOf('// Above every page:')) + '\nrenderHead', context)
+draw()
+assert.equal(cta.dataset.action, 'new-company')
+ui.page = 'rules'; draw()
+assert.deepEqual([cta.hidden, cta.disabled, cta.dataset.action, cta.title, cta.innerHTML], [true, true, undefined, undefined, ''])
+ui.page = 'contacts'; context.held = 'base_off'; draw()
+assert.deepEqual([cta.hidden, cta.disabled, cta.dataset.action], [false, true, 'new-contact'])
+context.held = null; draw()
+assert.deepEqual([cta.hidden, cta.disabled, cta.title, cta['aria-label']], [false, false, 'Add a contact', 'Add a contact'])
 console.log('HARMONY CRM OK')

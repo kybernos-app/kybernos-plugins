@@ -2327,6 +2327,20 @@ window.__ModuleLoader__.load({
           return h(MenuButton, { p, id: 'filter', icon: 'sliders', cls: ' ghost', label: kt('Filtres et tri', 'Filters and sort'), badge: n > 0 ? String(n) : '', tip: kt('Filtres et tri', 'Filters and sort') }, h(FilterPop, { p }), h('div', { className: 'kbtb-psep' }), h(SortPop, { p }))
         }
         const ADD_WORDS = { property: ['Nouveau bien', 'New property'], lettings: ['Nouvelle location', 'New letting'], sales: ['Nouvelle vente', 'New sale'], orders: ['Nouvelle commande', 'New order'], product_promo: ['Nouveau prix promotionnel', 'New promotional price'], product_variant: ['Nouvelle variante', 'New variant'], bug: ['Nouveau bug', 'New bug'], issue: ['Nouveau ticket', 'New issue'], ticket: ['Nouveau ticket', 'New ticket'], improvement: ['Nouvelle amélioration', 'New improvement'] }
+        // Evaluate only the requested slot: rendering an empty list need not inspect module rights.
+        const tableChrome = ({ solo, db, obj }, busy = false) => ({
+          get primary() {
+            if (!solo || !db || !obj || db.published || obj.log === true) return null
+            const words = ADD_WORDS[obj.key]
+            return { id: 'tables-new', label: words === undefined ? kt('Ajouter', 'Add') : kt(words[0], words[1]), disabled: false }
+          },
+          get emptyPrimary() { return { id: 'tables-empty-ask', label: kt('Demander à Kaby', 'Ask Kaby'), disabled: false } },
+          get renewal() {
+            if (!solo || !db || !canRenew(solo, db)) return null
+            return { id: 'module-renew-go', label: busy ? kt('Installation…', 'Installing…') : kt('Passer au nouvel écran', 'Use the new screen'), disabled: busy }
+          },
+        })
+        const actionProps = action => ({ 'data-kb': action.id, 'aria-label': action.label, disabled: action.disabled })
         const ADD_TYPES = ['text', 'longtext', 'choice', 'number', 'money', 'date', 'email', 'phone', 'url', 'relation']
         const EDIT_TYPES = ADD_TYPES.concat(['checkbox', 'multichoice', 'attachment'])
         const ADD_MAX = 9
@@ -2355,12 +2369,11 @@ window.__ModuleLoader__.load({
         const typedValue = (f, v) => (f.type === 'multichoice' || f.type === 'attachment' || (f.type === 'relation' && f.many) ? (Array.isArray(v) ? v : []) : f.type === 'checkbox' ? v === true
           : blankValue(v) ? '' : f.type === 'number' || f.type === 'money' ? kt(String(v).replace('.', ','), String(v)) : String(v))
         /** In a module shown alone (as « New product » does): adds a row by hand, its name and its first plain fields. In the Tables, Kaby adds the rows. Kaby fills in the rest, and what is protected is never asked here. */
-        const AddRow = ({ p }) => {
+        const AddRow = ({ p, action }) => {
           const [open, setOpen] = useState(false)
-          const words = ADD_WORDS[p.obj.key]
-          const label = words === undefined ? kt('Ajouter', 'Add') : kt(words[0], words[1])
+          const label = action.label
           return h('span', null,
-            h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'tables-new', 'aria-haspopup': 'dialog', onClick: () => { p.setMenu(null); setOpen(true) } }, svg('plus', 14), label),
+            h('button', { type: 'button', className: 'kbtb-btn', ...actionProps(action), 'aria-haspopup': 'dialog', onClick: () => { p.setMenu(null); setOpen(true) } }, svg('plus', 14), label),
             open ? h(AddForm, { p, label, onClose: () => setOpen(false) }) : null)
         }
         /** A form over the page gives the keyboard back to what opened it when it goes. */
@@ -2486,11 +2499,12 @@ window.__ModuleLoader__.load({
         }
         const Bar = ({ p }) => {
           const kindOf = p.view.kind
+          const { primary } = tableChrome(p)
           return h('div', { className: 'kbtb-bar', 'data-kb': 'tables-bar' },
             h(MenuButton, { p, id: 'views', icon: 'table', label: kt('Vues', 'Views'), badge: p.views.length > 1 ? String(p.views.length) : '', tip: kt('Toutes les vues', 'All views') }, h(ViewsPop, { p })),
             kindOf === 'calendar' ? null : h(MenuButton, { p, id: 'fields', icon: 'eye', label: kt('Champs', 'Fields'), badge: p.view.state.hidden.length ? String(p.view.state.hidden.length) : '', tip: kt('Choisir les champs que tu vois', 'Choose which fields you see') }, h(FieldsPop, { p })),
             h(TableMenu, { p }),
-            p.db.published || !p.solo || p.obj.log === true ? null : h(AddRow, { key: p.obj.key, p }))
+            primary === null ? null : h(AddRow, { key: p.obj.key, p, action: primary }))
         }
 
         // ── the four views ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -3415,9 +3429,10 @@ window.__ModuleLoader__.load({
             return h('div', { className: 'kbtb-empty', 'data-kb': 'tables-empty', 'data-why': 'filtered' }, h('b', null, kt('Aucune ligne ne correspond.', 'No row matches.')), h('span', null, kt('Essaie une autre recherche, ou efface le filtre.', 'Try another search, or clear the filter.')),
               h('button', { type: 'button', className: 'kbtb-btn', onClick: p.clearAll }, kt('Enlever les filtres', 'Clear the filters')))
           }
+          const { emptyPrimary } = tableChrome(p)
           return h('div', { className: 'kbtb-empty', 'data-kb': 'tables-empty', 'data-why': 'none' }, h('b', null, kt('Pas encore de ligne', 'No rows yet')),
             h('span', null, kt('Demande à Kaby de remplir cette table : elle te demandera ton accord pour ce qui est protégé.', 'Ask Kaby to fill this table: she will ask your approval for what is protected.')),
-            h('button', { type: 'button', className: 'kbtb-btn primary', 'data-kb': 'tables-empty-ask', onClick: () => p.askKaby() }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby')))
+            h('button', { type: 'button', className: 'kbtb-btn primary', ...actionProps(emptyPrimary), onClick: () => p.askKaby() }, svg('sparkle', 14), emptyPrimary.label))
         }
 
         // ── the Apps gallery: one card per app ──────────────────────────────────────────────────────────────────────────────
@@ -3596,10 +3611,12 @@ window.__ModuleLoader__.load({
             setState({ busy: false, error: r.ok ? '' : r.message })
           }
           const name = p.solo.label[kt('fr', 'en')]
+          const { renewal: action } = tableChrome(p, state.busy)
+          if (action === null) return null
           return h('div', { className: 'kbtb-banner', role: 'status', 'data-kb': 'module-renew' }, svg('sparkle', 16),
             h('span', { className: 'sp' }, h('b', null, kt('« ' + name + ' » a un nouvel écran.', '“' + name + '” has a new screen.')), ' ',
               state.error !== '' ? h('span', { role: 'alert' }, state.error) : kt('Il reprend tes lignes et ajoute les champs qui manquent. Une copie de ta base est gardée avant.', 'It takes your rows and adds the fields they lack. A copy of your base is kept first.')),
-            h('button', { type: 'button', className: 'kbtb-btn sm primary', 'data-kb': 'module-renew-go', disabled: state.busy, onClick: () => { void go() } }, state.busy ? kt('Installation…', 'Installing…') : kt('Passer au nouvel écran', 'Use the new screen')))
+            h('button', { type: 'button', className: 'kbtb-btn sm primary', ...actionProps(action), onClick: () => { void go() } }, action.label))
         }
         /** Beside the title of a module shown alone: the app its rows are in, to change it, and the way to that whole app. */
         const SoloApp = ({ p }) => {
@@ -5159,10 +5176,11 @@ window.__ModuleLoader__.load({
             else if (ready) body = view.kind === 'board' ? h(BoardView, { p }) : view.kind === 'cards' ? h(CardsView, { p }) : view.kind === 'calendar' ? h(CalendarView, { p }) : view.kind === 'map' ? h(GeoView, { p }) : h(TableView, { p })
           }
 
+          const renewal = screen === 'app' && !loading && !failed ? tableChrome(p).renewal : null
           const banners = [].concat(
             screen === 'app' && !loading && !failed && db !== null && pubOf(db) !== null ? [h(PublishedNote, { key: 'published', p })] : [],
             screen === 'gallery' ? data.unreadable.map((u) => h('div', { key: 'u' + u.id, className: 'kbtb-banner warn', role: 'alert', 'data-kb': 'tables-unreadable' }, svg('alert', 16), h('span', { className: 'sp' }, h('b', null, u.name + ' : '), errorText(u)))) : [],
-            screen === 'app' && !loading && !failed && canRenew(solo, db) ? [h(RenewStrip, { key: 'renew-' + solo.id, p })] : [],
+            renewal === null ? [] : [h(RenewStrip, { key: 'renew-' + solo.id, p })],
             data.stale ? [h('div', { key: 'stale', className: 'kbtb-banner', role: 'status', 'data-kb': 'tables-stale' }, svg('alert', 16), h('span', { className: 'sp' }, kt('Le serveur local ne répond plus : ce que tu vois peut dater de quelques secondes.', 'The local server is not answering: what you see may be a few seconds old.')))] : [])
 
           // a module with its own screens: they take the whole page

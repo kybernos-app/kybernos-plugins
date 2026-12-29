@@ -1,4 +1,7 @@
 path: complet
+raison: Standalone CRM and classic Sales render outside the native screen engine. Verify common action semantics in each renderer, including read-only and empty states, without changing persistence, access checks or the host bridge.
+
+path: complet
 raison: Four native list adapters still alter rendered controls. Move those decisions into the shared renderer and verify restricted views, empty states and responsive layouts without changing authorization or persistence.
 
 path: complet

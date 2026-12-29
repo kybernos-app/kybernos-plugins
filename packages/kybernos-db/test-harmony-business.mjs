@@ -81,7 +81,66 @@ test('Sales fallback keeps the renewal decision separate from the primary add ac
   assert.match(rules, /\[data-kb=tables-new\]\{background:var\(--kybernos-accent/)
   assert.match(rules, /pointer:coarse[^\n]*module-renew-go[^\n]*min-height:44px/)
   assert.doesNotMatch(rules, /display:none|pointer-events:none|visibility:hidden/)
-  for (const id of ['module-renew-go', 'tables-ask-kaby', 'tables-new']) assert.ok(client.includes(`'data-kb': '${id}'`))
+  assert.ok(client.includes("'data-kb': 'tables-ask-kaby'"))
+  assert.match(client, /h\(RenewStrip, \{ key: 'renew-' \+ solo.id, p \}\)/)
+  assert.match(client, /await moduleSeam\.add\(p\.solo\.adds\)/)
+})
+
+// Execute the actual action declarations, not copies of the policies. No imports across frames.
+test('native, standalone CRM and classic Sales keep named primary actions independent of empty and status slots', () => {
+  const crm = readFileSync(new URL('../kybernos-plugin/apps/crm/index.html', import.meta.url), 'utf8')
+  const client = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const slice = (s, from, to) => {
+    const a = s.indexOf(from), b = s.indexOf(to, a)
+    assert.ok(a >= 0 && b > a, from)
+    return s.slice(a, b)
+  }
+  const check = (action, id, label, disabled = false) => {
+    assert.equal(action.id, id)
+    assert.equal(action.label, label)
+    assert.equal(action.disabled, disabled)
+  }
+  const { run } = nativeFrame()
+  const add = run(`listAdd('Add a contact')`)
+  const [, id, label] = add.match(/data-a="([^"]+)" aria-label="([^"]+)"/)
+  check({ id, label, disabled: add.includes(' disabled') }, 'add', 'Add a contact')
+  let french = false
+  const kt = (fr, en) => french ? fr : en
+  const crmChrome = vm.runInNewContext(slice(crm, 'function crmChrome(', 'function renderHead(') + 'crmChrome', { word: (en, fr) => kt(fr, en) })
+  const contact = { page: 'contacts', listing: true, loaded: true, held: null }
+  for (const [page, action, text] of [['contacts', 'new-contact', label], ['companies', 'new-company', 'Add a company'], ['deals', 'new-deal', 'Add a deal'], ['activities', 'plan', 'Schedule']]) {
+    const slots = crmChrome({ ...contact, page })
+    check(slots.primary, action, text)
+    assert.equal(slots.emptyPrimary, null)
+    check(crmChrome({ ...contact, page, held: 'base_archived' }).primary, action, text, true)
+  }
+  check(crmChrome({ ...contact, loaded: false }).primary, 'new-contact', label, true)
+  check(crmChrome({ ...contact, listing: false, page: 'changes', held: 'base_off' }).primary, 'refresh-changes', 'Refresh')
+  check(crmChrome({ ...contact, listing: false, page: 'companies', recordType: 'company' }).primary, 'new-contact', 'New contact')
+  assert.equal(crmChrome({ ...contact, listing: false, page: 'rules' }).primary, null)
+
+  // The actual eligibility matrix is tested in test-client; toggle its verdict separately here.
+  const { tableChrome, actionProps } = vm.runInNewContext(slice(client, 'const ADD_WORDS =', 'const ADD_TYPES =') + ';({tableChrome, actionProps})', {
+    kt, canRenew: (solo, db) => solo.id === 'sales' && db.eligible,
+  })
+  const p = { solo: { id: 'sales' }, db: { eligible: true }, obj: { key: 'orders' } }
+  const sales = tableChrome(p, true)
+  check(sales.primary, 'tables-new', 'New order')
+  check(sales.emptyPrimary, 'tables-empty-ask', 'Ask Kaby')
+  check(sales.renewal, 'module-renew-go', 'Installing…', true)
+  check(tableChrome(p).renewal, 'module-renew-go', 'Use the new screen')
+  for (const slot of [sales.primary, sales.emptyPrimary, sales.renewal]) {
+    const props = actionProps(slot)
+    check({ id: props['data-kb'], label: props['aria-label'], disabled: props.disabled }, slot.id, slot.label, slot.disabled)
+  }
+  for (const patch of [{ solo: null }, { db: { published: {} } }, { obj: { log: true } }]) assert.equal(tableChrome({ ...p, ...patch }).primary, null)
+  const restricted = tableChrome({ ...p, db: { eligible: false } })
+  assert.equal(restricted.renewal, null)
+  check(restricted.primary, 'tables-new', 'New order')
+  french = true
+  check(crmChrome(contact).primary, 'new-contact', 'Ajouter un contact')
+  check(tableChrome(p).primary, 'tables-new', 'Nouvelle commande')
+  check(tableChrome({ ...p, obj: { key: 'product_promo' } }).primary, 'tables-new', 'Nouveau prix promotionnel')
 })
 
 test('mobile sidebar clamps to the frame width without changing desktop behavior', () => {
