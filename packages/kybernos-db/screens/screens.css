@@ -6,6 +6,9 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#171717;--side:#101010;--soft:#262626;--soft2:#333;--line:#2c2c2c;--line2:#454545;--ink:#f3f3f3;--ink2:#cfcfcf;--ink3:#a0a0a0;--ph:#999;--dark:#f3f3f3;--on:#171717;--card:#232323;--bar:#3987e5;--thumb:#555;--sh:0 0 1px #888,0 6px 22px #000a;--sh1:0 0 1px #888;--red:#ff9c9c;--redb:#451a1a;--green:#8fdca6;--greenb:#143420;--orange:#ffc078;--orangeb:#432a0d;--blue:#94c5ff;--blueb:#152f4d;--grayb:#303030}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#171717;--side:#101010;--soft:#262626;--soft2:#333;--line:#2c2c2c;--line2:#454545;--ink:#f3f3f3;--ink2:#cfcfcf;--ink3:#a0a0a0;--ph:#999;--dark:#f3f3f3;--on:#171717;--card:#232323;--bar:#3987e5;--thumb:#555;--sh:0 0 1px #888,0 6px 22px #000a;--sh1:0 0 1px #888;--red:#ff9c9c;--redb:#451a1a;--green:#8fdca6;--greenb:#143420;--orange:#ffc078;--orangeb:#432a0d;--blue:#94c5ff;--blueb:#152f4d;--grayb:#303030}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
+/* Embedded modules follow the shell's accessibility choices, not only its colours and field layout. */
+html[data-kbth-reduced] *,html[data-kbth-reduced] *::before,html[data-kbth-reduced] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html[data-kbth-large] :is(button,[role="button"],[role="tab"],[role="menuitem"],[role="option"],[role="switch"],select,summary,input:not([type="hidden"]):not([type="range"]):not([type="checkbox"]):not([type="radio"])){min-height:44px!important}
 :where(.kbsc) .alm-run strong{display:block;color:var(--ink);font-size:16px;overflow-wrap:anywhere}
 :where(.kbsc) .alm-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:12px}
 :where(.kbsc) .alm-counts span{padding:8px 0;text-align:center;border-radius:calc(8px*var(--rk));background:var(--soft);font-size:calc(12px*var(--tk));color:var(--ink2)}

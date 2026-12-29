@@ -2159,6 +2159,8 @@ window.__ModuleLoader__.load({
         if (escDispose === null) { try { if (typeof document !== 'undefined') escDispose = escBind(document) } catch (e) { /* outside a browser */ } }
         // The thinking-animation engine also reads this attribute: “reduce” applies to it too.
         try { if (S.reduceMotion) document.documentElement.setAttribute('data-kbth-reduced', '1'); else document.documentElement.removeAttribute('data-kbth-reduced') } catch (e) { /* hors navigateur */ }
+        // Embedded module screens read these markers to keep the same accessibility choices as the shell.
+        try { if (S.largeTargets) document.documentElement.setAttribute('data-kbth-large', '1'); else document.documentElement.removeAttribute('data-kbth-large') } catch (e) { /* hors navigateur */ }
         try { if (S.cbSafe) document.documentElement.setAttribute('data-kbth-cb', '1'); else document.documentElement.removeAttribute('data-kbth-cb') } catch (e) { /* hors navigateur */ }
         // The notification counters (title count, app badge): kybernos-pulse reads this attribute, always 'shown' or 'hidden', and is told of a change by the window event `kb-counters-change`.
         try {

@@ -44,6 +44,16 @@ test('ALM rings describe passes rather than completion in both languages', () =>
     assert.ok(view.includes('</b>${doneLabel(d)}</p>'))
   }
 })
+test('embedded screens inherit the theme accessibility controls and honour them', () => {
+  const comment = readFileSync(join(DIR, 'comment.js'), 'utf8')
+  const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
+  const theme = readFileSync(new URL('../kybernos-theme/client.js', import.meta.url), 'utf8')
+  assert.ok(theme.includes("setAttribute('data-kbth-large', '1')"))
+  assert.ok(comment.includes("['data-kbth-reduced', 'data-kbth-large']"))
+  assert.ok(css.includes('html[data-kbth-reduced] *{') || css.includes('html[data-kbth-reduced] *,'))
+  assert.ok(css.includes('html[data-kbth-large] :is(button,'))
+  assert.ok(css.includes('min-height:44px!important}'))
+})
 const get = async (path, headers = browserHeaders(), method = 'GET') => {
   const out = { status: 0, headers: {}, body: '' }
   const res = { writeHead (s, h) { out.status = s; out.headers = h ?? {} }, setHeader () {}, end (b) { out.body = b === undefined ? '' : String(b) } }
