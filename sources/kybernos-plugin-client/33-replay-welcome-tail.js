@@ -1707,7 +1707,7 @@
           else if (usageOpen) { setUsageOpen(false); rootRef.current?.querySelector('.usageBtn')?.focus() }
           else if (popup) { setPopup(false); filterRef.current?.focus() }
           else if (placeOpen) { setPlaceOpen(false); rootRef.current?.querySelector('.placeBtn')?.focus() }
-          else if (consent) { if (!busy) { afterRef.current = null; setConsent(null) } }
+          else if (consent) { if (!busy) dismissConsent() }
           else if (help) setHelp(false)
           else if (favOpen) setFavOpen('')
           else if (page !== null) leavePageRef.current()
@@ -1724,6 +1724,12 @@
           document.removeEventListener('keydown', onKey, true)
         }
       }, [open, popup, consent, draft, busy, ask, usageOpen, placeOpen, help, favOpen, page])
+      // The consent screen replaces the list: focus its checkbox so a keyboard user does not fall back to the top of the page (C16-PLUG-2).
+      React.useEffect(() => {
+        if (!open || consent === null) return undefined
+        const t = setTimeout(() => rootRef.current?.querySelector('[data-kb="model-seat-consent-ack"]')?.focus({ preventScroll: true }), 0)
+        return () => clearTimeout(t)
+      }, [open, consent])
       // Once the click that asked is over: it takes the focus away from what was just focused.
       React.useEffect(() => {
         if (!ask) return undefined
@@ -1998,6 +2004,8 @@
         setConsent(null)
         await pick(KB_SEL_KYBERNOS, chosen.id, consent.reasoningEffort)
       }
+      // Leaving the consent screen returns the keyboard focus to the model search instead of dropping it on the body (C16-PLUG-2).
+      const dismissConsent = () => { afterRef.current = null; setConsent(null); setErr(''); setTimeout(() => searchRef.current?.focus({ preventScroll: true }), 0) }
       // The agreement, in the list's place: what the free model costs (nothing, within a quota), what it costs in return, one tick for the workspace.
       // The server's own statement (what the digest stands for) stays one click away under « Details ».
       const seatConsent = () => {
@@ -2014,7 +2022,7 @@
             h('input', { type: 'checkbox', checked: consent.ack === true, 'data-kb': 'model-seat-consent-ack', onChange: (ev) => setConsent(Object.assign({}, consent, { ack: ev.target.checked })) }),
             h('span', null, say(['J’accepte, pour cet espace de travail', 'I agree, for this workspace']))),
           h('div', { className: 'kbmsl-consent-row' },
-            h('button', { type: 'button', className: 'kbmsl-consent-b', 'data-kb': 'model-seat-consent-cancel', onClick: () => { afterRef.current = null; setConsent(null); setErr('') } }, say(['Annuler', 'Cancel'])),
+            h('button', { type: 'button', className: 'kbmsl-consent-b', 'data-kb': 'model-seat-consent-cancel', onClick: dismissConsent }, say(['Annuler', 'Cancel'])),
             h('button', { type: 'button', className: 'kbmsl-consent-b is-main', 'data-kb': 'model-seat-consent-use', disabled: consent.ack !== true || busy, onClick: acceptAndPick }, say(['Utiliser ce modèle', 'Use this model']))),
           h('div', { className: 'kbmsl-consent-n' }, say(['Demandé une seule fois pour cet espace de travail.', 'Asked once for this workspace.'])))
       }

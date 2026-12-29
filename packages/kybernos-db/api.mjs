@@ -218,19 +218,23 @@ export function makeApi ({ service, ports = {} }) {
       const made = templates()
       for (const d of service.list()) {
         const r = service.byId(d.id)
-        if (d.archived !== null) {
-          if (r.ok && r.db.limited === true) continue
-          if (r.ok) { try { archived.push({ id: d.id, name: appNameIn(d.name, lang), archived: d.archived, tables: r.db.objects({ all: true }).length, objects: r.db.objects({ all: true }).map((o) => ({ key: o.key, fields: o.fields.map((f) => ({ key: f.key, ...(f.total === undefined ? {} : { total: f.total }) })) })), rows: sumRows(r.db) }) } catch (e) { /* a db that fails here is not listed */ } }
-          continue
+        // (one read of the db for its hundreds of small ones)
+        const told = () => {
+          if (d.archived !== null) {
+            if (r.ok && r.db.limited === true) return
+            if (r.ok) { try { archived.push({ id: d.id, name: appNameIn(d.name, lang), archived: d.archived, tables: r.db.objects({ all: true }).length, objects: r.db.objects({ all: true }).map((o) => ({ key: o.key, fields: o.fields.map((f) => ({ key: f.key, ...(f.total === undefined ? {} : { total: f.total }) })) })), rows: sumRows(r.db) }) } catch (e) { /* a db that fails here is not listed */ } }
+            return
+          }
+          if (!r.ok) { unreadable.push({ id: d.id, name: d.name, error: r.code, message: r.message }); return }
+          let fingerprint = ''
+          try { fingerprint = r.db.fingerprint() } catch (e) { unreadable.push({ id: d.id, name: d.name, error: 'failed', message: 'the database could not be read' }); return }
+          dbs.push({
+            id: d.id, name: appNameIn(d.name, lang), ...madeOf(made, d.id), modules: typeof r.db.modules === 'function' ? r.db.modules().map((m) => moduleIn(m, lang)) : [], ...(typeof r.db.samples === 'function' ? { samples: samplesOf(r.db) } : {}), version: r.db.info().version, fingerprint, ...(remote === null ? {} : { published: publishedOf(d.id) }),
+            objects: r.db.objects().map((o) => ({ ...objectIn({ ...o, views: r.db.listViews(o.key) }, lang), count: r.db.count(o.key), stamps: r.db.viewStamps(o.key), ...(r.db.limited === true ? { rights: r.db.rights(o.key) } : {}) })),
+            archivedObjects: r.db.objects({ all: true }).filter((o) => o.archived !== undefined).map((o) => ({ key: o.key, label: word(o.key, o.label, lang), archived: o.archived, count: r.db.count(o.key) })),
+          })
         }
-        if (!r.ok) { unreadable.push({ id: d.id, name: d.name, error: r.code, message: r.message }); continue }
-        let fingerprint = ''
-        try { fingerprint = r.db.fingerprint() } catch (e) { unreadable.push({ id: d.id, name: d.name, error: 'failed', message: 'the database could not be read' }); continue }
-        dbs.push({
-          id: d.id, name: appNameIn(d.name, lang), ...madeOf(made, d.id), modules: typeof r.db.modules === 'function' ? r.db.modules().map((m) => moduleIn(m, lang)) : [], ...(typeof r.db.samples === 'function' ? { samples: samplesOf(r.db) } : {}), version: r.db.info().version, fingerprint, ...(remote === null ? {} : { published: publishedOf(d.id) }),
-          objects: r.db.objects().map((o) => ({ ...objectIn({ ...o, views: r.db.listViews(o.key) }, lang), count: r.db.count(o.key), stamps: r.db.viewStamps(o.key), ...(r.db.limited === true ? { rights: r.db.rights(o.key) } : {}) })),
-          archivedObjects: r.db.objects({ all: true }).filter((o) => o.archived !== undefined).map((o) => ({ key: o.key, label: word(o.key, o.label, lang), archived: o.archived, count: r.db.count(o.key) })),
-        })
+        if (r.ok && typeof r.db.reading === 'function') r.db.reading(told); else told()
       }
       return { ok: true, dbs, archived, unreadable, today: today(), ...(remote === null ? {} : { hosting: hostingOf() }) }
     },

@@ -112,6 +112,7 @@ console.log('the « Update available » card on a phone (batch 3, 2026-12-07)')
   verifie('its animation keeps translateX(-50%)', /@keyframes kbmu-in-phone\{from\{opacity:0;transform:translate\(-50%,-8px\)\}\}/.test(phone) && /animation-name:kbmu-in-phone/.test(phone))
   verifie('one line: the sentence is hidden, the buttons are small, « Later » becomes ×', phone.includes('.kbmu-sub{display:none}') && phone.includes('.kbmu-card .kbmu-b{height:28px') && phone.includes('.kbmu-card .kbmu-later::before{content:'))
   verifie('the title can be cut and « Later » keeps its words (its accessible name)', src.includes("head.appendChild(upEl('span', 'kbmu-t', kt('Mise à jour disponible', 'Update available')))") && src.includes("upBtn(kt('Plus tard', 'Later'), 'kbmu-b kbmu-later'"))
+  verifie('only defer the notice on phones with Settings open', src.includes('@media (max-width:760px){body:has([data-shortcut-modal="settings"]:not([hidden],[aria-hidden="true"])) .kbmu-card{display:none}}'))
   verifie('the desktop card is unchanged', src.includes("'.kbmu-card{position:fixed;right:16px;bottom:16px;z-index:2147482000;box-sizing:border-box;width:256px;"))
 }
 

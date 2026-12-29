@@ -65,10 +65,20 @@ export function suiteDeps (dshHome, hub) {
   const robot = join(ici, '..', '..', 'scripts', 'dsh-lifecycle.mjs')
   // The relaunch tool: the copy under <DSH home>/tools if the person has one (an older hand-made copy keeps working), else the one the suite carries.
   const outilDeRelance = () => outilRelance(dshHome, racineDepot)
+  const ecrireActivationTexte = (texte) => {
+    if (texte === null) { rmSync(fichier, { force: true }); return }
+    if (typeof texte !== 'string') throw new Error('the activation text must be a string or null')
+    mkdirSync(dirname(fichier), { recursive: true })
+    const tmp = fichier + '.tmp-' + process.pid
+    writeFileSync(tmp, texte)
+    renameSync(tmp, fichier)
+  }
   return {
     catalogue,
     hub,
     lireActivation: () => { try { return JSON.parse(readFileSync(fichier, 'utf8')) } catch { return null } },
+    // The activation file as bytes: a rollback puts the exact original text back (R25-52). ENOENT alone means « no file »; another read error means unknown.
+    lireActivationTexte: () => { try { return readFileSync(fichier, 'utf8') } catch (e) { return e?.code === 'ENOENT' ? null : undefined } },
     // What the profile's cordis.patch.yml switches off by hand (`disabled: true`): DSH's manager still calls those bundles enabled (K.41).
     lireCoupes: () => { try { return idsCoupes(readFileSync(patchProfil, 'utf8')) } catch { return [] } },
     // Profile's installed/enabled bundles from package.json as host fallback when the browser RPC fails (V2-B1/V8-B4).
@@ -131,11 +141,9 @@ export function suiteDeps (dshHome, hub) {
     ecrireActivation: (obj) => {
       // `null` puts the file back to « there is none » (= everything on): what a failed install does when the person had no activation file before it.
       if (obj === null) { rmSync(fichier, { force: true }); return }
-      mkdirSync(dirname(fichier), { recursive: true })
-      const tmp = fichier + '.tmp-' + process.pid
-      writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n')
-      renameSync(tmp, fichier)
+      ecrireActivationTexte(JSON.stringify(obj, null, 2) + '\n')
     },
+    ecrireActivationTexte,
     executer: (argv) => new Promise((resolve, reject) => {
       if (!existsSync(robot)) { reject(new Error('lifecycle robot not found next to this bundle (' + robot + ')')); return }
       execFile(process.execPath, [robot, ...argv], { env: { ...process.env, DSH_HOME: dshHome }, timeout: 10 * 60 * 1000, maxBuffer: 4 * 1024 * 1024 },

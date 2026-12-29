@@ -123,14 +123,18 @@ if (CREATIVE) {
   const block0 = BLOCK_BODY.gallery;
   BLOCK_BODY.gallery = (b, ...more) => (b.dt === BYKEY.project?.name ? adoptBar() : '') + block0(b, ...more);
 }
-/* each edit becomes a project, with its media as assets and one creation tied to it */
+/* each edit becomes a project, with its media as assets and one creation tied to it. A row is saved as soon as it is made: the reading of the tables that goes on
+   meanwhile (watch) drops the rows not sent yet. An edit left half way is taken up where it stopped, with the assets already here and their project, or the
+   empty project of its name when none came through. */
 A.adopt = async () => {
   if (ADOPT) return; ADOPT = true; draw(); const s = studio(), C = BYKEY.creation, P = BYKEY.project, bad = []; let n = 0;
+  const saved = async (name, what) => { sync(); await LINE; if (!IDS.has(name)) throw Error(what); return real(name); };
   for (const e of waiting()) try {
-    const { items, clips } = { items: await s.items(e.id, HOUSE.scope), clips: (await s.state(e.id, HOUSE.scope)).project.clips }, p = put(P, { [P.title]: e.title }).name; sync(); await LINE; if (!IDS.has(p)) throw Error('project');
-    const made = new Map(); for (const i of [...items].reverse()) made.set(i.id, (await keepMedia(e.id, i, real(p))).name); sync(); await LINE;
+    const items = await s.items(e.id, HOUSE.scope), clips = (await s.state(e.id, HOUSE.scope)).project.clips, here = new Map(BYKEY.creative_asset.rows.filter(r => String(r.studio_media || '').startsWith(e.id + '/')).map(r => [r.studio_media.slice(e.id.length + 1), r]));
+    const p = [...here.values()].map(r => real(r.project)).find(x => P.rows.some(r => r.name === x)) || P.rows.find(r => r[P.title] === e.title && !['creative_asset', 'creation'].some(k => inProject(k, r.name).length))?.name || await saved(put(P, { [P.title]: e.title }).name, 'project');
+    const made = new Map(); for (const i of [...items].reverse()) made.set(i.id, here.has(i.id) ? here.get(i.id).name : await saved((await keepMedia(e.id, i, p)).name, 'asset'));
     const used = [...new Set([...clips].sort((a, b) => a.start - b.start).map(c => c.assetId.replace(/^sound_/, '')))].map(m => real(made.get(m))).filter(Boolean);
-    const c = put(C, { title: e.title, project: real(p), kind: optOf(C, 'kind', 'video'), status: optOf(C, 'status', 'in_progress'), assets: used, studio_project: e.id }).name; sync(); await LINE; if (!IDS.has(c)) throw Error('creation'); n++;
+    const c = put(C, { title: e.title, project: p, kind: optOf(C, 'kind', 'video'), status: optOf(C, 'status', 'in_progress'), assets: used, studio_project: e.id }).name; await saved(c, 'creation'); n++;
   } catch (x) { bad.push(e.title); }
   ADOPT = false; draw(); toast(bad.length ? vdt('Pas repris : ', 'Not brought in: ') + bad.join(', ') : vdt(`${n} montage${n > 1 ? 's' : ''} repris`, `${n} edit${n > 1 ? 's' : ''} brought in`));
 };
