@@ -20,8 +20,7 @@ html[data-kbth-large] :is(button,[role="button"],[role="tab"],[role="menuitem"],
 :where(.kbsc) .alm-run-list .lr>.t:hover{text-decoration:none}
 :where(.kbsc) .alm-row-live{display:flex;flex-direction:column;gap:4px;min-width:0}
 :where(.kbsc) .alm-row-title{display:flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere}
-:where(.kbsc) .alm-row-live .alm-spin{display:none;color:var(--blue)}
-:where(.kbsc) .alm-run-list .lr.is-live .alm-row-live .alm-spin{display:inline-block}
+:where(.kbsc) .alm-row-live .alm-spin{display:inline-block;color:var(--blue)}
 :where(.kbsc) .alm-row-chips{display:flex;flex-wrap:wrap;gap:4px 6px}
 :where(.kbsc) .alm-chip{display:inline-flex;align-items:center;border-radius:999px;padding:1px 6px;font-size:calc(11px*var(--tk));font-weight:500;line-height:1.4;white-space:nowrap;background:var(--soft);color:var(--ink2)}
 :where(.kbsc) .alm-chip.ok{background:var(--greenb);color:var(--green)}

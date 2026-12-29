@@ -280,8 +280,13 @@ test('the Test runs list polls live activity and counters faster, and carries it
   assert.match(smart, /almRunListLead\(d, r\)/)
   const comment = readFileSync(join(DIR, 'comment.js'), 'utf8')
   for (const re of [/function almTickRows/, /ALM_FLASH\.get\(run\)/, /classList\.toggle\('is-live'/, /function watchAlmLive/, /setInterval\(watchAlmLive, 1000\)/, /\}, 1250\)/]) assert.match(comment, re)
+  // The list stays live while its detail panel is open beside it (S.peek), and a running row keeps its spinner even without activity.
+  assert.match(comment, /S\.page !== 'doc' \|\| \(S\.name && !S\.peek\)/)
+  assert.match(comment, /\(!S\.name \|\| S\.peek\)/)
   const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
   for (const c of ['.alm-run-list', '.alm-row-live', '.alm-row-chips', '.alm-chip.ok', '.alm-chip.fail', 'almTickUp', 'almTickDown']) assert.ok(css.includes(c), c)
+  assert.match(css, /\.alm-row-live \.alm-spin\{display:inline-block/)
+  assert.doesNotMatch(css, /\.alm-run-list \.lr\.is-live \.alm-row-live \.alm-spin/)
 })
 
 test('the state classes the scripts put on <body> are inside the scope of the stylesheet', () => {
