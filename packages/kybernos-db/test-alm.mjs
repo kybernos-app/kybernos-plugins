@@ -67,6 +67,128 @@ test('an outside app needs the first module alone', (t) => {
   assert.equal(openCampaign(db, {}, 'Ada', 'agent').code, 'no_module')
 })
 
+const scope = { platform: 'web', environment: 'sandbox', commits: 'app abc\napi def' }
+for (const [label, change] of Object.entries({ environment: { environment: 'staging' }, commit: { commits: 'app abc\napi fed' }, missing: { environment: undefined }, legacy: { commits: undefined } })) {
+  test('run scope: ' + label, (t) => {
+    const b = bench(t)
+    const first = ok(b.start(scope))
+    ok(b.say(first.run, 'A', 'passed'))
+    ok(b.say(first.run, 'B', 'failed'))
+    const next = ok(b.start({ ...scope, ...change }))
+    assert.deepEqual([next.to_play, next.reused], [3, 0])
+    const same = ok(b.start(scope))
+    assert.equal(same.reused, 2)
+    assert.equal(b.rows(same.run).B.values.reused_from, first.run)
+    const fresh = makeService({ dir: b.service.dir })
+    try {
+      const db = ok(fresh.resolve()).db
+      assert.equal(ok(runProgress(db, next.run)).count.not_run, 3)
+      assert.deepEqual(db.verify().problems, [])
+    } finally { fresh.close() }
+  })
+}
+
+test('run scope: ignore a historical copy with mismatched origin', (t) => {
+  const b = bench(t)
+  const first = ok(b.start(scope))
+  ok(b.say(first.run, 'A', 'passed'))
+  const copy = ok(b.start(scope))
+  assert.equal(copy.reused, 1)
+  ok(b.db.update('test_run', copy.run, { environment: 'other' }, 'me'))
+  assert.equal(ok(b.start({ ...scope, environment: 'other' })).reused, 0)
+})
+
+test('evidence: reject empty and invisible verdicts without writing', (t) => {
+  const b = bench(t)
+  const { run } = ok(b.start(scope))
+  const before = b.db.fingerprint()
+  for (const verdict of ['passed', 'failed', 'blocked']) {
+    for (const evidence of [null, 1, '  ', '\t\n', '\u00a0', '\u200b\ufeff', '\u0000']) {
+      assert.equal(b.say(run, 'A', verdict, 'Ada', T0, { evidence }).code, 'evidence')
+    }
+  }
+  assert.equal(b.db.fingerprint(), before)
+  assert.equal(b.rows(run).A.values.verdict, 'not_run')
+  const evidence = '  vérifié\n✓  '
+  ok(b.say(run, 'A', 'passed', 'Ada', T0, { evidence }))
+  assert.equal(b.rows(ok(b.start(scope)).run).A.values.evidence, evidence)
+})
+
+test('evidence: an invalid latest original prevents fallback to older success', (t) => {
+  const b = bench(t)
+  const first = ok(b.start(scope))
+  ok(b.say(first.run, 'A', 'passed', 'Ada', T0))
+  const next = ok(b.start({ ...scope, again: true }))
+  ok(b.say(next.run, 'A', 'failed', 'Ada', T0 + HOUR))
+  ok(b.db.update('test_result', b.rows(next.run).A.id, { evidence: '  ' }, 'me'))
+  assert.equal(ok(b.start(scope)).reused, 0)
+  assert.equal(b.rows(next.run).A.values.verdict, 'failed')
+  ok(b.db.update('test_result', b.rows(next.run).A.id, { played_at: b.rows(first.run).A.values.played_at }, 'me'))
+  assert.equal(ok(b.start(scope)).reused, 0)
+  ok(b.say(next.run, 'A', 'failed', 'Ada', T0 + HOUR))
+  assert.equal(b.rows(ok(b.start(scope)).run).A.values.verdict, 'failed')
+})
+
+test('evidence: a historical empty pass cannot verify a two-case fix', (t) => {
+  const b = bench(t)
+  const bug = b.add('bug', { title: 'Check both', status: 'to_verify', cases: b.cases.slice(0, 2) })
+  const { run } = ok(b.start(scope))
+  ok(b.say(run, 'A', 'passed'))
+  ok(b.db.update('test_result', b.rows(run).A.id, { evidence: '\t' }, 'me'))
+  assert.deepEqual(ok(b.say(run, 'B', 'passed')).verified, [])
+  assert.equal(b.db.get('bug', bug).values.status, 'to_verify')
+  assert.deepEqual(ok(b.say(run, 'A', 'passed')).verified, [bug])
+})
+
+for (const closed of [false, true]) test(`legacy empty pass needs replay without rewriting history (closed: ${closed})`, t => {
+  const b = bench(t)
+  const { run } = ok(b.start(scope))
+  ok(b.say(run, 'A', 'passed'))
+  ok(b.say(run, 'B', 'failed'))
+  if (closed) ok(b.say(run, 'C', 'blocked'))
+  for (const name of ['A', 'B']) ok(b.db.update('test_result', b.rows(run)[name].id, { evidence: '  ' }, 'me'))
+  if (!closed) assert.equal(ok(b.say(run, 'C', 'blocked')).finished, false)
+  const before = b.db.fingerprint()
+  const p = ok(runProgress(b.db, run))
+  assert.equal(p.run.status, 'running')
+  assert.deepEqual(p.count, { total: 3, passed: 0, failed: 1, blocked: 1, not_run: 1, reused: 0 })
+  assert.equal(b.db.fingerprint(), before)
+  assert.equal(b.db.get('test_run', run).values.status, closed ? 'done' : 'running')
+  assert.equal(ok(claim(b.db, { run, scenario: b.login }, 'Ada', 'agent')).reserved, 1)
+  assert.equal(b.say(run, 'A', 'passed', 'Bob').code, 'reserved')
+  ok(b.say(run, 'A', 'passed'))
+  assert.equal(ok(runProgress(b.db, run)).run.status, 'done')
+})
+
+test('run scope: a corrected original supersedes copied evidence', (t) => {
+  const b = bench(t)
+  const first = ok(b.start(scope))
+  ok(b.say(first.run, 'A', 'passed', 'Ada', T0))
+  const copy = ok(b.start(scope))
+  assert.equal(copy.reused, 1)
+  ok(b.say(first.run, 'A', 'failed', 'Ada', T0 + HOUR))
+  const row = b.rows(ok(b.start(scope)).run).A.values
+  assert.deepEqual([row.verdict, row.reused_from], ['failed', first.run])
+  assert.equal(b.rows(copy.run).A.values.verdict, 'passed')
+})
+
+test('run scope: another connection blocks the case before the write lock', (t) => {
+  const b = bench(t)
+  const first = ok(b.start(scope))
+  ok(b.say(first.run, 'A', 'passed', 'Ada', T0))
+  const retry = ok(b.start({ ...scope, again: true }))
+  const other = makeService({ dir: b.service.dir })
+  try {
+    const paused = Object.create(b.db, { together: { value: fn => {
+      ok(recordResult(ok(other.resolve()).db, { result: b.rows(retry.run).A.id, verdict: 'blocked', evidence: 'offline' }, 'Bob', 'agent', undefined, T0 + HOUR))
+      return b.db.together(fn)
+    } } })
+    const next = ok(startRun(paused, { ...scope, title: 'Run', version: b.version, plans: [b.plan] }, 'me'))
+    assert.equal(next.reused, 0)
+    assert.equal(b.rows(next.run).A.values.verdict, 'not_run')
+  } finally { other.close() }
+})
+
 test('a run copies each case once, and plays nothing twice in one version', (t) => {
   const b = bench(t)
   assert.equal(startRun(b.db, { title: 'x', version: b.plan, plans: [b.plan] }, 'me').code, 'version')
@@ -101,6 +223,76 @@ test('two agents never take the same scenario; a reservation ends', (t) => {
   ok(take('Bob', { release: true }, T0 + 3 * HOUR))
   ok(take('Ada', {}, T0 + 3 * HOUR))
   assert.equal(take('Ada', { hours: 48 }).code, 'hours')
+})
+
+for (const action of ['claim', 'release', 'verdict', 'move']) test('another connection wins before the transaction: ' + action, (t) => {
+  const b = bench(t)
+  const { run } = ok(b.start())
+  const result = b.rows(run).A.id
+  const bug = b.add('bug', { title: 'Broken', ref: 'R-1', status: 'open', cases: [b.cases[1]] })
+  const target = action === 'move'
+    ? { campaign: ok(openCampaign(b.db, { title: 'Fix', version: b.version, bugs: [bug] }, 'Ada', 'agent', undefined, T0)).campaign }
+    : { run, scenario: b.login }
+  if (!target.campaign) ok(claim(b.db, { ...target, hours: 1 }, 'Ada', 'agent', undefined, T0))
+  const now = T0 + 24 * HOUR
+  const second = makeService({ dir: b.service.dir })
+  let snapshot
+  const state = db => ['test_result', 'bug', 'fix_campaign', 'test_run'].map(k => db.list(k))
+  const paused = Object.create(b.db, { together: { value: fn => {
+    const other = ok(second.resolve()).db
+    assert.equal(ok(claim(other, target, 'Bob', 'agent', undefined, now)).reserved, target.campaign ? 1 : 2)
+    snapshot = state(other)
+    return b.db.together(fn)
+  } } })
+  try {
+    const args = ['Ada', 'agent', undefined, now]
+    const reply = action === 'move' ? moveCampaign(paused, { ...target, status: 'stopped' }, ...args)
+      : action === 'verdict' ? recordResult(paused, { result, verdict: 'passed', evidence: 'late' }, ...args)
+        : claim(paused, { ...target, release: action === 'release' }, ...args)
+    assert.equal(reply.code, 'reserved', JSON.stringify(reply))
+    assert.ok(snapshot)
+    second.close()
+    const fresh = makeService({ dir: b.service.dir })
+    try {
+      const db = ok(fresh.resolve()).db
+      assert.deepEqual(state(db), snapshot)
+      assert.deepEqual(db.verify().problems, [])
+      ok(claim(db, { ...target, release: true }, 'Bob', 'agent', undefined, now))
+      ok(claim(db, target, ...args))
+      if (!target.campaign) ok(recordResult(db, { result, verdict: 'passed', evidence: 'fresh' }, ...args))
+    } finally { fresh.close() }
+  } finally { second.close() }
+})
+
+for (const [change, code] of [['taken', 'taken'], ['refused', 'decision'], ['waiting', 'decision'], ['verified', 'not_open'], ['external', 'external']]) test('campaign opening checks the latest state: ' + change, (t) => {
+  const b = bench(t)
+  const [free, contested] = ['Free', 'Contested'].map(title => b.add('bug', { title, ref: title, status: 'open' }))
+  const open = (db, bugs, who) => openCampaign(db, { version: b.version, title: who, bugs }, who, 'agent', undefined, T0)
+  const state = db => ['project', 'bug', 'fix_campaign'].map(k => db.list(k))
+  let saved, winner
+  const paused = Object.create(b.db, { together: { value: fn => {
+    const second = makeService({ dir: b.service.dir })
+    try {
+      const db = ok(second.resolve()).db
+      if (change === 'taken') winner = ok(open(db, [contested], 'Bob')).campaign
+      else if (change === 'external') ok(db.update('project', b.project, { code_source: 'external' }, 'person'))
+      else ok(db.update('bug', contested, change === 'verified' ? { status: change } : { decision: change }, 'person'))
+      saved = state(db)
+    } finally { second.close() }
+    return b.db.together(fn)
+  } } })
+  const reply = open(paused, [free, contested], 'Ada')
+  assert.equal(reply.code, code, JSON.stringify(reply))
+  if (winner) assert.deepEqual([reply.bug, reply.campaign], [contested, winner])
+  const fresh = makeService({ dir: b.service.dir })
+  try {
+    const db = ok(fresh.resolve()).db
+    assert.deepEqual(state(db), saved)
+    if (change === 'external') ok(db.update('project', b.project, { code_source: 'local' }, 'person'))
+    assert.equal(ok(open(db, [free, free], 'Ada')).bugs, 1)
+    assert.equal(db.list('fix_campaign').length, winner ? 2 : 1)
+    assert.deepEqual(db.verify().problems, [])
+  } finally { fresh.close() }
 })
 
 test('a bug follows its campaign and its cases, to the release or back', (t) => {

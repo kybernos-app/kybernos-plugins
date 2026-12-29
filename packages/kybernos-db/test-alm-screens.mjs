@@ -25,6 +25,25 @@ const { makeApi } = await import('./api.mjs')
 test.after(() => rmSync(home, { recursive: true, force: true }))
 
 const DIR = fileURLToPath(new URL('./screens/', import.meta.url))
+test('ALM result filters wrap instead of scrolling past the verdict and reset', () => {
+  const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
+  const pins = '.prow:has(+ #body .alm-result-list)>.pinr'
+  assert.ok(css.includes(pins + '{flex-wrap:wrap;overflow:visible}'))
+  assert.ok(css.includes(pins + '>:is(.pl1,.chip){max-width:100%;height:auto;min-height:36px;white-space:normal;overflow-wrap:anywhere;'))
+})
+test('ALM rings describe passes rather than completion in both languages', () => {
+  const src = readFileSync(join(DIR, 'model.js'), 'utf8').match(/^function doneLabel.*$/m)[0]
+  for (const [lang, expected] of [[0, 'réussis'], [1, 'passed']]) {
+    const label = vm.runInNewContext(src + '; doneLabel', { kt: (...args) => args[lang], T: key => key })
+    for (const key of ['test_case', 'test_result']) assert.equal(label({ key }), expected)
+    for (const key of ['test_run', 'project']) assert.equal(label({ key }), 'done')
+  }
+  for (const file of ['app.js', 'board.js']) {
+    const view = readFileSync(join(DIR, file), 'utf8')
+    assert.match(view, /aria-label="[^"\n]*% \$\{doneLabel\(d\)\}"/)
+    assert.ok(view.includes('</b>${doneLabel(d)}</p>'))
+  }
+})
 const get = async (path, headers = browserHeaders(), method = 'GET') => {
   const out = { status: 0, headers: {}, body: '' }
   const res = { writeHead (s, h) { out.status = s; out.headers = h ?? {} }, setHeader () {}, end (b) { out.body = b === undefined ? '' : String(b) } }
@@ -73,6 +92,80 @@ test('every word of the interface that has a French text is used, and each scrip
   assert.ok(said.size > 250)
   assert.deepEqual([...said].filter((w) => !Object.hasOwn(fr, w)), [])
   assert.deepEqual(Object.keys(fr).filter((w) => !said.has(w)), [])
+})
+
+test('live activity requires a signed owner read, a current claim and a matching test event', async t => {
+  const { startRun, claim } = await import('./modules/alm.mjs')
+  const { dir, db, service, id } = world()
+  t.after(() => service.close())
+  const add = (k, v) => db.create(k, v, 'fixture').record.id
+  const project = add('project', { title: 'Local', code_source: 'local' })
+  const version = add('alm_version', { project, title: 'Preview' })
+  const scenario = add('test_scenario', { project, title: 'Activity' })
+  const c = add('test_case', { scenario, title: 'Probe', state: 'ready', position: 1 })
+  const commits = 'a'.repeat(40)
+  const { run } = startRun(db, { version, title: 'Local', cases: [c], commits, platform: 'web', environment: 'Offline' }, 'fixture')
+  assert.ok(claim(db, { run, scenario }, 'runner', 'agent').ok)
+  const row = db.list('test_result')[0], q = { db: id, run }
+  const routes = {}, ports = { paths: pathsOf(service.dir) }, api = makeApi({ service, ports })
+  mountRoutes({ register: r => { routes[r.path] = r } }, api)
+  const path = '/kybernos-db/alm-live'
+  assert.equal((await import('./access/index.mjs')).isReserved(path), true)
+  const hit = async (headers = browserHeaders(), method = 'GET') => {
+    const out = {}
+    await routes[path].handler({ method, url: path + '?' + new URLSearchParams(q), headers: { host: AUTHORITY, ...headers }, socket: { localPort: 3080 } }, {
+      writeHead (status, headers) { Object.assign(out, { status, headers }) }, end (body) { out.body = JSON.parse(body) }, setHeader () {},
+    })
+    return out
+  }
+  assert.equal((await hit({}, 'POST')).status, 405)
+  for (const bad of [{}, { ...browserHeaders(), cookie: 'bad' }, { ...browserHeaders(), host: 'evil.test' }, { ...browserHeaders(), origin: 'https://evil.test' }]) assert.notEqual((await hit(bad)).status, 200)
+  assert.deepEqual((await hit()).body.active, [])
+  const { withActivity, readActivity } = await import('./modules/alm-live.mjs')
+  const scope = { ...q, commits, result: row.id, rev: row.rev }
+  const fp = db.fingerprint()
+  await withActivity(dir, scope, async () => {
+    const res = await hit()
+    assert.equal(res.status, 200)
+    assert.match(JSON.stringify(res.headers), /no-store/)
+    assert.deepEqual(res.body.active, [row.id])
+    assert.deepEqual(Object.keys(res.body).sort(), ['active', 'ok', 'ttl'])
+    for (const other of [{}, { run }, { ...q, db: 'wrong' }, { ...q, run: c }]) assert.deepEqual(api.almLive(other).active, [])
+    for (const delta of [-3000, 3000]) assert.deepEqual(readActivity(dir, service, q, Date.now() + delta).active, [])
+    for (const flag of ['published', 'limited']) assert.deepEqual(readActivity(dir, { byId: () => ({ ok: true, db: { ...db, [flag]: true } }) }, q).active, [])
+    assert.equal(api.as({ kind: 'member', id: 'm', role: 'member' }).almLive?.(q)?.ok ?? false, false)
+    assert.equal(db.fingerprint(), fp)
+  })
+  assert.deepEqual(api.almLive(q).active, [])
+  await withActivity(dir, { ...scope, commits: 'b'.repeat(40) }, async () => assert.deepEqual(api.almLive(q).active, []))
+  await withActivity(dir, scope, async () => {
+    assert.ok(claim(db, { run, scenario, release: true }, 'runner', 'agent').ok)
+    assert.deepEqual(api.almLive(q).active, [])
+  })
+})
+
+test('run summary scopes verdicts to one run and treats evidence-free passes as pending', () => {
+  const src = readFileSync(join(DIR, 'model.js'), 'utf8')
+  const run = { name: 'one', title: 'Run' }
+  const rows = ['passed', 'blocked', 'failed', 'passed', 'not_run'].map((verdict, i) => ({ run: 'one', verdict, evidence: i === 3 ? '\u200b' : 'proof' }))
+  rows.push({ run: 'other', verdict: 'failed' })
+  const keys = Object.fromEntries(rows.map(r => [r.verdict, r.verdict]))
+  const ctx = { PARTS: { top: {}, calc: [] }, BYKEY: { test_result: { rows }, test_run: { rows: [run] } }, fld: () => ({ keys }), kt: (fr, en) => en, h: String, run }
+  const html = vm.runInNewContext(src.slice(src.indexOf('function almVerdict('), src.indexOf('/* ---------- writing:')) + "\ncalc(); PARTS.top.test_run({title:'title'}, run)", ctx)
+  assert.deepEqual([...html.matchAll(/<b>(\d+)<\/b>/g)].map(m => Number(m[1])), [1, 1, 1, 2])
+  assert.equal(run['%progress'], 60)
+  assert.equal(run['%failed'], 1)
+  const cells = Array.from({ length: 4 }, () => ({ textContent: '' }))
+  const draft = { ...run, title: 'Local edit', status: 'running' }, previous = { ...run, status: 'running' }
+  let stopped = 0
+  Object.assign(ctx, { S: { draft, dirty: true, name: run.name }, D: () => ctx.BYKEY.test_run, live: () => run,
+    $: selector => selector === '#main .alm-run' ? { querySelectorAll: () => cells } : null, stopActivity: () => { stopped++ } })
+  Object.assign(run, { status: 'done', ended_on: '2026-12-27' })
+  ctx.refreshRun({ name: 'other' }); assert.equal(stopped, 0)
+  ctx.refreshRun(previous)
+  assert.deepEqual(cells.map(c => c.textContent), ['1', '1', '1', '2'])
+  assert.deepEqual([draft.title, draft.status, draft.ended_on, stopped], ['Local edit', 'done', run.ended_on, 1])
+  draft.status = 'stopped'; ctx.refreshRun(previous); assert.equal(draft.status, 'stopped')
 })
 
 test('the state classes the scripts put on <body> are inside the scope of the stylesheet', () => {

@@ -2,7 +2,7 @@
 // worktrees and the deliveries, for a project whose code is connected. An outside app is tested with the first one alone.
 //
 // Two rules keep several agents from doing the same work twice, and they live here because a table cannot ask them:
-//   a run copies the cases of its plans once, and takes over the result a case already has in the same version (on the same platform) instead of playing it again. It is played again when it
+//   a run copies each case once and reuses original results for the same version, platform, environment and commits. A case is played again when it
 //     was blocked, when the case has changed since, when a bug it verifies has just been fixed, or when the person asks for it;
 //   work is reserved before it starts: a scenario inside a run, or a campaign with its bugs. A reservation has an end, after which the work is free again.
 //
@@ -30,6 +30,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const no = (code, message, extra) => ({ ok: false, code, message, ...(extra || {}) })
 const live = (r) => r !== null && r.deleted === null
 const blank = (v) => v === undefined || v === null || v === ''
+const hasEvidence = (v) => typeof v === 'string' && /[^\s\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(v)
 const isoOf = (now) => new Date(now).toISOString()
 const list = (v) => (Array.isArray(v) ? v : [])
 
@@ -92,19 +93,23 @@ function casesOf (db, plans, extra, platform) {
   return { kept, left }
 }
 
-/** The last result each case has in this version on this platform, when it still holds: `Map case → { result, run }`. */
-function heldResults (db, version, platform) {
-  const runs = new Map(db.list('test_run').filter((r) => r.values.version === version && (r.values.platform ?? null) === (platform ?? null)).map((r) => [r.id, r]))
+/** Compare stored fields, not raw inputs. Missing metadata matches only missing metadata. */
+function heldResults (db, scope) {
+  const fields = ['version', 'platform', 'environment', 'commits']
+  const runs = new Set(db.list('test_run').filter(r => fields.every(k => (r.values[k] ?? null) === (scope[k] ?? null))).map(r => r.id))
   const fixed = new Set(db.list('bug').filter((b) => b.values.status === 'to_verify').flatMap((b) => list(b.values.cases)))
   const last = new Map()
   for (const r of db.list('test_result')) {
-    if (!runs.has(r.values.run) || blank(r.values.played_at) || !VERDICTS.includes(r.values.verdict)) continue
+    // Historical copies may predate scope checks. Only the original execution is evidence.
+    if (!runs.has(r.values.run) || !blank(r.values.reused_from) || blank(r.values.played_at) || !VERDICTS.includes(r.values.verdict)) continue
     const before = last.get(r.values.case)
-    if (before === undefined || before.values.played_at < r.values.played_at) last.set(r.values.case, r)
+    // A missing proof at the latest timestamp must not expose an older (or tied) success.
+    if (before === undefined || before.values.played_at < r.values.played_at ||
+        (before.values.played_at === r.values.played_at && !hasEvidence(r.values.evidence))) last.set(r.values.case, r)
   }
   for (const [id, r] of last) {
     const changed = () => db.journal({ object: 'test_case', record: id, newest: true, limit: 50 }).some((op) => op.kind === 'update' && op.at > r.values.played_at)
-    if (r.values.verdict === 'blocked' || fixed.has(id) || changed()) last.delete(id)
+    if (!hasEvidence(r.values.evidence) || r.values.verdict === 'blocked' || fixed.has(id) || changed()) last.delete(id)
   }
   return last
 }
@@ -116,20 +121,20 @@ function heldResults (db, version, platform) {
 export function startRun (db, given, by, sign, now = Date.now()) {
   const missing = without(db)
   if (missing) return missing
-  const version = pick(db, 'alm_version', given.version)
-  if (version === null) return no('version', 'a run tests one version: give the id of a live version')
-  const plans = list(given.plans).map((id) => pick(db, 'test_plan', id))
-  if (plans.includes(null)) return no('plan', 'one of the plans does not exist')
-  const extra = list(given.cases)
-  if (extra.some((id) => pick(db, 'test_case', id) === null)) return no('case', 'one of the cases does not exist')
-  const { kept, left } = casesOf(db, plans, extra, given.platform)
-  if (kept.length === 0) return no('empty', 'no case is ready to play in these plans', { left_out: left })
-  const held = given.again === true ? new Map() : heldResults(db, version.id, given.platform)
   return whole(db, () => {
+    const version = pick(db, 'alm_version', given.version)
+    if (version === null) return no('version', 'a run tests one version: give the id of a live version')
+    const plans = list(given.plans).map((id) => pick(db, 'test_plan', id))
+    if (plans.includes(null)) return no('plan', 'one of the plans does not exist')
+    const extra = list(given.cases)
+    if (extra.some((id) => pick(db, 'test_case', id) === null)) return no('case', 'one of the cases does not exist')
+    const { kept, left } = casesOf(db, plans, extra, given.platform)
+    if (kept.length === 0) return no('empty', 'no case is ready to play in these plans', { left_out: left })
     const run = must(db.create('test_run', {
       title: given.title, project: version.values.project ?? undefined, version: version.id, plans: plans.map((p) => p.id), platform: given.platform, environment: given.environment,
       commits: given.commits, status: 'running', started_on: isoOf(now).slice(0, 10),
     }, by, sign)).record
+    const held = given.again === true ? new Map() : heldResults(db, run.values)
     let reused = 0
     for (const c of kept) {
       const h = held.get(c.id)
@@ -137,15 +142,19 @@ export function startRun (db, given, by, sign, now = Date.now()) {
       if (h === undefined) { must(db.create('test_result', { ...base, verdict: 'not_run' }, by, sign)); continue }
       const v = h.values
       reused += 1
-      must(db.create('test_result', { ...base, verdict: v.verdict, evidence: v.evidence ?? undefined, tester: v.tester ?? undefined, played_at: v.played_at, bugs: list(v.bugs), reused_from: v.reused_from ?? v.run }, by, sign))
+      must(db.create('test_result', { ...base, verdict: v.verdict, evidence: v.evidence ?? undefined, tester: v.tester ?? undefined, played_at: v.played_at, bugs: list(v.bugs), reused_from: v.run }, by, sign))
     }
     closeIfDone(db, run.id, by, sign, now)
     return { run: run.id, cases: kept.length, to_play: kept.length - reused, reused, left_out: left }
   })
 }
 
+// A legacy pass without evidence needs another execution. Never hide a failure or a block.
+const needsReplay = v => v.verdict === 'passed' && !hasEvidence(v.evidence)
+const pending = v => (v.verdict ?? 'not_run') === 'not_run' || needsReplay(v)
+
 function closeIfDone (db, run, by, sign, now) {
-  if (db.get('test_run', run).values.status !== 'running' || resultsOf(db, run).some((r) => r.values.verdict === 'not_run')) return false
+  if (db.get('test_run', run).values.status !== 'running' || resultsOf(db, run).some((r) => pending(r.values))) return false
   must(db.update('test_run', run, { status: 'done', ended_on: isoOf(now).slice(0, 10) }, by, sign))
   return true
 }
@@ -158,12 +167,17 @@ export function runProgress (db, id, now = Date.now()) {
   if (run === null) return no('run', 'no such test run')
   const count = { total: 0, passed: 0, failed: 0, blocked: 0, not_run: 0, reused: 0 }
   const scenarios = new Map()
+  let status = run.values.status
   for (const r of resultsOf(db, run.id)) {
     const v = r.values
     count.total += 1
-    count[v.verdict ?? 'not_run'] += 1
-    if (!blank(v.reused_from)) count.reused += 1
-    if ((v.verdict ?? 'not_run') !== 'not_run') continue
+    if (!pending(v)) {
+      count[v.verdict] += 1
+      if (!blank(v.reused_from)) count.reused += 1
+      continue
+    }
+    count.not_run += 1
+    if (status === 'done' && needsReplay(v)) status = 'running'
     const c = db.get('test_case', v.case)
     const key = c === null ? null : c.values.scenario
     const s = scenarios.get(key) ?? { scenario: key, title: key === null ? null : db.get('test_scenario', key)?.values.title ?? null, to_play: 0, reserved_by: null, until: null }
@@ -173,7 +187,7 @@ export function runProgress (db, id, now = Date.now()) {
   }
   const bugs = linked(db, 'test_run', run.id, 'bug', 'found_in')
   const fixed = bugs.filter((b) => ['fixed', 'to_verify', 'verified', 'released'].includes(b.values.status)).length
-  return { ok: true, run: { id: run.id, title: run.values.title, status: run.values.status }, count, bugs: { found: bugs.length, fixed }, scenarios: [...scenarios.values()] }
+  return { ok: true, run: { id: run.id, title: run.values.title, status }, count, bugs: { found: bugs.length, fixed }, scenarios: [...scenarios.values()] }
 }
 
 // ── reservations ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -190,22 +204,23 @@ export function claim (db, given, who, by, sign, now = Date.now()) {
   if (missing) return missing
   const hours = given.hours === undefined ? HOLD_HOURS : given.hours
   if (!(Number.isFinite(hours) && hours > 0 && hours <= HOLD_HOURS_MAX)) return no('hours', 'a reservation lasts up to ' + HOLD_HOURS_MAX + ' hours')
-  let object = 'fix_campaign'
-  let rows
-  if (given.campaign !== undefined) {
-    const c = pick(db, 'fix_campaign', given.campaign)
-    if (c === null) return no('campaign', 'no such campaign')
-    rows = [c]
-  } else {
-    if (pick(db, 'test_run', given.run) === null) return no('run', 'no such test run')
-    object = 'test_result'
-    rows = resultsOf(db, given.run).filter((r) => r.values.verdict === 'not_run' && (db.get('test_case', r.values.case)?.values.scenario ?? null) === (given.scenario ?? null))
-    if (rows.length === 0) return no('nothing', 'nothing is left to play there')
-  }
-  const other = rows.find((r) => heldNow(r.values, now) && r.values.claimed_by !== who)
-  if (other !== undefined) return no('reserved', 'reserved by ' + other.values.claimed_by + ' until ' + other.values.claimed_until, { reserved_by: other.values.claimed_by, until: other.values.claimed_until })
-  const until = isoOf(now + hours * 3600000)
+  // Read ownership under the same write lock as the update, including releases.
   return whole(db, () => {
+    let object = 'fix_campaign'
+    let rows
+    if (given.campaign !== undefined) {
+      const c = pick(db, 'fix_campaign', given.campaign)
+      if (c === null) return no('campaign', 'no such campaign')
+      rows = [c]
+    } else {
+      if (pick(db, 'test_run', given.run) === null) return no('run', 'no such test run')
+      object = 'test_result'
+      rows = resultsOf(db, given.run).filter((r) => pending(r.values) && (db.get('test_case', r.values.case)?.values.scenario ?? null) === (given.scenario ?? null))
+      if (rows.length === 0) return no('nothing', 'nothing is left to play there')
+    }
+    const other = rows.find((r) => heldNow(r.values, now) && r.values.claimed_by !== who)
+    if (other !== undefined) return no('reserved', 'reserved by ' + other.values.claimed_by + ' until ' + other.values.claimed_until, { reserved_by: other.values.claimed_by, until: other.values.claimed_until })
+    const until = isoOf(now + hours * 3600000)
     for (const r of rows) must(db.update(object, r.id, given.release === true ? FREE : { claimed_by: who, claimed_from: heldNow(r.values, now) ? r.values.claimed_from : isoOf(now), claimed_until: until }, by, sign))
     return given.release === true ? { released: rows.length } : { reserved: rows.length, until, items: rows.slice(0, 100).map((r) => ({ id: r.id, title: r.values.title, ...(object === 'test_result' ? { case: r.values.case } : {}) })) }
   })
@@ -222,15 +237,15 @@ const OPEN = ['open', 'in_fix', 'fixed', 'reopened']
 export function recordResult (db, given, who, by, sign, now = Date.now()) {
   const missing = without(db)
   if (missing) return missing
-  const row = pick(db, 'test_result', given.result)
-  if (row === null) return no('result', 'no such result')
-  if (!VERDICTS.includes(given.verdict)) return no('verdict', 'a verdict is one of ' + VERDICTS.join(', '))
-  if (blank(given.evidence)) return no('evidence', 'a verdict needs its evidence: what was seen, or what blocks')
-  if (heldNow(row.values, now) && row.values.claimed_by !== who) return no('reserved', 'reserved by ' + row.values.claimed_by + ' until ' + row.values.claimed_until)
-  const named = list(given.bugs)
-  if (named.some((id) => pick(db, 'bug', id) === null)) return no('bug', 'one of the bugs does not exist')
-  const covering = db.list('bug').filter((b) => named.includes(b.id) || list(b.values.cases).includes(row.values.case))
   return whole(db, () => {
+    const row = pick(db, 'test_result', given.result)
+    if (row === null) return no('result', 'no such result')
+    if (!VERDICTS.includes(given.verdict)) return no('verdict', 'a verdict is one of ' + VERDICTS.join(', '))
+    if (!hasEvidence(given.evidence)) return no('evidence', 'a verdict needs its evidence: what was seen, or what blocks')
+    if (heldNow(row.values, now) && row.values.claimed_by !== who) return no('reserved', 'reserved by ' + row.values.claimed_by + ' until ' + row.values.claimed_until)
+    const named = list(given.bugs)
+    if (named.some((id) => pick(db, 'bug', id) === null)) return no('bug', 'one of the bugs does not exist')
+    const covering = db.list('bug').filter((b) => named.includes(b.id) || list(b.values.cases).includes(row.values.case))
     const reopened = []
     const verified = []
     let bugs = named
@@ -247,7 +262,7 @@ export function recordResult (db, given, who, by, sign, now = Date.now()) {
       for (const b of covering.filter((x) => x.values.status === 'to_verify')) {
         const cases = list(b.values.cases)
         // a result taken over from before the fix proves nothing
-        if (cases.length === 0 || !cases.every((c) => results.some((r) => r.values.case === c && r.values.verdict === 'passed' && blank(r.values.reused_from)))) continue
+        if (cases.length === 0 || !cases.every((c) => results.some((r) => r.values.case === c && r.values.verdict === 'passed' && blank(r.values.reused_from) && hasEvidence(r.values.evidence)))) continue
         must(db.update('bug', b.id, { status: 'verified' }, by, sign))
         verified.push(b.id)
       }
@@ -266,19 +281,19 @@ const STATUS_OF_BUG = { in_progress: 'in_fix', fixed: 'fixed', to_verify: 'to_ve
 export function openCampaign (db, given, who, by, sign, now = Date.now()) {
   const missing = without(db, ALM_FIXES)
   if (missing) return missing
-  const version = pick(db, 'alm_version', given.version)
-  if (version === null) return no('version', 'a campaign aims at one version: give the id of a live version')
-  const project = pick(db, 'project', version.values.project)
-  if (project !== null && project.values.code_source === 'external') return no('external', 'this project is an outside app: its bugs are sent to its maker, not fixed here')
-  const bugs = [...new Set(list(given.bugs))].map((id) => pick(db, 'bug', id))
-  if (bugs.length === 0 || bugs.includes(null)) return no('bugs', 'give the ids of the bugs to fix')
-  for (const b of bugs) {
-    const c = pick(db, 'fix_campaign', b.values.campaign)
-    if (c !== null && !CLOSED.includes(c.values.status)) return no('taken', '"' + b.values.title + '" is already in the campaign "' + c.values.title + '"', { bug: b.id, campaign: c.id })
-    if (!['open', 'reopened', 'in_fix'].includes(b.values.status)) return no('not_open', '"' + b.values.title + '" is not open', { bug: b.id })
-    if (['waiting', 'refused'].includes(b.values.decision)) return no('decision', '"' + b.values.title + '" waits for a person, or was refused', { bug: b.id })
-  }
   return whole(db, () => {
+    const version = pick(db, 'alm_version', given.version)
+    if (version === null) return no('version', 'a campaign aims at one version: give the id of a live version')
+    const project = pick(db, 'project', version.values.project)
+    if (project !== null && project.values.code_source === 'external') return no('external', 'this project is an outside app: its bugs are sent to its maker, not fixed here')
+    const bugs = [...new Set(list(given.bugs))].map((id) => pick(db, 'bug', id))
+    if (bugs.length === 0 || bugs.includes(null)) return no('bugs', 'give the ids of the bugs to fix')
+    for (const b of bugs) {
+      const c = pick(db, 'fix_campaign', b.values.campaign)
+      if (c !== null && !CLOSED.includes(c.values.status)) return no('taken', '"' + b.values.title + '" is already in the campaign "' + c.values.title + '"', { bug: b.id, campaign: c.id })
+      if (!['open', 'reopened', 'in_fix'].includes(b.values.status)) return no('not_open', '"' + b.values.title + '" is not open', { bug: b.id })
+      if (['waiting', 'refused'].includes(b.values.decision)) return no('decision', '"' + b.values.title + '" waits for a person, or was refused', { bug: b.id })
+    }
     const c = must(db.create('fix_campaign', { title: given.title, project: version.values.project ?? undefined, version: version.id, status: 'in_progress', claimed_by: who, claimed_from: isoOf(now), claimed_until: isoOf(now + HOLD_HOURS * 3600000) }, by, sign)).record
     for (const b of bugs) must(db.update('bug', b.id, { campaign: c.id, status: 'in_fix' }, by, sign))
     return { campaign: c.id, bugs: bugs.length }
@@ -292,15 +307,15 @@ export function openCampaign (db, given, who, by, sign, now = Date.now()) {
 export function moveCampaign (db, given, who, by, sign, now = Date.now()) {
   const missing = without(db, ALM_FIXES)
   if (missing) return missing
-  const c = pick(db, 'fix_campaign', given.campaign)
-  if (c === null) return no('campaign', 'no such campaign')
-  if (!CAMPAIGN_STATES.includes(given.status)) return no('status', 'a campaign goes to one of ' + CAMPAIGN_STATES.join(', '))
-  if (heldNow(c.values, now) && c.values.claimed_by !== who) return no('reserved', 'reserved by ' + c.values.claimed_by + ' until ' + c.values.claimed_until)
-  if (given.status === 'fixed' && blank(given.fix)) return no('fix', 'say which commits fix it')
-  const bugs = linked(db, 'fix_campaign', c.id, 'bug', 'campaign')
-  const left = bugs.filter((b) => !['verified', 'released', 'duplicate', 'not_reproducible'].includes(b.values.status))
-  if (given.status === 'released' && left.length > 0) return no('not_verified', left.length + ' bugs are not verified yet', { bugs: left.map((b) => b.id) })
   return whole(db, () => {
+    const c = pick(db, 'fix_campaign', given.campaign)
+    if (c === null) return no('campaign', 'no such campaign')
+    if (!CAMPAIGN_STATES.includes(given.status)) return no('status', 'a campaign goes to one of ' + CAMPAIGN_STATES.join(', '))
+    if (heldNow(c.values, now) && c.values.claimed_by !== who) return no('reserved', 'reserved by ' + c.values.claimed_by + ' until ' + c.values.claimed_until)
+    if (given.status === 'fixed' && blank(given.fix)) return no('fix', 'say which commits fix it')
+    const bugs = linked(db, 'fix_campaign', c.id, 'bug', 'campaign')
+    const left = bugs.filter((b) => !['verified', 'released', 'duplicate', 'not_reproducible'].includes(b.values.status))
+    if (given.status === 'released' && left.length > 0) return no('not_verified', left.length + ' bugs are not verified yet', { bugs: left.map((b) => b.id) })
     for (const b of bugs) {
       const next = given.status === 'released' ? (b.values.status === 'verified' ? 'released' : null)
         : ['verified', 'released', 'duplicate', 'not_reproducible'].includes(b.values.status) ? null

@@ -246,9 +246,46 @@ async function loadTable(d) {
   const r = await api('GET', '/records' + qs({ object: d.key })); if (!r.ok) return r; const back = PARTS.unsaved?.(d);
   const only = APP.only?.[d.key]; d.rows = r.records.filter(x => !only || only[1].includes(x.values[only[0]])).map(x => toRow(d, x)); [...SNAP.keys()].forEach(k => { if (SNAP.get(k).d === d) SNAP.delete(k); }); d.rows.forEach(x => SNAP.set(x.name, { d, v: copyOf(d, x) })); back?.(); return r;
 }
+// Match runProgress: a legacy pass without visible evidence needs replay.
+function doneLabel(d) { return d.key === 'test_result' || d.key === 'test_case' ? kt('réussis', 'passed') : T('done'); }
+function almVerdict(r) {
+  const key = fld(BYKEY.test_result, 'verdict')?.keys?.[r.verdict];
+  if (key === 'passed' && !/[^\s\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(r.evidence || '')) return 'not_run';
+  return key || 'not_run';
+}
+function almCounts(r) {
+  const res = BYKEY.test_result;
+  if (!res || !fld(res, 'verdict') || !fld(res, 'run')) return null;
+  const counts = { passed: 0, failed: 0, blocked: 0, not_run: 0 };
+  for (const x of res.rows) if (x.run === r.name) counts[almVerdict(x)]++;
+  return Object.values(counts);
+}
+function refreshRun(previous) {
+  const box = $('#main .alm-run'), draft = S.draft;
+  if (!box || !previous || previous.name !== S.name || draft?.name !== S.name || D() !== BYKEY.test_run) return;
+  const row = live(), counts = row && almCounts(row);
+  if (!counts) { stopActivity?.(); return; }
+  box.querySelectorAll('.alm-counts b').forEach((el, i) => {
+    if (el.textContent !== String(counts[i])) el.textContent = String(counts[i]);
+  });
+  // Keep local edits, but never save a stale running state over a completed run.
+  for (const key of ['status', 'ended_on']) {
+    if (draft[key] !== previous[key] || draft[key] === row[key]) continue;
+    draft[key] = row[key];
+    const input = $('#f_' + key);
+    if (input) input.value = row[key] || '';
+  }
+  if (!S.dirty && $('#hst')) $('#hst').innerHTML = stBtn(D(), row);
+  if (fld(D(), 'status')?.keys?.[row.status] !== 'running') stopActivity?.();
+}
+PARTS.top.test_run = (d, r) => {
+  const counts = almCounts(r); if (!counts) return '';
+  const labels = [kt('Réussis', 'Passed'), kt('Échecs', 'Failed'), kt('Bloqués', 'Blocked'), kt('À jouer', 'Pending')];
+  return `<section class="fs alm-run"><strong>${h(r[d.title])}</strong><div class="alm-counts" role="status">${counts.map((n, i) => `<span><b>${n}</b>${labels[i]}</span>`).join('')}</div></section>`;
+};
 /* numbers that come from other tables: the progress of a run, the last verdict of a case */
 function calc() {
-  const res = BYKEY.test_result, by = (d, n) => { const m = new Map(); d?.rows.forEach(r => [].concat(r[n] || []).forEach(k => m.get(k)?.push(r) || m.set(k, [r]))); return m; }, vf0 = res && fld(res, 'verdict'), key = r => vf0?.keys[r.verdict];
+  const res = BYKEY.test_result, by = (d, n) => { const m = new Map(); d?.rows.forEach(r => [].concat(r[n] || []).forEach(k => m.get(k)?.push(r) || m.set(k, [r]))); return m; }, key = almVerdict;
   if (BYKEY.test_run && res) { const m = by(res, 'run'); BYKEY.test_run.rows.forEach(r => { const l = m.get(r.name) || [], n = l.filter(x => ['passed', 'failed', 'blocked'].includes(key(x))).length; r['%progress'] = l.length ? Math.round(n / l.length * 100) : 0; r['%failed'] = l.filter(x => key(x) === 'failed').length; }); }
   if (BYKEY.test_case) { const d = BYKEY.test_case, f = fld(d, '%verdict'), m = by(res, 'case'), lab = k => f.o.find(l => f.keys[l] === k); d.rows.forEach(r => { const x = (m.get(r.name) || []).filter(q => ['passed', 'failed', 'blocked'].includes(key(q))).sort((a, b) => String(b.played_at || '').localeCompare(String(a.played_at || '')) || b._m - a._m)[0]; r['%verdict'] = lab(x ? key(x) : 'not_run'); }); }
   if (BYKEY.test_scenario && BYKEY.test_case) { const m = by(BYKEY.test_case, 'scenario'); BYKEY.test_scenario.rows.forEach(r => { r['%cases'] = (m.get(r.name) || []).length; }); }
@@ -316,8 +353,10 @@ async function watch() {
   const st = await api('GET', '/state?lang=' + LANG), db = st.ok && st.dbs.find(x => x.id === DB); if (!st.ok || !db) { if (!LOST) { LOST = true; toast(kt('Le serveur local ne répond plus.', 'The local server is not answering.')); } return; }
   LOST = false; if (db.fingerprint === FP || WAIT) return; const j = await api('GET', '/journal' + qs({ limit: 100 })); if (!j.ok || WAIT) return;
   const news = j.entries.filter(e => e.seq > SEQ), far = news.length === j.entries.length && news.length > 0 || JSON.stringify(db.samples) !== JSON.stringify(SMP?.of), touched = new Set(news.flatMap(e => [e.object, ...PARTS.moved[e.object] || []])); SEQ = Math.max(SEQ, ...j.entries.map(e => e.seq));
+  const previous = APP.id === 'alm' && S.name && BYKEY.test_run && D() === BYKEY.test_run && live();
   const list = Object.values(DT).filter(d => far || touched.has(d.key)); for (const d of list) await loadTable(d); if (WAIT) return;
-  takeViews(db); FP = db.fingerprint; await readLayout(); calc(); if (!$('#dlg').open && !typing()) draw();
+  takeViews(db); FP = db.fingerprint; await readLayout(); calc();
+  if (!$('#dlg').open && !typing()) draw(); else if (previous) refreshRun(previous);
 }
 /* everything again, after a change the journal does not tell row by row */
 async function reread() { FP = ''; SMP = null; await watch(); }

@@ -40,7 +40,7 @@ export function almTools (service, ports = {}) {
     },
   })
   return [
-    tool('alm_run_start', 'Starts a test run on one version: copies the cases of its plans, and takes over the results already known for that same version and platform, so nothing is played twice. Cases blocked, changed or just fixed are played again. Answers how many cases are left to play.',
+    tool('alm_run_start', 'Starts a run from plans or cases. Reuses original results only for matching version, platform, environment and commits. Replays blocked, changed or just fixed cases. Returns how many cases remain.',
       { title: { type: 'string' }, version: ID('The record id of the version tested (alm_version).'), plans: IDS('Record ids of test plans.'), cases: IDS('Record ids of extra test cases.'), platform: { type: 'string', enum: ['web', 'desktop', 'android', 'ios'] }, environment: { type: 'string' }, commits: { type: 'string', description: 'The exact commits, one repository a line.' }, again: { type: 'boolean', description: 'Play every case again. Only when the person asked for it.' } },
       ['title', 'version'], (db, a, who, sign) => startRun(db, a, BY, sign)),
     tool('alm_run_progress', 'Where a test run stands: cases passed, failed, blocked, left, bugs found and fixed, and the scenarios still to play with who has reserved them.', { run: ID('The record id of the run.') }, ['run'], (db, a) => runProgress(db, a.run)),
