@@ -83,9 +83,17 @@ function segBar(d) {
   const [n, names, icons] = smart().seg || [], f = n && fld(d, n); if (!f) return ''; const s = vst(), cur = s.flt.find(x => x[0] === n), l = fitting(d, s.flt.filter(x => x !== cur)), on = cur ? [].concat(cur[2]) : [], one = (v, t, i, c) => `<button data-a="chan:${h(v)}" data-k="chan${h(v)}" aria-pressed="${v ? on.includes(v) : !on.length}">${i ? ic(i, 15) : ''}<span>${h(t)}</span><small>${c}</small></button>`;
   return `<div class="chs" role="group" aria-label="${h(f.l)}">${one('', T('All'), '', l.length)}${f.o.map(o => one(o, names[f.keys[o]] || o, icons[f.keys[o]], l.filter(r => r[n] === o).length)).join('')}</div>`;
 }
-function smartBar() {
-  const d = D(), s = vst(), pins = pinsOf(), n = s.flt.filter(f => !isTyped(f)).length, ex = smart().ex, q = saying(), word = T('Search'); if (S.view === 'dashboard') return '';
-  const chips = s.flt.map((f, i) => [f, i]).filter(([f]) => !isTyped(f) && !pins.includes(f[1] === 'flag' ? '#look' : f[0]) && smart().seg?.[0] !== f[0]);
+function smartBar(expanded = [], facetsShown = []) {
+  const d = D(), s = vst(), pins = pinsOf().filter(k => !expanded.includes(k)), n = s.flt.filter(f => !isTyped(f)).length, ex = smart().ex, q = saying(), word = T('Search'); if (S.view === 'dashboard') return '';
+  // An expanded row replaces its pin. Keep a removable chip for custom conditions with no pressed option.
+  const shown = f => {
+    const key = f[1] === 'flag' ? '#look' : f[0];
+    if (pins.includes(key) || smart().seg?.[0] === f[0]) return true;
+    if (!expanded.includes(key)) return false;
+    if (key === '#look') return smart().flags?.some(([id]) => '!' + id === f[0]);
+    return s.flt.filter(x => x[0] === key).length === 1 && facetsShown.some(row => row.f.n === key && row.v.some(option => option[3]));
+  };
+  const chips = s.flt.map((f, i) => [f, i]).filter(([f]) => !isTyped(f) && !shown(f));
   return `<div class="prow"><label class="lq${q ? ' on' : ''}">${ic('search')}<input id="lq" data-k="lq" value="${h(q)}" placeholder="${h(ex && innerWidth > 900 ? `${word}${skt(' : ', ': ')}${ex}` : word)}" aria-label="${skt('Rechercher ou filtrer avec une phrase', 'Search, or filter with a sentence')}" autocomplete="off">${q ? `<button data-a="lqx" aria-label="${T('Clear the search')}">${ic('x', 14)}</button>` : ''}</label>${segBar(d)}<div class="pinr">${pins.filter(k => k !== '#sort').map(k => pill(d, k)).join('')}${chips.map(([f, i]) => `<span class="chip">${h(chipT(d, f))}<button data-a="chip:${i}" aria-label="${T('Remove')} ${h(chipT(d, f))}">${ic('x', 12)}</button></span>`).join('')}${n > 1 ? `<button class="lk2" data-a="fclear">${T('Clear all')}</button>` : ''}${PARTS.sums?.() || ''}</div>${pinnedF('#sort') ? pill(d, '#sort') : ''}</div>`;
 }
 function smartTools() { const n = vst().flt.filter(f => !isTyped(f)).length, t = skt('Filtrer, trier, grouper', 'Filter, sort, group'); return S.view === 'dashboard' ? '' : `<button class="ib soft${n ? ' has' : ''}" id="fbt" data-a="filters" aria-haspopup="dialog" aria-label="${t}" title="${t}">${ic('list-filter')}${n ? `<b>${n}</b>` : ''}</button>`; }

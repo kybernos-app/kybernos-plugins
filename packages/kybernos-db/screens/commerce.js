@@ -93,10 +93,10 @@ if (APP.id === 'products' && typeof document !== 'undefined' && document.documen
     return (prefs.summary ? summary?.() || '' : '') + (prefs.addHome && showHome() ? `<button class="sadd" data-a="productHome" aria-label="${add}" title="${add}">${ic('house')}<span>${add}</span></button>` : '');
   };
   PARTS.bar = () => {
-    const base = bar();
-    if (!base || D().key !== 'product' || !full().length) return base;
-    const fc = facets(D(), full());
-    return base + `<div class="product-facets">${full().map(k => partF(D(), k, fc, true)).join('')}</div>`;
+    const d = D(), expanded = d.key === 'product' ? full() : [];
+    if (!expanded.length || S.view === 'dashboard') return bar();
+    const fc = facets(d, expanded);
+    return bar(expanded, fc) + `<div class="product-facets">${expanded.map(k => partF(d, k, fc, true)).join('')}</div>`;
   };
 
   // Keep the manual editor intact when switching between it and a custom request.

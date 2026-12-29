@@ -110,6 +110,25 @@ test('a sentence becomes conditions, in French and in English', () => {
   assert.equal(say('remise de moins de 40 %').some(([n]) => n === 'price'), false, 'a share is not a price')
 })
 
+test('expanded choices replace only represented chips, keeping removal indexes and the full count', () => {
+  const state = { flt: [['price', 'range', [99, null]], ['status', '=', 'Active']] }, pins = []
+  const bar = runInNewContext(between(src('smart.js'), 'function smartBar(', 'function smartTools(') + '\nsmartBar', {
+    S: { view: 'gallery' }, D: () => ({}), vst: () => state, pinsOf: () => pins, pinnedF: () => false, isTyped: () => false,
+    smart: () => ({}), saying: () => '', PARTS: {}, ic: () => '', T: s => s, h: s => s, skt: (fr, en) => en,
+    segBar: () => '', pill: (d, key) => `<pin>${key}</pin>`, chipT: (d, f) => f[0],
+  })
+  const inline = pressed => bar(['price'], [{ f: { n: 'price' }, v: [['€99 and over', 3, 'rng:price|99|', pressed]] }])
+  assert.doesNotMatch(inline(true), /chip:0/)
+  assert.match(inline(true), /chip:1[\s\S]*fclear/)
+  assert.match(bar(), /chip:0/)
+  pins.push('price')
+  assert.doesNotMatch(inline(true), /<pin>|chip:0/)
+  assert.match(bar(), /<pin>price/)
+  state.flt[0][2] = [10, 73]
+  assert.match(inline(false), /chip:0/)
+  assert.match(inline(false), /chip:1/)
+})
+
 test('Products shortcut preferences are independent of saved summaries and other tables', () => {
   const home = { to: 'home' }, table = { key: 'product' }, KEPT = { sum: { product: 'stock' } }
   const PARTS = { after: [], sums: () => '<summary>' }
