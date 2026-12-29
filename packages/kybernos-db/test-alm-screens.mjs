@@ -25,6 +25,16 @@ const { makeApi } = await import('./api.mjs')
 test.after(() => rmSync(home, { recursive: true, force: true }))
 
 const DIR = fileURLToPath(new URL('./screens/', import.meta.url))
+test('ALM headers and list titles wrap instead of clipping at the narrowest framed width', () => {
+  const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
+  const at = css.indexOf('@media(max-width:320px){')
+  assert.ok(at >= 0)
+  const narrow = css.slice(at)
+  assert.ok(narrow.includes('.hd{height:auto;min-height:58px;flex-wrap:wrap;padding-block:6px;row-gap:4px}'))
+  assert.ok(narrow.includes('.hd h1{flex:0 1 auto}'))
+  assert.ok(narrow.includes('.lw .lr{height:auto;min-height:41px}'))
+  assert.ok(narrow.includes('.lw .lr>.t{white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35;padding-block:8px}'))
+})
 test('ALM result filters wrap instead of scrolling past the verdict and reset', () => {
   const css = readFileSync(join(DIR, 'screens.css'), 'utf8')
   const pins = '.prow:has(+ #body .alm-result-list)>.pinr'
