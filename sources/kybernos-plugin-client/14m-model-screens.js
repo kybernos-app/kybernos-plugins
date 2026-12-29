@@ -18,6 +18,7 @@
     ctx.effect(() => {
       const go = (names) => {
         const id = (Array.isArray(names) ? names : [names])[0]
+        if (id === 'kybernos-vault') return kbOpenVault()
         if (!Object.hasOwn(KB_MODEL_PAGES, String(id))) return false
         let to = KB_MODEL_PAGES[id]
         try { const tab = window.sessionStorage.getItem('kybernos.models.tab'); if (tab === 'local') to = 'page|local'; if (tab === 'models') to = 'mod|'; if (tab !== null && kbModelScreens() !== null) window.sessionStorage.removeItem('kybernos.models.tab') } catch (e) { /* no storage */ }

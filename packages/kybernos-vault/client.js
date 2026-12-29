@@ -279,14 +279,16 @@ window.__ModuleLoader__.load({
           totp: [kt('Tu as affiché un code à 6 chiffres de ' + q, 'You showed a 6-digit code of ' + quoted), ''],
           kit: [kt('Tu as affiché le kit de secours', 'You showed the recovery kit'), ''],
           use: [kt('Utilisé par l’assistant : ' + q, 'Used by the assistant: ' + quoted), 'ok'],
-          signin: [kt('Connexion faite par l’assistant avec ' + q + (row.origin ? ' sur ' + hostOf(row.origin) : ''), 'The assistant signed in with ' + quoted + (row.origin ? ' at ' + hostOf(row.origin) : '')), 'ok'],
-          signin_self: [kt('Tu t’es connecté toi-même' + (row.origin ? ' sur ' + hostOf(row.origin) : '') + ', dans le navigateur de l’assistant', 'You signed in yourself' + (row.origin ? ' at ' + hostOf(row.origin) : '') + ', in the assistant’s browser'), ''],
+          signin: [kt('Tentative de connexion de l’assistant avec ' + q + (row.origin ? ' sur ' + hostOf(row.origin) : ''), 'The assistant tried to sign in with ' + quoted + (row.origin ? ' at ' + hostOf(row.origin) : '')), ''],
+          signin_self: [kt('Tu as ouvert une fenêtre de connexion' + (row.origin ? ' sur ' + hostOf(row.origin) : ''), 'You opened a sign-in window' + (row.origin ? ' at ' + hostOf(row.origin) : '')), ''],
           signin_self_done: [kt('Tu as rendu la main à l’assistant' + (row.origin ? ' (' + hostOf(row.origin) + ')' : ''), 'You handed the browser back to the assistant' + (row.origin ? ' (' + hostOf(row.origin) + ')' : '')), ''],
           browser_forget: [kt('Tu as oublié les sessions du navigateur de l’assistant', 'You forgot the sessions of the assistant’s browser'), 'warn'],
+          pay_prepared: [kt('Paiement préparé avec ' + q + (row.origin ? ' pour ' + hostOf(row.origin) : ''), 'Payment prepared with ' + quoted + (row.origin ? ' for ' + hostOf(row.origin) : '')), ''],
           pay: [kt('Paiement envoyé avec ' + q + (row.origin ? ' à ' + hostOf(row.origin) : '') + (payHow(reason) === '' ? '' : ' (' + payHow(reason) + ')'), 'Payment sent with ' + quoted + (row.origin ? ' to ' + hostOf(row.origin) : '') + (payHow(reason, 'en') === '' ? '' : ' (' + payHow(reason, 'en') + ')')), 'ok'],
           pay_refused: [kt('Paiement refusé avec ' + q + (row.origin ? ' à ' + hostOf(row.origin) : '') + ' : ' + payWhy(reason, 'fr'), 'Payment refused with ' + quoted + (row.origin ? ' to ' + hostOf(row.origin) : '') + ': ' + payWhy(reason, 'en')), 'warn']
         }
         let line = lines[row.action]
+        if (row.action === 'pay' && reason.endsWith(' · stayed')) line = [kt('Envoi tenté avec ' + q + ', résultat inconnu', 'Submission attempted with ' + quoted + ', outcome unknown'), 'warn']
         if (row.action === 'reveal') {
           const verb = reason.startsWith('owner:copy') ? 'copy' : (reason.startsWith('owner:edit') ? 'edit' : 'show')
           const t = verb === 'copy' ? kt('Tu as copié ' + (what === '' ? '' : what + ' de ') + q, 'You copied ' + (what === '' ? '' : what + ' of ') + quoted)
@@ -296,7 +298,7 @@ window.__ModuleLoader__.load({
         }
         if (line === undefined) line = [String(row.action || ''), '']
         const scheduled = /sched|cron|planif|^automation/i.test(String(row.by || '') + ' ' + String(row.task || ''))
-        const byAssistant = row.action === 'use' || row.action === 'signin' || row.action === 'pay' || row.action === 'pay_refused' || row.action === 'automation_denied'
+        const byAssistant = ['use', 'signin', 'pay_prepared', 'pay', 'pay_refused', 'automation_denied'].includes(row.action)
         const by = byAssistant ? (scheduled ? kt('Tâche planifiée', 'Scheduled task') : kt('Assistant', 'Assistant')) : kt('Toi', 'You')
         const why = row.purpose === 'scw-servers-par1' ? [readTitle(), row.origin].join(' · ') : byAssistant ? [row.task, row.purpose].filter((x) => typeof x === 'string' && x !== '').join(' · ') : ''
         return { text: line[0], tag: line[1], by, why }

@@ -1,0 +1,14 @@
+# Vault module handoff
+
+lesson: An application is not verified by visiting its Settings fallback; open it through Applications, assert the dedicated frame, then test a persisted edit and return through All apps.
+
+The original sandbox returned 404 for the dedicated page while the Vault service returned 200. The browser test exercises both the Applications route and the isolated screen, including French and English. Its direct light-mode capture intentionally has no parent chat. The integrated frame inherits the host theme and Kaby panel. Only the sandbox uses invented data. There is no import, migration or enablement at launch.
+
+## Reference coverage
+
+- The five menu destinations, the item and event lists, item navigation, owner dialogs, access switches, recovery and browser controls use the shared kit. All five creation forms are reachable. The home cards depend on actual records, not the mockup's sample requests. The sample-size menu is not a product feature.
+- The browser test checks CRUD for an API key and a private item, reload, access widening with cancellation and confirmation, an import preview, an explicitly confirmed display, Escape and ten-second expiry. The sandbox uses a file key. Test-only responses cover passphrase, Keychain, server environment, locked and wrong-key states. The phone check uses the real tunnel header and the 390 px check tests responsive layout separately.
+- The reference test visits 37 page states and 24 windows or menus, not 61 identical implementations. It exercises stopping an individual live number, home suggestions, card warnings and a private pause ending while the window remains open. Activity rows wrap and give the site more room at desktop widths. The tests use no real payments, external logins, real keys or recovery kit. Clipboard erasure requires browser permission and an active page.
+- Settings remains available and understands the new preparation event. The browser shows attempts, not authenticated sites, and only supports global sign-out. The automation picker in positions 31 and 54 uses the supported inventory key instead of a scheduled login. Position 38 checks the reminder and an intercepted chat callback, not an approval window. A legacy limit can be removed, not enabled. Passphrase recovery opens the store in memory; it does not rotate the passphrase.
+- The visible activity page and the history review share a snapshot, invalidated on journal changes. Only the most recent 500 events and constant-size counters per current eligible item are cached; a changed file still requires a full scan. An unreadable record suppresses history-based suggestions. Usage outside the vault is not known.
+- No shared engine changes or dead Settings code removed: that path is still required if the shared screens are absent. Before integration rerun the repository gate on the exact candidate including current dev, and update the ALM cases. No rollout is part of this review.

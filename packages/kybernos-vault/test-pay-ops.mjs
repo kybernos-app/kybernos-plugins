@@ -323,6 +323,8 @@ try {
     ok('the saved code is in none of them', !bare(all).includes('"cvv":"' + SAVED) && !bare(all).includes('cvc=' + SAVED))
     const lines = act.trim().split('\n').map((l) => JSON.parse(l))
     const pay = lines.filter((l) => l.action === 'pay')
+    const prepared = lines.filter(l => l.action === 'pay_prepared')
+    ok('preparation has its own event, never a request handle or a checkout path', prepared.length > pay.length && prepared.every(l => l.kind === 'card' && l.itemId && l.origin === new URL(l.origin).origin && !l.task && !l.reason && !l.requestId))
     ok('the journal has a « pay » line for each payment: which card, which shop, the task, how and how much', pay.length >= 3 && pay.every((l) => l.itemId !== null && l.kind === 'card' && l.origin !== null) && pay.some((l) => /^approved · 49\.90 EUR/.test(l.reason)) && pay.some((l) => /^auto · 49\.90 EUR/.test(l.reason)) && pay[0].task === 'chat-1#1', pay.slice(0, 2))
     ok('refusals are in the journal too, with the reason', lines.filter((l) => l.action === 'pay_refused').some((l) => l.reason === 'amount_changed') && lines.filter((l) => l.action === 'pay_refused').some((l) => l.reason === 'approval_needed'))
     ok('the card is opened with the purpose « card »', lines.some((l) => l.action === 'use' && l.purpose === 'card'))

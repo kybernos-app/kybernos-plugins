@@ -164,6 +164,8 @@ export function makePayOps (ctx) {
         shop: { origin: found.top.origin, url: found.top.url }, targetId: found.targetId, top: found.top, card: found.card, tally: found.tally, amount, mode,
         fields, formAction: found.card.desc.action, submitLabel: found.card.desc.submit.label, cvvField, needsCvv: cvvField && !setting.hasCvv, foreign, sameOrigin: !foreign, typedCvv: null
       }
+      // Record preparation separately from submission. No request handle, checkout path or payment data.
+      vault.record('pay_prepared', { item: row, origin: r.shop.origin, by: r.by ?? undefined })
       requests.set(id, r)
       return summaryOf(r)
     },

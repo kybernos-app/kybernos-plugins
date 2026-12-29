@@ -90,16 +90,16 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
     async endScheduledRead ({ token }) { tickets.delete(token); return {} },
     async automationView (p) { return (await ensure()).automationView(p) },
     async changeAutomation (p) { return (await ensure()).changeAutomation(p) },
-    async notices ({ op, id }) {
-      const entries = (await ensure()).list()
+    async notices ({ op, id, history }) {
+      const vault = await ensure(), entries = vault.list()
       if (op === 'confirm') notices.confirm()
       else if (op === 'dismiss' && entries.some(e => e.id === id)) notices.dismiss(id)
       else if (op !== 'view') throw fail('bad_request', 'Unknown reminder.')
-      return notices.view(entries)
+      return notices.view(entries, history === true ? vault.reviewIndex() : [])
     },
     async add (p) { return (await ensure()).add(p ?? {}) },
     async update ({ id, ...patch }) { return (await ensure()).update(id, patch) },
-    async remove ({ id }) { await (await ensure()).remove(id); return {} },
+    async remove ({ id, expectedUpdatedAt }) { await (await ensure()).remove(id, expectedUpdatedAt); return {} },
     async version ({ id }) { return { version: (await ensure()).version(id) } },
     async activity (p) { return (await ensure()).activity({ limit: p?.limit }) },
     async maskText ({ text }) { return { text: (await ensure()).masker()(text) } },
