@@ -17493,6 +17493,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (s.view === 'spokesperson') return h(KbSpokesSheet, props)
         if (kbMadeIsView(s.view)) return h(KbMadeView, props)
         if (s.view === 'ai-models') return h(KbModelsView, props)
+        if (s.view === 'vault') return h(KbVaultView, props)
         if (s.view === 'applications') return h(KbLauncher, props)
         if (s.view === 'pinned-app') return h(KbPinnedAppView, props)
         if (s.view === 'skills') return h(KbSkillsView, props)
@@ -17946,6 +17947,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     //   window.__KB_LAUNCHER__.register({ id, label: { en, fr }, art, group, order, open: () => void, ready: () => Promise<boolean|'archived'|'install'>, plan?, install? })
     //   ready answers 'install' for a shipped module the page can put in with one click: plan() lists what it adds, install() does it, then open() shows it.
     const kbLauncherArt = {
+      vault: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M20 33V21a16 16 0 1 1 32 0v12" fill="none" stroke="#35466d" stroke-width="8"/><rect x="8" y="25" width="56" height="42" rx="10" fill="#ff872e"/><path d="M8 49q34 4 56-17v25q0 10-10 10H18Q8 67 8 57Z" fill="#ed6112"/><circle cx="36" cy="43" r="7" fill="white"/><path d="M36 44v11" stroke="white" stroke-width="7" stroke-linecap="round"/></svg>',
       appointments: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect x="8" y="12" width="56" height="52" rx="10" fill="#0bc6ab"></rect><path d="M8 22q0-10 10-10h36q10 0 10 10v7H8Z" fill="#3869ef"></path><rect x="20" y="5" width="7" height="15" rx="3.5" fill="#263aa6"></rect><rect x="45" y="5" width="7" height="15" rx="3.5" fill="#263aa6"></rect><path d="M24 46l8 8 16-16" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
       website: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><circle cx="36" cy="36" r="29" fill="#16bedc"></circle><path fill="#3869ef" d="M7 36a29 29 0 0 0 58 0Q52 12 36 36T7 36"></path><path fill="#0bc6ab" d="M7 36Q18 17 36 32T65 36A29 29 0 0 0 7 36"></path><path fill="#007f82" d="M15 28Q24 14 46 20Q27 20 15 28"></path></svg>',
       invoicing: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><path d="M14 5h30l16 16v46H14Z" fill="#0bc6ab"></path><path d="M44 5v16h16Z" fill="#007f82"></path><rect x="23" y="30" width="28" height="5" rx="2.5" fill="#ffffff"></rect><rect x="23" y="41" width="18" height="5" rx="2.5" fill="#ffffff"></rect><circle cx="51" cy="55" r="13" fill="#ffb132"></circle><path d="M45 55l4.500 4.500L57 51" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
@@ -18629,6 +18631,39 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups'
             }))
       } catch (e) { return null }
+    }
+
+    // Register the Vault tile after the launcher and pinned-app components are defined.
+    const kbVaultScreens = () => typeof window[Symbol.for('kybernos.vaultScope')] === 'function' && typeof window.__KB_TABLES__?.Vault === 'function' ? window.__KB_TABLES__.Vault : null
+    const kbOpenVault = () => {
+      if (!kbVaultScreens()) return false
+      if (document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])')) kbCloseSettings()
+      set({ view: 'vault' })
+      return true
+    }
+    ctx.effect(() => {
+      let remove, tries = 0
+      const mount = () => {
+        if (typeof window[Symbol.for('kybernos.vaultScope')] === 'function') {
+          remove = kbLauncherTiles.register({ id: 'vault', label: { en: 'Vault', fr: 'Coffre' }, art: 'vault', group: 3, order: 43, open: () => kbOpenVault() || kbOpenSettingsPage(['kybernos-vault']) })
+        } else if (++tries < 60) timer = setTimeout(mount, 150)
+      }
+      let timer
+      mount()
+      return () => { clearTimeout(timer); if (remove) remove() }
+    }, 'kybernos: Vault in Applications')
+    const KbVaultView = (props) => {
+      const screen = kbVaultScreens()
+      React.useEffect(() => {
+        if (!screen) return
+        const chat = (op, args) => {
+          if (op !== 'chat' || !Array.isArray(args) || typeof args[0] !== 'string' || !args[0]) return false
+          try { uiWorkspaceSvc.openSession(args[0]); set({}); return true } catch (e) { return false }
+        }
+        window.__KB_VAULT_PAGE__ = chat
+        return () => { if (window.__KB_VAULT_PAGE__ === chat) delete window.__KB_VAULT_PAGE__ }
+      }, [screen])
+      return h('div', { className: 'kbg-root', 'data-kb-page': 'vault', style: screen ? { padding: 0 } : undefined }, screen ? h(screen, { chat: kbScreenChat(props) }) : h('button', { type: 'button', className: 'btn', onClick: () => kbOpenSettingsPage(['kybernos-vault']) }, kbe('Open in Settings', 'Ouvrir dans les Réglages')))
     }
     // ── colonne 1 : navigation Kybernos
     const navCounts = (data) => {
@@ -23584,6 +23619,7 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
     ctx.effect(() => {
       const go = (names) => {
         const id = (Array.isArray(names) ? names : [names])[0]
+        if (id === 'kybernos-vault') return kbOpenVault()
         if (!Object.hasOwn(KB_MODEL_PAGES, String(id))) return false
         let to = KB_MODEL_PAGES[id]
         try { const tab = window.sessionStorage.getItem('kybernos.models.tab'); if (tab === 'local') to = 'page|local'; if (tab === 'models') to = 'mod|'; if (tab !== null && kbModelScreens() !== null) window.sessionStorage.removeItem('kybernos.models.tab') } catch (e) { /* no storage */ }
@@ -36969,7 +37005,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const KB_BIZ_MAX = 8
     const KB_BIZ_ID = /^[a-z][a-z0-9-]{1,23}$/
     /** The pages the core already has: a business row cannot take their id. */
-    const KB_BIZ_TAKEN = ['applications', 'pinned-app', 'gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiagents', 'aiteams', 'deliverables', 'cloudcomputer']
+    const KB_BIZ_TAKEN = ['applications', 'vault', 'pinned-app', 'gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiagents', 'aiteams', 'deliverables', 'cloudcomputer']
     const kbBizText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= max && !/[<>]/.test(v)
     /** `{ ok: true, row }` (the row as the menu keeps it) or `{ ok: false, errors }`. Never throws. */
     const kbBizCheck = (entry, taken) => {

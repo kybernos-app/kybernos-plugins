@@ -25,6 +25,24 @@ const memStore = (key) => ({ id: 'memory', configured: true, getKey: async () =>
 const SECRET = 'hunter2-Correct-Horse'
 const login = { kind: 'login', name: 'Work reports', origin: 'https://www.example.com/uk/?x=1', secret: { username: 'ada@example.com', password: SECRET, authenticator: 'JBSWY3DPEHPK3PXP' } }
 
+console.log('activity snapshots and concurrent edits')
+{
+  const dir = tmp()
+  try {
+    const vault = await openVault({ dir, keyStore: memStore(newKey()) })
+    const row = await vault.add(login), file = join(dir, 'activity.jsonl')
+    const seed = readFileSync(file, 'utf8')
+    writeFileSync(file, seed + (JSON.stringify({ at: Date.now(), action: 'use', itemId: row.id, by: 'direct ws:West Coast' }) + '\n').repeat(501))
+    const index = vault.reviewIndex()
+    ok('one cached index includes activity beyond the visible page', index === vault.reviewIndex() && index.get(row.id).added && index.get(row.id).count === 501 && vault.activity({ limit: 500 }).length === 500)
+    ok('large internal reads still see the original add', vault.activity({ limit: 600 }).at(-1).action === 'add')
+    const next = await vault.update(row.id, { expectedUpdatedAt: row.updatedAt, name: 'Updated' })
+    ok('the store rechecks a revision after the route has read it', await throwsWith(() => vault.update(row.id, { expectedUpdatedAt: row.updatedAt, name: 'Stale' }), 'changed') && await throwsWith(() => vault.remove(row.id, row.updatedAt), 'changed') && vault.list()[0].updatedAt === next.updatedAt)
+    ok('an append refreshes the snapshot and the latest event', vault.reviewIndex() !== index && vault.activity()[0].action === 'update')
+    writeFileSync(file, seed + '{broken\n')
+    ok('a damaged journal still shows valid rows but cannot justify advice', !vault.reviewIndex().size && vault.activity().length === 1)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+}
 console.log('sealing')
 {
   const key = newKey()

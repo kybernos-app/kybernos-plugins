@@ -100,7 +100,7 @@ export function createFeeds ({ call, prepare = null, now = () => Date.now(), ran
       for (const [id, g] of feeds) if (g.chat === chat && g.entryId === entry.id && g.url === feed.url && g.path === feed.path && JSON.stringify(g.mcp) === JSON.stringify(feed.mcp)) end(id, 'replaced') // one card, one grant
       if (feeds.size >= MAX_FEEDS) end(feeds.keys().next().value, 'too_many')
       const id = 'kvf_' + random()
-      feeds.set(id, { id, chat, entryId: entry.id, entryName: clip(entry.name, 80), caller: caller ?? null, ...feed, grantedAt: t, expiresAt: t + FEED_MAX_MS, lastRead: null, fetchedAt: null, inflight: null, points: [], failures: 0, n: 0 })
+      feeds.set(id, { id, chat, entryId: entry.id, entryName: clip(entry.name, 80), caller: caller ?? null, ...feed, stopId: randomBytes(16).toString('hex'), grantedAt: t, expiresAt: t + FEED_MAX_MS, lastRead: null, fetchedAt: null, inflight: null, points: [], failures: 0, n: 0 })
       return { id, every: feed.every, expiresAt: t + FEED_MAX_MS, label: feed.label, unit: feed.unit }
     },
 
@@ -165,6 +165,16 @@ export function createFeeds ({ call, prepare = null, now = () => Date.now(), ran
       return g.error === null ? shown() : shown({ error: g.error })
     },
 
+    // The settings screen never receives a read capability. A replacement gets a new stop handle.
+    management () {
+      sweep(now())
+      return [...feeds.values()].map(({ stopId, label, chat, every, entryId, expiresAt }) => ({ stopId, label, chat, every, entryId, expiresAt }))
+    },
+    stopOne (stopId) {
+      sweep(now())
+      for (const [id, g] of feeds) if (g.stopId === stopId) { end(id, 'revoked'); return true }
+      return false
+    },
     /** Stop or « Revoke vault » in a chat ends its feeds. Returns how many. */
     revokeChat (chat) {
       let n = 0

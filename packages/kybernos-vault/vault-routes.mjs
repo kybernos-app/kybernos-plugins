@@ -286,8 +286,10 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
 
   const routes = {}
 
-  routes['/kybernos-vault/status'] = route(['GET'], {}, async () => {
-    const base = { keySource: keySource() }
+  routes['/kybernos-vault/status'] = route(['GET'], {}, async ({ req }) => {
+    if (cloudComputer === true) return { available: false, cloudComputer: true, readOnly: true, locked: false, unlockable: false, open: false, entries: null }
+    // Inform the UI before it offers any write. The request guard still enforces this on every POST.
+    const base = { keySource: keySource(), ...(req.headers?.['x-kybernos-tunnel'] !== undefined ? { readOnly: true } : {}) }
     try {
       const s = await call('status', {})
       return { ...base, available: true, locked: s?.locked === true, unlockable: s?.unlockable === true, entries: Number.isInteger(s?.entries) ? s.entries : null, open: s?.open === true }
@@ -303,8 +305,8 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
 
   routes['/kybernos-vault/scopes'] = route(['GET'], {}, async () => readScopes(home))
 
-  routes['/kybernos-vault/notices'] = route(['GET', 'POST'], { body: true }, async ({ req, body }) => {
-    if (req.method === 'GET') return call('notices', { op: 'view' })
+  routes['/kybernos-vault/notices'] = route(['GET', 'POST'], { body: true }, async ({ req, body, query }) => {
+    if (req.method === 'GET') return call('notices', { op: 'view', history: query.get('history') === '1' })
     if (body.op === 'confirm' && body.confirm === true) return call('notices', { op: 'confirm' })
     if (body.op === 'dismiss') return call('notices', { op: 'dismiss', id: checkId(body.id) })
     throw refuse('bad_request', 'Unknown reminder.')
@@ -383,6 +385,7 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     if (body.name !== undefined) params.name = checkName(body.name)
     const access = checkAccess(body.access)
     if (access !== undefined) Object.assign(params, accessPatch(row, access, body))
+    else if (body.updatedAt !== undefined && body.updatedAt !== row.updatedAt) throw refuse('changed', 'This item changed. Reload it first.')
     let origins
     if (body.origins !== undefined) {
       if (kind !== 'login' && kind !== 'apikey') throw refuse('bad_origins', 'Only a login or an API key has a website.')
@@ -420,6 +423,7 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     }
     if (seed !== undefined) params.totp = seed
     if (Object.keys(params).length === 1) throw refuse('bad_request', 'Nothing to change.')
+    if (body.updatedAt !== undefined) params.expectedUpdatedAt = body.updatedAt
     const updated = await call('update', params)
     return { entry: summary(updated), warnings: warnings(updated, { origins, note }) }
   })
@@ -433,10 +437,26 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     if (body.on === true && row.kind === 'card' && typeof body.grant === 'string' && body.grant.startsWith('team:')) throw refuse('bad_access', 'A card is used in your own chat only, not by a team.')
     let access
     try { access = switchGrant(row.access, body.grant, body.on === true) } catch (e) { throw refuse(e instanceof AccessError ? e.code : 'bad_access', e.message) }
-    const updated = await call('update', { id, ...accessPatch(row, access, body) })
+    const updated = await call('update', { id, ...accessPatch(row, access, body), expectedUpdatedAt: body.updatedAt })
     return { entry: summary(updated) }
   })
 
+  // Listing and stopping a live card never polls its provider, even if a cached read has expired.
+  routes['/kybernos-vault/feeds'] = route(['GET', 'POST'], { body: true }, async ({ req, body }) => {
+    if (req.headers?.['x-kybernos-tunnel'] !== undefined) throw refuse('refused', 'Use the owner’s computer.')
+    if (!feeds?.management) return { available: false, feeds: [] }
+    const status = await call('status', {})
+    if (status?.locked !== false) throw refuse('locked', 'Unlock the vault first.')
+    if (req.method === 'POST') {
+      if (body.op !== 'stop' || body.confirm !== true || !isText(body.stopId) || !/^[a-f0-9]{32}$/.test(body.stopId)) throw refuse('bad_request', 'Choose one live card.')
+      return { stopped: feeds.stopOne(body.stopId) }
+    }
+    const titles = new Map()
+    return { available: true, feeds: feeds.management().map(({ stopId, label, chat, every, entryId, expiresAt }) => {
+      if (!titles.has(chat)) titles.set(chat, chatTitleOf(home, chat))
+      return { stopId, label, every, entryId, expiresAt, title: titles.get(chat) }
+    }) }
+  })
   // A live card reads its feed (Adaptive UI 1.2). Numbers and times only; the grant id is the whole subject, and an unknown or ended one says so.
   routes['/kybernos-vault/feed'] = route(['GET'], {}, async ({ query }) => {
     if (feeds === null) throw refuse('not_available', 'Live feeds are not available here.')
@@ -455,7 +475,9 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
   })
 
   routes['/kybernos-vault/remove'] =route(['POST'], { body: true }, async ({ body }) => {
-    await call('remove', { id: checkId(body.id) })
+    const id = checkId(body.id)
+    if (body.updatedAt !== undefined && body.updatedAt !== (await kindOf(id)).updatedAt) throw refuse('changed', 'This item changed. Reload it first.')
+    await call('remove', { id, expectedUpdatedAt: body.updatedAt })
     return {}
   })
 
@@ -659,7 +681,8 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     if (req.headers?.['x-kybernos-tunnel'] !== undefined) return { links: [] }
     const pending = await call('payPending', { chat: '' })
     return { links: pending.filter(r => typeof r.chat === 'string' && r.chat && r.expiresAt > Date.now()).slice(0, 10)
-      .map(r => ({ chat: r.chat, requestId: r.requestId, expiresAt: r.expiresAt, shop: r.shop?.origin })) }
+      .map(r => ({ chat: r.chat, requestId: r.requestId, expiresAt: r.expiresAt, shop: r.shop?.origin, itemId: r.card?.id,
+        title: chatTitleOf(home, r.chat), ...(Number.isFinite(r.amount?.value) && /^[A-Z]{3}$/.test(r.amount.currency) ? { amount: { value: r.amount.value, currency: r.amount.currency } } : {}) })) }
   })
 
   routes['/kybernos-vault/pay/pending'] = route(['GET'], {}, async ({ query }) => {
