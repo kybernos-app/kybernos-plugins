@@ -29,7 +29,8 @@
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'learned skills', 'atlas'] },
         // Devices & cloud has no header while all its pages are hidden.
         { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection', 'ordinateurs distants', 'remote computers', 'android usb', 'cloud gpu'] },
-        { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['widget', 'journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
+        // System is flattened at the root (owner, 2026-12-29): Widget, Activity log, Kybernos Suite, Servers and About are direct rows, never a fold.
+        { id: 'system', titre: null, mots: ['widget', 'journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
       ]
       // The open group is remembered under one key of its own (the shared fold store keeps booleans, an accordion needs a name).
       const OUVERT_CLE = 'kybernos.settings.open-group'
@@ -225,7 +226,7 @@
           // « Devices & cloud » showed with nothing under it once DSH's remote connection page became a hidden cell (batch 5 item 2).
           let caches = []
           try { caches = kbSurfaceHiddenTitles(kbSurfaceDoc()) } catch (e) { caches = ['remote connection', 'remote control', 'kaby mcp'] }
-          caches = caches.concat(KB_SETTINGS_POPUP_TITLES)
+          caches = caches.concat(KB_SETTINGS_POPUP_TITLES, KB_SETTINGS_MODULE_TITLES)
           const visible = (t) => caches.indexOf(t) === -1
           const attendues = GROUPES.filter((g) => g.titre !== null && titres.some((t) => g.mots.indexOf(t) !== -1 && visible(t))).length
           if (liste.dataset.kbSig === signature && tetes.length === attendues) { suivrePli(liste, cellules); continue }
@@ -360,6 +361,8 @@ html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold
 [class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"],[data-kb-t="kaby mcp"]):not(#kb-merged-page){display:none!important}
 /* Pages drawn in a window of their own (KB_SETTINGS_POPUPS), hidden the same way. */
 [class*="navList"] :is(${KB_SETTINGS_POPUP_TITLES.map((t) => '[data-kb-t="' + t + '"]').join(',')}):not(#kb-merged-page){display:none!important}
+/* Pages moved into their modules (KB_SETTINGS_MODULE_TITLES): registered, opened from the module card or their own links, never drawn in the menu. */
+[class*="navList"] :is(${KB_SETTINGS_MODULE_TITLES.map((t) => '[data-kb-t="' + t + '"]').join(',')}):not(#kb-merged-page){display:none!important}
 /* Batch 5 item 6: the engine's « Plugins » cell closes Settings; the Suite's page of the same name, inside Settings, takes its place when it is there. */
 html [data-shortcut-modal="settings"] [data-kb-settings] [class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"],[class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"]{display:none!important}
 `), 'kybers: settings menu group styles')
