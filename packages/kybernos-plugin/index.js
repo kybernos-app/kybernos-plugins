@@ -3558,6 +3558,9 @@ function boot(ctx, workerScope) {
           const link = task?.cloud
           if (!link || link.computerId !== body.computerId || link.at !== body.linkedAt || task.active !== false) return { ok: false, error: 'conflict' }
           if (to && (typeof body.expectedUpdatedAt !== 'string' || body.expectedUpdatedAt !== task.updatedAt)) return { ok: false, error: 'conflict' }
+          // A definitively rejected initial publication needs only an inventory
+          // check. Do not send a deletion or adopt an unrelated pending move.
+          if (body.verifyOnly === true && (link.returnId || to || body.retryId !== undefined || body.returnInstead !== undefined)) return { ok: false, error: 'conflict' }
           if (body.returnInstead !== undefined) {
             if (!link.moveTo || !link.returnId || body.returnInstead !== link.returnId || to !== null || body.retryId !== undefined) return { ok: false, error: 'conflict' }
             removalProofs.delete(link.returnId)
@@ -3571,7 +3574,7 @@ function boot(ctx, workerScope) {
           if (link.returnId) removalProofs.delete(link.returnId)
           link.returnId = randomBytes(16).toString('hex')
           if (to) link.moveTo = { computerId: to.computerId, name: kbClip(to.name.trim(), 60) }
-          return { ok: true, returnId: link.returnId, send: true }
+          return { ok: true, returnId: link.returnId, send: body.verifyOnly !== true }
         })
       }
       if (action === 'cloud-link') {
@@ -3598,7 +3601,10 @@ function boot(ctx, workerScope) {
               // Bringing back what is not linked is nothing to do.
               if (link === null && had === null) { found = t; break }
               const move = had !== null && link !== null && had.computerId !== link.computerId
-              if (move && !had.returnId) { refusal = 'cloud removal required'; break }
+              if (had && !had.returnId && (move || link === null)) {
+                refusal = link === null && had.wasActive && gateNo(id) || 'cloud removal required'
+                break
+              }
               if (link?.transferId && !move) { refusal = 'conflict'; break }
               if (had?.returnId) {
                 if (had.moveTo && link === null) { refusal = 'conflict'; break }

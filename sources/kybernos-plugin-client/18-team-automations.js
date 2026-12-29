@@ -729,12 +729,16 @@
           let cloudErr = ''
           if (place === 'cloud') {
             const like = { id: j.taskId, name: def.name, prompt: def.prompt, schedule: Object.assign({}, kbtaSchedule(def.schedule), { tz: kbMachineTz() }), approvals, needs: def.needs }
-            const linked = await props.link(j.taskId, { computerId: target.id, name: target.name })
+            let receipt = null
+            const linked = await props.link(j.taskId, { computerId: target.id, name: target.name }, value => { receipt = value })
             if (linked !== true) cloudErr = kbwErrText('refused')
             else {
               const r = await kbwPost(target.id, [{ op: 'put', ref: j.taskId, task: kbwDefinition(like, wantOn) }])
               if (kbwUncertain(r)) cloudErr = kbwErrText('publication_uncertain')
-              else if (r.ok !== true) { await props.link(j.taskId, null); cloudErr = kbwErrText(r.error) }
+              else if (r.ok !== true) {
+                const restored = await kbwRollback(j.taskId, receipt, () => props.link(j.taskId, null))
+                cloudErr = kbwErrText(restored ? r.error : 'removal_pending')
+              }
             }
           }
           if (alive.current !== true) return
@@ -1671,9 +1675,10 @@
       // Team: « Propose to team… » (a row, or the menu of the page of an automation) opens the Team tab with the Propose sheet on that automation.
       const proposeTask = (id) => { setDetail(null); setNodeSel(null); setSection('team'); setProposeReq({ taskId: id, n: Date.now() }) }
       // Team: the cloud computer an installed copy is sent to follows the page's own « Where it runs » order (linked and paused here first).
-      const cloudLink = async (id, cloud) => {
+      const cloudLink = async (id, cloud, onLinked) => {
         let r = null
         try { r = await host.call('kybers/tasks', { action: 'cloud-link', id, cloud }) } catch (e) { r = null }
+        if (r?.ok && onLinked) onLinked(r.task?.cloud)
         return r !== null && r !== undefined && r.ok === true
       }
 
@@ -1943,7 +1948,7 @@
             onEditChat: () => editInChat(t), onEditText: () => { setView('text'); setTab('flow'); setNodeSel(null) }, onEdit: () => setModal(t), onWorkflow: () => setTab('flow'), onSessions: () => setTab('sessions'),
             onCreateHook: () => { setTab('flow'); genHook() }, onShowHook: () => { setTab('flow'); setNodeSel('hook') },
             whereBody: h(KbWhereTab, { key: t.id, bare: true, task: t, computers: computersPair[0].list, connected: computersPair[0].connected === true, tasks: tasks,
-              link: async (cloud) => { let r = null; try { r = await host.call('kybers/tasks', { action: 'cloud-link', id: t.id, cloud }) } catch (e) { r = null } return r !== null && r !== undefined && r.ok === true },
+              link: (cloud, onLinked) => cloudLink(t.id, cloud, onLinked),
               setTeam: async (team) => { let r = null; try { r = await host.call('kybers/tasks', { action: 'team-set', id: t.id, team }) } catch (e) { r = null } return r !== null && r !== undefined && r.ok === true },
               onChanged: refresh }) })
           : tab === 'sessions'

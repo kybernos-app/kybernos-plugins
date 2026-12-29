@@ -127,6 +127,18 @@ eq('it can be switched on and off here again', (await api({ action: 'toggle', id
 const off = (await api({ action: 'create', task: task({ name: 'Paused one', active: false }) })).task
 ungate(off.id)
 await api({ action: 'cloud-link', id: off.id, cloud: { computerId: HOME, name: 'Home' } })
+const checkOnly = async id => {
+  const link = (await list()).find(t => t.id === id).cloud
+  const begin = { action: 'cloud-return', id, computerId: link.computerId, linkedAt: link.at, verifyOnly: true }
+  const direct = await api({ action: 'cloud-link', id, cloud: null })
+  eq('a direct unlink cannot skip verification', direct.error, 'cloud removal required')
+  const proof = await api(begin)
+  eq('a rejected publication does not send a delete', proof.send, false)
+  eq('a second rollback cannot adopt a pending intent', (await api(begin)).error, 'conflict')
+  eq('the original link remains while absence is unconfirmed', (await api({ action: 'cloud-link', id, cloud: null })).error, 'cloud removal pending')
+  confirm(link.computerId, id, proof.returnId, true)
+}
+await checkOnly(off.id)
 const offBack = (await api({ action: 'cloud-link', id: off.id, cloud: null })).task
 eq('an automation that was paused comes back paused', JSON.stringify([offBack.active, offBack.nextRun]), JSON.stringify([false, null]))
 
@@ -138,6 +150,7 @@ const tasksFile = join(dshHome, 'kybernos', 'tasks.json')
 const stored = JSON.parse(readFileSync(tasksFile, 'utf8'))
 stored.find((t) => t.id === once.id).schedule.at = '2020-01-01T08:00'
 writeFileSync(tasksFile, JSON.stringify(stored), { mode: 0o600 })
+await checkOnly(once.id)
 const onceBack = (await api({ action: 'cloud-link', id: once.id, cloud: null })).task
 eq('a one-time date that passed while it was away comes back paused, not as an error', JSON.stringify([onceBack.active, onceBack.nextRun, onceBack.cloud]), JSON.stringify([false, null, undefined]))
 

@@ -851,6 +851,11 @@ note('scheduler-history', 'skipped')
   // there, and brought back, because its record allows activation.
   const linkA = (await api({ action: 'cloud-link', id: idA, cloud: { computerId: '0f0e0d0c-0b0a-4908-8706-050403020100', name: 'the studio Mac' } })).json
   ok('an approved automation can still be published', linkA.ok === true && taskOnDisk(idA).cloud !== undefined && taskOnDisk(idA).active === false)
+  const direct = (await api({ action: 'cloud-link', id: idA, cloud: null, removed: true })).json
+  eq('activation approval alone does not prove remote withdrawal', direct.error, 'cloud removal required')
+  eq('the local schedule is still off', taskOnDisk(idA).active, false)
+  const intentA = (await api({ action: 'cloud-return', id: idA, linkedAt: linkA.task.cloud.at, computerId: linkA.task.cloud.computerId })).json
+  globalThis[Symbol.for('kybernos.automationRuns')].noteRemoval(linkA.task.cloud.computerId, idA, intentA.returnId, true)
   const backA = (await api({ action: 'cloud-link', id: idA, cloud: null })).json
   ok('...and brought back, its record allowing the activation', backA.ok === true && taskOnDisk(idA).active === true && Object.prototype.hasOwnProperty.call(taskOnDisk(idA), 'cloud') === false)
 }

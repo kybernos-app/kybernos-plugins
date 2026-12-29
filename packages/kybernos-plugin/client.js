@@ -5048,6 +5048,23 @@ const kbwPost = (computerId, ops) => fetch('/kybernos-cloud/computers/publish', 
     if (!r.ok || !Array.isArray(result.ops) || result.ops.length !== ops.length || !result.ops.every(o => o?.state === 'pending' && pending.delete(o.ref))) return { ok: false, error: 'publication_uncertain' }
     return result
   }).catch(() => ({ ok: false, error: 'publication_uncertain' }))
+const kbwCheckRemoval = async (computerId, ref, returnId) => {
+  const query = new URLSearchParams({ computerId, verifyRemoval: ref, returnId })
+  const response = await fetch('/kybernos-cloud/computers/tasks?' + query, { cache: 'no-store', credentials: 'same-origin' })
+  const observed = response.ok ? await response.json() : null
+  return observed?.ok === true ? observed.removal : 'unknown'
+}
+// Do not take a negative publication receipt as evidence that no schedule
+// exists. A read-only check must match the exact link the host just issued.
+const kbwRollback = async (id, link, unlink) => {
+  if (!link?.computerId || !link.at) return false
+  try {
+    const intent = await host.call('kybers/tasks', { action: 'cloud-return', id, computerId: link.computerId, linkedAt: link.at, verifyOnly: true })
+    if (!intent?.ok || !intent.returnId || intent.send !== false) return false
+    if (await kbwCheckRemoval(link.computerId, id, intent.returnId) !== 'absent') return false
+    return await unlink() === true
+  } catch { return false }
+}
 // « Where it runs » of an automation: this computer or a cloud computer, the publishing, and how it went. It is drawn inside the Where card of the Overview sheet
 // (`bare`: the card already says what it is), handed to the sheet by the page, because the sheet itself never calls the host.
 const KbWhereTab = (props) => {
@@ -5097,11 +5114,15 @@ const KbWhereTab = (props) => {
   const publish = async (to) => {
     busyPair[1]('publish'); errPair[1](null)
     // Pause before dispatch. A lost acknowledgement must leave the local copy paused.
-    const l = await props.link({ computerId: to.id, name: to.name })
+    let receipt = null
+    const l = await props.link({ computerId: to.id, name: to.name }, value => { receipt = value })
     if (l !== true) { fail('refused'); return finish() }
     const r = await kbwPost(to.id, [{ op: 'put', ref: t.id, task: kbwDefinition(t, wasOn) }])
     if (kbwUncertain(r)) { fail('publication_uncertain'); return finish() }
-    if (r.ok !== true) { await props.link(null); fail(r.error) } else { movingPair[1](false); choicePair[1]('cloud') }
+    if (r.ok !== true) {
+      const restored = await kbwRollback(t.id, receipt, () => props.link(null))
+      fail(restored ? r.error : 'removal_pending')
+    } else { movingPair[1](false); choicePair[1]('cloud') }
     finish()
   }
   const update = async () => {
@@ -5126,10 +5147,8 @@ const KbWhereTab = (props) => {
         const d = await kbwPost(linked.computerId, [{ op: 'delete', ref: t.id }])
         if (!d.ok) return fail(d.error)
       }
-      const query = new URLSearchParams({ computerId: linked.computerId, verifyRemoval: t.id, returnId: intent.returnId })
-      const response = await fetch('/kybernos-cloud/computers/tasks?' + query, { cache: 'no-store', credentials: 'same-origin' })
-      const observed = response.ok ? await response.json() : null
-      if (!observed?.ok || observed.removal !== 'absent') return fail(observed?.removal === 'error' || observed?.removal === 'listed' ? 'removal_retry' : 'removal_pending')
+      const observed = await kbwCheckRemoval(linked.computerId, t.id, intent.returnId)
+      if (observed !== 'absent') return fail(observed === 'error' || observed === 'listed' ? 'removal_retry' : 'removal_pending')
       if (to) {
         const claimed = await props.link({ computerId: to.id, name: to.name, transferId: intent.returnId, expectedUpdatedAt: t.updatedAt })
         if (!claimed) return fail('refused')
@@ -29319,12 +29338,16 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           let cloudErr = ''
           if (place === 'cloud') {
             const like = { id: j.taskId, name: def.name, prompt: def.prompt, schedule: Object.assign({}, kbtaSchedule(def.schedule), { tz: kbMachineTz() }), approvals, needs: def.needs }
-            const linked = await props.link(j.taskId, { computerId: target.id, name: target.name })
+            let receipt = null
+            const linked = await props.link(j.taskId, { computerId: target.id, name: target.name }, value => { receipt = value })
             if (linked !== true) cloudErr = kbwErrText('refused')
             else {
               const r = await kbwPost(target.id, [{ op: 'put', ref: j.taskId, task: kbwDefinition(like, wantOn) }])
               if (kbwUncertain(r)) cloudErr = kbwErrText('publication_uncertain')
-              else if (r.ok !== true) { await props.link(j.taskId, null); cloudErr = kbwErrText(r.error) }
+              else if (r.ok !== true) {
+                const restored = await kbwRollback(j.taskId, receipt, () => props.link(j.taskId, null))
+                cloudErr = kbwErrText(restored ? r.error : 'removal_pending')
+              }
             }
           }
           if (alive.current !== true) return
@@ -30261,9 +30284,10 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // Team: « Propose to team… » (a row, or the menu of the page of an automation) opens the Team tab with the Propose sheet on that automation.
       const proposeTask = (id) => { setDetail(null); setNodeSel(null); setSection('team'); setProposeReq({ taskId: id, n: Date.now() }) }
       // Team: the cloud computer an installed copy is sent to follows the page's own « Where it runs » order (linked and paused here first).
-      const cloudLink = async (id, cloud) => {
+      const cloudLink = async (id, cloud, onLinked) => {
         let r = null
         try { r = await host.call('kybers/tasks', { action: 'cloud-link', id, cloud }) } catch (e) { r = null }
+        if (r?.ok && onLinked) onLinked(r.task?.cloud)
         return r !== null && r !== undefined && r.ok === true
       }
 
@@ -30533,7 +30557,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             onEditChat: () => editInChat(t), onEditText: () => { setView('text'); setTab('flow'); setNodeSel(null) }, onEdit: () => setModal(t), onWorkflow: () => setTab('flow'), onSessions: () => setTab('sessions'),
             onCreateHook: () => { setTab('flow'); genHook() }, onShowHook: () => { setTab('flow'); setNodeSel('hook') },
             whereBody: h(KbWhereTab, { key: t.id, bare: true, task: t, computers: computersPair[0].list, connected: computersPair[0].connected === true, tasks: tasks,
-              link: async (cloud) => { let r = null; try { r = await host.call('kybers/tasks', { action: 'cloud-link', id: t.id, cloud }) } catch (e) { r = null } return r !== null && r !== undefined && r.ok === true },
+              link: (cloud, onLinked) => cloudLink(t.id, cloud, onLinked),
               setTeam: async (team) => { let r = null; try { r = await host.call('kybers/tasks', { action: 'team-set', id: t.id, team }) } catch (e) { r = null } return r !== null && r !== undefined && r.ok === true },
               onChanged: refresh }) })
           : tab === 'sessions'

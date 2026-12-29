@@ -144,15 +144,15 @@ const body = (name) => { const i = comp.indexOf('const ' + name + ' = async'); a
 const before = (src, a, b, label) => { const x = src.indexOf(a); const y = src.indexOf(b); assert.ok(x > 0 && y > 0 && x < y, label) }
 const publish = body('publish')
 before(publish, "props.link({ computerId: to.id", "kbwPost(to.id, [{ op: 'put'", 'publish: the copy here is paused BEFORE the definition is sent')
-assert.ok(/if \(r\.ok !== true\) \{ await props\.link\(null\); fail\(r\.error\) \}/.test(publish), 'publish: a refusal brings the copy here back')
-before(publish, 'if (kbwUncertain(r))', 'await props.link(null)', 'uncertain publication keeps the local copy paused before any rollback')
+assert.ok(publish.includes('await kbwRollback(t.id, receipt, () => props.link(null))'), 'a definite refusal needs fresh proof before returning')
+before(publish, 'if (kbwUncertain(r))', 'await kbwRollback(', 'uncertain publication keeps the local copy paused before any rollback')
 assert.ok(publish.includes("if (kbwUncertain(r)) { fail('publication_uncertain'); return finish() }"))
 const back = body('back')
 before(back, "kbwPost(linked.computerId, [{ op: 'delete'", 'await props.link(null)', 'back: taken away from the computer BEFORE the copy here comes back')
 before(back, "action: 'cloud-return'", "kbwPost(linked.computerId, [{ op: 'delete'", 'persist the return before dispatch')
-before(back, "observed.removal !== 'absent'", 'await props.link(null)', 'pending and ambiguous states cannot resume local scheduling')
+before(back, "observed !== 'absent'", 'await props.link(null)', 'pending and ambiguous states cannot resume local scheduling')
 assert.ok(back.includes('if (intent.send)') && back.includes('if (!d.ok) return fail(d.error)'), 'do not repeat after reload or resume after a failed delete')
-before(back, "observed.removal !== 'absent'", 'const claimed = await props.link', 'move: require absence on the source first')
+before(back, "observed !== 'absent'", 'const claimed = await props.link', 'move: require absence on the source first')
 before(back, 'if (!claimed) return', "kbwPost(to.id, [{ op: 'put'", 'move: only the winning sender may publish')
 assert.ok(back.includes('transferId: intent.returnId') && back.includes('expectedUpdatedAt: t.updatedAt'))
 const update = body('update')
@@ -161,7 +161,7 @@ ok('order: pause before sending, take away before bringing back, verify source r
 
 // 4. the tab is on the page
 assert.ok(/whereBody: h\(KbWhereTab, \{ key: t\.id, bare: true, task: t, computers: computersPair\[0\]\.list, connected: computersPair\[0\]\.connected === true, tasks: tasks,/.test(cli), 'the tab gets the computers and the tasks')
-assert.ok(/action: 'cloud-link', id: t\.id, cloud/.test(cli), 'the link goes through the task store')
+assert.ok(/action: 'cloud-link', id, cloud/.test(cli) && cli.includes('cloudLink(t.id, cloud, onLinked)'), 'the link goes through the task store')
 assert.ok(!/'data-kb': 'tab-where'/.test(cli) && !/tab === 'where'/.test(cli) && !/setTab\('where'\)/.test(cli), 'no tab of its own: it lives in the Where card of the Overview sheet')
 assert.ok(/h\('div', \{ key: 'wb', className: 'kba-sheet-where', 'data-kb': 'sheet-where-body' \}, props\.whereBody\)/.test(cli) && /'data-kb': 'sheet-edit-where', 'aria-expanded'/.test(cli), 'the card unfolds the controls the page handed over (Change / Hide)')
 assert.ok(/const whereOpenPair = React\.useState\(f\.cloud !== null\)/.test(cli), 'an automation already on a cloud computer shows how it is going without a click')
