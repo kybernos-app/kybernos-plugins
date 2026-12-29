@@ -191,6 +191,11 @@ await ok('each app has one chat of its own, made at the first opening, told what
   assert.equal((await make().act({ db: w.id, app: 'products', op: 'open' }, NORA)).session, 'app-1', 'after a restart')
   for (const app of [undefined, 'No', '__proto__', '../x']) assert.equal((await act('open', { app })).error, 'invalid')
   assert.match(C.textFor('app-1'), /the app « Products » \(products\)/)
+  assert.equal(C.productsDbFor('app-1'), w.id)
+  assert.equal(make().productsDbFor('app-1'), w.id)
+  assert.equal(C.productsDbFor('app-2'), undefined)
+  assert.equal(C.productsDbFor('ses-1'), undefined)
+  assert.equal(C.productsDbFor(undefined), undefined)
   assert.equal(C.textFor('ses-1'), '')
   // a comment sent from these screens goes there, although the list of chats does not have it yet
   const { id } = act('add', { at: { object: 'product', record: w.mug.id }, text: 'Bigger' })

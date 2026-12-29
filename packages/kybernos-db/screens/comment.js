@@ -1,7 +1,7 @@
 /* ---------- Kaby's brush: point at something, say what to change ---------- */
 const cmt = (fr, en) => kt(fr, en);
 let BR = null;
-const PICK = '.lt,.kb,.kb article,.gl,.gc,.hd,.pg,.rf,.rw,.pk .fw,.dn,.ld,.tm,aside,.bk,.bn,.lh>span,.lr>span,.lr>a,.seg,.lq,.pl1,[data-fd],.fs,.cs,.kb>section,.rp th:not(.n),.rp td:not(.n),.hd h1,.gh,.prow';
+const PICK = '.lt,.kb,.kb article,.gl,.gc,.hd,.pg,.rf,.rw,.pk .fw,.dn,.ld,.tm,aside,.bk,.bn,.lh>span,.lr>span,.lr>a,.seg,.lq,.pl1,.product-facets section,[data-fd],.fs,.cs,.kb>section,.rp th:not(.n),.rp td:not(.n),.hd h1,.gh,.prow';
 const WHOLE = () => T('Whole page'), bHome = () => S.app + ' ' + T('home');
 const bCtx = () => S.page !== 'doc' ? bHome() : S.name ? S.dt + ' ' + T('form') : `${S.dt} ${VIEWS[S.view][0].replace(' ' + T('View'), '').toLowerCase()}`;
 /* the record a card shows, by its title */
@@ -12,7 +12,8 @@ function bName(el) {
   if (el.matches('.bk')) return `${T('Block “')}${bTitle(board()[$$('.bk').indexOf(el)] || {}) || T('Free text')}”`; if (el.matches('.bn')) return T('Summary'); if (el.matches('.seg')) return T('View selector'); if (el.matches('.prow')) return T('Filter bar'); if (el.matches('.gh')) return T('Grouping'); if (el.matches('.lq')) return T('Search'); if (el.matches('.cs')) return T('Comments and audit trail');
   if (el.matches('[data-fd]')) return `${T('Field “')}${fld(d, el.dataset.fd)?.l}”`; if (el.matches('.fs')) return `${T('Section “')}${$('h3,.sh', el)?.innerText || T('Details')}”`; if (el.matches('.kb>section')) return `${T('Column “')}${$('h3', el).childNodes[1]?.textContent || ''}”`;
   if (el.matches('.lr>*')) { const x = $('.lh').children[kids.indexOf(el)]; return `${T('Column “')}${x?.innerText.trim() || 'ID'}”`; } if (el.matches('.rp td,.rp th')) return `${T('Column “')}${$$('.rp th')[kids.indexOf(el)]?.innerText || 'ID'}”`; if (el.matches('.lh>*')) return `${T('Column “')}${el.innerText.trim()}”`;
-  if (el.matches('.pl1')) return `${T('Quick filter “')}${el.innerText.trim()}”`; return el.innerText.trim().slice(0, 40) || T('This part');
+  if (el.matches('.product-facets section')) return `${T('Quick filter “')}${$('h4 span', el).innerText.trim()}”`;
+  if (el.matches('.pl1')) return `${T('Quick filter “')}${el.innerText.trim() || el.getAttribute('aria-label') || T('This part')}”`; return el.innerText.trim().slice(0, 40) || T('This part');
 }
 /* Kaby Comment: click a part, write in the window of Kaby (kaby.js). The comments are those of the app (screen-comments.mjs): kept by the host, sent to one chat, answered and taken back there.
    The first words of a comment say where it was made, « [page › part] », so the person, Kaby and the other screens read the same place. */
@@ -61,11 +62,20 @@ const pathOf = el => { const p = []; for (; el && el.id !== 'main'; el = el.pare
 const small = () => innerWidth <= 900;
 function choose(el) {
   Object.assign(BR, { el, path: pathOf(el), t: bName(el), all: false }); KW.ask = null; if (KCHAT) KW.tab = 'chat'; drawBr();
+  if (productChat && small()) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   place(); $('#brq').focus({ preventScroll: true });
 }
 A.bwide = () => { const w = wider(); if (w) choose(w); };
 const frame = (id, el, name) => { let f = $('#' + id); if (!el) { f?.remove(); return; } if (!f) { f = document.createElement('div'); f.id = id; f.className = 'frm'; f.setAttribute('aria-hidden', 'true'); document.body.append(f); }
-  const r = el.getBoundingClientRect(), m = (el.closest('.pk') || $('#main')).getBoundingClientRect(), l = Math.max(r.left - 3, m.left + 1), t = Math.max(r.top - 3, m.top + 1), R = Math.min(r.right + 3, m.right - 1), B = Math.min(r.bottom + 3, innerHeight - 1); f.hidden = R <= l || B <= t; f.style.cssText = `left:${l}px;top:${t}px;width:${R - l}px;height:${B - t}px`; f.classList.toggle('low', t < 26); f.innerHTML = `<b>${h(name)}</b>`; };
+  const r = el.getBoundingClientRect(), m = (el.closest('.pk') || $('#main')).getBoundingClientRect();
+  const footer = productChat && el.closest('.gl,.lt') ? $('#body>.pg')?.getBoundingClientRect() : null;
+  const l = Math.max(r.left - 3, m.left + 1), t = Math.max(r.top - 3, m.top + 1), R = Math.min(r.right + 3, m.right - 1), B = Math.min(r.bottom + 3, m.bottom - 1, footer?.height ? footer.top : innerHeight, innerHeight - 1);
+  f.hidden = R <= l || B <= t; f.style.cssText = `left:${l}px;top:${t}px;width:${R - l}px;height:${B - t}px`; f.classList.toggle('low', t < 26); f.innerHTML = `<b>${h(name)}</b>`;
+  if (id === 'frh' && !f.hidden && l + 310 > innerWidth) {
+    const tag = f.firstElementChild, overflow = tag.getBoundingClientRect().right - innerWidth + 6;
+    if (overflow > 0) tag.style.transform = `translateX(-${Math.ceil(overflow)}px)`;
+  }
+};
 function place() {
   if (!BR) { frame('frh'); frame('frs'); return; }
   if (BR.t && !BR.el?.isConnected) { const e = (BR.path || []).reduce((a, i) => a?.children[i], $('#main')); if (e?.matches(PICK) && e.id !== 'main') BR.el = e; else { BR.t = ''; BR.el = null; return drawBr(); } }
@@ -80,7 +90,7 @@ A.ctab = t => { cTab = t; drawKw(); };
 const cOf = id => CM.find(c => c.id === +id);
 const cGo = c => { if (!cHere(c)) { const n = c.nav; if (!n.home && !DT[n.dt]) return false; go(n.home ? { page: 'home' } : n.name ? { dt: n.dt, name: n.name } : { dt: n.dt, view: n.view }); } return cHere(c); };
 A.cshow = id => { const c = cOf(id); cHot = c.id; if (!cGo(c)) return drawKw(); drawKw(); const e = cEl(c); if (e) { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1600); } };
-A.cpin = id => { cHot = +id; cTab = 'open'; KW.tab = 'com'; drawKw(); $(`[data-c="${id}"]`)?.scrollIntoView({ block: 'nearest' }); };
+A.cpin = id => { if (productChat && BR) A.productChatView('com'); cHot = +id; cTab = 'open'; KW.tab = 'com'; drawKw(); $(`[data-c="${id}"]`)?.scrollIntoView({ block: 'nearest' }); };
 A.cres = id => cAct(cOf(id).st === 'resolved' ? 'reopen' : 'resolve', { id: cOf(id).cid });
 A.creply = id => { cRe = cHot = +id; cDraft = ''; drawKw(); $('#crq').focus(); };
 A.csend = async id => { const v = cDraft.trim(); if (!v) return $('#crq').focus(); const r = await cAct('reply', { id: cOf(id).cid, text: v }); if (r.ok) { cRe = 0; cDraft = ''; drawKw(); } };
@@ -96,6 +106,7 @@ async function cTake(send) {
   const own = KW.ask, q = (own || BR).q.trim(), skill = own?.skill; if (!q) return void $('#brq').focus();
   if (KALONE) { const t = `[${bCtx()} › ${(own ? own.label : BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}`; BR = KW.ask = null; drawBr(); return void kaby({ text: t, skill }); }
   const r = await cAct('add', own ? { at: own.at, text: q } : { at: cAt(), text: `[${bCtx()} › ${(BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}` }); if (!r.ok) return;
+  if (productChat && BR) bPicking(false);
   cHot = +r.id.slice(1); cTab = 'open'; KW.ask = null; if (BR) Object.assign(BR, { t: '', el: null, all: false, q: '' }); if (!send || !KCHAT) KW.tab = 'com'; drawBr(); drawSide(); if (send) await cAct('send', { ids: [r.id], ...(skill ? { skill } : {}) });
 }
 A.bnote = () => cTake(false);
@@ -116,16 +127,54 @@ document.addEventListener('keydown', e => {
 const TIPS = { save: T('Save the record (⌘S)'), add: () => `${T('Create:')} ${S.dt}`, addmore: T('Import from a file or a text'), filters: T('Filter the rows'), fclear: T('Remove all the filters'), more: T('Settings, saved views and permissions'), moreF: T('Rename, duplicate, print or delete'), refresh: T('Refresh the page'), appmenu: T('Change module or edit the sidebar'), brush: () => KW.open ? cmt('Fermer Kaby (C)', 'Close Kaby (C)') : cmt('Kaby : écris, ou montre une partie de l’écran (C)', 'Kaby: write, or point at a part of the screen (C)'), bnote: T('Keep the comment without asking Kaby'), bshut: T('Close without commenting'), cshow: T('Show this part of the page'), cpin: T('Open this comment'), cres: (a, t) => t === T('Reopen') ? T('Open this comment again') : T('Close this comment'), creply: T('Answer Kaby'), cundo: T('Take back what Kaby changed'), cask: T('Kaby makes this change'), csend: T('Send to Kaby'), ctab: a => a === 'done' ? T('Show the resolved comments') : T('Show the open comments'), bstd: T('Go back to the standard page'), badd: T('Add a number, a chart, a list or a text'), brgo: T('Kaby changes this view for you'), act: () => `${T('Set the status to')} ${S.draft?.[D().status] === D().act.to ? D().act.from : D().act.to}`, create: T('Create a linked record'), exp: T('Export these rows'), hsort: (a, t) => vst().sort === a ? (vst().dir < 0 ? T('Sorted down, click for up') : T('Sorted up, click for down')) : `${T('Sort by')} ${t}`, bwide: T('Select the section around'), bwhole: T('Write a comment for the whole page'), imp: T('Import from a file or a text'), impf: T('Choose files on this device'), impr: T('Sort the content into fields'), impgo: T('Import the complete rows'), nav: (a, t) => T('Open') + ' ' + (t || a), sec: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') + ' ' : T('Unfold') + ' ') + t, fold: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') + ' ' : T('Unfold') + ' ') + t, gfold: (a, t, b) => (b.ariaExpanded === 'true' ? T('Fold') : T('Unfold')) + ' ' + T('this group'), stf: a => vst().flt.some(f => f[0] === D().status && f[2] === a) ? T('Show every status') : `${T('Show only')} ${a}`, tab: (a, t) => `${T('Show')} ${t}`, ct: a => a === 'audit' ? T('See who changed what, and when') : T('Read and write comments'), conn: a => T('See the linked records'), openRec: (a, t) => `${T('Open')} ${t || a.slice(a.indexOf('/') + 1)}`, bopen: T('See these records'), bdr: a => `${T('Show')} ${a.slice(a.indexOf('|') + 1)}`, bfold: (a, t, b) => b.ariaExpanded === 'true' ? T('Hide the summary') : T('Show the summary'), like: (a, t, b) => b.classList.contains('on') ? T('Unpin') : T('Pin at the top'), likeF: (a, t, b) => b.classList.contains('on') ? T('Unpin') : T('Pin at the top'), liked: T('Show pinned rows only'), kadd: a => `${T('Add a')} ${S.dt} ${T('in')} ${a.split('|')[1]}`, addrow: T('Link another record'), undo: T('Cancel this change'), close: T('Close without saving'), discard: T('Leave without saving'), saveGo: T('Save, then continue'), bsave: T('Save this block'), czSave: T('Save for this table'), dset2: T('Save the settings'), esSave: T('Save the sidebar'), esStd: T('Go back to the standard sidebar'), copyexp: T('Copy the rows'), saveView2: T('Save this view'), rename2: T('Save the new name'), del2: T('Delete this record'), menu: T('Open the menu'), askf: T('Ask Kaby in a chat'), apps: T('Back to the applications'), byv: a => `${T('Show only')} ${a}`, rmore: T('Show more rows'), kmore: T('Show more cards'), cdel: T('Delete this note'), impk: T('Continue in a chat'), attach: T('Add files from this device') };
 const tipOf = b => { const s = b.dataset.a || '', i = s.indexOf(':'), k = i < 0 ? s : s.slice(0, i), t = b.innerText.replace(/\s+/g, ' ').trim(), v = Object.hasOwn(TIPS, k) && TIPS[k]; let r = b.closest('.mini #side') ? b.getAttribute('aria-label') : v ? (typeof v === 'function' ? v(i < 0 ? '' : s.slice(i + 1), $('span', b)?.innerText.trim() || t, b) : v) : b.getAttribute('aria-label') || b.getAttribute('title') || b.dataset.tt || ''; if (!r && t) r = b.scrollWidth > b.clientWidth || !b.closest('#pop') ? t : ''; return b.disabled && r ? r + ' ' + T('(not available)') : r; };
 let tipT, tipB = null; const tipEl = document.createElement('div'); tipEl.id = 'tip'; tipEl.setAttribute('role', 'tooltip'); tipEl.hidden = true;
-function tipOff() { clearTimeout(tipT); tipEl.hidden = true; if (tipB?.dataset.tt) { tipB.title = tipB.dataset.tt; delete tipB.dataset.tt; } tipB?.removeAttribute('aria-describedby'); tipB = null; }
+function tipOff() {
+  clearTimeout(tipT); tipEl.hidden = true;
+  if (tipB?.dataset.tt) { tipB.title = tipB.dataset.tt; delete tipB.dataset.tt; }
+  if (tipB) {
+    const ids = (tipB.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== 'tip');
+    if (ids.length) tipB.setAttribute('aria-describedby', ids.join(' ')); else tipB.removeAttribute('aria-describedby');
+  }
+  tipB = null;
+}
+// The parent paints the chat on top of the iframe. A higher z-index cannot cover it.
+function tipPosition(r, w, h, chat, mini) {
+  const clamp = (n, max) => Math.round(Math.max(6, Math.min(n, max - 6)));
+  let x = clamp(mini ? r.right + 8 : r.left + (r.width - w) / 2, innerWidth - w);
+  let y = mini ? r.top + (r.height - h) / 2 : r.bottom + 6;
+  if (y + h + 6 > innerHeight) y = r.top - h - 6;
+  if (chat?.height && x < chat.right && x + w > chat.left && y < chat.bottom && y + h > chat.top) {
+    if (r.left >= chat.right) x = clamp(chat.right + 6, innerWidth - w);
+    else y = r.top - h - 6;
+  }
+  return [x, clamp(y, innerHeight - h)];
+}
 function tipOn(b, ms) { if (tipB === b) return; const quick = !tipEl.hidden; tipOff(); tipB = b; if (b.title) { b.dataset.tt = b.title; b.removeAttribute('title'); }
-  tipT = setTimeout(() => { if (!b.isConnected || b.getAttribute('aria-expanded') === 'true' && b.ariaHasPopup) return; const t = tipOf(b); if (!t) return; (b.closest('dialog') || document.body).append(tipEl); tipEl.textContent = t; tipEl.hidden = false; b.setAttribute('aria-describedby', 'tip'); const r = b.getBoundingClientRect(), w = tipEl.offsetWidth, H = tipEl.offsetHeight; tipEl.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px'; tipEl.style.top = (r.bottom + 6 + H > innerHeight ? r.top - H - 6 : r.bottom + 6) + 'px'; if (b.closest('.mini #side')) { tipEl.style.left = r.right + 8 + 'px'; tipEl.style.top = r.top + (r.height - H) / 2 + 'px'; } }, quick ? 60 : ms); }
+  tipT = setTimeout(() => {
+    if (!b.isConnected || !b.getClientRects().length || (b.getAttribute('aria-expanded') === 'true' && b.ariaHasPopup)) return tipOff();
+    const t = tipOf(b); if (!t) return tipOff();
+    const dialog = b.closest('dialog');
+    (dialog || document.body).append(tipEl); tipEl.textContent = t; tipEl.hidden = false;
+    b.setAttribute('aria-describedby', [b.getAttribute('aria-describedby'), 'tip'].filter(Boolean).join(' '));
+    tipEl.style.left = '0px'; tipEl.style.top = '0px';
+    const chat = !dialog && !b.closest('#pop') && $('#kwc')?.getBoundingClientRect();
+    const [x, y] = tipPosition(b.getBoundingClientRect(), tipEl.offsetWidth, tipEl.offsetHeight, chat, b.closest('.mini #side'));
+    tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+  }, quick ? 60 : ms);
+}
 document.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; const b = e.target.closest?.('button,.bs'); b && !BR?.t0 ? tipOn(b, 380) : tipOff(); });
 document.addEventListener('focusin', e => { const b = e.target.closest?.('button'); if (b?.matches(':focus-visible')) tipOn(b, 380); else tipOff(); });
 ['pointerdown', 'keydown', 'wheel'].forEach(n => document.addEventListener(n, tipOff, { capture: true, passive: true }));
+document.addEventListener('pointerout', e => { if (!e.relatedTarget) tipOff(); });
+document.addEventListener('focusout', e => { if (e.target === tipB) tipOff(); });
+addEventListener('resize', tipOff);
 
 /* ---------- layouts: what a screen shows, shared by every window of the app and by Kaby (screen-layouts.mjs) ---------- */
-const toKey = b => { const o = { ...b }, d = DT[b.dt]; if (d) { o.dt = d.key; o.f = (b.f || []).map(([n, op, v]) => [n, op, fld(d, n)?.keys?.[v] ?? v]); } if (b.to) o.to = b.to.map(n => DT[n]?.key).filter(Boolean); return o; };
-const fromKey = b => { const d = BYKEY[b.dt], o = { ...b }; if (d) { o.dt = d.name; o.f = (b.f || []).map(([n, op, v]) => { const f = fld(d, n); return [n, op, f?.keys ? f.o.find(l => f.keys[l] === v) || v : v]; }); } if (b.to) o.to = b.to.map(k => BYKEY[k]?.name).filter(Boolean); return cleanB(o); };
+const layoutFilters = (b, d, read) => (b.f || []).map(([n, op, v]) => {
+  const f = fld(d, n), translate = x => read ? f?.o.find(l => f.keys[l] === x) || x : f.keys[x] ?? x;
+  return [n, op, !f?.keys ? v : Array.isArray(v) ? v.map(translate) : translate(v)];
+});
+const toKey = b => { const o = { ...b }, d = DT[b.dt]; if (d) { o.dt = d.key; o.f = layoutFilters(b, d, false); } if (b.to) o.to = b.to.map(n => DT[n]?.key).filter(Boolean); return o; };
+const fromKey = b => { const d = BYKEY[b.dt], o = { ...b }; if (d) { o.dt = d.name; o.f = layoutFilters(b, d, true); } if (b.to) o.to = b.to.map(k => BYKEY[k]?.name).filter(Boolean); return cleanB(o); };
 const sideKey = l => l.map(e => ({ ...e, to: DT[e.to]?.key || e.to.replace(/^report:([^:]+):/, (_, n) => `report:${DT[n]?.key || n}:`) }));
 const sideName = l => l.map(e => ({ ...e, to: BYKEY[e.to]?.name || String(e.to).replace(/^report:([^:]+):/, (_, k) => `report:${BYKEY[k]?.name || k}:`) }));
 /* a menu arranged before the app had rules gets the entry at its end */
@@ -140,6 +189,7 @@ async function readLayout() { const r = await api('GET', '/layouts' + qs({})); i
 async function saveLayout(n) {
   const k = DT[n]?.key || n, d = BYKEY[k], v = d ? { group: d.grp, view: d.dview, off: d.off, ...(d.quick ? { quick: d.quick } : {}) } : JSON.stringify(APPS[APP.name].side) === stdSide[APP.name] ? {} : { side: sideKey(APPS[APP.name].side) };
   if (BOARDS[k]) v.blocks = BOARDS[k].map(toKey); const r = await api('POST', '/layout', { db: DB, screen: k === 'home' ? HOME : k, value: v }); if (r.ok) LAYSEEN = JSON.stringify(r.layouts); else toast(T('Not saved:') + ' ' + why(r));
+  return r.ok;
 }
 
 /* ---------- start ---------- */

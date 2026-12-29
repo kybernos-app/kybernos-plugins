@@ -110,6 +110,78 @@ test('a sentence becomes conditions, in French and in English', () => {
   assert.equal(say('remise de moins de 40 %').some(([n]) => n === 'price'), false, 'a share is not a price')
 })
 
+test('expanded choices replace only represented chips, keeping removal indexes and the full count', () => {
+  const state = { flt: [['price', 'range', [99, null]], ['status', '=', 'Active']] }, pins = []
+  const bar = runInNewContext(between(src('smart.js'), 'function smartBar(', 'function smartTools(') + '\nsmartBar', {
+    S: { view: 'gallery' }, D: () => ({}), vst: () => state, pinsOf: () => pins, pinnedF: () => false, isTyped: () => false,
+    smart: () => ({}), saying: () => '', PARTS: {}, ic: () => '', T: s => s, h: s => s, skt: (fr, en) => en,
+    segBar: () => '', pill: (d, key) => `<pin>${key}</pin>`, chipT: (d, f) => f[0],
+  })
+  const inline = pressed => bar(['price'], [{ f: { n: 'price' }, v: [['€99 and over', 3, 'rng:price|99|', pressed]] }])
+  assert.doesNotMatch(inline(true), /chip:0/)
+  assert.match(inline(true), /chip:1[\s\S]*fclear/)
+  assert.match(bar(), /chip:0/)
+  pins.push('price')
+  assert.doesNotMatch(inline(true), /<pin>|chip:0/)
+  assert.match(bar(), /<pin>price/)
+  state.flt[0][2] = [10, 73]
+  assert.match(inline(false), /chip:0/)
+  assert.match(inline(false), /chip:1/)
+})
+
+test('Products shortcut preferences are independent of saved summaries and other tables', () => {
+  const home = { to: 'home' }, table = { key: 'product' }, KEPT = { sum: { product: 'stock' } }
+  const PARTS = { after: [], sums: () => '<summary>' }
+  runInNewContext(between(src('commerce.js'), 'const ckt =', 'if (COMMERCE)'), {
+    APP: { id: 'products' }, APPS: { Products: { side: [home] } }, S: { app: 'Products' }, D: () => table,
+    document: { documentElement: { classList: { add () {} } } }, A: {}, PARTS, KEPT, kt: (fr, en) => en, ic: () => '',
+  })
+  assert.equal(PARTS.sums(), '')
+  KEPT.productShortcuts = { addHome: true, summary: false }
+  assert.match(PARTS.sums(), /^<button.*productHome/)
+  KEPT.productShortcuts.summary = true
+  assert.match(PARTS.sums(), /^<summary><button.*productHome/)
+  home.off = true
+  assert.equal(PARTS.sums(), '<summary>')
+  KEPT.productShortcuts.summary = false
+  assert.equal(PARTS.sums(), '')
+  table.key = 'product_variant'
+  assert.equal(PARTS.sums(), '<summary>')
+  assert.deepEqual(KEPT.sum, { product: 'stock' })
+})
+
+test('Products routes around a hidden Home and prepares a block request without sending or replacing a draft', () => {
+  const A = { close () {} }, PARTS = { after: [] }, home = { to: 'home', off: false }, requests = []
+  const field = { value: '  Compare stock  ' }, KW = {}, hint = {}
+  runInNewContext(between(src('commerce.js'), 'const ckt =', 'if (COMMERCE)'), {
+    APP: { id: 'products' }, APPS: { Products: { side: [home] } }, S: { app: 'Products', page: 'home' }, BYKEY: { product: { name: 'Product' } },
+    document: { documentElement: { classList: { add () {} } } }, A, PARTS, KW, BR: null, BE: {}, kt: (fr, en) => en, T: s => s,
+    $: s => s === '#productBlockRequest' ? field : hint, kaby: draft => requests.push(draft),
+  })
+  assert.equal(PARTS.homeRoute(), null)
+  home.off = true
+  assert.equal(PARTS.homeRoute().dt, 'Product')
+  home.off = false
+  KW.ask = { q: 'Existing question' }
+  A.productBlockReview()
+  assert.equal(requests.length, 0)
+  assert.match(hint.textContent, /current request/)
+  KW.ask = null
+  A.productBlockReview()
+  assert.deepEqual(JSON.parse(JSON.stringify(requests)), [{ at: { object: 'product' }, label: 'Products Home', text: '[Products Home › Add Block] Compare stock', send: false }])
+})
+
+test('only Products Home keeps the native product selection and view, with bounded values', () => {
+  const objects = [{ key: 'product', fields: [{ key: 'status' }, { key: 'price' }] }]
+  const f = [['status', 'in', ['draft', 'live']], ['price', 'range', [20, 40, 1]], ['!restock', 'flag', ''], ['*', 'word', ['lamp']]]
+  const invalid = [['!other', 'flag', ''], ['price', 'range', [null, 'all']], ['status', 'in', ['x'.repeat(81)]], ['unknown', 'in', ['yes']]]
+  const keep = screen => cleanLayout(objects, screen, { blocks: [{ t: 'list', dt: 'product', f: [...f, ...invalid], productView: 'gallery' }] }).blocks[0]
+  assert.deepEqual(keep('home:products').f, f)
+  assert.equal(keep('home:products').productView, 'gallery')
+  assert.deepEqual(keep('home:sales').f, [])
+  assert.equal(keep('product').productView, undefined)
+})
+
 test('a block drawn by the app keeps its name in a layout, and only a plain name', () => {
   const objects = Object.values(objectsOf(SALES))
   const keep = (k) => JSON.stringify(cleanLayout(objects, 'home:sales', { blocks: [{ t: 'panel', l: 'Ideas', w: 2, k }] }) ?? {})

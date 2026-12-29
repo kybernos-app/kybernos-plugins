@@ -83,9 +83,17 @@ function segBar(d) {
   const [n, names, icons] = smart().seg || [], f = n && fld(d, n); if (!f) return ''; const s = vst(), cur = s.flt.find(x => x[0] === n), l = fitting(d, s.flt.filter(x => x !== cur)), on = cur ? [].concat(cur[2]) : [], one = (v, t, i, c) => `<button data-a="chan:${h(v)}" data-k="chan${h(v)}" aria-pressed="${v ? on.includes(v) : !on.length}">${i ? ic(i, 15) : ''}<span>${h(t)}</span><small>${c}</small></button>`;
   return `<div class="chs" role="group" aria-label="${h(f.l)}">${one('', T('All'), '', l.length)}${f.o.map(o => one(o, names[f.keys[o]] || o, icons[f.keys[o]], l.filter(r => r[n] === o).length)).join('')}</div>`;
 }
-function smartBar() {
-  const d = D(), s = vst(), pins = pinsOf(), n = s.flt.filter(f => !isTyped(f)).length, ex = smart().ex, q = saying(), word = T('Search'); if (S.view === 'dashboard') return '';
-  const chips = s.flt.map((f, i) => [f, i]).filter(([f]) => !isTyped(f) && !pins.includes(f[1] === 'flag' ? '#look' : f[0]) && smart().seg?.[0] !== f[0]);
+function smartBar(expanded = [], facetsShown = []) {
+  const d = D(), s = vst(), pins = pinsOf().filter(k => !expanded.includes(k)), n = s.flt.filter(f => !isTyped(f)).length, ex = smart().ex, q = saying(), word = T('Search'); if (S.view === 'dashboard') return '';
+  // An expanded row replaces its pin. Keep a removable chip for custom conditions with no pressed option.
+  const shown = f => {
+    const key = f[1] === 'flag' ? '#look' : f[0];
+    if (pins.includes(key) || smart().seg?.[0] === f[0]) return true;
+    if (!expanded.includes(key)) return false;
+    if (key === '#look') return smart().flags?.some(([id]) => '!' + id === f[0]);
+    return s.flt.filter(x => x[0] === key).length === 1 && facetsShown.some(row => row.f.n === key && row.v.some(option => option[3]));
+  };
+  const chips = s.flt.map((f, i) => [f, i]).filter(([f]) => !isTyped(f) && !shown(f));
   return `<div class="prow"><label class="lq${q ? ' on' : ''}">${ic('search')}<input id="lq" data-k="lq" value="${h(q)}" placeholder="${h(ex && innerWidth > 900 ? `${word}${skt(' : ', ': ')}${ex}` : word)}" aria-label="${skt('Rechercher ou filtrer avec une phrase', 'Search, or filter with a sentence')}" autocomplete="off">${q ? `<button data-a="lqx" aria-label="${T('Clear the search')}">${ic('x', 14)}</button>` : ''}</label>${segBar(d)}<div class="pinr">${pins.filter(k => k !== '#sort').map(k => pill(d, k)).join('')}${chips.map(([f, i]) => `<span class="chip">${h(chipT(d, f))}<button data-a="chip:${i}" aria-label="${T('Remove')} ${h(chipT(d, f))}">${ic('x', 12)}</button></span>`).join('')}${n > 1 ? `<button class="lk2" data-a="fclear">${T('Clear all')}</button>` : ''}${PARTS.sums?.() || ''}</div>${pinnedF('#sort') ? pill(d, '#sort') : ''}</div>`;
 }
 function smartTools() { const n = vst().flt.filter(f => !isTyped(f)).length, t = skt('Filtrer, trier, grouper', 'Filter, sort, group'); return S.view === 'dashboard' ? '' : `<button class="ib soft${n ? ' has' : ''}" id="fbt" data-a="filters" aria-haspopup="dialog" aria-label="${t}" title="${t}">${ic('list-filter')}${n ? `<b>${n}</b>` : ''}</button>`; }
@@ -97,35 +105,39 @@ let SAYT = 0;
 
 /* ---------- the panel: only criteria that still tell the records on screen apart, the most useful first ---------- */
 const roundish = v => { const p = 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(v) || 1)) - 1); return Math.round(v / p) * p; };
-function facets(d) {
+function facets(d, expanded = []) {
   const s = vst(), own = smart(), out = [], same2 = (a, r) => JSON.stringify(a?.[2]) === JSON.stringify(r);
   for (const f of vf(d)) {
     const at = s.flt.find(x => x[0] === f.n), l = fitting(d, s.flt.filter(x => x[0] !== f.n)); let v = [], score = (at ? 100 : 0) + (f.n === d.status ? 8 : d.cols.includes(f.n) ? 5 : 1);
     if (['Select', 'Multi', 'Link'].includes(f.t)) {
       const m = new Map(), cur = at && ['=', 'in'].includes(at[1]) ? [].concat(at[2]) : []; l.forEach(r => [].concat(r[f.n] || []).forEach(k => m.set(k, (m.get(k) || 0) + 1))); cur.forEach(k => m.has(k) || m.set(k, 0));
+      if (expanded.includes(f.n) && Array.isArray(f.o)) f.o.forEach(k => { if (!m.has(k)) m.set(k, 0); });
       v = [...m].map(([k, n]) => [f.t === 'Link' ? titleOf(f.o, k) : k, n, `fac:${f.n}|${k}`, cur.includes(k), k]);
-      if (f.t === 'Link') { if (m.size > l.length * .7) v = v.filter(x => x[1] > 1 || x[3]); v = v.sort((a, b) => b[1] - a[1]).slice(0, 7); } else v.sort((a, b) => f.o.indexOf(a[4]) - f.o.indexOf(b[4]));
+      if (f.t === 'Link') {
+        if (expanded.includes(f.n)) v.sort((a, b) => b[1] - a[1]);
+        else { if (m.size > l.length * .7) v = v.filter(x => x[1] > 1 || x[3]); v = v.sort((a, b) => b[1] - a[1]).slice(0, 7); }
+      } else v.sort((a, b) => f.o.indexOf(a[4]) - f.o.indexOf(b[4]));
     } else if (own.num?.includes(f.n)) {
-      const x = l.map(r => r[f.n]).filter(y => y !== '' && y != null).map(Number).sort((a, b) => a - b); if (new Set(x).size < 5) { if (!at) continue; }
-      else { const a = roundish(x[Math.floor(x.length / 3)]), b = roundish(x[Math.floor(x.length * 2 / 3)]); v = (a < b ? [[null, a], [a, b], [b, null]] : [[null, a], [a, null]]).map(r => [spanT(d, f.n, r).replace(/^./, c => c.toUpperCase()), l.filter(q => match(d, q, [f.n, 'range', r])).length, `rng:${f.n}|${r.map(z => z ?? '').join('|')}`, same2(at, r)]).filter(q => q[1] || q[3]); }
+      const all = expanded.includes(f.n), x = (all ? d.rows : l).map(r => r[f.n]).filter(y => y !== '' && y != null).map(Number).sort((a, b) => a - b); if (new Set(x).size < 5) { if (!at) continue; }
+      else { const a = roundish(x[Math.floor(x.length / 3)]), b = roundish(x[Math.floor(x.length * 2 / 3)]); v = (a < b ? [[null, a], [a, b], [b, null]] : [[null, a], [a, null]]).map(r => [spanT(d, f.n, r).replace(/^./, c => c.toUpperCase()), l.filter(q => match(d, q, [f.n, 'range', r])).length, `rng:${f.n}|${r.map(z => z ?? '').join('|')}`, same2(at, r)]).filter(q => all || q[1] || q[3]); }
     } else if (own.dates?.[f.n]) {
       const R = own.dates[f.n] === 'past' ? [[skt('Aujourd’hui', 'Today'), day(0), day(1)], [skt('7 derniers jours', 'Last 7 days'), day(-6), day(1)], [skt('30 derniers jours', 'Last 30 days'), day(-29), day(1)]] : [[skt('Dépassé', 'Overdue'), null, day(0)], [skt('7 prochains jours', 'Next 7 days'), day(0), day(8)], [skt('30 prochains jours', 'Next 30 days'), day(0), day(31)]];
       v = R.map(([t, a, b]) => [t, l.filter(q => match(d, q, [f.n, 'range', [a, b]])).length, `rng:${f.n}|${a ?? ''}|${b}`, same2(at, [a, b])]).filter(q => q[1] || q[3]);
     } else continue;
-    if (at || v.length > 1 || f.t === 'Date' && v.length) out.push({ f, v, score: score + Math.min(3, v.length) / 10 });
+    if (at || v.length > 1 || (expanded.includes(f.n) || f.t === 'Date') && v.length) out.push({ f, v, score: score + Math.min(3, v.length) / 10 });
   }
   return out.sort((a, b) => b.score - a.score);
 }
 let ALLF = false;
 const optB = ([t, n, a, on]) => `<button class="opt1" data-a="${h(a)}" aria-pressed="${!!on}">${h(t)}${n === '' ? '' : `<small>${n}</small>`}</button>`;
 /* one part of the panel, with its pin; the same opens alone from the row on top */
-function partF(d, k, fc) {
+function partF(d, k, fc, expanded = false) {
   const s = vst(), on = pinnedF(k), t = partName(d, k), pt = on ? skt(`Retirer « ${t} » du haut de la liste`, `Take “${t}” off the top of the list`) : skt(`Afficher « ${t} » en haut de la liste`, `Show “${t}” on top of the list`); let b;
-  if (k === '#look') b = (smart().flags || []).map(f => [f[1], fitting(d, [...s.flt.filter(x => x[0] !== '!' + f[0]), ['!' + f[0], 'flag', '']]).length, 'flag:' + f[0], s.flt.some(x => x[0] === '!' + f[0])]).filter(x => x[1] || x[3]).map(optB).join('');
+  if (k === '#look') b = (smart().flags || []).map(f => [f[1], fitting(d, [...s.flt.filter(x => x[0] !== '!' + f[0]), ['!' + f[0], 'flag', '']]).length, 'flag:' + f[0], s.flt.some(x => x[0] === '!' + f[0])]).filter(x => expanded || x[1] || x[3]).map(optB).join('');
   else if (k === '#sort') b = `<span class="qf sel w"><select id="fsort" aria-label="${h(t)}">${sortOpts(d).map(([v, l]) => `<option value="${h(v)}"${v === s.sort ? ' selected' : ''}>${h(l)}</option>`).join('')}</select>${ic('chevrons-up-down', 14)}</span><button class="bt soft" data-a="fdir">${dirIc(s)}<span>${s.dir < 0 ? T('Descending') : T('Ascending')}</span></button>`;
   else if (k === '#grp') { const g = groupsOf(d); b = g.length ? (S.view === 'kanban' ? '' : optB([skt('Aucun', 'None'), '', 'grp2:', !grpF(d)])) + g.map(f => optB([f.l, '', 'grp2:' + f.n, grpF(d) === f.n])).join('') : ''; }
   else b = (fc.find(x => x.f.n === k)?.v || []).map(optB).join('') || `<p class="mut1">${skt('Une seule valeur dans cette liste.', 'Only one value in this list.')}</p>`;
-  return b ? `<section><h4><span>${h(t)}</span><button class="pn" data-a="fpin:${h(k)}" aria-pressed="${on}" aria-label="${h(pt)}" title="${h(pt)}">${ic('pin', 15)}</button></h4><div class="${k === '#sort' ? 'srt' : 'ops'}">${b}</div></section>` : '';
+  return b ? `<section><h4><span>${h(t)}</span><button class="pn" data-a="fpin:${h(k)}" aria-pressed="${on}" aria-label="${h(pt)}" title="${h(pt)}">${ic('pin', 15)}</button>${PARTS.facetTool?.(d, k) || ''}</h4><div class="${k === '#sort' ? 'srt' : 'ops'}">${b}</div></section>` : '';
 }
 function panelF() {
   const d = D(), s = vst(), fc = facets(d), n = rows().length;

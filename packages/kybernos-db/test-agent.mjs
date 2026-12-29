@@ -608,6 +608,16 @@ await ok('the prompt block is empty with no db, names every db, object and field
   assert.ok(!a.includes('landlord'), 'the block carries the structure, never a value')
 })
 
+await ok('Products chat keeps the rules and approved table keys but fetches field details on demand', async () => {
+  const table = key => ({ key, label: key, fields: [{ key: 'internal_name', type: 'text', protection: 'normal' }] })
+  const dbs = [{ id: 'a', name: 'Other', objects: [table('contact')] }, { id: 'b', name: 'Shop', published: true, objects: ['product', 'stock_move', 'invoices'].map(table) }]
+  const compact = renderBlock(dbs, ['Ask first'], 'b')
+  assert.match(compact, /never with SQL or files[\s\S]*Ask first[\s\S]*published as a web app[\s\S]*product, stock_move[\s\S]*db_list/)
+  assert.doesNotMatch(compact, /internal_name|product_variant|invoices|Other|contact/)
+  assert.doesNotMatch(renderBlock(dbs, [], 'denied'), /Shop|Other|stock_move/)
+  assert.match(renderBlock(dbs), /internal_name/)
+})
+
 await ok('a long block is cut at a line with a pointer to db_list', async () => {
   const objects = Array.from({ length: 60 }, (_, i) => ({ key: 'obj' + i, label: 'Object ' + i, title: 'name', fields: Array.from({ length: 12 }, (_, j) => ({ key: 'field_' + j, type: 'text', label: 'F', required: false, protection: 'normal' })) }))
   const block = renderBlock([{ id: '01ARYZ6S410000000000000000', name: 'Big', objects }])

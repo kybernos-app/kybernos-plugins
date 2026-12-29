@@ -25,7 +25,7 @@ const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : [])
 const WORKED_OUT = { test_run: ['%progress', '%failed'], test_case: ['%verdict'], test_scenario: ['%cases'], alm_version: ['%bugs'], product: ['%level'], product_promo: ['%state'] }
 const fieldsOf = (obj) => new Set([...obj.fields.map((f) => (f.key === 'name' ? 'name_' : f.key)), ...(WORKED_OUT[obj.key] ?? [])])
 
-function blockOf (objects, b) {
+function blockOf (objects, b, screen) {
   if (!isPlain(b) || !BLOCKS.includes(b.t)) return null
   const out = { t: b.t, l: words(b.l, 60) }
   if ([1, 2, 3, 4].includes(b.w)) out.w = b.w
@@ -37,6 +37,17 @@ function blockOf (objects, b) {
   const fields = fieldsOf(obj)
   out.dt = obj.key
   out.f = list(b.f, 12).filter((f) => Array.isArray(f) && (f[0] === '*' || fields.has(f[0])) && OPS.includes(f[1])).map((f) => [f[0], f[1], words(f[2], 80)])
+  if (screen === 'home:products' && obj.key === 'product') {
+    if (['gallery', 'kanban', 'list'].includes(b.productView)) out.productView = b.productView
+    for (const f of list(b.f, 12)) {
+      if (!Array.isArray(f)) continue
+      const [key, op, v] = f
+      if (op === 'flag' && ['!restock', '!thin', '!promo', '!nophoto', '!unsold', '!nocost'].includes(key)) out.f.push([key, op, ''])
+      if (!Array.isArray(v) || !v.length) continue
+      if (((op === 'word' && key === '*') || (op === 'in' && fields.has(key))) && v.length <= 64 && v.every(x => typeof x === 'string' && x.length <= 80)) out.f.push([key, op, v.slice()])
+      if (op === 'range' && fields.has(key) && [2, 3].includes(v.length) && v.slice(0, 2).every(x => x === null || Number.isFinite(x)) && (v.length === 2 || v[2] === 1)) out.f.push([key, op, v.slice()])
+    }
+  }
   if (b.t === 'bars') { if (!fields.has(b.by)) return null; out.by = b.by }
   if (b.m === 'done') out.m = 'done'
   if (Number.isInteger(b.days) && b.days > 0) out.days = Math.min(3650, b.days)
@@ -52,7 +63,7 @@ export function cleanLayout (objects, screen, value) {
   const obj = objects.find((o) => o.key === screen)
   if ((obj === undefined && !HOME.test(screen)) || !isPlain(value)) return null
   const out = {}
-  if (Array.isArray(value.blocks)) out.blocks = list(value.blocks, 24).map((b) => blockOf(objects, b)).filter((b) => b !== null)
+  if (Array.isArray(value.blocks)) out.blocks = list(value.blocks, 24).map((b) => blockOf(objects, b, screen)).filter((b) => b !== null)
   if (obj === undefined) {
     if (Array.isArray(value.side)) out.side = list(value.side, 60).filter((e) => isPlain(e) && typeof e.to === 'string').map((e) => ({ id: words(e.id, 30), l: words(e.l, 60), i: words(e.i, 40), to: words(e.to, 120), sub: e.sub === true, off: e.off === true }))
     return out
