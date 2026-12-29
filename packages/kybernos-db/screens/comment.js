@@ -91,7 +91,7 @@ A.ctab = t => { cTab = t; drawKw(); };
 const cOf = id => CM.find(c => c.id === +id);
 const cGo = c => { if (!cHere(c)) { const n = c.nav; if (!n.home && !DT[n.dt]) return false; go(n.home ? { page: 'home' } : n.name ? { dt: n.dt, name: n.name } : { dt: n.dt, view: n.view }); } return cHere(c); };
 A.cshow = id => { const c = cOf(id); cHot = c.id; if (!cGo(c)) return drawKw(); drawKw(); const e = cEl(c); if (e) { e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1600); } };
-A.cpin = id => { if (kabyChat() && kabySelecting()) kabyLeave(false); KW.paused = null; cHot = +id; cTab = 'open'; KW.tab = 'com'; drawKw(); $(`[data-c="${id}"]`)?.scrollIntoView({ block: 'nearest' }); };
+A.cpin = id => { kabyLeave(false); KW.paused = null; cHot = +id; cTab = 'open'; KW.tab = 'com'; drawKw(); $(`[data-c="${id}"]`)?.scrollIntoView({ block: 'nearest' }); };
 A.cres = id => cAct(cOf(id).st === 'resolved' ? 'reopen' : 'resolve', { id: cOf(id).cid });
 A.creply = id => { cRe = cHot = +id; cDraft = ''; drawKw(); $('#crq').focus(); };
 A.csend = async id => { const v = cDraft.trim(); if (!v) return $('#crq').focus(); const r = await cAct('reply', { id: cOf(id).cid, text: v }); if (r.ok) { cRe = 0; cDraft = ''; drawKw(); } };
@@ -107,7 +107,7 @@ async function cTake(send) {
   const own = KW.ask, q = (own || BR).q.trim(), skill = own?.skill; if (!q) return void $('#brq').focus();
   if (KALONE) { const t = `[${bCtx()} › ${(own ? own.label : BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}`; BR = KW.ask = null; drawBr(); return void kaby({ text: t, skill }); }
   const r = await cAct('add', own ? { at: own.at, text: q } : { at: cAt(), text: `[${bCtx()} › ${(BR.t || WHOLE()).replace(/[[\]\n]/g, ' ')}] ${q}` }); if (!r.ok) return;
-  if (kabyChat() && kabySelecting()) kabyLeave(false);
+  kabyLeave(false);
   cHot = +r.id.slice(1); cTab = 'open'; KW.ask = null; if (BR) Object.assign(BR, { t: '', el: null, all: false, q: '' }); if (!send || !KCHAT) KW.tab = 'com'; drawBr(); drawSide(); if (send) await cAct('send', { ids: [r.id], ...(skill ? { skill } : {}) });
 }
 A.bnote = () => cTake(false);

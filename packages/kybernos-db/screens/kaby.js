@@ -13,9 +13,9 @@ const KCHAT = QS.get('chat') === '1' && parent !== window;
 const KALONE = KCHAT && !DB;
 const KW = { open: false, tab: 'chat', st: '', sid: '', why: '', ask: null, side: '', paused: null, draft: '', n: 0, said: 'null', on: false };
 const kabyChat = () => KCHAT && !!DB;
-const kwCompact = APP.id === 'products' && kabyChat();
-const kwIcon = APP.id === 'products' ? 'sparkles' : 'kaby-comment';
-const kabySelecting = () => kabyChat() && !!(BR || KW.ask);
+const kwCompact = APP.id === 'products';
+const kwIcon = kwCompact ? 'sparkles' : 'kaby-comment';
+const kabySelecting = () => (kwCompact || kabyChat()) && !!(BR || KW.ask);
 const kwDocked = () => KW.open && !small();
 const kwName = () => S.app || APP.name;
 
@@ -118,7 +118,7 @@ function kwStrip() {
   if (q) { const l = KW.ask ? KW.ask.label : BR.t || T('Whole page'); return `<div>${KW.ask?.skill ? `<b class="chip">${ic('sparkles', 14)}/${h(KW.ask.skill)}</b>` : ''}<b class="chip">${ic('message-square-plus', 14)}<span>${h(l)}</span></b>${!KW.ask && BR.t && wider() ? `<button class="ib" data-a="bwide" aria-label="${T('Select the section around')}">${ic('expand', 15)}</button>` : ''}<span class="sp"></span><button class="ib" data-a="bshut" aria-label="${kwt('Retirer cette partie', 'Remove this part')}">${ic('x')}</button></div>
     <textarea id="brq" rows="${Math.max(3, Math.min(8, Math.ceil(q.q0 / 44) || 0))}" aria-label="${T('What should change?')}" placeholder="${T('What should change here?')}"></textarea><div>${KALONE ? '' : `<button class="bt soft" data-a="bnote">${kabyChat() ? kwt('Noter', 'Save note') : kwt('Noter sans envoyer', 'Note without sending')}</button>`}<span class="sp"></span><button class="bt dark" data-a="brgo">${ic(kwIcon)}<span>${KALONE ? kwt('Mettre dans le message', 'Put in the message') : T('Ask Kaby')}</span></button></div>${!KW.ask && BR.t && !KALONE ? bTools() : ''}`; }
   if (BR) {
-    const hint = kabyChat() ? `<p class="kaby-hint" role="status">${small() ? kwt('Touche une carte, une colonne ou un champ, puis décris la modification.', 'Tap a card, column or field, then describe the change.') : kwt('Clique sur une carte, une colonne ou un champ dans la page, puis décris la modification.', 'Click a card, column or field on the page, then describe the change.')}</p>` : `<p>${kwt('Clique sur ce que tu veux changer.', 'Click what you want to change.')}</p>`;
+    const hint = kabySelecting() ? `<p class="kaby-hint" role="status">${small() ? kwt('Touche une carte, une colonne ou un champ, puis décris la modification.', 'Tap a card, column or field, then describe the change.') : kwt('Clique sur une carte, une colonne ou un champ dans la page, puis décris la modification.', 'Click a card, column or field on the page, then describe the change.')}</p>` : `<p>${kwt('Clique sur ce que tu veux changer.', 'Click what you want to change.')}</p>`;
     if (kwCompact) return hint;
     return hint + `<div class="cmb">${b('bwhole', 'message-square-plus', T('Comment on the whole page'))}${isBoard() && !KALONE ? b('badd', 'plus', T('Add Block')) + (BOARDS[bkey()] ? b('bstd', 'undo-2', T('Reset')) : '') : ''}</div>`;
   }
@@ -139,8 +139,8 @@ function kabyTabs() {
 }
 /* Chat and the compact options menu preserve a non-empty draft on the same page. */
 function kabyLeave(keep) {
-  if (!kabyChat() || !kabySelecting()) return;
-  if (keep && (KW.ask || BR).q?.trim()) KW.paused = { key: cKey(), target: BR, ask: KW.ask };
+  if (!kabySelecting()) return;
+  if (keep && kabyChat() && (KW.ask || BR).q?.trim()) KW.paused = { key: cKey(), target: BR, ask: KW.ask };
   else KW.paused = null;
   KW.ask = null;
   if (BR) bPicking(false); else drawKw();

@@ -67,6 +67,22 @@ test('without a chat the caller is told, and keeps its own way; a place can stil
   assert.deepEqual([p.asked.length, p.rooms.length], [0, 0])
 })
 
+test('standalone Products keeps its compact picker and options without a host chat', () => {
+  const p = page({ chat: false, app: 'products' })
+  p.run('let BSEEN = false; A.brush()')
+  assert.equal(p.run('kabyTabs()'), '')
+  assert.equal(p.run('kabyModes()'), '')
+  assert.equal(p.run('kabySelecting()'), true)
+  assert.match(p.run('kabyTools()'), /data-a="kabyMore"/)
+  assert.doesNotMatch(p.run('kabyTools()'), /kabyview:chat|kwpick/)
+  assert.match(p.run('kwStrip()'), /Click a card, column or field/)
+  assert.doesNotMatch(p.run('kwStrip()'), /class="cmb"/)
+  p.run('A.kabyview("com")')
+  assert.equal(p.run('kabySelecting()'), false)
+  assert.equal(p.run('KW.tab'), 'com')
+  assert.deepEqual([p.asked.length, p.rooms.length, p.taken.length], [0, 0, 0])
+})
+
 test('the knowledge of a module is escaped, read only without the right to write, and never shown for another database', async () => {
   let edit = true
   const p = page({ answer: () => ({ ok: true, on: false, edit, skills: [], items: [{ id: 'k1', kind: 'memory', text: '<img>', by: 'Nora', at: 1 }] }) })
