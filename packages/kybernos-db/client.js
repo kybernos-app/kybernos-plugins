@@ -5459,6 +5459,145 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', onClick: () => creationSource().open({ id: data.db }) }, kt('Ouvrir l’app', 'Open the app')))
       }
 
+      // ── right-pane tab: the last recette runs and where they stand, read every 2 s from the host ─────────────────────────────
+      const RECETTE_TAB = 'kybernos-db-recette'
+      const RECETTE_SLOT = 'sidebar.right.pane.tab'
+      const RECETTE_CSS = `
+        .kbrec{display:flex;flex-direction:column;gap:10px;padding:12px 12px 20px;color:var(--dsw-alias-label-primary,#0f1115);font-size:13px;line-height:1.45}
+        .kbrec-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+        .kbrec-title{margin:0;font-size:14px;font-weight:600}
+        .kbrec-sub{color:var(--dsw-alias-label-secondary,#61666b);font-size:12px}
+        .kbrec-loop{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2,#0000001a);border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f5f6f7)}
+        .kbrec-loop strong{display:block;font-size:12px;font-weight:600}
+        .kbrec-dot{flex:0 0 auto;width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--dsw-alias-label-tertiary,#81858c)}
+        .kbrec-dot.run{background:var(--dsw-alias-brand-primary,#4176e6);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary,#4176e6) 18%,transparent)}
+        .kbrec-dot.ok{background:var(--dsw-alias-state-success-primary,#22c55e)}
+        .kbrec-dot.err{background:var(--dsw-alias-state-error-primary,#ec1313)}
+        .kbrec-dot.warn{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
+        .kbrec-runs{display:flex;flex-direction:column;gap:9px}
+        .kbrec-run{display:flex;flex-direction:column;gap:7px;padding:10px 11px;border:1px solid var(--dsw-alias-border-l2,#0000001a);border-radius:12px;background:var(--dsw-alias-bg-layer-1,#fff)}
+        .kbrec-run.active{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#4176e6) 45%,var(--dsw-alias-border-l2,#0000001a))}
+        .kbrec-run-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+        .kbrec-run-title{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+        .kbrec-badge{flex:0 0 auto;padding:1px 7px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,#0000001a);font-size:11px;font-weight:500;white-space:nowrap;color:var(--dsw-alias-label-secondary,#61666b)}
+        .kbrec-badge.run{color:var(--dsw-alias-brand-primary,#315bd6);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#4176e6) 35%,transparent)}
+        .kbrec-badge.ok{color:var(--dsw-alias-state-success-primary,#16803c);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 40%,transparent)}
+        .kbrec-badge.err{color:var(--dsw-alias-state-error-primary,#c81e1e);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#ec1313) 35%,transparent)}
+        .kbrec-badge.warn{color:var(--dsw-alias-state-warn-primary,#a15c07);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#f59e0b) 40%,transparent)}
+        .kbrec-bar{height:5px;border-radius:999px;background:var(--dsw-alias-border-l1,#e8e9eb);overflow:hidden}
+        .kbrec-bar i{display:block;height:100%;border-radius:inherit;background:var(--dsw-alias-brand-primary,#4176e6)}
+        .kbrec-bar i.ok{background:var(--dsw-alias-state-success-primary,#22c55e)}
+        .kbrec-bar i.err{background:var(--dsw-alias-state-error-primary,#ec1313)}
+        .kbrec-bar i.warn{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
+        .kbrec-current{display:flex;align-items:flex-start;gap:6px;font-size:12px;color:var(--dsw-alias-label-primary,#0f1115);overflow-wrap:anywhere}
+        .kbrec-current .kbrec-dot{margin-top:4px}
+        .kbrec-counts{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--dsw-alias-label-secondary,#61666b);font-variant-numeric:tabular-nums}
+        .kbrec-counts b{font-weight:600;color:var(--dsw-alias-label-primary,#0f1115)}
+        .kbrec-counts .fail b{color:var(--dsw-alias-state-error-primary,#c81e1e)}
+        .kbrec-counts .hang b{color:var(--dsw-alias-state-warn-primary,#a15c07)}
+        .kbrec-empty{padding:14px 12px;border:1px dashed var(--dsw-alias-border-l2,#0000001a);border-radius:12px;color:var(--dsw-alias-label-secondary,#61666b);font-size:12px}
+        .kbrec-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--dsw-alias-label-tertiary,#81858c);font-size:11px}
+        .kbrec-foot button{border:0;background:transparent;padding:2px 4px;color:inherit;font:inherit;cursor:pointer;text-decoration:underline}
+        @media (prefers-reduced-motion:no-preference){.kbrec-dot.run{animation:kbrecPulse 1.6s ease-in-out infinite}}
+        @keyframes kbrecPulse{50%{opacity:.45}}
+      `
+      const recetteTone = (r) => {
+        const c = r && plain(r.count) ? r.count : {}
+        if (r && r.status === 'running') return 'run'
+        if (r && r.status === 'planned') return 'idle'
+        if (r && r.status === 'stopped') return 'warn'
+        if ((c.failed || 0) > 0) return 'err'
+        if ((c.blocked || 0) > 0 || (c.not_run || 0) > 0) return 'warn'
+        return (c.total || 0) > 0 && c.passed === c.total ? 'ok' : 'idle'
+      }
+      const recetteStatusWord = (r) => {
+        const c = r && plain(r.count) ? r.count : {}
+        if (r.status === 'running') return kt('En cours', 'Running')
+        if (r.status === 'planned') return kt('En file', 'Queued')
+        if (r.status === 'stopped') return kt('Arrêté', 'Stopped')
+        if ((c.failed || 0) > 0) return kt('Échecs', 'Failed')
+        if ((c.blocked || 0) > 0 || (c.not_run || 0) > 0) return kt('Incomplet', 'Incomplete')
+        return (c.total || 0) > 0 && c.passed === c.total ? kt('Vert', 'Green') : kt('Terminé', 'Done')
+      }
+      const recetteClock = (ms) => {
+        const d = new Date(ms)
+        if (Number.isNaN(d.getTime())) return ''
+        try { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } catch (e) { return d.toISOString().slice(11, 16) }
+      }
+      const makeRecettePane = (React) => {
+        const h = React.createElement
+        const { useState, useEffect } = React
+        return function RecettePane () {
+          const [data, setData] = useState(null)
+          const [error, setError] = useState(null)
+          useEffect(() => {
+            let alive = true
+            let timer = null
+            const tick = async () => {
+              try { if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return } catch (e) { /* no document */ }
+              const r = await call('GET', '/recette')
+              if (!alive) return
+              if (r && r.ok === true) { setData(r); setError(null) } else setError(r && r.error ? r.error : 'network')
+            }
+            tick()
+            timer = setInterval(tick, 2000)
+            return () => { alive = false; clearInterval(timer) }
+          }, [])
+          const runs = data && Array.isArray(data.runs) ? data.runs : []
+          const loop = data && plain(data.loop) ? data.loop : null
+          const loopActive = loop !== null && loop.stale !== true && loop.state !== 'idle'
+          const loopTone = loopActive ? (loop.state === 'running' ? 'run' : 'ok') : 'idle'
+          let loopLine = kt('Boucle inactive', 'Loop inactive')
+          let loopSub = kt('Aucun signal de la recette continue.', 'No continuous recette heartbeat.')
+          if (loopActive) {
+            if (loop.state === 'running') {
+              loopLine = kt('Boucle en cours', 'Loop running')
+              loopSub = loop.packTitle ? String(loop.packTitle) : (loop.packId ? String(loop.packId) : '')
+            } else {
+              loopLine = kt('Boucle en veille', 'Loop idle')
+              loopSub = (loop.nextAt ? kt('Prochaine vérification à ', 'Next check at ') + recetteClock(loop.nextAt) : '') + (loop.sandbox ? kt(' · bac à sable', ' · sandbox') : '')
+            }
+          }
+          return h('div', { className: 'kbrec', 'data-kb': 'recette-pane', 'data-loop': loop ? loop.state : 'off' },
+            h('style', { 'data-plugin': '@local/kybernos-db' }, RECETTE_CSS),
+            h('div', { className: 'kbrec-head' },
+              h('h3', { className: 'kbrec-title' }, kt('Recette continue', 'Continuous recette')),
+              data ? h('span', { className: 'kbrec-sub' }, kt('mis à jour ', 'updated ') + recetteClock(new Date(data.updatedAt).getTime())) : null),
+            h('div', { className: 'kbrec-loop' },
+              h('span', { className: 'kbrec-dot ' + loopTone }),
+              h('div', null, h('strong', null, loopLine), loopSub !== '' ? h('span', { className: 'kbrec-sub' }, loopSub) : null)),
+            runs.length === 0
+              ? h('div', { className: 'kbrec-empty' },
+                error !== null && data === null
+                  ? kt('Statut indisponible', 'Status unavailable') + ' (' + error + ')'
+                  : h(React.Fragment, null,
+                    kt('Aucune recette exécutée pour l’instant.', 'No recette run yet.'),
+                    h('br', null),
+                    kt('Demande « fais la recette » ou lance un pack.', 'Ask for a recette or run a pack.')))
+              : h('div', { className: 'kbrec-runs' }, runs.slice(0, 6).map((r) => {
+                const c = plain(r.count) ? r.count : {}
+                const tone = recetteTone(r)
+                const total = Number(c.total) || 0
+                const passed = Number(c.passed) || 0
+                const pct = total > 0 ? Math.max(0, Math.min(100, Math.round(passed / total * 100))) : 0
+                return h('div', { className: 'kbrec-run' + (tone === 'run' ? ' active' : ''), key: r.id, 'data-run': r.id },
+                  h('div', { className: 'kbrec-run-top' },
+                    h('span', { className: 'kbrec-run-title' }, String(r.title || r.id)),
+                    h('span', { className: 'kbrec-badge ' + tone }, recetteStatusWord(r))),
+                  h('div', { className: 'kbrec-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': passed }, h('i', { className: tone, style: { width: pct + '%' } })),
+                  r.current ? h('div', { className: 'kbrec-current' },
+                    h('span', { className: 'kbrec-dot run' }),
+                    h('span', null, kt('En cours', 'Running') + ' · ' + (r.current.ref ? r.current.ref + ' · ' : '') + String(r.current.title || ''))) : null,
+                  h('div', { className: 'kbrec-counts' },
+                    h('span', null, kt('Fait ', 'Done '), h('b', null, String(passed))),
+                    h('span', { className: (c.failed || 0) > 0 ? 'fail' : '' }, kt('Échecs ', 'Failed '), h('b', null, String(Number(c.failed) || 0))),
+                    h('span', { className: (c.blocked || 0) > 0 ? 'hang' : '' }, kt('Bloqués ', 'Blocked '), h('b', null, String(Number(c.blocked) || 0))),
+                    h('span', { className: (c.not_run || 0) > 0 ? 'hang' : '' }, kt('Reste ', 'Left '), h('b', null, String(Number(c.not_run) || 0)))))
+              })),
+            data && error !== null ? h('div', { className: 'kbrec-foot' }, kt('Dernier statut connu · reconnexion en cours', 'Last known status · reconnecting')) : null)
+        }
+      }
+
       const start = (ctx) => {
         try {
           const React = require('react')
@@ -5494,6 +5633,20 @@ window.__ModuleLoader__.load({
           if (typeof ctx.get === 'function' && ctx.get('uiConversation')) readCards(ctx)
           else if (typeof ctx.inject === 'function') ctx.inject(['uiConversation'], readCards)
           ctx.effect(() => slots.inject(CARD_SLOT, () => slots.register({ name: CARD_SLOT, key: CARD_ID, priority: 200 }, sentCard(React))), 'kybernos-db: comments card')
+          // Right-pane tab: live progression of the continuous recette (ALM runs + the disposable activity file).
+          const RecettePane = makeRecettePane(React)
+          const tabIcon = (props) => { const px = props !== null && props !== undefined && typeof props.size === 'number' ? props.size : 22; return React.createElement('svg', { width: px, height: px, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className: props !== null && props !== undefined ? props.className : undefined }, ['M9 11l3 3 8-8', 'M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9'].map((d, i) => React.createElement('path', { key: i, d }))) }
+          let tabRegistry = null
+          try { tabRegistry = typeof ctx.get === 'function' ? ctx.get('sidebarRightTabs') : null } catch (e) { tabRegistry = null }
+          if (tabRegistry && typeof tabRegistry.register === 'function') {
+            ctx.effect(() => tabRegistry.register({
+              id: RECETTE_TAB,
+              kind: RECETTE_TAB,
+              title: () => kt('Recette', 'Test runs'),
+              guide: [{ title: () => kt('Recette continue', 'Continuous recette'), description: () => kt('Où en sont les recettes : test en cours, fait, reste à faire et statut.', 'Where test runs stand: current test, done, remaining and status.'), icon: tabIcon }],
+            }), 'kybernos-db: recette tab type')
+            ctx.effect(() => slots.inject(RECETTE_SLOT, () => slots.register({ name: RECETTE_SLOT, key: RECETTE_TAB }, RecettePane)), 'kybernos-db: recette pane')
+          }
           // Creations lists the apps and the menu row steps aside while it does (the registry is waited for, as the menu's is).
           ctx.effect(declareIn('__KB_CREATIONS__', () => [creationSource()]), 'kybernos-db: Creations source')
           ctx.effect(declareIn('__KB_LAUNCHER__', launcherTiles), 'kybernos-db: Applications tiles')
@@ -5507,9 +5660,9 @@ window.__ModuleLoader__.load({
 
       return {
         name: NAME,
-        inject: ['slots'],
+        inject: ['slots', 'sidebarRightTabs'],
         apply: start,
-        __test: { rightsUrl, memoryUrl, skillsUrl, approvalsUrl, agentsUrl, appsUrl, spacesUrl, madeUrl, modelsUrl, freeUrl, ownScreens, canRenew, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, moduleMatches, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { rightsUrl, memoryUrl, skillsUrl, approvalsUrl, agentsUrl, appsUrl, spacesUrl, madeUrl, modelsUrl, freeUrl, ownScreens, canRenew, screensUrl, readSent, sentRule, isShop, isSigning, stockChip, priceOf, pickProducts, typedNumber, moveOf, toOrder, logWho, logVerb, logFrom, logStuck, logChange, creationSource, launcherTiles, moduleSeam, openRowOf, homeOf, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, moduleMatches, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS, RECETTE_TAB, RECETTE_SLOT, RECETTE_CSS, makeRecettePane, recetteTone, recetteStatusWord },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

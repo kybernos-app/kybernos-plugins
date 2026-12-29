@@ -104,7 +104,7 @@ console.log('── loading ──')
 ok('the client loads in the module-loader format and returns a plugin that asks for the slots service', () => {
   assert.ok(definition !== null)
   assert.equal(definition.id, '@local/kybernos-db')
-  assert.equal(plugin.name, 'kybernos-db'); assert.deepEqual(plugin.inject, ['slots']); assert.equal(typeof plugin.apply, 'function')
+  assert.equal(plugin.name, 'kybernos-db'); assert.deepEqual(plugin.inject, ['slots', 'sidebarRightTabs']); assert.equal(typeof plugin.apply, 'function')
 })
 ok('a factory that cannot even start still returns a plugin, and does not throw', () => {
   const warn = console.warn
@@ -118,8 +118,13 @@ console.log('── registration ──')
 const mount = () => {
   const effects = []
   const registered = []
-  plugin.apply({ effect: (fn, label) => { effects.push({ fn, label }) }, slots: { inject: (name, fn) => { registered.push({ name, entry: fn() }); return () => {} }, register: (opts, component) => ({ opts, component }) } })
-  return { effects, registered }
+  const tabs = []
+  plugin.apply({
+    effect: (fn, label) => { effects.push({ fn, label }) },
+    slots: { inject: (name, fn) => { registered.push({ name, entry: fn() }); return () => {} }, register: (opts, component) => ({ opts, component }) },
+    get: (name) => (name === 'sidebarRightTabs' ? { register: (tab) => { tabs.push(tab); return () => {} } } : undefined),
+  })
+  return { effects, registered, tabs }
 }
 ok('apply declares the menu row inside an effect and the cleanup takes it back', () => {
   menuCalls.length = 0; menuOff = 0
@@ -140,6 +145,34 @@ ok('the page is mounted on the keyed business slot with the id of the row as its
   assert.equal(registered.length, 1)
   assert.equal(registered[0].name, 'main.kybernos-business')
   assert.deepEqual(registered[0].entry.opts, { name: 'main.kybernos-business', key: 'tables' })
+})
+ok('the recette tab registers its type in the right pane and mounts its body on the same key', () => {
+  const { effects, registered, tabs } = mount()
+  const typeEffect = effects.find((e) => /recette tab type/.test(e.label))
+  assert.ok(typeEffect !== undefined)
+  typeEffect.fn()
+  assert.equal(tabs.length, 1)
+  assert.equal(tabs[0].id, 'kybernos-db-recette')
+  assert.equal(tabs[0].kind, 'kybernos-db-recette')
+  assert.equal(typeof tabs[0].title(), 'string')
+  assert.ok(tabs[0].guide[0].description().length > 10)
+  const pane = effects.find((e) => /recette pane/.test(e.label))
+  assert.ok(pane !== undefined)
+  pane.fn()
+  const body = registered.find((r) => r.name === 'sidebar.right.pane.tab')
+  assert.ok(body !== undefined)
+  assert.deepEqual(body.entry.opts, { name: 'sidebar.right.pane.tab', key: 'kybernos-db-recette' })
+  assert.equal(typeof body.entry.component, 'function')
+})
+ok('a run tone is green only when every case passed, red on a failure, amber on blocked or unfinished', () => {
+  const { recetteTone, recetteStatusWord } = T
+  assert.equal(recetteTone({ status: 'done', count: { total: 3, passed: 3, failed: 0, blocked: 0, not_run: 0 } }), 'ok')
+  assert.equal(recetteTone({ status: 'done', count: { total: 3, passed: 2, failed: 1, blocked: 0, not_run: 0 } }), 'err')
+  assert.equal(recetteTone({ status: 'done', count: { total: 3, passed: 2, failed: 0, blocked: 1, not_run: 0 } }), 'warn')
+  assert.equal(recetteTone({ status: 'done', count: { total: 3, passed: 3, failed: 0, blocked: 0, not_run: 1 } }), 'warn')
+  assert.equal(recetteTone({ status: 'running', count: { total: 3, passed: 1, failed: 0, blocked: 0, not_run: 2 } }), 'run')
+  assert.equal(recetteStatusWord({ status: 'done', count: { total: 2, passed: 2 } }), 'Green')
+  assert.equal(recetteStatusWord({ status: 'done', count: { total: 2, passed: 1, failed: 1 } }), 'Failed')
 })
 ok('the menu row waits for the registry when it is not there yet, and gives up cleanly', () => {
   const saved = window.__KB_MENU__

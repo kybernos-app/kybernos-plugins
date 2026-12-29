@@ -1,0 +1,64 @@
+{
+  "id": "facturation-usage",
+  "lane": 2,
+  "title": { "en": "Usage billing", "fr": "Facturation des usages" },
+  "summary": {
+    "en": "Consumption ledger, per-agent budgets, plan and payment routes, budget alerts, simulated only.",
+    "fr": "Registre de consommation, budgets par agent, routes offres et paiements, alertes de budget, toujours en simulation."
+  },
+  "patterns": [
+    "packages/kybernos-cloud/answer-ledger.mjs",
+    "packages/kybernos-cloud/agent-limits",
+    "packages/kybernos-cloud/fleet-spending.mjs",
+    "packages/kybernos-cloud/client.js",
+    "packages/kybernos-cloud/index.js",
+    "packages/kybernos-cloud/account-state.mjs",
+    "packages/kybernos-cloud/pay.mjs",
+    "packages/kybernos-cloud/plan.mjs",
+    "packages/kybernos-plugin/automation-budget.mjs"
+  ],
+  "cases": [
+    {
+      "ref": "REC-BIL-01",
+      "title": { "en": "Answer ledger: who used which model, and when", "fr": "Registre des réponses : qui a utilisé quel modèle et quand" },
+      "script": "packages/kybernos-cloud/test-answer-ledger.mjs",
+      "severity": "p2",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-BIL-02",
+      "title": { "en": "Agent limits: pause, rules and budget hold on the real gate", "fr": "Limites par agent : pause, règles et budget tiennent sur le vrai portail" },
+      "script": "packages/kybernos-cloud/test-agent-limits.mjs",
+      "severity": "p2",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-BIL-03",
+      "title": { "en": "Offer and payment routes: catalogue, section and fake server", "fr": "Routes des offres et paiements : catalogue, section et serveur simulé" },
+      "script": "packages/kybernos-cloud/test-billing-proxy.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-BIL-04",
+      "title": { "en": "Budget alerts: what is left, menu line and wiring", "fr": "Alertes de budget : reste, ligne du menu et câblage" },
+      "script": "packages/kybernos-cloud/test-budget-alert.mjs",
+      "severity": "p2",
+      "level": "journey"
+    },
+    {
+      "ref": "REC-BIL-05",
+      "title": { "en": "Fleet spending helper against a fake server", "fr": "Dépenses de la flotte : lecture sur un faux serveur" },
+      "script": "packages/kybernos-cloud/test-fleet-spending.mjs",
+      "severity": "p2",
+      "level": "critical"
+    },
+    {
+      "ref": "REC-BIL-06",
+      "title": { "en": "Automation budget: caps and preflight before a run", "fr": "Budget d’automatisation : plafonds et prévol avant exécution" },
+      "script": "packages/kybernos-plugin/test-automation-budget.mjs",
+      "severity": "p2",
+      "level": "critical"
+    }
+  ]
+}

@@ -33,6 +33,7 @@
   "permissions": [
     "ui.slot:main.kybernos-business",
     "ui.slot:conversation.user.text.node",
+    "ui.slot:sidebar.right.pane.tab",
     "ui.dom",
     "host.routes:/kybernos-db:write",
     "net:tiles.openfreemap.org",
