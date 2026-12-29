@@ -122,8 +122,9 @@ try {
   const sizes = { 'session-huge': 64 * 1024 * 1024 }
   const headers = { 'session-sub': { delegationDepth: 1 } }
   const opened = []
+  let revision = 'rev-a'
   const persistence = {
-    stat: async (id) => ({ size: sizes[id] === undefined ? 1000 : sizes[id] }),
+    stat: async (id) => id === 'session-saved' ? { size: 1000 } : { sizeBytes: sizes[id] === undefined ? 1000 : sizes[id], revision },
     open: async (id) => {
       opened.push(id)
       if (logs[id] === null || logs[id] === undefined) throw new Error('unreadable')
@@ -190,6 +191,11 @@ try {
   assert.equal(opened.filter((x) => x === 'session-late').length, 1)
   assert.equal(r.goals.find((x) => x.sessionId === 'session-late').objective, 'Late, now done')
   ok('a log that did not grow is not read again; one that grew is')
+  revision = 'rev-b'
+  logs['session-late'] = []
+  assert.equal((await post(ids)).goals.some(x => x.sessionId === 'session-late'), false)
+  assert.equal(opened.includes('session-huge'), false)
+  ok('an RC1 same-size revision invalidates a saved goal; oversized sizeBytes stays unread')
 
   // A workspace of 200 chats, the goal in the 150th, its log far too big to be read: the engine's projection cache says it.
   const cacheDir = join(process.env.DSH_HOME, 'storages', 'session_projcache', 'sessions')

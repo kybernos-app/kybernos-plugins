@@ -8322,12 +8322,25 @@ function boot(ctx) {
     const KB_PROJECT_MAX_ACTIVE = 200
     // The chats asked through a slower way (the live agent of each, or its whole log) stay few; the engine's projection cache answers for all of them.
     const KB_PROJECT_MAX_GOALS = 20
-    // The goal read from a session's log, kept by the log's size: a session that did not grow is not read again (the page asks at every visit).
+    // RC1 reports sizeBytes and an opaque revision. An equal byte count alone does not prove a current snapshot.
+    const projectSnapshot = async sid => {
+      try {
+        const st = await persistence.stat(sid)
+        const size = st?.sizeBytes ?? st?.size
+        if (!Number.isSafeInteger(size) || size < 0) return null
+        return { size, revision: typeof st.revision === 'string' && st.revision ? st.revision : null }
+      } catch { return null }
+    }
+    const unchanged = async (sid, before) => {
+      const after = await projectSnapshot(sid)
+      return after !== null && before.revision === after.revision && before.size === after.size
+    }
     const goalCache = new Map()
     const GOAL_CACHE_MAX = 2000
-    const rememberGoal = (sid, size, goal) => {
+    const rememberGoal = (sid, snapshot, goal) => {
       goalCache.delete(sid)
-      goalCache.set(sid, { size: size, goal: goal })
+      if (snapshot.revision === null) return
+      goalCache.set(sid, { ...snapshot, goal })
       if (goalCache.size > GOAL_CACHE_MAX) goalCache.delete(goalCache.keys().next().value)
     }
     // The goal in the engine's projection cache, by the file's date and size: undefined when that file does not say.
@@ -8471,6 +8484,7 @@ function boot(ctx) {
       // cette machine : ~435 ms pour 15,8 Mo / 6 sessions). Un thread illisible
       // est note, jamais fatal : le reste du projet reste affichable.
       const docs = []
+      const scannedGoals = new Map()
       let home = null
       try { home = await dshHome() } catch (e) { home = null }
       const storagesDir = home === null ? null : joinPath(joinPath(home, 'storages'), 'session_projcache/sessions')
@@ -8490,17 +8504,14 @@ function boot(ctx) {
         for (const sid of readIds) {
           if (docs.length >= KB_DOCS_MAX) break
           if (totalBytes >= KB_DOCS_MAX_TOTAL_BYTES) { warnings.push('documents: read volume capped'); break }
-          // Taille du transcript compresse quand le service sait la donner : un
-          // thread demesure est ignore plutot que de faire attendre le projet.
-          let size = null
-          try {
-            const st = await persistence.stat(sid)
-            if (st !== null && st !== undefined && typeof st.size === 'number') size = st.size
-          } catch (e) { size = null }
-          if (size !== null && size > KB_DOCS_MAX_SESSION_BYTES) {
+          const snapshot = await projectSnapshot(sid)
+          if (!snapshot) { warnings.push('documents: journal size unavailable'); continue }
+          const { size } = snapshot
+          if (size > KB_DOCS_MAX_SESSION_BYTES || totalBytes + size > KB_DOCS_MAX_TOTAL_BYTES) {
             warnings.push('documents: thread ' + sid.slice(0, 12) + ' too large, ignored')
             continue
           }
+          totalBytes += size
           let header = null
           let events = []
           let inherited = 0
@@ -8521,7 +8532,10 @@ function boot(ctx) {
           // Un thread de sous-agent herite des messages du parent : ses pieces
           // jointes seraient des doublons (mesure : 12/12 sur cette machine).
           if (header !== null && header !== undefined && ((typeof header.delegationDepth === 'number' && header.delegationDepth > 0) || header.origin === 'subagent')) continue
-          if (size !== null) { totalBytes += size; rememberGoal(sid, size, goalFromEvents(events)) }
+          if (!(await unchanged(sid, snapshot))) { warnings.push('documents: session changed'); continue }
+          const savedGoal = goalFromEvents(events.slice(inherited))
+          scannedGoals.set(sid, savedGoal)
+          rememberGoal(sid, snapshot, savedGoal)
           readCount += 1
           for (const row of userDocumentsFromEvents(events, { sessionId: sid, thread: threadOf(sid), since: inherited })) {
             if (docs.length >= KB_DOCS_MAX) break
@@ -8544,35 +8558,40 @@ function boot(ctx) {
         for (let i = 0; i < ids.length; i += 1) {
           const sid = ids[i]
           if (liveGoal[sid] === true) continue
+          if (scannedGoals.has(sid)) {
+            const goal = scannedGoals.get(sid)
+            if (goal !== null) pushSavedGoal(sid, goal)
+            continue
+          }
           const indexed = storagesDir === null ? undefined : indexedGoal(joinPath(storagesDir, sid + '.json'))
           if (i % 25 === 24) await new Promise((resolve) => setImmediate(resolve)) // hundreds of small files: the other requests keep their turn
           if (indexed !== undefined) { if (indexed !== null) pushSavedGoal(sid, indexed); continue }
           if (logsRead >= KB_PROJECT_MAX_GOALS) continue
-          let size = null
-          try {
-            const st = await persistence.stat(sid)
-            if (st !== null && st !== undefined && typeof st.size === 'number') size = st.size
-          } catch (e) { size = null }
+          const snapshot = await projectSnapshot(sid)
+          if (!snapshot) { warnings.push('goal unreadable'); continue }
+          const { size, revision } = snapshot
           let saved = null
           const kept = goalCache.get(sid)
-          if (size !== null && kept !== undefined && kept.size === size) saved = kept.goal
+          if (revision !== null && kept?.size === size && kept.revision === revision) saved = kept.goal
           else {
-            if (size !== null && (size > KB_DOCS_MAX_SESSION_BYTES || goalBytes + size > KB_DOCS_MAX_TOTAL_BYTES)) continue
+            if (size > KB_DOCS_MAX_SESSION_BYTES || goalBytes + size > KB_DOCS_MAX_TOTAL_BYTES) continue
             try {
               logsRead += 1
+              goalBytes += size
               const handle = await persistence.open(sid, 'read')
               let header = null
               let events = []
               try {
                 header = handle.header
                 const read = await handle.read()
-                events = read !== null && read !== undefined && Array.isArray(read.events) === true ? read.events : []
+                events = Array.isArray(read?.events) ? read.events.slice(handle.inheritedEventCount || 0) : []
               } finally {
                 try { if (handle !== null && handle !== undefined && typeof handle.close === 'function') await handle.close() } catch (e) { /* already closed */ }
               }
               if (header !== null && header !== undefined && ((typeof header.delegationDepth === 'number' && header.delegationDepth > 0) || header.origin === 'subagent')) continue
+              if (!(await unchanged(sid, snapshot))) { warnings.push('goal changed'); continue }
               saved = goalFromEvents(events)
-              if (size !== null) { goalBytes += size; rememberGoal(sid, size, saved) }
+              rememberGoal(sid, snapshot, saved)
             } catch (e) { warnings.push('goal unreadable'); continue }
           }
           if (saved === null) continue
