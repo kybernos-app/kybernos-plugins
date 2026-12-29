@@ -1128,39 +1128,100 @@
         group(kbt('tasks.home.recent'), data.recent, true))
     }
 
-    const KbCallLimits = ({ initial, url }) => {
+    // KB-AUTO-MONEY-BEGIN
+    // Convert through digit strings: no binary rounding at the microdollar boundary.
+    const kbUsdMicros = text => {
+      const match = /^([0-9]{1,10})(?:[.,]([0-9]{1,6}))?$/.exec(String(text).trim())
+      if (!match) return null
+      const n = Number(match[1] + (match[2] || '').padEnd(6, '0'))
+      return Number.isSafeInteger(n) && n > 0 ? n : null
+    }
+    const kbUsdText = n => {
+      if (!Number.isSafeInteger(n) || n <= 0) return ''
+      const digits = String(n).padStart(7, '0')
+      const fraction = digits.slice(-6).replace(/0+$/, '')
+      return digits.slice(0, -6) + (fraction ? '.' + fraction : '')
+    }
+    const kbMoneyDraft = fields => {
+      const provider = fields.provider.trim(), model = fields.model.trim()
+      if (![provider, model].every(s => /^[a-zA-Z0-9._:/@+-]{1,160}$/.test(s))) return null
+      const [rate, run, day] = [fields.rate, fields.run, fields.day].map(kbUsdMicros)
+      return rate && run && day && run <= day ? { provider, model, rate, run, day } : null
+    }
+    const kbMoneyRoutes = list => {
+      const pairs = new Map()
+      for (const row of Array.isArray(list?.mods) ? list.mods : []) {
+        if (!row?.on || row.made || ![row.route, row.m].every(s => typeof s === 'string' && /^[a-zA-Z0-9._:/@+-]{1,160}$/.test(s))) continue
+        pairs.set(JSON.stringify([row.route, row.m]), { provider: row.route, model: row.m })
+      }
+      return [...pairs.values()]
+    }
+    // KB-AUTO-MONEY-END
+    const KbCallLimits = ({ initial, url, money = false }) => {
       const [saved, setSaved] = React.useState(initial)
       const [enabled, setEnabled] = React.useState(initial !== null)
-      const [run, setRun] = React.useState(String(initial?.run ?? ''))
-      const [day, setDay] = React.useState(String(initial?.day ?? ''))
+      const [fields, setFields] = React.useState(() => {
+        const format = money ? kbUsdText : n => String(n ?? '')
+        return { run: format(initial?.run), day: format(initial?.day), rate: kbUsdText(initial?.rate), provider: initial?.provider || '', model: initial?.model || '' }
+      })
       const [phase, setPhase] = React.useState('ready')
-      const valid = !enabled || ([run, day].every(v => /^[1-9][0-9]{0,5}$/.test(v) && Number(v) <= 100000) && Number(run) <= Number(day))
-      const value = enabled ? { run: Number(run), day: Number(day) } : null
-      const same = (a, b) => (a === null) === (b === null) && a?.run === b?.run && a?.day === b?.day
+      const { run, day } = fields
+      const whole = [run, day].every(v => /^[1-9][0-9]{0,5}$/.test(v) && Number(v) <= 100000) && Number(run) <= Number(day)
+      const value = !enabled ? null : money ? kbMoneyDraft(fields) : whole ? { run: Number(run), day: Number(day) } : null
+      const valid = !enabled || value !== null
+      const keys = money ? ['run', 'day', 'rate', 'provider', 'model'] : ['run', 'day']
+      const same = (a, b) => (a === null) === (b === null) && keys.every(k => a?.[k] === b?.[k])
       const pending = phase === 'saving'
+      const prefix = money ? 'money' : 'calls'
+      const routes = React.useMemo(() => {
+        if (!money || !enabled) return []
+        try { return kbMoneyRoutes(window.__KB_MODEL_SCREEN__?.('list')) } catch { return [] }
+      }, [money, enabled])
+      const currentRoute = routes.findIndex(r => r.provider === fields.provider && r.model === fields.model)
       const save = async () => {
-        if (pending || !valid || same(value, saved)) return
+        if (pending || !valid || same(value, saved) || phase === 'conflict') return
         setPhase('saving')
         try {
-          const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ callLimits: value, expectedCallLimits: saved }) })
-          const j = r.ok ? await r.json() : null
-          if (!j?.ok || !same(j.callLimits, value)) { setPhase('error'); return }
+          const patch = money ? { moneyLimits: value, expectedMoneyLimits: saved } : { callLimits: value, expectedCallLimits: saved }
+          const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) })
+          const j = await r.json()
+          if (r.status === 409 && j.error === 'conflict') { setPhase('conflict'); return }
+          if (!r.ok || !j?.ok || !same(money ? j.moneyLimits : j.callLimits, value)) { setPhase('error'); return }
           setSaved(value); setPhase('saved')
         } catch { setPhase('error') }
       }
-      const field = (name, value, setValue) => h('label', null, kbt(name === 'run' ? 'tasks.calls.run' : 'tasks.calls.day'),
-        h('input', { type: 'number', min: 1, max: 100000, step: 1, inputMode: 'numeric', value, disabled: pending, 'data-kb': 'calls-' + name, onChange: e => { setValue(e.target.value); setPhase('ready') } }))
-      return h('section', { className: 'kba-card kba-rule', 'data-kb': 'call-limits' },
-        h('strong', null, kbt('tasks.calls.title')), h('p', null, kbt('tasks.calls.description')),
-        h('label', null, h('input', { type: 'checkbox', checked: enabled, disabled: pending, onChange: e => { setEnabled(e.target.checked); setPhase('ready') } }), ' ', kbt('tasks.calls.enable')),
-        enabled ? h('div', { className: 'kba-rule-controls kba-call-fields' }, field('run', run, setRun), field('day', day, setDay)) : null,
-        !valid ? h('p', { role: 'alert' }, kbt('tasks.calls.invalid')) : null,
-        !same(value, saved) ? h('button', { type: 'button', className: 'kba-btn', style: { justifySelf: 'start' }, disabled: pending || !valid, onClick: save }, kbt('tasks.calls.apply')) : null,
+      const field = (name, label) => {
+        const route = name === 'provider' || name === 'model'
+        return h('label', { key: name }, kbt(label), h('input', {
+          type: money ? 'text' : 'number', inputMode: route ? 'text' : money ? 'decimal' : 'numeric',
+          ...(money ? { maxLength: route ? 160 : 17, autoComplete: 'off', spellCheck: false } : { min: 1, max: 100000, step: 1 }),
+          value: fields[name], disabled: pending || phase === 'conflict', 'data-kb': prefix + '-' + name,
+          onChange: e => { const text = e.target.value; setFields(old => ({ ...old, [name]: text, ...(route ? { rate: '' } : {}) })); setPhase('ready') },
+        }))
+      }
+      return h('section', { className: 'kba-card kba-rule', 'data-kb': money ? 'money-limits' : 'call-limits' },
+        h('strong', null, kbt(money ? 'tasks.money.title' : 'tasks.calls.title')),
+        h('p', null, kbt(money ? 'tasks.money.description' : 'tasks.calls.description')),
+        h('label', null, h('input', { type: 'checkbox', checked: enabled, disabled: pending || phase === 'conflict', onChange: e => { setEnabled(e.target.checked); setPhase('ready') } }), ' ', kbt(money ? 'tasks.money.enable' : 'tasks.calls.enable')),
+        enabled && money ? h(React.Fragment, null,
+          routes.length ? h('label', { className: 'kba-route-choice' }, kbt('tasks.money.route'),
+            h('select', { value: currentRoute, disabled: pending || phase === 'conflict', 'data-kb': 'money-route', onChange: e => {
+              const route = routes[Number(e.target.value)]
+              setFields(old => ({ ...old, provider: route?.provider ?? '', model: route?.model ?? '', rate: '' })); setPhase('ready')
+            } }, h('option', { value: -1 }, kbt('tasks.money.manual')), routes.map((r, i) => h('option', { key: i, value: i }, r.provider + ' · ' + r.model)))) : null,
+          h('div', { className: 'kba-call-fields kba-money-fields' }, field('provider', 'tasks.money.provider'), field('model', 'tasks.money.model')),
+          h('p', null, kbt('tasks.money.scope'))) : null,
+        enabled ? h('div', { className: money ? 'kba-call-fields kba-money-fields' : 'kba-rule-controls kba-call-fields' },
+          money ? field('rate', 'tasks.money.rate') : null, field('run', money ? 'tasks.money.run' : 'tasks.calls.run'), field('day', money ? 'tasks.money.day' : 'tasks.calls.day')) : null,
+        !valid ? h('p', { role: 'alert' }, kbt(money ? 'tasks.money.invalid' : 'tasks.calls.invalid')) : null,
+        phase === 'conflict' ? h('p', { role: 'alert' }, kbt('tasks.money.conflict')) :
+          !same(value, saved) || !valid ? h('button', { type: 'button', className: 'kba-btn', style: { justifySelf: 'start' }, disabled: pending || !valid, onClick: save }, kbt('tasks.calls.apply')) : null,
         phase === 'saved' || phase === 'error' ? h('span', { role: phase === 'error' ? 'alert' : 'status' }, kbt(phase === 'error' ? 'tasks.module.error' : 'tasks.module.saved')) : null)
     }
 
     const KbAutomationRules = ({ items, onOpen }) => {
       const [callCaps, setCallCaps] = React.useState(undefined)
+      const [moneyCaps, setMoneyCaps] = React.useState(undefined)
       const [limit, setLimit] = React.useState(null)
       const [saved, setSaved] = React.useState(null)
       const [phase, setPhase] = React.useState('loading')
@@ -1172,7 +1233,7 @@
           .then(r => r.ok ? r.json() : null).then(j => {
             if (controller.signal.aborted) return
             if (!j || !j.ok || !Number.isInteger(j.failureLimit)) { setPhase('unavailable'); return }
-            if (j.callMeter === true) setCallCaps(j.callLimits)
+            if (j.callMeter === true) { setCallCaps(j.callLimits); setMoneyCaps(j.moneyLimits) }
             setLimit(j.failureLimit); setSaved(j.failureLimit); setPhase('ready')
           }).catch(() => { if (!controller.signal.aborted) setPhase('error') })
         return () => controller.abort()
@@ -1197,6 +1258,7 @@
             h('button', { type: 'button', className: 'kba-btn', disabled: phase === 'saving' || limit === saved, onClick: save }, kbt('tasks.module.save'))),
           phase === 'saved' || phase === 'error' ? h('span', { role: phase === 'error' ? 'alert' : 'status' }, kbt(phase === 'error' ? 'tasks.module.error' : 'tasks.module.saved')) : null),
         callCaps !== undefined ? h(KbCallLimits, { initial: callCaps, url }) : null,
+        moneyCaps !== undefined ? h(KbCallLimits, { initial: moneyCaps, url, money: true }) : null,
         h('section', { className: 'kba-card kba-jcard kba-home-group' },
           h('h2', null, kbt('tasks.module.permissions')),
           items.length === 0 ? h('div', { className: 'kba-empty' }, kbt('tasks.module.empty')) : null,
