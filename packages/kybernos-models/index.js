@@ -40,6 +40,7 @@ import { checkDeclared, liveModels, probeModel, refreshAllProviders, refreshProv
 import { healImages } from './image-heal.mjs'
 import { EPOCH_CREDIT, EPOCH_URL, loadEpoch } from './epoch-scores.mjs'
 import { origineOK, writeGuard } from './session-guard.mjs'
+import { POOL_VERSION, createKeyPool, isSiblingRoute, keyRefFor, slotRoute } from './key-pool.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -475,6 +476,124 @@ export const kbPkMount = (register, file = PARKED_FILE) => {
     if (b === null) return
     const r = kbPkForget(b.slug, file)
     sendJson(res, r.ok === true ? 200 : (r.error === 'write-failed' ? 500 : 400), r)
+  } })
+}
+
+// ── Key pool: several keys per provider (routes for the AI Providers page) ───────────────────
+// The store holds vault references only (key-pool.mjs). A new key is written to the credentials service and gets a sibling
+// provider profile on the same endpoint; the logical provider stays the visible one. A provider that already has one key
+// (its `apiKeyEnv`) and no pool yet gets that key registered as slot 1 when another one is added: its credential is not
+// rewritten. Disabling a pool entry is soft and never deletes the vault value.
+export const POOL_STORE_FILE = join(STORE_DIR, 'provider-keys.json')
+
+const kbPiAi = async (settings) => {
+  if (settings === null || settings === undefined || typeof settings.describe !== 'function') return null
+  const described = await settings.describe()
+  const list = Array.isArray(described) ? described : (described && described.value && Array.isArray(described.value.namespaces) ? described.value.namespaces : [])
+  const ns = list.find((x) => x !== null && typeof x === 'object' && x.ns === 'llm-pi-ai')
+  return ns === undefined ? null : ns
+}
+
+/**
+ * Mount the key-pool routes on a webServer-like `{ register }`. GET lists the pools (vault references only), POST adds a key
+ * (`op: 'add'`, with the key value sent once) or changes one entry (`disable`, `enable`, `weight`, `register`).
+ * `deps()` returns `{ settings, credentials }`; `file` is the pool store; `options` (`now`, `random`) serve tests.
+ */
+export const kbPoolMount = (register, deps, file = POOL_STORE_FILE, options = {}) => {
+  const service = typeof deps === 'function' ? deps : () => deps || {}
+  const pool = createKeyPool({ file, ...options })
+  const reply = (res, r) => {
+    const status = r.ok === true ? 200 : (r.error === 'write-failed' || r.error === 'settings-failed' || r.error === 'credential-failed' ? 500 : (r.error === 'unknown-key' ? 404 : 400))
+    sendJson(res, status, r)
+  }
+  register({ kind: 'exact', path: '/kybernos-models/pool', handler: async (req, res) => {
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      if (origineOK(req) !== true) { sendJson(res, 403, { ok: false, error: 'origin refused' }); return }
+      sendJson(res, 200, { ok: true, version: POOL_VERSION, pools: pool.list().pools, journal: pool.journal(20) })
+      return
+    }
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'method' }); return }
+    if (kbRefused(req, res)) return
+    const body = await readBody(req)
+    if (!isPlainObject(body)) { sendJson(res, 400, { ok: false, error: 'bad-json' }); return }
+    const route = typeof body.route === 'string' ? body.route : ''
+    const op = typeof body.op === 'string' ? body.op : ''
+    if (route === '' || isSiblingRoute(route)) { sendJson(res, 400, { ok: false, error: 'bad-route' }); return }
+    if (op === 'disable') { reply(res, pool.disable(route, body.id, typeof body.reason === 'string' ? body.reason : undefined)); return }
+    if (op === 'enable') { reply(res, pool.enable(route, body.id)); return }
+    if (op === 'weight') { reply(res, pool.setWeight(route, body.id, body.weight)); return }
+    if (op !== 'add' && op !== 'register') { sendJson(res, 400, { ok: false, error: 'bad-op' }); return }
+    const svc = service() || {}
+    const settings = svc.settings
+    const credentials = svc.credentials
+    let ns
+    try { ns = await kbPiAi(settings) } catch { ns = null }
+    if (ns === null) { sendJson(res, 503, { ok: false, error: 'settings-unreadable' }); return }
+    const providers = ns.value && isPlainObject(ns.value.providers) ? ns.value.providers : {}
+    const profile = providers[route]
+    if (!isPlainObject(profile)) { sendJson(res, 404, { ok: false, error: 'unknown-provider' }); return }
+    const revision = typeof ns.revision === 'number' ? ns.revision : undefined
+    if (op === 'register') {
+      const ref = typeof profile.apiKeyEnv === 'string' ? profile.apiKeyEnv : ''
+      if (ref === '') { sendJson(res, 400, { ok: false, error: 'no-key-ref' }); return }
+      const existing = pool.list().pools[route] || []
+      if (existing.length > 0) { sendJson(res, 200, { ok: true, entry: existing[0], existed: true }); return }
+      reply(res, { ...pool.add(route, { ref, label: 'Key 1', slot: 1 }), existed: false })
+      return
+    }
+    // op 'add': a new key for this provider.
+    const key = typeof body.key === 'string' ? body.key.trim() : ''
+    if (key === '' || key.length > 4096) { sendJson(res, 400, { ok: false, error: 'bad-key' }); return }
+    if (credentials === null || credentials === undefined || typeof credentials.set !== 'function') { sendJson(res, 501, { ok: false, error: 'no-credentials' }); return }
+    let entries = pool.list().pools[route] || []
+    if (entries.length === 0 && typeof profile.apiKeyEnv === 'string' && profile.apiKeyEnv !== '') {
+      const first = pool.add(route, { ref: profile.apiKeyEnv, label: 'Key 1', slot: 1 })
+      if (!first.ok) { reply(res, first); return }
+      entries = pool.list().pools[route]
+    }
+    const usedRefs = new Set()
+    const usedRoutes = new Set(Object.keys(providers))
+    const allPools = pool.list().pools
+    for (const r of Object.keys(allPools)) for (const e of allPools[r]) usedRefs.add(e.ref)
+    for (const p of Object.values(providers)) if (p && typeof p.apiKeyEnv === 'string' && p.apiKeyEnv !== '') usedRefs.add(p.apiKeyEnv)
+    let slot = entries.length + 1
+    let ref = ''
+    let sibling = ''
+    for (;;) {
+      ref = keyRefFor(route, slot)
+      sibling = slotRoute(route, slot)
+      if (slot === 1 ? !usedRefs.has(ref) : (!usedRefs.has(ref) && !usedRoutes.has(sibling))) break
+      slot += 1
+      if (slot > 50) { sendJson(res, 409, { ok: false, error: 'pool-full' }); return }
+    }
+    const ops = []
+    if (slot === 1) {
+      if (typeof profile.apiKeyEnv !== 'string' || profile.apiKeyEnv !== ref) ops.push({ op: 'set', path: ['providers', route, 'apiKeyEnv'], value: ref })
+    } else {
+      const clone = JSON.parse(JSON.stringify(profile))
+      clone.apiKeyEnv = ref
+      clone.displayName = String(typeof profile.displayName === 'string' && profile.displayName !== '' ? profile.displayName : route) + ' (key ' + slot + ')'
+      ops.push({ op: 'set', path: ['providers', sibling], value: clone })
+    }
+    let wroteVault = false
+    let wroteSettings = false
+    try {
+      await credentials.set(ref, key)
+      wroteVault = true
+      if (ops.length > 0) {
+        if (typeof settings.mutate !== 'function') throw new Error('mutate-unavailable')
+        await settings.mutate('llm-pi-ai', ops, revision)
+        wroteSettings = true
+      }
+      const added = pool.add(route, { ref, label: typeof body.label === 'string' && body.label !== '' ? body.label : 'Key ' + slot, weight: body.weight, slot })
+      if (!added.ok) throw new Error('pool add failed: ' + String(added.error || ''))
+      sendJson(res, 200, { ok: true, entry: added.entry, slot })
+    } catch (e) {
+      // Roll back only what this call wrote; an existing credential of another slot is never touched.
+      try { if (wroteSettings && typeof settings.mutate === 'function') await settings.mutate('llm-pi-ai', ops.map((o) => ({ op: 'unset', path: o.path }))) } catch { /* best effort */ }
+      try { if (wroteVault && typeof credentials.unset === 'function') await credentials.unset(ref) } catch { /* best effort */ }
+      sendJson(res, 500, { ok: false, error: 'settings-failed', detail: String(e && e.message ? e.message : e).slice(0, 200) })
+    }
   } })
 }
 
@@ -1391,6 +1510,8 @@ export function apply(ctx) {
 
       // Parked ("disabled") providers: list, park, take, forget.
       kbPkMount((route) => hostCtx.effect(() => webServer.register(route), 'kybernos-models: ' + route.path))
+      // Several keys per provider: add (vault + sibling profile), list, disable softly, weights.
+      kbPoolMount((route) => hostCtx.effect(() => webServer.register(route), 'kybernos-models: ' + route.path), () => ({ settings: hostCtx.get('settings'), credentials: hostCtx.get('credentials') }))
       // Built-in providers (the DeepSeek plugin rows): their state and their switch come from the host's pluginManager,
       // read at each request; a host half without it answers 501 and the page keeps the switch disabled.
       kbBaseMount((route) => hostCtx.effect(() => webServer.register(route), 'kybernos-models: ' + route.path), () => ({ pluginManager: hostCtx.get('pluginManager') }))

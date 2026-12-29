@@ -40,7 +40,8 @@ const pm = {
   listPlugins: async () => [{ entryId: 'include:llm-deepseek', enabled: true }, { entryId: 'include:llm-deepseek-account', enabled: true }],
   setPluginEnabled: async (id, enabled) => ({ changed: true, application: 'applied', stage: 'enable', target: id, enabled }),
 }
-const hostCtx = { get: (n) => (n === 'webServer' ? web : (n === 'pluginManager' ? pm : undefined)), effect: (fn) => fn() }
+const hostServices = {}
+const hostCtx = { get: (n) => (n === 'webServer' ? web : (n === 'pluginManager' ? pm : hostServices[n])), effect: (fn) => fn() }
 apply({ inject: (_names, fn) => fn(hostCtx), get: () => undefined, effect: (fn) => fn() })
 
 // A snapshot of the scores written by hand and still fresh, so that even the real pair on /scores/sync starts no download.
@@ -71,6 +72,7 @@ const GUARDED = [
   ['POST', '/kybernos-models/annotations/save', { key: 'groq/llama-3.3-70b', fields: { family: 'guard' } }],
   ['POST', '/kybernos-models/journal', { niveau: 'annotation', champ: 'x' }],
   ['POST', '/kybernos-models/key/check', { provider: 'openai', key: 'sk-test-0123456789abcdef' }],
+  ['POST', '/kybernos-models/pool', { route: 'acme', op: 'register' }],
   ['POST', '/kybernos-models/models/live', { route: 'opencode-go' }],
   ['POST', '/kybernos-models/models/probe', { route: 'opencode-go', model: 'm-1' }],
   ['POST', '/kybernos-models/models/declared', { route: 'opencode-go' }],
@@ -102,7 +104,13 @@ for (const [method, path, body] of GUARDED) {
   check(label + ': the right Origin and no cookie → 401', (await send({ origin: 'http://127.0.0.1:' + PORT })).status === 401)
   check(label + ': the right Origin and a forged cookie → 401', (await send({ origin: 'http://127.0.0.1:' + PORT, cookie: sessionCookie(undefined, { secret: OTHER_SECRET }) })).status === 401)
   check(label + ': nothing was written and nothing left the machine', snapshot() === before && outgoing === calls)
+  if (path === '/kybernos-models/pool') {
+    // The pool route reads the provider profile from settings and writes a vault value: give the accepted call a stand-in.
+    hostServices.settings = { describe: async () => [{ ns: 'llm-pi-ai', value: { providers: { acme: PROFILE } }, revision: 1 }], mutate: async () => ({ ok: true }) }
+    hostServices.credentials = { set: async () => {}, unset: async () => {} }
+  }
   const real = await send(browserHeaders())
+  if (path === '/kybernos-models/pool') { delete hostServices.settings; delete hostServices.credentials }
   check(label + ': the right Origin and the real cookie → accepted (' + real.status + ')', real.status === 200, real.body)
 }
 

@@ -31,6 +31,7 @@ import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, creationGpu, lecteurJson, maxima, scoresTexte } from './scores.mjs'
 import { createLocalReader } from './local-reader.mjs'
 import { TEAM_ID, TOURS_MAX, createChatRouting, creationsMaj, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
+import { createKeyPool } from '../kybernos-models/key-pool.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
 import { lecteurNotes } from './memoire.mjs'
 import { DEMO_NOMS, listeScenarios } from './demo.mjs'
@@ -242,7 +243,7 @@ const servicesDeLHote = (ctx) => {
     try { const svc = ctx.get(nom); if (svc !== undefined && svc !== null) return svc } catch (e) { /* read from the root below */ }
     try { const svc = ctx.root[nom]; return svc === null ? undefined : svc } catch (e) { return undefined }
   }
-  return { settings: service('settings'), credentials: service('credentials'), llm: service('llm') }
+  return { settings: service('settings'), credentials: service('credentials'), llm: service('llm'), clePool: createKeyPool({ file: join(dshHome(), 'kybernos-models', 'provider-keys.json') }) }
 }
 const modelesDeLHote = (ctx) => async () => modelesConnus(servicesDeLHote(ctx))
 
@@ -721,6 +722,8 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
   const notesMemoire = lecteurNotes(kybersRacine)
   const pool = creerPoolRoutage({ home, univers, reglagesFichier, horloge, llm })
   const journal = log || ((l) => console.log('[kybernos-auto] ' + l))
+  // Several keys per provider (kybernos-models/key-pool.mjs): read at each routing decision; outcomes are noted from the chat hooks.
+  const clePool = createKeyPool({ file: join(home, 'kybernos-models', 'provider-keys.json'), now: horloge, log: journal })
   // The providers whose key was refused, for every chat, the tasks and the teams (cles.mjs).
   const refuseesFichier = join(home, 'kybernos', 'refused-keys.json')
   const cles = creerClesRefusees({ lire: () => lireObjet(refuseesFichier), ecrire: (o) => writeFileAtomically(refuseesFichier, JSON.stringify(o) + '\n'), empreinte: async (route) => empreinteDeCle(route, await cleActuelle(route)), now: horloge, log: journal })
@@ -732,6 +735,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     clesRefusees: () => cles.routes(),
     refuserCle: (route) => cles.refuser(route),
     cleMarche: (route) => cles.marche(route),
+    clePool,
     reglagesBruts: () => lireObjet(reglagesFichier),
     catalogue: pool.lire,
     catalogueDecideurs: pool.lireTout,

@@ -39,6 +39,48 @@ window.__ModuleLoader__.load({
       const React = require('react')
       const h = React.createElement
 
+      // Provider key pool (routes /kybernos-models/pool): several keys for one provider. The key value goes once to the host,
+      // which writes it to the vault; the page never receives it again. Soft disable keeps the entry and its vault value.
+      const KbPoolSection = ({ route, ro }) => {
+        const [state, setState] = React.useState({ phase: 'loading', pools: {} })
+        const [key, setKey] = React.useState('')
+        const [label, setLabel] = React.useState('')
+        const [busy, setBusy] = React.useState(false)
+        const [msg, setMsg] = React.useState(null)
+        const load = () => {
+          fetch('/kybernos-models/pool', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setState({ phase: 'ready', pools: j && j.ok === true && j.pools ? j.pools : {} })).catch(() => setState({ phase: 'error', pools: {} }))
+        }
+        React.useEffect(() => { load() }, [route])
+        const post = async (body) => {
+          setBusy(true); setMsg(null)
+          try {
+            const r = await fetch('/kybernos-models/pool', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+            const j = await r.json().catch(() => null)
+            if (!j || j.ok !== true) { setMsg('Impossible : ' + String(j && j.error ? j.error : 'erreur')); return false }
+            load(); return true
+          } catch (e) { setMsg('Impossible : réseau'); return false } finally { setBusy(false) }
+        }
+        const keys = state.pools[route] || []
+        const nowMs = Date.now()
+        const rows = keys.map((e) => {
+          const cool = e.cooldownUntil != null && Date.parse(e.cooldownUntil) > nowMs
+          const badge = e.disabled === true ? 'désactivée' : (cool ? 'en pause' : 'active')
+          return h('div', { key: e.id, className: 'kbpv-pool-row', 'data-kbm': 'pool-key' },
+            h('span', { className: 'kbpv-pool-name' }, e.label || e.ref),
+            h('span', { className: 'kbpv-pool-state' }, badge),
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', disabled: ro === true || busy, 'data-kbm': e.disabled === true ? 'pool-enable' : 'pool-disable',
+              onClick: () => post({ route, op: e.disabled === true ? 'enable' : 'disable', ...(e.disabled === true ? {} : { id: e.id, reason: 'désactivée depuis AI Providers' }) }) }, e.disabled === true ? 'Réactiver' : 'Désactiver'))
+        })
+        return h('div', { className: 'kbpv-zone kbpv-pool', 'data-kbm': 'pool-section' },
+          h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, 'Clés (pool)'), h('span', null, 'Une clé par session (cache préservé) ; la clé déjà configurée devient la clé 1.'))),
+          msg !== null ? h('div', { className: 'kbpv-fail', role: 'alert', 'data-kbm': 'pool-msg' }, msg) : null,
+          rows.length > 0 ? h('div', { className: 'kbpv-pool-rows' }, rows) : null,
+          h('div', { className: 'kbpv-pool-add' },
+            h('input', { type: 'password', className: 'kbm-in-input kbpv-in', placeholder: 'Nouvelle clé API', autoComplete: 'off', 'data-kbm': 'pool-key-input', value: key, onChange: (ev) => setKey(ev.target.value) }),
+            h('input', { className: 'kbm-in-input kbpv-in', placeholder: 'Nom (optionnel)', autoComplete: 'off', 'data-kbm': 'pool-label-input', value: label, onChange: (ev) => setLabel(ev.target.value) }),
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kbm': 'pool-add', disabled: ro === true || busy || key.trim() === '', onClick: async () => { const ok = await post({ route, op: 'add', key: key.trim(), ...(label.trim() !== '' ? { label: label.trim() } : {}) }); if (ok) { setKey(''); setLabel('') } } }, 'Ajouter une clé')))
+      }
+
       // ── language: what Kybernos resolved, otherwise English ────────────────────
       // French is the French of the product (the locale id « kybernos », or any fr*); every other language, translated or not,
       // reads English. Read at CALL time, never at definition.
@@ -3158,7 +3200,7 @@ window.__ModuleLoader__.load({
         }, [listOpen])
         // The companion routes (a provider's custom models) are not providers of their own: the grid draws the provider, whose count includes them.
         const knownRoutes = KBM.routes.concat(KBM.parked.map((x) => x.slug))
-        const routes = kbProvRoutes().filter((route) => route !== 'kybernos-gpu' && !subscriptionFor(route))
+        const routes = kbProvRoutes().filter((route) => route !== 'kybernos-gpu' && !subscriptionFor(route) && !/-kbkey[2-9][0-9]*$/.test(route))
         const parkedShown = kbMParkedShown(KBM.parked, routes).filter((x) => x.slug !== 'kybernos-gpu' && !subscriptionFor(x.slug) && kbCompanionOf(x.slug, knownRoutes) === null)
         const taken = routes.concat(parkedShown.map((p) => p.slug))
         const ro = KBM.writable !== true
@@ -3361,6 +3403,7 @@ window.__ModuleLoader__.load({
           worker ? renderWay(worker, 'api') : null,
           // The key, what the provider says about it, the models (all of them, ticked as the route serves them) and the custom models.
           h(PvSheetBody, { d: dr, set: setD, route, keyState: ks, custom: dr.custom === true, ro, served }),
+          route === chatRoute ? null : h(KbPoolSection, { route, ro }),
           dr.custom === true || route === chatRoute ? null : renderCustomModels(route),
           route === chatRoute ? null : h('button', { type: 'button', className: 'kbpv-adv', 'data-kbm': 'pv-adv', 'aria-expanded': dr.adv === true ? 'true' : 'false', onClick: () => setD({ adv: dr.adv !== true }) }, Ic('chevron', 14), m('kb.pv.customized')),
           dr.adv === true ? h('div', { className: 'kbpv-advbox', 'data-kbm': 'pv-advbox' },
@@ -4282,6 +4325,11 @@ window.__ModuleLoader__.load({
         '[data-kb-native-nav]{display:none!important}',
         '.kbpv{display:flex;flex-direction:column;gap:10px}',
         '.kbpv-head{display:flex;align-items:center;gap:8px}',
+        '.kbpv-pool-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(127,127,127,.2)}',
+        '.kbpv-pool-name{flex:1;min-width:0;font-weight:600}',
+        '.kbpv-pool-state{font-size:12px;opacity:.75}',
+        '.kbpv-pool-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}',
+        '.kbpv-pool-add .kbpv-in{flex:1 1 160px;min-width:0}',
         '.kbpv-grow{flex:1}',
         '.kbpv-menuwrap{position:relative}',
         '.kbpv-ib{flex:none;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;border-radius:50%;color:var(--dsw-alias-label-secondary);cursor:pointer;padding:0}',
