@@ -448,6 +448,9 @@ body:not([data-ds-dark-theme]) .kbmd-input::placeholder{color:var(--dsw-alias-la
 .kbmd-ctx .kbmd-list{border:0;border-radius:0}
 .kbmd-crow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));min-width:0;color:var(--dsw-alias-label-primary,inherit)}
 .kbmd-ctx .kbmd-crow{padding:8px 0}
+.kbmd-ctx .kbmd-crow{flex-wrap:wrap;row-gap:4px}
+.kbmd-ctx .kbmd-crow>.kbmd-path{flex:1 1 max-content}
+.kbmd-ctx .kbmd-crow>.kbmd-ib:last-child{margin-left:auto}
 .kbmd-list>.kbmd-crow:first-child,.kbmd-list>.kbmd-none+.kbmd-crow{border-top:0}
 .kbmd-crow .kbmd-path{flex:1;min-width:0}
 .kbmd-ptxt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}

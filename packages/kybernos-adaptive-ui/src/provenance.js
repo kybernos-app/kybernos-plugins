@@ -49,9 +49,16 @@ export function exact(at) {
 }
 
 /** How long ago, in plain words: "à l'instant", "il y a 3 min", "il y a 2 h", "le 16/12 à 09:30". */
-export function ago(at, now) {
+export function ago(at, now, locale = "fr-FR") {
   if (!Number.isFinite(at) || !Number.isFinite(now)) return ""
   const d = Math.max(0, now - at)
+  if (locale === "en-US") {
+    if (d < 45000) return "just now"
+    if (d < HOUR) return `${Math.max(1, Math.round(d / MINUTE))} min ago`
+    if (d < DAY) return `${Math.floor(d / HOUR)} h ago`
+    const [day, hour] = parisParts(at).split(" ")
+    return `on ${day.slice(3, 5)}/${day.slice(0, 2)} at ${hour.replace("h", ":")}`
+  }
   if (d < 45000) return "à l’instant"
   if (d < HOUR) return `il y a ${Math.max(1, Math.round(d / MINUTE))} min`
   if (d < DAY) return `il y a ${Math.floor(d / HOUR)} h`
@@ -71,42 +78,47 @@ const badge = (key, label, tone, detail = "", at = null) => ({
  * The badge of a whole card, from its source.
  * card: { source: { kind, label } }, snapshotAt: epoch ms when the card is a dated « Bilan ».
  */
-export function cardProvenance({ source, snapshotAt = null }, now) {
+export function cardProvenance({ source, snapshotAt = null }, now, locale = "fr-FR") {
+  const en = locale === "en-US"
   if (snapshotAt !== null) {
     const old = now - snapshotAt > SNAPSHOT_STALE_MS
-    return badge("snapshot", old ? "Instantané ancien" : "Instantané", old ? "warn" : "neutral", `lu ${ago(snapshotAt, now)}`, snapshotAt)
+    const label = old ? (en ? "Old snapshot" : "Instantané ancien") : (en ? "Snapshot" : "Instantané")
+    return badge("snapshot", label, old ? "warn" : "neutral", (en ? "read " : "lu ") + ago(snapshotAt, now, locale), snapshotAt)
   }
-  if (!source || source.kind === "demo") return badge("demo", "Démo", "muted", "données fictives")
-  if (source.kind === "public") return badge("public", "Source publique", "neutral")
-  if (source.kind === "user") return badge("user", "Fourni par toi", "neutral", "non daté")
-  if (source.kind === "vault") return badge("vault", "Ta source privée", "ok", "via le coffre")
-  if (source.kind === "connector") return badge("connector", "Ton compte", "neutral", "fiche reliée")
-  return badge("tool", "Indiqué par l’IA", "warn", "non vérifié, non daté")
+  if (!source || source.kind === "demo") return badge("demo", en ? "Demo" : "Démo", "muted", en ? "fictional data" : "données fictives")
+  if (source.kind === "public") return badge("public", en ? "Public source" : "Source publique", "neutral")
+  if (source.kind === "user") return badge("user", en ? "Provided by you" : "Fourni par toi", "neutral", en ? "undated" : "non daté")
+  if (source.kind === "vault") return badge("vault", en ? "Your private source" : "Ta source privée", "ok", en ? "via the vault" : "via le coffre")
+  if (source.kind === "connector") return badge("connector", en ? "Your account" : "Ton compte", "neutral", en ? "linked record" : "fiche reliée")
+  return badge("tool", en ? "Reported by AI" : "Indiqué par l’IA", "warn", en ? "unverified, undated" : "non vérifié, non daté")
 }
 
 /**
  * The badge of a feed (Live node), from the status live.jsx computes.
  * status: live | polling | simulating | paused | snapshot | offline | loading; at: last reading (ms).
  */
-export function feedProvenance({ status, at = null, demo = false }, now) {
-  const when = Number.isFinite(at) ? ago(at, now) : ""
+export function feedProvenance({ status, at = null, demo = false }, now, locale = "fr-FR") {
+  const en = locale === "en-US"
+  const when = Number.isFinite(at) ? ago(at, now, locale) : ""
+  const last = when && (en ? "last read " : "dernière lecture ") + when
+  const updated = when && (en ? "updated " : "mis à jour ") + when
   switch (status) {
     case "live":
-      return badge("live", "En direct", "ok", when && `mis à jour ${when}`, at)
+      return badge("live", en ? "Live" : "En direct", "ok", updated, at)
     case "polling":
-      return badge("live", "Actualisé", "ok", when && `mis à jour ${when}`, at)
+      return badge("live", en ? "Refreshed" : "Actualisé", "ok", updated, at)
     case "simulating":
-      return badge("demo", "Simulation", "muted", "données fictives")
+      return badge("demo", "Simulation", "muted", en ? "fictional data" : "données fictives")
     case "paused":
-      return badge("stopped", "En pause", "warn", when && `dernière lecture ${when}`, at)
+      return badge("stopped", en ? "Paused" : "En pause", "warn", last, at)
     case "offline":
-      return badge("offline", "Hors ligne", "error", when && `dernière lecture ${when}`, at)
+      return badge("offline", en ? "Offline" : "Hors ligne", "error", last, at)
     case "loading":
-      return badge("loading", "Connexion…", "neutral")
+      return badge("loading", en ? "Connecting…" : "Connexion…", "neutral")
     default:
       return demo
-        ? badge("demo", "Démo", "muted", "données fictives")
-        : badge("stopped", "Flux arrêté", "warn", when && `dernière lecture ${when}`, at)
+        ? cardProvenance({}, now, locale)
+        : badge("stopped", en ? "Feed stopped" : "Flux arrêté", "warn", last, at)
   }
 }
 
@@ -114,13 +126,15 @@ export function feedProvenance({ status, at = null, demo = false }, now) {
  * The badge of a local table counter (counter.jsx).
  * data: undefined while reading, null when unavailable, else { count, at }; auto: periodic check on; every: seconds.
  */
-export function counterProvenance({ data, auto, every }, now) {
-  if (data === undefined) return badge("loading", "Lecture…", "neutral")
-  if (data === null) return badge("offline", "Indisponible", "error")
-  const when = `lu ${ago(data.at, now)}`
-  if (!auto) return badge("stopped", "Compteur en pause", "warn", when, data.at)
+export function counterProvenance({ data, auto, every }, now, locale = "fr-FR") {
+  const en = locale === "en-US"
+  if (data === undefined) return badge("loading", en ? "Loading…" : "Lecture…", "neutral")
+  if (data === null) return badge("offline", en ? "Unavailable" : "Indisponible", "error")
+  const when = (en ? "read " : "lu ") + ago(data.at, now, locale)
+  if (!auto) return badge("stopped", en ? "Counter paused" : "Compteur en pause", "warn", when, data.at)
   const late = now - data.at > Math.max(3 * every * 1000, 2 * MINUTE)
-  return badge("counter", late ? "Compteur en retard" : "Compteur local", late ? "warn" : "ok", when, data.at)
+  const label = late ? (en ? "Counter delayed" : "Compteur en retard") : (en ? "Local counter" : "Compteur local")
+  return badge("counter", label, late ? "warn" : "ok", when, data.at)
 }
 
 export const __test = { parisParts, pad }

@@ -600,6 +600,7 @@ body:not([data-ds-dark-theme]) .kb8-cmp .kb8-desc.kb8-none{color:var(--dsw-alias
 .kb8-cf-top{display:flex;align-items:center;gap:13px;min-width:0}
 .kb8-cf-txt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 .kb8-cf-sub{font-size:calc(var(--kb-fs)*13/15);color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb8-page[data-kb="spokes-sheet"] .kb8-cf-sub{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
 .kb8-cf-ic{position:relative;flex:0 0 auto;width:42px;height:42px;border-radius:calc(var(--dsw-radius-md,12px)*1.15);display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary)}
 .kb8-cf-ic svg{stroke-width:1.65}
 .kb8-cf-ic.s34{width:34px;height:34px;border-radius:calc(var(--dsw-radius-md,12px)*.93)}
@@ -1235,13 +1236,15 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-call-fields label{display:grid;gap:6px;min-width:0;flex:0 1 155px}
 .kba-call-fields input{box-sizing:border-box;width:100%;min-height:40px;padding:8px;font:inherit;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px}
 .kba-home{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.kba-home .kba-card{border-radius:16px;animation:none}
 .kba-home .kba-home-group{padding:0;gap:0}
 .kba-home-group h2{margin:0;padding:14px 16px;font-size:1em;font-weight:650;color:var(--dsw-alias-label-primary)}
 .kba-home .kba-jname,.kba-home .kba-jwhen{overflow-wrap:anywhere}
 .kba-home .kba-jwhen{max-width:48%}
 .kba-home .kba-jrow>svg{flex:none;color:var(--kybernos-accent)}
-.kba-home .kba-btn{align-self:center;margin:8px;min-height:40px}
+.kba-home .kba-btn{align-self:center;margin:0;min-height:36px}
 .kba-home>.kba-card.kba-jrow{border:1px solid var(--dsw-alias-border-l1);flex-direction:row}
+@media(max-width:600px){.kba-home .kba-btn{min-height:40px}}
 .kba-jcard{display:flex;flex-direction:column;padding:2px 0}
 .kba-jrow{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;width:100%;min-height:52px;padding:8px 16px;border:0;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
 .kba-jrow:first-child{border-top:0}
@@ -2107,10 +2110,11 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 .kb8-te-pane .kbm-root{background:transparent}
 .kb8-te-pane .kbm-root .kbm-mode{max-width:100%;flex-wrap:wrap;border-radius:18px}
 @media (max-width: 760px){.kb8-snav,[data-kb=team-sheet]>.kb8-snav{align-self:start;align-items:flex-start;border-right:0;padding:0 0 4px;margin-top:0}.kb8-snav-g{align-items:center;flex:none}.kb8-snav-i{flex:none;height:40px}}
+@media (max-width:760px){.kb8-page[data-kb="spokes-sheet"] .kb8-snav{flex-wrap:wrap;overflow-x:visible;row-gap:4px}.kb8-page[data-kb="spokes-sheet"] .kb8-snav-g{flex-wrap:wrap}.kb8-page[data-kb="spokes-sheet"] .kb8-snav-i{flex:0 0 auto}}
 .kbm-root .kbm-mhead.kbm-mhead-v5{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:12px}
 .kbm-mhead-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .kb8-radd-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px}
-.kbm-members.kbm-v-cards{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))!important}
+.kbm-members.kbm-v-cards{grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))!important}
 .kb8-danger{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:12px;border:1px solid var(--dsw-alias-state-error-primary)!important;background:none!important}
 .kb8-danger-ic{color:var(--dsw-alias-state-error-primary);margin-top:2px;flex:none}
 .kb8-danger-tx{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}

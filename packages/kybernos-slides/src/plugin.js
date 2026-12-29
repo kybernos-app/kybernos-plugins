@@ -97,8 +97,8 @@
 .kbsd-badge.run{background:#37B5C4;color:#08262a}
 /* white on #1f9d57 is 3.5:1 for 10.5px text; #0f1115 is 5.4:1 */
 .kbsd-badge.ia{background:#1f9d57;color:#0f1115}
-.kbsd-scene{flex:1;min-height:120px;display:flex;align-items:center;justify-content:center;
-  background:#e9e7e2;padding:10px;position:relative;overflow:hidden}
+.kbsd-scene{--kbsd-tools-band:28px;flex:1;min-height:120px;display:flex;align-items:center;justify-content:center;
+  background:#e9e7e2;padding:calc(10px + var(--kbsd-tools-band)) 10px 10px;position:relative;overflow:hidden}
 .kbsd-wrap{position:relative}
 .kbsd-stage{position:absolute;top:0;left:0;width:${L}px;height:${H}px;transform-origin:top left;
   border-radius:6px;overflow:hidden;box-shadow:0 6px 24px rgba(20,28,26,.18)}
@@ -143,7 +143,7 @@
 .kbsd-play{flex:none;width:26px;height:26px;border:0;border-radius:50%;background:#c94522;color:#fff;cursor:pointer;
   display:grid;place-items:center;font-size:10px;line-height:1}
 .kbsd-play:hover{background:#b43f1e}
-.kbsd-step{flex:none;width:22px;height:22px;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b68);cursor:pointer;border-radius:6px;font-size:11px}
+.kbsd-step{flex:none;width:30px;height:30px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b68);cursor:pointer;border-radius:6px;font-size:11px}
 .kbsd-step:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
 .kbsd-sp{border:0;background:transparent;font:inherit;font-size:10.5px;color:var(--dsw-alias-label-secondary,#6b6b68);padding:3px 5px;border-radius:5px;cursor:pointer}
 .kbsd-sp.on{background:color-mix(in srgb,var(--dsw-alias-label-primary,#1a1a1a) 12%,transparent);color:var(--dsw-alias-label-primary,#1a1a1a);font-weight:650}
@@ -152,7 +152,7 @@
 .kbsd-lab b{color:var(--dsw-alias-label-primary,#1a1a1a);font-weight:600}
 .kbsd-range{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#1a1a1a) 22%,transparent);outline:0}
 .kbsd-range::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#e1502a;border:2px solid #fff;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.kbsd-outils{position:absolute;top:10px;left:10px;z-index:25;display:flex;gap:2px;background:rgba(255,255,255,.94);
+.kbsd-outils{position:absolute;top:10px;left:10px;z-index:25;display:flex;flex-wrap:wrap;max-width:calc(100% - 20px);box-sizing:border-box;gap:2px;background:rgba(255,255,255,.94);
   border-radius:9px;padding:3px;box-shadow:0 3px 12px rgba(28,42,28,.16)}
 .kbsd-outils-idle{opacity:.85;transition:opacity .15s}
 .kbsd-outils-idle:hover,.kbsd-outils-idle:focus-within{opacity:1}
@@ -570,19 +570,29 @@
           const dispo = corps?.clientHeight ?? 0
           if (dispo >= 300) racineRef.current.style.height = dispo + 'px'
         }
+        const toolbar = el.querySelector('.kbsd-outils')
         const caler = () => {
           calerHauteur()
-          const w = el.clientWidth - 20
-          const hh = el.clientHeight - 20
+          // A second row can appear when the brush palette opens or a label is longer.
+          const band = toolbar === null ? 0 : toolbar.offsetHeight + 4
+          if (el.style.getPropertyValue('--kbsd-tools-band') !== band + 'px') el.style.setProperty('--kbsd-tools-band', band + 'px')
+          // Reserve the real CSS padding (including the top toolbar band) so
+          // the stage fits and centres below the absolutely positioned tools.
+          const cs = getComputedStyle(el)
+          const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+          const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+          const w = el.clientWidth - padX
+          const hh = el.clientHeight - padY
           const k = Math.max(0.05, Math.min(w / L, hh / H))
           if (Math.abs(k - S.echelle) > 0.001) { S.echelle = k; reveiller() }
         }
         caler()
         const ro = new ResizeObserver(caler)
         ro.observe(el)
+        if (toolbar !== null) ro.observe(toolbar)
         if (corps !== null) ro.observe(corps)
         return () => ro.disconnect()
-      }, [])
+      }, [S.deck !== null])
 
       // ── rendu du calque de traits ──────────────────────────────────────
       React.useEffect(() => {
@@ -746,7 +756,8 @@
         try {
           const wr = wrap.getBoundingClientRect()
           const rel = (r) => ({ x: r.left - wr.left, y: r.top - wr.top, w: r.width, h: r.height })
-          const barreOutils = wrap.querySelector('.kbsd-outils')
+          // The toolbar now lives in the scene, as a sibling above the scaled wrapper.
+          const barreOutils = sceneRef.current !== null ? sceneRef.current.querySelector('.kbsd-outils') : null
           const hr = host.getBoundingClientRect()
           host.style.maxWidth = Math.max(160, wr.width - 16) + 'px'
           const lieu = placerEditeur({
@@ -941,6 +952,22 @@
           (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h('span', { style: { flex: 'none', display: 'flex', alignItems: 'center' } }, h(window.__KB_HELP__.Help, { id: 'kybernos-slides' })) : null),
         ),
         h('div', { className: 'kbsd-scene', ref: sceneRef },
+          S.deck !== null ? h('div', { className: 'kbsd-outils' + (S.outil === 'voir' ? ' kbsd-outils-idle' : '') },
+                outils.map(([cle, label]) => h('button', {
+                  key: cle, className: 'kbsd-outil' + (S.outil === cle ? ' on' : ''),
+                  onClick: () => { S.outil = cle; S.edition = null; S.editionRect = null; reveiller() },
+                }, label)),
+                S.outil === 'pinceau'
+                  ? ['#F2C31A', '#E1502A', theme.accent, theme.ink].map((c) => h('button', {
+                      key: c, className: 'kbsd-coul' + (S.couleur === c ? ' on' : ''),
+                      style: { background: c, margin: '2px 2px' },
+                      onClick: () => { S.couleur = c; reveiller() },
+                    }))
+                  : null,
+                h('button', {
+                  className: 'kbsd-outil',
+                  onClick: () => { S.traits.set(S.vue, []); pousserTraits(S, S.vue); reveiller() },
+                }, kt('Tout effacer', 'Clear all'))) : null,
           S.deck === null
             ? h('div', { className: 'kbsd-empty' },
                 h('b', null, kt('Demande un deck au chat', 'Ask the chat for a deck')),
@@ -1000,22 +1027,6 @@
                       ]
                     : null,
                 ),
-                h('div', { className: 'kbsd-outils' + (S.outil === 'voir' ? ' kbsd-outils-idle' : '') },
-                      outils.map(([cle, label]) => h('button', {
-                        key: cle, className: 'kbsd-outil' + (S.outil === cle ? ' on' : ''),
-                        onClick: () => { S.outil = cle; S.edition = null; S.editionRect = null; reveiller() },
-                      }, label)),
-                      S.outil === 'pinceau'
-                        ? ['#F2C31A', '#E1502A', theme.accent, theme.ink].map((c) => h('button', {
-                            key: c, className: 'kbsd-coul' + (S.couleur === c ? ' on' : ''),
-                            style: { background: c, margin: '2px 2px' },
-                            onClick: () => { S.couleur = c; reveiller() },
-                          }))
-                        : null,
-                      h('button', {
-                        className: 'kbsd-outil',
-                        onClick: () => { S.traits.set(S.vue, []); pousserTraits(S, S.vue); reveiller() },
-                      }, kt('Tout effacer', 'Clear all'))),
               ),
         ),
         h('div', { className: 'kbsd-vignettes' },

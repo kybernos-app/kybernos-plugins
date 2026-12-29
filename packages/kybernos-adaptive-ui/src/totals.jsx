@@ -1,6 +1,7 @@
 import React from "react"
 import { tables } from "./counter.jsx"
 import { watchTotals, metrics, project } from "./totals.js"
+import { wt, panelLocale } from "./panel-lang.js"
 import css from "./counter.css"
 export function Totals() {
   const [open, show] = React.useState(false),
@@ -54,28 +55,30 @@ export function Totals() {
             show(!open)
           }}
         >
-          {open ? "Fermer le suivi" : "Suivre mes indicateurs"}
+          {open ? wt("Fermer le suivi", "Close tracking") : wt("Suivre mes indicateurs", "Track my metrics")}
         </button>
       </div>
       {open && (
         <>
           <small>
-            Nombre de lignes des tables locales · sans IA ni ouverture des fiches. Le suivi s’arrête à la
-            fermeture et se suspend en arrière-plan.
+            {wt(
+              "Nombre de lignes des tables locales · sans IA ni ouverture des fiches. Le suivi s’arrête à la fermeture et se suspend en arrière-plan.",
+              "Row counts of local tables · no AI and no records opened. Tracking stops when you close it and pauses in the background.",
+            )}
           </small>
           {!running &&
             result?.list &&
             (databases.size ? (
               <>
                 <select
-                  aria-label="Base à suivre"
+                  aria-label={wt("Base à suivre", "Database to track")}
                   value={db}
                   onChange={(e) => {
                     pick([])
                     choose(e.target.value)
                   }}
                 >
-                  <option value="">Choisir une base</option>
+                  <option value="">{wt("Choisir une base", "Choose a database")}</option>
                   {Array.from(databases, ([id, label]) => (
                     <option key={id} value={id}>
                       {label}
@@ -106,15 +109,15 @@ export function Totals() {
                       start(true)
                     }}
                   >
-                    Démarrer le suivi
+                    {wt("Démarrer le suivi", "Start tracking")}
                   </button>
                 </div>
               </>
             ) : (
-              <small>Aucune table métier compatible.</small>
+              <small>{wt("Aucune table métier compatible.", "No compatible business table.")}</small>
             ))}
-          {result === undefined && <small>Lecture en attente…</small>}
-          {result === null && <small role="alert">Source indisponible. Aucun chiffre affiché.</small>}
+          {result === undefined && <small>{wt("Lecture en attente…", "Loading…")}</small>}
+          {result === null && <small role="alert">{wt("Source indisponible. Aucun chiffre affiché.", "Source unavailable. No figures shown.")}</small>}
           {running && (
             <>
               {result?.data && (
@@ -122,29 +125,30 @@ export function Totals() {
                   {result.data.map(([label, count]) => (
                     <div key={label} className="kct-value">
                       <span>{label}</span>
-                      <strong>{count.toLocaleString("fr-FR")}</strong>
+                      <strong>{count.toLocaleString(panelLocale())}</strong>
                       <meter aria-label={label} min={0} max={max} value={count} />
                     </div>
                   ))}
                   <small>
-                    Lu le {new Date(result.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} · Paris
+                    {wt("Lu le ", "Read ")}
+                    {new Date(result.at).toLocaleString(panelLocale(), { timeZone: "Europe/Paris" })} · Paris
                   </small>
                 </div>
               )}
               <select
-                aria-label="Intervalle de suivi"
+                aria-label={wt("Intervalle de suivi", "Tracking interval")}
                 value={seconds}
                 onChange={(e) => every(Number(e.target.value))}
               >
                 {[30, 60, 300].map((s) => (
                   <option key={s} value={s}>
-                    {s === 30 ? "30 secondes" : `${s / 60} min`}
+                    {s === 30 ? wt("30 secondes", "30 seconds") : `${s / 60} min`}
                   </option>
                 ))}
               </select>
               <div className="kc-switch">
                 <button type="button" onClick={() => watcher.current?.refresh()}>
-                  Relire
+                  {wt("Relire", "Refresh")}
                 </button>
                 <button
                   type="button"
@@ -155,7 +159,7 @@ export function Totals() {
                     start(false)
                   }}
                 >
-                  Arrêter
+                  {wt("Arrêter", "Stop")}
                 </button>
               </div>
             </>

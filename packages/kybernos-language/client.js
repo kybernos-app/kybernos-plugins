@@ -67,7 +67,7 @@ window.__ModuleLoader__.load({
    This bundle is a REMOVABLE satellite: kybernos-theme can disappear from the
    profile without this page losing its layout. Same values, same DSH tokens. */
 [data-slot="settings.section"]:has(.kbln-page) { width: 100%; max-width: none; }
-.kbln-page{display:grid;grid-template-columns:1fr;gap:22px;max-width:760px;align-items:start}
+.kbln-page{display:grid;grid-template-columns:1fr;gap:22px;width:100%;max-width:760px;min-width:0;align-items:start}
 /* Light schemes: the muted sentences of the help steps are label-tertiary (3.7:1 on white); inside the page they read label-secondary (5.8:1). */
 body:not([data-ds-dark-theme]) .kbln-page{--dsw-alias-label-tertiary:var(--dsw-alias-label-secondary)}
 .kbln-main{display:flex;flex-direction:column;gap:22px;min-width:0}
@@ -133,7 +133,7 @@ body:not([data-ds-dark-theme]) .kbln-lang-en{color:var(--dsw-alias-label-seconda
 .kbln-bar>i{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary);transition:width .3s ease}
 .kbln-bar.sm{height:5px}
 .kbln-bar.done>i{background:var(--dsw-alias-state-success, #30a46c)}
-.kbln-prog-line{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
+.kbln-prog-line{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0;font-size:12px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
 .kbln-areas{display:grid;grid-template-columns:minmax(0,200px) 1fr 40px;gap:6px 12px;align-items:center;font-size:12px;color:var(--dsw-alias-label-secondary)}
 .kbln-areas>span:last-child,.kbln-areas>span.n{text-align:end;font-variant-numeric:tabular-nums}
 .kbln-note{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.5}
@@ -294,7 +294,7 @@ html[dir="rtl"] .kbln-slider{background:linear-gradient(to left,var(--dsw-alias-
 html[dir="rtl"] .kbln-sl-vl,html[dir="rtl"] .kbln-fsmeta,html[dir="rtl"] .kbln-prog-line b,
 html[dir="rtl"] code,html[dir="rtl"] pre{direction:ltr;unicode-bidi:isolate;text-align:left}
 html[dir="rtl"] .kbln-page{direction:rtl}
-@media (max-width:640px){.kbln-lang-top{flex-wrap:wrap}.kbln-lang-act{width:100%;box-sizing:border-box;justify-content:flex-start;padding-inline-start:46px}.kbln-tools,.kbln-tgl{opacity:1}.kbln-areas{grid-template-columns:1fr 60px}.kbln-set-row{flex-direction:column;align-items:flex-start}.kbln-prog,.kbln-detail{padding-inline-start:0}}
+@media (max-width:640px){.kbln-lang-top{flex-wrap:wrap}.kbln-lang-act{width:100%;max-width:100%;box-sizing:border-box;justify-content:flex-start;padding-inline-start:0}.kbln-tools,.kbln-tgl{opacity:1}.kbln-areas{grid-template-columns:minmax(0,1fr) 60px}.kbln-set-row{flex-direction:column;align-items:flex-start}.kbln-prog,.kbln-detail{padding-inline-start:0}}
 /* A phone (owner, 2026-11-26, « responsiveness »): the page's type follows the phone's, the tabs and « Add a language » take the width, a row's buttons share it at a finger's height, and a list with no frame around it. */
 @media (max-width:600px){
 .kbln-page{gap:16px}.kbln-bar-row{gap:10px}.kbln-tabs{flex:1}.kbln-tab{flex:1;height:44px;font-size:var(--kbmob-t-min,13px)}
@@ -302,7 +302,7 @@ html[dir="rtl"] .kbln-page{direction:rtl}
 .kbln-btn{height:44px;padding:0 14px;border-radius:12px;font-size:var(--kbmob-t-min,13px)}.kbln-btn.icon{width:44px;padding:0}
 .kbln-langs{border:0;background:transparent}.kbln-lang{padding:14px 0}.kbln-lang.on{padding-inline-start:12px}
 .kbln-lang-name{font-size:var(--kbmob-t-sub,14px)}.kbln-lang-en,.kbln-lang-meta,.kbln-hint,.kbln-al,.kbln-state,.kbln-prog-line{font-size:var(--kbmob-t-min,13px)}.kbln-state{height:32px}
-.kbln-lang-act{flex-wrap:wrap;padding-inline-start:46px}.kbln-lang-act>.kbln-btn:not(.icon){flex:1 1 auto}
+.kbln-lang-act{flex-wrap:wrap;padding-inline-start:0}.kbln-lang-act>.kbln-btn:not(.icon){flex:1 1 auto;max-width:100%}
 .kbln-tools{flex-wrap:wrap;flex:1 1 auto;min-width:0}.kbln-tools>.kbln-btn:not(.icon){flex:1 1 auto}
 }
 /* ── The quick choice: sheet, submenu list, second page, note ─────────────── */

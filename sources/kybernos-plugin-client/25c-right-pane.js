@@ -181,4 +181,15 @@
 .kbrgt-foot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 6px 6px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12.5px;box-shadow:0 8px 26px rgba(0,0,0,.28);cursor:default}
 .kbrgt-send{height:28px;padding:0 12px;border:0;border-radius:9px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 @media (pointer:coarse){.kbrgt-icon{width:40px;height:40px}.kbrgt-send,.kbrgt-btn{height:40px}.kbrgt-pin{width:32px;height:32px;margin:-16px 0 0 -16px}}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"]{height:auto;min-height:44px;padding:6px 8px 6px var(--dsh-dockkit-strip-inline-start,10px);align-items:center;flex-wrap:wrap;box-sizing:border-box}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] > [class*="_stripTabs"]{flex:0 1 auto;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;mask-image:none!important;-webkit-mask-image:none!important;animation:none!important;scroll-padding-inline:0}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] [data-dockkit-tab]{height:44px;min-height:44px;max-width:100%;padding-right:48px;box-sizing:border-box}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] [class*="_tabTitle"]{mask-image:none!important;-webkit-mask-image:none!important}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] [class*="_tabClose"]{width:44px;height:44px;top:0;right:0;justify-content:center;align-items:center}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] button,
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] [role="button"]{min-width:44px;min-height:44px}
+@media (max-width:390px){
+  [data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"]{row-gap:4px;align-content:flex-start}
+  [data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] > [class*="_stripTabs"]{flex:1 0 100%;width:100%}
+}
 `), 'kybernos: right pane styles')

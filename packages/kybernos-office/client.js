@@ -139,8 +139,8 @@ window.__ModuleLoader__.load({
 
       // ── the window ───────────────────────────────────────────────────────────────────────────────────────────────────────
       const CSS = `
-.kyo-wrap{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#111);font:14px/20px system-ui,sans-serif}
-.kyo-bar{container-type:inline-size;display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;min-height:46px;border-bottom:1px solid var(--dsw-alias-border-l2,#ddd);flex:none}
+.kyo-wrap{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;container-type:inline-size;background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#111);font:14px/20px system-ui,sans-serif}
+.kyo-bar{display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;min-height:46px;border-bottom:1px solid var(--dsw-alias-border-l2,#ddd);flex:none}
 .kyo-name{font-weight:600;font-size:14px;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kyo-ext{flex:none;margin-right:6px;padding:1px 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-3,#eee);color:var(--dsw-alias-label-secondary,#666);font-size:11px;font-weight:600;letter-spacing:.04em}
 .kyo-status{flex:1;min-width:0;color:var(--dsw-alias-label-secondary,#666);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -163,7 +163,18 @@ window.__ModuleLoader__.load({
 .kyo-btn.kyo-primary:disabled{background:transparent;border-color:var(--dsw-alias-border-l3,#bbb);color:inherit}
 .kyo-btn.kyo-sec{border-color:transparent}
 .kyo-ico{flex:none}
-@container (max-width:560px){.kyo-btn.kyo-sec{width:32px;padding:0}.kyo-btn.kyo-sec .kyo-lbl{display:none}}
+.kyo-actions{display:contents}
+/* The wrap is the container (a container cannot query itself): the bar and its buttons respond to the real width of the pane or window. */
+@container (max-width:560px){
+.kyo-bar{flex-wrap:wrap;padding:6px 10px 6px 12px;row-gap:6px;column-gap:6px}
+.kyo-name{flex:1 1 0;min-width:0;max-width:none;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.25}
+.kyo-status{flex:0 0 auto;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip}
+.kyo-actions{display:flex;flex:1 1 100%;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.kyo-actions .kyo-btn{padding:0 10px;gap:4px}
+.kyo-actions .kyo-btn.kyo-sec{width:32px;padding:0}
+.kyo-actions .kyo-q{padding:0}
+.kyo-btn.kyo-sec{width:32px;padding:0}.kyo-btn.kyo-sec .kyo-lbl{display:none}
+}
 @media (prefers-reduced-motion:reduce){.kyo-btn{transition:none}.kyo-status::before{animation:none!important}}
 .kyo-note{flex:none;padding:6px 12px;font-size:12px;background:var(--dsw-alias-bg-layer-2,#f5f5f5);border-bottom:1px solid var(--dsw-alias-border-l2,#ddd);color:var(--dsw-alias-label-secondary,#555)}
 .kyo-stage{flex:1;min-height:0;position:relative}
@@ -315,10 +326,14 @@ window.__ModuleLoader__.load({
         const undoBtn = btn(kt('Annuler l’enregistrement', 'Undo last save'), 'office-undo', () => undo(false), false, 'undo')
         const closeBtn = el('button', { type: 'button', class: 'kyo-btn', 'data-kb': 'office-close', onclick: () => requestClose() }, icon('close'), el('span', { class: 'kyo-lbl', text: kt('Fermer', 'Close') }))
         const editBtn = el('button', { type: 'button', class: 'kyo-btn kyo-primary', 'data-kb': 'office-edit', onclick: () => startEditing(), disabled: true }, icon('edit'), el('span', { class: 'kyo-lbl', text: kt('Modifier', 'Edit') }))
+        // All actions share one group so the narrow layout can move them onto their own row below the name and status.
+        const actions = embedded
+          ? el('div', { class: 'kyo-actions' }, editBtn, saveBtn, copyBtn, undoBtn, helpButton(stage))
+          : el('div', { class: 'kyo-actions' }, saveBtn, copyBtn, undoBtn, helpButton(stage), closeBtn)
         // Embedded: the viewer already says the file's name and closes itself, so the bar has the status, « Edit » and the save buttons only.
         const bar = embedded
-          ? el('div', { class: 'kyo-bar' }, statusEl, editBtn, saveBtn, copyBtn, undoBtn, helpButton(stage))
-          : el('div', { class: 'kyo-bar' }, nameEl, extEl, statusEl, saveBtn, copyBtn, undoBtn, helpButton(stage), closeBtn)
+          ? el('div', { class: 'kyo-bar' }, statusEl, actions)
+          : el('div', { class: 'kyo-bar' }, nameEl, extEl, statusEl, actions)
         const wrap = embedded
           ? el('div', { class: 'kyo-wrap kyo-embed', 'data-kb': 'office-embed', 'aria-label': String(name || path) }, bar, noteEl, stage)
           : el('div', { class: 'kyo-wrap', 'data-kb': 'office-window', role: 'dialog', 'aria-modal': 'true', 'aria-label': String(name || path) }, bar, noteEl, stage)

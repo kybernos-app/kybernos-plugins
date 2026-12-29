@@ -502,11 +502,11 @@ body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-al
 .kbac-page{display:flex;flex-direction:column;gap:20px;max-width:720px;min-width:0;margin-inline:0}
 .kbac-head{display:flex;flex-direction:column;min-width:0}
 .kbac-list{display:flex;flex-direction:column}
-.kbac-row{display:flex;align-items:center;gap:16px;padding:16px 0;border-top:1px solid var(--dsw-alias-border-l1)}
-.kbac-row-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
-.kbac-row-l{font-size:14px;font-weight:500;color:var(--dsw-alias-label-primary)}
-.kbac-row-d{font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
-.kbac-load{flex:0 0 auto;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary)}
+.kbac-row{display:flex;align-items:center;flex-wrap:wrap;gap:16px;padding:16px 0;border-top:1px solid var(--dsw-alias-border-l1);min-width:0;max-width:100%}
+.kbac-row-txt{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%;flex:1 1 auto}
+.kbac-row-l{font-size:14px;font-weight:500;color:var(--dsw-alias-label-primary);min-width:0;max-width:100%;overflow-wrap:anywhere}
+.kbac-row-d{font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary);min-width:0;max-width:100%;overflow-wrap:anywhere}
+.kbac-load{flex:0 1 auto;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary);max-width:100%}
 .kbac-gauge{--kbg:var(--dsw-alias-state-success-primary);flex:0 0 auto;display:inline-flex;align-items:center;gap:10px}
 .kbac-gauge-busy{--kbg:var(--dsw-alias-state-warn-primary)}
 .kbac-gauge-high{--kbg:var(--dsw-alias-state-error-primary)}
@@ -647,7 +647,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
 .kbac-seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);flex:none}
 .kbac-segb{border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:600;min-width:34px;height:28px;border-radius:999px;cursor:pointer}
 .kbac-segb.on{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 1px 3px rgba(20,20,19,.14)}
-@media (max-width:560px){.kbac-row{align-items:flex-start;flex-wrap:wrap}}
+@media (max-width:560px){.kbac-row{align-items:flex-start;flex-wrap:wrap}.kbac-row-txt{flex-basis:100%}.kbac-seg{max-width:100%;flex-wrap:wrap}}
 `), 'kybers: account section styles')
 
     // ── Team automations: styles (prefix kbta-), in team-automations.css served by the host (client.js stays under the repository's 4 MB cap); fetched once at start. ──

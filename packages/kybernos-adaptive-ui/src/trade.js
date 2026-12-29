@@ -229,12 +229,13 @@ export const present = (show, ...wishes) => wishes.find((w) => show.includes(w))
 export const nextOf = (show, now) => show[(show.indexOf(now) + 1) % show.length]
 
 /** The badge of a view: rows that came with the theme are never shown as the person's. */
-export function badgeOf({ data, at, failed }, ago) {
+export function badgeOf({ data, at, failed }, ago, locale = "fr-FR") {
   const badge = (key, tone, label, detail = "") => ({ key, tone, label, detail, title: detail || label })
-  if (!data) return failed ? badge("offline", "error", "Tables indisponibles") : badge("loading", "neutral", "Lecture…")
-  if (data.status !== "ready") return badge("tables", "muted", data.status === "empty" ? "Tables vides" : "Tables absentes")
-  if (failed) return badge("stopped", "warn", "Dernière lecture", ago)
-  if (data.samples === data.rows) return badge("demo", "muted", "Données d’exemple", "fournies avec le thème")
-  return badge("tables", "ok", "Tes Tables", "lu " + ago)
+  const en = locale === "en-US"
+  if (!data) return failed ? badge("offline", "error", en ? "Tables unavailable" : "Tables indisponibles") : badge("loading", "neutral", en ? "Reading…" : "Lecture…")
+  if (data.status !== "ready") return badge("tables", "muted", data.status === "empty" ? (en ? "Empty Tables" : "Tables vides") : (en ? "Missing Tables" : "Tables absentes"))
+  if (failed) return badge("stopped", "warn", en ? "Last read" : "Dernière lecture", ago)
+  if (data.samples === data.rows) return badge("demo", "muted", en ? "Sample data" : "Données d’exemple", en ? "provided with the theme" : "fournies avec le thème")
+  return badge("tables", "ok", en ? "Your Tables" : "Tes Tables", (en ? "read " : "lu ") + ago)
 }
 export const __test = { test }

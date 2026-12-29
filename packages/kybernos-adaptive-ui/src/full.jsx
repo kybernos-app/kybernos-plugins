@@ -1,12 +1,13 @@
 import React from "react"
 import { Plot, Rows } from "./trade.jsx"
 import { shown } from "./trade.js"
+import { panelLocale, panelWord, wt } from "./panel-lang.js"
 
-const locale = "fr-FR"
 const plain = (text) => String(text).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 
 /** A mini-app: what a widget holds, with every row, a search and the steps as filters. It reads and changes nothing by itself. */
 export function Full({ title, data, badge, act, bar, close }) {
+  const locale = panelLocale()
   const dialog = React.useRef(null)
   const [find, search] = React.useState("")
   const [step, pick] = React.useState(null)
@@ -23,23 +24,24 @@ export function Full({ title, data, badge, act, bar, close }) {
   const rows = list ? list.rows.map((row, i) => ({ row, i, words: list.columns.map((c) => shown(c, row[c.key], locale)).join(" ") })) : []
   const seen = rows.filter((r) => (!step || r.row[by.key] === step) && plain(r.words).includes(plain(find.trim())))
   const amount = (v) => shown(chart.field, v, locale)
+  const listTitle = list ? panelWord(list.title) : ""
   return (
     <dialog ref={dialog} className="ktv-full" aria-label={title} data-kb="kybernos-adaptive-ui-full" onCancel={(e) => { e.preventDefault(); close() }}>
       <header>
         <h3>{title}</h3>
-        <button type="button" onClick={close}>Fermer</button>
+        <button type="button" onClick={close}>{wt("Fermer", "Close")}</button>
       </header>
       <div className="ktv-page">
         {badge}
-        {ready && data.metrics.length > 0 && <dl className="ktv-kpis">{data.metrics.map((m, i) => <div key={i}><dd>{shown(m.field, m.value, locale)}</dd><dt>{m.label.fr}</dt></div>)}</dl>}
+        {ready && data.metrics.length > 0 && <dl className="ktv-kpis">{data.metrics.map((m, i) => <div key={i}><dd>{shown(m.field, m.value, locale)}</dd><dt>{panelWord(m.label)}</dt></div>)}</dl>}
         {list && (
           <section>
-            {list.title.fr !== title && <h4>{list.title.fr}</h4>}
+            {listTitle !== title && <h4>{listTitle}</h4>}
             <div className="ktv-find">
-              <input type="search" value={find} onChange={(e) => search(e.target.value)} placeholder="Chercher" aria-label="Chercher dans la liste" />
+              <input type="search" value={find} onChange={(e) => search(e.target.value)} placeholder={wt("Chercher", "Search")} aria-label={wt("Chercher dans la liste", "Search the list")} />
               {steps.length > 1 && (
-                <div className="kf-looks" role="group" aria-label="Étape">
-                  {[null, ...steps].map((o) => <button type="button" key={o?.key ?? ""} aria-pressed={step === (o?.key ?? null)} onClick={() => pick(o?.key ?? null)}>{o ? `${o.label} ${rows.filter((r) => r.row[by.key] === o.key).length}` : `Tout ${list.total}`}</button>)}
+                <div className="kf-looks" role="group" aria-label={wt("Étape", "Step")}>
+                  {[null, ...steps].map((o) => <button type="button" key={o?.key ?? ""} aria-pressed={step === (o?.key ?? null)} onClick={() => pick(o?.key ?? null)}>{o ? `${panelWord(o.label)} ${rows.filter((r) => r.row[by.key] === o.key).length}` : `${wt("Tout", "All")} ${list.total}`}</button>)}
                 </div>
               )}
             </div>
@@ -54,18 +56,18 @@ export function Full({ title, data, badge, act, bar, close }) {
                 )
               })}
             </ul>
-            {seen.length === 0 && <p className="ktv-hint">{rows.length ? "Aucune ligne ne correspond." : "Rien en ce moment."}</p>}
-            {list.total > rows.length && <p className="ktv-hint">{rows.length} sur {list.total}.</p>}
+            {seen.length === 0 && <p className="ktv-hint">{rows.length ? wt("Aucune ligne ne correspond.", "No matching rows.") : wt("Rien en ce moment.", "Nothing right now.")}</p>}
+            {list.total > rows.length && <p className="ktv-hint">{wt(`${rows.length} sur ${list.total}.`, `${rows.length} of ${list.total}.`)}</p>}
           </section>
         )}
         {chart && (
           <section>
-            <h4>{chart.title.fr}</h4>
+            <h4>{panelWord(chart.title)}</h4>
             <Plot points={chart.points} line={!!chart.every} text={amount} />
-            <Rows head={[chart.label, chart.field?.label ?? "Nombre"]} numeric={[false, true]} rows={chart.points.map((p) => [p.name ?? p.label, amount(p.value)])} />
+            <Rows head={[panelWord(chart.label), panelWord(chart.field?.label) || wt("Nombre", "Number")]} numeric={[false, true]} rows={chart.points.map((p) => [panelWord(p.name ?? p.label), amount(p.value)])} />
           </section>
         )}
-        {!ready && <p role="status">{data ? "Je ne trouve rien à lire dans tes Tables." : "Lecture…"}</p>}
+        {!ready && <p role="status">{data ? wt("Je ne trouve rien à lire dans tes Tables.", "I find nothing to read in your Tables.") : wt("Lecture…", "Loading…")}</p>}
       </div>
       {bar}
     </dialog>

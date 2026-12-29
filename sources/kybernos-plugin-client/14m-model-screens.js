@@ -10,8 +10,14 @@
     const kbOpenModels = (to) => {
       if (kbModelScreens() === null) return false
       kbModelsWant = { to: to, n: kbModelsWant.n + 1 }
-      if (document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])') !== null) kbCloseSettings()
+      const host = document.querySelector('[data-shortcut-modal="settings"]')
+      if (host !== null) {
+        const close = host.querySelector(':scope > [class$="_header"] button[class$="_close"]')
+        if (close !== null) close.click()
+        else if (typeof kbCloseSettings === 'function') kbCloseSettings()
+      }
       set({ view: 'ai-models', modelsGo: kbModelsWant.n })
+      try { if (typeof layoutSvc !== 'undefined' && layoutSvc !== null && typeof layoutSvc.selectPanel === 'function') layoutSvc.selectPanel('kybers') } catch (e) { /* the panel stays available */ }
       return true
     }
     // A link that asks for one of these pages of Settings opens the module; what the page of before was told in the session (which of its tabs) is kept.

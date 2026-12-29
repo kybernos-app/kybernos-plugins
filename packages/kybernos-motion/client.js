@@ -2730,7 +2730,7 @@ window.__ModuleLoader__.load({
         :where(.kbmt-root) button{font:inherit;color:inherit;cursor:pointer}
         .kbmt-root :focus-visible{outline:2px solid var(--k-acc);outline-offset:2px}
         .kbmt-ic{flex:none;display:block}
-        .kbmt-panel{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;background:var(--k-l1);overflow:hidden}
+        .kbmt-panel{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;background:var(--k-l1);overflow:hidden;container-type:inline-size}
         .kbmt-solo{display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--k-l1)}
         .kbmt-compact{display:block;background:#000}.kbmt-compact .kbmt-stage{margin:0;border-radius:0}
         .kbmt-bad{padding:12px;color:var(--k-t2)}
@@ -2744,6 +2744,13 @@ window.__ModuleLoader__.load({
         .kbmt-btn:hover{background:var(--k-l2)}
         .kbmt-btn.pri{background:var(--k-pri);border-color:var(--k-pri);color:var(--k-pri-ink)}
         .kbmt-btn.pri:hover{opacity:.9}
+        /* Narrow pane: keep the full title readable on its own row, actions below. */
+        @container (max-width:480px){
+          .kbmt-head{flex-wrap:wrap;align-items:flex-start}
+          .kbmt-title{flex:1 1 100%;width:100%}
+          .kbmt-title strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+          .kbmt-actions{flex:1 1 100%;flex-wrap:wrap}
+        }
         .kbmt-ibtn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--k-t2)}
         .kbmt-ibtn:hover{background:var(--k-l3);color:var(--k-t1)}
         .kbmt-stage{flex:none;margin:12px 12px 0;border-radius:8px;overflow:hidden;background:#000;box-shadow:0 0 0 1px var(--k-line2)}
@@ -2752,7 +2759,7 @@ window.__ModuleLoader__.load({
         .kbmt-transport{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:9px 12px 8px}
         .kbmt-solo .kbmt-transport{padding:0}
         .kbmt-play{width:30px;height:30px;border-radius:50%;border:0;background:var(--k-pri);color:var(--k-pri-ink);display:inline-flex;align-items:center;justify-content:center}
-        .kbmt-step{flex:none;width:22px;height:22px;border:0;background:transparent;color:var(--k-t2);cursor:pointer;border-radius:6px;font-size:11px}
+        .kbmt-step{flex:none;width:30px;height:30px;padding:0;border:0;background:transparent;color:var(--k-t2);cursor:pointer;border-radius:6px;font-size:11px}
         .kbmt-step:hover{background:var(--k-l3)}
         .kbmt-spd{border:0;background:transparent;font:inherit;font-size:10.5px;color:var(--k-t2);padding:3px 5px;border-radius:5px;cursor:pointer}
         .kbmt-spd.on{background:color-mix(in srgb,var(--k-t1) 12%,transparent);color:var(--k-t1);font-weight:650}

@@ -9,6 +9,7 @@ import { overlays } from "./overlays.js"
 import { PresetMenu } from "./preset-ui.jsx"
 import css from "./live.css"
 import { Provenance, useNow } from "./provenance.jsx"
+import { panelLocale } from "./panel-lang.js"
 import { feedProvenance } from "./provenance.js"
 
 const sources = {
@@ -265,7 +266,7 @@ function Feed({ feed, node, initial, readonly, formStore, id, versionKey, prefs,
                 ? "offline"
                 : "loading"
   const now = useNow()
-  const badge = feedProvenance({ status, at: data.at, demo }, now)
+  const badge = feedProvenance({ status, at: data.at, demo }, now, panelLocale())
   const empty = !data.points.length
   const said = status === "offline" || status === "ended" ? label.split("·").slice(1).join("·").trim() : ""
   const reason = empty && status === "offline" ? "pas encore de lecture" : said

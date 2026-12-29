@@ -1,8 +1,11 @@
 // What the ready views read, and the one thing they keep: a presentation the person raised the thumb for (sync.js takes it to their other browsers).
 import { readPage, tablesOf } from "./app.js"
 import { compute, findDb, objectsOf, viewId, BUCKETS } from "./trade.js"
+import { wt } from "./panel-lang.js"
 
 const KEY = "kybernos-adaptive-ui:views:v1"
+/** Browser error text follows the page language; hosts and unit tests without a page language keep the original French. */
+const ui = (fr, en) => (typeof document !== "undefined" && document?.documentElement?.lang ? wt(fr, en) : fr)
 
 async function get(path, signal) {
   const r = await fetch(path, { mode: "same-origin", credentials: "same-origin", redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) })
@@ -39,31 +42,33 @@ export const ownViews = shelf()
 export const ownApps = shelf()
 
 const PHONE_REFUSED = {
-  refused_on_phone: "Ce choix se fait sur ton ordinateur, pas depuis le téléphone.",
-  not_connected: "Connecte d’abord Kybernos à ton compte.",
-  snapshot_limit: "Tu as déjà trop de liens partagés. Arrête un partage, puis réessaie.",
-  snapshots_not_in_plan: "Ta formule ne permet pas encore d’envoyer tes widgets.",
-  network: "Le serveur ne répond pas. Réessaie dans un moment.",
+  get refused_on_phone() { return ui("Ce choix se fait sur ton ordinateur, pas depuis le téléphone.", "This choice is made on your computer, not from the phone.") },
+  get not_connected() { return ui("Connecte d’abord Kybernos à ton compte.", "First connect Kybernos to your account.") },
+  get snapshot_limit() { return ui("Tu as déjà trop de liens partagés. Arrête un partage, puis réessaie.", "You already have too many shared links. Stop sharing one, then try again.") },
+  get snapshots_not_in_plan() { return ui("Ta formule ne permet pas encore d’envoyer tes widgets.", "Your plan does not allow sending your widgets yet.") },
+  get network() { return ui("Le serveur ne répond pas. Réessaie dans un moment.", "The server is not responding. Try again in a moment.") },
 }
 /** The widgets on the phone: `state`, `connect` or `disconnect`. Null when this Kybernos does not offer it. */
 export async function askPhone(op, send = fetch) {
   const r = await send("/kybernos-adaptive-ui/phone", { method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error", headers: { "content-type": "application/json" }, body: JSON.stringify({ op }), signal: AbortSignal.timeout(40000) })
   if (r.status === 404 || !(r.headers.get("content-type") ?? "").includes("json")) return null
   const body = await r.json()
-  if (body.ok !== true) throw Error(PHONE_REFUSED[body.error] ?? "Ça n’a pas marché. Réessaie.")
+  if (body.ok !== true) throw Error(PHONE_REFUSED[body.error] ?? ui("Ça n’a pas marché. Réessaie.", "That did not work. Try again."))
   return body
 }
 
 const REFUSED = {
-  refused_on_phone: "Ce choix se fait sur ton ordinateur, pas depuis le téléphone.",
-  full: "Tu as déjà 24 widgets. Retires-en un pour garder celui-ci.",
-  unknown_widget: "Ce widget n’existe plus. Demande à Kaby de le refaire.",
-  full_apps: "Tu as déjà 12 Apps. Retires-en une pour créer celle-ci.",
-  unknown_app: "Cette App n’existe plus. Demande à Kaby de la refaire.",
-  not_a_widget: "Ce n’est pas le code d’un widget. Copie-le en entier, du début à la fin.",
+  get refused_on_phone() { return ui("Ce choix se fait sur ton ordinateur, pas depuis le téléphone.", "This choice is made on your computer, not from the phone.") },
+  get full() { return ui("Tu as déjà 24 widgets. Retires-en un pour garder celui-ci.", "You already have 24 widgets. Remove one to keep this one.") },
+  get unknown_widget() { return ui("Ce widget n’existe plus. Demande à Kaby de le refaire.", "This widget no longer exists. Ask Kaby to make it again.") },
+  get full_apps() { return ui("Tu as déjà 12 Apps. Retires-en une pour créer celle-ci.", "You already have 12 Apps. Remove one to create this one.") },
+  get unknown_app() { return ui("Cette App n’existe plus. Demande à Kaby de la refaire.", "This App no longer exists. Ask Kaby to make it again.") },
+  get not_a_widget() { return ui("Ce n’est pas le code d’un widget. Copie-le en entier, du début à la fin.", "This is not a widget code. Copy it in full, from start to finish.") },
 }
 const refusal = (body) =>
-  body?.error === "other_tables" ? `Les Tables de cet ordinateur n’ont pas ce que ce widget lit : ${body.tables.join(", ")}. Il faut les mêmes Tables, avec les mêmes champs.` : REFUSED[body?.error]
+  body?.error === "other_tables"
+    ? ui(`Les Tables de cet ordinateur n’ont pas ce que ce widget lit : ${body.tables.join(", ")}. Il faut les mêmes Tables, avec les mêmes champs.`, `This computer’s Tables do not have what this widget reads: ${body.tables.join(", ")}. It needs the same Tables with the same fields.`)
+    : REFUSED[body?.error]
 /** One choice of the person on a widget Kaby made for them: keep, remove, or look ({ size, show }). Answers the views as they are now. */
 export const changeWidget = (view, op, look = {}, send = fetch) => press({ id: view.id, op, ...look }, send)
 /** A widget made on another Kybernos, from the line its maker copied. */
@@ -77,7 +82,7 @@ async function press(what, send, path = "/kybernos-adaptive-ui/widgets", into = 
   }).catch(() => null)
   const body = await r?.json().catch(() => null)
   if (into === ownApps && body?.error === "full") body.error = "full_apps"
-  if (!body?.ok) throw Error(refusal(body) ?? "Le choix n’a pas été enregistré. Réessaie.")
+  if (!body?.ok) throw Error(refusal(body) ?? ui("Le choix n’a pas été enregistré. Réessaie.", "The choice was not saved. Try again."))
   into.set(body.views)
 }
 
@@ -119,8 +124,8 @@ export function readAgain() {
   for (const cb of moved) cb()
 }
 const MOVE_REFUSED = {
-  changed: "Cette ligne a changé entre-temps : rien n’a été modifié. Regarde où elle en est.",
-  refused_on_phone: "Ce changement se fait sur ton ordinateur, pas depuis le téléphone.",
+  get changed() { return ui("Cette ligne a changé entre-temps : rien n’a été modifié. Regarde où elle en est.", "This row changed in the meantime: nothing was modified. Check where it now stands.") },
+  get refused_on_phone() { return ui("Ce changement se fait sur ton ordinateur, pas depuis le téléphone.", "This change is made on your computer, not from the phone.") },
 }
 /** One row to another step, as the person in their own Tables. The row is read again first: one that moved meanwhile is left alone. */
 export async function moveRow(moves, id, from, to, send = fetch) {
@@ -129,7 +134,7 @@ export async function moveRow(moves, id, from, to, send = fetch) {
   const ask = async (path, init) => {
     const r = await send("/kybernos-db/" + path, { ...same, ...init, signal: AbortSignal.timeout(15000) }).catch(() => null)
     const body = await r?.json().catch(() => null)
-    if (!body?.ok) throw Error(MOVE_REFUSED[body?.error] ?? "Le changement n’a pas été enregistré. Réessaie.")
+    if (!body?.ok) throw Error(MOVE_REFUSED[body?.error] ?? ui("Le changement n’a pas été enregistré. Réessaie.", "The change was not saved. Try again."))
     return body
   }
   const { records } = await ask("records?" + at, { cache: "no-store" })

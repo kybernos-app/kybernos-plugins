@@ -467,7 +467,21 @@ window.__ModuleLoader__.load(((m) => {
         input.setAttribute('data-kb', 'search-input')
         input.setAttribute('autocomplete', 'off')
         input.setAttribute('spellcheck', 'false')
-        input.placeholder = kt('Chercher dans les chats, skills, mémoires…', 'Search chats, skills, memories…')
+        const fullPlaceholder = kt('Chercher dans les chats, skills, mémoires…', 'Search chats, skills, memories…')
+        const shortPlaceholder = kt('Chercher chats, skills…', 'Search chats, skills…')
+        input.placeholder = fullPlaceholder
+        const fitPlaceholder = () => {
+          let text = shortPlaceholder
+          try {
+            const style = getComputedStyle(input)
+            const ctx = document.createElement('canvas').getContext('2d')
+            ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+            const room = input.clientWidth - 4
+            if (ctx.measureText(fullPlaceholder).width <= room) text = fullPlaceholder
+            if (ctx.measureText(text).width > room) text = kt('Rechercher…', 'Search…')
+          } catch (e) { /* keep the short label */ }
+          if (input.placeholder !== text) input.placeholder = text
+        }
         top.appendChild(input)
         top.appendChild(el('span', 'kbsr-kbd', 'Esc'))
         // The close button of a touch screen, where there is no « Esc » key: not drawn (`display:none` above) unless the Theme's touch comfort asks for it, which then hides the « Esc » hint.
@@ -762,6 +776,8 @@ window.__ModuleLoader__.load(((m) => {
         }
         document.addEventListener('keydown', onKey, true)
         scrim.addEventListener('mousedown', (e) => { if (e.target === scrim) closeDialog() })
+        const placeholderObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(fitPlaceholder) : null
+        if (placeholderObserver !== null) placeholderObserver.observe(input)
 
         dlg = {
           scrim,
@@ -770,6 +786,7 @@ window.__ModuleLoader__.load(((m) => {
             document.removeEventListener('keydown', onKey, true)
             if (timer !== null) clearTimeout(timer)
             if (pollTimer !== null) clearTimeout(pollTimer)
+            if (placeholderObserver !== null) placeholderObserver.disconnect()
             S.seq += 1
             scrim.remove()
             dlg = null
@@ -778,6 +795,7 @@ window.__ModuleLoader__.load(((m) => {
         }
         document.body.appendChild(scrim)
         render()
+        fitPlaceholder()
         try { input.focus() } catch (e) { /* focus */ }
       }
 

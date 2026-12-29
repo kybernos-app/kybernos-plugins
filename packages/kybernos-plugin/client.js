@@ -23665,8 +23665,14 @@ select.kbgoalobs-input option{background:var(--dsw-alias-bg-layer-1);color:var(-
     const kbOpenModels = (to) => {
       if (kbModelScreens() === null) return false
       kbModelsWant = { to: to, n: kbModelsWant.n + 1 }
-      if (document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])') !== null) kbCloseSettings()
+      const host = document.querySelector('[data-shortcut-modal="settings"]')
+      if (host !== null) {
+        const close = host.querySelector(':scope > [class$="_header"] button[class$="_close"]')
+        if (close !== null) close.click()
+        else if (typeof kbCloseSettings === 'function') kbCloseSettings()
+      }
       set({ view: 'ai-models', modelsGo: kbModelsWant.n })
+      try { if (typeof layoutSvc !== 'undefined' && layoutSvc !== null && typeof layoutSvc.selectPanel === 'function') layoutSvc.selectPanel('kybers') } catch (e) { /* the panel stays available */ }
       return true
     }
     // A link that asks for one of these pages of Settings opens the module; what the page of before was told in the session (which of its tabs) is kept.
@@ -41275,10 +41281,22 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         if (cur === null) return undefined
         // Escape closes this window only, not the Settings under it; a menu or a window the page itself opened has the key first.
         const onKey = (ev) => {
-          if (ev.key !== 'Escape' || box.current === null) return
+          if (box.current === null || (ev.key !== 'Escape' && ev.key !== 'Tab')) return
           const top = Array.from(document.querySelectorAll('[aria-modal="true"]')).filter((x) => x.getClientRects().length > 0).pop()
           if (top !== undefined && top !== box.current && !top.contains(box.current)) return
-          ev.stopPropagation(); ev.preventDefault(); close()
+          if (ev.key === 'Escape') { ev.stopPropagation(); ev.preventDefault(); close(); return }
+          if (ev.key !== 'Tab' || top !== box.current) return
+          const focusable = Array.from(box.current.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')).filter((el) => {
+            if (el.disabled === true || el.getAttribute('tabindex') === '-1') return false
+            const r = el.getBoundingClientRect()
+            return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+          })
+          if (focusable.length === 0) { ev.preventDefault(); try { box.current.focus() } catch (e) { /* no layout */ } return }
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          const active = document.activeElement
+          if (ev.shiftKey && (active === first || active === box.current || !box.current.contains(active))) { ev.preventDefault(); last.focus() }
+          else if (!ev.shiftKey && (active === last || active === box.current || !box.current.contains(active))) { ev.preventDefault(); first.focus() }
         }
         window.addEventListener('keydown', onKey, true)
         try { if (box.current !== null) box.current.focus() } catch (e) { /* no layout */ }
@@ -41302,10 +41320,18 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     ctx.effect(() => styles.insert(`
 .kbsp-back{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.4)}
 .kbsp{position:relative;display:flex;flex-direction:column;width:min(860px,100%);max-height:min(820px,100%);min-height:220px;min-width:0;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 20px 60px rgba(0,0,0,.3);outline:none;overflow:hidden}
-.kbsp .kbsp-body{flex:1;min-height:0;overflow:auto;padding:24px;--kb-settings-corner:56px}
+.kbsp .kbsp-body{flex:1;min-height:0;overflow:auto;--kb-settings-corner:56px}
 .kbsp-x{position:absolute;top:14px;inset-inline-end:14px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:none;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .kbsp-x:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-@media (max-width:700px),(max-height:500px) and (pointer:coarse){.kbsp-back{padding:0}.kbsp{width:100%;height:100%;max-height:none;border:0;border-radius:0}.kbsp .kbsp-body{padding:16px;padding-top:calc(16px + env(safe-area-inset-top))}.kbsp-x{width:44px;height:44px;top:calc(6px + env(safe-area-inset-top));inset-inline-end:6px}}
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){.kbsp-back{padding:0}.kbsp{width:100%;height:100%;max-height:none;border:0;border-radius:0}.kbsp-x{width:44px;height:44px;top:calc(6px + env(safe-area-inset-top));inset-inline-end:6px}}
+[data-kb="settings-popup-box"] .kbsp-body{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:54px 24px 24px;overflow-y:auto;overflow-x:auto}
+[data-kb="settings-popup-box"] .kbsp-body .kbhp-title{font-size:27px!important;font-weight:700!important;line-height:1.2!important}
+[data-kb="settings-popup-box"] .kbsp-body .kbhp-head{min-width:0;max-width:100%}
+/* Wrap the wording, never the help control on its own. */
+[data-kb="settings-popup-box"] .kbsp-body .kbhp-head:has(>.kbhp-wrap){display:flex;align-items:center}
+[data-kb="settings-popup-box"] .kbsp-body .kbhp-head>.kbhp-wrap{flex:none}
+@media (max-width:340px){[data-kb="settings-popup-box"] .kbsp-body .kbhp-title{letter-spacing:-.025em;min-width:0}}
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){[data-kb="settings-popup-box"] .kbsp-body{padding:calc(58px + env(safe-area-inset-top)) 16px 16px}}
 `), 'kybers: settings popup styles')
     // ── Session panel tools: provider names, a card on hover, and the jobs that call an AI provider
     // The panel is narrow: a row shows the least it can, and the rest is one hover (a tap or Enter as well) away.
@@ -41706,6 +41732,17 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbrgt-foot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 6px 6px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12.5px;box-shadow:0 8px 26px rgba(0,0,0,.28);cursor:default}
 .kbrgt-send{height:28px;padding:0 12px;border:0;border-radius:9px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 @media (pointer:coarse){.kbrgt-icon{width:40px;height:40px}.kbrgt-send,.kbrgt-btn{height:40px}.kbrgt-pin{width:32px;height:32px;margin:-16px 0 0 -16px}}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"]{height:auto;min-height:44px;padding:6px 8px 6px var(--dsh-dockkit-strip-inline-start,10px);align-items:center;flex-wrap:wrap;box-sizing:border-box}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] > [class*="_stripTabs"]{flex:0 1 auto;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;mask-image:none!important;-webkit-mask-image:none!important;animation:none!important;scroll-padding-inline:0}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] [data-dockkit-tab]{height:44px;min-height:44px;max-width:100%;padding-right:48px;box-sizing:border-box}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] [class*="_tabTitle"]{mask-image:none!important;-webkit-mask-image:none!important}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] [class*="_tabClose"]{width:44px;height:44px;top:0;right:0;justify-content:center;align-items:center}
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] button,
+[data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] [role="button"]{min-width:44px;min-height:44px}
+@media (max-width:390px){
+  [data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"]{row-gap:4px;align-content:flex-start}
+  [data-sidebar-right-panel] [role="tablist"][class*="_tabStrip"] > [class*="_stripTabs"]{flex:1 0 100%;width:100%}
+}
 `), 'kybernos: right pane styles')
     // ── Browser tab, live view: a website that refuses frames, and Kaby's own pages (owner, 2026-12-26)
     // The tab's frame stays for the sites that accept it and for the pages of this computer. For the others the host asks the vault's browser (packages/kybernos-vault/hands-ops-view.mjs),
@@ -43914,10 +43951,18 @@ html:not([data-kb-mode-pref="creator"]) [role="menu"]:has([data-kb="fold-last"])
 `), 'kybers: teams chip styles')
     // Unified Settings page header and column geometry (720px max width).
     ctx.effect(() => styles.insert(`
+[class$="_options"] [data-slot="settings.section"]>div>header:has(>div>div>h2)>div>div>h2,
+[class$="_options"] [data-slot="settings.section"]>div>div>header:has(>div>div>h2)>div>div>h2,
 [class$="_options"] :is(h2[class*="_title"],h2[class*="_heading"],.kbhp-title){font-size:18px;font-weight:500;line-height:1.3;letter-spacing:-.01em;margin:0}
 [class$="_options"] :is(p[class*="_intro"],.kbsl-sub,.kbth-sub,.kb8-sub,.kbm-pagehead .kbm-sub){font-size:13px;font-weight:400;line-height:1.5;color:var(--dsw-alias-label-secondary);margin:6px 0 0;max-width:none}
 [class$="_options"] [data-slot="settings.section"]>:where(:not([data-slot-item])),
 [class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>*{width:100%;max-width:720px;margin-inline:0;box-sizing:border-box}
+@media (min-width:761px){
+[class$="_options"] [data-slot="settings.section"]>div>[class$="_section"]>[class$="_sectionHeader"]:has(>h2[class$="_title"]),
+[class$="_options"] [data-slot="settings.section"]>div>header:has(>div>div>h2),
+[class$="_options"] [data-slot="settings.section"]>div>div>header:has(>div>div>h2){padding-top:10px}
+[class$="_options"] [data-slot="settings.remoteConnection.content"]>section>h2{margin-top:10px}
+}
 [class$="_options"] [class*="_section"]>p[class*="_intro"]{margin:-6px 0 8px}
 [class$="_options"] .kb9-empty{border-radius:14px}
 [class$="_options"] .kbm-pill{border-radius:10px}
@@ -45658,6 +45703,7 @@ body:not([data-ds-dark-theme]) .kb8-cmp .kb8-desc.kb8-none{color:var(--dsw-alias
 .kb8-cf-top{display:flex;align-items:center;gap:13px;min-width:0}
 .kb8-cf-txt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 .kb8-cf-sub{font-size:calc(var(--kb-fs)*13/15);color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb8-page[data-kb="spokes-sheet"] .kb8-cf-sub{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
 .kb8-cf-ic{position:relative;flex:0 0 auto;width:42px;height:42px;border-radius:calc(var(--dsw-radius-md,12px)*1.15);display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary)}
 .kb8-cf-ic svg{stroke-width:1.65}
 .kb8-cf-ic.s34{width:34px;height:34px;border-radius:calc(var(--dsw-radius-md,12px)*.93)}
@@ -46293,13 +46339,15 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-call-fields label{display:grid;gap:6px;min-width:0;flex:0 1 155px}
 .kba-call-fields input{box-sizing:border-box;width:100%;min-height:40px;padding:8px;font:inherit;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px}
 .kba-home{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.kba-home .kba-card{border-radius:16px;animation:none}
 .kba-home .kba-home-group{padding:0;gap:0}
 .kba-home-group h2{margin:0;padding:14px 16px;font-size:1em;font-weight:650;color:var(--dsw-alias-label-primary)}
 .kba-home .kba-jname,.kba-home .kba-jwhen{overflow-wrap:anywhere}
 .kba-home .kba-jwhen{max-width:48%}
 .kba-home .kba-jrow>svg{flex:none;color:var(--kybernos-accent)}
-.kba-home .kba-btn{align-self:center;margin:8px;min-height:40px}
+.kba-home .kba-btn{align-self:center;margin:0;min-height:36px}
 .kba-home>.kba-card.kba-jrow{border:1px solid var(--dsw-alias-border-l1);flex-direction:row}
+@media(max-width:600px){.kba-home .kba-btn{min-height:40px}}
 .kba-jcard{display:flex;flex-direction:column;padding:2px 0}
 .kba-jrow{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;width:100%;min-height:52px;padding:8px 16px;border:0;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
 .kba-jrow:first-child{border-top:0}
@@ -47165,10 +47213,11 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 .kb8-te-pane .kbm-root{background:transparent}
 .kb8-te-pane .kbm-root .kbm-mode{max-width:100%;flex-wrap:wrap;border-radius:18px}
 @media (max-width: 760px){.kb8-snav,[data-kb=team-sheet]>.kb8-snav{align-self:start;align-items:flex-start;border-right:0;padding:0 0 4px;margin-top:0}.kb8-snav-g{align-items:center;flex:none}.kb8-snav-i{flex:none;height:40px}}
+@media (max-width:760px){.kb8-page[data-kb="spokes-sheet"] .kb8-snav{flex-wrap:wrap;overflow-x:visible;row-gap:4px}.kb8-page[data-kb="spokes-sheet"] .kb8-snav-g{flex-wrap:wrap}.kb8-page[data-kb="spokes-sheet"] .kb8-snav-i{flex:0 0 auto}}
 .kbm-root .kbm-mhead.kbm-mhead-v5{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:12px}
 .kbm-mhead-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .kb8-radd-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px}
-.kbm-members.kbm-v-cards{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))!important}
+.kbm-members.kbm-v-cards{grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))!important}
 .kb8-danger{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:12px;border:1px solid var(--dsw-alias-state-error-primary)!important;background:none!important}
 .kb8-danger-ic{color:var(--dsw-alias-state-error-primary);margin-top:2px;flex:none}
 .kb8-danger-tx{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
@@ -49121,11 +49170,11 @@ body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-al
 .kbac-page{display:flex;flex-direction:column;gap:20px;max-width:720px;min-width:0;margin-inline:0}
 .kbac-head{display:flex;flex-direction:column;min-width:0}
 .kbac-list{display:flex;flex-direction:column}
-.kbac-row{display:flex;align-items:center;gap:16px;padding:16px 0;border-top:1px solid var(--dsw-alias-border-l1)}
-.kbac-row-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
-.kbac-row-l{font-size:14px;font-weight:500;color:var(--dsw-alias-label-primary)}
-.kbac-row-d{font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
-.kbac-load{flex:0 0 auto;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary)}
+.kbac-row{display:flex;align-items:center;flex-wrap:wrap;gap:16px;padding:16px 0;border-top:1px solid var(--dsw-alias-border-l1);min-width:0;max-width:100%}
+.kbac-row-txt{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%;flex:1 1 auto}
+.kbac-row-l{font-size:14px;font-weight:500;color:var(--dsw-alias-label-primary);min-width:0;max-width:100%;overflow-wrap:anywhere}
+.kbac-row-d{font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary);min-width:0;max-width:100%;overflow-wrap:anywhere}
+.kbac-load{flex:0 1 auto;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary);max-width:100%}
 .kbac-gauge{--kbg:var(--dsw-alias-state-success-primary);flex:0 0 auto;display:inline-flex;align-items:center;gap:10px}
 .kbac-gauge-busy{--kbg:var(--dsw-alias-state-warn-primary)}
 .kbac-gauge-high{--kbg:var(--dsw-alias-state-error-primary)}
@@ -49266,7 +49315,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
 .kbac-seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);flex:none}
 .kbac-segb{border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:600;min-width:34px;height:28px;border-radius:999px;cursor:pointer}
 .kbac-segb.on{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 1px 3px rgba(20,20,19,.14)}
-@media (max-width:560px){.kbac-row{align-items:flex-start;flex-wrap:wrap}}
+@media (max-width:560px){.kbac-row{align-items:flex-start;flex-wrap:wrap}.kbac-row-txt{flex-basis:100%}.kbac-seg{max-width:100%;flex-wrap:wrap}}
 `), 'kybers: account section styles')
 
     // ── Team automations: styles (prefix kbta-), in team-automations.css served by the host (client.js stays under the repository's 4 MB cap); fetched once at start. ──

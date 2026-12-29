@@ -11,15 +11,16 @@ import { addWidget, changeWidget, keep, keptFor, moveRow, onKept, onMoved, ownVi
 import { Full } from "./full.jsx"
 import { count } from "./usage.js"
 import { codeOf } from "./carry.js"
+import { wt, panelLocale as locale, panelWord as word } from "./panel-lang.js"
 import css from "./trade.css"
 
-const SIZE = { small: "Petit", medium: "Moyen", large: "Grand" }
-const NAMES = { bar: "Barres", line: "Courbe", table: "Tableau" }
-// This module speaks French only for now: one language per card, whatever the theme also offers.
-const word = (text) => text.fr
-const locale = "fr-FR"
+const SIZE = { get small() { return wt("Petit", "Small") }, get medium() { return wt("Moyen", "Medium") }, get large() { return wt("Grand", "Large") } }
+const NAMES = { get bar() { return wt("Barres", "Bars") }, get line() { return wt("Courbe", "Line") }, get table() { return wt("Tableau", "Table") } }
+const STYLE_EN = { number: "Big number", ring: "Ring", curve: "Curve", split: "Breakdown", ranking: "Ranking", list: "List", steps: "Steps", agenda: "Agenda", activity: "Activity", board: "Board" }
+const rawFr = (text) => typeof text === "string" ? text : (text?.fr ?? text?.en ?? "")
+const styleName = (s) => wt(STYLES[s]?.fr ?? s, STYLE_EN[s] ?? s)
 const pinKey = (view) => JSON.stringify(["kabycard:view", cardOf(view).id])
-const pin = (view) => savePin({ key: pinKey(view), title: word(view.name), card: cardOf(view), variant: null })
+const pin = (view) => savePin({ key: pinKey(view), title: rawFr(view.name), card: cardOf(view), variant: null })
 const isPinned = (view) => {
   try {
     return listPins().some((p) => p.key === pinKey(view))
@@ -97,8 +98,12 @@ const Thumb = () => (
 )
 
 const ASK = {
-  figures: "Sur la carte de mon métier affichée ici, un chiffre me semble faux. Demande-moi lequel, puis relis mes Tables pour le vérifier. Ne change rien.",
-  card: "La carte de mon métier affichée ici n’est pas celle que je voulais. Demande-moi ce que je veux voir.",
+  get figures() {
+    return wt("Sur la carte de mon métier affichée ici, un chiffre me semble faux. Demande-moi lequel, puis relis mes Tables pour le vérifier. Ne change rien.", "On the business card shown here, one figure looks wrong to me. Ask me which one, then re-read my Tables to check it. Change nothing.")
+  },
+  get card() {
+    return wt("La carte de mon métier affichée ici n’est pas celle que je voulais. Demande-moi ce que je veux voir.", "The business card shown here is not the one I wanted. Ask me what I want to see.")
+  },
 }
 
 /** The rows of a view, read while the page is visible and again as soon as one of them moved. */
@@ -149,7 +154,7 @@ export function useUndo() {
 function useMoves(all, allowed) {
   const { busy, last, said, move, undo } = useUndo()
   const table = all?.list
-  const name = (row) => shown(table.columns.find((c) => c.type === "text") ?? table.columns[0], row[(table.columns.find((c) => c.type === "text") ?? table.columns[0]).key], locale)
+  const name = (row) => shown(table.columns.find((c) => c.type === "text") ?? table.columns[0], row[(table.columns.find((c) => c.type === "text") ?? table.columns[0]).key], locale())
   const act = allowed && table?.moves
     ? (i) => {
         const row = table.rows[i]
@@ -158,13 +163,13 @@ function useMoves(all, allowed) {
         const { moves } = table
         const id = table.ids[i]
         const who = name(row)
-        return { label: next.label, title: `${who} : passer à « ${next.label} »`, busy, run: (e) => e.isTrusted && move(moves, id, who, next) }
+        return { label: next.label, title: wt(`${who} : passer à « ${next.label} »`, `${who}: move to “${next.label}”`), busy, run: (e) => e.isTrusted && move(moves, id, who, next) }
       }
     : undefined
   const bar = said && (
     <div className="ktv-undo" role="status">
       <span>{said}</span>
-      {last && <button type="button" disabled={busy} onClick={undo}>Annuler</button>}
+      {last && <button type="button" disabled={busy} onClick={undo}>{wt("Annuler", "Cancel")}</button>}
     </div>
   )
   return { act, bar }
@@ -176,9 +181,9 @@ function Allow({ list: table, run }) {
   const words = steps.map((k) => by.options.find((o) => o.key === k).label)
   return (
     <div className="ktv-carry" data-kb="kybernos-adaptive-ui-allow">
-      <b>Autoriser les boutons de ce widget ?</b>
-      <p className="ktv-hint">Un bouton fait passer une ligne à l’étape suivante dans tes Tables : {words.join(" → ")}. Il ne change que « {by.label} », une ligne à la fois, quand tu appuies. Tu peux annuler juste après.</p>
-      <div className="ktv-do"><button type="button" className="main" onClick={run}>Autoriser</button></div>
+      <b>{wt("Autoriser les boutons de ce widget ?", "Allow this widget’s buttons?")}</b>
+      <p className="ktv-hint">{wt("Un bouton fait passer une ligne à l’étape suivante dans tes Tables : ", "A button moves one row to the next step in your Tables: ")}{words.join(" → ")}.{wt(" Il ne change que « ", " It only changes “")}{by.label}{wt(" », une ligne à la fois, quand tu appuies. Tu peux annuler juste après.", "”, one row at a time, when you press it. You can undo right after.")}</p>
+      <div className="ktv-do"><button type="button" className="main" onClick={run}>{wt("Autoriser", "Allow")}</button></div>
     </div>
   )
 }
@@ -207,23 +212,23 @@ export function View({ node, readonly, host, board = false }) {
   // What the person just asked Kaby for comes after an earlier press on this card.
   React.useEffect(() => change(null), [node.show])
 
-  if (views === undefined) return <p role="status">Lecture de la vue…</p>
-  if (views === null) return <p role="alert">Cette vue se lit dans Kybernos sur ton ordinateur, connecté à ton compte.</p>
-  if (!view) return <p role="status">{node.view.startsWith("mine:") ? "Ce widget n’existe plus. Demande à Kaby de le refaire." : "Cette vue venait d’un thème qui n’est plus installé."}</p>
+  if (views === undefined) return <p role="status">{wt("Lecture de la vue…", "Reading the view…")}</p>
+  if (views === null) return <p role="alert">{wt("Cette vue se lit dans Kybernos sur ton ordinateur, connecté à ton compte.", "This view is read in Kybernos on your computer, connected to your account.")}</p>
+  if (!view) return <p role="status">{node.view.startsWith("mine:") ? wt("Ce widget n’existe plus. Demande à Kaby de le refaire.", "This widget no longer exists. Ask Kaby to make it again.") : wt("Cette vue venait d’un thème qui n’est plus installé.", "This view came from a theme that is no longer installed.")}</p>
 
   const face = own && view.style ? faceOf(all, { style: view.style, title: view.name, size: view.size }) : null
   const looks = own ? fitting(all) : []
   const chart = face ? null : data?.chart
   const show = chart && present(chart.show, wish, node.show, kept)
-  const origin = own ? (view.kept ? "Dans My widgets" : "Créé pour toi, pas encore gardé") : !chart || show === (kept ?? chart.show[0])
-    ? kept && chart ? `Ta présentation : ${NAMES[kept].toLowerCase()}` : `Vue du métier ${word(view.theme)}`
-    : "Présentation changée pour cette carte seulement"
+  const origin = own ? (view.kept ? wt("Dans Mes widgets", "In My widgets") : wt("Créé pour toi, pas encore gardé", "Made for you, not kept yet")) : !chart || show === (kept ?? chart.show[0])
+    ? kept && chart ? wt(`Ta présentation : ${NAMES[kept].toLowerCase()}`, `Your view: ${NAMES[kept].toLowerCase()}`) : wt(`Vue du métier ${word(view.theme)}`, `${word(view.theme)} business view`)
+    : wt("Présentation changée pour cette carte seulement", "View changed for this card only")
   const attempt = (work, done) => {
     try {
       work()
       say(done)
     } catch (e) {
-      say(e?.message?.length > 12 && e.name === "Error" ? e.message : "Ce navigateur refuse d’enregistrer ce choix.")
+      say(e?.message?.length > 12 && e.name === "Error" ? e.message : wt("Ce navigateur refuse d’enregistrer ce choix.", "This browser refuses to save this choice."))
     }
   }
   const tellWidget = async (op, look, done) => {
@@ -241,25 +246,25 @@ export function View({ node, readonly, host, board = false }) {
     try {
       if (!view.kept) await changeWidget(view, "keep")
       await changeWidget(view, "allow")
-      say(view.kept ? "Autorisé." : "Autorisé. Le widget est gardé dans My widgets.")
+      say(view.kept ? wt("Autorisé.", "Allowed.") : wt("Autorisé. Le widget est gardé dans Mes widgets.", "Allowed. The widget is kept in My widgets."))
     } catch (e) {
       say(e.message)
     }
   }
   const up = () => {
     ask(false)
-    if (own) return like(show), tellWidget("look", { show }, "Retenu. Ce widget s’ouvrira comme ça.")
+    if (own) return like(show), tellWidget("look", { show }, wt("Retenu. Ce widget s’ouvrira comme ça.", "Kept. This widget will open like this."))
     if (kept === show) {
       change(show)
-      attempt(() => keep(view.id, null), "Oublié. La prochaine fois, la vue du métier reviendra.")
-    } else attempt(() => keep(view.id, show), "Retenu. La prochaine fois, cette vue s’ouvrira comme ça. Reclique sur le pouce pour annuler.")
+      attempt(() => keep(view.id, null), wt("Oublié. La prochaine fois, la vue du métier reviendra.", "Forgotten. Next time, the business view will return."))
+    } else attempt(() => keep(view.id, show), wt("Retenu. La prochaine fois, cette vue s’ouvrira comme ça. Reclique sur le pouce pour annuler.", "Kept. Next time, this view will open like this. Press it again to undo."))
   }
   const other = () => {
     ask(false)
     count("down_look", "View")
     change(nextOf(chart.show, show))
-    if (kept && !own) attempt(() => keep(view.id, null), "Voici une autre présentation. L’ancienne est oubliée. Lève le pouce si celle-ci te va.")
-    else say("Voici une autre présentation. Lève le pouce si elle te va.")
+    if (kept && !own) attempt(() => keep(view.id, null), wt("Voici une autre présentation. L’ancienne est oubliée. Lève le pouce si celle-ci te va.", "Here is another view. The previous one is forgotten. Approve it if this one suits you."))
+    else say(wt("Voici une autre présentation. Lève le pouce si elle te va.", "Here is another view. Approve it if it suits you."))
   }
   const tell = (text, event) => async (e) => {
     if (!e.isTrusted) return
@@ -267,49 +272,49 @@ export function View({ node, readonly, host, board = false }) {
     count(event, "View")
     try {
       await submit(host.ctx, host.sessionId, text)
-      say("Kaby te répond dans le chat.")
+      say(wt("Kaby te répond dans le chat.", "Kaby replies in the chat."))
     } catch {
-      say("Le message n’est pas parti. Dis-le à Kaby dans le chat.")
+      say(wt("Le message n’est pas parti. Dis-le à Kaby dans le chat.", "The message was not sent. Tell Kaby in the chat."))
     }
   }
   const choices = [
-    (chart?.show.length > 1 || looks.length > 1) && ["La présentation", looks.length > 1 ? () => { ask(false); count("down_look", "View"); choose(true) } : other],
-    host && ["Les chiffres", tell(ASK.figures, "down_figures")],
-    host && ["Ce n’est pas la bonne carte", tell(ASK.card, "down_card")],
+    (chart?.show.length > 1 || looks.length > 1) && [wt("La présentation", "The view"), looks.length > 1 ? () => { ask(false); count("down_look", "View"); choose(true) } : other],
+    host && [wt("Les chiffres", "The figures"), tell(ASK.figures, "down_figures")],
+    host && [wt("Ce n’est pas la bonne carte", "This is not the right card"), tell(ASK.card, "down_card")],
   ].filter(Boolean)
   const ready = data?.status === "ready"
-  const amount = (v) => (chart?.field ? shown(chart.field, v, locale) : v.toLocaleString(locale))
+  const amount = (v) => (chart?.field ? shown(chart.field, v, locale()) : v.toLocaleString(locale()))
 
   return (
     <div className="ktv" data-kb="kybernos-adaptive-ui-view" data-view={view.id} data-size={own ? view.size : undefined} data-status={data?.status ?? "reading"} data-show={show}>
       <style>{css}</style>
-      <Provenance badge={badgeOf({ data, at, failed }, ago(at, now))} live />
+      <Provenance badge={badgeOf({ data, at, failed }, ago(at, now, locale()), locale())} live />
       {!readonly && !face && <h3 className="ktv-title">{word(view.name)}</h3>}
       {own && ready && !readonly && (
-        <div className="ktv-seg ktv-size" role="group" aria-label="Taille du widget">
+        <div className="ktv-seg ktv-size" role="group" aria-label={wt("Taille du widget", "Widget size")}>
           {SIZES.map((s) => (
             <button type="button" key={s} aria-pressed={s === view.size} onClick={() => s !== view.size && tellWidget("look", { size: s }, "")}>{SIZE[s]}</button>
           ))}
         </div>
       )}
-      {face && <Face face={face} size={view.size} age={ago(at, now)} act={act} open={() => open(true)} />}
+      {face && <Face face={face} size={view.size} age={ago(at, now, locale())} act={act} open={() => open(true)} />}
       {own && bar}
       {own && all?.list?.moves && !view.allowed && <Allow list={all.list} run={allow} />}
       {full && <FullView view={view} close={() => open(false)} />}
       {choosing && looks.length > 0 && (
-        <div className="kf-looks" role="group" aria-label="Style du widget">
+        <div className="kf-looks" role="group" aria-label={wt("Style du widget", "Widget style")}>
           {[...looks, null].map((s) => (
-            <button type="button" key={s ?? "full"} aria-pressed={s === (face ? view.style : null)} onClick={() => tellWidget("look", { style: s }, "")}>{s ? STYLES[s].fr : "En détail"}</button>
+            <button type="button" key={s ?? "full"} aria-pressed={s === (face ? view.style : null)} onClick={() => tellWidget("look", { style: s }, "")}>{s ? styleName(s) : wt("En détail", "In detail")}</button>
           ))}
         </div>
       )}
       {data && !ready && (
         <>
-          <p>{data.status === "empty" ? "Tes Tables sont encore vides : il n’y a rien à montrer." :  own ? "Je ne trouve plus les Tables de ce widget." : "Je ne trouve pas les Tables de ce métier."}</p>
-          <p className="ktv-hint">Remplis-les, ou demande à Kaby d’importer un fichier. La vue se remplira toute seule.</p>
+          <p>{data.status === "empty" ? wt("Tes Tables sont encore vides : il n’y a rien à montrer.", "Your Tables are still empty: there is nothing to show yet.") : own ? wt("Je ne trouve plus les Tables de ce widget.", "I can no longer find the Tables for this widget.") : wt("Je ne trouve pas les Tables de ce métier.", "I cannot find the Tables for this business.")}</p>
+          <p className="ktv-hint">{wt("Remplis-les, ou demande à Kaby d’importer un fichier. La vue se remplira toute seule.", "Fill them, or ask Kaby to import a file. The view will fill itself.")}</p>
           {typeof window.__KB_OPEN__ === "function" && (
             <div className="ktv-act">
-              <button type="button" className="main" onClick={() => window.__KB_OPEN__({ view: "tables" })}>Ouvrir mes Tables</button>
+              <button type="button" className="main" onClick={() => window.__KB_OPEN__({ view: "tables" })}>{wt("Ouvrir mes Tables", "Open my Tables")}</button>
             </div>
           )}
         </>
@@ -320,7 +325,7 @@ export function View({ node, readonly, host, board = false }) {
             <dl className="ktv-kpis">
               {data.metrics.map((m, i) => (
                 <div key={i}>
-                  <dd>{m.field ? shown(m.field, m.value, locale) : m.value.toLocaleString(locale)}</dd>
+                  <dd>{m.field ? shown(m.field, m.value, locale()) : m.value.toLocaleString(locale())}</dd>
                   <dt>{word(m.label)}</dt>
                 </div>
               ))}
@@ -331,7 +336,7 @@ export function View({ node, readonly, host, board = false }) {
               <div className="ktv-bar">
                 <h4>{word(chart.title)}</h4>
                 {chart.show.length > 1 && (
-                  <div className="ktv-seg" role="group" aria-label="Présentation">
+                  <div className="ktv-seg" role="group" aria-label={wt("Présentation", "View")}>
                     {chart.show.map((s) => (
                       <button type="button" key={s} aria-pressed={s === show} onClick={() => { change(s); say("") }}>{NAMES[s]}</button>
                     ))}
@@ -339,11 +344,11 @@ export function View({ node, readonly, host, board = false }) {
                 )}
               </div>
               {show === "table" ? (
-                <Rows head={[chart.label, chart.field?.label ?? "Nombre"]} numeric={[false, true]} rows={chart.points.map((p) => [p.name ?? p.label, amount(p.value)])} />
+                <Rows head={[chart.label, chart.field?.label ?? wt("Nombre", "Count")]} numeric={[false, true]} rows={chart.points.map((p) => [p.name ?? p.label, amount(p.value)])} />
               ) : (
                 <Plot points={chart.points} line={show === "line"} text={amount} />
               )}
-              {chart.none > 0 && <p className="ktv-hint">{chart.none} sans « {chart.label} », hors du graphique.</p>}
+              {chart.none > 0 && <p className="ktv-hint">{wt(`${chart.none} sans « ${chart.label} », hors du graphique.`, `${chart.none} without “${chart.label}”, outside the chart.`)}</p>}
             </section>
           )}
           {!face && data.list && (
@@ -353,23 +358,23 @@ export function View({ node, readonly, host, board = false }) {
                 <Rows
                   head={data.list.columns.map((c) => c.label)}
                   numeric={data.list.columns.map((c) => ["number", "money"].includes(c.type))}
-                  rows={data.list.rows.map((r) => data.list.columns.map((c) => shown(c, r[c.key], locale)))}
+                  rows={data.list.rows.map((r) => data.list.columns.map((c) => shown(c, r[c.key], locale())))}
                 />
               ) : (
-                <p className="ktv-hint">Rien en ce moment.</p>
+                <p className="ktv-hint">{wt("Rien en ce moment.", "Nothing right now.")}</p>
               )}
-              {data.list.total > data.list.rows.length && <p className="ktv-hint">{data.list.rows.length} sur {data.list.total}.</p>}
+              {data.list.total > data.list.rows.length && <p className="ktv-hint">{wt(`${data.list.rows.length} sur ${data.list.total}.`, `${data.list.rows.length} of ${data.list.total}.`)}</p>}
             </section>
           )}
-          {data.samples > 0 && data.samples < data.rows && <p className="ktv-hint">{data.samples} lignes sur {data.rows} sont des exemples fournis avec le thème.</p>}
-          {data.unknown > 0 && <p className="ktv-hint">{data.unknown} lignes sur {data.rows} viennent d’une ancienne base : elles peuvent être des exemples.</p>}
-          {data.broken > 0 && <p className="ktv-hint">Une partie de cette vue manque : tes Tables n’ont plus le champ qu’elle lit.</p>}
-          {data.partial && <p className="ktv-hint">Table très longue : seules les premières lignes sont comptées.</p>}
+          {data.samples > 0 && data.samples < data.rows && <p className="ktv-hint">{wt(`${data.samples} lignes sur ${data.rows} sont des exemples fournis avec le thème.`, `${data.samples} of ${data.rows} rows are examples provided with the theme.`)}</p>}
+          {data.unknown > 0 && <p className="ktv-hint">{wt(`${data.unknown} lignes sur ${data.rows} viennent d’une ancienne base : elles peuvent être des exemples.`, `${data.unknown} of ${data.rows} rows come from an old database: they may be examples.`)}</p>}
+          {data.broken > 0 && <p className="ktv-hint">{wt("Une partie de cette vue manque : tes Tables n’ont plus le champ qu’elle lit.", "Part of this view is missing: your Tables no longer have the field it reads.")}</p>}
+          {data.partial && <p className="ktv-hint">{wt("Table très longue : seules les premières lignes sont comptées.", "Very long table: only the first rows are counted.")}</p>}
         </>
       )}
       {asking && (
-        <div className="ktv-ask" role="group" aria-label="Qu’est-ce qui ne va pas ?">
-          <p>Qu’est-ce qui ne va pas ?</p>
+        <div className="ktv-ask" role="group" aria-label={wt("Qu’est-ce qui ne va pas ?", "What’s wrong?")}>
+          <p>{wt("Qu’est-ce qui ne va pas ?", "What’s wrong?")}</p>
           {choices.map(([label, run]) => <button type="button" key={label} onClick={run}>{label}</button>)}
         </div>
       )}
@@ -377,16 +382,16 @@ export function View({ node, readonly, host, board = false }) {
         <span>{origin}</span>
         <span>
           {ready && chart?.show.length > 1 && (
-            <button type="button" className="ktv-thumb" aria-pressed={kept === show} aria-label="Garder cette présentation" title="Garder cette présentation" onClick={up}><Thumb /></button>
+            <button type="button" className="ktv-thumb" aria-pressed={kept === show} aria-label={wt("Garder cette présentation", "Keep this view")} title={wt("Garder cette présentation", "Keep this view")} onClick={up}><Thumb /></button>
           )}
-          {ready && looks.length > 1 && <button type="button" aria-expanded={choosing} onClick={() => choose(!choosing)}>Style</button>}
+          {ready && looks.length > 1 && <button type="button" aria-expanded={choosing} onClick={() => choose(!choosing)}>{wt("Style", "Style")}</button>}
           {ready && choices.length > 0 && (
-            <button type="button" className="ktv-thumb ktv-down" aria-pressed={asking} aria-expanded={asking} aria-label="Quelque chose ne va pas" title="Quelque chose ne va pas" onClick={() => ask(!asking)}><Thumb /></button>
+            <button type="button" className="ktv-thumb ktv-down" aria-pressed={asking} aria-expanded={asking} aria-label={wt("Quelque chose ne va pas", "Something is wrong")} title={wt("Quelque chose ne va pas", "Something is wrong")} onClick={() => ask(!asking)}><Thumb /></button>
           )}
-          {own && ready && <button type="button" onClick={() => open(true)}>Plein écran</button>}
-          {own && view.allowed && board && <button type="button" onClick={() => tellWidget("forbid", {}, "Les boutons sont retirés.")}>Retirer les boutons</button>}
-          {own && (view.kept ? board && <><button type="button" aria-expanded={sharing} onClick={() => share(!sharing)}>Partager</button><button type="button" onClick={() => tellWidget("remove", {}, "")}>Retirer</button></> : !readonly && <button type="button" className="main" onClick={() => tellWidget("keep", {}, "Gardé. Tu le retrouves dans My widgets.")}>Garder</button>)}
-          {!own && !readonly && (pinned ? <small>Dans My widgets</small> : <button type="button" onClick={() => attempt(() => pin(view), "Ajoutée à My widgets.")}>Épingler</button>)}
+          {own && ready && <button type="button" onClick={() => open(true)}>{wt("Plein écran", "Full screen")}</button>}
+          {own && view.allowed && board && <button type="button" onClick={() => tellWidget("forbid", {}, wt("Les boutons sont retirés.", "Buttons removed."))}>{wt("Retirer les boutons", "Remove buttons")}</button>}
+          {own && (view.kept ? board && <><button type="button" aria-expanded={sharing} onClick={() => share(!sharing)}>{wt("Partager", "Share")}</button><button type="button" onClick={() => tellWidget("remove", {}, "")}>{wt("Retirer", "Remove")}</button></> : !readonly && <button type="button" className="main" onClick={() => tellWidget("keep", {}, wt("Gardé. Tu le retrouves dans Mes widgets.", "Kept. Find it in My widgets."))}>{wt("Garder", "Keep")}</button>)}
+          {!own && !readonly && (pinned ? <small>{wt("Dans Mes widgets", "In My widgets")}</small> : <button type="button" onClick={() => attempt(() => pin(view), wt("Ajoutée à Mes widgets.", "Added to My widgets."))}>{wt("Épingler", "Pin")}</button>)}
         </span>
       </div>
       {sharing && <Share view={view} />}
@@ -400,7 +405,7 @@ function FullView({ view, close }) {
   const whole = React.useMemo(() => opened(view), [view])
   const { all, at, failed } = useRead(whole)
   const { act, bar } = useMoves(all, view.allowed)
-  return <Full title={word(view.name)} data={all} badge={<Provenance badge={badgeOf({ data: all, at, failed }, ago(at, useNow()))} live />} act={act} bar={bar} close={close} />
+  return <Full title={word(view.name)} data={all} badge={<Provenance badge={badgeOf({ data: all, at, failed }, ago(at, useNow(), locale()), locale())} live />} act={act} bar={bar} close={close} />
 }
 
 /** The widget goes as one line of text, by the way the person already talks to their team. Nothing is sent from here. */
@@ -409,14 +414,14 @@ function Share({ view }) {
   const code = codeOf(view)
   return (
     <div className="ktv-carry" data-kb="kybernos-adaptive-ui-share">
-      <b>Donner ce widget à ton équipe</b>
+      <b>{wt("Donner ce widget à ton équipe", "Share this widget with your team")}</b>
       <div className="ktv-two">
-        <div><b>Ce qui part</b><p>Le nom du widget et ce qu’il affiche</p></div>
-        <div><b>Ce qui reste chez toi</b><p>Les lignes de tes Tables</p></div>
+        <div><b>{wt("Ce qui part", "What is shared")}</b><p>{wt("Le nom du widget et ce qu’il affiche", "The widget name and what it shows")}</p></div>
+        <div><b>{wt("Ce qui reste chez toi", "What stays with you")}</b><p>{wt("Les lignes de tes Tables", "Your Tables rows")}</p></div>
       </div>
-      <p className="ktv-hint">Copie le code, puis colle-le dans « My widgets » sur l’ordinateur cloud de l’équipe ou chez un collègue. Le widget y lira les Tables de cet ordinateur-là.</p>
-      <input readOnly value={code} aria-label="Code du widget" onFocus={(e) => e.target.select()} />
-      <div className="ktv-do"><button type="button" className="main" onClick={() => navigator.clipboard.writeText(code).then(() => tell("Code copié."), () => tell("La copie n’a pas marché. Sélectionne le code et copie-le."))}>Copier le code</button></div>
+      <p className="ktv-hint">{wt("Copie le code, puis colle-le dans « Mes widgets » sur l’ordinateur cloud de l’équipe ou chez un collègue. Le widget y lira les Tables de cet ordinateur-là.", "Copy the code, then paste it into “My widgets” on the team’s cloud computer or on a colleague’s. The widget will read that computer’s Tables.")}</p>
+      <input readOnly value={code} aria-label={wt("Code du widget", "Widget code")} onFocus={(e) => e.target.select()} />
+      <div className="ktv-do"><button type="button" className="main" onClick={() => navigator.clipboard.writeText(code).then(() => tell(wt("Code copié.", "Code copied.")), () => tell(wt("La copie n’a pas marché. Sélectionne le code et copie-le.", "Copy failed. Select the code and copy it.")))}>{wt("Copier le code", "Copy code")}</button></div>
       <p className="ktv-say" role="status">{say}</p>
     </div>
   )
@@ -434,7 +439,7 @@ export function AddReceived() {
     try {
       await addWidget(code)
       type("")
-      tell("Ajouté. Il est dans « Créés pour toi ».")
+      tell(wt("Ajouté. Il est dans « Créés pour toi ».", "Added. It is in “Made for you”."))
     } catch (e) {
       tell(e.message)
     }
@@ -443,12 +448,12 @@ export function AddReceived() {
   return (
     <div className="ktv ktv-given" data-kb="kybernos-adaptive-ui-given">
       <style>{css}</style>
-      <button type="button" aria-expanded={open} onClick={() => show(!open)}>Ajouter un widget reçu</button>
+      <button type="button" aria-expanded={open} onClick={() => show(!open)}>{wt("Ajouter un widget reçu", "Add a received widget")}</button>
       {open && (
         <form className="ktv-carry" onSubmit={add}>
-          <label>Code du widget<input value={code} onChange={(e) => { type(e.target.value); tell("") }} placeholder="kaby-widget-1:…" autoComplete="off" spellCheck={false} /></label>
-          <p className="ktv-hint">Il lira les Tables de cet ordinateur. Tous ceux qui ouvrent cet ordinateur le verront.</p>
-          <div className="ktv-do"><button className="main" disabled={busy || !code.trim()}>Ajouter</button></div>
+          <label>{wt("Code du widget", "Widget code")}<input value={code} onChange={(e) => { type(e.target.value); tell("") }} placeholder="kaby-widget-1:…" autoComplete="off" spellCheck={false} /></label>
+          <p className="ktv-hint">{wt("Il lira les Tables de cet ordinateur. Tous ceux qui ouvrent cet ordinateur le verront.", "It will read this computer's Tables. Everyone who opens this computer will see it.")}</p>
+          <div className="ktv-do"><button className="main" disabled={busy || !code.trim()}>{wt("Ajouter", "Add")}</button></div>
         </form>
       )}
       <p className="ktv-say" role="status">{say}</p>
@@ -456,7 +461,7 @@ export function AddReceived() {
   )
 }
 
-const clock = (at) => new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+const clock = (at) => new Date(at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })
 /** The same widgets on the person's phone. The code is the key: it shows when it is asked for, and goes away. */
 function OnPhone() {
   const [phone, set] = React.useState(null)
@@ -471,7 +476,7 @@ function OnPhone() {
     try {
       set(await askPhone(op))
       show(op === "connect")
-      if (op === "disconnect") tell("C’est arrêté. Ton téléphone ne reçoit plus rien.")
+      if (op === "disconnect") tell(wt("C’est arrêté. Ton téléphone ne reçoit plus rien.", "Stopped. Your phone no longer receives anything."))
     } catch (e) {
       tell(e.message)
     }
@@ -479,19 +484,19 @@ function OnPhone() {
   }
   return (
     <div className="ktv-phone" data-kb="kybernos-adaptive-ui-phone">
-      <b>Sur ton téléphone</b>
-      <p className="ktv-hint">{phone.on ? (phone.error ? "Le dernier envoi n’a pas marché. Il reprend tout seul." : phone.sent ? `Dernier envoi à ${clock(phone.sent)}. Les chiffres partent tant que Kybernos est ouvert.` : "Les chiffres partent dans quelques minutes.") : "Retrouve ces widgets sur l’écran de ton téléphone. Les chiffres partent chiffrés : seul ton téléphone peut les lire."}</p>
+      <b>{wt("Sur ton téléphone", "On your phone")}</b>
+      <p className="ktv-hint">{phone.on ? (phone.error ? wt("Le dernier envoi n’a pas marché. Il reprend tout seul.", "The last send failed. It will retry on its own.") : phone.sent ? wt(`Dernier envoi à ${clock(phone.sent)}. Les chiffres partent tant que Kybernos est ouvert.`, `Last sent at ${clock(phone.sent)}. Figures are sent while Kybernos is open.`) : wt("Les chiffres partent dans quelques minutes.", "Figures will be sent in a few minutes.")) : wt("Retrouve ces widgets sur l’écran de ton téléphone. Les chiffres partent chiffrés : seul ton téléphone peut les lire.", "Find these widgets on your phone screen. Figures are sent encrypted: only your phone can read them.")}</p>
       {phone.on && open && (
         <div className="ktv-code">
-          <div role="img" aria-label="Code à scanner avec ton téléphone" dangerouslySetInnerHTML={{ __html: phone.qr }} />
-          <p>Scanne ce code avec l’appareil photo de ton téléphone, où l’app Kybernos est installée. Ne le montre à personne : il permet de lire tes widgets.</p>
+          <div role="img" aria-label={wt("Code à scanner avec ton téléphone", "Code to scan with your phone")} dangerouslySetInnerHTML={{ __html: phone.qr }} />
+          <p>{wt("Scanne ce code avec l’appareil photo de ton téléphone, où l’app Kybernos est installée. Ne le montre à personne : il permet de lire tes widgets.", "Scan this code with your phone camera where the Kybernos app is installed. Never show it to anyone: it gives access to your widgets.")}</p>
         </div>
       )}
       <div className="ktv-do">
-        {!phone.on && <button type="button" className="main" disabled={busy} onClick={() => ask("connect")}>Connecter mon téléphone</button>}
-        {phone.on && open && <button type="button" onClick={() => navigator.clipboard.writeText(phone.code).then(() => tell("Code copié."), () => tell("La copie n’a pas marché."))}>Copier le code</button>}
-        {phone.on && <button type="button" aria-expanded={open} onClick={() => show(!open)}>{open ? "Cacher le code" : "Afficher le code"}</button>}
-        {phone.on && <button type="button" disabled={busy} onClick={() => ask("disconnect")}>Arrêter</button>}
+        {!phone.on && <button type="button" className="main" disabled={busy} onClick={() => ask("connect")}>{wt("Connecter mon téléphone", "Connect my phone")}</button>}
+        {phone.on && open && <button type="button" onClick={() => navigator.clipboard.writeText(phone.code).then(() => tell(wt("Code copié.", "Code copied.")), () => tell(wt("La copie n’a pas marché.", "Copy failed.")))}>{wt("Copier le code", "Copy code")}</button>}
+        {phone.on && <button type="button" aria-expanded={open} onClick={() => show(!open)}>{open ? wt("Cacher le code", "Hide code") : wt("Afficher le code", "Show code")}</button>}
+        {phone.on && <button type="button" disabled={busy} onClick={() => ask("disconnect")}>{wt("Arrêter", "Stop")}</button>}
       </div>
       <p className="ktv-say" role="status">{say}</p>
     </div>
@@ -505,7 +510,7 @@ export function OwnWidgets() {
   return (
     <div className="ktv ktv-own" data-kb="kybernos-adaptive-ui-own">
       <style>{css}</style>
-      <h3>Créés pour toi</h3>
+      <h3>{wt("Créés pour toi", "Made for you")}</h3>
       {kept.map((v) => <section className="kp-tile" key={v.id}><View node={{ view: v.id }} board /></section>)}
       <OnPhone />
     </div>
@@ -524,8 +529,8 @@ export function ReadyViews() {
   return (
     <div className="ktv ktv-ready" data-kb="kybernos-adaptive-ui-ready">
       <style>{css}</style>
-      <h3>Vues prêtes pour ton métier</h3>
-      <p className="ktv-hint">Fournies par ton thème, remplies avec tes Tables.</p>
+      <h3>{wt("Vues prêtes pour ton métier", "Ready-made views for your work")}</h3>
+      <p className="ktv-hint">{wt("Fournies par ton thème, remplies avec tes Tables.", "Provided by your theme, filled with your Tables.")}</p>
       {themes.map((theme) => (
         <section key={theme}>
           <h4>{theme}</h4>
@@ -535,7 +540,7 @@ export function ReadyViews() {
                 <div><b>{word(v.name)}</b><small>{word(v.desc)}</small></div>
                 <button
                   type="button"
-                  aria-label={`Ajouter ${word(v.name)}`}
+                  aria-label={wt(`Ajouter ${word(v.name)}`, `Add ${word(v.name)}`)}
                   onClick={() => {
                     try {
                       pin(v)
@@ -545,7 +550,7 @@ export function ReadyViews() {
                     }
                   }}
                 >
-                  Ajouter
+                  {wt("Ajouter", "Add")}
                 </button>
               </li>
             ))}

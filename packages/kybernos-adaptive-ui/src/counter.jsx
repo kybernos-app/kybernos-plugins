@@ -3,6 +3,7 @@ import { monitor } from "./feed.js"
 import css from "./counter.css"
 import { Provenance, useNow } from "./provenance.jsx"
 import { counterProvenance } from "./provenance.js"
+import { wt, panelLocale } from "./panel-lang.js"
 
 // Fixed same-origin metadata endpoint. Never accept URLs, fields or bindings from chat.
 export async function tables(signal) {
@@ -81,15 +82,15 @@ function Count({ source }) {
     <>
       <div role="status" className="kct-value">
         {data === undefined ? (
-          "Lecture…"
+          wt("Lecture…", "Loading…")
         ) : data === null ? (
-          "Source indisponible. Actualise ou choisis une autre table."
+          wt("Source indisponible. Actualise ou choisis une autre table.", "Source unavailable. Refresh or choose another table.")
         ) : (
           <>
-            <strong>{data.count.toLocaleString("fr-FR")}</strong> ligne{data.count > 1 ? "s" : ""}
+            <strong>{data.count.toLocaleString(panelLocale())}</strong> {wt(data.count > 1 ? "lignes" : "ligne", data.count === 1 ? "row" : "rows")}
             <small>
-              Lu le{" "}
-              {new Date(data.at).toLocaleString("fr-FR", {
+              {wt("Lu le ", "Read ")}
+              {new Date(data.at).toLocaleString(panelLocale(), {
                 dateStyle: "short",
                 timeStyle: "medium",
                 timeZone: "Europe/Paris",
@@ -99,32 +100,32 @@ function Count({ source }) {
           </>
         )}
       </div>
-      <Provenance badge={counterProvenance({ data, auto, every }, now)} />
+      <Provenance badge={counterProvenance({ data, auto, every }, now, panelLocale())} />
       <small>
         {!auto
-          ? "Vérification arrêtée"
+          ? wt("Vérification arrêtée", "Checks paused")
           : stream
-            ? "À chaque changement de la base + vérification périodique"
-            : "Vérification périodique"}
+            ? wt("À chaque changement de la base + vérification périodique", "On every database change + periodic check")
+            : wt("Vérification périodique", "Periodic check")}
       </small>
       <select
-        aria-label="Fréquence de vérification"
+        aria-label={wt("Fréquence de vérification", "Check frequency")}
         disabled={!auto}
         value={every}
         onChange={(e) => interval(Number(e.target.value))}
       >
         {[30, 60, 300, 900].map((n) => (
           <option key={n} value={n}>
-            {n < 60 ? "30 secondes" : n / 60 + " min"}
+            {n < 60 ? wt("30 secondes", "30 seconds") : n / 60 + " min"}
           </option>
         ))}
       </select>
       <div className="kc-switch">
         <button type="button" onClick={() => feed.current?.refresh()}>
-          Actualiser
+          {wt("Actualiser", "Refresh")}
         </button>
         <button type="button" onClick={() => toggle(!auto)}>
-          {auto ? "Pause" : "Reprendre"}
+          {auto ? "Pause" : wt("Reprendre", "Resume")}
         </button>
       </div>
     </>
@@ -160,22 +161,22 @@ export function TableCounter() {
             show(!open)
           }}
         >
-          {open ? "Fermer le compteur" : "Suivre une table"}
+          {open ? wt("Fermer le compteur", "Close counter") : wt("Suivre une table", "Track a table")}
         </button>
       </div>
       {open && (
         <>
-          <small>Kybernos Tables · lecture seule, sans ouvrir les fiches.</small>
+          <small>{wt("Kybernos Tables · lecture seule, sans ouvrir les fiches.", "Kybernos Tables · read-only, without opening records.")}</small>
           {list === null ? (
-            "Chargement…"
+            wt("Chargement…", "Loading…")
           ) : list === false ? (
-            "Tables indisponibles dans ce profil."
+            wt("Tables indisponibles dans ce profil.", "Tables unavailable in this profile.")
           ) : !list.length ? (
-            "Aucune table active."
+            wt("Aucune table active.", "No active table.")
           ) : (
             <>
-              <select aria-label="Table à suivre" value={index} onChange={(e) => choose(e.target.value)}>
-                <option value="">Choisir une table…</option>
+              <select aria-label={wt("Table à suivre", "Table to track")} value={index} onChange={(e) => choose(e.target.value)}>
+                <option value="">{wt("Choisir une table…", "Choose a table…")}</option>
                 {list.map((s, i) => (
                   <option key={i} value={i}>
                     {s.label}

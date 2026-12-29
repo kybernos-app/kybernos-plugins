@@ -5567,6 +5567,9 @@ window.__ModuleLoader__.load({
         if (Number.isNaN(d.getTime())) return ''
         try { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } catch (e) { return d.toISOString().slice(11, 16) }
       }
+      const recetteUnavailable = (error) => error === 'no_module'
+        ? kt('Le suivi des recettes n’est pas disponible sur cet ordinateur. Tu peux lancer une recette depuis le chat.', 'Test-run progress is not available on this computer. You can still run tests from the chat.')
+        : kt('Le suivi des recettes est indisponible pour le moment. Réessaie dans un instant.', 'Test-run progress is unavailable right now. Try again in a moment.')
       const makeRecettePane = (React) => {
         const h = React.createElement
         const { useState, useEffect } = React
@@ -5591,7 +5594,7 @@ window.__ModuleLoader__.load({
           const loopActive = loop !== null && loop.stale !== true && loop.state !== 'idle'
           const loopTone = loopActive ? (loop.state === 'running' ? 'run' : 'ok') : 'idle'
           let loopLine = kt('Boucle inactive', 'Loop inactive')
-          let loopSub = kt('Aucun signal de la recette continue.', 'No continuous recette heartbeat.')
+          let loopSub = kt('Aucun signal de la recette continue.', 'No test-run heartbeat.')
           if (loopActive) {
             if (loop.state === 'running') {
               loopLine = kt('Boucle en cours', 'Loop running')
@@ -5604,7 +5607,7 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbrec', 'data-kb': 'recette-pane', 'data-loop': loop ? loop.state : 'off' },
             h('style', { 'data-plugin': '@local/kybernos-db' }, RECETTE_CSS),
             h('div', { className: 'kbrec-head' },
-              h('h3', { className: 'kbrec-title' }, kt('Recette continue', 'Continuous recette')),
+              h('h3', { className: 'kbrec-title' }, kt('Recette continue', 'Test runs')),
               data ? h('span', { className: 'kbrec-sub' }, kt('mis à jour ', 'updated ') + recetteClock(new Date(data.updatedAt).getTime())) : null),
             h('div', { className: 'kbrec-loop' },
               h('span', { className: 'kbrec-dot ' + loopTone }),
@@ -5612,11 +5615,11 @@ window.__ModuleLoader__.load({
             runs.length === 0
               ? h('div', { className: 'kbrec-empty' },
                 error !== null && data === null
-                  ? kt('Statut indisponible', 'Status unavailable') + ' (' + error + ')'
+                  ? recetteUnavailable(error)
                   : h(React.Fragment, null,
-                    kt('Aucune recette exécutée pour l’instant.', 'No recette run yet.'),
+                    kt('Aucune recette exécutée pour l’instant.', 'No test runs yet.'),
                     h('br', null),
-                    kt('Demande « fais la recette » ou lance un pack.', 'Ask for a recette or run a pack.')))
+                    kt('Demande « fais la recette » ou lance un pack.', 'Ask for a test run or launch a pack.')))
               : h('div', { className: 'kbrec-runs' }, runs.slice(0, 6).map((r) => {
                 const c = plain(r.count) ? r.count : {}
                 const tone = recetteTone(r)
@@ -5689,8 +5692,8 @@ window.__ModuleLoader__.load({
             ctx.effect(() => tabRegistry.register({
               id: RECETTE_TAB,
               kind: RECETTE_TAB,
-              title: () => kt('Recette', 'Test runs'),
-              guide: [{ title: () => kt('Recette continue', 'Continuous recette'), description: () => kt('Où en sont les recettes : test en cours, fait, reste à faire et statut.', 'Where test runs stand: current test, done, remaining and status.'), icon: tabIcon }],
+              title: () => kt('Recette continue', 'Test runs'),
+              guide: [{ title: () => kt('Recette continue', 'Test runs'), description: () => kt('Où en sont les recettes : test en cours, fait, reste à faire et statut.', 'Where test runs stand: current test, done, remaining and status.'), icon: tabIcon }],
             }), 'kybernos-db: recette tab type')
             ctx.effect(() => slots.inject(RECETTE_SLOT, () => slots.register({ name: RECETTE_SLOT, key: RECETTE_TAB }, RecettePane)), 'kybernos-db: recette pane')
           }

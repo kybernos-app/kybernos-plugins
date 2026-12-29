@@ -139,7 +139,7 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
 .kbmo-play{flex:none;width:26px;height:26px;border:0;border-radius:50%;background:#c94522;color:#fff;cursor:pointer;
   display:grid;place-items:center;font-size:10px;line-height:1}
 .kbmo-play:hover{background:#b43f1e}
-.kbmo-step{flex:none;width:22px;height:22px;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b68);cursor:pointer;border-radius:6px;font-size:11px}
+.kbmo-step{flex:none;width:30px;height:30px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b68);cursor:pointer;border-radius:6px;font-size:11px}
 .kbmo-step:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
 .kbmo-sp{border:0;background:transparent;font:inherit;font-size:10.5px;color:var(--dsw-alias-label-secondary,#6b6b68);padding:3px 5px;border-radius:5px;cursor:pointer}
 .kbmo-sp.on{background:color-mix(in srgb,var(--dsw-alias-label-primary,#1a1a1a) 12%,transparent);color:var(--dsw-alias-label-primary,#1a1a1a);font-weight:650}
@@ -1241,10 +1241,10 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
             },
           }, EN_COURS ? '\u23F8' : '\u25B6'),
           h('button', { className: 'kbmo-step', title: kt('Fin', 'End'), onClick: () => { POSE = total; EN_COURS = false; publier({ pose: total, enCours: false }); reveiller() } }, '\u25B6\u25B6'),
-          h('button', { className: 'kbmo-sp' + (VITESSE === 0.5 ? ' on' : ''), onClick: () => { VITESSE = 0.5; maj() } }, '0.5\u00D7'),
-          h('button', { className: 'kbmo-sp' + (VITESSE === 1 ? ' on' : ''), onClick: () => { VITESSE = 1; maj() } }, '1\u00D7'),
-          h('button', { className: 'kbmo-sp' + (VITESSE === 2 ? ' on' : ''), onClick: () => { VITESSE = 2; maj() } }, '2\u00D7'),
-          h('button', { className: 'kbmo-sp' + (VITESSE === 4 ? ' on' : ''), onClick: () => { VITESSE = 4; maj() } }, '4\u00D7'),
+          h('button', { className: 'kbmo-sp' + (VITESSE === 0.5 ? ' on' : ''), 'aria-pressed': VITESSE === 0.5, onClick: () => { VITESSE = 0.5; maj() } }, '0.5\u00D7'),
+          h('button', { className: 'kbmo-sp' + (VITESSE === 1 ? ' on' : ''), 'aria-pressed': VITESSE === 1, onClick: () => { VITESSE = 1; maj() } }, '1\u00D7'),
+          h('button', { className: 'kbmo-sp' + (VITESSE === 2 ? ' on' : ''), 'aria-pressed': VITESSE === 2, onClick: () => { VITESSE = 2; maj() } }, '2\u00D7'),
+          h('button', { className: 'kbmo-sp' + (VITESSE === 4 ? ' on' : ''), 'aria-pressed': VITESSE === 4, onClick: () => { VITESSE = 4; maj() } }, '4\u00D7'),
           h('span', { className: 'kbmo-badge' + (EN_COURS ? ' run' : '') }, total ? (EN_COURS ? pct + (langBase() === 'fr' ? ' %' : '%') : kt('Fini', 'Done')) : '\u2014'),
         ),
         h('div', { className: 'kbmo-track', style: { marginTop: '7px' } },
@@ -1306,6 +1306,7 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
           total ? h('div', { className: 'kbmo-tools' },
             h('button', {
               className: 'kbmo-tool' + (PINCEAU.on ? ' on' : ''),
+              'aria-pressed': PINCEAU.on,
               title: kt('Dessiner par-dessus — le chat relit tes traits et réajuste', 'Draw on top — the chat reads your strokes and adjusts the model'),
               onClick: () => { PINCEAU.on = !PINCEAU.on; PINCEAU.trait = null; maj() },
             }, '✎'),
@@ -1314,12 +1315,14 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
                   ...OUTILS_PEN.map((o) => h('button', {
                     key: o.id,
                     className: 'kbmo-tool' + (PINCEAU.outil === o.id ? ' on' : ''),
+                    'aria-pressed': PINCEAU.outil === o.id,
                     title: o.titre,
                     onClick: () => { PINCEAU.outil = o.id; PINCEAU.trait = null; PINCEAU.texte = null; maj() },
                   }, o.label)),
                   ...COULEURS_PEN.map((c) => h('button', {
                     key: c,
                     className: 'kbmo-coul' + (PINCEAU.coul === c ? ' on' : ''),
+                    'aria-pressed': PINCEAU.coul === c,
                     style: { background: c },
                     onClick: () => { PINCEAU.coul = c; maj() },
                   })),
@@ -1332,19 +1335,20 @@ function t(t,e,s){if(t&&t.length){const[n,o]=e,a=Math.PI/180*s,h=Math.cos(a),r=M
             }, kt('Effacer', 'Erase')),
             en2d
               ? [
-                  h('button', { className: 'kbmo-tool' + (CANEVAS.grille ? ' on' : ''), onClick: (e) => { CANEVAS.grille = !CANEVAS.grille; e.currentTarget.classList.toggle('on', CANEVAS.grille); reveiller() } }, kt('Grille', 'Grid')),
+                  h('button', { className: 'kbmo-tool' + (CANEVAS.grille ? ' on' : ''), 'aria-pressed': CANEVAS.grille, onClick: () => { CANEVAS.grille = !CANEVAS.grille; reveiller(); maj() } }, kt('Grille', 'Grid')),
                   h('button', {
                     className: 'kbmo-tool',
                     onClick: () => { CANEVAS.cam2d = { zoom: 1, dx: 0, dy: 0 }; reveiller() },
                   }, kt('Ajuster', 'Fit')),
                 ]
               : [
-                  h('button', { className: 'kbmo-tool' + (vue === 'iso' ? ' on' : ''), onClick: () => vueCam('iso') }, '3/4'),
-                  h('button', { className: 'kbmo-tool' + (vue === 'front' ? ' on' : ''), onClick: () => vueCam('front') }, kt('Face', 'Front')),
-                  h('button', { className: 'kbmo-tool' + (vue === 'top' ? ' on' : ''), onClick: () => vueCam('top') }, kt('Dessus', 'Top')),
+                  h('button', { className: 'kbmo-tool' + (vue === 'iso' ? ' on' : ''), 'aria-pressed': vue === 'iso', onClick: () => vueCam('iso') }, '3/4'),
+                  h('button', { className: 'kbmo-tool' + (vue === 'front' ? ' on' : ''), 'aria-pressed': vue === 'front', onClick: () => vueCam('front') }, kt('Face', 'Front')),
+                  h('button', { className: 'kbmo-tool' + (vue === 'top' ? ' on' : ''), 'aria-pressed': vue === 'top', onClick: () => vueCam('top') }, kt('Dessus', 'Top')),
                   h('button', {
                     className: 'kbmo-tool' + (CANEVAS.spin ? ' on' : ''),
-                    onClick: (e) => { CANEVAS.spin = !CANEVAS.spin; e.currentTarget.classList.toggle('on', CANEVAS.spin); reveiller() },
+                    'aria-pressed': CANEVAS.spin,
+                    onClick: () => { CANEVAS.spin = !CANEVAS.spin; reveiller(); maj() },
                   }, kt('Rotation', 'Spin')),
                 ]) : null),
         barre,

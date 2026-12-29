@@ -26,6 +26,7 @@ import { WorkTable } from "./work.jsx"
 import { Places } from "./places.jsx"
 import { LIMIT, listPins, savePin, removePin, subscribePins } from "./pins.js"
 import {Totals} from './totals.jsx'
+import { wt, panelLocale } from "./panel-lang.js"
 import { Board as PinnedBoard } from './board.jsx'
 import { keepInSync } from "./sync.js"
 import pinStyle from "./pins.css"
@@ -272,6 +273,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
   const provenance = cardProvenance(
     { source, snapshotAt: report ? parseParisStamp(source.label.split(" · ")[2]) : null },
     now,
+    panelLocale(),
   )
   const body = (
     <div className="kw-stack">
@@ -542,7 +544,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
   )
 }
 /** The name of the board, in the page's language (« kybernos » is the French of this product). */
-const boardName = () => (/^(fr|kybernos)/i.test(globalThis.document?.documentElement?.lang ?? "") ? "Mes widgets" : "My widgets")
+const boardName = () => wt("Mes widgets", "My widgets")
 
 export function Board() {
   const [items, setItems] = React.useState([]),
@@ -556,7 +558,7 @@ export function Board() {
         setRemove(null)
       } catch {
         setItems([])
-        setError("Tes épingles sont illisibles dans ce navigateur.")
+        setError(wt("Tes épingles sont illisibles dans ce navigateur.", "Your pins cannot be read in this browser."))
       }
     }
     refresh()
@@ -578,17 +580,17 @@ export function Board() {
           <Records />
         </>
       )}
-      <p>Copies datées, gardées sur cet ordinateur · actualisation manuelle, sauf les vues de ton métier, relues toutes les minutes</p>
+      <p>{wt("Copies datées, gardées sur cet ordinateur · actualisation manuelle, sauf les vues de ton métier, relues toutes les minutes", "Dated copies kept on this computer · refreshed manually, except your business views, re-read every minute")}</p>
       {error ? (
         <p role="alert">{error}</p>
       ) : !items.length ? (
-        <p>Choisis « Épingler » sur une carte pour la retrouver ici.</p>
+        <p>{wt("Choisis « Épingler » sur une carte pour la retrouver ici.", "Choose “Pin” on a card to find it here.")}</p>
       ) : null}
       {items.length>0&&<PinnedBoard items={items} render={item=>(
           <section className="kp-tile" key={item.key}>
             <h3>{item.title}</h3>
             {item.card.source?.kind !== "tables" && <time>
-              {new Date(item.at).toLocaleString("fr-FR", {
+              {new Date(item.at).toLocaleString(panelLocale(), {
                 timeZone: "Europe/Paris",
                 dateStyle: "short",
                 timeStyle: "short",
@@ -611,19 +613,19 @@ export function Board() {
                       try {
                         removePin(item.key)
                       } catch {
-                        setError("Impossible de retirer cette copie.")
+                         setError(wt("Impossible de retirer cette copie.", "Could not remove this copy."))
                       }
                     }}
                   >
-                    Confirmer le retrait
+                    {wt("Confirmer le retrait", "Confirm removal")}
                   </button>
                   <button type="button" onClick={() => setRemove(null)}>
-                    Annuler
+                    {wt("Annuler", "Cancel")}
                   </button>
                 </>
               ) : (
                 <button type="button" onClick={() => setRemove(item.key)}>
-                  Retirer
+                  {wt("Retirer", "Remove")}
                 </button>
               )}
             </Card>
@@ -770,7 +772,7 @@ export function Panel({ useTabInfo, useChat, sessionId }) {
           docked
         />
       ) : (
-        <p role="status">Retrouve la carte dans le fil pour charger son contenu.</p>
+        <p role="status">{wt("Retrouve la carte dans le fil pour charger son contenu.", "Find the card in the chat to load its contents.")}</p>
       )}
     </div>
   )
@@ -808,7 +810,7 @@ export function apply(ctx) {
             id: "kabycard-board",
             order: 75,
             title: boardName,
-            description: () => "Indicateurs locaux et widgets personnalisés",
+            description: () => wt("Indicateurs locaux et widgets personnalisés", "Local metrics and custom widgets"),
           },
         ],
       }),

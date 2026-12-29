@@ -320,8 +320,8 @@
 .kb9m .tile:hover .edit,.kb9m .tile:focus-visible .edit{opacity: 1;}
 .kb9m .tile .edit svg.i{width: 11px; height: 11px;}
 .kb9m .ttl{flex: 1 1 0%; min-width: 0px;}
-.kb9m .ttl .nm{display: flex; align-items: center; gap: 8px;}
-.kb9m .ttl h1{margin: 0px; font-size: 18px; line-height: 26px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+.kb9m .ttl .nm{display: flex; align-items: center; gap: 8px; flex-wrap:wrap;row-gap:4px;min-width:0}
+.kb9m .ttl h1{margin: 0px; font-size: 18px; line-height: 26px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width:0;max-width:100%}
 .kb9m .ttl .meta{font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary);}
 .kb9m .pill{display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; padding: 2px 9px; border-radius: 999px; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-secondary); white-space: nowrap; flex: 0 0 auto;}
 .kb9m .pill .d{width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-label-tertiary);}

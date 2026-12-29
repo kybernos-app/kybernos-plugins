@@ -2045,7 +2045,7 @@ window.__ModuleLoader__.load(((m) => {
       '.kar-try input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;color:var(--dsw-alias-label-primary);outline:none}',
       '.kar-trybtn{height:42px;padding:0 18px;font-size:13.5px}',
       '.kar-exs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}',
-      '.kar-tag{font:inherit;font-size:11.5px;line-height:22px;padding:0 10px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.kar-tag{font:inherit;font-size:11.5px;line-height:1.4;padding:5px 10px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;box-sizing:border-box;max-width:100%;height:auto;text-align:start;white-space:normal;overflow-wrap:anywhere}',
       '.kar-tag.on{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground);border-color:var(--dsw-alias-label-primary)}',
       // The result: what Kaby read, its chart (the decision model's JSON behind « Details ») and its pick side by side, then the ranking.
       '.kar-m6{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"a c" "b b";gap:14px;align-items:start}',

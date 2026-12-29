@@ -1,3 +1,7 @@
+chemin: complet
+raison: Fixing 23 defects and harmonizing 134 screens across 66 packages requires multiple batches touching shared Settings/shell UI, cross-package public rendering paths and broad regression tests.
+sensibles: packages/kybernos-plugin/client.js, sources/kybernos-plugin-client, packages/*/client.js
+
 path: complet
 raison: Standalone CRM and classic Sales render outside the native screen engine. Verify common action semantics in each renderer, including read-only and empty states, without changing persistence, access checks or the host bridge.
 

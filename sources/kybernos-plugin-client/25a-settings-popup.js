@@ -30,10 +30,22 @@
         if (cur === null) return undefined
         // Escape closes this window only, not the Settings under it; a menu or a window the page itself opened has the key first.
         const onKey = (ev) => {
-          if (ev.key !== 'Escape' || box.current === null) return
+          if (box.current === null || (ev.key !== 'Escape' && ev.key !== 'Tab')) return
           const top = Array.from(document.querySelectorAll('[aria-modal="true"]')).filter((x) => x.getClientRects().length > 0).pop()
           if (top !== undefined && top !== box.current && !top.contains(box.current)) return
-          ev.stopPropagation(); ev.preventDefault(); close()
+          if (ev.key === 'Escape') { ev.stopPropagation(); ev.preventDefault(); close(); return }
+          if (ev.key !== 'Tab' || top !== box.current) return
+          const focusable = Array.from(box.current.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')).filter((el) => {
+            if (el.disabled === true || el.getAttribute('tabindex') === '-1') return false
+            const r = el.getBoundingClientRect()
+            return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+          })
+          if (focusable.length === 0) { ev.preventDefault(); try { box.current.focus() } catch (e) { /* no layout */ } return }
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          const active = document.activeElement
+          if (ev.shiftKey && (active === first || active === box.current || !box.current.contains(active))) { ev.preventDefault(); last.focus() }
+          else if (!ev.shiftKey && (active === last || active === box.current || !box.current.contains(active))) { ev.preventDefault(); first.focus() }
         }
         window.addEventListener('keydown', onKey, true)
         try { if (box.current !== null) box.current.focus() } catch (e) { /* no layout */ }
@@ -57,8 +69,16 @@
     ctx.effect(() => styles.insert(`
 .kbsp-back{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.4)}
 .kbsp{position:relative;display:flex;flex-direction:column;width:min(860px,100%);max-height:min(820px,100%);min-height:220px;min-width:0;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);box-shadow:0 20px 60px rgba(0,0,0,.3);outline:none;overflow:hidden}
-.kbsp .kbsp-body{flex:1;min-height:0;overflow:auto;padding:24px;--kb-settings-corner:56px}
+.kbsp .kbsp-body{flex:1;min-height:0;overflow:auto;--kb-settings-corner:56px}
 .kbsp-x{position:absolute;top:14px;inset-inline-end:14px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:none;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .kbsp-x:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-@media (max-width:700px),(max-height:500px) and (pointer:coarse){.kbsp-back{padding:0}.kbsp{width:100%;height:100%;max-height:none;border:0;border-radius:0}.kbsp .kbsp-body{padding:16px;padding-top:calc(16px + env(safe-area-inset-top))}.kbsp-x{width:44px;height:44px;top:calc(6px + env(safe-area-inset-top));inset-inline-end:6px}}
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){.kbsp-back{padding:0}.kbsp{width:100%;height:100%;max-height:none;border:0;border-radius:0}.kbsp-x{width:44px;height:44px;top:calc(6px + env(safe-area-inset-top));inset-inline-end:6px}}
+[data-kb="settings-popup-box"] .kbsp-body{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:54px 24px 24px;overflow-y:auto;overflow-x:auto}
+[data-kb="settings-popup-box"] .kbsp-body .kbhp-title{font-size:27px!important;font-weight:700!important;line-height:1.2!important}
+[data-kb="settings-popup-box"] .kbsp-body .kbhp-head{min-width:0;max-width:100%}
+/* Wrap the wording, never the help control on its own. */
+[data-kb="settings-popup-box"] .kbsp-body .kbhp-head:has(>.kbhp-wrap){display:flex;align-items:center}
+[data-kb="settings-popup-box"] .kbsp-body .kbhp-head>.kbhp-wrap{flex:none}
+@media (max-width:340px){[data-kb="settings-popup-box"] .kbsp-body .kbhp-title{letter-spacing:-.025em;min-width:0}}
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){[data-kb="settings-popup-box"] .kbsp-body{padding:calc(58px + env(safe-area-inset-top)) 16px 16px}}
 `), 'kybers: settings popup styles')
