@@ -29877,7 +29877,72 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           count < items.length ? h('button', { type: 'button', className: 'kba-btn', onClick: () => setCount(count + 10) }, kbt('tasks.home.more')) : null))
     }
 
-    const KbTaskVersions = ({ task, onCreated }) => {
+    const KbTaskVersions = ({ task, onCreated, notify }) => {
+      const [snapshot, setSnapshot] = React.useState(null)
+      const [fields, setFields] = React.useState(null)
+      const [phase, setPhase] = React.useState('loading')
+      const [open, setOpen] = React.useState(false)
+      const [reload, setReload] = React.useState(0)
+      const lock = React.useRef(false)
+      const eligible = !!task.gate && !task.team && !task.cloud && !task.published
+      const text = key => kbt('tasks.proposal.' + key)
+      React.useEffect(() => {
+        if (!eligible) return
+        let alive = true
+        setPhase('loading')
+        host.call('kybers/tasks', { action: 'draft-read', id: task.id }).then(r => {
+          if (!alive) return
+          if (!r?.ok || !r.revision || !r.updatedAt) { setPhase('failed'); return }
+          setSnapshot(r)
+          setFields({ name: r.draft?.name ?? task.name, prompt: r.draft?.prompt ?? task.prompt })
+          setOpen(!!r.draft); setPhase('ready')
+        }).catch(() => { if (alive) setPhase('failed') })
+        return () => { alive = false }
+      }, [task.id, reload, eligible])
+      const draft = snapshot?.draft
+      const busy = phase === 'saving' || phase === 'loading'
+      const conflict = phase === 'conflict' || (snapshot && snapshot.updatedAt !== task.updatedAt)
+      const blocked = busy || conflict || phase === 'failed'
+      const changed = fields && (fields.name !== (draft ?? task).name || fields.prompt !== (draft ?? task).prompt)
+      const submit = async op => {
+        if (lock.current || blocked || !snapshot) return
+        lock.current = true; setPhase('saving')
+        try {
+          const r = await host.call('kybers/tasks', { action: 'draft-' + op, id: task.id, key: draft?.key ?? null,
+            revision: snapshot.revision, expectedUpdatedAt: snapshot.updatedAt, ...(op === 'save' ? { draft: fields } : {}) })
+          if (!r?.ok) { setPhase(r?.error === 'conflict' ? 'conflict' : r?.error === 'private content' ? 'private' : r?.error === 'unchanged' ? 'unchanged' : 'failed'); return }
+          if (op === 'publish') {
+            if (r.task?.active !== false || r.task.id !== task.id) { setPhase('failed'); return }
+            notify(text('published')); setOpen(false); setSnapshot(null); await onCreated(); setReload(n => n + 1); return
+          }
+          if (op === 'discard') { setReload(n => n + 1); return }
+          if (!r.draft?.key) { setPhase('failed'); return }
+          setSnapshot({ ...snapshot, draft: r.draft }); setFields({ name: r.draft.name, prompt: r.draft.prompt }); setPhase('saved')
+        } catch { setPhase('failed') } finally { lock.current = false }
+      }
+      const button = (key, click, disabled = false, primary = false) => h('button', { type: 'button', className: 'kba-btn' + (primary ? ' pri' : ''), 'data-kb': 'draft-' + key, disabled: busy || disabled, onClick: click }, text(key))
+      const field = (key, maxLength) => h('label', null, text(key), h(key === 'name' ? 'input' : 'textarea', {
+        'data-kb': 'draft-' + key, value: fields[key], maxLength, readOnly: !!blocked || !!draft?.stale, rows: key === 'prompt' ? 5 : undefined,
+        onChange: e => { setFields({ ...fields, [key]: e.target.value }); setPhase('ready') }
+      }))
+      return h('section', { className: 'kba-versions', 'data-kb': 'local-versions' },
+        eligible && (conflict || phase === 'failed') ? h('div', { className: 'kba-rule-controls', role: 'alert' }, text(conflict ? 'conflict' : 'failed'), button('reload', async () => { await onCreated(); setReload(n => n + 1) })) : null,
+        eligible && snapshot && fields ? (!open ? button(draft ? 'resume' : 'open', () => setOpen(true), blocked, true) : h('section', { className: 'kba-proposal' },
+          h('div', { className: 'kba-version-grid' },
+            h('div', { className: 'kba-card kba-version' }, h('strong', null, kbt('tasks.versions.current')), h('span', null, task.name), h('small', null, kbScheduleLabel(task)), h('pre', null, task.prompt)),
+            h('div', { className: 'kba-card kba-version' }, h('strong', null, text('title')), field('name', 120), field('prompt', 8000))),
+          h('p', null, text(draft?.stale ? 'stale' : 'info')),
+          ['saved','private','unchanged'].includes(phase) ? h('strong', { role: phase === 'saved' ? 'status' : 'alert' }, text(phase)) : null,
+          phase === 'confirm' || phase === 'remove' ? h('div', { className: 'kba-rule-controls' }, h('strong', null, text(phase)), button('cancel', () => setPhase('ready')), button(phase === 'confirm' ? 'accept' : 'delete', () => submit(phase === 'confirm' ? 'publish' : 'discard'), blocked, true)) :
+            h('div', { className: 'kba-rule-controls' },
+              !draft?.stale ? button('save', () => submit('save'), blocked || !changed || !fields.name.trim() || !fields.prompt.trim(), !draft || changed) : null,
+              draft && !draft.stale ? button('publish', () => setPhase('confirm'), blocked || changed, !changed) : null,
+              draft && !changed ? button('history', () => setOpen(false)) : null,
+              draft ? button('discard', () => setPhase('remove'), blocked) : button('cancel', () => { setOpen(false); setFields({ name: task.name, prompt: task.prompt }); setPhase('ready') })))) : null,
+        !open || !eligible ? h(KbVersionHistory, { key: task.updatedAt, task, onCreated }) : null)
+    }
+
+    const KbVersionHistory = ({ task, onCreated }) => {
       const [history, setHistory] = React.useState(null)
       const [selected, setSelected] = React.useState(0)
       const [phase, setPhase] = React.useState('loading')
@@ -29905,7 +29970,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       }
       const preview = (label, data, revision) => h('section', { className: 'kba-card kba-version' },
         h('strong', null, label), kbRevisionLabel(revision), h('span', null, data.name), h('small', null, kbScheduleLabel(data)), h('pre', null, data.prompt))
-      return h('section', { className: 'kba-versions', 'data-kb': 'local-versions' },
+      return h(React.Fragment, null,
         h('p', null, kbt('tasks.versions.info')),
         !row ? h('div', null, kbRevisionLabel(history.revision), h('p', null, kbt('tasks.versions.empty'))) : h(React.Fragment, null,
           h('select', { 'aria-label': kbt('tasks.versions.previous'), value: selected, disabled: phase !== 'ready', onChange: e => setSelected(Number(e.target.value)) },
@@ -30614,7 +30679,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const viewBtns = [viewBtn('flow', 'flowView'), viewBtn('text', 'textView'), viewBtn('code', 'codeView')]
         const frame = (inner) => h('div', { className: 'kbfc kbfc-frame', 'data-kb': 'flow-frame' }, h('div', { className: 'kbfc-body' }, inner), h('div', { className: 'kbfc-tools' }, viewBtns), h('span', { className: 'kbfc-note' }, kbt('tasks.flow.hint')))
         const folderOf = (() => { const c = kbWsChoice(t.workspaceHint, kbPinsSnapshots().items); return c.kind === 'ws' ? c.name : kbt(c.kind === 'gone' ? 'tasks.ws.meta.gone' : 'tasks.ws.meta.dedicated') })()
-        const bodyEl = tab === 'versions' ? h(KbTaskVersions, { key: t.id + ':' + t.updatedAt, task: t, onCreated: refresh }) : tab === 'overview'
+        const bodyEl = tab === 'versions' ? h(KbTaskVersions, { key: t.id, task: t, onCreated: refresh, notify: toast }) : tab === 'overview'
           ? h(KbAutoSheet, { key: t.id, task: t, uses: wfUses, sums: wfSums, logos: appLogos, scheduleLabel: kbScheduleLabel(t), nextRun: t.nextRun ? kbWhenOf(t.nextRun) : '', machineTz: kbMachineTz(), folderText: folderOf, steps: kbTaskSteps(t).length,
             onEditChat: () => editInChat(t), onEditText: () => { setView('text'); setTab('flow'); setNodeSel(null) }, onEdit: () => setModal(t), onWorkflow: () => setTab('flow'), onSessions: () => setTab('sessions'),
             onCreateHook: () => { setTab('flow'); genHook() }, onShowHook: () => { setTab('flow'); setNodeSel('hook') },
@@ -46187,6 +46252,10 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-versions>*{flex:none;box-sizing:border-box;max-width:100%}
 .kba-versions p,.kba-version small{margin:0;color:var(--dsw-alias-label-secondary);line-height:1.55}
 .kba-versions select{font:inherit;background:var(--dsw-alias-bg-layer-1);color:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px}
+.kba-proposal{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%}
+.kba-proposal label{display:grid;gap:6px;min-width:0}
+.kba-proposal :is(input,textarea){font:inherit;color:inherit;line-height:1.5;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:9px;background:var(--dsw-alias-bg-layer-1);resize:vertical}
+.kba-proposal .kba-rule-controls strong{width:100%;line-height:1.5}
 .kba-version-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;width:100%}
 .kba-version-grid .kba-version{display:flex;flex-direction:column;gap:8px;padding:16px;overflow-wrap:anywhere;min-width:0}
 .kba-version pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.55}

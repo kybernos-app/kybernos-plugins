@@ -1415,6 +1415,10 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-versions>*{flex:none;box-sizing:border-box;max-width:100%}
 .kba-versions p,.kba-version small{margin:0;color:var(--dsw-alias-label-secondary);line-height:1.55}
 .kba-versions select{font:inherit;background:var(--dsw-alias-bg-layer-1);color:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px}
+.kba-proposal{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%}
+.kba-proposal label{display:grid;gap:6px;min-width:0}
+.kba-proposal :is(input,textarea){font:inherit;color:inherit;line-height:1.5;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:9px;background:var(--dsw-alias-bg-layer-1);resize:vertical}
+.kba-proposal .kba-rule-controls strong{width:100%;line-height:1.5}
 .kba-version-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;width:100%}
 .kba-version-grid .kba-version{display:flex;flex-direction:column;gap:8px;padding:16px;overflow-wrap:anywhere;min-width:0}
 .kba-version pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.55}
