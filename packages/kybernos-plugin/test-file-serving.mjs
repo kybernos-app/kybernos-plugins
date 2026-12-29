@@ -27,8 +27,9 @@ const base = realpathSync(mkdtempSync(join(tmpdir(), 'kb-plugin-file-serving-'))
 const home = join(base, 'home')                      // the folder `dsh web` was started from: sandbox.workspaceRoot
 const dshHome = join(base, 'dsh-home')
 const project = join(home, 'proj')                   // the one registered project, inside it
+const envProject = join(home, 'env-proj')            // a project known only through its default environment
 const outside = join(base, 'elsewhere')
-for (const d of [home, dshHome, project, outside, join(home, '.ssh'), join(project, '.ssh'), join(project, 'src'), join(home, 'kybers', '.kyber-avatars'), join(home, 'kybers', '.kyber-voices')]) mkdirSync(d, { recursive: true })
+for (const d of [home, dshHome, project, envProject, outside, join(home, '.ssh'), join(project, '.ssh'), join(project, 'src'), join(home, 'kybers', '.kyber-avatars'), join(home, 'kybers', '.kyber-voices')]) mkdirSync(d, { recursive: true })
 process.env.HOME = base
 process.env.DSH_HOME = dshHome
 process.env.USERPROFILE = base
@@ -62,6 +63,7 @@ writeFileSync(join(project, 'notes.md'), 'PROJECT-NOTES')
 writeFileSync(join(project, 'plan.html'), '<h1>plan</h1>')
 writeFileSync(join(project, 'data.json'), '{"a":1}')
 writeFileSync(join(project, 'photo.png'), PNG)
+writeFileSync(join(envProject, 'shot.png'), PNG)
 writeFileSync(join(project, 'config.ts'), 'export const key = "x"')
 writeFileSync(join(project, 'run.sh'), 'echo hi')
 writeFileSync(join(project, 'noext'), 'NO-EXTENSION')
@@ -122,7 +124,10 @@ const fsSvc = {
 }
 const routes = []
 const service = { register: (r) => { routes.push(r); return () => {} }, registerRoute: (r) => { routes.push(r); return () => {} } }
-const registry = { list: () => [{ id: 'w-proj', title: 'proj', path: project }] }
+const registry = {
+  list: () => [{ id: 'w-proj', title: 'proj', path: project }, { id: 'w-env', title: 'env-proj', defaultEnvironmentId: 'env-1' }],
+  environments: { mainDirectory: (id) => id === 'env-1' ? envProject : null },
+}
 const ctx = new Proxy({
   get: (name) => (name === 'webServer' ? service : (name === 'fs' ? fsSvc : (name === 'sandboxPolicy' ? { workspaceRoot: home } : (name === 'workspaceRegistry' ? registry : undefined)))),
   inject: (_list, cb) => { try { cb(ctx) } catch (e) { /* a service that is not here */ } },
@@ -190,6 +195,7 @@ try {
     ['a file of the project: an HTML deliverable', join(project, 'plan.html'), true],
     ['a file of the project: a JSON deliverable', join(project, 'data.json'), true],
     ['a file of the project: an image', join(project, 'photo.png'), true],
+    ['an image in a workspace resolved by its default environment', join(envProject, 'shot.png'), true],
     ['a file in a folder of the project', join(project, 'src', 'ok.md'), true],
     // The name rule, whatever the root: these ARE inside the registered project and carry a deliverable extension.
     ['.credentials.yaml inside the project', join(project, '.credentials.yaml'), false],

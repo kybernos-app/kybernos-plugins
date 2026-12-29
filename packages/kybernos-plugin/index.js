@@ -7872,6 +7872,23 @@ function boot(ctx, workerScope) {
       kbRealRootCache.set(p, out)
       return out
     }
+    // A workspace directory may live behind its default environment rather than a `path` field
+    // (the same resolution as workspace health and the creations resolver). Without this,
+    // art-raw refuses every deliverable of such a workspace with 403.
+    const kbWorkspaceDirs = (wsSvc) => {
+      const dirs = [], seen = new Set()
+      const add = (p) => { const s = str(p); if (s !== null && !seen.has(s)) { seen.add(s); dirs.push(s) } }
+      let list = []
+      try { list = wsSvc !== undefined && wsSvc !== null && typeof wsSvc.list === 'function' ? wsSvc.list() : [] } catch { list = [] }
+      for (const w of Array.isArray(list) ? list : []) {
+        for (const key of ['path', 'rootPath', 'root', 'dir']) add(w && w[key])
+        const env = w && w.defaultEnvironmentId
+        if (env !== undefined && wsSvc.environments !== undefined && wsSvc.environments !== null && typeof wsSvc.environments.mainDirectory === 'function') {
+          try { add(wsSvc.environments.mainDirectory(env)) } catch (e) { /* environment not mounted */ }
+        }
+      }
+      return dirs
+    }
     // DL-05: whatever the mode, a path that goes through a folder or a file named like a secret (`.credentials*`, `.env*`, `.ssh`, below the
     // root that let it in) is refused: a project folder is not where DSH keeps its keys, and a file that holds one must not be read by a page.
     const kbSecretName = (rest) => rest.split('/').some((seg) => /^\.(credentials|env|ssh)/i.test(seg))
@@ -7887,18 +7904,11 @@ function boot(ctx, workerScope) {
         if (real === rr || (real.indexOf(rr + '/') === 0 && kbSecretName(real.slice(rr.length + 1)) === false)) return true
       }
       const wsSvc = workspacesAt()
-      if (wsSvc !== undefined && typeof wsSvc.list === 'function') {
-        try {
-          for (const w of wsSvc.list()) {
-            for (const key of ['path', 'rootPath', 'root', 'dir']) {
-              const wp = str(w && w[key])
-              if (wp !== null) {
-                const rr = await kbRealRoot(wp)
-                if (real === rr || (real.indexOf(rr + '/') === 0 && kbSecretName(real.slice(rr.length + 1)) === false)) return true
-              }
-            }
-          }
-        } catch (e) { /* registry indisponible */ }
+      if (wsSvc !== undefined && wsSvc !== null) {
+        for (const wp of kbWorkspaceDirs(wsSvc)) {
+          const rr = await kbRealRoot(wp)
+          if (real === rr || (real.indexOf(rr + '/') === 0 && kbSecretName(real.slice(rr.length + 1)) === false)) return true
+        }
       }
       return false
     }
@@ -7919,15 +7929,8 @@ function boot(ctx, workerScope) {
       }
       for (const r of rootsAll) { if (path === r.path || path.indexOf(r.path + '/') === 0) return true }
       const wsSvc = workspacesAt()
-      if (wsSvc !== undefined && typeof wsSvc.list === 'function') {
-        try {
-          for (const w of wsSvc.list()) {
-            for (const key of ['path', 'rootPath', 'root', 'dir']) {
-              const wp = str(w && w[key])
-              if (wp !== null && (path === wp || path.indexOf(wp + '/') === 0)) return true
-            }
-          }
-        } catch (e) { /* registry indisponible */ }
+      if (wsSvc !== undefined && wsSvc !== null) {
+        for (const wp of kbWorkspaceDirs(wsSvc)) { if (path === wp || path.indexOf(wp + '/') === 0) return true }
       }
       return false
     }
