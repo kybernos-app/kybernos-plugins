@@ -48,6 +48,21 @@ test('screens.css carries the 400/500 type hierarchy and wrapping mobile titles'
   assert.match(H, /\.pk \.hd h1\{flex-basis:5em\}/, 'record titles can wrap without orphaning the Close button')
 })
 
+test('expanded phone summaries give every status the full row below the chart', () => {
+  const phone = [...screens.matchAll(/@media\s*\(max-width:\s*480px\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)]
+    .map(match => flat(match[1])).join('')
+  const rule = selector => {
+    const key = `:where(.kbsc).bn:not(.min)${selector}{`
+    assert.ok(phone.includes(key), `missing phone rule for ${key}`)
+    return phone.split(key).at(-1).split('}')[0]
+  }
+  assert.match(rule(''), /grid-template-columns:minmax\(0,1fr\)auto/)
+  assert.match(rule('>.ib'), /grid-row:1/)
+  assert.match(rule('.ld'), /grid-column:1\/-1;grid-row:2/)
+  assert.match(rule('.ldbutton'), /height:auto;min-height:32px/)
+  assert.match(rule('.ldbuttonspan'), /white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere/)
+})
+
 test('smart.css harmonizes toolbars and only constrains multi-column table geometry', () => {
   assert.ok(s.includes('html.kbsc:is(.lq,.pl1,.sadd,.pinr){font-weight:400}'))
   assert.ok(s.includes('html.kbsc:is(.pl1,.sadd){font-size:calc(14px*var(--tk))}'))

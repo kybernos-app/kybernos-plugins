@@ -253,7 +253,15 @@ button.tl{width:100%;text-align:left}:where(.kbsc) .cz label{display:flex;align-
 :where(.kbsc) .md :is(p,ul,ol,blockquote,pre){margin:0 0 12px}:where(.kbsc) .md :is(ul,ol){padding-inline-start:24px}:where(.kbsc) .md li{margin:4px 0}:where(.kbsc) .md ul{list-style:disc}:where(.kbsc) .md ol{list-style:decimal}:where(.kbsc) .md a{color:var(--blue);text-decoration:underline}
 :where(.kbsc) .md code{font:13.5px ui-monospace,Menlo,monospace;background:var(--soft);border-radius:calc(5px*var(--rk));padding:1px 5px}:where(.kbsc) .md pre{background:var(--soft);border-radius:calc(9px*var(--rk));padding:12px 14px;overflow-x:auto}:where(.kbsc) .md pre code{background:none;padding:0}:where(.kbsc) .md blockquote{border-inline-start:3px solid var(--line2);padding-inline-start:12px;color:var(--ink2)}:where(.kbsc) .md hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 :where(.kbsc) #hst .bs{white-space:nowrap}
-@media(max-width:480px){:where(.kbsc) .bn.alm-results:not(.min){grid-template-columns:1fr auto}:where(.kbsc) .bn.alm-results .dn{justify-self:center}:where(.kbsc) .bn.alm-results .ld{grid-column:1/-1;grid-row:2}:where(.kbsc) .bn.alm-results:not(.min)>.ib{grid-row:1}}
+/* Give status filters the full row below the chart on narrow screens. */
+@media(max-width:480px){
+  :where(.kbsc) .bn:not(.min){grid-template-columns:minmax(0,1fr) auto}
+  :where(.kbsc) .bn:not(.min) .dn{justify-self:center}
+  :where(.kbsc) .bn:not(.min) .ld{grid-column:1/-1;grid-row:2;min-width:0}
+  :where(.kbsc) .bn:not(.min)>.ib{grid-row:1}
+  :where(.kbsc) .bn:not(.min) .ld button{height:auto;min-height:32px;padding-block:4px;min-width:0}
+  :where(.kbsc) .bn:not(.min) .ld button span{min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35}
+}
 /* Keep the active run, verdict and reset together without a hidden horizontal scroll. */
 :where(.kbsc) .prow:has(+ #body .alm-result-list)>.pinr{flex-wrap:wrap;overflow:visible}
 :where(.kbsc) .prow:has(+ #body .alm-result-list)>.pinr>:is(.pl1,.chip){max-width:100%;height:auto;min-height:36px;white-space:normal;overflow-wrap:anywhere;text-align:start}
