@@ -776,6 +776,9 @@ try {
     '/kybernos-cloud/computer/update', '/kybernos-cloud/computer/update/start',
     // The person's cloud computers and their load, read-only, for the strip of the Automations page (test-computers-view.mjs holds its rules).
     '/kybernos-cloud/computers',
+    '/kybernos-cloud/fleet', '/kybernos-cloud/fleet/control', '/kybernos-cloud/fleet/offers', '/kybernos-cloud/fleet/create', '/kybernos-cloud/fleet/resize',
+    '/kybernos-cloud/fleet/access', '/kybernos-cloud/fleet/access/set', '/kybernos-cloud/fleet/maintenance', '/kybernos-cloud/fleet/maintenance/set',
+    '/kybernos-cloud/fleet/gpu', '/kybernos-cloud/fleet/gpu/set', '/kybernos-cloud/fleet/spending', '/kybernos-cloud/fleet/spending/set',
     '/kybernos-cloud/computers/publish', '/kybernos-cloud/computers/tasks', '/kybernos-cloud/computers/runs', '/kybernos-cloud/computers/approvals', '/kybernos-cloud/computers/approvals/decide',
     // A pooled computer has just been handed its identity (loopback, nothing in the request): see 6f.
     '/kybernos-cloud/computer/claimed', '/kybernos-cloud/computer/route',
