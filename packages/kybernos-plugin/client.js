@@ -46015,6 +46015,13 @@ body{--kb-soft:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,var(--dsw-ali
    zeroes its automatic minimum size: left to shrink, every block of the page got squashed and cut (the idea cards lost their last row,
    the automation list its bottom rows, unreachable since nothing scrolled). */
 .kba-root>*{flex:0 0 auto}
+/* Tablet: the native Automations header follows the framed module header (.hd)
+   while the host rail is compact. Desktop and phone headers keep their own rules. */
+@media(min-width:601px) and (max-width:872px){
+.kba-root>.kb6-headrow{align-items:center;min-height:58px;box-sizing:border-box;padding:9px 10px 0;gap:6px}
+.kba-root>.kb6-headrow>.kb6-headcol>.kb6-titlerow{gap:6px}
+.kba-root>.kb6-headrow>.kb6-headcol>.kb6-titlerow>.kb6-title{font-size:calc(var(--kb-fs)*16/15)!important;line-height:1.35!important}
+}
 /* (28/09, gabarit) Bouton primaire unifié : .kba-new-btn n'est plus qu'un
    alias de .kb8-primary — une seule implémentation. */
 .kb8-primary,.kba-new-btn{display:inline-flex;align-items:center;gap:9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);border-radius:var(--kb-btn-r,999px);padding:13px 20px;font-size:var(--kb-btn-fs-md,14px);font-weight:600;cursor:pointer;border:none;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
