@@ -16,7 +16,7 @@ try {
     { kind: 'mqtt', name: 'Temperature', brokerUrl: 'mqtts://room.example', topic: 'room/temp' }
   ].map((item, i) => ({ ...item, id: 'src_' + i, updatedAt: 'v1' }))
   const catalog = () => ({ list: () => feeds, get: id => feeds.find(x => x.id === id) })
-  const table = { a: { title: 'Shop', sessionIds: ['one', 'either'] }, b: { title: 'Care', sessionIds: ['two', 'either'] } }
+  const table = { a: { title: 'Shop', path: '/work/shop', sessionIds: ['one', 'either'] }, b: { title: 'Care', path: '/work/care', sessionIds: ['two', 'either'] } }
   put('storages/workspace.json', { tables: { workspaces: table } })
   put('.kyber-workspaces.json', { a: { connectors: ['gmail'] } })
   put('kybernos/openapi-connectors.json', { items: { public: { key: token, operations: [{ method: 'GET', write: false }] }, writeonly: { operations: [{ method: 'POST' }] } } })
@@ -75,4 +75,75 @@ try {
   console.log('Workspace sources: scope, 7 kinds, stale edits, pause, abort, data caps, webhook auth & isolation, secret-free storage passed')
 } finally {
   if (dirname(home) === tmpdir() && home.startsWith(join(tmpdir(), 'kb-workspace-sources-'))) rmSync(home, { recursive: true, force: true })
+}
+
+// ── normalized membership: valid v2/v3 records work; pending, invalid and ambiguous ones are denied ──
+{
+  const root = mkdtempSync(join(tmpdir(), 'kb-workspace-sources-membership-'))
+  try {
+    const putFile = (rel, data) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), typeof data === 'string' ? data : JSON.stringify(data)) }
+    const token = 'e'.repeat(48)
+    const feeds = [
+      { kind: 'web-stream', id: 'src_web', name: 'Web', url: 'https://web.example/feed', updatedAt: 'v1' },
+      { kind: 'webhook', id: 'src_hook', name: 'Hook', secret: token, updatedAt: 'v1' }
+    ]
+    const catalog = () => ({ list: () => feeds, get: id => feeds.find(x => x.id === id) })
+    const doc = () => ({
+      global: { pendingMutation: { operation: 'delete', workspaceId: 'pendw' } },
+      tables: {
+        workspaces: {
+          v2w: { title: 'V2', path: '/work/v2', sessionIds: ['s-v2', 's-amb', 's-amb-invalid'] },
+          v3w: { title: 'V3', defaultEnvironmentId: 'env-v3', sessionIds: ['s-v3', 's-amb'] },
+          pendw: { title: 'Pending', path: '/work/pend', sessionIds: ['s-pend'] },
+          badpath: { title: 'Bad path', path: 'relative', sessionIds: ['s-bad', 's-amb-invalid'] },
+          missingenv: { title: 'Missing env', defaultEnvironmentId: 'env-missing', sessionIds: ['s-missing'] }
+        },
+        environments: { 'env-v3': { resources: [{ kind: 'dir', path: '/work/v3' }] } }
+      }
+    })
+    putFile('storages/workspace.json', doc())
+    putFile('.kyber-workspaces.json', { v2w: { connectors: ['gmail'] }, v3w: { connectors: ['gmail'] }, pendw: { connectors: ['gmail'] }, badpath: { connectors: ['gmail'] }, missingenv: { connectors: ['gmail'] } })
+    const reads = []
+    const ws = createWorkspaceSources({ home: root, catalog, read: async () => { reads.push(1); return { ok: true, text: 'data' } } })
+    assert.equal(ws.scope('s-v2'), 'v2w')
+    assert.equal(ws.scope('s-v3'), 'v3w')
+    assert.equal(ws.get('v2w').ok, true)
+    assert.equal(ws.get('v3w').ok, true)
+    const addSource = (wid, ref, name) => {
+      const revision = ws.get(wid).choices.find(c => c.ref === ref).revision
+      let r = ws.update({ workspaceId: wid, rev: ws.get(wid).rev, action: 'add', ref, name, revision })
+      assert.equal(r.ok, true); const row = r.rows.at(-1)
+      r = ws.update({ workspaceId: wid, rev: ws.get(wid).rev, action: 'edit', id: row.id, name: row.name, enabled: true })
+      assert.equal(r.ok, true)
+      return row
+    }
+    const web = addSource('v3w', 'web-stream:src_web', 'Web')
+    const listed = await ws.tool.execute({}, { agent: { session: { id: 's-v3' } } })
+    assert.deepEqual(listed.sources.map(s => s.id), [web.id])
+    assert.equal((await ws.tool.execute({ id: web.id }, { agent: { session: { id: 's-v3' } } })).untrustedData, 'data')
+    const readsBeforeDenied = reads.length
+    for (const sid of ['s-pend', 's-bad', 's-missing', 's-amb', 's-amb-invalid', 'unknown', '']) {
+      assert.equal(ws.scope(sid), null, 'scope denied for ' + sid)
+      assert.equal((await ws.tool.execute({}, { agent: { session: { id: sid } } })).error, 'no-workspace', 'tool denied for ' + sid)
+    }
+    for (const wid of ['pendw', 'badpath', 'missingenv']) {
+      assert.equal(ws.get(wid).error, 'unknown-workspace', 'get denied for ' + wid)
+      assert.equal(ws.update({ workspaceId: wid, rev: 0 }).ok, false, 'update denied for ' + wid)
+    }
+    assert.deepEqual(ws.overview().used['app:gmail'], ['V2', 'V3'], 'overview lists only valid workspaces')
+    assert.equal(reads.length, readsBeforeDenied, 'a denied scope never reads a source')
+    putFile('storages/workspace.json', { unit: { name: 'workspace', version: 4 }, tables: doc().tables })
+    assert.equal(ws.scope('s-v2'), null); assert.equal(ws.get('v2w').ok, false)
+    putFile('storages/workspace.json', { global: { workspaceIds: ['v2w'] }, tables: doc().tables })
+    assert.equal(ws.scope('s-v2'), null); assert.equal(ws.scope('s-v3'), null)
+    putFile('storages/workspace.json', doc())
+    putFile('kybernos/workspace-sources.json', { v: 1, items: { pendw: { rev: 1, rows: [{ id: 'hookpend', ref: 'webhook:src_hook', name: 'Incoming', revision: 'v1', enabled: true }] } } })
+    const send = (payload) => ws.receive({ method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' } }, async () => Buffer.from(payload))
+    assert.equal(await send('{}'), 409, 'a pending workspace receives no webhook event')
+    const valid = doc(); delete valid.global.pendingMutation
+    putFile('storages/workspace.json', valid)
+    assert.equal(await send('{"a":1}'), 202, 'the same workspace once valid receives the event')
+    assert.equal((await ws.sample('pendw', 'hookpend')).untrustedData, '{"a":1}')
+    console.log('Workspace sources membership: v2/v3 valid, pending/invalid/ambiguous denied, overview and webhook scoped passed')
+  } finally { rmSync(root, { recursive: true, force: true }) }
 }

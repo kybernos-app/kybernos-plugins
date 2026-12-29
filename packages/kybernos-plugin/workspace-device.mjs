@@ -18,10 +18,11 @@
 //    end-to-end encrypted. Routes require DSH's signed session cookie and strict same-origin (writeGuard from session-guard.mjs), and refuse anything
 //    carrying the paired-phone tunnel marker `x-kybernos-tunnel`.
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { chmodSync, closeSync, constants as fsConstants, copyFileSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, constants as fsConstants, copyFileSync, linkSync, lstatSync, mkdirSync, openSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { dshHomeSync } from './dsh-home.mjs'
 import { writeGuard } from './session-guard.mjs'
+import { createWorkspaceHosts, workspaceOfSession } from './workspace-path.mjs'
 
 export const TOOL_NAME = 'workspace_device'
 export const ROUTE_BASE = '/kybernos/workspace-device'
@@ -161,6 +162,7 @@ const readLimited = async (req, cap) => {
  */
 export function createWorkspaceDevice (deps = {}) {
   const home = typeof deps.home === 'string' && deps.home !== '' ? deps.home : dshHomeSync()
+  const hosts = createWorkspaceHosts({ home })
   const folderOf = typeof deps.folderOf === 'function' ? deps.folderOf : null
   const now = typeof deps.now === 'function' ? deps.now : () => Date.now()
   const timers = deps.timers ?? { setTimeout, clearTimeout }
@@ -188,11 +190,9 @@ export function createWorkspaceDevice (deps = {}) {
   const workspaceOf = (sessionId) => {
     if (!validId(sessionId)) return null
     try {
-      const j = JSON.parse(readFileSync(join(home, 'storages', 'workspace.json'), 'utf8'))
-      const table = j !== null && typeof j === 'object' && j.tables !== null && typeof j.tables === 'object' ? j.tables.workspaces : null
-      if (table === null || typeof table !== 'object' || Array.isArray(table)) return null
-      const matches = Object.entries(table).filter(([, w]) => Array.isArray(w?.sessionIds) && w.sessionIds.includes(sessionId))
-      return matches.length === 1 ? matches[0][0] : null
+      const table = hosts.table()
+      const id = workspaceOfSession(table, sessionId)
+      return id !== null && table[id].error === null ? id : null
     } catch (e) { /* missing or unreadable table: this chat is not known as a workspace chat */ }
     return null
   }
