@@ -60,7 +60,7 @@
     const KB_BIZ_MAX = 8
     const KB_BIZ_ID = /^[a-z][a-z0-9-]{1,23}$/
     /** The pages the core already has: a business row cannot take their id. */
-    const KB_BIZ_TAKEN = ['applications', 'pinned-app', 'gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiagents', 'aiteams', 'deliverables', 'cloudcomputer']
+    const KB_BIZ_TAKEN = ['applications', 'vault', 'pinned-app', 'gallery', 'marketplace', 'kybers', 'artifacts', 'artview', 'skills', 'dashboards', 'kyber', 'kaby', 'spokesperson', 'connectors', 'themes', 'documents', 'tasks', 'projects', 'project', 'hosted', 'teamedit', 'teaminfo', 'detail', 'chat', 'panel', 'aiagents', 'aiteams', 'deliverables', 'cloudcomputer']
     const kbBizText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= max && !/[<>]/.test(v)
     /** `{ ok: true, row }` (the row as the menu keeps it) or `{ ok: false, errors }`. Never throws. */
     const kbBizCheck = (entry, taken) => {

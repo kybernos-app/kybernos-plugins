@@ -902,37 +902,6 @@
       return api
     })()
     // </kb-launcher-tiles>
-    const kbVaultScreens = () => typeof window[Symbol.for('kybernos.vaultScope')] === 'function' && typeof window.__KB_TABLES__?.Vault === 'function' ? window.__KB_TABLES__.Vault : null
-    const kbOpenVault = () => {
-      if (!kbVaultScreens()) return false
-      if (document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])')) kbCloseSettings()
-      set({ view: 'vault' })
-      return true
-    }
-    ctx.effect(() => {
-      let remove, tries = 0
-      const mount = () => {
-        if (typeof window[Symbol.for('kybernos.vaultScope')] === 'function') {
-          remove = kbLauncherTiles.register({ id: 'vault', label: { en: 'Vault', fr: 'Coffre' }, art: 'vault', group: 3, order: 43, open: () => kbOpenVault() || kbOpenSettingsPage(['kybernos-vault']) })
-        } else if (++tries < 60) timer = setTimeout(mount, 150)
-      }
-      let timer
-      mount()
-      return () => { clearTimeout(timer); if (remove) remove() }
-    }, 'kybernos: Vault in Applications')
-    const KbVaultView = (props) => {
-      const screen = kbVaultScreens()
-      React.useEffect(() => {
-        if (!screen) return
-        const chat = (op, args) => {
-          if (op !== 'chat' || !Array.isArray(args) || typeof args[0] !== 'string' || !args[0]) return false
-          try { uiWorkspaceSvc.openSession(args[0]); set({}); return true } catch (e) { return false }
-        }
-        window.__KB_VAULT_PAGE__ = chat
-        return () => { if (window.__KB_VAULT_PAGE__ === chat) delete window.__KB_VAULT_PAGE__ }
-      }, [screen])
-      return h('div', { className: 'kbg-root', 'data-kb-page': 'vault', style: screen ? { padding: 0 } : undefined }, screen ? h(screen, { chat: kbScreenChat(props) }) : h('button', { type: 'button', className: 'btn', onClick: () => kbOpenSettingsPage(['kybernos-vault']) }, kbe('Open in Settings', 'Ouvrir dans les Réglages')))
-    }
     /** What Kaby is asked when an app of this computer does not answer. */
     const kbLauncherRestart = (name, url) => kbe('Start the ' + name + ' app again: its server on this computer no longer answers at ' + url + '. Find its folder and start it' + (name === 'Growth Marketing' ? ' in simulation mode' : '') + '. Send or publish nothing.', 'Redémarre l’application ' + name + ' : son serveur, sur cet ordinateur, ne répond plus à ' + url + '. Trouve son dossier et démarre-la' + (name === 'Growth Marketing' ? ' en mode simulation' : '') + '. N’envoie et ne publie rien.')
     const kbLauncherPin = (a) => ['CRM', 'Growth Marketing'].includes(a.title) && !!kbPinnedSafeUrl(a.url)
@@ -1541,4 +1510,37 @@
               sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups'
             }))
       } catch (e) { return null }
+    }
+
+    // Register the Vault tile after the launcher and pinned-app components are defined.
+    const kbVaultScreens = () => typeof window[Symbol.for('kybernos.vaultScope')] === 'function' && typeof window.__KB_TABLES__?.Vault === 'function' ? window.__KB_TABLES__.Vault : null
+    const kbOpenVault = () => {
+      if (!kbVaultScreens()) return false
+      if (document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])')) kbCloseSettings()
+      set({ view: 'vault' })
+      return true
+    }
+    ctx.effect(() => {
+      let remove, tries = 0
+      const mount = () => {
+        if (typeof window[Symbol.for('kybernos.vaultScope')] === 'function') {
+          remove = kbLauncherTiles.register({ id: 'vault', label: { en: 'Vault', fr: 'Coffre' }, art: 'vault', group: 3, order: 43, open: () => kbOpenVault() || kbOpenSettingsPage(['kybernos-vault']) })
+        } else if (++tries < 60) timer = setTimeout(mount, 150)
+      }
+      let timer
+      mount()
+      return () => { clearTimeout(timer); if (remove) remove() }
+    }, 'kybernos: Vault in Applications')
+    const KbVaultView = (props) => {
+      const screen = kbVaultScreens()
+      React.useEffect(() => {
+        if (!screen) return
+        const chat = (op, args) => {
+          if (op !== 'chat' || !Array.isArray(args) || typeof args[0] !== 'string' || !args[0]) return false
+          try { uiWorkspaceSvc.openSession(args[0]); set({}); return true } catch (e) { return false }
+        }
+        window.__KB_VAULT_PAGE__ = chat
+        return () => { if (window.__KB_VAULT_PAGE__ === chat) delete window.__KB_VAULT_PAGE__ }
+      }, [screen])
+      return h('div', { className: 'kbg-root', 'data-kb-page': 'vault', style: screen ? { padding: 0 } : undefined }, screen ? h(screen, { chat: kbScreenChat(props) }) : h('button', { type: 'button', className: 'btn', onClick: () => kbOpenSettingsPage(['kybernos-vault']) }, kbe('Open in Settings', 'Ouvrir dans les Réglages')))
     }
