@@ -46162,7 +46162,7 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-rule p{margin:0;color:var(--dsw-alias-label-secondary);line-height:1.5}
 .kba-rule-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .kba-rule-controls select{background:var(--dsw-alias-bg-layer-1);color:inherit;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font:inherit;padding:6px}
-@media(max-width:680px){.kba-root [data-kb="automations-module"].kba-sub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;box-sizing:border-box}.kba-root [data-kb="automations-module"].kba-sub>button{padding-inline:3px;white-space:normal;overflow-wrap:anywhere;min-height:44px;justify-content:center;font-size:13px}}
+@media(max-width:680px){.kba-root [data-kb="automations-module"].kba-sub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;box-sizing:border-box}@media(max-width:370px){.kba-root [data-kb="automations-module"].kba-sub{grid-template-columns:repeat(2,minmax(0,1fr))}}.kba-root [data-kb="automations-module"].kba-sub>button{padding-inline:3px;white-space:normal;overflow-wrap:anywhere;min-height:44px;justify-content:center;font-size:13px}}
 .kba-route-choice{display:grid;min-width:0;gap:6px}
 .kba-route-choice select{box-sizing:border-box;min-width:0;width:100%;max-width:100%;padding:8px;font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px}
 .kba-money-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:12px;align-items:end}
