@@ -58,6 +58,14 @@ console.log('English and the cases that must not be touched')
   check('…but the non-tag « kybernos » never stays: en', p.state.lang === 'en', p.state.lang)
 }
 {
+  const p = page('en', 'fr')
+  check('English repairs a French tag left by the previous interface language: en', p.state.lang === 'en', p.state.lang)
+  p.root.setAttribute('lang', 'fr-CA')
+  check('…and any stale French tag is repaired to en', p.state.lang === 'en', p.state.lang)
+  p.root.setAttribute('lang', 'en-US')
+  check('…while a regional English tag written afterwards stays', p.state.lang === 'en-US', p.state.lang)
+}
+{
   const p = page(new Error('not ready'), 'zh')
   check('a resolver that throws touches nothing', p.state.lang === 'zh', p.state.lang)
 }

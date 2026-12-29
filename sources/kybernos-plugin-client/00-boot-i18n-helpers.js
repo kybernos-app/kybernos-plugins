@@ -718,7 +718,7 @@ try { if (typeof window !== 'undefined') window.__KB_LANG_RESOLVE__ = kbLangReso
 // (screen readers, spell-check, hyphenation and the browser's translate offer read it); English is left to the shell.
 const kbHtmlLangWanted = () => {
   let l = 'en'
-  try { l = String(kbLangResolve()) } catch (e) { return null }
+  try { l = String(kbLangResolve()) } catch (e) { return undefined }
   const base = l.split(/[-_]/)[0]
   if (base === 'kybernos' || base === 'fr') return 'fr'
   return base === 'en' ? null : base
@@ -726,8 +726,11 @@ const kbHtmlLangWanted = () => {
 const kbHtmlLangFix = (doc) => {
   const cur = doc.getAttribute('lang')
   const want = kbHtmlLangWanted()
-  if (cur === 'kybernos') doc.setAttribute('lang', want === null ? 'en' : want)
-  else if (want !== null && cur !== want) doc.setAttribute('lang', want)
+  if (want === undefined) return
+  if (want === null) {
+    // English keeps a regional tag written by the shell (en-GB), but a stale French or non-tag value must not survive.
+    if (cur !== null && !/^en(?:[-_]|$)/i.test(cur)) doc.setAttribute('lang', 'en')
+  } else if (cur !== want) doc.setAttribute('lang', want)
 }
 try {
   if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
@@ -801,4 +804,3 @@ const kbt = (key) => {
   if (entry.en !== undefined) return entry.en
   return entry.kybernos !== undefined ? entry.kybernos : key
 }
-

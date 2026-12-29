@@ -179,6 +179,8 @@ eq('the cover is drawn only on the page of one template, never on a card', (disc
 eq('Import and Use open a chat through the same call as Create and Edit in chat, with the page\'s language read at the click', src.indexOf('kbStartChatText(kbTplChatText(tpl, kbt, kbTplPick, kbTplLangName(kbLangResolve())))') >= 0, true)
 eq('the page has Yours and Discover, and Discover replaces the board and the list, not the header', src.indexOf("{ id: 'yours', label: kbt(kbOnPhone() === true ? 'tasks.tab.active' : 'tasks.tab.yours') }") >= 0 && src.indexOf("{ id: 'discover', label: kbt('tasks.tab.discover') }") >= 0 && src.indexOf("section === 'discover' ? h(KbDiscover, { onUse: useTemplate })") >= 0, true)
 eq('the toolbar of the board belongs to Yours', src.indexOf("(list.length > 0 && section === 'yours'") >= 0, true)
+const arPack = JSON.parse(readFileSync(new URL('./i18n/ready/ar.pack.json', import.meta.url), 'utf8'))
+eq('the Arabic ready pack names all six Automations module tabs, so none falls back to English', ['tasks.home.title', 'tasks.module.yours', 'tasks.module.journal', 'tasks.module.rules', 'tasks.module.discover', 'tasks.module.settings'].every((k) => typeof arPack.kb[k] === 'string' && /[\u0600-\u06FF]/.test(arPack.kb[k])), true)
 eq('a card opens the page of its template with Enter and Space as well as a click', /key === 'Enter' \|\| e\.key === ' '\) \{ e\.preventDefault\(\); selPair\[1\]\(t\.id\) \}/.test(disc), true)
 eq('Import does not also open the card behind it', disc.indexOf('e.stopPropagation(); props.onUse(t)') >= 0, true)
 
