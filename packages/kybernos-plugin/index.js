@@ -2708,6 +2708,7 @@ function boot(ctx, workerScope) {
     const kbRunSessions = new Set()
     if (typeof ctx.on === 'function') {
       ctx.on('agent/inbox/claimed', workerScope.claim)
+      ctx.on('agent/inbox/discarded', workerScope.discard)
       ctx.on('agent/status', workerScope.status)
       ctx.on('agent/disposed', ({ agent }) => workerScope.dispose(agent))
     }
@@ -3153,15 +3154,15 @@ function boot(ctx, workerScope) {
       // The engine answers with the choice once it is written in the chat; only an answer that does not say so is given time (it was 750 ms for every run until 2026-12-19).
       if (modelReady !== true) await new Promise((resolve) => setTimeout(resolve, 750))
       const controller = new AbortController()
-      if (fireOpts.scheduled === true && !trialRun && !homeMode && !reused) kbVaultProof.begin(task, sessionId, requestId, runWorkspace)
       let ack
       workerScope.enqueue(sessionId, requestId, task.id, !task.published && !task.cloud)
+      if (fireOpts.scheduled === true && !trialRun && !homeMode && !reused) kbVaultProof.begin(task, sessionId, requestId, runWorkspace)
       try { ack = await sc.prompt({
         requestId,
         sessionId,
         mode: 'queue',
         content: [{ type: 'text', text: (homeMode === true ? autoRunFrame(task.name, new Date().toISOString()) + '\n\n' : '') + (kbTeamLines.length > 0 ? kbTeamLines.join('\n\n') + '\n\n' : '') + String(task.prompt || '') }],
-      }, controller.signal) } catch (error) { workerScope.cancel(requestId); kbVaultProof.forget(sessionId); throw error }
+      }, controller.signal) } catch (error) { /* A missing acknowledgement does not prove the queue rejected the request. */ kbVaultProof.forget(sessionId); throw error }
       if (ack !== null && typeof ack === 'object' && ack.ok === false) {
         workerScope.cancel(requestId)
         kbVaultProof.forget(sessionId)
@@ -15242,7 +15243,8 @@ export function apply(ctx) {
         try { console.warn('[kybers] app identity: failed — ' + errText(e)) } catch (e2) { /* console indisponible */ }
     }
     mountExecutionPolicy(ctx)
-    const workerScope = createAutomationWorkerScope(id => ctx.get('sessions')?.get?.(id))
+    const workerScope = createAutomationWorkerScope(id => ctx.get('sessions')?.get?.(id), () => nodePathJoin(dshHomeSync(), 'kybernos', 'automation-scope.sqlite'))
+    try { ctx.effect(() => workerScope.close, 'kybernos: close automation scope') } catch { /* optional lifecycle hook */ }
     // Context emergency (14/12/2026): a compaction summary that dies on 413 payload_too_large is shrunk
     // durably and retried through the engine's compaction/summary-error seam — no engine patch.
     try {
@@ -15357,7 +15359,7 @@ export function apply(ctx) {
         const workerPolicyFor = (_agent, scopeInfo) => readHarnessWorkerPolicy(scopeInfo)
         const profils = mountToolProfiles(ctx, { workerPolicyFor })
         // Session tool visibility stays unchanged; only runtime denials follow the current turn.
-        mountWorkerExecutionGuard(ctx, { workerPolicyFor, automationScope: workerScope.resolve })
+        mountWorkerExecutionGuard(ctx, { workerPolicyFor: (agent, info) => workerScope.unavailable() ? { unavailable: true } : workerPolicyFor(agent, info), automationScope: workerScope.resolve })
         // Last of the plugin's tools/pre-execute listeners: a `subagent` call naming a team role's route is authorized first (team-model-routes.mjs).
         try {
             ctx.on('tools/pre-execute', createSubagentRouteGate({

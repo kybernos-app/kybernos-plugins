@@ -26,6 +26,7 @@ export function modelDispatchGuard({ scope, readLimits, ledgerFile, resolveConte
   return (options, next) => {
     if (!options?.sessionId) return next()
     const binding = scope.binding({ session: { id: options.sessionId } })
+    if (binding?.unavailable) return blocked('AUTOMATION_METER_UNAVAILABLE', 'Cannot verify automation scope. No model request was sent.')
     if (!binding?.local) return next()
     return (async function * () {
       let decision, ledger, file, reservation, money
