@@ -773,6 +773,19 @@ note('scheduler-history', 'skipped')
   eq('a later human turn is not debited against the run', await modelCall(plainRun.sessionId), 'stop')
   eq('a continuing child remains limited', await modelCall('run-child'), 'AUTOMATION_CALL_LIMIT')
   eq('clear limits explicitly', (await setCaps(null)).json.callLimits, null)
+  const tariff = { provider: 'fixture', model: 'exact', rate: 1000000, run: 99, day: 100 }
+  const setMoney = (moneyLimits, expectedMoneyLimits) => main.send('/kybernos/automation-settings', { origin: main.origin, cookie: sessionCookie(main.own) }, { moneyLimits, expectedMoneyLimits })
+  eq('the monetary ceiling must be valid', (await setMoney({ ...tariff, rate: -1 }, null)).status, 400)
+  eq('the monetary ceiling is accepted with a fresh snapshot', (await setMoney(tariff, null)).status, 200)
+  eq('an old panel cannot clear a new ceiling', (await setMoney(null, null)).status, 409)
+  main.services.llm = { resolveModelInfo: async () => ({ context: { contextWindow: 100 } }) }
+  const beforeMoney = dispatched
+  const guarded = main.handlers['llm/stream'].reduceRight((next, fn) => () => fn({ sessionId: 'run-child', provider: 'fixture', model: 'exact' }, next), () => { dispatched++; return [] })
+  const events = []
+  for await (const event of guarded()) events.push(event)
+  eq('the configured dollar cap holds the first unaffordable request', [dispatched, events.at(-1)?.reason?.failure?.code], [beforeMoney, 'AUTOMATION_USD_LIMIT'])
+  eq('the owner can remove the exact configured ceiling', (await setMoney(null, tariff)).status, 200)
+  delete main.services.llm
   eq('the next human turn no longer has the automation denial', await checkWorker(rootAgent, 'subagent_codex'), 'allow')
   eq('already running child retains the automation denial', await checkWorker(childAgent, 'subagent_codex'), 'deny')
   await emit('agent/disposed', { agent: childAgent })

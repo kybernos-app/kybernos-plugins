@@ -27,6 +27,12 @@ export const DEFAULT_STABLE_AFTER = 5
 export const validCallLimits = v => v === null || (typeof v === 'object' && !Array.isArray(v) &&
   Object.keys(v).length === 2 && Number.isSafeInteger(v.run) && Number.isSafeInteger(v.day) &&
   v.run >= 1 && v.run <= v.day && v.day <= 100000)
+// A user-supplied upper tariff for a single exact route, in millionths of
+// a US dollar per million tokens. This is not a provider invoice or a plan.
+const routeName = s => typeof s === 'string' && /^[a-zA-Z0-9._:/@+-]{1,160}$/.test(s)
+export const validMoneyLimits = v => v === null || (typeof v === 'object' && !Array.isArray(v) &&
+  Object.keys(v).length === 5 && routeName(v.provider) && routeName(v.model) &&
+  [v.run, v.day, v.rate].every(n => Number.isSafeInteger(n) && n > 0) && v.run <= v.day)
 export const validFailureLimit = n => Number.isInteger(n) && n >= 0 && n <= 10
 export const scheduleHeld = (history, limit) => {
   if (!validFailureLimit(limit)) return true
@@ -50,6 +56,7 @@ export const normalize = (raw) => {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return base
   for (const key of KEYS) if (typeof raw[key] === 'boolean') base[key] = raw[key]
   if (STABLE_CHOICES.indexOf(raw.stableAfter) >= 0) base.stableAfter = raw.stableAfter
+  if (raw.moneyLimits !== undefined) base.moneyLimits = validMoneyLimits(raw.moneyLimits) ? raw.moneyLimits : { invalid: true }
   if (raw.callLimits !== undefined) base.callLimits = validCallLimits(raw.callLimits) ? raw.callLimits : { invalid: true }
   if (validFailureLimit(raw.failureLimit)) base.failureLimit = raw.failureLimit
   return base
@@ -58,7 +65,7 @@ export const normalize = (raw) => {
 /** What GET answers: only the keys the page reads. */
 export const publicView = (state) => {
   const s = normalize(state)
-  return { callLimits: s.callLimits ?? null, failureLimit: s.failureLimit ?? 0, showNativeTasks: s.showNativeTasks, paused: s.paused, autoSkill: s.autoSkill, stableAfter: s.stableAfter }
+  return { moneyLimits: s.moneyLimits ?? null, callLimits: s.callLimits ?? null, failureLimit: s.failureLimit ?? 0, showNativeTasks: s.showNativeTasks, paused: s.paused, autoSkill: s.autoSkill, stableAfter: s.stableAfter }
 }
 
 /**
@@ -70,6 +77,10 @@ export const apply = (state, patch) => {
   const keys = Object.keys(patch)
   if (keys.length === 0) return { ok: false, error: 'nothing to change' }
   for (const key of keys) {
+    if (key === 'moneyLimits') {
+      if (!validMoneyLimits(patch[key])) return { ok: false, error: 'Invalid monetary limits or route' }
+      continue
+    }
     if (key === 'callLimits') {
       if (!validCallLimits(patch[key])) return { ok: false, error: 'Expected integral call limits: 1 <= run <= day <= 100000, or null' }
       continue

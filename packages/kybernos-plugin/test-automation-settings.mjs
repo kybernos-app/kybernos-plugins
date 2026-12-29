@@ -24,7 +24,7 @@ assert.equal(normalize({ paused: true }).showNativeTasks, false, 'a missing key 
 ok('defaults, and what a damaged file reads as')
 
 // 2. the public view carries the switches and the choice, and nothing else
-assert.deepEqual(Object.keys(publicView({ showNativeTasks: true, paused: false, secret: 'x', version: 9 })).sort(), KEYS.concat(['stableAfter', 'failureLimit', 'callLimits']).sort())
+assert.deepEqual(Object.keys(publicView({ showNativeTasks: true, paused: false, secret: 'x', version: 9 })).sort(), KEYS.concat(['stableAfter', 'failureLimit', 'callLimits', 'moneyLimits']).sort())
 ok('the public view has only the switches and the choice')
 
 // 3. apply: booleans, known keys, all or nothing

@@ -30,7 +30,13 @@ export function openReservations(file) {
         PRIMARY KEY(task,effect,scope), FOREIGN KEY(task,effect) REFERENCES effects(task,effect)
       ) STRICT;
       CREATE INDEX IF NOT EXISTS charge_bucket ON charges(scope,bucket);`)
-  } catch (e) { db.close(); throw e }
+    if (db.prepare('PRAGMA user_version').get().user_version === 0) {
+      db.exec(`BEGIN IMMEDIATE;
+        UPDATE charges SET scope = unit || ':' || scope WHERE scope IN ('run','day') AND unit != 'model_calls';
+        PRAGMA user_version = 1;
+        COMMIT;`)
+    }
+  } catch (e) { if (db.isTransaction) db.exec('ROLLBACK'); db.close(); throw e }
   const atomic = fn => {
     try {
       db.exec('BEGIN IMMEDIATE')
@@ -47,27 +53,42 @@ export function openReservations(file) {
   const lookup = db.prepare('SELECT state, run FROM effects WHERE task=? AND effect=?')
   // Shared bucket IDs identify the owner AND accounting period. Limits are
   // ceilings net of unrelated spend, never headroom already debited here.
-  const reserve = input => atomic(() => {
+  const prepare = (input, rows) => {
     const { task, run, effect, day, caps, estimate, metered, shared } = input ?? {}
     if (![task, run, effect].every(id) || typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
         !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day || !validBudget(caps)) return stop('invalid_request')
-    if (lookup.get(task, effect)) return stop('already_reserved')
     if (!shared || Object.keys(shared).some(k => !scopes.includes(k))) return stop('invalid_scope')
-    const used = { unit: caps.unit }, remaining = {}, rows = []
+    const used = { unit: caps.unit }, remaining = {}
     for (const scope of ['run', 'day', ...scopes]) {
       const local = scope === 'run' || scope === 'day'
       const entry = local ? { bucket: JSON.stringify([task, scope === 'run' ? run : day]), unit: caps.unit, estimate: estimate?.value } : shared[scope]
       if (!local && entry === 'not_applicable') { remaining[scope] = entry; continue }
       if (!local && (!entry || !id(entry.bucket) || !integer(entry.limit))) return stop('unmetered')
       const { bucket, unit } = entry
-      const { spent, lo, hi } = total.get(scope, bucket)
+      // Preserve the original count buckets. Currency has its own namespaces,
+      // so toggling a second limit cannot reset or poison existing usage.
+      const slot = local && unit !== 'model_calls' ? unit + ':' + scope : scope
+      const { spent, lo, hi } = total.get(slot, bucket)
       if (!integer(spent) || (lo !== null && (lo !== unit || hi !== unit))) return stop('inconsistent_usage')
       if (local) used[scope] = spent
       else remaining[scope] = { unit, value: entry.limit - spent, estimate: entry.estimate }
-      rows.push([task, effect, scope, bucket, unit, entry.estimate])
+      rows.push([task, effect, slot, bucket, unit, entry.estimate])
     }
-    const decision = budgetPreflight({ caps, estimate, metered, remaining, used })
+    return budgetPreflight({ caps, estimate, metered, remaining, used })
+  }
+  const reserve = input => atomic(() => {
+    const { task, effect, run, money } = input ?? {}
+    if (![task, run, effect].every(id)) return stop('invalid_request')
+    if (lookup.get(task, effect)) return stop('already_reserved')
+    const rows = []
+    const decision = prepare(input, rows)
     if (decision.action !== 'allow') return decision
+    if (money !== undefined) {
+      if (input.caps.unit !== 'model_calls' || money?.caps?.unit !== 'usd_micros') return stop('invalid_caps')
+      const priced = prepare({ ...input, caps: money.caps, estimate: money.estimate,
+        shared: Object.fromEntries(scopes.map(key => [key, 'not_applicable'])) }, rows)
+      if (priced.action !== 'allow') return { ...priced, unit: 'usd_micros' }
+    }
     db.prepare("INSERT INTO effects VALUES(?,?,?,'held')").run(task, effect, run)
     for (const row of rows) insert.run(...row)
     return decision

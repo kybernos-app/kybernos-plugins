@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { fork } from 'node:child_process'
 import { once } from 'node:events'
 import { openReservations } from './automation-reservations.mjs'
@@ -51,6 +52,32 @@ if (process.argv[2] === '--race') {
   assert.deepEqual(midnight.reserve({ ...tomorrow, effect: 'overflow', run: 'newest' }).exceeded, ['day'])
   assert.equal(midnight.reserve({ ...tomorrow, effect: 'x' }).reason, 'already_reserved')
   midnight.close()
+  const mixed = openReservations(join(dir, 'mixed.sqlite'))
+  const counted = { ...local, caps: { unit: 'model_calls', run: 3, day: 4, end: 'stop' }, estimate: { unit: 'model_calls', value: 1 } }
+  const money = { caps: { unit, run: 75, day: 90, end: 'stop' }, estimate: { unit, value: 50 } }
+  assert.equal(mixed.reserve(counted).action, 'allow')
+  const combined = { ...counted, effect: 'both', money }
+  assert.equal(mixed.reserve(combined).action, 'allow')
+  assert.equal(mixed.reserve({ ...combined, effect: 'retry' }).unit, unit)
+  for (const actual of [{ usd_micros: 10 }, { model_calls: 1 }, { model_calls: 1, usd_micros: 51 }]) {
+    assert.equal(mixed.settle({ ...combined, actual }).reason, 'invalid_receipt')
+  }
+  assert.equal(mixed.settle({ ...combined, actual: { model_calls: 1, usd_micros: 12 } }).action, 'settled')
+  assert.equal(mixed.reserve({ ...combined, effect: 'retry' }).action, 'allow', 'the rejected debit did not consume a call')
+  assert.equal(mixed.reserve({ ...counted, effect: 'last' }).reason, 'limit')
+  assert.deepEqual(mixed.reserve({ ...local, effect: 'another', run: 'other', caps: money.caps }).exceeded, ['day'])
+  mixed.close()
+  const migrated = join(dir, 'old-format.sqlite')
+  const original = openReservations(migrated)
+  assert.equal(original.reserve(local).action, 'allow')
+  original.close()
+  const old = new DatabaseSync(migrated)
+  old.exec("UPDATE charges SET scope=replace(scope,'usd_micros:',''); PRAGMA user_version=0")
+  old.close()
+  const reopened = openReservations(migrated)
+  assert.equal(reopened.reserve({ ...local, effect: 'next', caps: money.caps }).reason, 'limit', 'old charges remain effective')
+  assert.equal(reopened.reserve({ ...counted, effect: 'count-only' }).action, 'allow')
+  reopened.close()
   const racers = Array.from({ length: 10 }, (_, n) => fork(new URL(import.meta.url), ['--race', join(dir, 'race.sqlite'), String(n)], { execArgv: [] }))
   const exits = racers.map(child => once(child, 'exit'))
   try {

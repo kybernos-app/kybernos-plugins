@@ -3210,13 +3210,14 @@ function boot(ctx, workerScope) {
         throw e
       }
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid automation settings')
-      return raw.callLimits ?? null
+      return raw.callLimits == null && raw.moneyLimits == null ? null : { callLimits: raw.callLimits, moneyLimits: raw.moneyLimits }
     }
     let kbMeterReady = false
     if (typeof ctx.on === 'function') {
       try {
         ctx.on('llm/stream', modelDispatchGuard({
           scope: workerScope, readLimits: kbCallLimits,
+          resolveContext: async (provider, model, signal) => (await ctx.get('llm')?.resolveModelInfo?.(provider, model, signal))?.context?.contextWindow,
           ledgerFile: async () => (await kbTasksFileOf()) + '.model-calls.sqlite',
         }), { prepend: true })
         kbMeterReady = true
@@ -13653,7 +13654,7 @@ function boot(ctx, workerScope) {
         { const refused = await kbTasksRefused(req); if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error }) }
         let body = null
         try { body = await readJsonBody(req, 2000) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
-        if (body?.callLimits && !kbMeterReady) return sendJson(res, 409, { ok: false, error: 'request meter unavailable' })
+        if ((body?.callLimits || body?.moneyLimits) && !kbMeterReady) return sendJson(res, 409, { ok: false, error: 'request meter unavailable' })
         if (kbSettingsSaving) return sendJson(res, 409, { ok: false, error: 'busy' })
         kbSettingsSaving = true
         try {
@@ -13665,6 +13666,12 @@ function boot(ctx, workerScope) {
               return sendJson(res, 409, { ok: false, error: 'conflict' })
             }
             delete body.expectedCallLimits
+          }
+          if (body && Object.hasOwn(body, 'moneyLimits')) {
+            const previous = state.moneyLimits ?? null
+            const expected = body.expectedMoneyLimits
+            if (expected === undefined || (previous === null) !== (expected === null) || ['provider', 'model', 'rate', 'run', 'day'].some(k => previous?.[k] !== expected?.[k])) return sendJson(res, 409, { ok: false, error: 'conflict' })
+            delete body.expectedMoneyLimits
           }
           const next = autoSettingsApply(state, body)
           if (!next.ok) return sendJson(res, 400, { ok: false, error: next.error })
