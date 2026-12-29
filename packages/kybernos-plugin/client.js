@@ -27769,7 +27769,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             else lessonErrPair[1](kbt('tasks.lesson.err').replace('{why}', () => (j !== null && typeof j === 'object' && typeof j.error === 'string' ? j.error : '?')))
           }).catch(() => lessonErrPair[1](kbt('tasks.lesson.err').replace('{why}', () => '?')))
       }
-      const keys = runs.map(kbRunKey)
+      const keys = runs.map((run, index) => kbRunKey(run, index, runs))
       const selKey = props.sel !== null && keys.indexOf(props.sel) >= 0 ? props.sel : (keys.length > 0 ? keys[0] : null)
       const selRun = selKey !== null ? runs[keys.indexOf(selKey)] : null
       const selId = selRun !== null ? selRun.sessionId : null
