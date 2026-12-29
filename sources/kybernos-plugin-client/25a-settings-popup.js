@@ -74,11 +74,11 @@
 .kbsp-x:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 @media (max-width:700px),(max-height:500px) and (pointer:coarse){.kbsp-back{padding:0}.kbsp{width:100%;height:100%;max-height:none;border:0;border-radius:0}.kbsp-x{width:44px;height:44px;top:calc(6px + env(safe-area-inset-top));inset-inline-end:6px}}
 [data-kb="settings-popup-box"] .kbsp-body{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:54px 24px 24px;overflow-y:auto;overflow-x:auto}
-[data-kb="settings-popup-box"] .kbsp-body .kbhp-title{font-size:27px!important;font-weight:700!important;line-height:1.2!important}
-[data-kb="settings-popup-box"] .kbsp-body .kbhp-head{min-width:0;max-width:100%}
+[data-kb="settings-popup-box"] .kbsp-body .kbhp-title{font-weight:700!important;line-height:1.2!important}
+[data-kb="settings-popup-box"] .kbsp-body [data-kb="page-head"]{min-width:0;max-width:100%}
 /* Wrap the wording, never the help control on its own. */
-[data-kb="settings-popup-box"] .kbsp-body .kbhp-head:has(>.kbhp-wrap){display:flex;align-items:center}
-[data-kb="settings-popup-box"] .kbsp-body .kbhp-head>.kbhp-wrap{flex:none}
+[data-kb="settings-popup-box"] .kbsp-body [data-kb="page-head"]:has(>[data-kb="help"]){display:flex;align-items:center}
+[data-kb="settings-popup-box"] .kbsp-body [data-kb="page-head"]>[data-kb="help"]{flex:none}
 @media (max-width:340px){[data-kb="settings-popup-box"] .kbsp-body .kbhp-title{letter-spacing:-.025em;min-width:0}}
 @media (max-width:700px),(max-height:500px) and (pointer:coarse){[data-kb="settings-popup-box"] .kbsp-body{padding:calc(58px + env(safe-area-inset-top)) 16px 16px}}
 `), 'kybers: settings popup styles')

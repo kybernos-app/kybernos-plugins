@@ -36,7 +36,7 @@ check('Automations Home still mounts .kba-home', /className: 'kba-home'/.test(au
 // Kaby mobile promo: shared module title scale and help grouped with the identity.
 const ky = read('packages/kybernos-kyber/client.js')
 const kyH1 = /\.kbky-page h1\{([^}]*)\}/.exec(ky)?.[1] ?? ''
-check('Kaby promo title uses the 22/500 module scale', /font-size:calc\(var\(--kb-fs,15px\)\*22\/15\)/.test(kyH1) && /font-weight:500/.test(kyH1) && !/font-weight:700/.test(kyH1))
+check('Kaby promo title uses the 22/500 module scale', /font-size:calc\(var\(--kb-fs\)\*22\/15\)/.test(kyH1) && /font-weight:500/.test(kyH1) && !/font-weight:700/.test(kyH1))
 check('Kaby promo uses the compact module scale', ky.includes('@media (max-width:600px){.kbky-page h1{font-size:17px'))
 check('Kaby help stays with the name even when the status wraps', /kbky-row kbky-identity'[^\n]*'kbky-name'[^\n]*helpPill\(\)\),\s*h\('span', \{ className: 'kbky-chip /.test(ky))
 
@@ -63,12 +63,14 @@ check('Spokesperson section changes are untouched', /className: 'kb8-snav-i' \+ 
 
 // Studio: room for "My projects" on phone, every action kept, generated client.js up to date.
 const shell = read('packages/kybernos-studio/ui/shell.js')
-check('Studio phone header frees title width from action reserve', shell.includes('.kbst>.kb6-headrow>.kb6-headcol>.kb6-titlerow:has(>.kb-home){padding-inline-end:88px}') && shell.includes('.kbst>.kb6-headrow>.kb6-headcol>.kb6-titlerow>.kb6-title{flex:0 0 auto}'))
+const studioRow = '[data-kb="studio"]>.kb6-headrow>.kb6-headcol>.kb6-titlerow'
+const studioInset = studioRow + ':has(>.kb-home){padding-inline-end:88px}'
+check('Studio phone header frees title width from action reserve', ws.includes(studioInset) && ws.includes(studioRow + '>.kb6-title{flex:0 0 auto}'))
 check('Studio keeps the shared header, home, help and actions', /className: 'kb6-headrow'/.test(shell) && /__KB_MODULE__\.Home/.test(shell) && /__KB_MODULE__\.Actions/.test(shell) && /__KB_HELP__\.Help/.test(shell))
 const built = spawnSync(process.execPath, [join(ROOT, 'packages/kybernos-studio/build-client.mjs'), '--check'], { encoding: 'utf8' })
 check('Studio client.js matches ui/ build', built.status === 0, built.stderr || built.stdout)
 const studioClient = read('packages/kybernos-studio/client.js')
-check('Studio build carries the phone header rule', studioClient.includes('.kbst>.kb6-headrow>.kb6-headcol>.kb6-titlerow:has(>.kb-home){padding-inline-end:88px}'))
+check('Studio exposes the root used by the shared header rule', studioClient.includes("'data-kb': 'studio'") && read('packages/kybernos-plugin/client.js').includes(studioInset))
 
 if (failed) { console.error(failed + ' check(s) failed'); process.exit(1) }
 console.log('All module UI checks passed')

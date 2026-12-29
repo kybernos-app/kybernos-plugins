@@ -294,7 +294,7 @@ html[dir="rtl"] .kbln-slider{background:linear-gradient(to left,var(--dsw-alias-
 html[dir="rtl"] .kbln-sl-vl,html[dir="rtl"] .kbln-fsmeta,html[dir="rtl"] .kbln-prog-line b,
 html[dir="rtl"] code,html[dir="rtl"] pre{direction:ltr;unicode-bidi:isolate;text-align:left}
 html[dir="rtl"] .kbln-page{direction:rtl}
-@media (max-width:640px){.kbln-lang-top{flex-wrap:wrap}.kbln-lang-act{width:100%;max-width:100%;box-sizing:border-box;justify-content:flex-start;padding-inline-start:0}.kbln-tools,.kbln-tgl{opacity:1}.kbln-areas{grid-template-columns:minmax(0,1fr) 60px}.kbln-set-row{flex-direction:column;align-items:flex-start}.kbln-prog,.kbln-detail{padding-inline-start:0}}
+@media (max-width:640px){.kbln-lang-top{flex-wrap:wrap}.kbln-lang-act{width:100%;max-width:100%;box-sizing:border-box;justify-content:flex-start;padding-inline-start:46px}.kbln-tools,.kbln-tgl{opacity:1}.kbln-areas{grid-template-columns:minmax(0,1fr) 60px}.kbln-set-row{flex-direction:column;align-items:flex-start}.kbln-prog,.kbln-detail{padding-inline-start:0}}
 /* A phone (owner, 2026-11-26, « responsiveness »): the page's type follows the phone's, the tabs and « Add a language » take the width, a row's buttons share it at a finger's height, and a list with no frame around it. */
 @media (max-width:600px){
 .kbln-page{gap:16px}.kbln-bar-row{gap:10px}.kbln-tabs{flex:1}.kbln-tab{flex:1;height:44px;font-size:var(--kbmob-t-min,13px)}

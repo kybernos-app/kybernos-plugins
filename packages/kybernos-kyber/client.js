@@ -1798,7 +1798,7 @@ window.__ModuleLoader__.load({
         '.kbky-heroface{display:block;flex:none;width:44px;height:44px}.kbky-heroface>.kbky-face,.kbky-heroface>.kbky-av{width:44px;height:44px}',
         '.kbky-identity,.kbky-herot>.kbky-row{min-width:0}.kbky-name{font-size:16px;overflow-wrap:anywhere}',
         '.kbky-row{display:flex;align-items:center;gap:8px}.kbky-row.wrap{flex-wrap:wrap}',
-        '.kbky-page h1{margin:0;font-size:calc(var(--kb-fs,15px)*22/15);line-height:1.25;font-weight:500;letter-spacing:-.012em;text-wrap:balance}',
+        '.kbky-page h1{margin:0;font-size:calc(var(--kb-fs)*22/15);line-height:1.25;font-weight:500;letter-spacing:-.012em;text-wrap:balance}',
         '@media (max-width:600px){.kbky-page h1{font-size:17px;line-height:1.2;letter-spacing:-.02em}.kbky-herot{gap:8px}}',
         '.kbky-lead{margin:0;font-size:15px;line-height:1.55;color:var(--dsw-alias-label-secondary,#666);max-width:62ch}',
         '.kbky-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}',

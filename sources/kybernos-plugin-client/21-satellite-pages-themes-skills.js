@@ -1377,7 +1377,7 @@
       if (shown) return h('div', { className: 'kbg-root', 'data-kb-page': 'apps' }, h(screens, { chat: kbScreenChat(props) }))
       return h('div', { className: 'kbg-root' }, h(ComposioPage, { toolbar: { KbToolbar: KbToolbar, useToolbarState: useToolbarState } }))
     }
-    const KbDocumentsView = () => h('div', { className: 'kbg-root' }, kbPageHead(kbDomainTitle('documents', kbt('kbui.documents'))), h(DocumentsPage, null))
+    const KbDocumentsView = () => h('div', { className: 'kbg-root', 'data-kb-page': 'documents' }, kbPageHead(kbDomainTitle('documents', kbt('kbui.documents'))), h(DocumentsPage, null))
     // ── équipes embarquées : les kybers réellement installés
     // Rien de maquette ici : la liste vient de `data.roots[].kybers`, donc de
     // ~/.dsh/kybers. Un kyber sans `ui.name` s'affiche sous son id.

@@ -1512,7 +1512,7 @@ window.__ModuleLoader__.load({
           bump()
         }
         return h('div', { className: 'kbmem-m', 'data-nv': 'settings' },
-          pageHead({ id: 'kybernos-memory', title: pageTitle(), as: 'h1', className: 'kbmem-h1' }),
+          pageHead({ id: 'kybernos-memory', title: pageTitle(), as: 'h2', className: 'kbmem-h1' }),
           noAccount ? h('div', { className: 'kbmem-note warn', 'data-note': 'no-account' }, Ico('cloud'), h('div', { className: 'kbmem-grow' }, h('b', null, kt('Non connecté. ', 'Not connected. ')), kt('Les notes à ton sujet vivent dans ton compte Kybernos : connecte-le pour les voir et en ajouter. Les leçons restent sur cet ordinateur et continuent de fonctionner.', 'Notes about you live in your Kybernos account: connect it to see and add them. Lessons stay on this computer and keep working.')),
             h('button', { type: 'button', className: 'kbmem-btn sm', 'data-act': 'connect', onClick: connectAccount }, kt('Connecte ton compte', 'Connect your account'))) : null,
           h(InstructionsBox, { notify }),

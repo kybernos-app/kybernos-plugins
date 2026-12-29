@@ -36706,7 +36706,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       if (shown) return h('div', { className: 'kbg-root', 'data-kb-page': 'apps' }, h(screens, { chat: kbScreenChat(props) }))
       return h('div', { className: 'kbg-root' }, h(ComposioPage, { toolbar: { KbToolbar: KbToolbar, useToolbarState: useToolbarState } }))
     }
-    const KbDocumentsView = () => h('div', { className: 'kbg-root' }, kbPageHead(kbDomainTitle('documents', kbt('kbui.documents'))), h(DocumentsPage, null))
+    const KbDocumentsView = () => h('div', { className: 'kbg-root', 'data-kb-page': 'documents' }, kbPageHead(kbDomainTitle('documents', kbt('kbui.documents'))), h(DocumentsPage, null))
     // ── équipes embarquées : les kybers réellement installés
     // Rien de maquette ici : la liste vient de `data.roots[].kybers`, donc de
     // ~/.dsh/kybers. Un kyber sans `ui.name` s'affiche sous son id.
@@ -41325,11 +41325,11 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbsp-x:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 @media (max-width:700px),(max-height:500px) and (pointer:coarse){.kbsp-back{padding:0}.kbsp{width:100%;height:100%;max-height:none;border:0;border-radius:0}.kbsp-x{width:44px;height:44px;top:calc(6px + env(safe-area-inset-top));inset-inline-end:6px}}
 [data-kb="settings-popup-box"] .kbsp-body{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:54px 24px 24px;overflow-y:auto;overflow-x:auto}
-[data-kb="settings-popup-box"] .kbsp-body .kbhp-title{font-size:27px!important;font-weight:700!important;line-height:1.2!important}
-[data-kb="settings-popup-box"] .kbsp-body .kbhp-head{min-width:0;max-width:100%}
+[data-kb="settings-popup-box"] .kbsp-body .kbhp-title{font-weight:700!important;line-height:1.2!important}
+[data-kb="settings-popup-box"] .kbsp-body [data-kb="page-head"]{min-width:0;max-width:100%}
 /* Wrap the wording, never the help control on its own. */
-[data-kb="settings-popup-box"] .kbsp-body .kbhp-head:has(>.kbhp-wrap){display:flex;align-items:center}
-[data-kb="settings-popup-box"] .kbsp-body .kbhp-head>.kbhp-wrap{flex:none}
+[data-kb="settings-popup-box"] .kbsp-body [data-kb="page-head"]:has(>[data-kb="help"]){display:flex;align-items:center}
+[data-kb="settings-popup-box"] .kbsp-body [data-kb="page-head"]>[data-kb="help"]{flex:none}
 @media (max-width:340px){[data-kb="settings-popup-box"] .kbsp-body .kbhp-title{letter-spacing:-.025em;min-width:0}}
 @media (max-width:700px),(max-height:500px) and (pointer:coarse){[data-kb="settings-popup-box"] .kbsp-body{padding:calc(58px + env(safe-area-inset-top)) 16px 16px}}
 `), 'kybers: settings popup styles')
@@ -43951,16 +43951,21 @@ html:not([data-kb-mode-pref="creator"]) [role="menu"]:has([data-kb="fold-last"])
 `), 'kybers: teams chip styles')
     // Unified Settings page header and column geometry (720px max width).
     ctx.effect(() => styles.insert(`
-[class$="_options"] [data-slot="settings.section"]>div>header:has(>div>div>h2)>div>div>h2,
-[class$="_options"] [data-slot="settings.section"]>div>div>header:has(>div>div>h2)>div>div>h2,
+[class$="_options"] [data-slot="settings.section"]>header:has(>div>div>h2)>div>div>h2,
+[class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>header:has(>div>div>h2)>div>div>h2,
+[class$="_options"] [data-slot="settings.section"]>div:where(:not([data-slot-item]))>header:has(>div>div>h2)>div>div>h2,
+[class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>div>header:has(>div>div>h2)>div>div>h2,
 [class$="_options"] :is(h2[class*="_title"],h2[class*="_heading"],.kbhp-title){font-size:18px;font-weight:500;line-height:1.3;letter-spacing:-.01em;margin:0}
 [class$="_options"] :is(p[class*="_intro"],.kbsl-sub,.kbth-sub,.kb8-sub,.kbm-pagehead .kbm-sub){font-size:13px;font-weight:400;line-height:1.5;color:var(--dsw-alias-label-secondary);margin:6px 0 0;max-width:none}
 [class$="_options"] [data-slot="settings.section"]>:where(:not([data-slot-item])),
 [class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>*{width:100%;max-width:720px;margin-inline:0;box-sizing:border-box}
 @media (min-width:761px){
-[class$="_options"] [data-slot="settings.section"]>div>[class$="_section"]>[class$="_sectionHeader"]:has(>h2[class$="_title"]),
-[class$="_options"] [data-slot="settings.section"]>div>header:has(>div>div>h2),
-[class$="_options"] [data-slot="settings.section"]>div>div>header:has(>div>div>h2){padding-top:10px}
+[class$="_options"] [data-slot="settings.section"]>[class$="_section"]>[class$="_sectionHeader"]:has(>h2[class$="_title"]),
+[class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>[class$="_section"]>[class$="_sectionHeader"]:has(>h2[class$="_title"]),
+[class$="_options"] [data-slot="settings.section"]>header:has(>div>div>h2),
+[class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>header:has(>div>div>h2),
+[class$="_options"] [data-slot="settings.section"]>div:where(:not([data-slot-item]))>header:has(>div>div>h2),
+[class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>div>header:has(>div>div>h2){padding-top:10px}
 [class$="_options"] [data-slot="settings.remoteConnection.content"]>section>h2{margin-top:10px}
 }
 [class$="_options"] [class*="_section"]>p[class*="_intro"]{margin:-6px 0 8px}
@@ -45974,6 +45979,8 @@ body{--kb-soft:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,var(--dsw-ali
 .kb-home{width:44px;height:44px;background:transparent}
 .kb6-headrow>.kb6-headcol>.kb6-titlerow:has(>.kb-home){gap:0;padding-inline-end:100px}
 .kb6-headrow>.kb6-headcol>.kb6-titlerow:has(>.kb-home) .kb6-title{font-size:16px!important}
+[data-kb="studio"]>.kb6-headrow>.kb6-headcol>.kb6-titlerow:has(>.kb-home){padding-inline-end:88px}
+[data-kb="studio"]>.kb6-headrow>.kb6-headcol>.kb6-titlerow>.kb6-title{flex:0 0 auto}
 .kb6-headrow>.kb-modacts{position:fixed;top:var(--kb-sat,env(safe-area-inset-top,0px));inset-inline-end:8px;z-index:4;height:var(--kbmob-head,56px);gap:0}
 :is(.kb6-headrow,.khh-demo) .kb-ask{width:44px;height:44px;padding:0;background:transparent;color:var(--dsw-alias-brand-primary)}
 .kb-ask>span{display:none}

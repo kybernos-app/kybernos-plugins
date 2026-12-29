@@ -23,7 +23,7 @@ const narrowRules = (s, max) => [...s.matchAll(/@(?:media|container)\b[^{]*\{/g)
 })
 const selHas = (sel, tok) => new RegExp('(?<![\\w-])' + tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])').test(sel)
 const some = (rs, tok, fn) => rs.some((r) => selHas(r.sel, tok) && fn(r.d, r.sel))
-const outside = (sel) => sel.replace(/\s+/g, '').includes(':not(.kbg-root')
+const outside = (sel) => sel.includes(`:not([data-kb-page="${sel.includes('.kbdoc') ? 'documents' : 'dashboards'}"] *)`)
 const px = (v) => { const m = /(-?\d+(?:\.\d+)?)px/.exec(v || ''); return m ? +m[1] : 0 }
 const hpad = (d) => {
   if (d['padding-left'] !== undefined || d['padding-right'] !== undefined) return Math.max(px(d['padding-left']), px(d['padding-right']))
@@ -70,14 +70,15 @@ check('office: close and edit keep visible labels', /office-close[\s\S]{0,300}?c
 
 // Documents: local 22/500 + compact 17/500 title, root-only gutter, unpadded main.
 const doc = read('packages/kybernos-documents/client.js'), dCss = cssOf(doc), dBase = rules(stripAt(dCss)), dNarrow = narrowRules(dCss, 720)
-const dTitle = some(dBase, '.kb6-title', (d) => d['font-weight'] === '500' && /var\(--kb-fs|22px/.test(d['font-size'] || '')) && some(dNarrow, '.kb6-title', (d) => d['font-weight'] === '500' && /17px/.test(d['font-size'] || ''))
+const titleScale = (base, narrow, selector) => [[base, '22px'], [narrow, '17px']].every(([rs, size]) => some(rs, selector, (d) => d['font-weight'] === '500' && d['font-size'] === size))
+const dTitle = titleScale(dBase, dNarrow, '.kbdoc>header h1')
 const dGutter = dBase.some((r) => selHas(r.sel, '.kbdoc') && outside(r.sel) && hpad(r.d) >= 16)
 const dBad = [...dBase, ...dNarrow].some((r) => ((selHas(r.sel, '.kbdoc') && hpad(r.d) > 0 && !outside(r.sel)) || (selHas(r.sel, '.kbdoc-main') && hpad(r.d) > 0)))
 check('documents: scoped title hierarchy, root gutter, unpadded main', dTitle && dGutter && !dBad)
 
 // Dashboards: shared hierarchy fallback, standalone gutter only, no 26px/800 override.
 const da = read('packages/kybernos-dashboards/src/plugin.js'), aCss = cssOf(da), aBase = rules(stripAt(aCss)), aNarrow = narrowRules(aCss, 600)
-const aTitle = some(aBase, '.kb6-title', (d) => d['font-weight'] === '500' && /var\(--kb-fs|22px/.test(d['font-size'] || '')) && some(aNarrow, '.kb6-title', (d) => d['font-weight'] === '500' && /17px/.test(d['font-size'] || ''))
+const aTitle = titleScale(aBase, aNarrow, '.kbdb-page[data-kb="dashboards-page"]>header h1')
 const aConflict = [...aBase, ...aNarrow].some((r) => selHas(r.sel, '.kbdb-title') && (/26px/.test(r.d['font-size'] || '') || /\b(?:bold|bolder)\b/.test(r.d['font-weight'] || '') || parseFloat(r.d['font-weight']) > 500))
 const page = (s) => selHas(s, '.kbdb-page') && s.includes('dashboards-page')
 const aGutter = aBase.some((r) => page(r.sel) && outside(r.sel) && hpad(r.d) >= 16)

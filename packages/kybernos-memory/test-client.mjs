@@ -368,9 +368,9 @@ console.log('suggested memories')
 
 console.log('the page title has no style of its own')
 {
-  check('the Memory & Lessons head is one pageHead: the h1, then the Suite\'s « ? »', /pageHead\(\{ id: 'kybernos-memory', title: pageTitle\(\), as: 'h1', className: 'kbmem-h1' \}\)/.test(SOURCE))
+  check('Memory & Lessons uses one shared settings h2 with the Suite help control', (SOURCE.match(/pageHead\(\{ id: 'kybernos-memory', title: pageTitle\(\), as: 'h2', className: 'kbmem-h1' \}\)/g) || []).length === 1)
   check('its sub-views with a head of their own (proposals, tidy-up) take the same title through pageHead', ['Propositions de leçons d’équipe', 'Suggestions de rangement'].every((fr) => new RegExp("pageHead\\(\\{ title: kt\\('" + fr + "'").test(SOURCE)))
-  check('no heading of the page is built by hand any more (every kbmem-h1 goes through pageHead)', (SOURCE.match(/className: 'kbmem-h1'/g) || []).length === 3 && !/h\('h1', \{ className: 'kbmem-h1'/.test(SOURCE))
+  check('no heading of the page is built by hand any more (every kbmem-h1 goes through pageHead)', (SOURCE.match(/className: 'kbmem-h1'/g) || []).length === 3 && !/h\('h[12]', \{ className: 'kbmem-h1'/.test(SOURCE))
   check('no rule of the bundle sizes or weighs the title (.kbmem-h1): the Settings frame sets it', !/\.kbmem-h1\s*[{,]/.test(SOURCE))
   check('the old Help call beside the title is gone', !/id: 'kybernos-memory' \}\) : null/.test(SOURCE))
 }

@@ -79,12 +79,14 @@ const td = decls(title)
 check('shared title keeps line-height 1.3, letter-spacing -.01em and margin 0', td['line-height'] === '1.3' && td['letter-spacing'] === '-.01em' && td['margin'] === '0', title?.decl)
 const generic = title?.selectors.filter((s) => s.startsWith(`${OPT}:is(`)) || []
 check('existing class-based page title selectors remain in the shared rule', generic.length === 1 && ['h2[class*="_title"]', 'h2[class*="_heading"]', '.kbhp-title'].every((part) => generic[0].includes(part)), generic)
-const gpuTitle = [
-  new RegExp(`^${OPT_RE} ${SLOT_RE}>div>header:has\\(>div>div>h2\\)>div>div>h2$`),
-  new RegExp(`^${OPT_RE} ${SLOT_RE}>div>div>header:has\\(>div>div>h2\\)>div>div>h2$`),
+const slotPair = (path) => [
+  `${OPT} ${SLOT}>${path.replace(/^div>/, 'div:where(:not([data-slot-item]))>')}`,
+  `${OPT} ${SLOT}>:where([data-slot-item])>${path}`,
 ]
+const gpuHeader = ['header:has(>div>div>h2)', 'div>header:has(>div>div>h2)'].flatMap(slotPair)
+const gpuTitle = gpuHeader.map((s) => `${s}>div>div>h2`)
 const titleAdded = title?.selectors.filter((s) => !s.startsWith(`${OPT}:is(`)) || []
-check('actual added title scoping matches the documented direct GPU paths only', titleAdded.length === 2 && titleAdded.every((s) => gpuTitle.some((re) => re.test(s))) && gpuTitle.every((re) => titleAdded.some((s) => re.test(s))), titleAdded)
+check('only the two GPU paths in direct and wrapped slots', titleAdded.length === 4 && gpuTitle.every((s) => titleAdded.includes(s)), titleAdded)
 
 const allSelectors = coreRules.flatMap((r) => r.selectors)
 check('no bare descendant Settings header selector or private GPU class anywhere', !allSelectors.some((s) => new RegExp(`^${SLOT_RE}\\s+header`).test(s) || s.includes('.kbgpu-')), allSelectors.filter((s) => new RegExp(`${SLOT_RE}\\s+header`).test(s)))
@@ -95,17 +97,12 @@ check('one desktop media block (min-width:761px) carries the offsets', desktopQu
 const desktopRules = coreRules.filter((r) => r.media.some(isDesktop))
 const padded = desktopRules.filter((r) => 'padding-top' in decls(r))
 const margined = desktopRules.filter((r) => 'margin-top' in decls(r))
-const sectionHeader = new RegExp(`^${OPT_RE} ${SLOT_RE}>div>\\[class\\$="_section"\\]>\\[class\\$="_sectionHeader"\\]:has\\(>h2\\[class\\$="_title"\\]\\)$`)
-const gpuHeader = [
-  new RegExp(`^${OPT_RE} ${SLOT_RE}>div>header:has\\(>div>div>h2\\)$`),
-  new RegExp(`^${OPT_RE} ${SLOT_RE}>div>div>header:has\\(>div>div>h2\\)$`),
-]
+const sectionHeader = slotPair('[class$="_section"]>[class$="_sectionHeader"]:has(>h2[class$="_title"])')
 const remoteHeader = new RegExp(`^${OPT_RE} \\[data-slot="settings\\.remoteConnection\\.content"\\]>section>h2$`)
 const paddedSelectors = padded.flatMap((r) => r.selectors)
-check('desktop padding 10px applies to the tag-free Models/Agent-presets header and both GPU header paths', padded.length === 1 && padded[0].decl === 'padding-top:10px' && paddedSelectors.length === 3 && paddedSelectors.filter((s) => sectionHeader.test(s)).length === 1 && gpuHeader.every((re) => paddedSelectors.some((s) => re.test(s))) && paddedSelectors.every((s) => sectionHeader.test(s) || gpuHeader.some((re) => re.test(s))), paddedSelectors)
+check('desktop padding 10px applies only to Models/Agent presets and both GPU paths in both slot shapes', padded.length === 1 && padded[0].decl === 'padding-top:10px' && paddedSelectors.length === 6 && [...sectionHeader, ...gpuHeader].every((s) => paddedSelectors.includes(s)), paddedSelectors)
 check('desktop margin 10px applies only to Remote connection direct slot > section > h2', margined.length === 1 && margined[0].decl === 'margin-top:10px' && margined[0].selectors.length === 1 && remoteHeader.test(margined[0].selectors[0]), margined[0]?.selectors)
-const sectionPath = paddedSelectors.find((s) => sectionHeader.test(s)) || ''
-check('Models DIV and Agent presets SECTION both match without a tag constraint', sectionPath.includes('>div>[class$="_section"]>') && !/(?:section|div)\[class\$="_section"/.test(sectionPath), sectionPath)
+check('Models DIV and Agent presets SECTION both match without a tag constraint', sectionHeader.every((s) => paddedSelectors.includes(s) && s.includes('>[class$="_section"]>')), sectionHeader)
 const otherRules = coreRules.filter((r) => !r.media.some(isDesktop))
 check('no 10px title offset exists outside the desktop media block', !otherRules.some((r) => ['padding-top', 'margin-top'].some((k) => decls(r)[k] === '10px')))
 const addedScoping = titleAdded.concat(paddedSelectors, margined.flatMap((r) => r.selectors))

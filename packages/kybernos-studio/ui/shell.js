@@ -132,10 +132,6 @@ window.__ModuleLoader__.load({
         .kbst .feedback{overflow-wrap:anywhere;max-height:160px;overflow:auto}
         .kbst .load{width:100%;accent-color:var(--dsw-alias-brand-primary)}
         @container (max-width:480px){.kbst>header{flex-wrap:wrap}.kbst .action{min-height:42px}.kbst .field{font-size:16px}.kbst .panel{gap:16px}.kbst .intro{gap:12px}}
-        @media (max-width:600px){
-          .kbst>.kb6-headrow>.kb6-headcol>.kb6-titlerow:has(>.kb-home){padding-inline-end:88px}
-          .kbst>.kb6-headrow>.kb6-headcol>.kb6-titlerow>.kb6-title{flex:0 0 auto}
-        }
       `
       // @studio-logic
       function build (React) {
