@@ -29828,7 +29828,50 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         phase === 'saved' || phase === 'error' ? h('span', { role: phase === 'error' ? 'alert' : 'status' }, kbt(phase === 'error' ? 'tasks.module.error' : 'tasks.module.saved')) : null)
     }
 
-    const KbAutomationRules = ({ items, onOpen }) => {
+    const KbToolLimits = ({ items, refresh }) => {
+      const [id, select] = React.useState('')
+      const [base, setBase] = React.useState(null)
+      const [value, setValue] = React.useState('')
+      const [phase, setPhase] = React.useState('ready')
+      const options = items.map(a => a._t).filter(t => t?.gate && !t.team && !t.suggested && !t.cloud && !t.published)
+      const task = options.find(t => t.id === id)
+      const text = key => kbt('tasks.tools.' + key)
+      const names = value.split(/[\s,]+/).filter(Boolean).sort()
+      const valid = names.length <= 64 && names.length === new Set(names).size && names.every(n => /^[a-zA-Z0-9_][a-zA-Z0-9_.:-]{0,159}$/.test(n))
+      const stale = phase === 'conflict' || (base && task?.updatedAt !== base.updatedAt)
+      const busy = phase === 'saving' || phase === 'loading'
+      const choose = async next => {
+        select(next); setBase(null); setValue(''); setPhase('ready')
+        if (!next) return
+        const t = options.find(row => row.id === next)
+        setPhase('loading')
+        try {
+          const r = await host.call('kybers/tasks', { action: 'draft-read', id: next })
+          if (!r?.ok || !r.revision || !r.updatedAt || r.updatedAt !== t.updatedAt) { setPhase('conflict'); return }
+          setBase({ updatedAt: r.updatedAt, revision: r.revision, names: [...(t.deniedTools || [])].sort() })
+          setValue((t.deniedTools || []).join(', ')); setPhase('ready')
+        } catch { setPhase('error') }
+      }
+      const save = async () => {
+        if (!base || !valid || busy || stale) return
+        setPhase('saving')
+        try {
+          const r = await host.call('kybers/tasks', { action: 'tool-restrict', id, revision: base.revision, expectedUpdatedAt: base.updatedAt, deniedTools: names })
+          if (!r?.ok || r.task?.active !== false || JSON.stringify(r.task.deniedTools || []) !== JSON.stringify(names)) { setPhase(r?.error === 'conflict' ? 'conflict' : 'error'); return }
+          await refresh(); setBase(null); select(''); setPhase('saved')
+        } catch { setPhase('error') }
+      }
+      if (!options.length && !id) return null
+      return h('section', { className: 'kba-card kba-rule', 'data-kb': 'tool-limits' },
+        h('strong', null, text('title')), h('p', null, text('info')),
+        h('div', { className: 'kba-rule-controls' }, h('select', { value: id, disabled: busy, style: { maxWidth: '100%', minWidth: 0 }, 'aria-label': text('choose'), onChange: e => choose(e.target.value) },
+          h('option', { value: '' }, text('choose')), options.map(t => h('option', { key: t.id, value: t.id }, t.name + ' · ' + (t.deniedTools?.length || 0))))),
+        base ? h('div', { className: 'kba-proposal' }, h('label', null, text('names'), h('textarea', { rows: 2, value, disabled: busy, readOnly: !!stale, spellCheck: false, onChange: e => { setValue(e.target.value); setPhase('ready') } })),
+          h('p', null, text('pause')), h('div', { className: 'kba-rule-controls' }, h('button', { type: 'button', className: 'kba-btn pri', disabled: busy || !!stale || !valid || JSON.stringify(names) === JSON.stringify(base.names), onClick: save }, text('save')))) : null,
+        stale || !valid || phase === 'error' ? h('span', { role: 'alert' }, text(stale ? 'conflict' : valid ? 'error' : 'invalid')) : phase === 'saved' ? h('span', { role: 'status' }, text('saved')) : null)
+    }
+
+    const KbAutomationRules = ({ items, onOpen, refresh }) => {
       const [callCaps, setCallCaps] = React.useState(undefined)
       const [moneyCaps, setMoneyCaps] = React.useState(undefined)
       const [limit, setLimit] = React.useState(null)
@@ -29868,6 +29911,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           phase === 'saved' || phase === 'error' ? h('span', { role: phase === 'error' ? 'alert' : 'status' }, kbt(phase === 'error' ? 'tasks.module.error' : 'tasks.module.saved')) : null),
         callCaps !== undefined ? h(KbCallLimits, { initial: callCaps, url }) : null,
         moneyCaps !== undefined ? h(KbCallLimits, { initial: moneyCaps, url, money: true }) : null,
+        h(KbToolLimits, { items, refresh }),
         h('section', { className: 'kba-card kba-jcard kba-home-group' },
           h('h2', null, kbt('tasks.module.permissions')),
           items.length === 0 ? h('div', { className: 'kba-empty' }, kbt('tasks.module.empty')) : null,
@@ -30893,7 +30937,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           : section === 'settings' ? h(KbAutomationsSettings)
           : moduleMode && section !== 'discover' && section !== 'team' && loadErr !== null ? kbaLoadError()
           : moduleMode && (section === 'rules' || section === 'journal') && tasks === null ? kbaSkeleton()
-          : section === 'rules' ? h(KbAutomationRules, { items, onOpen: (id) => { setDetail(id); setTab('overview'); setNodeSel(null) } })
+          : section === 'rules' ? h(KbAutomationRules, { items, refresh, onOpen: (id) => { setDetail(id); setTab('overview'); setNodeSel(null) } })
           : section === 'home' && loadErr !== null ? kbaLoadError()
           : section === 'home' && list.length > 0 ? h(KbAutomationHome, {
             tasks: items.map((item) => ({ ...item._t, name: item.name })), sums: listSums, onList: () => setSection('yours'),
