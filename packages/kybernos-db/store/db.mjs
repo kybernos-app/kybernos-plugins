@@ -26,6 +26,7 @@ import { UNIQUE_KEY, brokenTotal, dropIndexSql, indexesSql, totalLinks, totalOf,
 import { BUSY_MS, openReading, settleJournal, sqliteOf } from './sqlite.mjs'
 import { makeUlid } from './ulid.mjs'
 import { PROJECT_RULES } from '../modules/project-rules.mjs'
+import { activeAlmBugRule, ensureBugScenario } from '../modules/alm-rules.mjs'
 import { evaluateRules } from '../core/rules.mjs'
 import { RULE, RULE_TABLES, activeRules, guardRule, hostWriter, isSample, ruled, stopped, stopping, viewsOf as ruleViewsOf } from '../modules/rule-check.mjs'
 
@@ -129,6 +130,18 @@ function makeDb (handle, file, ports) {
     } catch (e) { if (e.refusal !== undefined && depth === 0) { if (e.refusal.code === 'rule' && e.refusal.rule !== undefined) told(e.refusal.rule); return e.refusal } throw e }
   }
 
+  /** Turns a refusal thrown by a nested rule (such as the ALM bug rule) into its ordinary answer after the transaction rolled back. */
+  const settled = (fn) => {
+    try { return fn() }
+    catch (e) {
+      if (e.refusal !== undefined && depth === 0) {
+        if (e.refusal.code === 'rule' && e.refusal.rule !== undefined) told(e.refusal.rule)
+        return e.refusal
+      }
+      throw e
+    }
+  }
+
   const toRecord = (obj, row) => {
     const values = {}
     for (const f of obj.fields) values[f.key] = fromColumn(f, row[f.key])
@@ -229,7 +242,7 @@ function makeDb (handle, file, ports) {
    * Applies a finished operation (it has its id, author and time): the way to replay what another device did. Applying the same operation twice does nothing.
    * `sign`, here and in the writes below, is who really acted (core/sign.mjs): optional, given by the host only, and never a reason to refuse.
    */
-  const apply = (op, sign) => write(() => {
+  const applyOperation = (op, sign, enforce) => write(() => {
     const obj = objOf(isPlain(op) ? op.object : undefined)
     if (!obj) return refuse('unknown-object', 'no such object')
     if (typeof op.id === 'string' && prepare('SELECT 1 AS x FROM ops WHERE id = ?').get(op.id) !== undefined) return { ok: true, record: readRecord(obj, op.record), applied: false }
@@ -256,8 +269,17 @@ function makeDb (handle, file, ports) {
     putSign(op.id, sign)
     // No dispatch in a nested transaction. Only a committed audit entry is observable outside this transaction.
     for (const effect of audit) prepare('INSERT INTO rule_audit (op, version, rule) VALUES (?, ?, ?)').run(op.id, catalog().version, effect.id)
-    return { ok: true, record: r.record, applied: true }
+    // Every bug of the active shipped ALM module has a linked scenario; the refusal takes the bug write back too.
+    let record = r.record
+    if (enforce && (op.kind === 'create' || op.kind === 'update') && op.object === 'bug' && activeAlmBugRule(modules())) {
+      const enforced = ensureBugScenario({ get, list, create, update }, op.record, op.by, sign)
+      if (!enforced.ok) throw Object.assign(new Error(enforced.message || 'the bug needs a linked scenario'), { refusal: enforced })
+      if (enforced.bugChanged) record = readRecord(obj, op.record)
+    }
+    return { ok: true, record, applied: true }
   })
+  // Replaying an operation reproduces it as recorded: the ALM bug side rule belongs to writes, not to replay.
+  const apply = (op, sign) => settled(() => applyOperation(op, sign, false))
 
   /** The links of `values` that point at nothing: `[{ path, code: 'link', message }]`. A link the record already had is not asked again (its target may have been deleted since). */
   const brokenLinks = (obj, values, before) => {
@@ -305,7 +327,7 @@ function makeDb (handle, file, ports) {
     return owned ? errors : []
   })
 
-  const create = (objectKey, values, by, sign) => write(() => {
+  const create = (objectKey, values, by, sign) => settled(() => write(() => {
     const obj = objOf(objectKey)
     if (!obj) return refuse('unknown-object', 'no such object')
     if (sealed(obj)) return sealed(obj)
@@ -313,10 +335,10 @@ function makeDb (handle, file, ports) {
     const built = buildCreate(obj, values, { id: nextId(t), record: nextId(t), by, at })
     if (!built.ok) return invalid(built.errors)
     const broken = [...against(obj, built.op.set, null), ...unlinked(obj, built.op.set), ...brokenLinks(obj, built.op.set, null), ...brokenRules(obj, built.op.set)]
-    return broken.length ? invalid(broken) : apply(built.op, sign)
-  })
+    return broken.length ? invalid(broken) : applyOperation(built.op, sign, true)
+  }))
 
-  const update = (objectKey, id, changes, by, sign) => write(() => {
+  const update = (objectKey, id, changes, by, sign) => settled(() => write(() => {
     const obj = objOf(objectKey)
     if (!obj) return refuse('unknown-object', 'no such object')
     if (sealed(obj)) return sealed(obj)
@@ -330,8 +352,8 @@ function makeDb (handle, file, ports) {
     // emptying a total is typing it too
     const typed = Object.fromEntries(Object.entries(built.op.set).map(([k, v]) => [k, v === null && obj.fields.some((f) => f.key === k && f.total !== undefined) ? 0 : v]))
     const broken = [...against(obj, typed, id), ...brokenLinks(obj, built.op.set, before), ...brokenRules(obj, built.op.set)]
-    return broken.length ? invalid(broken) : apply(built.op, sign)
-  })
+    return broken.length ? invalid(broken) : applyOperation(built.op, sign, true)
+  }))
 
   const mark = (kind) => (objectKey, id, by, sign) => write(() => {
     const obj = objOf(objectKey)
@@ -342,7 +364,7 @@ function makeDb (handle, file, ports) {
     if ((kind === 'delete') === (before.deleted !== null)) return { ok: true, record: before, applied: false }
     if (kind === 'restore') { const taken = against(obj, Object.fromEntries(obj.fields.filter((f) => f.unique !== undefined).map((f) => [f.key, before.values[f.key]])), id); if (taken.length) return invalid(taken) }
     const { t, at } = stamp()
-    return apply({ id: nextId(t), kind, object: obj.key, record: id, by, at }, sign)
+    return applyOperation({ id: nextId(t), kind, object: obj.key, record: id, by, at }, sign, false)
   })
 
   const get = (objectKey, id) => { live(); return isUlid(id) ? readRecord(need(objectKey), id) : null }
