@@ -34,7 +34,7 @@ const clip = (value, max) => {
 export const definitionOf = (raw) => {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'invalid_definition' }
   // Never silently strip a definition-bound restriction the receiver cannot enforce.
-  if (raw.callLimits != null || raw.budget != null || raw.failureLimit != null) return { ok: false, error: 'local_limits' }
+  if (raw.callLimits != null || raw.moneyLimits != null || raw.deniedTools !== undefined || raw.budget != null || raw.failureLimit != null) return { ok: false, error: 'local_limits' }
   if (raw.approvals !== 'auto' && raw.approvals !== 'ask') return { ok: false, error: 'approval_path_missing' }
   const name = typeof raw.name === 'string' ? clip(raw.name.trim(), 120) : ''
   const prompt = typeof raw.prompt === 'string' ? clip(raw.prompt.trim(), 8000) : ''

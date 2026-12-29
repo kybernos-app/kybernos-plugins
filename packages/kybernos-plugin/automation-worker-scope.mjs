@@ -1,7 +1,7 @@
 import { mkdirSync, openSync, closeSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-// Store identifiers only. No prompts, policy decisions, credentials or grants.
+// Store identifiers and exact tool exclusions only. No prompts, credentials or grants.
 // A claim must atomically consume the exact pending pair and bind its turn.
 export function createAutomationWorkerScope(getSession, fileOf = () => ':memory:') {
   let db, broken = false
@@ -19,6 +19,14 @@ export function createAutomationWorkerScope(getSession, fileOf = () => ':memory:
     db.exec(`PRAGMA busy_timeout=1000; PRAGMA synchronous=FULL;
       CREATE TABLE IF NOT EXISTS pending(requestId TEXT PRIMARY KEY, sessionId TEXT NOT NULL, taskId TEXT NOT NULL, local INTEGER NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS active(id TEXT PRIMARY KEY, requestId TEXT NOT NULL, sessionId TEXT NOT NULL, taskId TEXT NOT NULL, local INTEGER NOT NULL, turn INTEGER, child INTEGER NOT NULL) STRICT;`)
+    if (db.prepare('PRAGMA user_version').get().user_version === 0) {
+      db.exec('BEGIN IMMEDIATE')
+      if (db.prepare('PRAGMA user_version').get().user_version === 0) db.exec(`
+        ALTER TABLE pending ADD COLUMN exclusions TEXT NOT NULL DEFAULT '[]';
+        ALTER TABLE active ADD COLUMN exclusions TEXT NOT NULL DEFAULT '[]';
+        PRAGMA user_version=1;`)
+      db.exec('COMMIT')
+    }
     return db
   }
   const run = (fn, write = false, enqueue = false) => {
@@ -42,24 +50,24 @@ export function createAutomationWorkerScope(getSession, fileOf = () => ':memory:
     const seen = new Set()
     while (typeof id === 'string' && !seen.has(id) && seen.size < 64) {
       const row = current(id)
-      if (row) return { ...row, local: !!row.local, child: !!row.child }
+      if (row) return { ...row, local: !!row.local, child: !!row.child, unavailable: row.exclusions === 'mixed' }
       seen.add(id)
       id = (getSession(id) ?? (id === sid(agent) ? agent.session : null))?.header?.parentSession
     }
     return null
   }
-  const bind = (id, row, turn, child) => db.prepare('INSERT OR REPLACE INTO active VALUES(?,?,?,?,?,?,?)')
-    .run(id, row.requestId, row.sessionId, row.taskId, Number(row.local), turn ?? null, Number(child))
+  const bind = (id, row, turn, child) => db.prepare('INSERT OR REPLACE INTO active VALUES(?,?,?,?,?,?,?,?)')
+    .run(id, row.requestId, row.sessionId, row.taskId, Number(row.local), turn ?? null, Number(child), row.exclusions)
   const clear = agent => {
     const id = sid(agent)
     if (id) run(() => db.prepare('DELETE FROM active WHERE id=?').run(id))
   }
   const binding = agent => run(() => lookup(agent))
   return {
-    enqueue(sessionId, requestId, taskId, local = false) {
-      if (!sessionId || !requestId || !taskId || !run(() => {
+    enqueue(sessionId, requestId, taskId, local = false, deniedTools = []) {
+      if (!sessionId || !requestId || !taskId || !validToolExclusions(deniedTools) || !run(() => {
         if (db.prepare('SELECT count(*) AS n FROM pending').get().n >= 4096) return false
-        return db.prepare('INSERT OR IGNORE INTO pending VALUES(?,?,?,?)').run(requestId, sessionId, taskId, Number(local)).changes === 1
+        return db.prepare('INSERT OR IGNORE INTO pending VALUES(?,?,?,?,?)').run(requestId, sessionId, taskId, Number(local), JSON.stringify(deniedTools)).changes === 1
       }, true, true)) throw new Error('Automation worker scope unavailable')
     },
     cancel(requestId) { run(() => db.prepare('DELETE FROM pending WHERE requestId=?').run(requestId)) },
@@ -73,8 +81,12 @@ export function createAutomationWorkerScope(getSession, fileOf = () => ':memory:
       run(() => {
         const request = message?.source?.rpcId
         const match = request && db.prepare('DELETE FROM pending WHERE requestId=? AND sessionId=? RETURNING *').get(request, id)
-        if (match) return bind(id, match, turn, false)
         const row = current(id)
+        if (match) {
+          // A batched turn cannot safely spend against two different runs.
+          if (row && (row.child || row.turn === turn) && row.requestId !== request) match.exclusions = 'mixed'
+          return bind(id, match, turn, false)
+        }
         if (row && !row.child && row.requestId !== request && Number.isFinite(turn) && (row.turn === null || turn > row.turn)) db.prepare('DELETE FROM active WHERE id=?').run(id)
       }, true)
     },
@@ -93,5 +105,29 @@ export function createAutomationWorkerScope(getSession, fileOf = () => ':memory:
     binding,
     resolve(agent) { return binding(agent)?.taskId ?? null },
     unavailable() { return broken },
+  }
+}
+
+export const validToolExclusions = names => Array.isArray(names) && names.length <= 64 &&
+  new Set(names).size === names.length && names.every(name => typeof name === 'string' && /^[a-zA-Z0-9_][a-zA-Z0-9_.:-]{0,159}$/.test(name))
+
+// A later restriction applies immediately. Removing one cannot upgrade a run
+// already queued or its surviving children. This hook never authorizes a tool.
+export function automationToolGuard(scope, readTasks) {
+  const unavailable = () => ({ kind: 'deny', reason: 'Automation permissions unavailable.' })
+  return async (exec, next) => {
+    const binding = scope.binding(exec?.agent)
+    if (!binding) return next()
+    if (binding.unavailable) return unavailable()
+    if (!binding.local) return next()
+    try {
+      const pinned = JSON.parse(binding.exclusions)
+      const matches = (await readTasks()).filter(t => t?.id === binding.taskId)
+      if (matches.length !== 1 || matches[0].cloud || matches[0].published) return unavailable()
+      const { deniedTools = [] } = matches[0]
+      if (!validToolExclusions(pinned) || !validToolExclusions(deniedTools) || !exec.name) return unavailable()
+      if (pinned.includes(exec.name) || deniedTools.includes(exec.name)) return { kind: 'deny', reason: 'This tool is disabled for this automation.' }
+    } catch { return unavailable() }
+    return next()
   }
 }

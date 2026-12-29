@@ -401,6 +401,7 @@ const taskOnDisk = (id) => onDisk(tasksFile).find((t) => t.id === id) || null
 
 // ── 13. The fences, six actions over ─────────────────────────────────────────────────────────────────────────────────
 const bodies = {
+  'tool-restrict': { id: 'st-none', deniedTools: [] },
   'cloud-return': { id: 'st-none' },
   ...Object.fromEntries(['draft-read', 'draft-save', 'draft-discard', 'draft-publish'].map(action => [action, { id: 'st-none' }])),
   versions: { id: 'st-none' },
@@ -1045,6 +1046,19 @@ let healthyGateText = null
   const apiF = fallback.api
   const created = (await apiF({ action: 'create', task: cleanTask })).json
   const idF = created.task.id
+  const policy = async () => {
+    const { revision, updatedAt } = (await apiF({ action: 'versions', id: idF })).json
+    return { action: 'tool-restrict', id: idF, revision, expectedUpdatedAt: updatedAt, deniedTools: ['gmail_list'] }
+  }
+  const rule = await policy()
+  for (const deniedTools of [null, ['*'], ['a b'], ['read','read'], [''], Array.from({length: 65}, (_, i) => 't' + i)]) {
+    eq('invalid exclusions refused', (await apiF({ ...rule, deniedTools })).json.error, 'invalid tool restrictions')
+  }
+  const changed = (await apiF({ ...rule, active: true, approvals: 'auto' })).json
+  eq('a tool change pauses and forces ask', [changed.task?.deniedTools, changed.task?.active, changed.task?.approvals], [['gmail_list'], false, 'ask'])
+  ok('tool restrictions are revision-bound', (await policy()).revision !== rule.revision)
+  eq('stale revocation cannot clear a new restriction', (await apiF({ ...rule, deniedTools: [] })).json.error, 'conflict')
+  eq('cloud cannot shed a local exclusion', (await apiF({ action: 'cloud-link', id: idF, cloud: { computerId: '0f0e0d0c-0b0a-4908-8706-050403020100', name: 'fixture' } })).json.error, 'local_limits')
   await apiF({ action: 'gate-check', id: idF })
   const handlersBefore = (fallback.handlers['tools/pre-execute'] || []).length
   const tried = (await apiF({ action: 'trial-start', id: idF })).json
@@ -1058,6 +1072,21 @@ let healthyGateText = null
   ok('...while a read still goes through', allowed === 'next')
   const other = await trialHook({ name: 'gmail_send', agent: { session: { id: 'sess-elsewhere' } } }, async () => 'next')
   ok('...and another session is untouched', other === 'next')
+  const agent = { session: { id: tried.runId } }
+  const event = { agent, turn: 1, message: { source: { rpcId: fallback.prompts.at(-1).requestId } } }
+  for (const handler of fallback.handlers['agent/inbox/claimed']) await handler(event)
+  const execute = async name => {
+    const exec = { name, agent, args: {} }
+    const chain = fallback.handlers['tools/pre-execute'].reduceRight((next, fn) => () => fn(exec, next), () => ({ kind: 'allowed' }))
+    return (await chain()).kind
+  }
+  eq('a normally readable tool is denied for this trial', await execute('gmail_list'), 'deny')
+  eq('the exact denial does not swallow another read', await execute('read'), 'allowed')
+  eq('the trial mask still blocks outgoing writes', await execute('gmail_send'), 'deny')
+  const tightened = (await apiF({ ...await policy(), deniedTools: ['read'] })).json
+  ok('new tool policy accepted', tightened.ok)
+  eq('new restriction applies to a running session', await execute('read'), 'deny')
+  eq('old restriction remains pinned', await execute('gmail_list'), 'deny')
   note('trial-guard-fallback', 'pre-execute denied')
   fallback.server.close()
 }

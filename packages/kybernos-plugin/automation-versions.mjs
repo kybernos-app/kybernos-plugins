@@ -16,6 +16,7 @@ export function runRevision(task) {
     task.model, task.workspaceHint, task.sessionMode, task.onPersonWrites, task.maxMinutes,
     typeof task.agentTeam === 'string' ? task.agentTeam : task.agentTeam?.id,
     task.agentTeam?.hash, Array.isArray(task.needs) ? [...task.needs].sort() : [],
+    ...(Array.isArray(task.deniedTools) && task.deniedTools.length ? [['deniedTools', ...[...task.deniedTools].sort()]] : []),
   ]).slice(0, 24)
 }
 const limit = 20

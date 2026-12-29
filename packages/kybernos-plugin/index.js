@@ -105,7 +105,7 @@ import { installerSecoursContexte } from './secours-contexte.mjs'
 import { mountShellCompressor } from './shell-compress.mjs'
 import { archiveEdit, previousVersions, forgetVersions, runRevision, readProposal, changeProposal } from './automation-versions.mjs'
 import { modelDispatchGuard } from './automation-dispatch.mjs'
-import { createAutomationWorkerScope } from './automation-worker-scope.mjs'
+import { createAutomationWorkerScope, automationToolGuard, validToolExclusions } from './automation-worker-scope.mjs'
 import { mountToolProfiles, mountWorkerExecutionGuard, readHarnessWorkerPolicy } from './tool-profiles.mjs'
 import { setSwitch as toolsSetSwitch, switchOf as toolsSwitchOf } from './tools-patch.mjs'
 import { computerUseState, setComputerUse } from './computer-use-switch.mjs'
@@ -2706,11 +2706,16 @@ function boot(ctx, workerScope) {
     // The sessions the scheduler created for a run (a webhook and "Run now" go through the same door), kept to tell an automation run, and
     // its sub-agents, from a chat a person opened. Bounded like `kbAskSessions`. `kbRunKids` are the sub-agent sessions seen running.
     const kbRunSessions = new Set()
+    let toolGuardReady = false
     if (typeof ctx.on === 'function') {
       ctx.on('agent/inbox/claimed', workerScope.claim)
       ctx.on('agent/inbox/discarded', workerScope.discard)
       ctx.on('agent/status', workerScope.status)
       ctx.on('agent/disposed', ({ agent }) => workerScope.dispose(agent))
+      try {
+        ctx.on('tools/pre-execute', automationToolGuard(workerScope, kbTasksRead), { prepend: true })
+        toolGuardReady = true
+      } catch { /* never launch a restricted run without enforcement */ }
     }
     // A run session is a run for ONE turn: once the engine has seen it running and then reports it idle (or disposes it), it is forgotten
     // (bug hunt 2026-12-09, automations-01). A `sessionMode: 'home'` run reuses the person's own chat: kept for ever, that chat stayed « an
@@ -3024,9 +3029,11 @@ function boot(ctx, workerScope) {
       }
       const sc = ctx.get('sessionController')
       const limited = !task.published && !task.cloud && (await kbCallLimits()) !== null
+      const restricted = task.deniedTools !== undefined
+      if (restricted && (!toolGuardReady || !validToolExclusions(task.deniedTools) || task.cloud || task.published)) return { refused: 'automation permissions unavailable' }
       if (limited && !kbMeterReady) throw new Error('Automation request meter unavailable')
       if (sc === undefined || sc === null || typeof sc.create !== 'function' || typeof sc.prompt !== 'function') {
-        if (limited) throw new Error('A limited automation needs the session controller')
+        if (limited || restricted) throw new Error('A limited automation needs the session controller')
         // The page starts the session later, so what it must send is kept: a webhook's prompt
         // carries the event, and two events in a row are two entries, not one flag.
         await kbTasksMutate(async (tasks) => {
@@ -3155,7 +3162,7 @@ function boot(ctx, workerScope) {
       if (modelReady !== true) await new Promise((resolve) => setTimeout(resolve, 750))
       const controller = new AbortController()
       let ack
-      workerScope.enqueue(sessionId, requestId, task.id, !task.published && !task.cloud)
+      workerScope.enqueue(sessionId, requestId, task.id, !task.published && !task.cloud, task.deniedTools)
       if (fireOpts.scheduled === true && !trialRun && !homeMode && !reused) kbVaultProof.begin(task, sessionId, requestId, runWorkspace)
       try { ack = await sc.prompt({
         requestId,
@@ -3482,11 +3489,16 @@ function boot(ctx, workerScope) {
         })
         return found === null ? { ok: false, error: 'task not found' } : { ok: true, task: found }
       }
-      if (action === 'update' || publishing) {
+      const restricting = action === 'tool-restrict'
+      if (restricting) {
+        if (!human || opts.via !== 'http') return { ok: false, error: 'human required' }
+        if (!toolGuardReady || !validToolExclusions(body.deniedTools)) return { ok: false, error: 'invalid tool restrictions' }
+      }
+      if (action === 'update' || publishing || restricting) {
         const id = str(body.id)
         if (id === null) return { ok: false, error: 'id required' }
-        let clean = publishing ? null : kbSanitizeTaskInput(body.task)
-        if (!publishing && clean.ok !== true) return { ok: false, error: clean.error }
+        let clean = publishing || restricting ? null : kbSanitizeTaskInput(body.task)
+        if (clean && clean.ok !== true) return { ok: false, error: clean.error }
         // The sanitizer defaults `active: true`, so an edit body that omits `active` switches an automation on: that is
         // the same activation transition as `toggle`, judged by the same predicate, and refusal writes nothing.
         const gateState = await kbGateRead()
@@ -3506,7 +3518,13 @@ function boot(ctx, workerScope) {
                 conflict = t
                 break
               }
-              if (publishing) {
+              if (restricting) {
+                if (t.cloud || t.published || t.team || t.suggested || !gateRecord || t.pendingFire || t.pendingFires?.length) { refusal = 'local task required'; break }
+                if (!expectedUpdatedAt || expectedUpdatedAt !== t.updatedAt || body.revision !== runRevision(t)) { conflict = t; break }
+                const names = [...body.deniedTools].sort()
+                if (JSON.stringify(names) === JSON.stringify(t.deniedTools ?? [])) { updated = t; break }
+                clean = { task: { active: false, approvals: 'ask', deniedTools: names } }
+              } else if (publishing) {
                 if (t.cloud || t.published || t.team || !gateRecord) { refusal = 'certified local task required'; break }
                 let draft
                 try { draft = readProposal(await kbTasksFileOf(), t) } catch { refusal = 'draft unavailable'; break }
@@ -3517,6 +3535,7 @@ function boot(ctx, workerScope) {
               } else frequentUpdate = kbFrequentRefusal(clean.task, body.task, t)
               if (frequentUpdate !== null) break
               const merged = Object.assign({}, t, clean.task, { id, createdAt: t.createdAt, updatedAt: new Date().toISOString(), history: Array.isArray(t.history) === true ? t.history : [] })
+              if (restricting && !merged.deniedTools.length) delete merged.deniedTools
               if (t.suggested === true) merged.active = false
               // While it lives on a cloud computer the copy here stays paused, whatever the form says.
               if (t.cloud !== null && typeof t.cloud === 'object') { merged.active = false; merged.nextRun = null }
@@ -3633,6 +3652,7 @@ function boot(ctx, workerScope) {
           for (const t of tasks) {
             if (t !== null && typeof t === 'object' && t.id === id) {
               const now = new Date().toISOString()
+              if (link !== null && t.deniedTools !== undefined) { refusal = 'local_limits'; break }
               const had = t.cloud !== null && typeof t.cloud === 'object' ? t.cloud : null
               // Bringing back what is not linked is nothing to do.
               if (link === null && had === null) { found = t; break }

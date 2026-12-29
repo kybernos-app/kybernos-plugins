@@ -231,7 +231,7 @@ ok('calls: the platform\'s shape and only the personal space, refusals as short 
   const mk = (answer) => createPublish({ readState: () => connected, isConnected: () => true, installTeam: async (i) => { installs.push(i); return answer }, apiCall: async (path, o) => { if (path === '/v1/workspaces') return wsAnswer.then; if (o.method === 'PUT') { put.push(o.body); return { status: 202, body: { ops: [{ task_ref: 'team-a', state: 'pending' }] } } } return { status: 404, body: null } } })
   const okApi = mk({ ok: true, team: { id: 'shop', hash: HASH } })
   const first = { op: 'put', ref: 'team-a', task: def({ team: 'shop' }) }
-  for (const field of ['callLimits', 'budget', 'failureLimit']) {
+  for (const field of ['callLimits', 'moneyLimits', 'deniedTools', 'budget', 'failureLimit']) {
     const result = await okApi.publish({ computerId: COMPUTER, ops: [first, { op: 'put', ref: 'limited', task: def({ [field]: { run: 1 } }) }] })
     assert.deepEqual(result, { ok: false, error: 'local_limits', index: 1 })
   }
