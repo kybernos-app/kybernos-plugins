@@ -316,9 +316,41 @@ function watchActivity() {
   }
   poll();
 }
+function almTickRows() {
+  if (APP.id !== 'alm' || !D() || D().key !== 'test_run') return;
+  const now = Date.now();
+  document.querySelectorAll('#main .lr[data-a^="openRec:"]').forEach(el => {
+    const run = el.getAttribute('data-a').slice(el.getAttribute('data-a').lastIndexOf('/') + 1);
+    const f = ALM_FLASH.get(run);
+    if (!f || now - f.at > 4000) return;
+    const k = String(f.at);
+    if (el.dataset.almTick === k) return;
+    el.dataset.almTick = k;
+    el.classList.remove('alm-tick-up', 'alm-tick-down');
+    void el.offsetWidth;
+    el.classList.add(f.dir === 'down' ? 'alm-tick-down' : 'alm-tick-up');
+  });
+}
+let almLiveBusy = false;
+async function watchAlmLive() {
+  if (almLiveBusy || document.visibilityState === 'hidden' || APP.id !== 'alm' || S.page !== 'doc' || S.name || !D() || D().key !== 'test_run') return;
+  const rows = [...document.querySelectorAll('#main .lr[data-a^="openRec:"]')].filter(el => el.querySelector('.alm-row-live'));
+  if (rows.length === 0) return;
+  almLiveBusy = true;
+  try {
+    for (const el of rows) {
+      const run = el.getAttribute('data-a').slice(el.getAttribute('data-a').lastIndexOf('/') + 1);
+      const r = await api('GET', '/alm-live' + qs({ run }));
+      if (!el.isConnected) continue;
+      el.classList.toggle('is-live', r.ok === true && Array.isArray(r.active) && r.active.length > 0);
+    }
+  } finally { almLiveBusy = false; }
+}
 if (APP.id === 'alm') {
   PARTS.after.push(watchActivity);
+  PARTS.after.push(() => { almTickRows(); watchAlmLive(); });
   document.addEventListener('visibilitychange', watchActivity);
+  setInterval(watchAlmLive, 1000);
 }
 async function start() {
   document.documentElement.lang = LANG; watchDocTheme();
@@ -334,7 +366,15 @@ async function start() {
   FP = db.fingerprint; SEQ = await lastSeq(); takeViews(db); calc(); await readLayout(); await cRead();
   const at = m.at || {}, d = BYKEY[at.dt], to = BYKEY[QS.get('object')];
   if (APP.solo) { document.body.classList.add('solo'); S.dt = Object.keys(DT)[0]; go({ page: APP.solo }); } else if (to && rowOf(to, QS.get('record'))) go({ dt: to.name, name: QS.get('record') }); else if (at.page === 'doc' && d) go({ dt: d.name, view: viewsOf(d).includes(at.view) ? at.view : 'list' }); else { S.dt = Object.keys(DT)[0]; go({ page: 'home' }); }
-  setInterval(watch, 5000); document.addEventListener('visibilitychange', watch);
+  // The Test runs list follows its counters every 1.25 s; other screens keep the 5 s rhythm.
+  let slowAudit = 0;
+  setInterval(() => {
+    if (document.visibilityState === 'hidden') return;
+    const fast = APP.id === 'alm' && S.page === 'doc' && !S.name && S.dt !== '' && D()?.key === 'test_run';
+    slowAudit += 1;
+    if (fast || slowAudit % 4 === 0) watch();
+  }, 1250);
+  document.addEventListener('visibilitychange', watch);
 }
 /* rights.html shows its own tables on this same engine (rights.js) */
 (window.KB_START || start)();

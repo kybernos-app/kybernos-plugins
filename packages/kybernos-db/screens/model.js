@@ -264,6 +264,15 @@ function almCounts(r) {
   for (const x of res.rows) if (x.run === r.name) counts[almVerdict(x)]++;
   return Object.values(counts);
 }
+function almRunState(d, r) { return fld(d, 'status')?.keys?.[r.status] ?? r.status; }
+var ALM_PREV = ALM_PREV || new Map(), ALM_FLASH = ALM_FLASH || new Map();
+/** In the Test runs list, a running row carries its spinner and its live counters; a finished one stays a plain title. */
+function almRunListLead(d, r) {
+  if (almRunState(d, r) !== 'running') return null;
+  const counts = almCounts(r); if (!counts) return null;
+  const [passed, failed, blocked, notRun] = counts;
+  return `<span class="alm-row-live"><span class="alm-row-title"><i class="alm-spin" aria-hidden="true"></i>${h(r[d.title])}</span><span class="alm-row-chips"><span class="alm-chip ok">${passed} ${kt(passed === 1 ? 'fait' : 'faits', 'done')}</span><span class="alm-chip wait">${notRun} ${kt('en attente', 'waiting')}</span>${failed > 0 ? `<span class="alm-chip fail">${failed} ${kt(failed === 1 ? 'échec' : 'échecs', 'failed')}</span>` : ''}${blocked > 0 ? `<span class="alm-chip hold">${blocked} ${kt(blocked === 1 ? 'bloqué' : 'bloqués', 'blocked')}</span>` : ''}</span></span>`;
+}
 /** Compact elapsed time for a running test run: seconds under a minute, then minutes, hours and days. */
 function almElapsed(ms) {
   const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
@@ -291,14 +300,14 @@ function refreshRun(previous) {
     if (input) input.value = row[key] || '';
   }
   if (!S.dirty && $('#hst')) $('#hst').innerHTML = stBtn(D(), row);
-  const runState = fld(D(), 'status')?.keys?.[row.status] ?? row.status;
+  const runState = almRunState(D(), row);
   if (runState !== 'running') stopActivity?.();
   if (runState !== 'running') box.querySelector?.('.alm-running')?.remove?.();
 }
 PARTS.top.test_run = (d, r) => {
   const counts = almCounts(r); if (!counts) return '';
   const labels = [kt('Réussis', 'Passed'), kt('Échecs', 'Failed'), kt('Bloqués', 'Blocked'), kt('À jouer', 'Pending')];
-  const runState = fld(d, 'status')?.keys?.[r.status] ?? r.status;
+  const runState = almRunState(d, r);
   const since = Number(r._c), hasSince = Number.isFinite(since) && since > 0;
   const running = runState === 'running'
     ? `<span class="alm-running"><i class="alm-spin" aria-hidden="true"></i><span>${hasSince ? h(kt('En cours depuis ', 'Running for ')) + `<span class="alm-elapsed" data-since="${since}">${h(almElapsed(Date.now() - since))}</span>` : h(kt('En cours', 'Running'))}</span></span>`
@@ -308,7 +317,22 @@ PARTS.top.test_run = (d, r) => {
 /* numbers that come from other tables: the progress of a run, the last verdict of a case */
 function calc() {
   const res = BYKEY.test_result, by = (d, n) => { const m = new Map(); d?.rows.forEach(r => [].concat(r[n] || []).forEach(k => m.get(k)?.push(r) || m.set(k, [r]))); return m; }, key = almVerdict;
-  if (BYKEY.test_run && res) { const m = by(res, 'run'); BYKEY.test_run.rows.forEach(r => { const l = m.get(r.name) || [], n = l.filter(x => ['passed', 'failed', 'blocked'].includes(key(x))).length; r['%progress'] = l.length ? Math.round(n / l.length * 100) : 0; r['%failed'] = l.filter(x => key(x) === 'failed').length; }); }
+  if (BYKEY.test_run && res) {
+    const m = by(res, 'run');
+    BYKEY.test_run.rows.forEach(r => {
+      const l = m.get(r.name) || [], counts = { passed: 0, failed: 0, blocked: 0, not_run: 0 };
+      for (const x of l) counts[key(x)]++;
+      r['%progress'] = l.length ? Math.round((counts.passed + counts.failed + counts.blocked) / l.length * 100) : 0;
+      r['%failed'] = counts.failed;
+      const sig = [counts.passed, counts.failed, counts.blocked, counts.not_run].join('|');
+      const prev = ALM_PREV.get(r.name);
+      if (prev !== undefined && prev !== sig) {
+        const p = prev.split('|').map(Number);
+        ALM_FLASH.set(r.name, { at: Date.now(), dir: counts.failed > p[1] || counts.blocked > p[2] ? 'down' : 'up' });
+      }
+      ALM_PREV.set(r.name, sig);
+    });
+  }
   if (BYKEY.test_case) { const d = BYKEY.test_case, f = fld(d, '%verdict'), m = by(res, 'case'), lab = k => f.o.find(l => f.keys[l] === k); d.rows.forEach(r => { const x = (m.get(r.name) || []).filter(q => ['passed', 'failed', 'blocked'].includes(key(q))).sort((a, b) => String(b.played_at || '').localeCompare(String(a.played_at || '')) || b._m - a._m)[0]; r['%verdict'] = lab(x ? key(x) : 'not_run'); }); }
   if (BYKEY.test_scenario && BYKEY.test_case) { const m = by(BYKEY.test_case, 'scenario'); BYKEY.test_scenario.rows.forEach(r => { r['%cases'] = (m.get(r.name) || []).length; }); }
   PARTS.calc.forEach(fn => fn());
