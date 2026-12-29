@@ -12280,7 +12280,35 @@ function boot(ctx) {
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
         // L3-06: it answers which agent team worked in which chat, from the sessions on disk: a read, but a POST that only the pages (this one and Atlas) send, so it follows the rule.
         if (writeRefused(req, res)) return
-        sendJson(res, 200, await projectData(await readJsonBody(req)))
+        const body = await readJsonBody(req)
+        // The dashboard and older aggregate clients do not name a workspace.
+        // For a workspace record, never hand back data if a chat moved while the logs were read.
+        const stillOwned = () => {
+          if (!body || !Object.hasOwn(body, 'workspaceId')) return true
+          const { workspaceId, sessionIds } = body
+          if (typeof workspaceId !== 'string' || !workspaceId || !Array.isArray(sessionIds) || sessionIds.length > KB_PROJECT_MAX_SESSIONS) return false
+          const wanted = new Set(sessionIds)
+          if (wanted.size !== sessionIds.length || sessionIds.some(id => typeof id !== 'string' || !id || id.trim() !== id)) return false
+          const registry = workspacesAt()?.list?.()
+          if (!Array.isArray(registry)) return false
+          let found = false
+          const seen = new Set()
+          for (const workspace of registry) {
+            const matches = autoWsIdOf(workspace) === workspaceId
+            if (matches && found) return false
+            if (matches) found = true
+            for (const sid of workspace?.sessionIds ?? []) {
+              if (!wanted.has(sid)) continue
+              if (!matches || seen.has(sid)) return false
+              seen.add(sid)
+            }
+          }
+          return found && seen.size === wanted.size
+        }
+        if (!stillOwned()) return sendJson(res, 409, { ok: false, error: 'workspace-changed' })
+        const result = await projectData(body)
+        if (!stillOwned()) return sendJson(res, 409, { ok: false, error: 'workspace-changed' })
+        sendJson(res, 200, result)
       } }), 'kybernos: route project-data')
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/menu-save', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
