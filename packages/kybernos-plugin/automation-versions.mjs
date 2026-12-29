@@ -59,11 +59,13 @@ export function archiveEdit(file, task, next) {
   const revision = runRevision(task)
   const key = digest([task.id, task.createdAt, at, draft, revision])
   if (rows.some(row => row.key === key)) return
-  const target = fileOf(file, task)
+  writePrivate(fileOf(file, task), [{ key, at, draft, revision }, ...rows.slice(0, limit - 1)])
+}
+function writePrivate(target, value) {
   mkdirSync(dirname(target), { recursive: true, mode: 0o700 })
   const tmp = target + '.' + randomUUID()
   try {
-    writeFileSync(tmp, JSON.stringify([{ key, at, draft, revision }, ...rows.slice(0, limit - 1)]), { mode: 0o600, flag: 'wx' })
+    writeFileSync(tmp, JSON.stringify(value), { mode: 0o600, flag: 'wx' })
     renameSync(tmp, target)
   } catch (e) { try { unlinkSync(tmp) } catch { /* not written */ } throw e }
 }
@@ -72,5 +74,43 @@ export function previousVersions(file, task) {
   return read(file, task).filter(row => digest(row.draft) !== current)
 }
 export function forgetVersions(file, task) {
-  try { unlinkSync(fileOf(file, task)) } catch (e) { if (e.code !== 'ENOENT') throw e }
+  remove(fileOf(file, task) + '.draft')
+  remove(fileOf(file, task))
+}
+function remove(path) {
+  try { unlinkSync(path) } catch (e) { if (e.code !== 'ENOENT') throw e }
+}
+
+// A private proposal, never a runnable task. Only name and instructions can
+// change here. Use the task store's mutation lock for all compare-and-swaps.
+function proposal(task, row) {
+  const { name, prompt, base, updatedAt, nonce } = row
+  if (!safeText(name) || !safeText(prompt) || !name.trim() || !prompt.trim() || name.length > 120 || prompt.length > 8000 ||
+      !/^[a-f0-9]{24}$/.test(base) || typeof updatedAt !== 'string' || typeof nonce !== 'string') throw new Error('Invalid proposal')
+  const key = digest([task.id, task.createdAt, base, updatedAt, nonce, name, prompt])
+  return { key, name, prompt, base, updatedAt, nonce, stale: base !== runRevision(task) || updatedAt !== task.updatedAt }
+}
+export function readProposal(file, task) {
+  let text
+  try { text = readFileSync(fileOf(file, task) + '.draft', 'utf8') } catch (e) { if (e.code === 'ENOENT') return null; throw e }
+  const raw = JSON.parse(text)
+  const row = proposal(task, raw)
+  if (raw.key !== row.key) throw new Error('Invalid proposal key')
+  return row
+}
+export function changeProposal(file, task, expectedKey, value) {
+  const previous = readProposal(file, task)
+  if ((previous?.key ?? null) !== expectedKey) return { ok: false, error: 'conflict' }
+  const path = fileOf(file, task) + '.draft'
+  if (value === null) {
+    if (!previous) return { ok: false, error: 'conflict' }
+    remove(path)
+    return { ok: true, draft: null }
+  }
+  if (previous?.stale) return { ok: false, error: 'conflict' }
+  if (!definition(task) || !safeText(value.name) || !safeText(value.prompt)) return { ok: false, error: 'private content' }
+  if (value.name === task.name && value.prompt === task.prompt) return { ok: false, error: 'unchanged' }
+  const draft = proposal(task, { name: value.name, prompt: value.prompt, base: runRevision(task), updatedAt: task.updatedAt, nonce: randomUUID() })
+  writePrivate(path, draft)
+  return { ok: true, draft }
 }

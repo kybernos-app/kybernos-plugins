@@ -103,7 +103,7 @@ import { BUDGET_PRUNEUR, RATIO_ECONOMIE, poserEconomieContexte } from './economi
 import { mountCompactionWatchdog } from './compaction-watchdog.mjs'
 import { installerSecoursContexte } from './secours-contexte.mjs'
 import { mountShellCompressor } from './shell-compress.mjs'
-import { archiveEdit, previousVersions, forgetVersions, runRevision } from './automation-versions.mjs'
+import { archiveEdit, previousVersions, forgetVersions, runRevision, readProposal, changeProposal } from './automation-versions.mjs'
 import { modelDispatchGuard } from './automation-dispatch.mjs'
 import { createAutomationWorkerScope } from './automation-worker-scope.mjs'
 import { mountToolProfiles, mountWorkerExecutionGuard, readHarnessWorkerPolicy } from './tool-profiles.mjs'
@@ -3331,6 +3331,27 @@ function boot(ctx, workerScope) {
         }
         return Object.assign({ ok: true }, listed)
       }
+      const publishing = action === 'draft-publish'
+      if (publishing || action === 'draft-save' || action === 'draft-discard' || action === 'draft-read') {
+        if (!human || opts.via !== 'http') return { ok: false, error: 'human required' }
+        if (!publishing) return kbTasksMutate(async tasks => {
+          const task = tasks.find(t => t && t.id === str(body.id))
+          if (!task) return { ok: false, error: 'task not found' }
+          if (task.cloud || task.published || task.team) return { ok: false, error: 'local task required' }
+          const revision = runRevision(task)
+          try {
+            const file = await kbTasksFileOf()
+            if (action === 'draft-read') return { ok: true, draft: readProposal(file, task), revision, updatedAt: task.updatedAt }
+            if (!task.updatedAt || body.expectedUpdatedAt !== task.updatedAt || body.revision !== revision) return { ok: false, error: 'conflict' }
+            if (action === 'draft-discard') return changeProposal(file, task, body.key, null)
+            const { name, prompt } = body.draft ?? {}
+            const clean = kbSanitizeTaskInput({ name, prompt, schedule: task.schedule, active: false })
+            if (!clean.ok) return clean
+            if (name.trim() !== clean.task.name || prompt.trim() !== clean.task.prompt) return { ok: false, error: 'draft too long' }
+            return changeProposal(file, task, body.key, clean.task)
+          } catch { return { ok: false, error: 'draft unavailable' } }
+        })
+      }
       if (action === 'versions' || action === 'version-restore') {
         if (!human || opts.via !== 'http') return { ok: false, error: 'human required' }
         const task = (await kbTasksRead()).find(t => t && t.id === str(body.id))
@@ -3461,11 +3482,11 @@ function boot(ctx, workerScope) {
         })
         return found === null ? { ok: false, error: 'task not found' } : { ok: true, task: found }
       }
-      if (action === 'update') {
+      if (action === 'update' || publishing) {
         const id = str(body.id)
         if (id === null) return { ok: false, error: 'id required' }
-        const clean = kbSanitizeTaskInput(body.task)
-        if (clean.ok !== true) return { ok: false, error: clean.error }
+        let clean = publishing ? null : kbSanitizeTaskInput(body.task)
+        if (!publishing && clean.ok !== true) return { ok: false, error: clean.error }
         // The sanitizer defaults `active: true`, so an edit body that omits `active` switches an automation on: that is
         // the same activation transition as `toggle`, judged by the same predicate, and refusal writes nothing.
         const gateState = await kbGateRead()
@@ -3485,7 +3506,15 @@ function boot(ctx, workerScope) {
                 conflict = t
                 break
               }
-              frequentUpdate = kbFrequentRefusal(clean.task, body.task, t)
+              if (publishing) {
+                if (t.cloud || t.published || t.team || !gateRecord) { refusal = 'certified local task required'; break }
+                let draft
+                try { draft = readProposal(await kbTasksFileOf(), t) } catch { refusal = 'draft unavailable'; break }
+                if (!draft || draft.stale || draft.key !== body.key || draft.base !== body.revision || draft.updatedAt !== expectedUpdatedAt) { conflict = t; break }
+                clean = kbSanitizeTaskInput({ name: draft.name, prompt: draft.prompt, schedule: t.schedule, active: false, approvals: 'ask' })
+                if (!clean.ok) { refusal = clean.error; break }
+                frequentUpdate = kbFrequentRefusal(clean.task, clean.task, t)
+              } else frequentUpdate = kbFrequentRefusal(clean.task, body.task, t)
               if (frequentUpdate !== null) break
               const merged = Object.assign({}, t, clean.task, { id, createdAt: t.createdAt, updatedAt: new Date().toISOString(), history: Array.isArray(t.history) === true ? t.history : [] })
               if (t.suggested === true) merged.active = false
@@ -3518,6 +3547,11 @@ function boot(ctx, workerScope) {
             }
           }
         })
+        // A crash before cleanup leaves a stale, non-publishable proposal.
+        if (publishing && updated) {
+          try { await kbTasksMutate(async () => changeProposal(await kbTasksFileOf(), updated, body.key, null)) }
+          catch { /* the task write already committed; never invite a retry */ }
+        }
         if (conflict !== null) return { ok: false, error: 'conflict', message: 'This automation was changed in another window. Reload before saving.', task: conflict }
         if (frequentUpdate !== null) return frequentUpdate
         if (refusal !== null) return { ok: false, error: refusal }

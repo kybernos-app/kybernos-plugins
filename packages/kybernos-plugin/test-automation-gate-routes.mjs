@@ -402,6 +402,7 @@ const taskOnDisk = (id) => onDisk(tasksFile).find((t) => t.id === id) || null
 // ── 13. The fences, six actions over ─────────────────────────────────────────────────────────────────────────────────
 const bodies = {
   'cloud-return': { id: 'st-none' },
+  ...Object.fromEntries(['draft-read', 'draft-save', 'draft-discard', 'draft-publish'].map(action => [action, { id: 'st-none' }])),
   versions: { id: 'st-none' },
   'version-restore': { id: 'st-none' },
   'gate-check': { id: 'st-none' },
@@ -481,6 +482,35 @@ ok('...and the edit voids the certification: draft, no approval, no proof, rev +
   eq('restore creates a fresh disabled draft requiring permission', [copy.id !== idA, copy.active, copy.prompt, copy.approvals, gateOnDisk(copy.id).status], [true, false, dirtyDraft.prompt, 'ask', 'draft'])
   eq('restoration never changes the source', taskOnDisk(idA), before)
   eq('no run is launched on restore', main.sessions.length, 0)
+  const id = copy.id
+  const live = taskOnDisk(id), gate = gateOnDisk(id)
+  const read = async () => (await api({ action: 'draft-read', id })).json
+  const start = await read()
+  eq('no draft yet', start.draft, null)
+  const base = { id, revision: start.revision, expectedUpdatedAt: start.updatedAt, key: null }
+  const save = { ...base, action: 'draft-save', draft: { name: 'Private proposal', prompt: 'Private sentinel 345', approvals: 'auto', active: true } }
+  eq('no silent truncation', (await api({ ...save, draft: { ...save.draft, name: 'n'.repeat(121) } })).json.error, 'draft too long')
+  eq('a hook secret is not archived', (await api({ ...save, draft: { ...save.draft, prompt: '/kybernos/hook/example' } })).json.error, 'private content')
+  const racers = await Promise.all([api(save), api(save)])
+  eq('only one tab creates the proposal', racers.map(r => r.json.ok).sort(), [false, true])
+  const first = (await read()).draft
+  eq('the proposal is not in the live task', taskOnDisk(id), live)
+  eq('save preserves certification', gateOnDisk(id), gate)
+  eq('a phone list cannot read proposals', JSON.stringify((await api({ action: 'list' }, { 'x-kybernos-tunnel': 1 })).json).includes('Private sentinel'), false)
+  const newer = (await api({ ...save, key: first.key })).json.draft
+  const publish = { ...base, action: 'draft-publish', key: first.key, task: { active: true, prompt: 'forged', approvals: 'auto' } }
+  eq('an old proposal cannot publish even with identical text', (await api(publish)).json.error, 'conflict')
+  eq('stale discard refused', (await api({ ...publish, action: 'draft-discard' })).json.error, 'conflict')
+  publish.key = newer.key
+  eq('changed base refused', (await api({ ...publish, revision: 'old' })).json.error, 'conflict')
+  const results = await Promise.all([api(publish), api(publish)])
+  eq('only one publication commits', results.map(r => r.json.ok).sort(), [false, true])
+  const next = taskOnDisk(id)
+  eq('publication uses only the stored proposal, paused and asking', [next.name, next.prompt, next.active, next.approvals, next.schedule], [save.draft.name, save.draft.prompt, false, 'ask', live.schedule])
+  eq('publication resets the certification exactly once', [gateOnDisk(id).rev, gateOnDisk(id).status], [gate.rev + 1, 'draft'])
+  eq('the published proposal was removed', (await read()).draft, null)
+  eq('the previous definition is still restorable', (await api({ action: 'versions', id })).json.versions[0].draft.prompt, live.prompt)
+  eq('publication cannot start a run', main.sessions.length, 0)
   await api({ action: 'delete', id: copy.id })
 }
 
@@ -571,6 +601,18 @@ eq('...and a second grant with the same rev is "already granted"', [twiceMore.ok
 const on = (await api({ action: 'toggle', id: idA, active: true })).json
 ok('step 12 — the person\'s toggle switches it on', on.ok === true && on.task.active === true)
 eq('...and only then is the gate marked activated', gateOnDisk(idA).status, 'activated')
+{
+  const task = taskOnDisk(idA), gate = gateOnDisk(idA)
+  const { revision, updatedAt } = (await api({ action: 'draft-read', id: idA })).json
+  const base = { id: idA, revision, expectedUpdatedAt: updatedAt }
+  const saved = (await api({ ...base, action: 'draft-save', key: null, draft: { name: task.name, prompt: 'Preview without execution' } })).json
+  eq('an active task accepts a private proposal', saved.ok, true)
+  eq('the live prompt, schedule and activation stay intact', taskOnDisk(idA), task)
+  eq('a pending proposal preserves consent', gateOnDisk(idA), gate)
+  eq('discard the exact proposal', (await api({ ...base, action: 'draft-discard', key: saved.draft.key })).json.ok, true)
+  eq('discard leaves the live revision alone', (await api({ action: 'draft-read', id: idA })).json.revision, revision)
+  eq('discard leaves the existing approval alone', gateOnDisk(idA), gate)
+}
 const off = (await api({ action: 'toggle', id: idA, active: false })).json
 const onAgain = (await api({ action: 'toggle', id: idA, active: true })).json
 ok('step 13 — off then on again needs no new approval', off.ok === true && onAgain.ok === true && gateOnDisk(idA).status === 'activated')
