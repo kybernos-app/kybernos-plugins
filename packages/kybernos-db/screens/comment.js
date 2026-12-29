@@ -178,7 +178,14 @@ function applyDocPalette(colors) {
     }
   }
   set('--on', accent && on);
-  for (const [k,name] of [['--ink','primary'],['--ink2','secondary'],['--ink3','tertiary']]) set(k, colors['label-' + name]);
+  // A secondary ink inherited from the shell may be too pale on this frame's
+  // surface. Resolve it to at least 4.5:1 here, without changing the shell.
+  const rgb = value => { if (!value) return null; const probe = document.createElement('span'); probe.style.color = value; document.body.append(probe); const found = getComputedStyle(probe).color.match(/^rgba?\(([^)]+)\)/i); probe.remove(); return found ? found[1].split(/[,\s/]+/).slice(0, 3).map(Number).filter(Number.isFinite) : null; };
+  const channel = v => { const n = v / 255; return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; };
+  const luminance = c => .2126 * channel(c[0]) + .7152 * channel(c[1]) + .0722 * channel(c[2]);
+  const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
+  const readableInk = value => { let ink = rgb(value); const surface = rgb(colors['bg-layer-1']) || (dark ? [0, 0, 0] : [255, 255, 255]); if (!ink || ink.length !== 3 || contrast(ink, surface) >= 4.5) return value; const target = dark ? 255 : 0; for (let step = 0; step < 30 && contrast(ink, surface) < 4.5; step++) ink = ink.map(c => c + (target - c) * .05); return `rgb(${ink.map(c => Math.round(c)).join(',')})`; };
+  for (const [k,name] of [['--ink','primary'],['--ink2','secondary'],['--ink3','tertiary']]) set(k, readableInk(colors['label-' + name]));
   const bg = colors['bg-layer-1'];
   if (bg) {
     set('--bg', bg);
