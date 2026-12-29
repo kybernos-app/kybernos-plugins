@@ -239,8 +239,12 @@ eq('nothing at all is an empty string', [m.kbBoardReason(null, 'en'), m.kbBoardR
   const pure = block
   eq('the pure block touches no React, DOM, host call or translation', /\b(React|document|window|fetch|kbt|kbf|host\.call|localStorage)\b/.test(pure.replace(/\/\/[^\n]*/g, '')), false)
   eq('the board never marks a past slot as done by itself: no run is made from a cron', /kbNextCronAfter|parseCron/.test(pure), false)
-  // (the Team tab sits between the board and the page: its block is tested by test-team-automations-client.mjs, not by the board's rules)
-  const page = src.slice(src.indexOf('const KbAutoBoard = '), src.indexOf('const ScheduledTasksPage = ')).replace(/\n    \/\/ <kbta-block>[\s\S]*?\n    \/\/ <\/kbta-block>\n/, '')
+  // The board ends before Team, Home and Rules. The latter owns the USD form.
+  const start = src.indexOf('const KbAutoBoard = ')
+  const end = src.indexOf('// <kbta-block>', start)
+  eq('the board boundary includes the calendar and precedes the other views', start >= 0 && end > start && end < src.indexOf('const ScheduledTasksPage = '), true)
+  const page = src.slice(start, end)
+  eq('the calendar detail is covered', page.includes("'board-truncated'"), true)
   eq('the board component exists, before the page', page.length > 1000, true)
   eq('the occurrences route is read with its own fetch: a 404 must not switch the other routes off', /fetch\(kbApiBase\(\) \+ '\/tasks\/occurrences\?from='/.test(src) && /res\.status === 404\) return \{ ok: false, error: 'unavailable' \}/.test(src), true)
   eq('the route is not in the host.call route map (a 404 there sets kbRemoteOk = false)', /'kybers\/tasks-occurrences'/.test(src), false)
@@ -250,7 +254,7 @@ eq('nothing at all is an empty string', [m.kbBoardReason(null, 'en'), m.kbBoardR
   eq('what is answered is the request the card showed, never a newer one of the same session', /pending\.key !== shownKey/.test(page) && /answerOf\(sid, 'allowed-once', it\.live\.pending\.key\)/.test(page) && /answerOf\(sid, 'rejected', it\.live\.pending\.key\)/.test(page), true)
   eq('a failed card offers Retry (run now) and the journal', /btn\('retry', 'retry'/.test(page) && /btn\('journal', 'journal'/.test(page), true)
   eq('Launch now reuses the existing run-now action', /props\.act\('run-now'/.test(page), true)
-  eq('no cost anywhere (a separate plugin will own it)', /cost|coût|\$|€/i.test(page.replace(/\$\{/g, '')) , false)
+  eq('no costs or monetary controls on the board', /cost|coût|\$|€|\bUSD\b|tasks\.money\.|KbCallLimits/i.test(page.replace(/\$\{/g, '')), false)
   eq('the board is wrapped in a boundary: a failing view must not take the page down', /class KbBoardBoundary extends React\.Component/.test(src) && /h\(KbBoardBoundary/.test(src), true)
   eq('the toolbar offers the four views, labelled', /views: \['columns', 'calendar', 'cards', 'list'\]/.test(src) && /viewLabels: true/.test(src), true)
   eq('a stored `cards` is a choice now, not something to move to `list`', /viewMode === 'cards'/.test(src.slice(src.indexOf('const ScheduledTasksPage = '), src.indexOf('const KB_MOCK_SKILLS = '))), false)

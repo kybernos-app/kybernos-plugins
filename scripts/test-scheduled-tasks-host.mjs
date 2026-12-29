@@ -346,6 +346,19 @@ const rig = (tasks, over) => {
   const trigger = mod.kbMakeTrigger(Object.assign({ store, now: () => T0, fire: async (t) => { fired.push(t.id); return { sessionId: 's-' + t.id } }, onError: (msg) => errors.push(msg) }, over || {}))
   return { m, store, trigger, fired, errors }
 }
+{
+  const { scheduleHeld } = await import('../packages/kybernos-plugin/automation-settings.mjs')
+  const task = dueTask({ schedule: { mode: 'once' }, history: [{ status: 'error' }, { status: 'error' }] })
+  const r = rig([task, dueTask({ id: 'other' })])
+  await r.trigger.tick(t => scheduleHeld(t.history, 2))
+  eq('a held task does not consume capacity or prevent other work', r.fired.join(','), 'other')
+  const [held] = await r.store.read()
+  eq('the exact one-off slot stays due', held.nextRun, task.nextRun)
+  eq('the rule does not deactivate the task', held.active, true)
+  await r.trigger.tick()
+  await r.trigger.tick()
+  eq('release claims the one-off exactly once', r.fired.join(','), 'other,t1')
+}
 { // the normal path
   const r = rig([dueTask()])
   const a = await r.trigger.tick()
@@ -403,6 +416,18 @@ const rig = (tasks, over) => {
   const trig = mod.kbMakeTrigger({ store: r.store, now: () => T0, fire: async (t) => { seen.push(t.id + ':' + t.prompt); return { sessionId: 's' } }, onError: () => {} })
   await trig.tick()
   eq('paused and deleted tasks are not fired, the fresh prompt is used', seen.join(','), 'e:new')
+}
+{ // Mutating the definition during dispatch must not relabel the finished run.
+  const r = rig([dueTask({ prompt: 'before' })], {
+    revisionOf: t => t.prompt === 'before' ? 'a'.repeat(24) : 'b'.repeat(24),
+    fire: async () => {
+      await r.store.mutate(async tasks => { tasks[0].prompt = 'after' })
+      return { sessionId: 'session' }
+    },
+  })
+  await r.trigger.tick()
+  const [saved] = await r.store.read()
+  eq('history points to the dispatched revision, not the subsequent edit', saved.prompt + ':' + saved.history[0].revision, 'after:' + 'a'.repeat(24))
 }
 { // one-time tasks fire once and switch off
   const r = rig([dueTask({ id: 'o', schedule: { mode: 'once', tz: 'UTC', at: '2026-10-05T07:00' } })])

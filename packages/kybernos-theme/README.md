@@ -54,7 +54,7 @@ frame (`kbPinLook`, `look.fields`), and `BLOCKS_CSS` fills the text fields of Ky
 
 ## « Personnaliser »
 
-The theme on, changed in place (`ThemeCustom`). Beside the drawn app: **styles** (« D'origine », the six vibes, « Garder ») and **six folded rows**,
+The theme on, changed in place (`ThemeCustom`). Beside the drawn app: **styles** (« D'origine », the seven vibes, « Garder ») and **six folded rows**,
 one open at a time, each saying its value: Colour, Light or dark, Letters (with the text size, on the computer drawing), Background, Menu, Shape.
 A click on a part of the computer drawing opens its row. « ⋯ » holds Keep this look, Undo (this visit only), Reset, Surprise me, the style
 gallery and Import; « Plus de réglages » opens the editor.
@@ -88,7 +88,7 @@ carry a note that what is changed there applies to Cowork (`menuIsTheirs`).
 
 ONE section for everything that can be applied. A preset changes the **appearance**, the **menu**, or both (two chips on its tile say which).
 
-- **Built-in**: the five vibes (Work, Dev, Study, Chill, Night, appearance only), two menus (Complete, Simple: the second keeps two entries and hides the
+- **Built-in**: the seven vibes (Pure, Work, Dev, Study, Chill, Night, Mandarine; appearance only), two menus (Complete, Simple: the second keeps two entries and hides the
   rest through the `unlisted` rule), and the themes added from Settings › More themes (appearance and the menu names of the pack).
   A built-in preset cannot be renamed or deleted; *Duplicate to Mine* makes a copy that can.
 - **Mine**: what you saved, imported or installed from the gallery. Renamed in place, exported (a `kybernos-theme-preset` file), deleted after a

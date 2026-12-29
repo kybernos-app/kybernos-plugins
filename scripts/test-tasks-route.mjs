@@ -266,6 +266,19 @@ writeFileSync(file, good)
   const all = onDisk(); all.find((x) => x.id === home.id).homeSessionId = 'gone-1'; writeFileSync(file, JSON.stringify(all, null, 2))
   const h3 = (await api({ action: 'run-now', id: home.id })).json.sessionId
   eq('a session the person deleted is replaced by a new home', h3 !== 'gone-1' && onDisk().find((x) => x.id === home.id).homeSessionId === h3 && sessions.created === 2, true)
+  // The host can enqueue two turns before its clock advances. Worker scopes
+  // must not collide, even in a shared chat with the same task and session.
+  const realNow = Date.now
+  const frozen = realNow()
+  const before = sessions.prompts.length
+  try {
+    Date.now = () => frozen
+    for (let i = 0; i < 2; i++) await api({ action: 'run-now', id: home.id })
+  } finally { Date.now = realNow }
+  const queued = sessions.prompts.slice(before)
+  eq('same-millisecond starts in one chat have distinct request IDs', queued.length === 2 && queued.every(a => a.sessionId === h3 && a.requestId.startsWith('kb-task-')) && queued[0].requestId !== queued[1].requestId, true)
+  const ids = onDisk().find(x => x.id === home.id).history.slice(-2).map(r => r.runId)
+  eq('each home run persists its own request suffix for journal lookup', ids.length === 2 && ids.every((id, i) => /^[a-f0-9]{24}$/.test(id) && queued[i].requestId.endsWith('-' + id)) && ids[0] !== ids[1], true)
   // the chat the person made it in
   sessions.created = 0; sessions.prompts.length = 0; perm.log.length = 0
   const chat = await mk('Made in a chat')
@@ -345,6 +358,7 @@ writeFileSync(file, good)
   eq('a due task starts exactly one session', sessions.created, 1)
   eq('the prompt is the task prompt', JSON.stringify(sessions.prompts[0].content), JSON.stringify([{ type: 'text', text: 'Write the report' }]))
   const after = onDisk().find((x) => x.id === created.task.id)
+  eq('scheduled dispatch pins the workflow revision', /^[a-f0-9]{24}$/.test(after.history[0].revision), true)
   eq('the run is recorded', after.history[0].status + ':' + after.history[0].sessionId, 'fired:sess-1')
   eq('the next run moved to the future', Date.parse(after.nextRun) > Date.now(), true)
   await tick()
@@ -541,6 +555,8 @@ writeFileSync(file, good)
   // the secret belongs in the header; the address still works, but says it is deprecated
   const byHeader = await call('POST', '{}', { origin: '', 'content-type': 'application/json', 'x-hook-secret': A.secret }, HOOK + '?hook=' + A.hook)
   eq('by header: 202 with no deprecation warning', byHeader.status + ':' + byHeader.json.warning + ':' + (byHeader.headers || {}).deprecation, '202:undefined:undefined')
+  const secondHistory = onDisk().find(x => x.id === A.id).history
+  eq('webhook payloads do not change the pinned workflow revision', /^[a-f0-9]{24}$/.test(hist.at(-1).revision) && secondHistory.at(-1).revision === hist.at(-1).revision, true)
   const byQuery = await post(A, '{}')
   eq('by ?secret=: still 202, with a deprecation warning in the body and the headers', byQuery.status + ':' + byQuery.json.warning + ':' + byQuery.headers.deprecation + ':' + /^299 /.test(byQuery.headers.warning), '202:secret_in_query_deprecated:true:true')
   eq('the header wins over a wrong ?secret=', (await call('POST', '{}', { origin: '', 'content-type': 'application/json', 'x-hook-secret': A.secret }, HOOK + '?hook=' + A.hook + '&secret=wrong')).status, 202)
@@ -692,7 +708,7 @@ writeFileSync(file, good)
 
 /* ── The MCP gate: only the sessions of an ask automation, and their sub-agents ── */
 {
-  eq('the plugin installs seven tools/pre-execute listeners: the MCP gate first, then the sub-agent limit, then the refusal of DSH\'s schedule_create (automation_remind is the way), then the card that asks before automation_remind sets a reminder, then the Workers execution guard, then the team model routes gate, then the thinking level of a member', (listeners['tools/pre-execute'] || []).length, 7)
+  eq('eight tools/pre-execute listeners: MCP, automation tool exclusions, sub-agent limit, native schedule refusal, reminder card, Workers, team routes and thinking level', (listeners['tools/pre-execute'] || []).length, 8)
   const gate = listeners['tools/pre-execute'][0]
   const ALLOW = { kind: 'allow' }
   const run = (agent, name, args) => gate({ name, arguments: args, agent, callId: 'c1' }, async () => ALLOW)

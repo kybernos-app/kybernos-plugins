@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defaults, normalize, publicView, apply, isPaused, KEYS, STABLE_CHOICES, DEFAULT_STABLE_AFTER } from './automation-settings.mjs'
+import { defaults, normalize, publicView, apply, isPaused, scheduleHeld, KEYS, STABLE_CHOICES, DEFAULT_STABLE_AFTER } from './automation-settings.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -24,7 +24,7 @@ assert.equal(normalize({ paused: true }).showNativeTasks, false, 'a missing key 
 ok('defaults, and what a damaged file reads as')
 
 // 2. the public view carries the switches and the choice, and nothing else
-assert.deepEqual(Object.keys(publicView({ showNativeTasks: true, paused: false, secret: 'x', version: 9 })).sort(), KEYS.concat(['stableAfter']).sort())
+assert.deepEqual(Object.keys(publicView({ showNativeTasks: true, paused: false, secret: 'x', version: 9 })).sort(), KEYS.concat(['stableAfter', 'failureLimit', 'callLimits', 'moneyLimits']).sort())
 ok('the public view has only the switches and the choice')
 
 // 3. apply: booleans, known keys, all or nothing
@@ -62,3 +62,19 @@ ok('a damaged file never holds the scheduler')
 }
 
 console.log('\n' + pass + ' checks passed')
+
+assert.equal(publicView({}).failureLimit, 0)
+for (const n of [-1, 11, 1.5, '2', true, null]) assert.equal(apply({}, { failureLimit: n }).ok, false)
+const configured = apply({}, { failureLimit: 2 }).state
+assert.equal(apply(configured, { paused: true }).state.failureLimit, 2)
+const error = { status: 'error' }
+assert.equal(scheduleHeld([error, error], 0), false)
+assert.equal(scheduleHeld([error], 2), false)
+assert.equal(scheduleHeld([error, { status: 'trial' }, { status: 'skipped' }, error], 2), true)
+assert.equal(scheduleHeld([error, { status: 'fired' }, error], 2), false)
+assert.equal(scheduleHeld([error, error, { status: 'queued' }], 2), false)
+
+const capped = apply({}, { callLimits: { run: 3, day: 10 } })
+assert.deepEqual(publicView(apply(capped.state, { paused: true }).state).callLimits, { run: 3, day: 10 })
+assert.equal(publicView(apply(capped.state, { callLimits: null }).state).callLimits, null)
+for (const callLimits of [true, [], {}, { run: 1 }, { run: 0, day: 1 }, { run: 2, day: 1 }, { run: 1.5, day: 2 }, { run: 1, day: 100001 }, { run: 1, day: 2, extra: true }]) assert.equal(apply({}, { callLimits }).ok, false)

@@ -791,6 +791,14 @@ console.log('Phase 0: worker policy single-pass composition, proven scopes and e
     assert.deepEqual(stdPol, { allow: ['claude-code'], deny: ['hermes'] }, 'preset scope overrides default')
     const defPol = readHarnessWorkerPolicy({ scopes: ['preset:other', 'default'] }, tmpDsh)
     assert.deepEqual(defPol, { allow: ['codex'], deny: [] }, 'falls back to default when preset has no entry')
+    writeFileSync(join(tmpDsh, 'kybernos-workers', 'active-worker.json'), JSON.stringify({ driverId: 'claude-code' }))
+    const autoScope = { scopes: ['automation:st-test', 'automation', 'preset:standard', 'default'] }
+    assert.deepEqual(readHarnessWorkerPolicy(autoScope, tmpDsh), { allow: [], deny: ['hermes'] }, 'the active chat worker cannot add automation privileges')
+    const policyPath = join(tmpDsh, 'kybernos-workers', 'harness.json')
+    writeFileSync(policyPath, JSON.stringify({ policies: { default: { deny: ['codex'] }, 'preset:standard': { allow: ['codex'] }, automation: { deny: ['hermes'] } } }))
+    assert.deepEqual(readHarnessWorkerPolicy(autoScope, tmpDsh), { allow: [], deny: ['hermes', 'codex'] }, 'a preset allow does not override a default automation denial')
+    writeFileSync(policyPath, JSON.stringify({ policies: { automation: { deny: 'codex' } } }))
+    assert.equal(readHarnessWorkerPolicy(autoScope, tmpDsh).unavailable, true, 'invalid deny entries do not mean unrestricted')
     ok('readHarnessWorkerPolicy resolves proven scopes from harness.json and degrades cleanly when missing')
   } finally {
     rmSync(tmpDsh, { recursive: true, force: true })
