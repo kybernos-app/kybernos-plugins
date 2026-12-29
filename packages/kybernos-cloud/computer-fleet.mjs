@@ -1,5 +1,6 @@
 // Cloud & Computers: read the active workspace, never a workspace supplied by the page.
 import { computerOf } from './computers-view.mjs'
+import { fleetActions } from './fleet-control.mjs'
 
 const validId = /^[A-Za-z0-9_.:-]{1,64}$/u
 const pageSize = 20
@@ -76,12 +77,12 @@ export function createFleetReader({ readState, isConnected, apiCall, activeSpace
       if (typeof row?.id !== 'string' || !validId.test(row.id) || seen.has(row.id) ||
           row.id === '.' || row.id === '..' || (row.kind !== undefined && row.kind !== 'cloud')) continue
       seen.add(row.id)
-      const { id, name, state, isHome, load } = computerOf(row, now)
+      const { id, name, state: status, isHome, load } = computerOf(row, now)
       const info = overview(row)
       const stats = sample(row, load, now)
       summary.total++
-      if (state === 'awake') summary.awake++
-      if (state === 'asleep') summary.asleep++
+      if (status === 'awake') summary.awake++
+      if (status === 'asleep') summary.asleep++
       if (info.repair) summary.repairing++
       if (stats?.level === 'high') summary.high++
       if (stats) {
@@ -91,7 +92,7 @@ export function createFleetReader({ readState, isConnected, apiCall, activeSpace
         current.history.set(id, [...points, stats].sort((a, b) => a.at - b.at).slice(-30))
       } else current.history.delete(id)
       if (!name.toLowerCase().includes(query)) continue
-      rows.push({ id, name, state, isHome, stats, info })
+      rows.push({ id, name, state: status, isHome, stats, info, actions: fleetActions(row, state, space) })
     }
     rows.sort((a, b) => Number(b.isHome) - Number(a.isHome) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     for (const [id, points] of current.history) {
