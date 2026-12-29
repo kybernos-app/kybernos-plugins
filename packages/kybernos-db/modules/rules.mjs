@@ -12,10 +12,11 @@
 // The deals live in the CRM's own file (kybernos-plugin/crm-store.mjs): the two meet on `globalThis`, `kybernos.crm` for what the CRM offers, `kybernos.db`.rules for what is asked here. The skills
 // are files that kybernos-skills reads: the same way, `kybernos.skills` lists them and `kybernos.db`.rules.skills is asked before one is installed.
 
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { moduleActions } from './module-actions.mjs'
-import { APP_SUBJECTS, FIELD_NAMES, KINDS, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, holdsNow, isDaily, knotOf, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
+import { APP_SUBJECTS, FIELD_NAMES, KINDS, PHRASE_MAX, SUBJECTS, amountOf, checkSpec, consentQualifier, holdsNow, isDaily, knotOf, meets, missingOf, nameRule, nearly, parseSpec, passing, readRule, sayRule, whenOf } from '../core/business-rules.mjs'
 import { isPlain, sameJson } from '../core/index.mjs'
 import { WORK, isWork, workContact, workDays, workRow, workTimes } from '../core/rule-subjects.mjs'
 import { readAnswer, rulePrompt } from '../core/rule-model.mjs'
@@ -327,6 +328,8 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
   const amountIn = (w, lang) => parseFloat((lang === 'en' ? w.replace(/,(?=\d{3})/g, '') : w).replace(/[ \u00a0\u202f]/g, '').replace(/,(?=\d{3}(\D|$))/g, '').replace(',', '.'))
   /** One line of a card changed by hand; the sentence then says what will really be done. */
   function tweak (db, read, change, lang) {
+    // Rebuilding a shortened action could erase the original consent condition. Require a full rewrite.
+    if (consentQualifier(read)) return null
     const { spec } = read
     const v = change.value
     const c = spec.conds[change.i]
@@ -401,8 +404,11 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
       read () {
         const text = clip(b.text, PHRASE_MAX)
         if (text === '') return no('invalid', 'write a sentence')
-        if (heard !== null) return { ok: true, card: card(db, heard, lang), did: heard.spec.eff === '' && heard.spec.conds.length === 0 ? 'nothing' : 'read' }
         const had = isPlain(b.card) ? given(b.card) : null
+        if (b.card != null && had === null) return no('invalid', 'invalid rule card')
+        // Only a fresh sentence without a card or an explicit edit can replace this condition.
+        if (had !== null && consentQualifier(had)) return { ok: true, card: card(db, had, lang), did: 'held' }
+        if (heard !== null) return { ok: true, card: card(db, heard, lang), did: heard.spec.eff === '' && heard.spec.conds.length === 0 ? 'nothing' : 'read' }
         const n = readRule(text, { ...words, was: had?.spec.on })
         const alone = text.split(' ').length < 7
         const number = /(\d[\d \u00a0\u202f]*(?:[.,]\d+)?)/.exec(text)?.[1]
@@ -429,7 +435,9 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
         const next = typeof b.text === 'string' ? heard ?? readRule(b.text, { ...words, was: r.values.subject }) : isPlain(b.change) ? tweak(db, structuredClone(from), b.change, lang) : null
         if (next === null || next.phrase.trim() === '') return no('invalid', 'this cannot be changed that way')
         if (r.values.status === 'draft') { const { title, status, ...row } = draftRow(next); return change(r, row) }
-        const same = sameJson(checkSpec(next.spec), parseSpec(r.values.spec)) && next.unread.length === 0
+        // A model can add or omit a consent condition in the phrase without changing the action.
+        const same = sameJson(checkSpec(next.spec), parseSpec(r.values.spec)) && next.unread.length === 0 &&
+          (next.phrase === r.values.phrase || (!consentQualifier(next) && !consentQualifier(readOne(r))))
         return change(r, { pending: same ? null : JSON.stringify({ phrase: next.phrase, spec: next.spec, unread: next.unread, guessed: next.guessed === true, search: next.search === true }) })
       },
       discard () { const r = find(); return r === null ? gone : change(r, { pending: null }) },
@@ -463,6 +471,10 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const t = on()
     let text = clip(b.text, PHRASE_MAX)
     if (t === null || text === '') return act(body, person)
+    if (b.op === 'read' && b.card != null) {
+      const prior = isPlain(b.card) ? given(b.card) : null
+      if (prior === null || consentQualifier(prior)) return act(body, person)
+    }
     if (b.op === 'read' && isPlain(b.card) && text.split(' ').length < 7) {
       const r = act(body, person)
       if (!r.ok || (r.did !== 'nothing' && r.card.missing.length === 0)) return r
@@ -507,12 +519,23 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     if (!isPlain(place)) place = {}
     return place
   }
-  const keep = (next) => { place = next; mkdirSync(dirname(file), { recursive: true, mode: 0o700 }); writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 }); renameSync(file + '.tmp', file) }
+  const keep = (next) => { mkdirSync(dirname(file), { recursive: true, mode: 0o700 }); writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 }); renameSync(file + '.tmp', file); place = next }
   const played = (db, rule, record) => db.list(RUN).some((r) => r.values.rule === rule && r.values.record === record && ['todo', 'done'].includes(r.values.outcome))
 
   /** One rule carried out for one record: a planned task in the CRM when it is about somebody there, else a line to do. */
-  function perform (db, rule, { on: subject, id, title, contactId, companyId, contact }) {
+  function perform (db, rule, { on: subject, id, title, contactId, companyId, contact }, registrationKey) {
     if (played(db, rule.id, id)) return false
+    // Replay matches the original registration, but a welcome task must still be relevant now.
+    if (subject === 'attendee' && rule.spec.ev === 'create' && ['call', 'message'].includes(rule.spec.kind)) {
+      const current = db.get(subject, id)
+      if (current === null || current.deleted !== null) return false
+      // Never transfer the original registration text to a different contact.
+      if (workContact(subject, current.values) !== contact) return false
+      if (!rule.spec.conds.some(c => c.f === 'cancel')) {
+        const { status, event } = current.values
+        if (status === 'cancelled' || (event && db.get('event', event)?.values.status === 'cancelled')) return false
+      }
+    }
     // a ticket handed over really changes hands, and the line « to do » tells the person
     if (rule.spec.kind === 'person' && !db.update(TICKET, id, { acting: 'person' }, RULES_BY).ok) return false
     // of a ticket, an order or a sale, only what is said to its customer goes to the CRM
@@ -521,13 +544,14 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     let outcome = 'todo'
     if (door !== null && typeof door.plan === 'function') {
       let r = null
-      try { r = door.plan({ kind: rule.spec.kind, title: clip(rule.spec.act.replace(/^./, (c) => c.toUpperCase()), 200), about: title, contactId, companyId, ...(linked ? { contact } : subject === 'contact' ? { contact: id } : subject === 'company' ? { company: id } : {}) }) } catch (e) { r = null }
+      try { r = door.plan({ ...(registrationKey ? { registrationKey } : {}), kind: rule.spec.kind, title: clip(rule.spec.act.replace(/^./, (c) => c.toUpperCase()), 200), about: title, contactId, companyId, ...(linked ? { contact } : subject === 'contact' ? { contact: id } : subject === 'company' ? { company: id } : {}) }) } catch (e) { r = null }
       if (r?.ok === true) outcome = 'done'
     }
     const n = note(db, { rule: rule.id, on: subject, record: id, name: title, outcome, text: rule.spec.act, kind: rule.spec.kind })
     return n.ok
   }
-  const acting = (db) => db.businessRules().filter((r) => r.spec.eff === 'act')
+  // Older releases could activate unsupported consent conditions. Exclude them on replay too.
+  const acting = (db) => db.businessRules().filter((r) => r.spec.eff === 'act' && !consentQualifier(r))
 
   /** Reads what the journal says since last time and carries out the rules it makes true. Called often; the first call only notes where the journal stands. */
   function tick () {
@@ -541,20 +565,48 @@ export function makeRules ({ service, paths, file, access = null, four = () => n
     const st = load()
     if (st.db !== t.id || !Number.isInteger(st.seq) || st.seq > head) { keep({ db: t.id, seq: head, day: st.day ?? '' }); return 0 }
     let n = 0
+    // Only registration plans have a durable CRM identity. Never replay other actions.
+    const welcome = r => r.spec.on === 'attendee' && r.spec.ev === 'create' && ['call', 'message'].includes(r.spec.kind)
+    const key = (r, v) => 'reg_' + createHash('sha256').update(JSON.stringify([t.id, r.id, v.id])).digest('base64url')
+    const matches = (r, op, v) => r.spec.on === v.on && (r.spec.who === 'all' || op.by === 'agent' || op.by === 'kaby') && meets(r.spec, v)
+    if (Array.isArray(st.pending) && st.pending.length) {
+      const active = acting(db).filter(r => welcome(r) && !isDaily(r.spec))
+      const removed = new Set(db.list('activity', { deleted: true }).map(a => a.values.crm_ref || a.id))
+      for (const item of st.pending) {
+        const r = active.find(x => x.id === item?.rule && x.since === item.since)
+        if (!r || !Number.isInteger(item.seq) || item.seq < 1 || item.seq > st.seq) continue
+        const op = db.journal({ after: item.seq - 1, limit: 1 })[0]
+        if (op?.seq !== item.seq || op.object !== 'attendee' || op.kind !== 'create' || op.record !== item.record || op.at < r.since) continue
+        for (const v of viewsAt(db, op)) {
+          if (hostWriter(op.by) || op.source === 'sql' || !matches(r, op, v)) continue
+          const ref = key(r, v)
+          if (removed.has(ref)) continue
+          if (perform(db, r, v, ref)) n += 1
+        }
+      }
+      keep({ ...st, pending: [] })
+    }
     if (head > st.seq) {
       const rules = acting(db).filter((r) => !isDaily(r.spec))
       const ops = []
       for (let after = st.seq; rules.length > 0;) { const page = db.journal({ after, limit: PAGE }); ops.push(...page); if (page.length < PAGE) break; after = page.at(-1).seq }
-      // noted first: a rule that would fail is not tried for ever
-      keep({ ...st, seq: head })
       const sizes = new Map()
       for (const op of ops) if (op.sign?.batch !== undefined) sizes.set(op.sign.batch, (sizes.get(op.sign.batch) ?? 0) + 1)
-      for (const op of ops) {
-        if (hostWriter(op.by) || op.source === 'sql' || (sizes.get(op.sign?.batch) ?? 0) > BULK) continue
+      const eligible = ops.filter(op => !hostWriter(op.by) && op.source !== 'sql' && (sizes.get(op.sign?.batch) ?? 0) <= BULK)
+      const pending = []
+      const registrations = rules.filter(welcome)
+      for (const op of eligible) {
+        if (!registrations.length || op.object !== 'attendee' || op.kind !== 'create') continue
+        for (const v of viewsAt(db, op)) for (const r of registrations) if (op.at >= r.since && matches(r, op, v)) pending.push({ seq: op.seq, record: op.record, rule: r.id, since: r.since })
+      }
+      // Checkpoint before effects. Ordinary refusals still produce a todo and are not retried.
+      keep({ ...st, seq: head, pending })
+      for (const op of eligible) {
         const mine = rules.filter((r) => op.at >= r.since)
         if (mine.length === 0) continue
-        for (const v of viewsAt(db, op)) for (const r of mine) if (r.spec.on === v.on && (r.spec.who === 'all' || op.by === 'agent' || op.by === 'kaby') && meets(r.spec, v) && perform(db, r, v)) n += 1
+        for (const v of viewsAt(db, op)) for (const r of mine) if (matches(r, op, v) && perform(db, r, v, welcome(r) ? key(r, v) : undefined)) n += 1
       }
+      if (pending.length) keep({ ...st, seq: head, pending: [] })
     }
     return n + daily(db)
   }

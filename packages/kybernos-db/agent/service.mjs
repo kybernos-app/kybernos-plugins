@@ -7,37 +7,61 @@
 //
 // A PUBLISHED db (`ports.published(id)` true) is a read-only mirror of the hosted app: `byId` and `resolve` give a facade over it instead of the store's handle, built by
 // `ports.facade(id, rawOf)` (remote/facade.mjs): reads from the mirror, row writes to the hosted app, a refusal for the rest. The handle itself is `raw(id)`, for the code that
-// publishes and refreshes. `replaceMirror(id, folder)` swaps a freshly pulled, already checked copy in with two renames, in one synchronous stretch, closing the old handle first.
+// publishes and refreshes. `replaceMirror(id, folder, fingerprint)` swaps a checked copy in with two renames, closing the old handle first.
 // A host with no `ports.published` is a host with only local dbs, which is what the hosted team space is.
 
 import { randomBytes } from 'node:crypto'
-import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { lstatSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isUlid } from '../core/index.mjs'
-import { openRegistry } from '../store/index.mjs'
+import { openRegistry, swapId } from '../store/index.mjs'
 
 const fail = (code, message) => ({ ok: false, code, message })
 
-/** `dir` is the folder that holds the dbs; `ports` are the store's (`now`, `random`, `sqlite`). */
-const TRASH = /^\.old-([0-9A-Z]{26})-[0-9a-f]{8}$/
+const marker = name => '.swap-' + name.slice(5)
+const stat = path => lstatSync(path, { throwIfNoEntry: false })
 
-/** A swap that was cut short by a crash left `.old-<id>-<hex>` beside the dbs: put the old copy back if the new one never arrived, else drop it. */
-function recoverSwaps (dir) {
+/** Never infer a completed swap from a directory alone. Keep both copies on ambiguity. */
+function recoverSwaps (dir, registry) {
   let names = []
   try { names = readdirSync(dir) } catch (e) { return }
+  const pending = new Map()
   for (const name of names) {
-    const m = TRASH.exec(name)
-    if (m === null) continue
+    const id = swapId(name)
+    if (isUlid(id)) pending.set(id, pending.has(id) ? null : name)
+  }
+  for (const [id, name] of pending) {
+    if (name === null) continue
     try {
-      if (existsSync(join(dir, m[1]))) rmSync(join(dir, name), { recursive: true, force: true })
-      else renameSync(join(dir, name), join(dir, m[1]))
+      const saved = join(dir, name)
+      const live = join(dir, id)
+      if (!stat(saved)?.isDirectory()) continue
+      const target = stat(live)
+      if (target && !target.isDirectory()) continue
+      if (!target || readdirSync(live).length === 0) {
+        if (!stat(join(saved, 'db.sqlite'))?.isFile()) continue
+        if (target && process.platform === 'win32') rmdirSync(live)
+        renameSync(saved, live)
+        continue
+      }
+      const proof = join(live, marker(name))
+      if (!stat(proof)?.isFile() || !stat(join(live, 'db.sqlite'))?.isFile()) continue
+      const fingerprint = readFileSync(proof, 'utf8')
+      const { db } = registry.open(id)
+      if (!db) continue
+      try {
+        if (db.info().id !== id || db.fingerprint() !== fingerprint || !db.verify().ok) continue
+        if ([...db.referenced()].some(hash => db.blobs.get(hash) === null)) continue
+      } finally { db.close() }
+      rmSync(saved, { recursive: true, force: true })
+      unlinkSync(proof)
     } catch (e) { /* left for the next start */ }
   }
 }
 
 export function makeService ({ dir, ports = {} }) {
-  recoverSwaps(dir)
   const registry = openRegistry(dir, ports)
+  recoverSwaps(dir, registry)
   const open = new Map()
   const facades = new Map()
   const isPublished = (id) => { try { return typeof ports.published === 'function' && ports.published(id) === true } catch (e) { return false } }
@@ -74,15 +98,21 @@ export function makeService ({ dir, ports = {} }) {
     byId,
     /** The store's own handle, even for a published db: for the code that publishes it and refreshes its mirror. */
     raw,
+    recoveryPending: registry.recoveryPending,
     /**
      * Swaps a pulled copy in for a published db's mirror: `folder` is `<staging>/<id>/` (db.sqlite and blobs/), on the same file system as the dbs. The open handle is closed first;
      * the old folder is renamed aside, the new one renamed in, the old one removed. If the second rename fails the first is undone. `{ ok: true }`, or `{ ok: false, code: 'swap', message }`
      * with the mirror as it was.
      */
-    replaceMirror (id, folder) {
+    replaceMirror (id, folder, fingerprint) {
       if (!isUlid(id)) return fail('unknown_db', 'no such database')
       const live = join(dir, id)
-      const trash = join(dir, '.old-' + id + '-' + randomBytes(4).toString('hex'))
+      const name = '.old-' + id + '-' + randomBytes(4).toString('hex')
+      const trash = join(dir, name)
+      try {
+        if (registry.recoveryPending(id)) return fail('recovery', 'the local copy is awaiting recovery')
+        writeFileSync(join(folder, marker(name)), fingerprint, { flag: 'wx', mode: 0o600 })
+      } catch (e) { return fail('swap', 'the copy of this app could not be marked for recovery') }
       const handle = open.get(id)
       if (handle !== undefined) { try { handle.close() } catch (e) { /* already closed */ } open.delete(id) }
       try { renameSync(live, trash) } catch (e) { return fail('swap', 'the copy of this app could not be replaced') }
@@ -90,7 +120,10 @@ export function makeService ({ dir, ports = {} }) {
         try { renameSync(trash, live) } catch (e2) { /* recoverSwaps puts it back at the next start */ }
         return fail('swap', 'the copy of this app could not be replaced')
       }
-      try { rmSync(trash, { recursive: true, force: true }) } catch (e) { /* removed at the next start */ }
+      try {
+        rmSync(trash, { recursive: true, force: true })
+        unlinkSync(join(live, marker(name)))
+      } catch (e) { /* retry pending cleanup at startup */ }
       return { ok: true }
     },
     /** The db a call means: the one it names, else the only live one there is. An archived db is not a target: it is restored first. */

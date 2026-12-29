@@ -34,7 +34,10 @@ export function openUses ({ path, now = () => Date.now() }) {
     else if (state.has(e.id)) state.get(e.id).status = e.status
   }
   if (existsSync(path)) {
-    for (const line of readFileSync(path, 'utf8').split('\n')) {
+    const text = readFileSync(path, 'utf8')
+    // Keep the original bytes. A torn tail must not swallow the next claim or restart event.
+    if (text && !text.endsWith('\n')) appendFileSync(path, '\n', { flush: true })
+    for (const line of text.split('\n')) {
       if (line.trim() === '') continue
       try { apply(JSON.parse(line)) } catch (e) { /* a torn last line (power cut) is skipped: its claim was never acted on */ }
     }

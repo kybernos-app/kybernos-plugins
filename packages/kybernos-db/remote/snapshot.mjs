@@ -18,10 +18,10 @@ import { BUNDLE_FORMAT, DEFAULT_MAX_BYTES, checkManifest, encodeBundle } from '.
 const refuse = (code, message) => ({ ok: false, code, message })
 
 /** Size and SHA-256 of a file, read in pieces. */
-function digest (file) {
+export function digest (file, piece = Buffer.allocUnsafe(1024 * 1024)) {
+  if (!Buffer.isBuffer(piece) || piece.length === 0) throw new RangeError('A nonempty read buffer is required')
   const fd = openSync(file, 'r')
   const hash = createHash('sha256')
-  const piece = Buffer.allocUnsafe(1024 * 1024)
   let size = 0
   try {
     for (;;) {
@@ -94,7 +94,7 @@ export function bundleOf (snap, db, { maxBytes = DEFAULT_MAX_BYTES } = {}) {
  * `folder`; the caller moves one of them into place, then removes `dir`) or `{ ok: false, code, message }` with nothing left on disk. Codes: invalid, corrupt, not_a_db, db_newer,
  * mismatch, sqlite_unavailable.
  */
-export function stageBundle ({ decoded, tmpRoot, ports = {} }) {
+export function stageBundle ({ decoded, tmpRoot, ports = {}, requireReferenced = false }) {
   const m = decoded !== null && typeof decoded === 'object' ? decoded.manifest : null
   if (m === null || m === undefined || !isUlid(m.db && m.db.id) || !Buffer.isBuffer(decoded.db) || !Array.isArray(decoded.blobs)) return refuse('invalid', 'a decoded bundle (decodeBundle) is needed')
   const lib = sqliteOf(ports)
@@ -121,11 +121,20 @@ export function stageBundle ({ decoded, tmpRoot, ports = {} }) {
     if (quick === null || quick.length !== 1 || quick[0] !== 'ok') return fail('corrupt', 'the database file is damaged')
     const opened = openDb(file, ports)
     if (!opened.ok) return fail(opened.code === 'sqlite_unavailable' ? opened.code : opened.code === 'db_newer' ? 'db_newer' : 'not_a_db', opened.message)
+    let mismatch
     try {
       const info = opened.db.info()
-      if (info.id !== m.db.id || info.name !== m.db.name) return fail('mismatch', 'the database is not the one the manifest names')
-      if (opened.db.fingerprint() !== m.fingerprint) return fail('mismatch', 'the database is not at the state the manifest names')
+      if (info.id !== m.db.id || info.name !== m.db.name) mismatch = 'the database is not the one the manifest names'
+      else if (opened.db.fingerprint() !== m.fingerprint) mismatch = 'the database is not at the state the manifest names'
+      else if (requireReferenced) {
+        // A replacement mirror must cover even deleted rows. Cached files are copied later.
+        const listed = new Set(m.blobs.map(b => b.hash))
+        for (const hash of opened.db.referenced()) {
+          if (!listed.has(hash)) { mismatch = 'the manifest omits a referenced attachment'; break }
+        }
+      }
     } finally { opened.db.close() }
+    if (mismatch) return fail('mismatch', mismatch)
     return { ok: true, dir, folder, id: m.db.id, name: m.db.name, fingerprint: m.fingerprint }
   } catch (e) {
     rmSync(dir, { recursive: true, force: true })

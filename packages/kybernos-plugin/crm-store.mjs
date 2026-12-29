@@ -543,7 +543,15 @@ export function undoEntry (filePath, entryId, opts = {}) {
 // ── CRUD Operations ──────────────────────────────────────────────────────────
 // Every write takes `opts.author` ('kaby' | 'person' | 'sync'); without it the journal says 'unknown', never 'person'.
 
+// Reject unknown fields before normalization. Only the creation form sends _isNew.
+const CONTACT_FIELDS = new Set(['id', 'name', 'role', 'companyId', 'email', 'phone', 'stage', 'dealValue', 'agent', 'needsAction', 'lastTouch', 'source'])
+function unsupportedContactField (input, creating = false) {
+  return Object.keys(input).some(key => !CONTACT_FIELDS.has(key) && !(creating && key === '_isNew' && input[key] === true))
+}
+
 export function createContact (filePath, input, opts) {
+  if (!isPlain(input)) return { ok: false, error: 'invalid_contact' }
+  if (unsupportedContactField(input, true)) return { ok: false, error: 'unsupported_contact_field' }
   const contact = normalizeContact(input)
   if (!contact) return { ok: false, error: 'invalid_contact' }
   const data = readCrmData(filePath)
@@ -561,8 +569,9 @@ export function createContact (filePath, input, opts) {
 
 export function updateContact (filePath, id, patch, opts) {
   if (typeof id !== 'string' || !ID_RE.test(id.trim())) return { ok: false, error: 'invalid_id' }
-  if (patch === null || typeof patch !== 'object') return { ok: false, error: 'invalid_payload' }
+  if (!isPlain(patch)) return { ok: false, error: 'invalid_payload' }
   const cleanId = id.trim()
+  if (unsupportedContactField(patch) || (Object.hasOwn(patch, 'id') && patch.id !== cleanId)) return { ok: false, error: 'unsupported_contact_field' }
   const data = readCrmData(filePath)
   const snap = snapshotCrm(data)
   const idx = data.contacts.findIndex((c) => c.id === cleanId)
@@ -581,7 +590,8 @@ export function updateContact (filePath, id, patch, opts) {
  * `changed` (the fields that differ).
  */
 export function upsertContact (filePath, input, opts) {
-  if (input === null || typeof input !== 'object') return { ok: false, error: 'invalid_payload' }
+  if (!isPlain(input)) return { ok: false, error: 'invalid_payload' }
+  if (unsupportedContactField(input)) return { ok: false, error: 'unsupported_contact_field' }
   const data = readCrmData(filePath)
   const snap = snapshotCrm(data)
   let idx = -1
@@ -778,14 +788,14 @@ export const crmDoor = (filePath, now = Date.now) => Object.freeze({
     })
   },
   /** `contact` and `company` are rows of the business base, `contactId` and `companyId` records of the CRM. */
-  plan ({ kind, title, about, contactId, companyId, contact, company }) {
+  plan ({ kind, title, about, contactId, companyId, contact, company, registrationKey }) {
     const door = contact || company ? baseDoor() : null
     const rows = door === null ? [] : door.list().records ?? []
     const crmId = (id) => { const r = rows.find((x) => x.id === id); return r === undefined ? '' : r.values.crm_ref || r.id }
-    return addActivity(filePath, {
+    return storeActivity(filePath, {
       type: 'task', source: { call: 'plan_call', message: 'plan_followup' }[kind] || 'plan_task', status: 'planned', time: nextMorning(now()),
       body: String(title) + (about ? ' (' + String(about) + ')' : ''), contactId: contactId || crmId(contact), companyId: companyId || crmId(company)
-    }, { author: 'unknown' })
+    }, { author: 'unknown' }, registrationKey)
   }
 })
 
@@ -799,6 +809,10 @@ function validPlan (data, a) {
 }
 
 export function addActivity (filePath, input, opts) {
+  return storeActivity(filePath, input, opts)
+}
+
+function storeActivity (filePath, input, opts, registrationKey) {
   const activity = normalizeActivity(input)
   if (activity && activity.type === 'chat') activity.type = 'note' // the base may not have the HelpDesk's kind
   if (!activity) return { ok: false, error: 'invalid_activity' }
@@ -807,6 +821,13 @@ export function addActivity (filePath, input, opts) {
   if (planned(activity)) {
     if (!validPlan(data, activity) || input.id) return { ok: false, error: 'invalid_activity' }
     activity.direction = 'Internal'
+    if (registrationKey !== undefined) {
+      if (typeof registrationKey !== 'string' || !/^reg_[A-Za-z0-9_-]{43}$/.test(registrationKey)) return { ok: false, error: 'invalid_activity' }
+      const prior = data.activities.find(a => a.id === registrationKey)
+      if (prior) return prior.type === 'task' && prior.source === activity.source && prior.contactId === activity.contactId
+        ? { ok: true, activity: prior, data, changeId: null } : { ok: false, error: 'activity_conflict' }
+      activity.id = registrationKey
+    }
     activity.createdAt = new Date().toISOString()
   }
   if (!activity.companyId && activity.contactId) {
