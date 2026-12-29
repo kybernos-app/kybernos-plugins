@@ -30,7 +30,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { sessionSource } from './session-guard.mjs'
-import { personHeader } from '../kybernos-gate/core/person-header.mjs'
+import { createHmac } from 'node:crypto'
+// Independent test vector for the v1 envelope: the hosted gateway does not ship with the local bundle.
+const personHeader = (id, secret, at) => `v1.${id}.${at}.${createHmac('sha256', secret).update(`kybernos-person\n${id}\n${at}`).digest('base64url')}`
 import { OTHER_SECRET, SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
 // The real credential of the call worker (this is a test: bundles import nothing from one another at run time, they meet through the process-global slot it publishes).
 import { TOKEN_HEADER, createWorkerToken, publishWorkerCheck } from '../kybernos-call/worker-token.mjs'
