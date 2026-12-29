@@ -988,6 +988,7 @@ window.__ModuleLoader__.load({
         @media(max-width:900px){.kbtb-scr:has(>iframe[data-kaby-open]){position:fixed;inset:0;z-index:1000;background:var(--dsw-alias-bg-base)}.kbtb-scr>iframe[data-kaby-open]{height:100dvh!important;border-radius:0}.kbtb-scr:has(>iframe[data-kaby-open]) .kbtb-scrchat.float{border-radius:0}}
         .kbtb-scr{position:relative}.kbtb-scrchat{position:absolute;margin:1px;border-radius:0 0 15px 15px;overflow:hidden;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base)}.kbtb-scrchat.float{z-index:2;border-radius:0 0 18px 18px}.kbtb-scrsign{position:absolute;inset:0;z-index:3;margin:1px;border-radius:15px;overflow:auto;padding:16px;box-sizing:border-box;background:var(--dsw-alias-bg-base)}
         .kbtb-alm{display:block;width:100%;min-height:420px;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1)}
+        .kbtb[data-screen="vault"] .kbtb-alm{border:0;border-radius:0}
         .kbtb-main{container:kbtb-page / inline-size;display:flex;flex-direction:column;gap:14px;min-width:0}
         .kbtb .kb6-headrow .kb8-primary{gap:7px;transition:transform .14s cubic-bezier(.2,.8,.2,1),filter .14s}
         .kbtb .kb6-headrow .kb8-primary:active{transform:scale(.97)}
@@ -5188,7 +5189,7 @@ window.__ModuleLoader__.load({
         /** The screens of an app, from the top of the page to the bottom of the window. They read the theme and open a chat through this window (same origin).
          *  When they keep room for a chat, the core's own conversation (`chat`) is drawn over that room: they say where it is, and when something of theirs is on top. There are two rooms:
          *  the chat of a ticket, and the window of Kaby (`room: 'kaby'`, screens/kaby.js), which comes over it. */
-        const ScreenFrame = ({ url, title = 'ALM', chat = null, onWaiting = null, go = null }) => {
+        const ScreenFrame = ({ url, title = 'ALM', chat = null, onWaiting = null, go = null, full = false }) => {
           const ref = useRef(null)
           // `go`: `{ to, n }`, a list of these screens the menu asks for while they are open. `n` moves with each ask; the first one is in the address.
           const asked = useRef(go === null ? 0 : go.n)
@@ -5199,7 +5200,7 @@ window.__ModuleLoader__.load({
           }, [go === null ? 0 : go.n])
           const [tall, setTall] = useState(0)
           useEffect(() => {
-            const fit = () => { try { const top = ref.current.getBoundingClientRect().top; if (top >= 0) setTall(Math.max(420, Math.floor(window.innerHeight - top - 12))) } catch (e) { /* the page is gone */ } }
+            const fit = () => { try { const top = ref.current.getBoundingClientRect().top; if (top >= 0) setTall(Math.max(420, Math.floor(window.innerHeight - top - (full ? 0 : 12)))) } catch (e) { /* the page is gone */ } }
             fit()
             window.addEventListener('resize', fit)
             return () => window.removeEventListener('resize', fit)
@@ -5237,7 +5238,7 @@ window.__ModuleLoader__.load({
             return () => window.removeEventListener('message', hear)
           }, [])
           const signed = () => { setSigning(null); try { ref.current.contentWindow.postMessage({ kbScreenSigned: true }, window.location.origin) } catch (e) { /* the frame is gone */ } }
-          const frame = h('iframe', { ref, className: 'kbtb-alm', 'data-kb': 'alm-screens', src: url, title, allow: 'clipboard-write; camera', style: tall > 0 ? { height: tall } : { height: 'calc(100vh - 90px)' } })
+          const frame = h('iframe', { ref, className: 'kbtb-alm', 'data-kb': 'alm-screens', src: url, title, allow: full ? "clipboard-write; camera 'none'" : 'clipboard-write; camera', style: tall > 0 ? { height: tall } : { height: 'calc(100vh - 90px)' } })
           return h('div', { className: 'kbtb-scr' }, frame,
             signing === null ? null : h('section', { className: 'kbtb-scrsign', 'data-kb': 'screen-sign', 'aria-label': kt('Signature', 'Signature') }, h(SignaturesView, { key: signing, p: { db: { fingerprint: '' }, related: {}, refresh: () => {}, say: () => {}, setPlainTable: signed, start: signing, leave: signed } })),
             chat === null ? null : ['page', 'kaby'].map((at) => { const room = rooms[at]; return room === null ? null : h('section', { key: at, className: 'kbtb-scrchat' + (at === 'kaby' ? ' float' : ''), 'data-kb': at === 'kaby' ? 'kaby-chat' : 'screen-chat', 'data-view': room.view, 'aria-label': kt('Chat avec Kaby', 'Chat with Kaby'), style: { left: room.x, top: room.y, width: room.w, height: room.h, visibility: room.show === true ? 'visible' : 'hidden' } },
@@ -5301,6 +5302,13 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': 'models' },
             h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
             h(ScreenFrame, { url: modelsUrl(kt('fr', 'en'), kit !== null, first), title: kt('Fournisseurs IA et modèles', 'AI Providers & Models'), chat: kit, go: { to: go.to, n: go.n - n0 } }))
+        }
+        Page.Vault = ({ chat = null }) => {
+          const kit = plain(chat) && typeof chat.Chat === 'function' ? chat : null
+          const url = BASE + '/screens/vault.html' + qs({ app: 'vault', lang: kt('fr', 'en'), ...(kit ? { chat: 1 } : {}) })
+          return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': 'vault' },
+            h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
+            h(ScreenFrame, { url, title: kt('Coffre', 'Vault'), chat: kit, full: true }))
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
         Page.parts = { ScreenFrame, KabyParts, ProductsScreen, ProductCard, ProductLog, StockForm, PriceForm, NewProduct, ComboContent, TypeForm, JournalView, LogLine, RowHistory, LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, ViewSwitch, Narrow, AddForm, AppHead, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
@@ -5501,7 +5509,7 @@ window.__ModuleLoader__.load({
           ctx.effect(() => slots.inject(SLOT, () => slots.register({ name: SLOT, key: fleet.id }, Page.Computers)), 'kybernos-db: computers page')
           ctx.effect(declareIn('__KB_MENU__', () => [{ ...fleet, group: 'business', icon: 'cloud', defaultShown: false }]), 'kybernos-db: computers menu')
           ctx.effect(declareIn('__KB_LAUNCHER__', () => [{ ...fleet, art: 'resources', group: 3, open: () => window.__KB_OPEN__({ view: fleet.id }) }]), 'kybernos-db: computers tile')
-          ctx.effect(() => { const seam = Object.freeze({ v: 1, openRow: openRowOf, modules: moduleSeam, Approvals: Page.Approvals, Agents: Page.Agents, Skills: Page.Skills, Apps: Page.Apps, Workspaces: Page.Workspaces, Creations: Page.Creations, Models: Page.Models }); window.__KB_TABLES__ = seam; return () => { if (window.__KB_TABLES__ === seam) delete window.__KB_TABLES__ } }, 'kybernos-db: a row opened from another page')
+          ctx.effect(() => { const seam = Object.freeze({ v: 1, openRow: openRowOf, modules: moduleSeam, Approvals: Page.Approvals, Agents: Page.Agents, Skills: Page.Skills, Apps: Page.Apps, Workspaces: Page.Workspaces, Creations: Page.Creations, Models: Page.Models, Vault: Page.Vault }); window.__KB_TABLES__ = seam; return () => { if (window.__KB_TABLES__ === seam) delete window.__KB_TABLES__ } }, 'kybernos-db: a row opened from another page')
         } catch (e) { console.warn('[kybernos-db] page not mounted:', e) }
       }
 

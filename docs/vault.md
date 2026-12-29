@@ -1,6 +1,7 @@
 # The vault: how it protects your secrets
 
-Settings › Vault keeps your logins, API keys, secret notes and cards on the computer that runs Kybernos, sealed, so that the assistant can use them without ever reading them.
+Applications › Vault opens the dedicated module. Home, Items, Activity, Kaby’s Browser and Security use the same local vault as Settings › Vault, which remains available for compatibility. No vault is copied or migrated. The module uses the shared screen kit, not a second database. A linked phone is read-only. Payment reminders can lead to the original chat, not approve anything.
+The vault keeps your logins, API keys, secret notes and cards on the computer that runs Kybernos, sealed, so that the assistant can use them without ever reading them.
 This page says what the code does today, including its limits. It is the document the « Read the detailed documentation » link of the page opens (the same five parts).
 
 ## 1. Encryption
@@ -12,7 +13,7 @@ This page says what the code does today, including its limits. It is the documen
 - A wrong or missing key stops the vault and writes nothing: the file stays exactly as it was.
 - **The card security code (CVV/CVC) is optional, and off by default.** Left empty (the default), it is never stored: you type it for each payment, in a field the assistant cannot see. If you type it in the card form, it is sealed inside the card, next to the number. Only a card can hold one (the store refuses it on any other kind and under any other name), and no list, summary, tool result or activity line ever carries it; the page shows it only after the same explicit confirmation as the number.
 - **Why that is a trade-off.** A saved code next to the number is exactly what a thief needs to pay online. The vault is sealed, but a stolen vault that is also opened (a program running as you with the file key, or a lost key and kit) gives both. That is why it is your choice, why the page says so when you type a code, and why you can remove it at any moment.
-- **How a payment with this card is approved** (a setting of the card, saved with it): **ask me each time** (the default: an approval request for each payment) or **automatic**, which needs a saved code and **a maximum amount per payment**, a plain number in the card's own currency. Above that amount the payment still asks. That limit is your safeguard, not the bank's: the issuer cannot enforce it. The vault stores the setting; the payment step (section 3, *Paying with a card*) applies it.
+- **How a payment with this card is approved**: the chat asks for each payment, even on a card with a legacy automatic limit. The dedicated module creates cards in ask mode. It neither offers automatic payments nor changes an existing limit when a name is edited. Scheduled runs cannot pay. See section 3, *Paying with a card*.
 - **A card in automatic mode also has a currency** (three letters, for example `EUR`), the one its maximum amount is in. Without a currency the vault cannot compare an amount, so it asks. It is sealed with the other settings.
 - The card number and the expiry are typed in groups (`4242 4242 4242 4242`, `12/34`) and shown the same way; what is stored is the digits and `MM/YY`.
 

@@ -286,8 +286,9 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
 
   const routes = {}
 
-  routes['/kybernos-vault/status'] = route(['GET'], {}, async () => {
-    const base = { keySource: keySource() }
+  routes['/kybernos-vault/status'] = route(['GET'], {}, async ({ req }) => {
+    // Inform the UI before it offers any write. The request guard still enforces this on every POST.
+    const base = { keySource: keySource(), ...(req.headers?.['x-kybernos-tunnel'] !== undefined ? { readOnly: true } : {}) }
     try {
       const s = await call('status', {})
       return { ...base, available: true, locked: s?.locked === true, unlockable: s?.unlockable === true, entries: Number.isInteger(s?.entries) ? s.entries : null, open: s?.open === true }
