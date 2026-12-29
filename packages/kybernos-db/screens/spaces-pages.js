@@ -148,6 +148,9 @@ Object.assign(A, {
     const r = await spCall('GET', wsViewerPath + '?choose=1&workspaceId=' + encodeURIComponent(id));
     if (!marker?.isConnected || !$('#dlg').open) return;
     if (!spOk(r) || !Array.isArray(r.j.members)) {
+      if (r.j.unavailable === 'ambiguous') {
+        marker.textContent = wqT('Deux membres ont le même nom. Choisis des noms distincts dans l’équipe avant de partager.', 'Two members have the same name. Give them distinct team names before sharing.'); return;
+      }
       marker.textContent = r.j.unavailable === 'different-team' ? wqT('Reviens à l’équipe qui partage ces documents ou retire tous les accès.', 'Switch back to the team sharing these documents or revoke all viewers.') : wqT('La liste des membres est indisponible. Vérifie ta connexion et ton rôle dans l’équipe Kybernos Cloud.', 'Member list unavailable. Check your connection and your role in the Kybernos Cloud team.');
       return;
     }

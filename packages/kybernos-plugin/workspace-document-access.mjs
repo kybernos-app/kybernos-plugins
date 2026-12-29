@@ -15,6 +15,12 @@ export function createDocumentAccess ({ home, directory = () => globalThis[Symbo
     } catch { return null }
   }
   const owner = req => pageSeat(req)?.kind === 'owner'
+  // A name is a display label, never authority. Do not let the owner pick
+  // between indistinguishable labels or grant a selection after directory drift.
+  const ambiguous = team => {
+    const labels = team.members.map(m => m.name.normalize('NFKC').trim().toLowerCase())
+    return labels.includes('') || new Set(labels).size !== labels.length
+  }
   const denied = { ok: false, error: 'owner-only' }
   return {
     owner,
@@ -30,6 +36,7 @@ export function createDocumentAccess ({ home, directory = () => globalThis[Symbo
       if (!team || (policy.teamId && policy.teamId !== team.teamId)) {
         return { ...summary, unavailable: team ? 'different-team' : 'no-team' }
       }
+      if (ambiguous(team)) return { ...summary, unavailable: 'ambiguous' }
       const granted = new Set(policy.viewerIds)
       return { ...summary, teamId: team.teamId, members: team.members.map(({ id, name }) => ({ id, name, on: granted.has(id) })) }
     },
@@ -39,6 +46,7 @@ export function createDocumentAccess ({ home, directory = () => globalThis[Symbo
       const team = body.viewerIds.length ? await members() : null
       if (!owner(req)) return denied
       if (body.viewerIds.length && (!team || team.teamId !== body.teamId)) return { ok: false, error: 'team-changed' }
+      if (team && (ambiguous(team) || body.viewerIds.some(id => !team.members.some(m => m.id === id)))) return { ok: false, error: 'team-changed' }
       const result = store.set({ workspaceId: body.workspaceId, rev: body.rev, teamId: body.viewerIds.length ? body.teamId : null, viewerIds: body.viewerIds }, team)
       return result.ok ? { ok: true, rev: result.rev, count: result.viewerIds.length } : result
     },
