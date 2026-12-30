@@ -1,5 +1,10 @@
 // Tool profiles (2026-10-28): show a task-appropriate tool set at session start,
 // instead of every registered tool on every request.
+// An optional `lean` profile (2026-12-30, opt-in via KYBERNOS_TOOL_PROFILES=lean)
+// serves dev/test/fix sessions that only need files, shell, jobs, delegation and
+// planning: it uses its own minimal allowlist instead of CORE_TOOLS, so heavy
+// optional tools (computer use, vault, HubSpot, widgets/apps, phone, connections)
+// stay out. code/office/automation and the auto defaults are unchanged.
 //
 // Measured baseline on this machine before writing this file (a live coding session,
 // `request/header` of the session journal): 80 visible tool definitions, 58,165
@@ -35,7 +40,7 @@ import { fileURLToPath } from 'node:url'
 // Rollback: delete the `mountToolProfiles` call in index.js (or set
 // KYBERNOS_TOOL_PROFILES=full) and every session is back to the full tool set.
 
-/** Environment switch: `full`/`off` disables restriction, `code`/`office`/`automation` forces one profile. */
+/** Environment switch: `full`/`off` disables restriction; `code`/`office`/`automation`/`lean` forces one profile. */
 export const TOOL_PROFILES_ENV = 'KYBERNOS_TOOL_PROFILES'
 
 /** Session start sources that begin a clean conversation (DSH 0.2.x uses 'fresh', DSH 0.3+ uses 'startup' and 'clear'). */
@@ -122,7 +127,30 @@ const TIMELINE_CONTROLS = ['timeline_tree', 'timeline_tasks', 'timeline_read', '
 const PROGRESS_CONTROLS = [...GOAL_CONTROLS, ...TIMELINE_CONTROLS]
 const PLANNING = { goal: GOAL_CONTROLS, timeline: TIMELINE_CONTROLS }
 
-/** Tool sets per profile, on top of {@link CORE_TOOLS}. `full` is the fallback: no restriction. */
+/**
+ * Minimal opt-in allowlist for code/QA work (`KYBERNOS_TOOL_PROFILES=lean`):
+ * files, shell, jobs, focused delegation, terminals, docs lookup and planning controls.
+ * It is complete on its own: filterFor uses it INSTEAD of {@link CORE_TOOLS}, so heavy
+ * optional tools excluded here (cua, computer_*, vault_*, hubspot_*, widgets/apps,
+ * phone_*, connections_*, workspace_device, android_*, ...) cannot come back through core.
+ */
+export const LEAN_TOOLS = [
+  'read', 'write', 'edit', 'apply_patch', 'glob', 'grep',
+  'bash',
+  'job_list', 'job_output', 'job_kill',
+  'ask_user_question', 'present', 'skill', 'subagent', 'send_message', 'list_agents', 'working_directory',
+  'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal', 'terminal_close',
+  'web_search', 'web_fetch', 'session_search',
+  'mcp__lsp__load_tools', 'mcp__repomap__code_map', 'mcp__repomap__code_read_symbol',
+  ...PROGRESS_CONTROLS,
+  'subagent_fork', 'list_subagent_models',
+]
+
+/**
+ * Tool sets per profile. `code`, `office` and `automation` add their sets on top of
+ * {@link CORE_TOOLS}; `lean` is the complete minimal allowlist above. `full` is the
+ * fallback: no restriction.
+ */
 export const PROFILE_TOOLS = {
   code: [
     'vault_enterprise_trial', // Only registered on an explicitly configured local host.
@@ -163,6 +191,8 @@ export const PROFILE_TOOLS = {
     'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal', 'terminal_close',
     'subagent_fork',
   ],
+  // Complete allowlist for the opt-in lean profile: filterFor never adds CORE_TOOLS to it.
+  lean: LEAN_TOOLS,
 }
 
 /**
@@ -195,8 +225,8 @@ const learnedTools = () => {
   } catch (e) { return [] }
 }
 
-/** Every profile name the switch accepts. */
-export const PROFILE_NAMES = ['code', 'office', 'automation', 'full']
+/** Every profile name the switch accepts. `lean` is opt-in only: profileFor never returns it. */
+export const PROFILE_NAMES = ['code', 'office', 'automation', 'lean', 'full']
 
 /** Prefix shared by delegated external worker tools (`subagent_codex`, `subagent_claude_code`, ...). */
 export const WORKER_TOOL_PREFIX = 'subagent_'
@@ -426,8 +456,14 @@ export const filterFor = (profile, visibleNames, named = [], workerPolicy = null
     if (allow.length < MIN_ALLOWED) return null
     return { allow }
   }
-  const extra = Array.isArray(named) ? named.filter((n) => NAMED_TOOLS.indexOf(n) >= 0 || SCREEN_TOOLS.indexOf(n) >= 0) : []
-  const wanted = CORE_TOOLS.concat(PROFILE_TOOLS[profile] === undefined ? [] : PROFILE_TOOLS[profile], extra, [...workerAllow], learned)
+  // The lean profile keeps named automation tools, but never re-adds computer-use screen tools.
+  const extra = Array.isArray(named)
+    ? named.filter((n) => NAMED_TOOLS.indexOf(n) >= 0 || (profile !== 'lean' && SCREEN_TOOLS.indexOf(n) >= 0))
+    : []
+  const base = profile === 'lean'
+    ? LEAN_TOOLS
+    : CORE_TOOLS.concat(PROFILE_TOOLS[profile] === undefined ? [] : PROFILE_TOOLS[profile])
+  const wanted = base.concat(extra, [...workerAllow], learned)
   const allow = []
   for (const name of wanted) {
     if (workerDeny.has(name)) continue
@@ -734,8 +770,8 @@ export function mountToolProfiles(ctx, options = {}) {
     let filter = filterFor(profile, visible, namedTools(text).concat(screen), workerPolicy, learnedTools())
     if (filter === null) return false
     if (previous) {
-      // Do not widen a previously recorded coding profile on resume.
-      if (profile === 'code') filter.allow = filter.allow.filter(name =>
+      // Do not widen a previously recorded coding/lean profile on resume.
+      if (profile === 'code' || profile === 'lean') filter.allow = filter.allow.filter(name =>
         (!PROGRESS_CONTROLS.includes(name) && name !== 'list_subagent_models') || previous.has(name))
       // Rebuild from today's profile and worker policy. Never replay arbitrary names
       // from a header (it may itself have been recorded after a broken restart).
@@ -743,7 +779,7 @@ export function mountToolProfiles(ctx, options = {}) {
       // Creation is temporary; the native Timeline may also mask a former todo_write.
       // Recognize both here without replaying either from the header.
       const clean = inherited.size > 0 && ![...previous].some(name => inherited.has(name) && !filter.allow.includes(name) &&
-        !(profile === 'code' && (name === 'create_goal' || (name === 'todo_write' && !visible.includes(name)))) &&
+        !((profile === 'code' || profile === 'lean') && (name === 'create_goal' || (name === 'todo_write' && !visible.includes(name)))) &&
         !isWorkerTool(name) && !NAMED_TOOLS.includes(name) && !capabilityOf(name))
       // An unrelated removed tool can invalidate replay, never a recorded omission.
       filter.allow = filter.allow.filter(name => capabilityOf(name) !== 'computer' || previous.has(name))
@@ -813,7 +849,7 @@ export function mountToolProfiles(ctx, options = {}) {
   const changeCapability = (agent, was, command) => {
     if (!was || was.profile === 'full' || typeof was.undo !== 'function') return
     const planning = PLANNING[command.family]
-    if (planning && (was.profile !== 'code' || agent.session.header?.origin === 'subagent' || agent.session.header?.delegationDepth > 0 ||
+    if (planning && ((was.profile !== 'code' && was.profile !== 'lean') || agent.session.header?.origin === 'subagent' || agent.session.header?.delegationDepth > 0 ||
       resolveProvenAgentScope(agent, options).scopes.includes('automation'))) return
     const tools = serviceOf(agent, 'tools')
     const registered = listedNames(tools)
