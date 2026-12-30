@@ -182,6 +182,14 @@ export const PRESETS = [
     ],
   },
   {
+    id: 'live-operations',
+    name: 'Live Operations',
+    desc: 'Browse finished chat turns by date and replay them without running actions. Starts with sample data.',
+    widgets: [
+      { type: 'liveOperations', section: 'operations', title: 'Live operations', w: 12, h: 8 },
+    ],
+  },
+  {
     id: 'kaby-activity',
     name: 'Kaby activity',
     desc: 'What was done on this computer and its cloud computers, by Kaby or in every chat: what waits for your yes, the tasks done by channel, the apps used, the automations, the teams and what the AI cost.',

@@ -133,6 +133,43 @@ const walk = async (page) => {
   await settle(page)
 }
 const shot = (page, name, opts) => page.screenshot({ path: join(out, name + '.png'), fullPage: !(opts && opts.viewport) })
+if (process.argv.includes('--operations')) {
+  try {
+    const { page } = await open({ width: 1280, height: 900 })
+    page.setDefaultTimeout(5000)
+    await page.evaluate(() => {
+      window.__KB_LANG_RESOLVE__ = () => 'fr'
+      const read = window.fetch
+      window.__turnReads = []
+      window.fetch = (url, opts) => {
+        if (!String(url).startsWith('/kybernos-log/turns?')) return read(url, opts)
+        window.__turnReads.push(opts.method)
+        const at = Date.now() - 60000
+        return Promise.resolve(Response.json({ ok:true, turns:[{ at, started:at-12000, tools:3, status:'completed' }] }))
+      }
+    })
+    await mount(page, PAGE)
+    const card = page.locator('[data-id="live-operations"]')
+    await card.scrollIntoViewIfNeeded()
+    await settle(page)
+    await card.evaluate(el => Promise.all(el.getAnimations({subtree:true}).filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))))
+    check('journal preview is visible and localized', await card.evaluate(el => getComputedStyle(el).opacity === '1' && el.innerText.includes('Lecture seule') && el.querySelectorAll('svg circle').length === 8))
+    await card.screenshot({path:join(out,'journal-card.png'), animations:'disabled'})
+    await card.locator('[data-act="use-preset"]').click()
+    await loaded(page)
+    await walk(page)
+    check('standalone preset opens just one operations widget', await page.locator('.kbdb-w').count() === 1 && await page.locator('[data-mc=operations]').count() === 1)
+    await page.locator('[data-ops=week]').click()
+    check('sample history is isolated', await page.locator('[data-ops=day]').count() === 7 && await page.evaluate(()=>!window.__turnReads.length))
+    await shot(page,'journal-native')
+    await page.locator('[data-ops=source]').click()
+    await page.locator('[data-ops=event]').first().waitFor()
+    check('recorded history is opt-in and read-only', await page.evaluate(()=>window.__turnReads.join() === 'GET') && await page.locator('[data-ops=split]').count() === 0)
+    check('no rendering errors', errors.length === 0, errors)
+    if (failed) process.exitCode = 1
+  } finally { await browser.close() }
+  process.exit(process.exitCode || 0)
+}
 if (process.argv.includes('--mission')) {
   try {
     const { page } = await open({ width: 1260, height: 1100 })

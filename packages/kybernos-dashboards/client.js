@@ -5025,6 +5025,8 @@ window.__ModuleLoader__.load({
         /* ── the grid: widgets, edit mode, the tooltip ── */
         // The words of the shipped presets' filters, in French when the page is (a dashboard the agent writes brings its own words).
         const FILTER_FR = {
+          'Live Operations': 'Live Operations · Journal',
+          'Browse finished chat turns by date and replay them without running actions. Starts with sample data.': 'Consulte les échanges terminés par date et rejoue leur chronologie sans relancer les actions. Démarre en démo.',
           Intelligence: 'Apprentissage',
           'Mission Control · Demo': 'Mission Control · Démo',
           'Studio Forma · Fictional data only. Compare two launch dates without sending a message. Choices reset when you leave.': 'Studio Forma · Données fictives. Compare deux dates de livraison sans envoyer de message. Les choix sont temporaires.',
@@ -5303,6 +5305,10 @@ window.__ModuleLoader__.load({
             case 'tiles':
               return [0, 1, 2, 3, 4, 5].map((i) => '<rect x="' + (3 + (i % 3) * 14.5) + '" y="' + (4 + Math.floor(i / 3) * 12) + '" width="13" height="10" rx="2" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + ((i % 5) + 1) + '" x="' + (4.5 + (i % 3) * 14.5) + '" y="' + (6.5 + Math.floor(i / 3) * 12) + '" width="5" height="5" rx="1.2"/>').join('')
             case 'liveOperations':
+              return '<path class="mi-line" d="M4 5Q8 5 13 15L4 15M4 25Q8 25 13 15Q19 15 24 7H31M13 15Q19 15 24 23H31"/>'
+                + '<circle class="kbdb-s1" cx="13" cy="15" r="3.5"/>'
+                + [[4,5],[4,15],[4,25],[24,7],[31,7],[24,23],[31,23]].map(([x,y],i)=>`<circle class="kbdb-s${i%4+1}" cx="${x}" cy="${y}" r="1.8"/>`).join('')
+                + [5,11,17,23].map(y=>`<rect class="mi-dim" x="36" y="${y}" width="10" height="3" rx="1"/>`).join('')
             case 'missionSample':
             case 'note':
               return '<rect class="mi-ink" x="5" y="6" width="26" height="2.6" rx="1.3"/><rect class="mi-dim" x="5" y="12" width="36" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="17" width="31" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="22" width="20" height="2.2" rx="1.1"/>'
@@ -5544,7 +5550,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'kbdb-gmeta' }, h('span', { className: 'kbdb-pill' }, d.widgets + ' widgets'), h('span', { className: 'kbdb-pill' }, d.sources.length + ' ' + kt('sources', 'sources')), h('span', { className: 'kbdb-pill' }, d.by === 'agent' ? kt('par l’IA', 'by AI') : (d.by === 'preset' ? kt('depuis un modèle', 'from a preset') : kt('par toi', 'by you'))), d.hidden ? h('span', { className: 'kbdb-pill' }, kt('masqué', 'hidden')) : null))
           const presetCard = (p, i) => h('article', { key: p.id, className: 'kbdb-gcard', style: { '--i': Math.min(i, 8) }, 'data-kb': 'dashboards-preset', 'data-id': p.id, 'data-template': p.template ? p.template.id : undefined },
             h(Mini, { shape: p.shape }), h('div', { className: 'gh' }, h('h3', null, filterWord(p.name))), h('p', null, filterWord(p.desc)),
-            h('span', { className: 'kbdb-gmeta' }, p.template ? h('span', { className: 'kbdb-pill tpl', 'data-kb': 'preset-template' }, p.template.name) : null, h('span', { className: 'kbdb-pill' }, p.widgets + ' widgets'), h('span', { className: 'kbdb-pill' }, p.sources.length + ' ' + kt('sources', 'sources'))),
+            h('span', { className: 'kbdb-gmeta' }, p.template ? h('span', { className: 'kbdb-pill tpl', 'data-kb': 'preset-template' }, p.template.name) : null, h('span', { className: 'kbdb-pill' }, p.widgets + (p.widgets === 1 ? ' widget' : ' widgets')), h('span', { className: 'kbdb-pill' }, p.id === 'live-operations' ? kt('Lecture seule', 'Read only') : p.sources.length + ' ' + kt('sources', 'sources'))),
             h('div', { className: 'acts' }, h('button', { type: 'button', className: 'kbdb-btn sm', 'data-act': 'use-preset', onClick: () => usePreset(p) }, kt('Utiliser ce modèle', 'Use this preset'))))
 
           let body
