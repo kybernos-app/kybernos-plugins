@@ -65,6 +65,33 @@ test('the two buttons of the catalogue keep their name when they are drawn as ic
   for (const a of ['kimp', 'kscout']) assert.match(src('skills.js'), new RegExp('data-a="' + a + '" title="\\$\\{\\w+\\}" aria-label="\\$\\{\\w+\\}"'))
 })
 
+test('the Skills screen never draws the sparkles icon, and its app icon is an authorised one', () => {
+  for (const f of ['skills.html', 'skills.js', 'skills-team.js', 'skills-kaby.js', 'skills.css']) assert.doesNotMatch(src(f), /sparkles/i, f)
+  const skillsApp = between(src('model.js'), 'SCREEN_APPS.skills = {', '};')
+  assert.doesNotMatch(skillsApp, /sparkles/i)
+  assert.match(skillsApp, /icon: 'book-open'/)
+  // the table icon and the rail entry follow the same authorised icon
+  assert.match(src('skills.js'), /icon: 'book-open'/)
+  assert.match(src('skills.js'), /\['Skills', K\('skill'\)\.icon, K\('skill'\)\.name\]/)
+})
+
+test('every signalled description carries its full text as a tooltip, in two readable lines', () => {
+  assert.match(src('skills.js'), /<small title="\$\{h\(r\.desc\)\}">\$\{h\(r\.desc\)\}<\/small>/)
+  assert.match(src('skills.css'), /\.t2>small\{[^}]*-webkit-line-clamp:2[^}]*overflow-wrap:anywhere/)
+})
+
+test('a code block in a skill body stays in its frame and wraps its long lines', () => {
+  const css = src('skills.css')
+  assert.match(css, /\.md\{[^}]*min-width:0[^}]*max-width:min\(76ch,100%\)/)
+  const pre = css.match(/\.md pre\{([^}]*)\}/)
+  assert.ok(pre, 'the .md pre rule is present')
+  assert.match(pre[1], /max-width:100%/)
+  assert.match(pre[1], /overflow-x:auto/)
+  assert.match(pre[1], /white-space:pre-wrap/)
+  assert.match(pre[1], /overflow-wrap:anywhere/)
+  assert.match(css, /\.md pre code\{white-space:inherit\}/)
+})
+
 test('it asks only for routes that kybernos-skills and kybernos-cloud serve', () => {
   const host = read('../kybernos-skills/index.js')
   const paths = new Set([...ours.matchAll(/HERE \+ '([a-z/-]+)'/g)].map((m) => m[1]))
