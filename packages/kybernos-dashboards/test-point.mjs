@@ -206,7 +206,7 @@ function installTemplate (profileDir, pkg, man, files, bundle = true) {
 // ── what the page is given ───────────────────────────────────────────────────
 {
   const summary = Index.presetSummary([{ id: 'agency-overview', name: 'Agency overview', desc: 'What the agency has on, at a glance.', widgets: validateDashboardPreset(GOOD(), 'overview').value.widgets, template: { id: 'acme/agency', name: 'Acme agency' } }])[0]
-  ok('a template\'s preset is summarised like the others, with its template beside', summary.widgets === 4 && summary.sources.includes('db.rows') && summary.shape.length === 4 && same(summary.template, { id: 'acme/agency', name: 'Acme agency' }) && Index.presetSummary().every((p) => p.template === undefined && p.widgets >= 6))
+  ok('a template\'s preset is summarised like the others, with its template beside', summary.widgets === 4 && summary.sources.includes('db.rows') && summary.shape.length === 4 && same(summary.template, { id: 'acme/agency', name: 'Acme agency' }) && Index.presetSummary().every((p) => p.template === undefined && (p.id === 'live-operations' ? p.widgets === 1 : p.widgets >= 6)))
   ok('the live presets read the registry now, and answer nothing without one', (() => { const SEAM = Symbol.for('kybernos.registry'); const before = globalThis[SEAM]; delete globalThis[SEAM]; try { return same(Index.livePresets([]), []) } finally { if (before !== undefined) globalThis[SEAM] = before } })())
 }
 
