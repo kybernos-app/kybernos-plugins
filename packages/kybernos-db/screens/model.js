@@ -147,7 +147,7 @@ SCREEN_APPS.people = { site: 1, name: kt('Équipe', 'People'), icon: 'users', co
 SCREEN_APPS.appointments = { site: 1, name: kt('Rendez-vous', 'Appointments'), icon: 'calendar-days', color: '#0b7f75', rules: ['appointment'], tables: ['contact'], side: [['appointment'], ['service'], ['staff'], ['time_off'], ['Reports', 'Rapports', 'notepad-text', [['appointment', 'service', 'Appointments by Service', 'Rendez-vous par prestation'], ['appointment', 'staff', 'Appointments by Employee', 'Rendez-vous par employé']]]],
   home: () => ['ap7', 'apwait', 'apmonth', 'apmoney', 'apnext', 'offasked'].map(panelOf) };
 /* the skills are files, not tables: skills.js reads them, makes the side and the home */
-SCREEN_APPS.skills = { name: 'Skills', icon: 'sparkles', color: '#7048e8', rules: ['skill'], tables: [], side: [], home: () => [] };
+SCREEN_APPS.skills = { name: 'Skills', icon: 'book-open', color: '#7048e8', rules: ['skill'], tables: [], side: [], home: () => [] };
 /* what waits for the person is held by the thread of kybernos-cloud, not by a table: approvals.js reads it, makes the side and the home */
 SCREEN_APPS.approvals = { name: kt('À valider', 'To approve'), icon: 'shield-check', color: '#c2571a', tables: [], side: [], home: () => [] };
 /* an agent stays a file of this computer: agents.js reads them from the page around */

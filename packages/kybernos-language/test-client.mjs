@@ -1249,5 +1249,28 @@ check('one label for the use-it-now action, the nuance in the tooltip only', (SO
 check('a translation with changed texts offers Update as its main action, Use beside it', /const staleN = !isBuiltIn\(id\) && !running && complete/.test(SOURCE) && /if \(staleN > 0\) \{/.test(SOURCE) && /'data-act': 'update', disabled: models\.length === 0/.test(SOURCE) && SOURCE.indexOf("if (staleN > 0) {") < SOURCE.indexOf("'data-act': 'use', title: L('tipUse')"))
 check('a translation with changed texts has its Update button on the row (shown while its details are open), and the details only explain', /key: 'stale', level: 'warn'/.test(SOURCE) && /\.kbln-lang\.open \.kbln-tools\{opacity:1\}|\.kbln-lang\.open \.kbln-tools,/.test(SOURCE) && (SOURCE.match(/L\('staleUpdate'\)/g) || []).length === 1)
 
+// ── Boot language without a stored choice (Vault › Browser, phone pairing, 30/12/2026) ──
+// DSH starts on its provisional language (the browser's) and reads its stored preference a moment later.
+// The page carries that preference in #kybernos-locale (kybernos-plugin/i18n-files.mjs). Following the
+// provisional English made a French DSH boot English, then the core runtime reloaded the page ~5 s later
+// to align it, ejecting whatever the person had opened.
+{
+  const svc = (active, host) => ({
+    getLocale: () => ({ active, locales: [], revision: 1 }),
+    host: host === 'none' ? undefined : { getSnapshot: () => ({ value: host === 'unsettled' ? undefined : 'fr' }) },
+  })
+  const docWith = (raw) => ({ getElementById: (id) => (id === 'kybernos-locale' ? { textContent: raw } : null) })
+  const block = (pref) => docWith(JSON.stringify({ preference: pref }))
+  check('unsettled host, provisional English, stored preference fr: Kybernos boots French', T.bootLanguage(svc('en', 'unsettled'), block('fr')) === 'kybernos', T.bootLanguage(svc('en', 'unsettled'), block('fr')))
+  check('same with the « kybernos » preference: French too', T.bootLanguage(svc('en', 'unsettled'), block('kybernos')) === 'kybernos')
+  check('unsettled host, stored preference en: English', T.bootLanguage(svc('en', 'unsettled'), block('en')) === 'en')
+  check('unsettled host, no block: the provisional language is kept', T.bootLanguage(svc('en', 'unsettled'), null) === 'en' && T.bootLanguage(svc('fr', 'unsettled'), null) === 'kybernos')
+  check('settled host: its active language wins over the block', T.bootLanguage(svc('en', 'settled'), block('fr')) === 'en' && T.bootLanguage(svc('fr', 'settled'), block('en')) === 'kybernos')
+  check('host without snapshot (older DSH): the injected preference is still followed', T.bootLanguage(svc('en', 'none'), block('fr')) === 'kybernos')
+  check('another translated language: no boot override (readActiveLang decides)', T.bootLanguage(svc('es', 'settled'), null) === null)
+  check('malformed block: provisional language, no throw', T.bootLanguage(svc('en', 'unsettled'), docWith('{not json')) === 'en')
+  check('no locale service: null, no throw', T.bootLanguage(null, block('fr')) === null)
+}
+
 console.log('\n' + pass + ' ✓  ' + fail + ' ✗')
 process.exit(fail === 0 ? 0 : 1)

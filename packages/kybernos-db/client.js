@@ -780,13 +780,20 @@ window.__ModuleLoader__.load({
       // ── the host ────────────────────────────────────────────────────────────────────────────────────────────────────────
       /** `{ ok, … }` always: a network failure, an unreadable answer or a refusal is an answer too. The session cookie travels with the request; a body goes as JSON. */
       // `raw`: the body is a file, sent as it is
+      // A 5xx keeps its own sentence when the route gave a specific refusal (disk, schema, cloud host); every other one is an outage.
+      const SERVER_KEEPS = ['sqlite_unavailable', 'db_newer', 'not_a_db', 'unreachable', 'unavailable', 'space', 'mismatch', 'hosting-failed', 'refused', 'no_chat', 'host-unavailable', 'hosts-unreachable']
       const call = async (method, path, body, raw = false) => {
         try {
           const res = await fetch(BASE + path, { method, cache: 'no-store', credentials: 'same-origin', ...(body === undefined ? { headers: {}, body: undefined } : raw ? { headers: { 'content-type': 'application/octet-stream' }, body } : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) })
           let data = null
           try { data = await res.json() } catch (e) { data = null }
-          if (data !== null && typeof data === 'object' && typeof data.ok === 'boolean') return data
-          return { ok: false, error: res.status === 401 ? 'sign-in required' : (res.status === 403 ? 'origin refused' : 'network') }
+          if (data !== null && typeof data === 'object' && typeof data.ok === 'boolean') {
+            if (data.ok === false && res.status >= 500 && SERVER_KEEPS.indexOf(data.error) < 0) return Object.assign({}, data, { error: 'server_error' })
+            return data
+          }
+          if (res.status === 401) return { ok: false, error: 'sign-in required' }
+          if (res.status === 403) return { ok: false, error: 'origin refused' }
+          return { ok: false, error: 'server_error' }
         } catch (e) { return { ok: false, error: 'network' } }
       }
       /**
@@ -819,6 +826,7 @@ window.__ModuleLoader__.load({
           needs_approval: kt('Cette action demande un accord et ne peut pas se faire d’ici.', 'This needs an approval and cannot be done from here.'),
           needs_person: kt('Cette action demande un accord, et la page « À valider » n’est pas disponible.', 'This needs an approval, and the “To approve” page is not available.'),
           network: kt('Le serveur local ne répond pas. Réessaie dans un instant.', 'The local server does not answer. Try again in a moment.'),
+          server_error: kt('Le serveur n’a pas répondu correctement. Réessaie.', 'The server did not answer correctly. Try again.'),
           'sign-in required': kt('Ta session a expiré : recharge la page pour te reconnecter.', 'Your session has expired: reload the page to sign in again.'),
           'origin refused': kt('Cette page n’est pas ouverte depuis l’adresse de ton ordinateur.', 'This page is not open from your computer’s own address.'),
           sqlite_unavailable: kt('Cette version de Node ne sait pas ouvrir les bases. Il faut Node 22.5 ou plus récent.', 'This version of Node cannot open databases. Node 22.5 or newer is needed.'),
@@ -981,7 +989,7 @@ window.__ModuleLoader__.load({
 
       // ── styles: DSH's tokens only; a choice's colour is a hue the chip's tone is made from (hsl of a hue) ──────────────────
       const CSS = `
-        .kbtb{display:block;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45;min-width:0}
+        .kbtb{display:block;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45;min-width:0;width:100%;max-width:100vw;box-sizing:border-box}
         .kbtb *{box-sizing:border-box}
         .kbtb button{font:inherit}
         .kbtb :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
@@ -989,7 +997,7 @@ window.__ModuleLoader__.load({
         .kbtb-scr{position:relative}.kbtb-scrchat{position:absolute;margin:1px;border-radius:0 0 15px 15px;overflow:hidden;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base)}.kbtb-scrchat.float{z-index:2;border-radius:0 0 18px 18px}.kbtb-scrsign{position:absolute;inset:0;z-index:3;margin:1px;border-radius:15px;overflow:auto;padding:16px;box-sizing:border-box;background:var(--dsw-alias-bg-base)}
         .kbtb-alm{display:block;width:100%;min-height:420px;border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1)}
         .kbtb[data-screen="vault"] .kbtb-alm{border:0;border-radius:0}
-        .kbtb-main{container:kbtb-page / inline-size;display:flex;flex-direction:column;gap:14px;min-width:0}
+        .kbtb-main{container:kbtb-page / inline-size;display:flex;flex-direction:column;gap:14px;min-width:0;width:100%;max-width:100%;box-sizing:border-box}
         .kbtb .kb6-headrow .kb8-primary{gap:7px;transition:transform .14s cubic-bezier(.2,.8,.2,1),filter .14s}
         .kbtb .kb6-headrow .kb8-primary:active{transform:scale(.97)}
         .kbtb .kb6-tb-row{gap:8px 10px}
@@ -1020,8 +1028,8 @@ window.__ModuleLoader__.load({
         .kbtb-banner .sp{flex:1 1 220px;min-width:0}
         .kbtb-banner b{color:var(--dsw-alias-label-primary)}
 
-        .kbtb-tabs{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-        .kbtb-tab{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;transition:background .16s,color .16s,border-color .16s,transform .14s}
+        .kbtb-tabs{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
+        .kbtb-tab{flex:0 0 auto;max-width:100%;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:background .16s,color .16s,border-color .16s,transform .14s}
         .kbtb-tab:hover{color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,transparent)}
         .kbtb-tab:active{transform:scale(.96)}
         .kbtb-tab[aria-selected="true"]{background:var(--dsw-alias-brand-primary);border-color:transparent;color:var(--dsw-alias-label-primary-foreground);font-weight:600}
@@ -1410,6 +1418,7 @@ window.__ModuleLoader__.load({
         .kbtb-apptile{display:inline-grid;place-items:center;width:46px;height:46px;flex:none;border-radius:14px;background:hsl(var(--kbtb-h) 70% 50% / .16);color:color-mix(in srgb,hsl(var(--kbtb-h) 70% 46%) 78%,var(--dsw-alias-label-primary));font-size:20px;font-weight:650}
         .kbtb-apptile.s{width:34px;height:34px;border-radius:10px;font-size:16px}
         .kbtb-tabs2{align-items:center}
+        @container kbtb-page (max-width:560px){.kbtb-tabs2 .kbtb-tabsep{display:none}}
         .kbtb-tabsep{width:1px;height:20px;margin:0 6px;background:var(--dsw-alias-border-l2)}
         .kbtb-tab.rel{display:inline-flex;align-items:center;gap:7px}
         .kbtb-tbrow{min-width:0}

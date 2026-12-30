@@ -115,3 +115,17 @@ test('what the core draws over the page follows its place and leaves what is abo
   for (const q of ['#pop:not([hidden])', '#kw', '#toast:not([hidden])']) assert.ok(pages.includes(`'${q}'`), q)
   assert.match(core, /if \(shown === false\) return h\(/)
 })
+
+test('a creation card keeps the whole file name as its title and the styles keep a 24 px target', () => {
+  const b = box()
+  const recs = b.run({ core: core1([file({ name: 'campagne-5h-parcours-client-2026-12-30.md', kind: 'doc', fam: 'documents' })]) })
+  b.M = (k, id) => b.MK.recs[k]?.find((x) => x.id === id)
+  b.opensR = (k, id) => `openRec:${k}/${id}`
+  const html = b.SMART.made.tile({ name: recs.made[0].id })
+  assert.match(html, /title="campagne-5h-parcours-client-2026-12-30\.md"/)
+  assert.match(html, />campagne-5h-parcours-client-2026-12-30\.md</)
+  const css = src('kit.css')
+  assert.ok(css.includes('.cag>header a{min-height:24px;line-height:24px}'))
+  assert.ok(css.includes('#body.v-gallery:has(.gl>.mag.cag)>.pg{position:static}'))
+  assert.ok(css.includes('@media(max-width:760px){.cag>header a{white-space:normal;overflow-wrap:anywhere;text-overflow:clip;line-height:1.25;padding-block:2px}}'))
+})

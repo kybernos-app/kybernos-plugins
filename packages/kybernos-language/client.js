@@ -2571,6 +2571,43 @@ html[dir="rtl"] .kbln-qp-back svg{transform:scaleX(-1)}
       }
       const pickerSeam = () => ({ version: 1, current: () => { const id = readActiveLang(); return { id, name: langInfo(id).native } }, List: PickerList, open: openPicker })
 
+      /**
+       * Language for the first paint when Kybernos has no stored choice of its own:
+       * 'en', 'kybernos', or null (leave readActiveLang's choice).
+       * DSH starts on a PROVISIONAL language (the browser's) and reads its stored
+       * preference a moment later. While that read has not settled (`locale.host`
+       * has no value), the page carries the stored preference in `#kybernos-locale`
+       * (kybernos-plugin/i18n-files.mjs). Follow the preference, not the provisional
+       * language: otherwise a French DSH in an English browser booted English and the
+       * core runtime reloaded the page ~5 s later to align it, ejecting whatever the
+       * person had opened (Vault › Browser, phone pairing, 30/12/2026).
+       * `svc`: DSH locale service or null; `doc`: document or null (tests).
+       */
+      const bootLanguage = (svc, doc) => {
+        if (svc === null || svc === undefined) return null
+        let loc = ''
+        try {
+          const snapshot = typeof svc.getLocale === 'function' ? svc.getLocale() : null
+          loc = (snapshot !== null && snapshot !== undefined && snapshot.active !== null && snapshot.active !== undefined) ? String(snapshot.active).split(/[-_]/)[0].toLowerCase() : ''
+          let settled = null
+          try {
+            const host = svc.host
+            if (host !== null && host !== undefined && typeof host.getSnapshot === 'function') settled = host.getSnapshot().value !== undefined
+          } catch (e) { settled = null }
+          const node = settled !== true && doc !== null && doc !== undefined && typeof doc.getElementById === 'function' ? doc.getElementById('kybernos-locale') : null
+          if (node !== null && node !== undefined && typeof node.textContent === 'string' && node.textContent !== '') {
+            try {
+              const pref = JSON.parse(node.textContent).preference
+              if (typeof pref === 'string' && pref !== '') loc = String(pref).split(/[-_]/)[0].toLowerCase()
+            } catch (e2) { /* malformed block: keep the provisional language */ }
+          }
+        } catch (e) { /* service or block absent: the provisional language it is */ }
+        if (loc === 'en') return 'en'
+        // A French shell (DSH's own « fr », or Kybernos's « kybernos ») gets the French tables.
+        if (loc === 'fr' || loc === 'kybernos') return 'kybernos'
+        return null
+      }
+
       // ══════════════════════════════════════════════════════════════════════
       // 8. MOUNTING
       // ══════════════════════════════════════════════════════════════════════
@@ -2590,6 +2627,7 @@ html[dir="rtl"] .kbln-qp-back svg{transform:scaleX(-1)}
           loadPacks, installPack, getPacks: () => packs,
           managedIds, registryAdd, registryRead, dropLanguage, registerDshPack, activateLanguage, startLiveLayer, openLanguagePage, heldBy,
           progressOf, usable, deviceLang, chooseLanguage, followDevice, following, followRead, returnTake, showToast, reopenSettings, openPicker, PickerList, AddPage, pickerSeam,
+          bootLanguage,
           __writeJson: writeJson, setLocale: (svc) => { locSvc = svc; _dsh = null; _dshRev = null }, L, estimateMinutes, minutesLeft,
         },
         apply(ctx) {
@@ -2609,14 +2647,7 @@ html[dir="rtl"] .kbln-qp-back svg{transform:scaleX(-1)}
             if (locSvc === undefined) locSvc = null
           } catch (e0) { locSvc = null }
           try {
-            if (localStorage.getItem('kybernos.theme.lang') === null) {
-              const snapshot = (locSvc !== null && typeof locSvc.getLocale === 'function') ? locSvc.getLocale() : null
-              const loc = (snapshot !== null && snapshot.active !== null && snapshot.active !== undefined) ? String(snapshot.active).split(/[-_]/)[0].toLowerCase() : ''
-              if (loc === 'en') kbBootLang = 'en'
-              // A French shell (DSH's own « fr », or Kybernos's « kybernos ») gets the French tables. Without this the boot fell back to
-              // <html lang>, still « en » at this moment, and a French interface showed every Kybernos label in English (recette 2026-12-10, fr-partial).
-              else if (loc === 'fr' || loc === 'kybernos') kbBootLang = 'kybernos'
-            }
+            if (localStorage.getItem('kybernos.theme.lang') === null) kbBootLang = bootLanguage(locSvc, typeof document !== 'undefined' ? document : null)
           } catch (e1) { /* service absent: historical behaviour */ }
           try { applyLanguage(kbBootLang !== null ? kbBootLang : readActiveLang()) } catch (e) { /* silent */ }
           // The reload a change of language needs: back to the page that was open, and the note with its « Undo ». The shell and
