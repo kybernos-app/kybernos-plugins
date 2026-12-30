@@ -206,7 +206,11 @@ if (isMain) {
   const only = arg('only', '')
   const dev = flag('dev'), shared = flag('shared')
   const { snapshot, planDev, batchReceipt } = await import('./impact-plan.mjs')
-  if ((dev || shared) && process.argv.slice(2).some(a => ![dev ? '--dev' : '--shared', '--list', '--verbose'].includes(a))) throw Error('Gate modes do not accept filters or overrides')
+  // Gate modes accept their own mode flag, inspection switches and an explicit worker count; never test filters or selection overrides.
+  const gateArgv = process.argv.slice(2)
+  const gateArgs = new Set([...(dev ? ['--dev'] : shared ? ['--shared'] : []), '--list', '--verbose'])
+  const gateUnknown = gateArgv.filter((a, i) => !(a === '--jobs' || (i > 0 && gateArgv[i - 1] === '--jobs' && /^[1-9]\d*$/.test(a))) && !gateArgs.has(a))
+  if ((dev || shared) && gateUnknown.length > 0) throw Error('Gate modes do not accept filters or overrides')
   const before = dev || shared ? snapshot(REPO, dev) : null
   const all = discover(REPO)
   const plan = dev ? planDev(REPO, before, all) : { jobs: all.filter(x => !only || x.rel.includes(only)), full: !only, reason: 'requested' }

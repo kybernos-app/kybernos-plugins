@@ -12,7 +12,7 @@ import { devMerge } from './worktree-governance.mjs'
 const USAGE = `usage: node scripts/dev-merge.mjs [<branch>] [--no-clean]
 
 Lands a leased, clean branch on dev. The tool holds a merge lock, merges dev into the branch,
-runs the full gate (node scripts/run-all-tests.mjs --dev) itself, and fast-forwards dev only on green.
+runs the full gate (node scripts/run-all-tests.mjs --dev --jobs 8) itself, and fast-forwards dev only on green.
 Without <branch>, run it from the linked worktree to land its branch. --no-clean keeps the worktree after landing.`
 
 let cleanup = true
@@ -27,7 +27,7 @@ for (const a of process.argv.slice(2)) {
 
 const gate = ({ worktree, branch: b, sha }) => {
   console.log('[dev-merge] full gate on ' + b + ' @ ' + sha.slice(0, 12) + ' — this takes a while')
-  const r = spawnSync(process.execPath, ['scripts/run-all-tests.mjs', '--dev'], { cwd: worktree, stdio: 'inherit', env: process.env })
+  const r = spawnSync(process.execPath, ['scripts/run-all-tests.mjs', '--dev', '--jobs', '8'], { cwd: worktree, stdio: 'inherit', env: process.env })
   return { ok: r.status === 0, ...(r.status === 0 ? {} : { note: 'run-all-tests --dev exit ' + r.status }) }
 }
 

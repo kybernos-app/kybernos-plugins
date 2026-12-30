@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
-import { WIP_LIMIT, board, claimWorktree, devMerge, listWorktrees, newWorktree, readLease, releaseWorktree, repoInfo } from './worktree-governance.mjs'
+import { GATE_CERTIFICATE_TTL_MS, WIP_LIMIT, board, claimWorktree, devMerge, gateEnvironment, listWorktrees, newWorktree, readLease, releaseWorktree, repoInfo, verifyGateCertificate } from './worktree-governance.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = resolve(HERE, '..')
@@ -92,7 +92,8 @@ try {
     git(made.one.path, 'commit', '-m', 'feat: one')
     const beforeDev = git(repo, 'rev-parse', 'dev')
     let calls = 0
-    const red = devMerge({ repo, branch: 'feat/one', now, cleanup: false, gate: ({ sha }) => { calls++; assert.equal(sha, git(made.one.path, 'rev-parse', 'HEAD')); return { ok: false, note: 'stub red' } } })
+    let redSha = null
+    const red = devMerge({ repo, branch: 'feat/one', now, cleanup: false, gate: ({ sha }) => { calls++; redSha = sha; assert.equal(sha, git(made.one.path, 'rev-parse', 'HEAD')); return { ok: false, note: 'stub red' } } })
     assert.equal(calls, 1)
     assert.equal(red.ok, false); assert.equal(red.error, 'gate')
     assert.equal(git(repo, 'rev-parse', 'dev'), beforeDev)
@@ -100,6 +101,13 @@ try {
     const row = b.worktrees.find((w) => w.branch === 'feat/one')
     assert.equal(row.gate.ok, false)
     assert.equal(row.lease.state, 'active')
+    const info = repoInfo(repo)
+    const proof = JSON.parse(readFileSync(join(info.commonDir, 'kybernos-gates', redSha + '.json'), 'utf8'))
+    assert.equal(proof.ok, false)
+    assert.equal(proof.mergedSha, undefined)
+    assert.equal(proof.tree, git(made.one.path, 'rev-parse', 'HEAD^{tree}'))
+    assert.deepEqual(proof.env, gateEnvironment())
+    assert.equal(verifyGateCertificate({ commonDir: info.commonDir, sha: redSha, tree: proof.tree, now }).ok, false)
   })
 
   ok('a green gate fast-forwards the exact tested SHA into dev and marks the lease merged', () => {
@@ -112,6 +120,21 @@ try {
     assert.equal(lease.state, 'merged'); assert.equal(lease.mergedSha, green.sha)
     const row = board(repo, { now }).worktrees.find((w) => w.branch === 'feat/one')
     assert.equal(row.ahead, 0); assert.equal(row.gate.ok, true); assert.equal(row.gate.mergedAt !== null, true)
+    const info = repoInfo(repo)
+    const proof = JSON.parse(readFileSync(join(info.commonDir, 'kybernos-gates', green.sha + '.json'), 'utf8'))
+    assert.equal(proof.ok, true)
+    assert.equal(proof.sha, green.sha)
+    assert.equal(proof.mergedSha, green.sha)
+    assert.equal(proof.tree, git(made.one.path, 'rev-parse', green.sha + '^{tree}'))
+    assert.deepEqual(proof.env, { node: process.version, platform: process.platform, arch: process.arch })
+    assert.equal(proof.mergedAt, new Date(now).toISOString())
+    const base = { commonDir: info.commonDir, sha: green.sha, tree: proof.tree, env: gateEnvironment() }
+    assert.equal(verifyGateCertificate({ ...base, now: now + 1000 }).ok, true)
+    assert.equal(verifyGateCertificate({ ...base, now: now + GATE_CERTIFICATE_TTL_MS }).ok, true, 'exactly 24 h is still fresh')
+    assert.deepEqual(verifyGateCertificate({ ...base, now: now + GATE_CERTIFICATE_TTL_MS + 1 }), { ok: false, reason: 'expired' })
+    assert.deepEqual(verifyGateCertificate({ ...base, tree: 'f'.repeat(40), now }), { ok: false, reason: 'tree' })
+    assert.deepEqual(verifyGateCertificate({ ...base, env: { ...gateEnvironment(), node: 'v0.0.0' }, now }), { ok: false, reason: 'env' })
+    assert.deepEqual(verifyGateCertificate({ ...base, sha: 'e'.repeat(40), now }), { ok: false, reason: 'absent' })
   })
 
   ok('dev moving during the gate refuses the merge even when the gate is green', () => {

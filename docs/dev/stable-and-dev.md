@@ -31,13 +31,23 @@ Without `--apply` nothing is written. With it, the command:
 
 1. refuses while a chat is running (`--force` goes on), and asks again just before touching the app;
 2. clones the commit (default: `dev`) into `~/.kybernos-stable/versions/<commit>`;
-3. runs the full suite without cache and the three repository checks on that clone for every promotion, even after staging. A failure stops the switch; `--no-gate` is refused;
+3. runs the full suite without cache (`--jobs 8`, still subject to local test admission) and the three repository
+   checks on that clone. The suite is skipped only when a valid gate certificate from `dev-merge` covers the same
+   commit, tree (`HEAD^{tree}`) and runtime (`node`, `platform`, `arch`), merged less than 24 h earlier: `dev-merge.mjs`
+   writes it to the source repository's git common directory as `kybernos-gates/<sha>.json`. The three repository
+   checks still run. `--fresh-gate` forces the full suite even when a valid certificate exists; `--no-gate` is
+   refused. A failure stops the switch;
 4. saves the profile and copies your data to `~/.kybernos-stable/backups/<stamp>` (on macOS an APFS clone: instant, no
    space taken until files change; readable by you only, since it holds your keys);
 5. points `current` at the clone and the profile at `current`;
 6. runs `dsh-lifecycle.mjs upgrade` only if the set of packages changed;
 7. restarts DSH, then checks that it answers a signed-in request, that its plugins answer, and that no more entries
    fail to start than before. Any of these failing puts the previous version back.
+
+`stage` is an explicit test of a new clone, so it always runs the full suite and does not use a certificate. The
+certificate lifetime is `GATE_CERTIFICATE_TTL_MS` (24 h, in `scripts/worktree-governance.mjs`). The local admission
+guard (`scripts/local-capacity.mjs`) may grant fewer workers than the requested `--jobs 8` (currently 2 for a heavy
+ticket on macOS): the request is 8, the guard stays in charge.
 
 ## The menu-bar widget
 

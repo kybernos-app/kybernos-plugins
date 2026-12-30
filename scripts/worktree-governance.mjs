@@ -8,6 +8,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 export const WIP_LIMIT = 3
 export const DEFAULT_LEASE_HOURS = 24
+/** How long a green dev-merge gate certificate may spare the stable promotion from re-running the full suite. */
+export const GATE_CERTIFICATE_TTL_MS = 24 * 60 * 60 * 1000
 const COORD = join('.worktrees', '.coordination')
 const GATES = 'kybernos-gates'
 const MAX_HOURS = 24 * 14
@@ -147,6 +149,32 @@ function writeGate (info, proof) {
   const tmp = file + '.' + randomUUID()
   writeFileSync(tmp, JSON.stringify({ v: 1, ...proof }, null, 2) + '\n', { mode: 0o600 })
   renameSync(tmp, file)
+}
+
+/** The runtime identity a gate certificate is bound to: another Node, platform or architecture invalidates it. */
+export const gateEnvironment = () => ({ node: process.version, platform: process.platform, arch: process.arch })
+
+/**
+ * Checks the merge certificate left by dev-merge at `<commonDir>/kybernos-gates/<sha>.json`.
+ * Only a green gate on the exact commit, merged at that commit, for the same tree and runtime, and fresh enough,
+ * may stand in for the full suite. Anything missing or different returns `{ ok: false, reason }`.
+ */
+export function verifyGateCertificate ({ commonDir, sha, tree, env = gateEnvironment(), now = Date.now(), ttlMs = GATE_CERTIFICATE_TTL_MS } = {}) {
+  let cert
+  try { cert = JSON.parse(readFileSync(join(commonDir, GATES, sha + '.json'), 'utf8')) } catch { return { ok: false, reason: 'absent' } }
+  if (cert?.v !== 1) return { ok: false, reason: 'version' }
+  if (cert.sha !== sha) return { ok: false, reason: 'sha' }
+  if (cert.ok !== true) return { ok: false, reason: 'not-green' }
+  if (typeof cert.mergedSha !== 'string' || cert.mergedSha !== sha) return { ok: false, reason: 'not-merged' }
+  if (typeof cert.tree !== 'string' || cert.tree !== tree) return { ok: false, reason: 'tree' }
+  const e = cert.env
+  if (e === null || typeof e !== 'object' || e.node !== env.node || e.platform !== env.platform || e.arch !== env.arch) return { ok: false, reason: 'env' }
+  const mergedAt = parseTime(cert.mergedAt)
+  if (mergedAt === null) return { ok: false, reason: 'merged-at' }
+  const ageMs = now - mergedAt
+  if (ageMs < 0) return { ok: false, reason: 'future' }
+  if (ageMs > ttlMs) return { ok: false, reason: 'expired' }
+  return { ok: true, certificate: cert, ageMs }
 }
 
 function parseStatus (wt) {
@@ -322,11 +350,13 @@ export function devMerge ({ repo = process.cwd(), branch = null, now = Date.now(
     }
     const candidate = git(target.path, ['rev-parse', 'HEAD'])
     if (!tryGit(target.path, ['merge-base', '--is-ancestor', baseDev, candidate]).ok) return fail('not_based', 'candidate does not contain dev ' + baseDev.slice(0, 12))
+    const tree = git(target.path, ['rev-parse', candidate + '^{tree}'])
+    const env = gateEnvironment()
     log(`running gate on ${targetBranch} @ ${candidate.slice(0, 12)} (dev ${baseDev.slice(0, 12)})`)
     const startedAt = Date.now()
     let result
     try { result = gate({ worktree: target.path, repo: info.root, branch: targetBranch, sha: candidate, baseDev }) } catch (e) { result = { ok: false, note: String(e?.message ?? e) } }
-    const proof = { sha: candidate, branch: targetBranch, baseDev, ok: result?.ok === true, at: iso(now), durationMs: Date.now() - startedAt, ...(result?.note ? { note: oneLine(result.note, 240) } : {}) }
+    const proof = { sha: candidate, branch: targetBranch, baseDev, tree, env, ok: result?.ok === true, at: iso(now), durationMs: Date.now() - startedAt, ...(result?.note ? { note: oneLine(result.note, 240) } : {}) }
     writeGate(info, proof)
     if (!proof.ok) return fail('gate', 'the full gate failed on ' + candidate.slice(0, 12) + '; dev was not changed', { sha: candidate, baseDev, proof })
     if (tryGit(target.path, ['rev-parse', 'HEAD']).out !== candidate) return fail('changed_during_gate', 'the candidate HEAD changed while the gate was running', { sha: candidate })

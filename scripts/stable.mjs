@@ -8,7 +8,14 @@
 //   node scripts/stable.mjs pulse             build (if needed) and start the menu-bar widget of the app you use (also done by promote and rollback)
 //
 // `promote` and `rollback` only describe what they would do until `--apply` is added.
-// Options: --apply, --force (although a chat is running), --port <n> (default 3080).
+// Options: --apply, --force (although a chat is running), --fresh-gate (run the full suite even when a valid
+// dev-merge certificate exists), --port <n> (default 3080). `--no-gate` is always refused.
+//
+// Before running the full suite on the clone of a commit, `promote` looks for the merge certificate left by
+// `scripts/dev-merge.mjs` in the source repository's git common dir (`kybernos-gates/<full sha>.json`). A
+// certificate with ok:true, mergedSha matching the commit, the clone's exact tree, the same Node/platform/arch and
+// merged less than 24 h ago lets the promotion skip the suite; the three repository checks still run. Any other
+// certificate runs the full suite fresh on the clone.
 //
 // Layout, outside the repository (`KB_STABLE_ROOT`, default `~/.kybernos-stable`):
 //   versions/<commit>/   one clone per promoted version, never edited
@@ -25,6 +32,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cookieDeSession } from './cdp-lib.mjs'
 import { CORE_ROUTES, mustAnswer, applyRelink, expired, installerReasons, notActivated, planRelink, pointAt, restoreProfile, saveProfile, snapshotData, restartLog, versionRoots } from './stable-lib.mjs'
+import { gateEnvironment, verifyGateCertificate } from './worktree-governance.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -104,14 +112,38 @@ const prepare = (tree, sha) => {
   return dir
 }
 
-const gate = (dir) => {
+/** Workers requested from the full suite; the local admission guard may still cap the granted ticket. */
+const GATE_JOBS = 8
+
+/** Reads the dev-merge certificate for a full commit against the clone's exact tree and the current runtime. */
+const gateCertificate = (source, dir, sha) => {
+  const common = run('git', ['-C', source, 'rev-parse', '--git-common-dir'])
+  if (common.status !== 0) return { ok: false, reason: 'no-git' }
+  const tree = run('git', ['-C', dir, 'rev-parse', 'HEAD^{tree}'])
+  if (tree.status !== 0) return { ok: false, reason: 'no-tree' }
+  return verifyGateCertificate({
+    commonDir: resolve(source, String(common.stdout).trim()),
+    sha,
+    tree: String(tree.stdout).trim(),
+    env: gateEnvironment(),
+  })
+}
+
+const gate = (dir, { source, sha, fresh = false } = {}) => {
   const log = join(dir, '.kb-gate.log')
   const env = { ...process.env }
   delete env.DSH_HOME
-  for (const script of ['run-all-tests', 'garde-depot', 'test-lifecycle-engine', 'test-paquet']) {
+  const cert = sha ? gateCertificate(source, dir, sha) : null
+  const useCertificate = !fresh && cert?.ok === true
+  if (fresh) say('  gate: --fresh-gate — running the full suite')
+  else if (useCertificate) say('  gate: certificate ' + sha.slice(0, 12) + ' (dev-merge, ' + Math.max(0, Math.round(cert.ageMs / 60000)) + ' min ago) — suite not re-run')
+  else if (cert?.reason) say('  gate: no valid certificate for ' + sha.slice(0, 12) + ' (' + cert.reason + ') — running the full suite')
+  const scripts = useCertificate ? ['garde-depot', 'test-lifecycle-engine', 'test-paquet'] : ['run-all-tests', 'garde-depot', 'test-lifecycle-engine', 'test-paquet']
+  for (const script of scripts) {
     say('  testing: ' + script + '…')
     const out = openSync(log, 'a')
-    const r = spawnSync('node', [join('scripts', script + '.mjs'), ...(script === 'run-all-tests' ? ['--no-cache'] : [])], { cwd: dir, env, stdio: ['ignore', out, out] })
+    const argv = [join('scripts', script + '.mjs'), ...(script === 'run-all-tests' ? ['--no-cache', '--jobs', String(GATE_JOBS)] : [])]
+    const r = spawnSync('node', argv, { cwd: dir, env, stdio: ['ignore', out, out] })
     closeSync(out)
     if (r.status !== 0) return { ok: false, log }
   }
@@ -216,10 +248,10 @@ const status = () => {
   say('can go back to     : ' + (s.previous ?? (s.backup !== null ? 'the profile as it was before the last change' : 'nothing yet')))
 }
 
-const validateClone = (dir, sha) => {
+const validateClone = (dir, sha, full, source, fresh = false) => {
   const tested = join(dir, '.kb-tested')
   if (git(dir, 'rev-parse', '--short=12', 'HEAD') !== sha || git(dir, 'status', '--porcelain', '--untracked-files=no')) stop('The candidate changed before testing.')
-  const g = gate(dir)
+  const g = gate(dir, { source, sha: full, fresh })
   if (!g.ok) stop('The tests of ' + sha + ' fail (' + g.log + '). Nothing was changed.')
   if (git(dir, 'rev-parse', '--short=12', 'HEAD') !== sha || git(dir, 'status', '--porcelain', '--untracked-files=no')) stop('The candidate changed during testing.')
   writeFileSync(tested, new Date().toISOString() + '\n')
@@ -228,10 +260,12 @@ const validateClone = (dir, sha) => {
 const stage = () => {
   if (args.length !== 2 || !/^[a-f0-9]{40}$/.test(args[1])) stop('Expected one full commit id.')
   const tree = sourceTree()
-  const sha = git(tree, 'rev-parse', '--short=12', args[1] + '^{commit}')
+  const full = git(tree, 'rev-parse', args[1] + '^{commit}')
+  const sha = git(tree, 'rev-parse', '--short=12', full)
   const dir = join(root, 'versions', sha)
   if (lstatSync(dir, { throwIfNoEntry: false }) || pointed() === sha) stop('The destination already exists. Nothing was changed.')
-  validateClone(prepare(tree, sha), sha)
+  // `stage` is an explicit test of a new clone: never satisfied by a merge certificate.
+  validateClone(prepare(tree, sha), sha, full, tree, true)
   say('Validated ' + sha + '. The running app was not changed.')
 }
 
@@ -251,7 +285,8 @@ const freshEditors = async (dir) => {
 const promote = async () => {
   if (flag('--no-gate')) stop('Stable promotion requires the full test suite.')
   const tree = sourceTree()
-  const sha = git(tree, 'rev-parse', '--short=12', (words[1] || 'dev') + '^{commit}')
+  const full = git(tree, 'rev-parse', (words[1] || 'dev') + '^{commit}')
+  const sha = git(tree, 'rev-parse', '--short=12', full)
   const s = state()
   const from = pointed()
   say('version in use : ' + (from ?? 'the code being changed'))
@@ -272,7 +307,7 @@ const promote = async () => {
 
   refuseWhileBusy('Nothing was changed')
   const dir = prepare(tree, sha)
-  validateClone(dir, sha)
+  validateClone(dir, sha, full, tree, flag('--fresh-gate'))
   // Asked again: the tests take minutes, long enough for a chat to have started.
   refuseWhileBusy('The version is ready and the app was not touched: run this again when they are done')
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)
@@ -341,6 +376,6 @@ const commands = { status, stage, promote, rollback, pulse }
 if (process.env.DSH_SESSION_ID && flag('--apply') && ['promote', 'rollback'].includes(words[0])) {
   stop('Cannot restart from a hosted chat. Use Maintenance for a detached update or an external terminal for rollback. Nothing was changed.')
 }
-if (!Object.hasOwn(commands, words[0] ?? '')) stop('Usage: node scripts/stable.mjs status | stage <full commit> | promote [ref] [--apply] | rollback [--apply] | pulse', 64)
+if (!Object.hasOwn(commands, words[0] ?? '')) stop('Usage: node scripts/stable.mjs status | stage <full commit> | promote [ref] [--apply] [--force] [--fresh-gate] [--port <n>] | rollback [--apply] | pulse', 64)
 if (!existsSync(join(profileDir, 'package.json'))) stop('No DSH profile at ' + profileDir)
 await commands[words[0]]()
