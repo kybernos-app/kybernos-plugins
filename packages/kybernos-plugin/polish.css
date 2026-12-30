@@ -128,6 +128,40 @@ body .kbpin_label{font-size:12px;font-weight:var(--kb-fw-medium);letter-spacing:
   [data-sidebar-right-panel] .kbtk-bar>.kbtk-s::before{inset:0}
 }
 
+/* A viewer can be in a chat, a tab or a separate window. Scope the shared
+   targets to its own chrome, never to the canvas or a widget's edit handles. */
+/* Keep the settings scroller. Only scroll the panel itself if the preview,
+   transport and timeline leave less than a few rows for the settings. */
+.kbmt-root.kbmt-panel{overflow-y:auto}
+.kbmt-panel>.kbmt-params{min-height:min(35%,12rem)}
+/* Export opens from the header and covers the panel. Menus do not lock it. */
+.kbmt-root.kbmt-panel:has(>.kbmt-mask){overflow:clip}
+.kbmt-solo>.kbmt-scrub>input{display:block;margin:0}
+.kbmt-root>.kbmt-transport>.kbmt-tgl[aria-pressed="true"]{color:var(--k-t1)}
+.kbmt-root>.kbmt-transport>.kbmt-tgl[aria-pressed="false"],
+.kbmt-panel>.kbmt-head .kbmt-status{color:var(--k-t2)}
+.kyo-wrap>.kyo-bar{flex-wrap:wrap}
+.kyo-wrap>.kyo-bar>.kyo-status:not(:empty){min-width:min(100%,10em);white-space:normal;overflow-wrap:anywhere}
+.kbdb-viewwrap>.kbdb-sample>span{min-width:min(100%,200px);overflow-wrap:anywhere}
+@container kbdb (max-width:480px){
+  .kbdb-grid.kbdb-edit>.kbdb-addtile{grid-column:1 / -1;overflow-wrap:anywhere}
+}
+@media (max-width:760px),(pointer:coarse){
+  .kbmt-root>.kbmt-transport>button,
+  .kbmt-solo>.kbmt-scrub>input,
+  .kbmt-panel>.kbmt-head .kbmt-status,
+  .kbmt-panel>.kbmt-head .kbmt-actions>.kbmt-btn,
+  .kyo-wrap>.kyo-bar>.kyo-actions>.kyo-btn,
+  [data-kb="dashboards-pane"]>.kbdb-pane-h>.kbdb-ib,
+  .kbdb-viewwrap>.kbdb-filters>.kbdb-samplechip,
+  .kbdb-viewwrap>.kbdb-sample>.kbdb-btn{box-sizing:border-box;min-width:var(--kb-touch);min-height:var(--kb-touch)}
+  .kbmt-root>.kbmt-transport>.kbmt-spd{font-size:var(--kb-fs-xs)}
+  .kbmt-root>.kbmt-transport>.kbmt-time{white-space:nowrap}
+  .kyo-wrap>.kyo-bar{padding-block:var(--kb-s-2)}
+  .kbdb-viewwrap>.kbdb-filters>.kbdb-samplechip,
+  .kbdb-viewwrap>.kbdb-sample>.kbdb-btn{height:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
+
 /* ── Buttons: DSH's capsule is the scale (shared-ui.css is generated from DSH's primitives; its values are these) ── */
 :where(body) .kbm-btn{border-radius:var(--kb-btn-r)}
 :where(body) .kbm-btn-md{height:var(--kb-btn-h-md)}

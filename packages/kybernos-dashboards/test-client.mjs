@@ -90,6 +90,11 @@ const T = plugin.__test
   ok('another page can draw one dashboard (the CRM asks for Kaby activity)', win.__KB_DASHBOARDS__.View === T.DashboardEmbed)
   const em = T.DashboardEmbed({ preset: 'kaby-activity' })
   ok('the embedded dashboard says it is loading before its copy answers, and names its preset', em.p['data-kb'] === 'dashboards-embed' && em.p['data-preset'] === 'kaby-activity' && JSON.stringify(em.c).includes('Loading'))
+  // These entry points share a widget renderer, but have different layout and data boundaries.
+  const tab = pane.comp({ sessionId: 'fixture' })
+  ok('the registered sidebar mounts the chat pane, not a preset copy', tab.p['data-kb'] === 'dashboards-pane' && tab.p['data-preset'] === undefined && pane.comp !== win.__KB_DASHBOARDS__.View)
+  const room = win.__KB_DASHBOARDS__.Show({ id: 'fixture', edit: true })
+  ok('Creations opens the dashboard by ID, outside the legacy page', room.p['data-kb'] === 'dashboards-show' && room.p['data-id'] === 'fixture' && win.__KB_DASHBOARDS__.Show !== page.comp)
   await new Promise((r) => setTimeout(r, 30))
   ok('the open-on-arrival probe asks for the strict state (never a page edit)', lastFetch !== null && lastFetch.url.includes('/kybernos-dashboards/state?strict=1'), lastFetch && lastFetch.url)
   for (const e of cleanups) if (typeof e.c === 'function') e.c()
@@ -99,6 +104,11 @@ const T = plugin.__test
   win.__KB_MINIAPP__ = { register: (n, c) => { reg = [n, c]; return true } }
   plugin.apply(Object.assign({}, ctx, { effect: () => undefined }))
   ok('the player registers on the door when it is there', reg !== null && reg[0] === 'dashboard')
+  const payload = { name: 'Reader fixture', sample: true, widgets: [{ id: 'note', type: 'note', title: 'Preview', text: 'Read only', w: 6, h: 2 }] }
+  const player = reg[1]({ text: JSON.stringify({ data: [{ payload }] }), path: 'example.dashboard' })
+  const view = player.c.find(child => child.t === T.DashboardView)
+  ok('the registered reader supplies its own theme root, title and read-only view', player.p['data-kb'] === 'dashboards-player' && player.p.className.split(' ').includes('kbdb') && player.c[0].c[0] === payload.name && view?.p.edit === false && view.p.dash.sample === true)
+  ok('an unreadable document does not count as a mounted reader', reg[1]({ text: '{}' }).p['data-kb'] !== 'dashboards-player')
 }
 
 // ── no menu row: the menu is fixed, a template's dashboard is a preset of the gallery ──

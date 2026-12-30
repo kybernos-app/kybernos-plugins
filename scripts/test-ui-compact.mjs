@@ -85,5 +85,32 @@ const aGutter = aBase.some((r) => page(r.sel) && outside(r.sel) && hpad(r.d) >= 
 const aBad = [...aBase, ...aNarrow].some((r) => selHas(r.sel, '.kbdb-page') && hpad(r.d) > 0 && (!outside(r.sel) || !page(r.sel) || r.sel.includes('dashboards-player') || r.sel.includes('dashboards-show')))
 check('dashboards: shared heading fallback, standalone-only gutter, no heavy override', aTitle && aGutter && !aBad && !aConflict)
 
+// Test the outer toolbars, not every button in an editable document or widget.
+const layer = read('packages/kybernos-plugin/polish.css').replace(/\/\*[\s\S]*?\*\//g, '')
+const mobile = [...layer.matchAll(/@media\s*\(max-width:760px\),\s*\(pointer:coarse\)\s*\{/g)]
+  .flatMap(m => rules(layer.slice(m.index + m[0].length, matchBlock(layer, m.index + m[0].length - 1))))
+const toolbar = mobile.filter(({sel}) => /\.(?:kyo-|kbmt-|kbdb-)/.test(sel))
+const targets = toolbar.filter(({d}) => d['min-height'] === 'var(--kb-touch)' && d['min-width'] === 'var(--kb-touch)')
+const intended = [
+  '.kbmt-root>.kbmt-transport>button', '.kbmt-solo>.kbmt-scrub>input',
+  '.kbmt-panel>.kbmt-head .kbmt-status', '.kbmt-panel>.kbmt-head .kbmt-actions>.kbmt-btn',
+  '.kyo-wrap>.kyo-bar>.kyo-actions>.kyo-btn',
+  '[data-kb="dashboards-pane"]>.kbdb-pane-h>.kbdb-ib',
+  '.kbdb-viewwrap>.kbdb-filters>.kbdb-samplechip', '.kbdb-viewwrap>.kbdb-sample>.kbdb-btn'
+]
+check('shared touch scope: exact viewer controls, no canvas, widget body or nested editor',
+  targets.map(r => r.sel).sort().join('|') === intended.sort().join('|') && /--kb-touch:44px/.test(layer))
+const base = rules(stripAt(layer))
+check('motion: transport wraps and settings stay reachable below a tall preview',
+  some(mBase, '.kbmt-transport', d => d['flex-wrap'] === 'wrap') &&
+  base.some(({sel, d}) => sel === '.kbmt-root.kbmt-panel' && d['overflow-y'] === 'auto') &&
+  some(mBase, '.kbmt-params', d => d.overflow === 'auto' && d.flex === '1') &&
+  base.some(({sel, d}) => sel === '.kbmt-panel>.kbmt-params' && d['min-height'] === 'min(35%,12rem)' && !d.flex && !d.overflow))
+check('motion: only export locks the panel, not the revision or animation list',
+  base.some(({sel, d}) => sel === '.kbmt-root.kbmt-panel:has(>.kbmt-mask)' && d.overflow === 'clip') &&
+  !base.some(({sel, d}) => sel.includes('.kbmt-pop') && d.overflow === 'clip'))
+check('office: translated actions and long status text can wrap', some(base, '.kyo-bar', d => d['flex-wrap'] === 'wrap') && some(base, '.kyo-status', d => d['overflow-wrap'] === 'anywhere'))
+check('dashboards: narrow add tile follows the widget grid, not the viewport', /@container kbdb \(max-width:480px\)\s*\{\s*\.kbdb-grid\.kbdb-edit>\.kbdb-addtile\{grid-column:1\s*\/\s*-1/.test(layer))
+
 console.log(failed === 0 ? '\nUI compact: all checks passed.' : `\nUI compact: ${failed} check(s) failed.`)
 process.exitCode = failed === 0 ? 0 : 1

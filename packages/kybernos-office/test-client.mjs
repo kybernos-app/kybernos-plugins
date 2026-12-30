@@ -530,6 +530,11 @@ await okAsync('the right-hand tab: a tab type for the installed suffixes only, k
   answers = { 'GET /kybernos-office/status': { ok: true, installed: { doc: true, sheet: true } } }
   T2.startPane(ctxFor({})); await tick(); await tick()
   must(registered.length === 1 && registered[0].patterns.join() === '*.docx,*.xlsx', 'both editors installed: both suffixes')
+  // canOpen checks the address, not the suffix. An editable CSV is not a spreadsheet tab.
+  const accepts = address => registered[0].canOpen(address) && registered[0].patterns.some(pattern => address.endsWith(pattern.slice(1)))
+  must(accepts('dsh-resource://file/session/s1/budget.xlsx') && !accepts('dsh-resource://file/session/s1/budget.csv') && T2.canEdit('budget.csv'), 'tab eligibility is not editor eligibility')
+  const Body = bodies.find(({ def }) => def.name === 'sidebar.right.pane.tab' && def.key === registered[0].id)?.comp
+  must(typeof Body === 'function', 'use the registered spreadsheet body below')
   offs.splice(0).forEach((f) => { if (typeof f === 'function') f() })
   answers = { 'GET /kybernos-office/status': { ok: true, installed: { doc: true, sheet: true, md: true, pdf: true } } }
   T2.startPane(ctxFor({})); await tick(); await tick()
@@ -553,7 +558,6 @@ await okAsync('the right-hand tab: a tab type for the installed suffixes only, k
   // 2. the body
   const info = (revision) => () => ({ tab: { contentId: 'dsh-resource://file/session/s1/budget.xlsx', navigation: { revision } } })
   const resource = (version) => () => ({ status: 'ready', value: { absolutePath: '/home/x/budget.xlsx', version } })
-  const Body = T2.makePaneBody(fakeReact)
   const box = new Node('div')
   body.appendChild(box)
   const render = (props) => { hookAt = 0; const tree = Body(props); const withRef = (n) => (n && n.props && n.props.ref ? n : (n && n.kids ? n.kids.map(withRef).find(Boolean) : null)); const r = withRef(tree); if (r) r.props.ref.current = box; return tree }
