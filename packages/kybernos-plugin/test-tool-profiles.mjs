@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import {
-  CORE_TOOLS, FRESH_START_SOURCES, PROFILE_TOOLS, PROFILE_NAMES, TOOL_PROFILES_ENV, WORKER_TOOL_PREFIX, agentHasTool, claimedText, filterFor,
+  CORE_TOOLS, FRESH_START_SOURCES, LEAN_TOOLS, PROFILE_TOOLS, PROFILE_NAMES, TOOL_PROFILES_ENV, WORKER_TOOL_PREFIX, agentHasTool, claimedText, filterFor,
   isWorkerTool, looksLikeCodeWorkspace, mountToolProfiles, mountWorkerExecutionGuard, normalizeWorkerTool,
   profileFor, profileNote, readHarnessWorkerPolicy, resolveProvenAgentScope, unknownGlobalNames, withoutNames, NAMED_TOOLS, namedTools,
 } from './tool-profiles.mjs'
@@ -47,6 +47,24 @@ const LIVE_TOOL_UNIVERSE = [
   'working_directory', 'write',
 ]
 
+// Per-tool JSON schema characters from a real 59-tool coding `request/header` measured on
+// 2026-12-30 (tool names and sizes only, no session content). The serialized array is 83,230 chars.
+const LIVE_HEADER_SCHEMA_CHARS = {
+  apply_patch: 1164, ask_user_question: 1419, bash: 2280, computer_do: 3056, computer_exec: 589,
+  computer_list: 477, computer_read: 407, computer_stop: 326, computer_write: 653,
+  connections_execute: 827, connections_list: 530, connections_search_tools: 683, cua: 19477,
+  edit: 1151, get_goal: 170, glob: 750, grep: 702, hubspot_apply: 577, hubspot_record: 1256,
+  job_kill: 370, job_list: 168, job_output: 615, list_agents: 889, list_subagent_models: 468,
+  make_app: 3781, make_widget: 5686, maquette_comment_reply: 989, mcp__lsp__load_tools: 350,
+  mcp__repomap__code_map: 581, mcp__repomap__code_read_symbol: 548, phone_calendar: 529, phone_open: 1646,
+  present: 1006, read: 438, read_image: 389, send_message: 459, session_search: 1825,
+  show_business_view: 2275, skill: 332, subagent: 1859, subagent_codex: 1382, subagent_fork: 1321,
+  terminal_close: 265, terminal_open: 587, terminal_read: 449, terminal_send: 791, terminal_signal: 453,
+  timeline_pull: 544, timeline_read: 1081, timeline_tasks: 2880, timeline_tree: 618, update_goal: 984,
+  vault_feed: 3366, vault_http: 3141, vault_list: 483, vault_s3: 578, workspace_device: 1199,
+  workspace_sources: 497, write: 854,
+}
+
 // ── A fake native tool registry: a global layer, per-scope `restrict({allow})` views, and
 // a `leak` mode that shrinks the global layer instead (an engine without the caller-context
 // shadow) so the guard can be proven. `own` names are registered in the agent's OWN layer, like
@@ -58,6 +76,7 @@ const makeRegistry = (names, { own = [], alpha3 = false } = {}) => {
   const global = new Map(names.map((name) => [name, { name, description: 'fake ' + name, parameters: { type: 'object', properties: {} } }]))
   const ownDefinitions = own.map((name) => ({ name, description: 'fake ' + name, parameters: { type: 'object', properties: {} } }))
   const scoped = new Map()
+  const layers = new Map()
   const state = { global, scoped, leak: false, calls: [] }
   const word = alpha3 === true ? 'inherited' : 'global'
   state.facadeFor = (agent) => ({
@@ -77,8 +96,17 @@ const makeRegistry = (names, { own = [], alpha3 = false } = {}) => {
         for (const name of [...global.keys()]) if (filter.allow.indexOf(name) < 0) { removed.push([name, global.get(name)]); global.delete(name) }
         return () => { for (const [name, definition] of removed) global.set(name, definition) }
       }
-      scoped.set(agent, new Set(filter.allow))
-      return () => { scoped.delete(agent) }
+      // Keep one layer per restrict() call, like the native runtime: an old disposer
+      // removes only its own layer and never the replacement installed after it.
+      const own = layers.get(agent) ?? new Set()
+      layers.set(agent, own)
+      own.add(filter.allow)
+      const update = () => {
+        if (own.size === 0) { layers.delete(agent); scoped.delete(agent); return }
+        scoped.set(agent, new Set([...global.keys()].filter((name) => [...own].every((allow) => allow.includes(name)))))
+      }
+      update()
+      return () => { own.delete(filter.allow); update() }
     },
   })
   return state
@@ -114,8 +142,10 @@ const makeAgent = ({ id, cwd, requestHeader, registry }) => {
 }
 
 console.log('classification')
-assert.equal(PROFILE_NAMES.join(','), 'code,office,automation,full')
+assert.equal(PROFILE_NAMES.join(','), 'code,office,automation,lean,full')
 assert.equal(PROFILE_TOOLS.full, undefined, 'full is the fallback, not a tool set')
+assert.equal(PROFILE_TOOLS.lean, LEAN_TOOLS, 'lean is the complete minimal allowlist')
+assert.equal(profileFor({ cwd: join(here, '..', '..'), text: 'fix the failing test and commit the patch' }), 'code', 'auto classification never picks lean')
 assert.equal(profileFor({ cwd: '/tmp', text: '' }), 'full', 'nothing to go on: full')
 assert.equal(profileFor({ cwd: join(here, '..', '..') }), 'code', 'a code checkout (package.json + .git) is a coding workspace')
 assert.equal(looksLikeCodeWorkspace(here), true)
@@ -165,7 +195,7 @@ console.log('filter')
   for (const core of CORE_TOOLS) assert.ok(mounted.allow.includes(core), 'core tool kept: ' + core)
   // A comment left on a page can reach a coding chat: its answer tool stays (live check 2026-12-18).
   assert.ok(mounted.allow.includes('maquette_comment_reply'), 'the comment answer tool is kept in a code session')
-  for (const profile of Object.keys(PROFILE_TOOLS)) {
+  for (const profile of ['code', 'office', 'automation']) {
     const allowed = (names) => filterFor(profile, names).allow.filter(name => name.startsWith('vault_'))
     assert.deepEqual(allowed(withVault), vault, profile + ' keeps only the masked Vault API tools (list, one request, S3 configuration, a live feed)')
     assert.deepEqual(allowed(LIVE_TOOL_UNIVERSE), [], profile + ' never injects an absent Vault')
@@ -173,13 +203,14 @@ console.log('filter')
   }
   assert.equal(filterFor('full', withVault), null, 'full visibility remains unchanged')
   assert.equal(mounted.allow.length, code.allow.length + 31, 'only the 29 optional tools and two scoped workspace tools are added when mounted')
-  for (const profile of Object.keys(PROFILE_TOOLS)) assert.ok(filterFor(profile, withVault).allow.includes('cua') && !filterFor(profile, LIVE_TOOL_UNIVERSE).allow.includes('cua'), profile + ' keeps Computer use when it is on, and only then')
+  for (const profile of ['code', 'office', 'automation']) assert.ok(filterFor(profile, withVault).allow.includes('cua') && !filterFor(profile, LIVE_TOOL_UNIVERSE).allow.includes('cua'), profile + ' keeps Computer use when it is on, and only then')
+  assert.ok(!filterFor('lean', withVault).allow.includes('cua'), 'lean never keeps Computer use')
   assert.ok(code.allow.indexOf('mcp__lsp__lsp_diagnostics') >= 0)
   assert.ok(code.allow.indexOf('memory_write') < 0, 'an office tool is hidden from a coding session')
   assert.ok(code.allow.indexOf('schedule_create') < 0)
   const discovery = 'list_subagent_models'
-  for (const profile of ['code', 'office', 'automation']) {
-    assert.equal(filterFor(profile, [...LIVE_TOOL_UNIVERSE, discovery]).allow.includes(discovery), profile === 'code')
+  for (const profile of ['code', 'office', 'automation', 'lean']) {
+    assert.equal(filterFor(profile, [...LIVE_TOOL_UNIVERSE, discovery]).allow.includes(discovery), profile === 'code' || profile === 'lean')
   }
   const controls = ['get_goal', 'update_goal', 'create_goal']
   const withoutGoals = LIVE_TOOL_UNIVERSE.filter(name => !controls.includes(name))
@@ -238,6 +269,66 @@ console.log('filter')
   ok('intersection with visible tools, core kept, other-task tools hidden, full/short-universe fallback')
 }
 
+console.log('lean profile (opt-in)')
+{
+  const lean = filterFor('lean', LIVE_TOOL_UNIVERSE)
+  const code = filterFor('code', LIVE_TOOL_UNIVERSE)
+  assert.ok(lean !== null && code !== null)
+  const essentials = [
+    'read', 'write', 'edit', 'apply_patch', 'glob', 'grep', 'bash',
+    'job_list', 'job_output', 'job_kill', 'ask_user_question', 'present', 'skill',
+    'subagent', 'send_message', 'list_agents', 'working_directory',
+    'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal', 'terminal_close',
+    'web_search', 'web_fetch', 'session_search', 'subagent_fork',
+  ]
+  for (const name of essentials) assert.ok(lean.allow.includes(name), 'lean keeps ' + name)
+  assert.ok(lean.allow.length < code.allow.length, 'lean keeps fewer tools than code')
+  assert.deepEqual(lean.allow.filter((name) => !code.allow.includes(name)), [], 'lean is a subset of code on the live universe')
+  assert.ok(!lean.allow.includes('todo_write') && !lean.allow.includes('read_image'), 'lean drops todo_write and read_image')
+  for (const name of ['mcp__lsp__lsp_diagnostics', 'mcp__lsp__lsp_hover', 'mcp__lsp__lsp_symbols']) assert.ok(!lean.allow.includes(name), 'lean loads LSP tools on demand only')
+
+  const timeline = ['timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull']
+  const leanUniverse = [...new Set([
+    ...LIVE_TOOL_UNIVERSE, ...timeline, 'timeline_reply',
+    'cua', 'computer_do', 'computer_exec', 'computer_write', 'computer_read', 'computer_list', 'computer_stop',
+    'vault_list', 'vault_http', 'vault_s3', 'vault_feed', 'vault_enterprise_trial',
+    'hubspot_record', 'hubspot_apply', 'show_business_view', 'make_widget', 'make_app', 'maquette_comment_reply',
+    'phone_open', 'phone_calendar', 'connections_list', 'connections_search_tools', 'connections_execute',
+    'workspace_sources', 'workspace_device', 'android_status', 'android_install', 'android_app', 'android_screen',
+    'android_interact', 'android_logs', 'android_shell',
+    'memory_search', 'memory_write', 'schedule_create', 'db_list', 'records_create', 'kaby_knowledge', 'crm_list_contacts',
+    'mcp__cua-driver-mcp__click', 'mcp__cua-driver-mcp__get_window_state', 'mcp__playwright-mcp__browser_navigate',
+  ])]
+  const widened = filterFor('lean', leanUniverse)
+  for (const name of widened.allow) assert.ok(LEAN_TOOLS.includes(name), 'lean keeps only allowlisted tools: ' + name)
+  for (const name of ['get_goal', 'update_goal', 'create_goal', ...timeline]) assert.ok(widened.allow.includes(name), 'lean keeps planning control ' + name)
+  assert.ok(!widened.allow.includes('timeline_reply'), 'lean hides timeline discussion replies')
+  for (const name of [
+    'cua', 'computer_exec', 'vault_http', 'hubspot_record', 'show_business_view', 'make_widget', 'make_app',
+    'phone_open', 'connections_execute', 'workspace_device', 'android_shell',
+    'mcp__cua-driver-mcp__click', 'mcp__playwright-mcp__browser_navigate', 'read_image', 'todo_write', 'memory_search',
+  ]) assert.ok(!widened.allow.includes(name), 'lean excludes ' + name)
+  // A named automation tool stays; computer-use screen tools never enter lean, even with the guard on.
+  const namedLean = filterFor('lean', [...leanUniverse, 'memory_tidy', 'mcp__cua-driver-mcp__get_desktop_state'], ['memory_tidy', 'mcp__cua-driver-mcp__get_desktop_state'], null, [])
+  assert.ok(namedLean.allow.includes('memory_tidy') && !namedLean.allow.includes('mcp__cua-driver-mcp__get_desktop_state'))
+
+  // Unknown names are ignored; too small a surface falls back to full.
+  assert.deepEqual(filterFor('lean', ['read', 'write', 'edit', 'glob', 'bash', 'mcp__lsp__load_tools', 'cua']).allow, ['read', 'write', 'edit', 'glob', 'bash', 'mcp__lsp__load_tools'])
+  assert.equal(filterFor('lean', ['read', 'write', 'edit', 'bash']), null, 'below MIN_ALLOWED falls back to full')
+  // Worker policy composes in the same pass on lean: explicit allow works, deny always wins.
+  const composed = filterFor('lean', LIVE_TOOL_UNIVERSE, [], { allow: ['codex', 'claude-code', 'memory_write', 'plugin_manager'], deny: ['claude-code'] })
+  assert.ok(composed.allow.includes('subagent_codex'))
+  assert.ok(!composed.allow.includes('subagent_claude_code'))
+  assert.ok(!composed.allow.includes('memory_write') && !composed.allow.includes('plugin_manager'))
+  const denied = filterFor('lean', [...LIVE_TOOL_UNIVERSE, 'subagent_codex'], [], { deny: ['codex'] })
+  assert.ok(!denied.allow.includes('subagent_codex'))
+  assert.equal(filterFor('full', LIVE_TOOL_UNIVERSE), null, 'full stays unchanged')
+  assert.equal(profileNote('full'), '')
+  assert.match(profileNote('lean'), /^\[KYBERNOS TOOL PROFILE\] This session runs the "lean" tool profile chosen at session start:/)
+  assert.equal(profileNote('lean'), profileNote('lean'), 'the lean note is stable')
+  ok('lean keeps only essentials and planning, excludes heavy optional families, composes workers and falls back safely')
+}
+
 console.log('mount')
 {
   // A code workspace is decided at agent creation, BEFORE the first step: the restriction is
@@ -286,6 +377,89 @@ console.log('mount')
   host.emit('agent/inbox/claimed', { agent, message: userMsg('fix a bug'), turn: 1 })
   assert.ok([...registry.scoped.get(agent)].indexOf('memory_write') >= 0, 'the switch forces the profile')
   ok('KYBERNOS_TOOL_PROFILES forces a profile')
+}
+{
+  const host = makeHost()
+  const registry = makeRegistry([...LIVE_TOOL_UNIVERSE, 'cua', 'vault_list', 'make_widget'])
+  const mounted = mountToolProfiles(host.ctx, { env: { [TOOL_PROFILES_ENV]: 'lean' }, exists: () => false })
+  assert.equal(mounted.mode, 'lean')
+  const { agent, sections } = makeAgent({ id: 'lean1', cwd: '/tmp', requestHeader: () => undefined, registry })
+  host.emit('agent/created', { agent, source: 'fresh' })
+  assert.ok(registry.scoped.has(agent), 'lean applies at creation')
+  const allow = [...registry.scoped.get(agent)]
+  assert.ok(allow.includes('bash') && allow.includes('read') && allow.includes('apply_patch'))
+  assert.ok(!allow.includes('cua') && !allow.includes('vault_list') && !allow.includes('make_widget'))
+  for (const name of allow) assert.ok(LEAN_TOOLS.includes(name), 'lean mount keeps only allowlisted tools: ' + name)
+  assert.equal(sections.length, 1)
+  assert.equal(sections[0].name, 'kybernos:tool-profile')
+  assert.equal(sections[0].text(), profileNote('lean'))
+  const stable = sections[0].text()
+  host.emit('agent/inbox/claimed', { agent, message: userMsg('write a report on the supplier contract as a spreadsheet'), turn: 1 })
+  assert.equal(registry.calls.length, 1, 'lean is decided once')
+  assert.deepEqual([...registry.scoped.get(agent)], allow)
+  assert.equal(sections.length, 1, 'the lean note is added once')
+  assert.equal(sections[0].text(), stable, 'the lean note stays byte-identical')
+  ok('KYBERNOS_TOOL_PROFILES=lean applies the minimal profile, one stable note, no mid-session widening')
+}
+{
+  const host = makeHost()
+  const registry = makeRegistry([...LIVE_TOOL_UNIVERSE, 'subagent_codex', 'subagent_claude_code'])
+  mountToolProfiles(host.ctx, {
+    env: { [TOOL_PROFILES_ENV]: 'lean' },
+    exists: () => false,
+    workerPolicyFor: () => ({ allow: ['codex'], deny: ['claude-code'] }),
+  })
+  const { agent } = makeAgent({ id: 'lean2', cwd: '/tmp', requestHeader: () => undefined, registry })
+  host.emit('agent/created', { agent, source: 'fresh' })
+  const seen = [...registry.scoped.get(agent)]
+  assert.equal(registry.calls.length, 1, 'lean + workers compose in one restrict pass')
+  assert.ok(seen.includes('subagent_codex') && seen.includes('bash'))
+  assert.ok(!seen.includes('subagent_claude_code') && !seen.includes('memory_write'))
+  ok('lean + worker policy: enabled worker enters, denied worker stays out')
+}
+{
+  const names = [...new Set([...LIVE_TOOL_UNIVERSE, 'cua', 'vault_list', 'make_widget', 'subagent_codex'])]
+  const registry = makeRegistry(names, { alpha3: true })
+  const host = makeHost()
+  const { profiles } = mountToolProfiles(host.ctx, { env: {}, exists: () => false, workerPolicyFor: () => ({ deny: ['codex'] }) })
+  const saved = filterFor('lean', names, [], { allow: ['codex'] }).allow.filter((name) => name !== 'subagent_codex')
+  const requestHeader = () => ({ tools: [...saved, 'subagent_codex'].map((name) => ({ name })) })
+  const { agent, sections } = makeAgent({ id: 'lean-resume', registry, requestHeader })
+  agent.session.surface = { nodes: [1, 10], systemNodes: [{ seq: 1 }] }
+  const section = { name: 'kybernos:tool-profile', state: 'active', order: 9600, contentIndex: 0 }
+  agent.session.readEvents = async () => [{ type: 'system/message', data: { message: {
+    source: { kind: 'system-prompt', sections: [section] },
+    content: [{ type: 'text', text: profileNote('lean') }],
+  } } }]
+  await host.emit('agent/created', { agent, source: 'resume' })
+  assert.equal(profiles.get('lean-resume'), 'lean', 'saved lean note is recognized on resume')
+  assert.deepEqual(registry.scoped.get(agent), new Set(saved), 'resume restores lean and drops the denied worker')
+  assert.equal(registry.calls.length, 1)
+  assert.equal(sections.length, 1)
+  assert.equal(sections[0].text(), profileNote('lean'))
+  host.emit('agent/inbox/claimed', { agent, message: userMsg('fix the failing test'), turn: 1 })
+  assert.equal(registry.calls.length, 1, 'no widening after resume')
+  assert.deepEqual(registry.scoped.get(agent), new Set(saved))
+  ok('lean resume: saved profile recognized, denied worker stays out, no later widening')
+}
+{
+  const host = makeHost()
+  const registry = makeRegistry([...LIVE_TOOL_UNIVERSE, 'memory_search', 'lesson_search', 'lesson_write'])
+  mountToolProfiles(host.ctx, { env: { [TOOL_PROFILES_ENV]: 'lean' }, exists: () => false })
+  const { agent } = makeAgent({ id: 'lean-cap', cwd: '/tmp', requestHeader: () => undefined, registry })
+  host.emit('agent/created', { agent, source: 'fresh' })
+  const base = [...registry.scoped.get(agent)]
+  assert.ok(base.includes('get_goal') && base.includes('update_goal') && base.includes('create_goal'))
+  host.emit('agent/inbox/claimed', { agent, message: userMsg('Désactive les outils Goal'), turn: 1 })
+  assert.ok(!registry.scoped.get(agent).has('get_goal') && !registry.scoped.get(agent).has('create_goal'))
+  host.emit('agent/inbox/claimed', { agent, message: userMsg('Active les outils Goal'), turn: 2 })
+  assert.deepEqual([...registry.scoped.get(agent)], base, 'lean planning toggle restores its base')
+  host.emit('agent/inbox/claimed', { agent, message: userMsg('Enable Memory Tools'), turn: 3 })
+  assert.ok(registry.scoped.get(agent).has('memory_search') && registry.scoped.get(agent).has('lesson_search'))
+  assert.ok(!registry.scoped.get(agent).has('cua'))
+  host.emit('agent/inbox/claimed', { agent, message: userMsg('Disable Memory Tools'), turn: 4 })
+  assert.deepEqual([...registry.scoped.get(agent)], base)
+  ok('lean honors explicit planning and specialist opt-ins without automatic widening')
 }
 // The desktop of a cloud computer: shown in a restricted chat where the guard holds the screen, the checked tools only, and nowhere else (real computer, 2026-12-19).
 for (const [env, want] of [[{ KYBERNOS_COMPUTER_GUARD: 'on' }, true], [{}, false]]) {
@@ -420,9 +594,10 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   assert.deepEqual([namedTools(''), namedTools(undefined), namedTools(7)], [[], [], []])
   // The office and automation profiles list memory_tidy themselves (a person may ask a chat to tidy the lessons); the code profile does not, and naming it is what keeps it there.
   assert.equal(filterFor('code', universe).allow.indexOf('memory_tidy'), -1, 'code: hidden when not named')
-  for (const profile of ['code', 'office', 'automation']) {
+  for (const profile of ['code', 'office', 'automation', 'lean']) {
     assert.ok(filterFor(profile, universe, ['memory_tidy']).allow.indexOf('memory_tidy') >= 0, profile + ': kept when named')
   }
+  assert.equal(filterFor('lean', universe).allow.indexOf('memory_tidy'), -1, 'lean: hidden when not named')
   for (const profile of ['office', 'automation']) assert.ok(filterFor(profile, universe).allow.indexOf('memory_tidy') >= 0, profile + ': in the profile itself')
   assert.equal(filterFor('code', LIVE_TOOL_UNIVERSE, ['memory_tidy']).allow.indexOf('memory_tidy'), -1, 'named but not registered: not passed to restrict (it throws)')
   assert.equal(filterFor('code', universe, ['memory_write', 'plugin_manager']).allow.indexOf('plugin_manager'), -1, 'only NAMED_TOOLS can be widened by a message')
@@ -683,7 +858,7 @@ console.log('named tools (a shipped automation calls its one tool by name)')
 console.log('Phase 0: worker policy single-pass composition, proven scopes and execution guard')
 {
   // Pin current default worker visibility across task profiles (without explicit worker policy)
-  for (const p of ['code', 'office', 'automation']) {
+  for (const p of ['code', 'office', 'automation', 'lean']) {
     const f = filterFor(p, LIVE_TOOL_UNIVERSE)
     assert.equal(f.allow.indexOf('subagent_claude_code'), -1, p + ' hides subagent_claude_code by default')
     assert.equal(f.allow.indexOf('subagent_codex'), -1, p + ' hides subagent_codex by default')
@@ -820,12 +995,37 @@ console.log('measure')
   const code = filterFor('code', LIVE_TOOL_UNIVERSE)
   const office = filterFor('office', LIVE_TOOL_UNIVERSE)
   const automation = filterFor('automation', LIVE_TOOL_UNIVERSE)
+  const lean = filterFor('lean', LIVE_TOOL_UNIVERSE)
   console.log('    full: ' + before + ' tools')
   console.log('    code: ' + code.allow.length + ' tools')
+  console.log('    lean: ' + lean.allow.length + ' tools')
   console.log('    office: ' + office.allow.length + ' tools')
   console.log('    automation: ' + automation.allow.length + ' tools')
   assert.ok(code.allow.length <= 37 && code.allow.includes('get_goal') && code.allow.includes('update_goal') && code.allow.includes('create_goal'), '34 existing tools plus three goal controls')
-  ok('measured on the real tool universe: code profile ' + code.allow.length + '/' + before)
+  assert.ok(lean.allow.length < code.allow.length, 'lean keeps fewer tools than code')
+  assert.ok(lean.allow.every((name) => code.allow.includes(name)), 'lean is a strict subset of code on the live universe')
+  ok('measured on the real tool universe: lean ' + lean.allow.length + ', code ' + code.allow.length + ', full ' + before)
+}
+
+{
+  // Schema-weight measurement on the real 59-tool header: lean drops the heavy optional families
+  // (cua alone is 19,477 chars, make_widget 5,686, computer_* ~5.8k, vault_* ~7.6k, ...).
+  const names = Object.keys(LIVE_HEADER_SCHEMA_CHARS)
+  const total = Object.values(LIVE_HEADER_SCHEMA_CHARS).reduce((sum, n) => sum + n, 0)
+  const charsOf = (allow) => allow.reduce((sum, name) => sum + (LIVE_HEADER_SCHEMA_CHARS[name] || 0), 0)
+  const code = filterFor('code', names)
+  const lean = filterFor('lean', names)
+  const codeChars = charsOf(code.allow)
+  const leanChars = charsOf(lean.allow)
+  const reduction = Math.round((1 - leanChars / codeChars) * 1000) / 10
+  console.log('    live header: code ' + code.allow.length + ' tools / ' + codeChars + ' schema chars; lean ' + lean.allow.length + ' tools / ' + leanChars + ' schema chars (-' + reduction + '%)')
+  assert.equal(names.length, 59)
+  assert.equal(code.allow.length, 58, 'code keeps 58 of the 59 live tools without a worker policy')
+  assert.equal(lean.allow.length, 33, 'lean keeps 33 of the 59 live tools')
+  assert.ok(lean.allow.length < code.allow.length, 'lean keeps fewer tools on the live header')
+  assert.ok(leanChars < codeChars * 0.4, 'lean cuts over 60% of schema chars against code')
+  assert.ok(total > 0)
+  ok('measured on the real 59-tool header: -' + reduction + '% schema chars vs code')
 }
 
 {
@@ -916,19 +1116,19 @@ console.log('measure')
   const VAULT = Symbol.for('kybernos.vault')
   const base = LIVE_TOOL_UNIVERSE.filter((name) => name !== 'subagent').concat('app_comment_reply')
   const learned = ['app_lumen_list', 'app_lumen_order', 'app_lesson']
-  const cases = { code: 'fix the failing test and commit the patch', office: 'write a report on the supplier contract as a spreadsheet', automation: 'schedule a cron automation that collects prospects every day' }
+  const cases = { code: 'fix the failing test and commit the patch', office: 'write a report on the supplier contract as a spreadsheet', automation: 'schedule a cron automation that collects prospects every day', lean: 'fix the failing test and commit the patch' }
   const had = globalThis[VAULT]
   const allowOf = (names, profile, taught) => {
     globalThis[VAULT] = { learnedToolNames: () => taught }
     const host = makeHost(); const registry = makeRegistry(names, { own: ['subagent'], alpha3: true })
-    mountToolProfiles(host.ctx, { env: {}, exists: (p) => existsSync(p) })
+    mountToolProfiles(host.ctx, { env: profile === 'lean' ? { [TOOL_PROFILES_ENV]: 'lean' } : {}, exists: (p) => existsSync(p) })
     const { agent } = makeAgent({ id: 'taught-' + profile, cwd: '/tmp', requestHeader: () => undefined, registry })
     host.emit('agent/created', { agent, source: 'startup' })
     host.emit('agent/inbox/claimed', { agent, message: userMsg(cases[profile]) })
     return [...registry.scoped.get(agent)]
   }
   try {
-    for (const profile of ['code', 'office', 'automation']) {
+    for (const profile of ['code', 'office', 'automation', 'lean']) {
       const without = allowOf(base, profile, [])
       const kept = allowOf(base.concat(learned), profile, learned)
       assert.deepEqual(kept.filter((n) => n.startsWith('app_')).sort(), [...learned].sort(), profile + ' keeps the taught tools, and no other app_ tool')
@@ -937,7 +1137,7 @@ console.log('measure')
       assert.deepEqual(allowOf(base, profile, learned), without, profile + ': a name that is not a tool is left out')
     }
     for (const bad of [null, 'app_lumen_list', ['bash_all', 'memory_write', 7]]) assert.equal(allowOf(base, 'code', bad).includes('memory_write'), false, 'a wrong list opens nothing')
-    ok('the taught apps reach code, office and automation by exact name; nothing changes without one')
+    ok('the taught apps reach code, office, automation and lean by exact name; nothing changes without one')
 
     // The lesson chat in a code folder: restricted when it is created, before the lesson registers its tool.
     const host = makeHost(); const registry = makeRegistry(base, { own: ['subagent'], alpha3: true }); let taught = []
