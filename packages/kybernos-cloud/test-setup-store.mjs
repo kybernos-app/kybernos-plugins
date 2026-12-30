@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { openRegistry } from '../kybernos-db/store/index.mjs'
 import { openSetup, writeSetup } from './setup-pack.mjs'
-import { GROUPS, applySetup, checkSetup, collectSetup, groupsOf, readDb, renameTeam, undoSetup } from './setup-store.mjs'
+import { GROUPS, applySetup, checkSetup, collectSetup, groupsOf, readDb, renameTeam, undoSetup, validJournal } from './setup-store.mjs'
 import { readInstructions, writeInstructions, agentsFile } from './instructions.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'kb-setup-store-'))
@@ -296,12 +296,27 @@ try {
     assert.deepEqual(Object.keys(tree(k.home)).filter((f) => !/lessons.jsonl$|AGENTS.md$/.test(f)), Object.keys(was))
     assert.equal(existsSync(join(k.home, 'kybers/shop')), false)
   })
+  await test('OS-65: skill filenames that resemble object keys do not invalidate mixed imports', async () => {
+    const source = computer('mixed-source')
+    const target = computer('mixed-target')
+    const keys = ['alpha', 'beta', 'constructor', 'prototype']
+    for (const key of keys) put(join(source.home, 'skills', key, 'SKILL.md'), key)
+    const { journal } = await travel(source, target, { groups: ['skills'] })
+    assert.deepEqual(journal.done.map((e) => e.key), keys)
+    assert.equal(validJournal(journal, journal.id), true)
+    for (const key of ['constructor', 'prototype', '__proto__']) {
+      assert.equal(validJournal({ ...journal, done: [{ kind: 'workspace-memory', key }] }, journal.id), false)
+    }
+    await undoSetup({ home: target.home, journal })
+    assert.deepEqual(readdirSync(join(target.home, 'skills')), [])
+  })
   await test('OS-65: restarting across the second skill rename rolls back the whole import', async () => {
     const dir = join(root, 'incoming')
-    const items = ['alpha', 'beta'].map((key) => ({ group: 'skills', key }))
-    for (const { key } of items) put(join(dir, 'skills', key, 'SKILL.md'), key)
-    for (const scenario of ['after', 'before', 'staged', 'saved', 'replaced', 'edited', 'recycled', 'occupied', 'retry']) {
-      const cut = ({ replaced: 'saved', edited: 'saved', recycled: 'staged', occupied: 'after', retry: 'saved' })[scenario] ?? scenario
+    const keys = ['alpha', 'constructor', 'prototype', 'beta']
+    for (const key of keys) put(join(dir, 'skills', key, 'SKILL.md'), key)
+    for (const scenario of ['after', 'before', 'staged', 'saved', 'replaced', 'edited', 'recycled', 'occupied', 'retry', 'mixed']) {
+      const items = (scenario === 'mixed' ? keys : ['alpha', 'beta']).map((key) => ({ group: 'skills', key }))
+      const cut = ({ replaced: 'saved', edited: 'saved', recycled: 'staged', occupied: 'after', retry: 'saved', mixed: 'after' })[scenario] ?? scenario
       const { home } = computer('restart-' + scenario)
       const file = join(home, 'journal.json')
       const skills = join(home, 'skills')
@@ -320,6 +335,8 @@ try {
       assert.equal(child.status, 73, child.stderr)
       const journal = read(file)
       assert.equal(journal.state, 'running')
+      assert.equal(validJournal(journal, journal.id), true)
+      if (scenario === 'mixed') assert.deepEqual(journal.done.map((e) => e.key), keys.slice(0, -1))
       assert.equal(existsSync(join(skills, 'alpha')), true)
       const local = cut === 'before' || cut === 'staged'
       assert.equal(existsSync(join(skills, 'beta')), !local)

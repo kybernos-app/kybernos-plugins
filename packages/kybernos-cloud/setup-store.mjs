@@ -688,11 +688,13 @@ export function validJournal (journal, id) {
     if (e.kind === 'settings') return plain(e.values) && Object.keys(e.values).every((k) => SETTINGS.includes(k))
     if (e.kind === 'instructions') return typeof e.before === 'string' && typeof e.after === 'string'
     if (e.kind === 'automations') return Array.isArray(e.tasks) && e.tasks.every((t) => plain(t) && typeof t.id === 'string')
-    if (typeof e.key !== 'string' || !e.key || UNSAFE.includes(e.key)) return false
+    if (typeof e.key !== 'string' || !e.key) return false
+    // Directory names follow the import allow-lists; only workspace keys index objects.
     if (e.kind === 'skill') return SKILL.test(e.key) && /^[a-f0-9]{64}$/.test(e.hash)
     if (e.kind === 'team') return TEAM_ID.test(e.key) && e.key !== 'default'
     if (e.kind === 'lessons') return TEAM_ID.test(e.key) && Array.isArray(e.lines)
     if (e.kind === 'db' || e.kind === 'business') return ULID.test(e.key)
+    if (UNSAFE.includes(e.key)) return false
     if (e.kind === 'workspace') return typeof e.path === 'string'
     return e.kind === 'workspace-instructions' || e.kind === 'workspace-memory'
   })
