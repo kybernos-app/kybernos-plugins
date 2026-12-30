@@ -168,6 +168,28 @@ export const PRESETS = [
     ],
   },
   {
+    id: 'mission-control-sample',
+    name: 'Mission Control · Demo',
+    desc: 'Studio Forma · Fictional data only. Compare two launch dates without sending a message. Choices reset when you leave.',
+    widgets: [
+      { type: 'missionSample', section: 'briefing', title: 'Kaby briefing', w: 12, h: 2 },
+      { type: 'liveOperations', section: 'operations', title: 'Live operations', w: 12, h: 8 },
+      { type: 'missionSample', section: 'decision', title: 'Human decisions', w: 4, h: 4 },
+      { type: 'missionSample', section: 'business', title: 'My business', w: 4, h: 4 },
+      { type: 'missionSample', section: 'learning', title: 'Intelligence', w: 4, h: 4 },
+      { type: 'missionSample', section: 'resources', title: 'Resources', w: 4, h: 4 },
+      { type: 'missionSample', section: 'journal', title: 'Activity journal', w: 8, h: 4 },
+    ],
+  },
+  {
+    id: 'live-operations',
+    name: 'Live Operations',
+    desc: 'Browse finished chat turns by date and replay them without running actions. Starts with sample data.',
+    widgets: [
+      { type: 'liveOperations', section: 'operations', title: 'Live operations', w: 12, h: 8 },
+    ],
+  },
+  {
     id: 'kaby-activity',
     name: 'Kaby activity',
     desc: 'What was done on this computer and its cloud computers, by Kaby or in every chat: what waits for your yes, the tasks done by channel, the apps used, the automations, the teams and what the AI cost.',

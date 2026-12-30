@@ -218,7 +218,7 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
   ok('routes: every route is mounted exactly under /kybernos-dashboards/', expected.every((e) => routes.has('/kybernos-dashboards/' + e)) && routes.size === expected.length, [...routes.keys()])
 
   ok('GET list: empty at first', same((await call('GET', 'list')).body.dashboards, []))
-  ok('GET presets: shape and sources, never the definition', (() => { const p = routes.get('/kybernos-dashboards/presets'); return p !== undefined })() && (await call('GET', 'presets')).body.presets.every((x) => x.id && x.widgets >= 6 && Array.isArray(x.shape) && !('definition' in x) && Array.isArray(x.sources)))
+  ok('GET presets: shape and sources, never the definition', (() => { const p = routes.get('/kybernos-dashboards/presets'); return p !== undefined })() && (await call('GET', 'presets')).body.presets.every((x) => x.id && Array.isArray(x.shape) && !('definition' in x) && Array.isArray(x.sources) && (x.id === 'live-operations' ? x.widgets === 1 && x.shape.length === 1 && x.shape[0].type === 'liveOperations' && x.sources.length === 0 : x.widgets >= 6)))
   const made = await call('POST', 'preset', { body: { preset: 'agent-teams', name: 'Teams' }, headers: page })
   ok('POST preset: creates a dashboard', made.status === 200 && made.body.id === 'teams' && made.body.rev === 1, made)
   const one = await call('GET', 'dashboard', { query: '?id=teams' })

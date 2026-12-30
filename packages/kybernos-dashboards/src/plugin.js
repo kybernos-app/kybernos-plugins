@@ -131,6 +131,22 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-tbl th{position:sticky;top:0;background:var(--kbdb-l1);text-align:left;font-weight:500;color:var(--kbdb-t3);font-size:12px;padding:5px 8px;border-bottom:1px solid var(--kbdb-b2)}
 .kbdb-tbl td{padding:5px 8px;border-bottom:1px solid var(--kbdb-b1);font-variant-numeric:tabular-nums}
 .kbdb-w[data-type="flow"] .kbdb-wb{overflow-x:auto}
+.kbdb-w[data-type="missionSample"] .kbdb-wb{overflow:auto;container-type:inline-size}
+.kbdb-mc{display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere;line-height:1.45;font-variant-numeric:tabular-nums}
+.kbdb-mc .mc-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kbdb-mc .mc-row>span{color:var(--kbdb-t2)}
+.kbdb-mc .mc-main{font-size:clamp(16px,5cqw,22px);font-weight:650;letter-spacing:-.02em}
+.kbdb-mc .mc-line{display:grid;grid-template-columns:46px minmax(50px,95px) 1fr;gap:10px;border-bottom:1px solid var(--kbdb-b1);padding-bottom:5px}
+.kbdb-mc time,.kbdb-mc small{color:var(--kbdb-t2);font-size:12px}
+.kbdb-mc .mc-meter{height:10px;background:var(--kbdb-s3);overflow:hidden;border-radius:6px}
+.kbdb-mc .mc-meter div{background:var(--kbdb-s1);height:100%}
+.kbdb-mc .mc-bars{display:flex;gap:7px;align-items:end;height:68px}
+.kbdb-mc .mc-bars div{flex:1;background:var(--kbdb-s1);border-radius:4px 4px 0 0}
+.kbdb-mc .mc-bars div:not(:last-child){opacity:.55}
+.kbdb-mc .kbdb-btn{height:auto;white-space:normal;min-height:30px;align-self:start;text-align:left}
+@container (max-width:380px){.kbdb-mc .mc-line{grid-template-columns:42px 1fr;gap:3px}.kbdb-mc .mc-line span{grid-column:2}}
+@container kbdb (max-width:860px){.kbdb-grid .kbdb-w[data-type="missionSample"]{grid-column:span 12;grid-row:span 4}.kbdb-grid .kbdb-w:has([data-mc="briefing"]){grid-row:span 3}.kbdb-grid .kbdb-w:has([data-mc="journal"]){grid-row:span 6}}
+${operationsCSS}
 .kbdb-w[data-type="flow"] .kbdb-chart{min-width:680px}
 .kbdb-note-small{color:var(--kbdb-t3);font-size:11.5px;margin-top:4px}
 
@@ -2396,7 +2412,40 @@ function resizeSize (start, dx, dy, step, opts) {
   return o.pane ? { w: w0, h } : { w, h }
 }
 
-function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onResize, onRetry, useSample, onOpenRow }) {
+// Dashboard-local state only. The demo has no chat, approval, data or storage adapter.
+function MissionSample ({ section, scenario }) {
+  const [state, update] = scenario
+  const choice = state.choice
+  const plan = choice === 'split' ? kt('Portail vendredi, tableau de bord lundi', 'Portal Friday, dashboard Monday') : kt('Livraison complète lundi', 'Full release Monday')
+  const action = (id, label, patch) => h('button', { type: 'button', className: 'kbdb-btn sm', 'data-mc-action': id, onClick: () => update(prev => ({ ...prev, ...patch })) }, label)
+  const main = text => h('div', { className: 'mc-main' }, text)
+  const row = (...children) => h('div', { className: 'mc-row' }, ...children)
+  const panel = (...children) => h('div', { className: 'kbdb-mc', 'data-mc': section }, ...children)
+  const event = (at, who, text) => h('div', { className: 'mc-line' }, h('time', null, at), h('b', null, who), h('span', null, text))
+  switch (section) {
+    case 'briefing': return panel(row(main('Studio Forma'), h('b', null, kt('3 missions · 12 tâches terminées en 7 jours', '3 missions · 12 tasks completed in 7 days')), h('span', { role: 'status' }, choice ? plan : kt('Horizon : une décision avant 16 h.', 'Horizon: one decision due by 4 pm.')), action('reset', kt('Rejouer', 'Replay'), { choice: '', rule: false })))
+    case 'decision': return choice ? panel(h('b', null, kt('Brouillon · Rien envoyé', 'Draft · Nothing sent')), h('span', null, choice === 'split' ? kt('Le portail ouvrira vendredi pour la formation. Le tableau de bord suivra lundi.', 'The portal opens Friday for training. The dashboard follows on Monday.') : kt('Nous proposons une livraison complète lundi. Pouvons-nous reporter la formation ?', 'We propose a full launch Monday. Can we move the training?')), action('change', kt('Modifier le choix', 'Change choice'), { choice: '' })) : panel(
+      h('b', null, kt('Horizon · Que livrer vendredi ?', 'Horizon · What ships Friday?')),
+      h('span', null, kt('Formation vendredi. Le tableau de bord ne sera prêt que lundi.', 'Training is Friday. The dashboard will not be ready until Monday.')),
+      row(action('split', kt('Portail vendredi', 'Portal Friday'), { choice: 'split' }), action('monday', kt('Tout lundi', 'All Monday'), { choice: 'monday' })))
+    case 'business': {
+      const sales = [21800, 24200, 23100, 30600, 34200, 38400]
+      const months = kt('Juil Août Sept Oct Nov Déc', 'Jul Aug Sep Oct Nov Dec').split(' ')
+      const euros = n => new Intl.NumberFormat(langBase() === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
+      return panel(row(main(euros(sales[5])), h('span', null, kt('CA de décembre', 'December sales'))), h('div', { className: 'mc-bars', role: 'img', 'aria-label': sales.map((v, i) => months[i] + ' ' + euros(v)).join(', ') }, sales.map((v, i) => h('div', { key: i, title: months[i] + ' · ' + euros(v), style: { height: 100 * v / Math.max(...sales) + '%' } }))), h('small', null, kt('Juil. → Déc. · 24 clients · 8 devis en attente', 'Jul → Dec · 24 clients · 8 quotes pending')))
+    }
+    case 'learning': return panel(h('b', null, kt('Une incohérence repérée', 'One mismatch found')), h('span', null, kt('Alix a retiré la date non confirmée. Vérifier les dates avant chaque brouillon ?', 'Alix removed the unconfirmed date. Check dates before drafting?')), action('rule', state.rule ? kt('Règle simulée · Annuler', 'Rule simulated · Undo') : kt('Simuler cette règle', 'Try this rule'), { rule: !state.rule }))
+    case 'resources': return panel(row(main(kt('3,40 €', '€3.40')), h('span', null, kt('Estimation IA · 7 jours', 'AI estimate · 7 days'))), h('div', { className: 'mc-meter' }, h('div', { style: { width: 100 * 7 / 12 + '%' } })), row(h('b', null, kt('7 en local', '7 local')), h('span', null, kt('5 dans le cloud', '5 cloud'))), h('small', null, kt('Répartition des tâches, toutes missions confondues.', 'Task split across all missions.')))
+    case 'journal': return panel(
+      event(choice ? '14:00' : '13:58', 'Kaby', choice ? plan + kt(' · Rien envoyé', ' · Nothing sent') : kt('Horizon · Décision demandée', 'Horizon · Decision requested')),
+      event('13:54', 'Alix', kt('Correction du brouillon client', 'Client draft corrected')),
+      event('13:48', 'Sami', kt('Tests du tableau de bord reportés à lundi', 'Dashboard tests moved to Monday')),
+      event('13:32', 'Lina', kt('Vérification du devis', 'Quote review')),
+      event('13:15', 'Maya', kt('Création des visuels', 'Campaign artwork started')))
+  }
+}
+
+function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onResize, onRetry, useSample, onOpenRow, scenario, canRead }) {
   const root = useRef(null)
   const railRef = useRef(null)
   const inView = useInView(root)
@@ -2437,6 +2486,8 @@ function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch
       case 'board': body = h(BoardBody, common); break
       case 'carousel': body = h(CarouselBody, Object.assign({ railRef }, common)); break
       case 'approvals': body = h(ApprovalsBody, Object.assign({ railRef }, common)); break
+      case 'liveOperations': body = h(LiveOperations, { scenario, canRead, inView }); break
+      case 'missionSample': body = wd.section === 'operations' ? h(LiveOperations, { scenario, canRead: false, inView }) : h(MissionSample, { section: wd.section, scenario }); break
       case 'note': body = h(NoteBody, common); break
       case 'flow': body = h(FlowBody, common); break
       case 'sankey': body = h(SankeyBody, common); break
@@ -2461,7 +2512,7 @@ function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch
     ? (() => { const ls = Array.from(new Set(model.flowSources(wd).map((x) => (model.PROVIDERS[x.source.provider] ? filterWord(model.PROVIDERS[x.source.provider].label) : x.source.provider)))); return ls.length > 2 ? ls.length + ' ' + kt('sources', 'sources') : ls.join(' + ') })()
     : label
   const noteFoot = ((isNote || !bound) && !liveFlow) ? h('div', { className: 'kbdb-wf' }, h('span', { className: 'sp' }, Ic(wd.rules ? 'check' : 'pencil', 12), ' ', wd.rules ? kt('Ce que Kybernos fait toujours', 'What Kybernos always does') : isNote ? kt('Écrit ici, enregistré dans ce tableau de bord', 'Written here, saved in this dashboard') : (wd.type === 'flow' ? kt('Dessiné ici, enregistré dans ce tableau de bord', 'Drawn here, saved in this dashboard') : kt('Tes cartes, enregistrées dans ce tableau de bord', 'Cards are yours, saved in this dashboard')))) : null
-  const foot = noteFoot !== null ? noteFoot : h('div', { className: 'kbdb-wf' },
+  const foot = wd.type === 'missionSample' ? h('div', { className: 'kbdb-wf' }, kt('Simulation · Données fictives', 'Simulation · Fictional data')) : noteFoot !== null ? noteFoot : h('div', { className: 'kbdb-wf' },
     h('span', { className: 'kbdb-dot' + (status.state === 'error' ? ' err' : (status.partial || status.state === 'refreshing' ? ' warn' : '')) }),
     wd.source?.provider === 'agents.progress' && status.state === 'ok' && !status.sample && status.at ? h('span', { className: 'sp' }, footLabel + ' · ' + new Date(status.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) :
     h('span', { className: 'sp', title: status.table && status.table.meta.note ? status.table.meta.note : '' }, status.sample === true ? footLabel + ' · ' + kt('données d’exemple', 'sample data') : footLabel + ' · ' + (status.state === 'error' ? kt('illisible', 'unreadable') : (status.at ? kt('lu ', 'read ') + ago(status.at) : kt('lecture…', 'reading…'))) + (status.table && status.table.meta.note ? ' · ⓘ' : '')))
@@ -2526,6 +2577,12 @@ function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch
 /* ── the grid: widgets, edit mode, the tooltip ── */
 // The words of the shipped presets' filters, in French when the page is (a dashboard the agent writes brings its own words).
 const FILTER_FR = {
+  'Live Operations': 'Live Operations · Journal',
+  'Browse finished chat turns by date and replay them without running actions. Starts with sample data.': 'Consulte les échanges terminés par date et rejoue leur chronologie sans relancer les actions. Démarre en démo.',
+  Intelligence: 'Apprentissage',
+  'Mission Control · Demo': 'Mission Control · Démo',
+  'Studio Forma · Fictional data only. Compare two launch dates without sending a message. Choices reset when you leave.': 'Studio Forma · Données fictives. Compare deux dates de livraison sans envoyer de message. Les choix sont temporaires.',
+  'Kaby briefing': 'Briefing de Kaby', 'Live operations': 'Opérations en cours', 'Human decisions': 'Décisions humaines', 'My business': 'Mon activité', 'Resources': 'Ressources', 'Activity journal': 'Journal d’activité',
   'Write what matters here. Notes live in this dashboard.': 'Écris ici ce qui compte. Les notes restent dans ce tableau de bord.',
   'Active': 'Active', 'Last run': 'Dernier résultat',
   Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram',
@@ -2673,6 +2730,7 @@ const sampleChoice = {
 }
 
 function DashboardView ({ dash, fid, tick, edit, compact, flashIds, onChange, onAsk, onRetry }) {
+  const scenario = useState({ choice: '', rule: false })
   const [tip, setTip] = useState(null)
   const filters = Array.isArray(dash.filters) ? dash.filters : []
   const [asked, setAsked] = useState(() => (fid ? filterChoices.get(fid) : {}))
@@ -2713,6 +2771,7 @@ function DashboardView ({ dash, fid, tick, edit, compact, flashIds, onChange, on
       h('button', { type: 'button', className: 'kbdb-btn sm', onClick: toggleSample }, kt('Voir mes vraies données', 'Show my real data'))) : null,
     h('div', { className: 'kbdb-grid' + (edit ? ' kbdb-edit' : ''), 'data-kb': 'dashboards-grid' },
       widgets.map((w, i) => h(Widget, {
+        scenario, canRead: Boolean(fid) && !edit && !useSample,
         key: w.id + ':' + tick + (useSample ? ':s' : ''), wd: w, index: i, tick, edit, compact: compact === true, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick, useSample, onOpenRow: setDrawer,
         onPatch: (patch) => setW(w.id, patch), onRemove: () => remove(w.id), onMove: move, onWiden: (d) => widen(w.id, d),
         // A strip widget is pinned to three columns on the wide page: once the person gives it another width through the
@@ -2797,6 +2856,12 @@ function miniGlyph (s) {
       return [0, 1, 2].map((i) => '<rect class="mi-ink" x="4" y="' + (5 + i * 8) + '" width="16" height="3" rx="1.5"/>' + [0, 1, 2, 3, 4, 5].map((k) => '<rect class="' + (i === 1 && k === 3 ? 'kbdb-tone-err' : 'kbdb-tone-ok') + '" x="' + (24 + k * 3.6) + '" y="' + (4 + i * 8) + '" width="2.4" height="5" rx=".8"/>').join('')).join('')
     case 'tiles':
       return [0, 1, 2, 3, 4, 5].map((i) => '<rect x="' + (3 + (i % 3) * 14.5) + '" y="' + (4 + Math.floor(i / 3) * 12) + '" width="13" height="10" rx="2" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + ((i % 5) + 1) + '" x="' + (4.5 + (i % 3) * 14.5) + '" y="' + (6.5 + Math.floor(i / 3) * 12) + '" width="5" height="5" rx="1.2"/>').join('')
+    case 'liveOperations':
+      return '<path class="mi-line" d="M4 5Q8 5 13 15L4 15M4 25Q8 25 13 15Q19 15 24 7H31M13 15Q19 15 24 23H31"/>'
+        + '<circle class="kbdb-s1" cx="13" cy="15" r="3.5"/>'
+        + [[4,5],[4,15],[4,25],[24,7],[31,7],[24,23],[31,23]].map(([x,y],i)=>`<circle class="kbdb-s${i%4+1}" cx="${x}" cy="${y}" r="1.8"/>`).join('')
+        + [5,11,17,23].map(y=>`<rect class="mi-dim" x="36" y="${y}" width="10" height="3" rx="1"/>`).join('')
+    case 'missionSample':
     case 'note':
       return '<rect class="mi-ink" x="5" y="6" width="26" height="2.6" rx="1.3"/><rect class="mi-dim" x="5" y="12" width="36" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="17" width="31" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="22" width="20" height="2.2" rx="1.1"/>'
     case 'flow':
@@ -3037,7 +3102,7 @@ function DashboardsPage (props) {
     h('span', { className: 'kbdb-gmeta' }, h('span', { className: 'kbdb-pill' }, d.widgets + ' widgets'), h('span', { className: 'kbdb-pill' }, d.sources.length + ' ' + kt('sources', 'sources')), h('span', { className: 'kbdb-pill' }, d.by === 'agent' ? kt('par l’IA', 'by AI') : (d.by === 'preset' ? kt('depuis un modèle', 'from a preset') : kt('par toi', 'by you'))), d.hidden ? h('span', { className: 'kbdb-pill' }, kt('masqué', 'hidden')) : null))
   const presetCard = (p, i) => h('article', { key: p.id, className: 'kbdb-gcard', style: { '--i': Math.min(i, 8) }, 'data-kb': 'dashboards-preset', 'data-id': p.id, 'data-template': p.template ? p.template.id : undefined },
     h(Mini, { shape: p.shape }), h('div', { className: 'gh' }, h('h3', null, filterWord(p.name))), h('p', null, filterWord(p.desc)),
-    h('span', { className: 'kbdb-gmeta' }, p.template ? h('span', { className: 'kbdb-pill tpl', 'data-kb': 'preset-template' }, p.template.name) : null, h('span', { className: 'kbdb-pill' }, p.widgets + ' widgets'), h('span', { className: 'kbdb-pill' }, p.sources.length + ' ' + kt('sources', 'sources'))),
+    h('span', { className: 'kbdb-gmeta' }, p.template ? h('span', { className: 'kbdb-pill tpl', 'data-kb': 'preset-template' }, p.template.name) : null, h('span', { className: 'kbdb-pill' }, p.widgets + (p.widgets === 1 ? ' widget' : ' widgets')), h('span', { className: 'kbdb-pill' }, p.id === 'live-operations' ? kt('Lecture seule', 'Read only') : p.sources.length + ' ' + kt('sources', 'sources'))),
     h('div', { className: 'acts' }, h('button', { type: 'button', className: 'kbdb-btn sm', 'data-act': 'use-preset', onClick: () => usePreset(p) }, kt('Utiliser ce modèle', 'Use this preset'))))
 
   let body

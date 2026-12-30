@@ -769,6 +769,8 @@ export const WIDGETS = {
   kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
   board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), thumb = optional field drawn as a picture on top of each pipeline card: a files field or a text field whose value is an image URL (http(s), a site path, or a relative picture path served by this bundle\'s capture route). Defaults to the first files column, then to the first listColumns entry with format "image". filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format? (number|compact|percent|image),bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
   table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent|image),bar?}] (the first is the row label). format:"image" draws a text field that holds an image URL (http(s), a site path, or a relative picture path served by this bundle\'s capture route) as a thumbnail, falling back to its text when the picture cannot be loaded. sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
+  liveOperations: { w: 12, h: 8, bound: false, about: 'Interactive sample map. Only on explicit selection in a saved dashboard: read finished chat turns live or replay a period. No execution.' },
+  missionSample: { w: 4, h: 4, bound: false, about: 'Fictional Studio Forma demo only. Never use for real data. Section: briefing, operations, decision, business, learning, resources or journal.' },
   note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
   carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
   flow: { w: 12, h: 5, bound: false, about: 'Nodes and links, like a pipeline. nodes:[{id,t,k,s,sub,x,y,bind?}] s = ok | warn | fail | run | idle; edges:[[from,to,"f"?]] ("f" = on failure). A node can show a live number: bind:{source:{provider,params},metric:{agg,field,where},template:"{v} runs",warnAbove?,failAbove?} (the node\'s state turns warn/fail above the threshold). x 0..780, y 0..160, a node is 180x56.' },
@@ -838,6 +840,16 @@ function cleanWidget (raw, i, errors, usedIds) {
   }
   const field = (key, d) => { const v = cut(raw[key], 40); return v !== '' ? v : d }
   switch (type) {
+    case 'liveOperations':
+      w.section = 'operations'
+      break
+    case 'missionSample':
+      if (!['briefing', 'operations', 'decision', 'business', 'learning', 'resources', 'journal'].includes(raw.section)) {
+        errors.push(at + ': unknown mission sample section, dropped')
+        return null
+      }
+      w.section = raw.section
+      break
     case 'card': {
       w.metric = cleanMetric(raw.metric, 'count')
       w.format = FORMATS.includes(raw.format) ? raw.format : 'number'

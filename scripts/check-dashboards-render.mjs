@@ -133,6 +133,150 @@ const walk = async (page) => {
   await settle(page)
 }
 const shot = (page, name, opts) => page.screenshot({ path: join(out, name + '.png'), fullPage: !(opts && opts.viewport) })
+if (process.argv.includes('--operations')) {
+  try {
+    const { page } = await open({ width: 1280, height: 900 })
+    page.setDefaultTimeout(5000)
+    await page.evaluate(() => {
+      window.__KB_LANG_RESOLVE__ = () => 'fr'
+      const read = window.fetch
+      window.__turnReads = []
+      window.fetch = (url, opts) => {
+        if (!String(url).startsWith('/kybernos-log/turns?')) return read(url, opts)
+        window.__turnReads.push(opts.method)
+        const at = Date.now() - 60000
+        return Promise.resolve(Response.json({ ok:true, turns:[{ at, started:at-12000, tools:3, status:'completed' }] }))
+      }
+    })
+    await mount(page, PAGE)
+    const card = page.locator('[data-id="live-operations"]')
+    await card.scrollIntoViewIfNeeded()
+    await settle(page)
+    await card.evaluate(el => Promise.all(el.getAnimations({subtree:true}).filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))))
+    check('journal preview is visible and localized', await card.evaluate(el => getComputedStyle(el).opacity === '1' && el.innerText.includes('Lecture seule') && el.querySelectorAll('svg circle').length === 8))
+    await card.screenshot({path:join(out,'journal-card.png'), animations:'disabled'})
+    await card.locator('[data-act="use-preset"]').click()
+    await loaded(page)
+    await walk(page)
+    check('standalone preset opens just one operations widget', await page.locator('.kbdb-w').count() === 1 && await page.locator('[data-mc=operations]').count() === 1)
+    await page.locator('[data-ops=week]').click()
+    check('sample history is isolated', await page.locator('[data-ops=day]').count() === 7 && await page.evaluate(()=>!window.__turnReads.length))
+    await shot(page,'journal-native')
+    await page.locator('[data-ops=source]').click()
+    await page.locator('[data-ops=event]').first().waitFor()
+    check('recorded history is opt-in and read-only', await page.evaluate(()=>window.__turnReads.join() === 'GET') && await page.locator('[data-ops=split]').count() === 0)
+    check('no rendering errors', errors.length === 0, errors)
+    if (failed) process.exitCode = 1
+  } finally { await browser.close() }
+  process.exit(process.exitCode || 0)
+}
+if (process.argv.includes('--mission')) {
+  try {
+    const { page } = await open({ width: 1260, height: 1100 })
+    page.setDefaultTimeout(5000)
+    await page.evaluate(() => { window.__KB_LANG_RESOLVE__ = () => 'fr' })
+    await mount(page, PAGE)
+    await page.locator('[data-id="mission-control-sample"] [data-act="use-preset"]').click()
+    await loaded(page)
+    await walk(page)
+    await shot(page, 'mission-gallery')
+    check('seven fictional panels', await page.locator('[data-mc]').count() === 7)
+    const total = () => page.locator('[data-ops=total]').innerText()
+    const logos = await page.locator('.op-map [data-ops-app]').evaluateAll(nodes => [...new Set(nodes.map(n => n.dataset.opsApp))].sort().join(','))
+    check('sample map embeds six app marks', logos === 'Calendar,Figma,Gmail,Meet,Slack,Stripe', logos)
+    check('app marks stay inside their orbs', await page.locator('.op-map [data-ops-app]').evaluateAll(nodes => nodes.every(node => {
+      const { width, height } = node.getBoundingClientRect()
+      return Math.min(width, height) > 4 && Math.max(width, height) < 24
+    })))
+    await page.locator('[data-ops=replay]').click()
+    const timeline = page.locator('[data-ops=seek]')
+    await timeline.press('End')
+    check('full sample costs are counted once', (await total()).includes('0,52') && await page.locator('[data-ops=cost]').count() === 14)
+    await timeline.press('Home')
+    check('rewind drops future costs', (await total()).includes('0,01'))
+    await page.locator('[data-ops=yesterday]').click()
+    check('yesterday shows five events without a delivery decision', await page.locator('[data-ops=event]').count() === 5 && await page.locator('[data-ops=split]').count() === 0)
+    await page.locator('[data-ops=week]').click()
+    check('week groups 29 events under seven day headers', await page.locator('[data-ops=event]').count() === 29 && await page.locator('[data-ops=day]').count() === 7)
+    await page.locator('[data-ops=sample]').click()
+    const click = key => page.locator('[data-mc-action="' + key + '"]').click()
+    const text = key => page.locator('[data-mc="' + key + '"]').innerText()
+    const first = await text('journal')
+    await page.evaluate(() => { window.__demoCalls = []; window.fetch = async url => { window.__demoCalls.push(String(url)); throw Error('Unexpected request') } })
+    await click('split')
+    check('staged release updates the journal', (await text('journal')).includes('vendredi'))
+    await click('change'); await click('monday')
+    check('full release updates the briefing', (await text('briefing')).includes('complète lundi'))
+    await click('rule'); await click('reset')
+    check('replay resets both choices', await text('journal') === first && (await text('learning')).includes('Simuler'))
+    check('no demo writes or reads', await page.evaluate(() => window.__demoCalls.length === 0))
+    await page.evaluate(() => {
+      const now = Date.now()
+      const turn = (session, minutes, status) => {
+        const at = now - minutes * 60000
+        return { session, at, started: at - 15000, status, tools: 2 }
+      }
+      const turns = [turn('old', 25 * 60, 'completed'), turn('one', 20, 'completed'), turn('two', 5, 'failed')]
+      const titles = Object.fromEntries(turns.map(t => [t.session, 'PRIVATE-TITLE-' + t.session]))
+      window.__opsCalls = []
+      // The gallery independently polls its dashboard revision while the widget is mounted.
+      window.__shellRead = (url, method) => method === 'GET' && String(url).split('?')[0] === '/kybernos-dashboards/state'
+      window.fetch = async (url, init) => {
+        const method = init?.method || url?.method || 'GET'
+        if (window.__shellRead(url, method)) return Response.json({ ok: false })
+        const allowed = method === 'GET' && /^\/kybernos-log\/turns\?hours=\d+$/.test(String(url))
+        window.__opsCalls.push(allowed || method + ' ' + url)
+        if (!allowed) throw Error('Unexpected operations request')
+        // Deliberately include the older turn to exercise the client-side replay cutoff.
+        return Response.json({ ok: true, turns, titles })
+      }
+    })
+    const events = page.locator('[data-ops=event]')
+    const privateTitlesHidden = () => page.evaluate(() => !document.body.innerHTML.includes('PRIVATE-TITLE-'))
+    await page.locator('[data-ops=live]').click()
+    await events.first().waitFor()
+    check('live operations hide private titles', await privateTitlesHidden())
+    check('unpriced turns inherit neither app marks nor sample prices', (await total()).includes('indisponible') && await page.locator('[data-ops-app],[data-ops=cost]').count() === 0)
+    await page.locator('[data-ops=replay]').click()
+    const seek = page.locator('[data-ops=seek]')
+    await seek.waitFor()
+    check('replay starts on the first event', await events.count() === 1)
+    await seek.press('End')
+    check('24-hour replay includes only the two recent turns', await events.count() === 2)
+    check('replay hides private titles', await privateTitlesHidden())
+    await events.last().click()
+    check('inspection freezes the timeline on the chosen event', await seek.inputValue() === '0' && await page.locator('[data-ops=split]').count() === 0)
+    const local = minutes => page.evaluate(m => {
+      const d = new Date(Date.now() - m * 60000)
+      return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+    }, minutes)
+    const dates = page.locator('[data-mc=operations] input[type=datetime-local]')
+    await page.locator('[data-ops=custom]').click()
+    await dates.first().fill(await local(10))
+    await dates.last().fill(await local(15))
+    check('reversed replay period cannot be applied', await page.locator('[data-ops=apply]').isDisabled())
+    await dates.last().fill(await local(1))
+    await page.locator('[data-ops=apply]').click()
+    await events.first().waitFor()
+    check('custom period selects just the recent failure', await events.count() === 1 && (await events.first().innerText()).toLowerCase().includes('échec'))
+    await page.locator('[data-ops=sample]').click()
+    await page.evaluate(() => {
+      window.fetch = (url, opts) => new Promise((resolve, reject) => {
+        if (window.__shellRead(url, opts?.method || 'GET')) return reject(Error('shell read'))
+        window.__opsCalls.push(opts.method === 'GET' && url.startsWith('/kybernos-log/turns?hours='))
+        opts.signal.addEventListener('abort', () => { window.__opsAborted = true; reject(Error('aborted')) })
+      })
+    })
+    await page.locator('[data-ops=live]').click()
+    await page.locator('[data-ops=pause]').click()
+    await page.waitForFunction(() => window.__opsAborted)
+    check('pause interrupts an in-flight live read', await page.evaluate(() => window.__opsAborted))
+    check('operations only read turn history, never write', await page.evaluate(() => window.__opsCalls.length > 0 && window.__opsCalls.every(x => x === true)), await page.evaluate(() => window.__opsCalls))
+    check('no rendering errors', errors.length === 0, errors)
+    if (failed) process.exitCode = 1
+  } finally { await browser.close() }
+  process.exit(process.exitCode || 0)
+}
 if (process.argv.includes('--progress')) {
   try {
     const made = JSON.parse((await hostCall('POST', '/kybernos-dashboards/preset', JSON.stringify({ preset: 'quiet-progress' }))).body)
