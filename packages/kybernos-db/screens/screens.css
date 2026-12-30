@@ -344,15 +344,15 @@ html.kbsc :is(.hd h1,.appsw,.gt b,.bt.dark,.si.on,dialog h2){font-weight:500;let
   html.kbsc .pk .hd h1{flex-basis:5em}
   html.kbsc .pk .hd [data-a=shut]{margin-inline-start:auto}
 }
-/* A framed phone leaves about 332px: keep the add button with the toolbar. */
+/* Keep the title next to the 44px menu and reserve up to 6px for the gap. */
 @media(max-width:380px){
   html.kbsc #main>.hd:has(.split){column-gap:3px;padding-inline:6px}
   html.kbsc #main>.hd:has(.split) .split{margin-inline-start:auto}
-  html.kbsc #main>.hd:has(>.seg):has(>.bt.dark) h1.w{flex-basis:calc(100% - 44px)}
+  html.kbsc #main>.hd:has(>.seg):has(>.bt.dark) h1.w{flex-basis:calc(100% - 50px)}
   html.kbsc #main>.hd>.bt.dark{margin-inline-start:auto}
 }
 @media(max-width:320px){
-  html.kbsc #main>.hd:has(.split,>.bt.dark) h1.w{flex-basis:calc(100% - 44px)}
+  html.kbsc #main>.hd:has(.split,>.bt.dark) h1.w{flex-basis:calc(100% - 50px)}
 }
 /* Stack status and metadata in narrow lists, leaving room for the name and picture. */
 @media(max-width:360px){

@@ -44,7 +44,8 @@ test('screens.css carries the 400/500 type hierarchy and wrapping mobile titles'
   assert.ok(mobile.includes('html.kbsc.hdh1{flex:11auto;min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere'))
   assert.ok(mobile.includes('html.kbsc.hdh1.w>span{min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}'))
   assert.ok(!mobile.includes('flex:11100%'), 'mobile header does not force a second row')
-  assert.match(H, /\.hd:has\(>\.seg\):has\(>\.bt\.dark\) h1\.w\{flex-basis:calc\(100% - 44px\)/, 'on framed phones, keep the view picker and creation control together')
+  assert.match(H, /\.hd:has\(>\.seg\):has\(>\.bt\.dark\) h1\.w\{flex-basis:calc\(100% - 50px\)/, 'keep the picker and creation control together below the menu and title')
+  assert.match(H, /\.hd:has\(\.split,>\.bt\.dark\) h1\.w\{flex-basis:calc\(100% - 50px\)/, 'narrow title leaves room for both the 44px menu and its gap')
   assert.match(H, /\.pk \.hd h1\{flex-basis:5em\}/, 'record titles can wrap without orphaning the Close button')
 })
 

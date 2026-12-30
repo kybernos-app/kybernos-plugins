@@ -47996,7 +47996,8 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
 .kba-module .kba-frame{grid-template-columns:minmax(0,1fr);border:0;border-radius:0}
 .kba-module .kba-main{grid-column:1;grid-row:1}
 .kba-module .kba-frame>[data-kb="module-side"]{position:absolute;inset:0 auto 0 0;width:280px;max-width:calc(100% - 44px);z-index:20;visibility:hidden;transform:translateX(-100%);transition:transform .18s ease,visibility .18s;background:var(--dsw-alias-bg-base,Canvas);box-shadow:0 12px 40px rgba(0,0,0,.28);border-right:1px solid var(--dsw-alias-border-l1)}
-.kba-module.kba-drawer-open .kba-frame>[data-kb="module-side"]{transform:none;visibility:visible}
+/* Make Home focusable in the opening frame, even after a desktop-to-phone resize. */
+.kba-module.kba-drawer-open .kba-frame>[data-kb="module-side"]{transform:none;visibility:visible;transition-property:transform}
 .kba-module .kba-burger{display:inline-grid;min-width:44px;min-height:44px}
 .kba-module [data-kb="module-side"]>nav>button.si,
 .kba-module [data-kb="module-side"]>nav>.kb-modacts .kb-ask,

@@ -202,9 +202,10 @@ def journey(p, f, key, theme):
         info=inspect(f,key)
         assert info['overflow']<=1 and not info['clipped'], (key,width,info)
         menu = find('header.hd [data-kb="module-menu"]' if key=='tasks' else 'header.hd .burger')
-        if key=='tasks':
-            mid = lambda box: box['y']+box['height']/2
-            assert abs(mid(menu.bounding_box())-mid(find('header.hd h1').bounding_box()))<2, 'mobile title alignment'
+        mid = lambda box: box['y']+box['height']/2
+        delta = abs(mid(menu.bounding_box())-mid(find('header.hd h1').bounding_box()))
+        measurements.append(dict(kind='title',module=key,theme=theme,width=width,delta=delta))
+        assert delta<2, ('mobile title alignment',key,width,delta)
         menu.click()
         find('[data-a="nav:home"]').wait_for()
         side = find('[data-kb="module-side"]' if key=='tasks' else '#side')

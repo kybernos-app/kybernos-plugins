@@ -79,6 +79,11 @@ for (const [renderer, file, query, trigger, launcher] of [
   }
 })
 
+test('opening the drawer animates position but never delays focusability', () => {
+  const styles = read('../../sources/kybernos-plugin-client/28-workspace-settings.js')
+  assert.match(styles, /\.kba-module\.kba-drawer-open \.kba-frame>\[data-kb="module-side"\]\{transform:none;visibility:visible;transition-property:transform\}/)
+})
+
 test('opening the drawer focuses Home but never steals a focus already inside', () => {
   const auto = read('../../sources/kybernos-plugin-client/18-team-automations.js')
   const effect = auto.slice(auto.indexOf('const first = focusables()[0]', auto.indexOf('const [drawerOpen,')), auto.indexOf('const onKey = (e)', auto.indexOf('const [drawerOpen,')))
