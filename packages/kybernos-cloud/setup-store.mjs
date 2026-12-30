@@ -352,18 +352,26 @@ async function editLessons (dir, edit) {
 
 // ── putting a setup in place ────────────────────────────────────────────────────────────────────────────────────────
 const stageName = () => '.setup-' + randomBytes(6).toString('hex')
+const skillIdentity = (st) => ({ ino: String(st.ino), dev: String(st.dev), birth: String(st.birthtimeNs) })
+const skillStat = (dir) => fsp.lstat(dir, { bigint: true }).catch((e) => { if (e.code !== 'ENOENT') throw e; return null })
 const copyTree = async (from, to, { rename = (rel) => rel, stage = stageName(), beforeMove } = {}) => {
   // Made beside its place and moved in one step: a folder is there whole, or not at all.
   const tmp = join(dirname(to), stage)
+  await fsp.mkdir(tmp, { mode: 0o700 }) // Exclusive: never copy into a recycled path.
   try {
+    const reserved = beforeMove ? skillIdentity(await skillStat(tmp)) : null
     for (const rel of await walk(from)) {
       const target = join(tmp, rename(rel))
       await fsp.mkdir(dirname(target), { recursive: true })
       await fsp.copyFile(join(from, rel), target)
     }
-    if (beforeMove) await beforeMove(tmp)
+    if (beforeMove) await beforeMove(tmp, reserved)
     await fsp.rename(tmp, to)
-  } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }); throw e }
+  } catch (e) {
+    // Journalled skills use the same ownership checks on failure as on restart.
+    if (!beforeMove) await fsp.rm(tmp, { recursive: true, force: true })
+    throw e
+  }
 }
 const quoted = (s) => JSON.stringify(s)
 /** `kyber.yml` with another id and name, and its skills by the names they have here. Only those lines change. */
@@ -426,13 +434,16 @@ export async function applySetup ({ home, dir, manifest, groups, deps = {}, clou
           const pending = { key: name, stage: stageName() }
           journal.pending = pending
           await save(journal)
-          await copyTree(from, to, { stage: pending.stage, beforeMove: async (tmp) => {
-            pending.ino = String((await fsp.lstat(tmp, { bigint: true })).ino)
-            pending.hash = await treeHash(tmp)
+          await copyTree(from, to, { stage: pending.stage, beforeMove: async (tmp, reserved) => {
+            Object.assign(pending, reserved)
+            pending.hash = await treeHash(from)
             await save(journal)
+            if ((await treeHash(tmp)) !== pending.hash) throw new SetupError('damaged')
+            const st = await skillStat(tmp)
+            if (!st?.isDirectory() || !sameSkill(st, pending) || await exists(to)) throw new SetupError('busy')
           } })
           delete journal.pending
-          await note({ kind: 'skill', key: name, name, hash: pending.hash })
+          await note({ kind: 'skill', key: name, name, ino: pending.ino, dev: pending.dev, birth: pending.birth, hash: pending.hash })
           count('added', 'skills')
           break
         }
@@ -665,26 +676,50 @@ export async function checkSetup ({ home, journal }) {
   return wrong
 }
 
-/**
- * Takes an import back, last change first. What it made goes, unless somebody changed it since: that is kept and named in `kept`. `force` is for an import that just failed: nobody can have
- * touched anything.
- */
+const sameSkill = (st, entry) => Object.entries(skillIdentity(st)).every(([k, v]) => entry[k] === v)
+
+/** Reject malformed journals before undoing even the first entry. */
+export function validJournal (journal, id) {
+  if (!plain(journal) || journal.v !== 1 || journal.id !== id || !Array.isArray(journal.done)) return false
+  const p = journal.pending
+  if (p !== undefined && (!plain(p) || typeof p.key !== 'string' || !SKILL.test(p.key) || !/^\.setup-[a-f0-9]{12}$/.test(p.stage))) return false
+  return journal.done.every((e) => {
+    if (!plain(e)) return false
+    if (e.kind === 'settings') return plain(e.values) && Object.keys(e.values).every((k) => SETTINGS.includes(k))
+    if (e.kind === 'instructions') return typeof e.before === 'string' && typeof e.after === 'string'
+    if (e.kind === 'automations') return Array.isArray(e.tasks) && e.tasks.every((t) => plain(t) && typeof t.id === 'string')
+    if (typeof e.key !== 'string' || !e.key || UNSAFE.includes(e.key)) return false
+    if (e.kind === 'skill') return SKILL.test(e.key) && /^[a-f0-9]{64}$/.test(e.hash)
+    if (e.kind === 'team') return TEAM_ID.test(e.key) && e.key !== 'default'
+    if (e.kind === 'lessons') return TEAM_ID.test(e.key) && Array.isArray(e.lines)
+    if (e.kind === 'db' || e.kind === 'business') return ULID.test(e.key)
+    if (e.kind === 'workspace') return typeof e.path === 'string'
+    return e.kind === 'workspace-instructions' || e.kind === 'workspace-memory'
+  })
+}
+
+/** Take changes back in reverse order. Even forced recovery must not delete a replacement skill. */
 export async function undoSetup ({ home, journal, deps = {}, save = async () => {}, force = false }) {
   if (journal.state === 'undone') return { kept: [] }
   const at = places(home)
   const kept = []
   const keep = (group, name) => { kept.push({ group, name }) }
+  const removeSkill = async (key, entry) => {
+    const dir = join(at.skills, key)
+    const st = await skillStat(dir)
+    if (!st) return
+    // Old journals support normal hash-based undo, but cannot prove ownership on restart.
+    const matches = (s) => s?.isDirectory() && ((!force && entry.ino === undefined && !entry.stage) || sameSkill(s, entry))
+    if (!matches(st) || (await treeHash(dir)) !== entry.hash || !matches(await skillStat(dir))) {
+      if (!kept.some((k) => k.group === 'skills' && k.name === entry.key)) keep('skills', entry.key)
+      return
+    }
+    await fsp.rm(dir, { recursive: true, force: true })
+  }
   const pending = journal.pending
   if (pending && SKILL.test(pending.key) && /^\.setup-[a-f0-9]{12}$/.test(pending.stage)) {
-    const dir = join(at.skills, pending.key)
-    const stage = join(at.skills, pending.stage)
-    const st = await fsp.lstat(dir, { bigint: true }).catch((e) => { if (e.code !== 'ENOENT') throw e; return null })
-    if (st !== null) {
-      // Move back first: a second stop during deletion leaves only scratch data.
-      if (st.isDirectory() && String(st.ino) === pending.ino && (await treeHash(dir)) === pending.hash) await fsp.rename(dir, stage)
-      else keep('skills', pending.key)
-    }
-    await fsp.rm(stage, { recursive: true, force: true })
+    await removeSkill(pending.key, pending)
+    await removeSkill(pending.stage, pending)
     delete journal.pending
   }
   // A workspace somebody uses stays whole, with the instructions and the memory it came with.
@@ -698,10 +733,8 @@ export async function undoSetup ({ home, journal, deps = {}, save = async () => 
   }
   for (const e of journal.done.slice().reverse()) {
     if (e.kind === 'skill') {
-      const dir = join(at.skills, e.key)
-      if (!(await exists(dir))) continue
-      if (force || (await treeHash(dir)) === e.hash) await fsp.rm(dir, { recursive: true, force: true })
-      else keep('skills', e.name)
+      if (!SKILL.test(e.key)) throw new SetupError('damaged')
+      await removeSkill(e.key, e)
     } else if (e.kind === 'team') {
       const dir = join(at.teams, e.key)
       if (!(await exists(dir))) continue

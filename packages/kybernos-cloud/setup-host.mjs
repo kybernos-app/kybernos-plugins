@@ -18,7 +18,7 @@ import * as fsp from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { GROUPS, applySetup, checkSetup, collectSetup, groupsOf, undoSetup } from './setup-store.mjs'
+import { GROUPS, applySetup, checkSetup, collectSetup, groupsOf, undoSetup, validJournal } from './setup-store.mjs'
 import { PART_BYTES, PASSPHRASE_MIN, SETUP_EXT, SETUP_MAX_BYTES, SetupError, digestFile, joinSetup, openSetup, readHeader, setupPath, splitSetup, writeSetup } from './setup-pack.mjs'
 
 /** The word a cloud computer says when its image can take a setup (services/computer-image/reporter.mjs). */
@@ -106,7 +106,11 @@ export function createSetupHost (deps) {
     }
     const old = async (dir, keep) => {
       const list = []
-      for (const name of await fsp.readdir(dir).catch(() => [])) { const st = await fsp.stat(join(dir, name)).catch(() => null); if (st !== null) list.push({ name, at: st.mtimeMs }) }
+      for (const name of await fsp.readdir(dir).catch(() => [])) {
+        if (dir === join(root(), 'journals') && (!name.endsWith('.json') || !['done', 'undone'].includes(readJson(join(dir, name))?.state))) continue
+        const st = await fsp.stat(join(dir, name)).catch(() => null)
+        if (st !== null) list.push({ name, at: st.mtimeMs })
+      }
       for (const x of list.sort((a, b) => b.at - a.at).slice(keep)) await fsp.rm(join(dir, x.name), { force: true })
     }
     await old(join(root(), 'safety'), SAFETY_KEPT)
@@ -155,24 +159,28 @@ export function createSetupHost (deps) {
   }
   const undoHere = async (id) => {
     const journal = UUID.test(String(id)) ? readJson(journalFile(id)) : null
-    if (!plain(journal) || !Array.isArray(journal.done)) throw new SetupError('nothing_to_undo')
+    if (!validJournal(journal, id)) throw new SetupError('nothing_to_undo')
     if (journal.state === 'undone') return { kept: [] }
     const { kept } = await undoSetup({ home: deps.home(), journal, deps: deps.store(), save: (j) => writeJson(journalFile(id), j) })
     return { kept: kept.slice(0, LEFT_MAX).map((k) => ({ group: k.group, name: text(k.name, 80) })) }
   }
 
   /** At start: an import that DSH's stop cut in two is taken back, so a computer is never left with half a setup. */
-  const recover = async () => {
+  const recover = () => inTurn(async () => {
     for (const name of await fsp.readdir(join(root(), 'journals')).catch(() => [])) {
       // A stop before writeJson's rename may leave a complete but uncommitted .tmp.
-      if (!name.endsWith('.json')) continue
+      if (!name.endsWith('.json')) { log('setup: ignored an uncommitted journal'); continue }
       const journal = readJson(join(root(), 'journals', name))
-      if (!plain(journal) || journal.state !== 'running' || !Array.isArray(journal.done) || !UUID.test(String(journal.id)) || (current !== null && current.id === journal.id)) continue
-      await undoSetup({ home: deps.home(), journal, deps: deps.store(), save: (j) => writeJson(journalFile(journal.id), j), force: true })
-      log('setup: an import cut by a restart was taken back')
+      const id = name.slice(0, -5)
+      if (!UUID.test(id) || !validJournal(journal, id)) { log('setup: invalid journal left untouched'); continue }
+      if (journal.state !== 'running') continue
+      try {
+        const { kept } = await undoSetup({ home: deps.home(), journal, deps: deps.store(), save: (j) => writeJson(journalFile(id), j), force: true })
+        log(kept.length ? 'setup: recovery preserved changed items: ' + kept.length : 'setup: an import cut by a restart was taken back')
+      } catch (e) { log('setup: recovery failed for one journal; will retry on restart') }
     }
     await tidy()
-  }
+  })
 
   // ── the other side of a direct copy (the runner of a cloud computer calls it) ───────────────────────────────────
   /** The files named by a job, moved from the mission's folder to the copy's. */
@@ -329,7 +337,7 @@ export function createSetupHost (deps) {
     row.canStop = false
     const open = join(dir, 'open')
     const manifest = await openSetup({ file, dir: open })
-    return { left, ...(await applyHere({ id: row.id, dir: open, manifest, groups, step: (s) => at(row, s === 'check' ? 'check' : 'apply', s === 'check' ? 92 : row.percent + 2) })) }
+    return { left, ...(await inTurn(() => applyHere({ id: row.id, dir: open, manifest, groups, step: (s) => at(row, s === 'check' ? 'check' : 'apply', s === 'check' ? 92 : row.percent + 2) }))) }
   }
 
   const view = (row) => (row === null || row === undefined ? null : {
@@ -416,7 +424,7 @@ export function createSetupHost (deps) {
     const { side, error } = await sideOf(last.to.id)
     if (error !== undefined) return { ok: false, error }
     const row = { ...rowOf('undo', side, side, []), undoes: last.id, canStop: false }
-    return start(row, async () => (side.cloud ? { kept: ((await ask(row, side.id, { op: 'undo', id: last.id })).answer.kept ?? []).filter(plain).slice(0, LEFT_MAX).map((k) => ({ group: String(k.group), name: text(k.name, 80) })) } : undoHere(last.id)))
+    return start(row, async () => (side.cloud ? { kept: ((await ask(row, side.id, { op: 'undo', id: last.id })).answer.kept ?? []).filter(plain).slice(0, LEFT_MAX).map((k) => ({ group: String(k.group), name: text(k.name, 80) })) } : inTurn(() => undoHere(last.id))))
   }
   const saveRoute = async (body) => {
     const groups = groupsIn(body?.groups)
@@ -497,7 +505,7 @@ export function createSetupHost (deps) {
     if (groups.length === 0) return { ok: false, error: 'invalid_request' }
     const from = { id: '', name: text(x.manifest.from?.name, 60), cloud: x.manifest.from?.cloud === true }
     const row = { ...rowOf('import', from, meSide(), groups), id: String(body.id), canStop: false, step: 'apply' }
-    const r = start(row, async () => ({ left: leftOf(x.manifest.left), ...(await applyHere({ id: row.id, dir: join(work(row.id), 'open'), manifest: x.manifest, groups, step: (s) => at(row, s === 'check' ? 'check' : 'apply', s === 'check' ? 92 : row.percent + 10) })) }))
+    const r = start(row, () => inTurn(async () => ({ left: leftOf(x.manifest.left), ...(await applyHere({ id: row.id, dir: join(work(row.id), 'open'), manifest: x.manifest, groups, step: (s) => at(row, s === 'check' ? 'check' : 'apply', s === 'check' ? 92 : row.percent + 10) })) })))
     // Taken: the folder goes with the copy, whatever comes of it.
     if (r.ok === true) opened.delete(row.id)
     return r

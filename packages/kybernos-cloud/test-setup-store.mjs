@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { openRegistry } from '../kybernos-db/store/index.mjs'
@@ -300,8 +300,9 @@ try {
     const dir = join(root, 'incoming')
     const items = ['alpha', 'beta'].map((key) => ({ group: 'skills', key }))
     for (const { key } of items) put(join(dir, 'skills', key, 'SKILL.md'), key)
-    for (const cut of ['after', 'before', 'staged', 'saved']) {
-      const { home } = computer('restart-' + cut)
+    for (const scenario of ['after', 'before', 'staged', 'saved', 'replaced', 'edited', 'recycled', 'occupied', 'retry']) {
+      const cut = ({ replaced: 'saved', edited: 'saved', recycled: 'staged', occupied: 'after', retry: 'saved' })[scenario] ?? scenario
+      const { home } = computer('restart-' + scenario)
       const file = join(home, 'journal.json')
       const skills = join(home, 'skills')
       const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
@@ -324,6 +325,40 @@ try {
       assert.equal(existsSync(join(skills, 'beta')), !local)
       if (local) put(join(skills, 'beta/SKILL.md'), 'beta') // Same content, different directory.
       const save = async (j) => put(file, j)
+      if (scenario === 'retry') {
+        await assert.rejects(undoSetup({ home, journal, force: true, save: async () => { throw new Error('interrupted') } }), /interrupted/)
+        assert.deepEqual(readdirSync(skills), [])
+        assert.equal(read(file).state, 'running')
+        put(join(skills, 'alpha/SKILL.md'), 'new')
+        const { kept } = await undoSetup({ home, journal: read(file), force: true, save })
+        assert.deepEqual(kept, [{ group: 'skills', name: 'alpha' }])
+        assert.equal(readFileSync(join(skills, 'alpha/SKILL.md'), 'utf8'), 'new')
+        continue
+      }
+      if (scenario === 'replaced' || scenario === 'edited') {
+        // Keep the old directories alive so the filesystem cannot reuse their inodes.
+        if (scenario === 'replaced') {
+          for (const { key } of items) renameSync(join(skills, key), join(home, key))
+          put(join(skills, 'alpha/SKILL.md'), 'alpha')
+        } else put(join(skills, 'alpha/SKILL.md'), 'edited')
+        put(join(skills, 'beta/SKILL.md'), 'local')
+        const before = tree(skills)
+        const { kept } = await undoSetup({ home, journal, force: true, save })
+        assert.deepEqual(tree(skills), before)
+        assert.deepEqual(kept.map((k) => k.name).sort(), ['alpha', 'beta'])
+        continue
+      }
+      if (scenario === 'recycled' || scenario === 'occupied') {
+        const stage = join(skills, journal.pending.stage)
+        if (scenario === 'recycled') renameSync(stage, join(home, 'old-stage'))
+        put(join(stage, 'SKILL.md'), 'local')
+        const { kept } = await undoSetup({ home, journal, force: true, save })
+        assert.equal(readFileSync(join(stage, 'SKILL.md'), 'utf8'), 'local')
+        assert.equal(kept.some((k) => k.name === 'beta'), true)
+        assert.equal(existsSync(join(skills, 'alpha')), false)
+        assert.equal(existsSync(join(skills, 'beta')), local)
+        continue
+      }
       await undoSetup({ home, journal, force: true, save })
       assert.deepEqual(readdirSync(skills), local ? ['beta'] : [])
       assert.equal(read(file).state, 'undone')
