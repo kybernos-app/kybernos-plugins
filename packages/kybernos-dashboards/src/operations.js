@@ -219,7 +219,7 @@ function OpsPlayer ({ real, selection, select, scenario, canRead, inView }) {
   return h('div',{ref:root,className:'kbdb-ops','data-mc':'operations'},
     h('div',{className:'op-left'},
       h('div',{className:'op-heading'},
-        h('div',{className:'op-bar op-title'},h('i',{className:'op-dot',style:paused?{background:'#efa122'}:{}}),'LIVE BUSINESS OPERATIONS',h('span',{style:{color:'var(--green)'}},recorded+' · '+(index+1)+' / '+events.length+opsKt('events')),h('span',{className:'op-total','data-ops':'total'},real ? opsKt('aiCostUnavailable') : opsKt('estAITotal')+(total===null?'—':opsCost(total)))),
+        h('div',{className:'op-bar op-title'},h('i',{className:'op-dot',style:paused?{background:'var(--amber)'}:{}}),'LIVE BUSINESS OPERATIONS',h('span',{style:{color:'var(--green)'}},recorded+' · '+(index+1)+' / '+events.length+opsKt('events')),h('span',{className:'op-total','data-ops':'total'},real ? opsKt('aiCostUnavailable') : opsKt('estAITotal')+(total===null?'—':opsCost(total)))),
         h('div',{className:'op-bar'},btn('sample',opsKt('sample'),()=>setMode('sample'),{'aria-pressed':mode==='sample'}),btn('live',canRead? opsKt('live'):opsKt('liveOffline'),()=>setMode('live'),{disabled:!canRead,'aria-pressed':!!live}),
           btn('replay','↺ Replay',()=>{
             if (!replay) return setMode(real?'history':'replay')
@@ -294,7 +294,7 @@ const operationsCSS = `
 .kbdb-ops .op-feed{background:var(--mist);border-left:1px solid var(--line);overflow:auto;padding:0 12px 12px}
 .kbdb-ops .op-feed>.op-bar{padding:13px 3px;border-bottom:1px solid var(--line);justify-content:space-between}
 .kbdb-ops .op-card{display:block;width:100%;text-align:left;background:var(--paper);border:1px solid var(--line);padding:11px 13px;border-radius:14px;margin-top:9px;font:12px/1.5 system-ui;overflow-wrap:anywhere}
-.kbdb-ops .op-card .op-bar{margin-bottom:5px;color:var(--green);text-transform:uppercase}
+.kbdb-ops .op-card .op-bar{margin-bottom:5px;color:var(--green)}
 .kbdb-ops time{margin-left:auto;font-weight:400;color:var(--kbdb-t2)}
 .kbdb-ops .op-alert{background:color-mix(in srgb,var(--paper),var(--kbdb-s4) 9%);border-color:var(--kbdb-s4)}
 .kbdb-ops .op-alert .op-bar{color:var(--amber)}
@@ -395,6 +395,6 @@ function OpsMap ({ events, index, inspect, moving, speed, compact }) {
     if(group.length) labels.push(h('g',{key:'t'+g,transform:`translate(${x} ${y})`},h('rect',{x:-51,y:-10,width:102,height:20,rx:10,fill:'var(--paper)',stroke:col,strokeOpacity:.5}),h('text',{y:3.5,style:{font:'600 10px ui-monospace,monospace',fill:g===2?'var(--amber)':'var(--kbdb-t1)'}},group[0].title)))
   })
   return h('svg',{ref:svg,viewBox:compact ? `${centers[focus.group][0]-146} ${centers[focus.group][1]-100} 292 200` : '0 0 850 410','aria-label':opsKt('sampleRoutes')},
-    h('path',{d:'M455 105H704V305H455Z',fill:'none',stroke:'#eea945',opacity:.32,strokeDasharray:'4 8'}),paths,labels,
+    h('path',{d:'M455 105H704V305H455Z',fill:'none',style:{stroke:'var(--amber)'},opacity:.32,strokeDasharray:'4 8'}),paths,labels,
     h('circle',{cx:268,cy:205,r:24,fill:'#2563eb',style:{filter:'drop-shadow(0 0 15px #2563eb80)'}}),h('text',{x:268,y:213,style:{fontSize:23,fill:'white'}},'K'),h('text',{x:268,y:245},'Kaby'),h('text',{x:268,y:258,className:'op-sub'},opsKt('chiefOfStaff')))
 }

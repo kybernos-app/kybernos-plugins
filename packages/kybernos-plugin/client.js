@@ -49617,7 +49617,7 @@ body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-al
 .kbac-page{display:flex;flex-direction:column;gap:20px;max-width:720px;min-width:0;margin-inline:0}
 .kbac-head{display:flex;flex-direction:column;min-width:0}
 .kbac-group{display:flex;flex-direction:column;gap:4px;min-width:0}
-.kbac-group-title{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary)}
+.kbac-group-title{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--dsw-alias-label-tertiary)}
 .kbac-list{display:flex;flex-direction:column}
 .kbac-row{display:flex;align-items:center;flex-wrap:wrap;gap:16px;padding:16px 0;border-top:1px solid var(--dsw-alias-border-l1);min-width:0;max-width:100%}
 .kbac-row-txt{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%;flex:1 1 auto}

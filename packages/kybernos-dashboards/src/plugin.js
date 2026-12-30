@@ -135,7 +135,7 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-mc{display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere;line-height:1.45;font-variant-numeric:tabular-nums}
 .kbdb-mc .mc-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .kbdb-mc .mc-row>span{color:var(--kbdb-t2)}
-.kbdb-mc .mc-main{font-size:clamp(16px,5cqw,22px);font-weight:650;letter-spacing:-.02em}
+.kbdb-mc .mc-main{font-size:20px;font-weight:650;letter-spacing:-.02em}
 .kbdb-mc .mc-line{display:grid;grid-template-columns:46px minmax(50px,95px) 1fr;gap:10px;border-bottom:1px solid var(--kbdb-b1);padding-bottom:5px}
 .kbdb-mc time,.kbdb-mc small{color:var(--kbdb-t2);font-size:12px}
 .kbdb-mc .mc-meter{height:10px;background:var(--kbdb-s3);overflow:hidden;border-radius:6px}
