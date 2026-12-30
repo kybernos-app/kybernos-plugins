@@ -272,7 +272,11 @@ eq('a paused webhook test is explained', mod.kbTaskError('automation paused', en
   eq('the clone goes through kbCloneDefinition', page.indexOf('kbCloneDefinition(t, nom)') >= 0, true)
   eq('the French placeholder is gone from the page', page.indexOf("placeholder: 'Rapport hebdo") < 0, true)
   eq('the list is filtered through kbTasksList', page.indexOf('const list = kbTasksList(tasks)') >= 0, true)
-  eq('an automation can be deleted, from the row and from its page, always after a confirmation', (page.match(/askDelete\(/g) || []).length === 2 && page.indexOf('KbConfirm, {') >= 0 && page.indexOf('await act(\'delete\', id)') >= 0, true)
+  // Three confirmed delete paths: the page's detail button, the page's more menu and the row's quick trash.
+  const askDeleteCalls = page.split('\n').filter((l) => /askDelete\(/.test(l))
+  const inDeleteHandler = (l) => /askDelete\(/.test(l) && /(?:onClick|run):/.test(l) && /(?:detail-delete|action-delete)/.test(l)
+  eq('an automation can be deleted from the row, the detail button and the page menu, always through the confirmation', askDeleteCalls.length === 3 && askDeleteCalls.every(inDeleteHandler) && page.indexOf('KbConfirm, {') >= 0 && page.indexOf('await act(\'delete\', id)') >= 0, true)
+  eq('...and askDelete opens KbConfirm instead of deleting directly', /const askDelete = \(id, name, core\) => setConfirm\(\{/.test(page) && /onConfirm: async \(\) => \{ await act\('delete', id\)/.test(page), true)
   // (the Team tab has its own confirmation, for retiring: it is in its own block, tested by test-team-automations-client.mjs)
   eq('the confirmation is rendered by the list view AND by the page of an automation', (page.replace(/\n    \/\/ <kbta-block>[\s\S]*?\n    \/\/ <\/kbta-block>\n/, '').match(/h\(KbConfirm, \{/g) || []).length === 2, true)
   eq('regenerating and revoking a webhook ask first', page.indexOf('tasks.hook.regen.title') >= 0 && page.indexOf('tasks.hook.revoke.title') >= 0 && page.indexOf('onClick: genHook }, kbt(\'tasks.hook.regen\')') < 0 && page.indexOf('onClick: revokeHook }') < 0, true)

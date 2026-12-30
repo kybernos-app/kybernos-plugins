@@ -2149,6 +2149,109 @@ window.__ModuleLoader__.load({
         // ── src/operations.js
         // Local brand paths: Iconify Logos (gilbarbara/logos), Stripe glyph from Simple Icons v13.
         // Only fixed fill/path pairs, never external markup or a network request.
+        // Bilingual strings of the live operations player: [French, English], resolved through the bundle's kt(fr, en).
+        const OPS_FR_EN = {
+          failed: ['Échec', 'Failed'],
+          completedTurn: ['Tour terminé', 'Completed turn'],
+          toolCalls: [' appels d’outils', ' tool calls'],
+          startAndDurationUnknown: ['Début et durée inconnus', 'Start and duration unknown'],
+          today: ['Aujourd’hui', 'Today'],
+          yesterday: ['Hier', 'Yesterday'],
+          d7Days: ['7 jours', '7 days'],
+          d30Days: ['30 jours', '30 days'],
+          loading: ['Lecture…', 'Loading…'],
+          journalUnavailable: ['Journal indisponible', 'Journal unavailable'],
+          noEventsInThisPeriod: ['Aucun événement sur cette période', 'No events in this period'],
+          chatHistory: ['Journal des chats', 'Chat history'],
+          sampleData: ['Données fictives', 'Sample data'],
+          events: [' événements', ' events'],
+          aiCostUnavailable: ['Coût IA indisponible', 'AI cost unavailable'],
+          estAITotal: ['Cumul IA estimé : ', 'Est. AI total: '],
+          sample: ['Démo', 'Sample'],
+          live: ['Direct', 'Live'],
+          liveOffline: ['Direct hors ligne', 'Live offline'],
+          fullJournal: ['Tout le journal', 'Full journal'],
+          replaySample: ['Revoir la démo', 'Replay sample'],
+          replayMyChats: ['Revoir mes chats', 'Replay my chats'],
+          restart: ['Relire', 'Restart'],
+          play: ['Lecture', 'Play'],
+          fit: ['Vue entière', 'Fit'],
+          activeFlow: ['Parcours actif', 'Active flow'],
+          journalPeriod: ['Période du journal', 'Journal period'],
+          period: ['Période', 'Period'],
+          custom: ['Personnalisée', 'Custom'],
+          last24H: ['Dernières 24 h', 'Last 24 h'],
+          to: [' Au ', ' To '],
+          from: ['Du ', 'From '],
+          apply: ['Appliquer', 'Apply'],
+          invalidRangeOrOlderThan30Days: ['Période invalide ou antérieure à 30 jours', 'Invalid range or older than 30 days'],
+          previous: ['Précédent', 'Previous'],
+          event: ['Événement', 'Event'],
+          next: ['Suivant', 'Next'],
+          readOnly: ['Lecture seule', 'Read only'],
+          d24HEvery30S: ['24 h · relevé toutes les 30 s', '24 h · every 30 s'],
+          finishedTurnsUpTo30Days: ['Tours terminés · 30 jours maximum', 'Finished turns · up to 30 days'],
+          sampleTOOLS: ['OUTILS SIMULÉS', 'SAMPLE TOOLS'],
+          calendar: ['Agenda', 'Calendar'],
+          d26SPerEventAt1: [' · 2,6 s par événement à 1×', ' · 2.6 s per event at 1×'],
+          decisionsActivity: ['Décisions & activité', 'Decisions & activity'],
+          activityJournal: ['Journal d’activité', 'Activity journal'],
+          d1Decision: ['1 décision', '1 decision'],
+          d5000TurnLimitReachedHistoryMayBeIncomplete: ['Limite de 5 000 tours atteinte. Historique potentiellement incomplet.', '5,000 turn limit reached. History may be incomplete.'],
+          simulation: ['Simulation', 'Simulation'],
+          portalFridayDashboardMonday: ['Portail vendredi, tableau de bord lundi.', 'Portal Friday, dashboard Monday.'],
+          allMonday: ['Tout lundi.', 'All Monday.'],
+          unsentDraft: [' Brouillon non envoyé.', ' Unsent draft.'],
+          trainingFridayTheDashboardWillBeReadyMondayWhatShipsFriday: ['Formation vendredi. Le tableau de bord sera prêt lundi. Que livrer vendredi ?', 'Training Friday. The dashboard will be ready Monday. What ships Friday?'],
+          change: ['Modifier', 'Change'],
+          portalFriday: ['Portail vendredi', 'Portal Friday'],
+          allMonday2: ['Tout lundi', 'All Monday'],
+          estimatedAICostSample: ['Coût IA estimé · démo', 'Estimated AI cost · sample'],
+          turnEnd: ['Fin du tour', 'Turn end'],
+          showOlderEvents: ['Voir les événements précédents', 'Show older events'],
+          toolCallsPerTurnAllChats: ['Appels d’outils par tour · tous les chats', 'Tool calls per turn · all chats'],
+          completed: ['Terminé', 'Completed'],
+          clientQuote: ['Devis client', 'Client quote'],
+          billing: ['Facturation', 'Billing'],
+          campaign: ['Campagne', 'Campaign'],
+          request: ['Demande', 'Request'],
+          quote: ['Devis', 'Quote'],
+          stock: ['Stock', 'Stock'],
+          review: ['Relecture', 'Review'],
+          call: ['Appel', 'Call'],
+          schedule: ['Planning', 'Schedule'],
+          decision: ['Décision', 'Decision'],
+          invoice: ['Facture', 'Invoice'],
+          check: ['Contrôle', 'Check'],
+          bank: ['Banque', 'Bank'],
+          matched: ['Rapproché', 'Matched'],
+          design: ['Création', 'Design'],
+          artwork: ['Visuels', 'Artwork'],
+          quoteRequestReceivedByEmail: ['Demande de devis reçue par e-mail.', 'Quote request received by email.'],
+          noePreparesAnEstimate: ['Noé prépare une première estimation.', 'Noé prepares an estimate.'],
+          linaConfirmsAvailability: ['Lina confirme la disponibilité des articles.', 'Lina confirms availability.'],
+          noeReviewsTheQuoteBeforeApproval: ['Noé relit le devis avant validation.', 'Noé reviews the quote before approval.'],
+          leaConfirmsFridayTraining: ['Léa confirme la formation de vendredi.', 'Léa confirms Friday training.'],
+          alixChecksTheDatesPortalFridayDashboardMonday: ['Alix vérifie les dates : portail vendredi, tableau de bord lundi.', 'Alix checks the dates: portal Friday, dashboard Monday.'],
+          horizonAwaitsADeliveryChoiceNothingSent: ['Horizon attend un choix de livraison. Aucun message envoyé.', 'Horizon awaits a delivery choice. Nothing sent.'],
+          invoiceReceivedByTheStudio: ['Facture reçue dans la boîte du studio.', 'Invoice received by the studio.'],
+          kabyChecksTheAmountAndReference: ['Kaby vérifie le montant et la référence.', 'Kaby checks the amount and reference.'],
+          matchingTransferFound: ['Le virement correspondant est identifié.', 'Matching transfer found.'],
+          invoiceAndPaymentMatched: ['Facture et règlement rapprochés.', 'Invoice and payment matched.'],
+          theStudioSharesTheBriefWithMaya: ['Le studio transmet le brief à Maya.', 'The studio shares the brief with Maya.'],
+          mayaPreparesTwoCampaignVariants: ['Maya prépare deux variantes de la campagne.', 'Maya prepares two campaign variants.'],
+          twoVisualsReadyForReview: ['Deux visuels prêts pour la revue.', 'Two visuals ready for review.'],
+          meetings: ['Rendez-vous', 'Meetings'],
+          requests: ['Demandes', 'Requests'],
+          payments: ['Règlements', 'Payments'],
+          accounting: ['Comptabilité', 'Accounting'],
+          sampleRoutes: ['Parcours simulés', 'Sample routes'],
+          chiefOfStaff: ['Coordination', 'Chief of staff'],
+          noe: ['Noé', 'Noé'],
+          lea: ['Léa', 'Léa'],
+        }
+        const opsKt = (key) => kt(...OPS_FR_EN[key])
+
         const opsMarks = {
           Gmail: [256, 193, [["#4285f4", "M58.182 192.05V93.14L27.507 65.077L0 49.504v125.091c0 9.658 7.825 17.455 17.455 17.455z"], ["#34a853", "M197.818 192.05h40.727c9.659 0 17.455-7.826 17.455-17.455V49.505l-31.156 17.837l-27.026 25.798z"], ["#ea4335", "m58.182 93.14l-4.174-38.647l4.174-36.989L128 69.868l69.818-52.364l4.669 34.992l-4.669 40.644L128 145.504z"], ["#fbbc04", "M197.818 17.504V93.14L256 49.504V26.231c0-21.585-24.64-33.89-41.89-20.945z"], ["#c5221f", "m0 49.504l26.759 20.07L58.182 93.14V17.504L41.89 5.286C24.61-7.66 0 4.646 0 26.23z"]]],
           Meet: [256, 211, [["#00832d", "m144.822 105.322l24.957 28.527l33.562 21.445l5.838-49.792l-5.838-48.669l-34.205 18.839z"], ["#0066da", "M0 150.66v42.43c0 9.688 7.864 17.554 17.554 17.554h42.43l8.786-32.059l-8.786-27.925l-29.11-8.786z"], ["#e94235", "M59.984 0L0 59.984l30.876 8.765l29.108-8.765l8.626-27.545z"], ["#2684fc", "M.001 150.679h59.983V59.983H.001z"], ["#00ac47", "M241.659 25.398L203.34 56.834v98.46l38.477 31.558c5.76 4.512 14.186.4 14.186-6.922V32.18c0-7.403-8.627-11.495-14.345-6.781"], ["#00ac47", "M144.822 105.322v45.338H59.984v59.984h125.804c9.69 0 17.553-7.866 17.553-17.554v-37.796z"], ["#ffba00", "M185.788 0H59.984v59.984h84.838v45.338l58.52-48.49V17.555c0-9.69-7.864-17.554-17.554-17.554"]]],
@@ -2225,8 +2328,8 @@ window.__ModuleLoader__.load({
                 const j = await r.json()
                 if (!r.ok || !j.ok || !Array.isArray(j.turns)) throw Error('turns')
                 const rows = j.turns.filter(t=>Number.isFinite(t?.at) && t.at>=start && t.at<=end && ['completed','failed'].includes(t.status)).map(t=>({
-                  at:t.at, tools:Number.isFinite(t.started) && t.started>0 && Number.isFinite(t.tools)? t.tools:null, title:t.status==='failed'?kt('Échec','Failed'):kt('Tour terminé','Completed turn'), failed:t.status==='failed',
-                  text:Number.isFinite(t.started) && t.started>0 && t.started<=t.at ? ((t.at-t.started)/1000).toFixed(1)+' s · '+t.tools+kt(' appels d’outils',' tool calls') : kt('Début et durée inconnus','Start and duration unknown')
+                  at:t.at, tools:Number.isFinite(t.started) && t.started>0 && Number.isFinite(t.tools)? t.tools:null, title:t.status==='failed'?opsKt('failed'):opsKt('completedTurn'), failed:t.status==='failed',
+                  text:Number.isFinite(t.started) && t.started>0 && t.started<=t.at ? ((t.at-t.started)/1000).toFixed(1)+' s · '+t.tools+opsKt('toolCalls') : opsKt('startAndDurationUnknown')
                 })).sort((a,b)=>a.at-b.at)
                 if (!controller.signal.aborted) { setSnapshot({rows,partial:j.turns.length>=5000}); setCursor(live || overview ?Math.max(0,rows.length-1):0) }
               } catch { if (!controller.signal.aborted) setSnapshot({rows:[],error:true}) }
@@ -2252,12 +2355,12 @@ window.__ModuleLoader__.load({
           }
           const btn = (key,label,click,props={})=>h('button',{key,type:'button','data-ops':key,onClick:click,...props},label)
           const apply = ()=>journal('custom',[Date.parse(draft[0]),Date.parse(draft[1])+59999])
-          const presets = [['today',kt('Aujourd’hui','Today')],['yesterday',kt('Hier','Yesterday')],['week',kt('7 jours','7 days')],['month',kt('30 jours','30 days')]]
+          const presets = [['today',opsKt('today')],['yesterday',opsKt('yesterday')],['week',opsKt('d7Days')],['month',opsKt('d30Days')]]
           const dateLabel = opsDate(range[0]) + (period==='custom' ? ' '+opsTime(range[0]).slice(0,5) : '') + (opsDay(range[0])!==opsDay(range[1]) || period==='custom' ? ' → '+(opsDay(range[0])!==opsDay(range[1])?opsDate(range[1])+' ':'')+(period==='custom'?opsTime(range[1]).slice(0,5):'') : '')
           const mapEvents = !real && current ? events.filter(e=>opsDay(e.at)===opsDay(current.at)) : []
           const mapStart = events.indexOf(mapEvents[0])
-          const message = real && !snapshot ? (live && paused ? 'Pause' : kt('Lecture…','Loading…')) : snapshot?.error ? kt('Journal indisponible','Journal unavailable') : !current ? kt('Aucun événement sur cette période','No events in this period') : ''
-          const recorded = real ? kt('Journal des chats','Chat history') : kt('Données fictives','Sample data')
+          const message = real && !snapshot ? (live && paused ? 'Pause' : opsKt('loading')) : snapshot?.error ? opsKt('journalUnavailable') : !current ? opsKt('noEventsInThisPeriod') : ''
+          const recorded = real ? opsKt('chatHistory') : opsKt('sampleData')
           const decision = !real && !replay
           const total = real || !current ? null : events.slice(0,index+1).reduce((sum,e)=>sum+e.cents,0)
           const cards = events.slice(Math.max(0,index-limit+1),index+1).reverse()
@@ -2265,43 +2368,43 @@ window.__ModuleLoader__.load({
           return h('div',{ref:root,className:'kbdb-ops','data-mc':'operations'},
             h('div',{className:'op-left'},
               h('div',{className:'op-heading'},
-                h('div',{className:'op-bar op-title'},h('i',{className:'op-dot',style:paused?{background:'#efa122'}:{}}),'LIVE BUSINESS OPERATIONS',h('span',{style:{color:'var(--green)'}},recorded+' · '+(index+1)+' / '+events.length+kt(' événements',' events')),h('span',{className:'op-total','data-ops':'total'},real ? kt('Coût IA indisponible','AI cost unavailable') : kt('Cumul IA estimé : ','Est. AI total: ')+(total===null?'—':opsCost(total)))),
-                h('div',{className:'op-bar'},btn('sample',kt('Démo','Sample'),()=>setMode('sample'),{'aria-pressed':mode==='sample'}),btn('live',canRead? kt('Direct','Live'):kt('Direct hors ligne','Live offline'),()=>setMode('live'),{disabled:!canRead,'aria-pressed':!!live}),
+                h('div',{className:'op-bar op-title'},h('i',{className:'op-dot',style:paused?{background:'#efa122'}:{}}),'LIVE BUSINESS OPERATIONS',h('span',{style:{color:'var(--green)'}},recorded+' · '+(index+1)+' / '+events.length+opsKt('events')),h('span',{className:'op-total','data-ops':'total'},real ? opsKt('aiCostUnavailable') : opsKt('estAITotal')+(total===null?'—':opsCost(total)))),
+                h('div',{className:'op-bar'},btn('sample',opsKt('sample'),()=>setMode('sample'),{'aria-pressed':mode==='sample'}),btn('live',canRead? opsKt('live'):opsKt('liveOffline'),()=>setMode('live'),{disabled:!canRead,'aria-pressed':!!live}),
                   btn('replay','↺ Replay',()=>{
                     if (!replay) return setMode(real?'history':'replay')
                     inspect(0)
                     if (last>0) setPaused(false)
                   },{'aria-pressed':replay,disabled:pending || (replay && !current)}),
-                  replay && current && index<last && btn('journal',kt('Tout le journal','Full journal'),()=>inspect(last)),
-                  replay && canRead && btn('source',real?kt('Revoir la démo','Replay sample'):kt('Revoir mes chats','Replay my chats'),()=>setMode(real?'replay':'history')),
-                  btn('pause',paused?(index===last&&!live?'↺ '+kt('Relire','Restart'):'▶ '+kt('Lecture','Play')):'Ⅱ Pause',()=>{if(paused && index===last && !live)setCursor(0);setPaused(!paused)},{disabled:(!live && last<1) || pending}),
+                  replay && current && index<last && btn('journal',opsKt('fullJournal'),()=>inspect(last)),
+                  replay && canRead && btn('source',real?opsKt('replaySample'):opsKt('replayMyChats'),()=>setMode(real?'replay':'history')),
+                  btn('pause',paused?(index===last&&!live?'↺ '+opsKt('restart'):'▶ '+opsKt('play')):'Ⅱ Pause',()=>{if(paused && index===last && !live)setCursor(0);setPaused(!paused)},{disabled:(!live && last<1) || pending}),
                   !live && [.5,1,2].map(n=>btn('speed'+n,n+'×',()=>setSpeed(n),{'aria-pressed':speed===n})),
-                  !real && narrow && btn('zoom',zoom?kt('Vue entière','Fit'):kt('Parcours actif','Active flow'),()=>setZoom(!zoom),{className:'op-mobile'})),
-                h('div',{className:'op-bar op-period','aria-label':kt('Période du journal','Journal period')},
-                  h('b',null,kt('Période','Period')),
+                  !real && narrow && btn('zoom',zoom?opsKt('fit'):opsKt('activeFlow'),()=>setZoom(!zoom),{className:'op-mobile'})),
+                h('div',{className:'op-bar op-period','aria-label':opsKt('journalPeriod')},
+                  h('b',null,opsKt('period')),
                   presets.map(([key,label])=>btn(key,label,()=>journal(key),{'aria-pressed':!custom && period===key})),
-                  btn('custom',kt('Personnalisée','Custom'),()=>{setDraft(range.map(opsLocal));setCustom(!custom);setPaused(true)},{'aria-expanded':custom,'aria-pressed':custom || period==='custom'}),
-                  h('span',{'data-ops':'dates'},live?kt('Dernières 24 h','Last 24 h'):dateLabel)),
-                custom && h('div',{className:'op-bar',style:{marginTop:8}},draft.map((v,i)=>h('label',{key:i},i?kt(' Au ',' To '):kt('Du ','From '),h('input',{type:'datetime-local',value:v,onChange:e=>{setPaused(true);setDraft(draft.map((d,k)=>k===i?e.target.value:d))}}))),btn('apply',kt('Appliquer','Apply'),apply,{disabled:invalid}),invalid && kt('Période invalide ou antérieure à 30 jours','Invalid range or older than 30 days'))),
+                  btn('custom',opsKt('custom'),()=>{setDraft(range.map(opsLocal));setCustom(!custom);setPaused(true)},{'aria-expanded':custom,'aria-pressed':custom || period==='custom'}),
+                  h('span',{'data-ops':'dates'},live?opsKt('last24H'):dateLabel)),
+                custom && h('div',{className:'op-bar',style:{marginTop:8}},draft.map((v,i)=>h('label',{key:i},i?opsKt('to'):opsKt('from'),h('input',{type:'datetime-local',value:v,onChange:e=>{setPaused(true);setDraft(draft.map((d,k)=>k===i?e.target.value:d))}}))),btn('apply',opsKt('apply'),apply,{disabled:invalid}),invalid && opsKt('invalidRangeOrOlderThan30Days'))),
               h('div',{className:'op-map'},message ? h('b',{style:{margin:'auto'},role:'status'},message) : real ? h(OpsHistory,{events,index,inspect}) : h(OpsMap,{events:mapEvents,index:index-mapStart,inspect:i=>inspect(i+mapStart),moving,speed,compact:narrow && zoom}),
               ),
-              replay && current && h('div',{className:'op-bar op-transport'},btn('prev','◀',()=>inspect(index-1),{disabled:index===0,'aria-label':kt('Précédent','Previous')}),opsTime(current.at),h('input',{type:'range','data-ops':'seek',min:0,max:last,value:index,'aria-label':kt('Événement','Event'),onChange:e=>inspect(Number(e.target.value))}),btn('next','▶',()=>inspect(index+1),{disabled:index===last,'aria-label':kt('Suivant','Next')}),kt('Lecture seule','Read only')),
-              h('div',{className:'op-bar op-tools'},real ? (live ? kt('24 h · relevé toutes les 30 s','24 h · every 30 s') : kt('Tours terminés · 30 jours maximum','Finished turns · up to 30 days')) : [kt('OUTILS SIMULÉS','SAMPLE TOOLS'),...Object.keys(opsMarks).map(t=>h('span',{key:t},opsLogo(t,15),t==='Calendar'?kt('Agenda','Calendar'):t))], replay && kt(' · 2,6 s par événement à 1×',' · 2.6 s per event at 1×'))),
-            h('div',{className:'op-feed',ref:feed},h('div',{className:'op-bar'},decision?kt('Décisions & activité','Decisions & activity'):kt('Journal d’activité','Activity journal'),h('span',{style:{color:'var(--amber)'}},replay?kt('Lecture seule','Read only'):decision&&!choice.choice?kt('1 décision','1 decision'):live?'24 h':'Studio Forma')),
-              snapshot?.partial && h('p',{role:'status'},kt('Limite de 5 000 tours atteinte. Historique potentiellement incomplet.','5,000 turn limit reached. History may be incomplete.')),
-              decision && h('div',{className:'op-card op-alert'},h('div',{className:'op-bar'},'◆ Horizon · '+kt('Simulation','Simulation')),h('b',null,choice.choice?(choice.choice==='split'?kt('Portail vendredi, tableau de bord lundi.','Portal Friday, dashboard Monday.'):kt('Tout lundi.','All Monday.'))+kt(' Brouillon non envoyé.',' Unsent draft.'):kt('Formation vendredi. Le tableau de bord sera prêt lundi. Que livrer vendredi ?','Training Friday. The dashboard will be ready Monday. What ships Friday?')),h('div',null,choice.choice?btn('change',kt('Modifier','Change'),()=>choose('')):[btn('split',kt('Portail vendredi','Portal Friday'),()=>choose('split')),btn('monday',kt('Tout lundi','All Monday'),()=>choose('monday'))])),
+              replay && current && h('div',{className:'op-bar op-transport'},btn('prev','◀',()=>inspect(index-1),{disabled:index===0,'aria-label':opsKt('previous')}),opsTime(current.at),h('input',{type:'range','data-ops':'seek',min:0,max:last,value:index,'aria-label':opsKt('event'),onChange:e=>inspect(Number(e.target.value))}),btn('next','▶',()=>inspect(index+1),{disabled:index===last,'aria-label':opsKt('next')}),opsKt('readOnly')),
+              h('div',{className:'op-bar op-tools'},real ? (live ? opsKt('d24HEvery30S') : opsKt('finishedTurnsUpTo30Days')) : [opsKt('sampleTOOLS'),...Object.keys(opsMarks).map(t=>h('span',{key:t},opsLogo(t,15),t==='Calendar'?opsKt('calendar'):t))], replay && opsKt('d26SPerEventAt1'))),
+            h('div',{className:'op-feed',ref:feed},h('div',{className:'op-bar'},decision?opsKt('decisionsActivity'):opsKt('activityJournal'),h('span',{style:{color:'var(--amber)'}},replay?opsKt('readOnly'):decision&&!choice.choice?opsKt('d1Decision'):live?'24 h':'Studio Forma')),
+              snapshot?.partial && h('p',{role:'status'},opsKt('d5000TurnLimitReachedHistoryMayBeIncomplete')),
+              decision && h('div',{className:'op-card op-alert'},h('div',{className:'op-bar'},'◆ Horizon · '+opsKt('simulation')),h('b',null,choice.choice?(choice.choice==='split'?opsKt('portalFridayDashboardMonday'):opsKt('allMonday'))+opsKt('unsentDraft'):opsKt('trainingFridayTheDashboardWillBeReadyMondayWhatShipsFriday')),h('div',null,choice.choice?btn('change',opsKt('change'),()=>choose('')):[btn('split',opsKt('portalFriday'),()=>choose('split')),btn('monday',opsKt('allMonday2'),()=>choose('monday'))])),
               cards.map((e,i)=>h(React.Fragment,{key:index-i},
                 (!i || opsDay(e.at)!==opsDay(cards[i-1].at)) && h('div',{className:'op-day','data-ops':'day'},opsDate(e.at)),
-                btn('row'+(index-i),h(React.Fragment,null,h('span',{className:'op-bar',style:e.failed?{color:'var(--amber)'}:{}},e.app && opsLogo(e.app,16),e.title,h('time',null,opsTime(e.at)),!real && h('strong',{'data-ops':'cost',title:kt('Coût IA estimé · démo','Estimated AI cost · sample')},opsCost(e.cents))),e.text,paused && !i && h('div',{style:{marginTop:6,color:'var(--kbdb-t2)'}},new Date(e.at).toLocaleDateString(langBase()==='fr'?'fr-FR':'en-US')+' · '+(real?kt('Fin du tour','Turn end'):e.node.slice(0,2).join(' → ')))),()=>inspect(index-i),{'data-ops':'event',className:'op-card'+(!i&&paused?' op-focus':'')}))),
-              index+1>limit && btn('more',kt('Voir les événements précédents','Show older events'),()=>setLimit(n=>n+40),{style:{marginTop:10}})))
+                btn('row'+(index-i),h(React.Fragment,null,h('span',{className:'op-bar',style:e.failed?{color:'var(--amber)'}:{}},e.app && opsLogo(e.app,16),e.title,h('time',null,opsTime(e.at)),!real && h('strong',{'data-ops':'cost',title:opsKt('estimatedAICostSample')},opsCost(e.cents))),e.text,paused && !i && h('div',{style:{marginTop:6,color:'var(--kbdb-t2)'}},new Date(e.at).toLocaleDateString(langBase()==='fr'?'fr-FR':'en-US')+' · '+(real?opsKt('turnEnd'):e.node.slice(0,2).join(' → ')))),()=>inspect(index-i),{'data-ops':'event',className:'op-card'+(!i&&paused?' op-focus':'')}))),
+              index+1>limit && btn('more',opsKt('showOlderEvents'),()=>setLimit(n=>n+40),{style:{marginTop:10}})))
         }
 
         function OpsHistory ({ events,index,inspect }) {
           const rows=events.slice(Math.max(0,index-11),index+1)
           const peak=Math.max(1,...rows.map(e=>e.tools || 0))
-          return h('div',{style:{width:'100%',padding:20}},h('b',null,kt('Appels d’outils par tour · tous les chats','Tool calls per turn · all chats')),
+          return h('div',{style:{width:'100%',padding:20}},h('b',null,opsKt('toolCallsPerTurnAllChats')),
             h('div',{style:{display:'flex',gap:4,alignItems:'end',height:140}},rows.map((e,i)=>h('button',{key:i,title:opsTime(e.at)+' · '+e.title,'aria-label':opsTime(e.at)+' · '+e.title,onClick:()=>inspect(index-rows.length+1+i),style:{flex:1,padding:0,height:26+100*(e.tools||0)/peak,background:e.failed?'var(--amber)':'var(--green)',borderRadius:6,color:'var(--paper)',opacity:i===rows.length-1?1:.8}},e.tools ?? '–'))),
-            h('div',{className:'op-bar',style:{justifyContent:'space-between',marginTop:9}},opsTime(rows[0].at),h('span',{style:{color:'var(--green)'}},kt('Terminé','Completed')),h('span',{style:{color:'var(--amber)'}},kt('Échec','Failed')),opsTime(events[index].at)))
+            h('div',{className:'op-bar',style:{justifyContent:'space-between',marginTop:9}},opsTime(rows[0].at),h('span',{style:{color:'var(--green)'}},opsKt('completed')),h('span',{style:{color:'var(--amber)'}},opsKt('failed')),opsTime(events[index].at)))
         }
 
         const operationsCSS = `
@@ -2357,22 +2460,22 @@ window.__ModuleLoader__.load({
           const morning = new Date(now)
           morning.setHours(9,0,0,0)
           const start = +morning
-          const groups = [kt('Devis client', 'Client quote'), 'Horizon', kt('Facturation', 'Billing'), kt('Campagne', 'Campaign')]
+          const groups = [opsKt('clientQuote'), 'Horizon', opsKt('billing'), opsKt('campaign')]
           const nodes = [
-            [kt('Demande','Request'), 'Gmail', 1], [kt('Devis','Quote'), 'Noé', 0], [kt('Stock','Stock'), 'Lina', 3], [kt('Relecture','Review'), 'Noé', 4],
-            [kt('Appel','Call'), 'Léa', 2], [kt('Planning','Schedule'), 'Alix', 3], [kt('Décision','Decision'), 'Horizon', 4],
-            [kt('Facture','Invoice'), 'Gmail', 1], [kt('Contrôle','Check'), 'Kaby', 3], [kt('Banque','Bank'), 'EUR', 3], [kt('Rapproché','Matched'), 'Stripe', 3],
-            ['Brief', 'Studio', 0], [kt('Création','Design'), 'Maya', 0], [kt('Visuels','Artwork'), 'Maya', 3]
+            [opsKt('request'), 'Gmail', 1], [opsKt('quote'), opsKt('noe'), 0], [opsKt('stock'), 'Lina', 3], [opsKt('review'), opsKt('noe'), 4],
+            [opsKt('call'), opsKt('lea'), 2], [opsKt('schedule'), 'Alix', 3], [opsKt('decision'), 'Horizon', 4],
+            [opsKt('invoice'), 'Gmail', 1], [opsKt('check'), 'Kaby', 3], [opsKt('bank'), 'EUR', 3], [opsKt('matched'), 'Stripe', 3],
+            ['Brief', 'Studio', 0], [opsKt('design'), 'Maya', 0], [opsKt('artwork'), 'Maya', 3]
           ]
           // Fictional AI estimates in euro cents per event, not app fees or invoice amounts.
           const costs = [1,6,2,4,9,3,0,1,2,1,2,1,12,8]
           const apps = ['Gmail',null,null,null,'Meet','Calendar',null,'Gmail',null,null,'Stripe','Slack','Figma','Figma']
           const order = [7, 0, 4, 11, 8, 1, 5, 9, 12, 6, 2, 10, 3, 13]
           const descriptions = [
-            kt('Demande de devis reçue par e-mail.', 'Quote request received by email.'), kt('Noé prépare une première estimation.', 'Noé prepares an estimate.'), kt('Lina confirme la disponibilité des articles.', 'Lina confirms availability.'), kt('Noé relit le devis avant validation.', 'Noé reviews the quote before approval.'),
-            kt('Léa confirme la formation de vendredi.', 'Léa confirms Friday training.'), kt('Alix vérifie les dates : portail vendredi, tableau de bord lundi.', 'Alix checks the dates: portal Friday, dashboard Monday.'), kt('Horizon attend un choix de livraison. Aucun message envoyé.', 'Horizon awaits a delivery choice. Nothing sent.'),
-            kt('Facture reçue dans la boîte du studio.', 'Invoice received by the studio.'), kt('Kaby vérifie le montant et la référence.', 'Kaby checks the amount and reference.'), kt('Le virement correspondant est identifié.', 'Matching transfer found.'), kt('Facture et règlement rapprochés.', 'Invoice and payment matched.'),
-            kt('Le studio transmet le brief à Maya.', 'The studio shares the brief with Maya.'), kt('Maya prépare deux variantes de la campagne.', 'Maya prepares two campaign variants.'), kt('Deux visuels prêts pour la revue.', 'Two visuals ready for review.')
+            opsKt('quoteRequestReceivedByEmail'), opsKt('noePreparesAnEstimate'), opsKt('linaConfirmsAvailability'), opsKt('noeReviewsTheQuoteBeforeApproval'),
+            opsKt('leaConfirmsFridayTraining'), opsKt('alixChecksTheDatesPortalFridayDashboardMonday'), opsKt('horizonAwaitsADeliveryChoiceNothingSent'),
+            opsKt('invoiceReceivedByTheStudio'), opsKt('kabyChecksTheAmountAndReference'), opsKt('matchingTransferFound'), opsKt('invoiceAndPaymentMatched'),
+            opsKt('theStudioSharesTheBriefWithMaya'), opsKt('mayaPreparesTwoCampaignVariants'), opsKt('twoVisualsReadyForReview')
           ]
           const sample = order.map((id, i) => {
             const group = id < 4 ? 0 : id < 7 ? 1 : id < 11 ? 2 : 3
@@ -2398,7 +2501,7 @@ window.__ModuleLoader__.load({
           }, [moving])
           const colors = ['#0898b9', '#ed4938', '#6557fa', '#008b77', '#ed4991']
           const icons = ['M-5 -3H2V3H-5Z M2 0L6 -3V3Z','M-5 -3H5V4H-5Z M-5 -3L0 1L5 -3','M3 -3Q-3 -5 -3 -2C-3 1 3 -1 3 2Q3 5 -3 3 M0 -5V5','M-5 -2L0 -5L5 -2Z M-4 0V3 M0 0V3 M4 0V3 M-5 5H5','M-2 -2A2 2 0 1 0 2 -2A2 2 0 1 0 -2 -2 M-4 4Q0 -2 4 4','M-4 0L-1 3L4 -3']
-          const sources = [['Google Meet',kt('Rendez-vous','Meetings')],['Gmail',kt('Demandes','Requests')],['Stripe',kt('Règlements','Payments')],[kt('Banque','Bank'),kt('Comptabilité','Accounting')],['Slack','Studio Forma']]
+          const sources = [['Google Meet',opsKt('meetings')],['Gmail',opsKt('requests')],['Stripe',opsKt('payments')],[opsKt('bank'),opsKt('accounting')],['Slack','Studio Forma']]
           const centers = [[455,105],[704,105],[455,305],[704,305]]
           const focus = events[index]
           const paths = [], labels = []
@@ -2440,9 +2543,9 @@ window.__ModuleLoader__.load({
             })
             if(group.length) labels.push(h('g',{key:'t'+g,transform:`translate(${x} ${y})`},h('rect',{x:-51,y:-10,width:102,height:20,rx:10,fill:'var(--paper)',stroke:col,strokeOpacity:.5}),h('text',{y:3.5,style:{font:'600 10px ui-monospace,monospace',fill:g===2?'var(--amber)':'var(--kbdb-t1)'}},group[0].title)))
           })
-          return h('svg',{ref:svg,viewBox:compact ? `${centers[focus.group][0]-146} ${centers[focus.group][1]-100} 292 200` : '0 0 850 410','aria-label':kt('Parcours simulés','Sample routes')},
+          return h('svg',{ref:svg,viewBox:compact ? `${centers[focus.group][0]-146} ${centers[focus.group][1]-100} 292 200` : '0 0 850 410','aria-label':opsKt('sampleRoutes')},
             h('path',{d:'M455 105H704V305H455Z',fill:'none',stroke:'#eea945',opacity:.32,strokeDasharray:'4 8'}),paths,labels,
-            h('circle',{cx:268,cy:205,r:24,fill:'#2563eb',style:{filter:'drop-shadow(0 0 15px #2563eb80)'}}),h('text',{x:268,y:213,style:{fontSize:23,fill:'white'}},'K'),h('text',{x:268,y:245},'Kaby'),h('text',{x:268,y:258,className:'op-sub'},kt('Coordination','Chief of staff')))
+            h('circle',{cx:268,cy:205,r:24,fill:'#2563eb',style:{filter:'drop-shadow(0 0 15px #2563eb80)'}}),h('text',{x:268,y:213,style:{fontSize:23,fill:'white'}},'K'),h('text',{x:268,y:245},'Kaby'),h('text',{x:268,y:258,className:'op-sub'},opsKt('chiefOfStaff')))
         }
 
         // ── src/plugin.js
