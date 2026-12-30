@@ -311,13 +311,12 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
   const wanted = (active, cur) => {
     if (active === cur) return null
     if (active === 'fr') {
-      if (cur !== null) return isFrench(cur) ? null : 'kybernos'
-      // No choice yet, labels came up in DSH's provisional boot English: follow its French once (recette 12-10 fr-partial).
-      try {
-        const resolve = typeof window !== 'undefined' ? window.__KB_LANG_RESOLVE__ : null
-        if (typeof resolve === 'function' && !isFrench(String(resolve()))) return 'kybernos'
-      } catch (err) { }
-      return null
+      // An explicit Kybernos choice in another language follows DSH's French.
+      // With no choice yet (cur === null) there is nothing to align here: the boot
+      // language comes from DSH's stored preference (#kybernos-locale, kybernos-language),
+      // and an implicit reload several seconds after boot would throw away whatever the
+      // person has opened (Settings › Vault › Browser, phone pairing: 30/12/2026).
+      return cur !== null && !isFrench(cur) ? 'kybernos' : null
     }
     if (active !== 'en') return active
     if (cur === null) return null

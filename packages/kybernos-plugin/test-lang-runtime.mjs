@@ -180,6 +180,34 @@ const rtFor = (f, loc, ctx) => kbLangRuntimeStart(ctx, loc, f.env)
   check('… and reloads the page to apply it (only once)', f.reloads.n === 1, f.reloads.n)
 }
 {
+  // Vault › Browser and the first phone pairing (30/12/2026): a fresh browser (no stored choice) on a
+  // French DSH still resolved to English at the end of the grace period. The runtime then reloaded the
+  // page ~5 s after boot to align it, ejecting Settings and whatever pane was open. No choice stored:
+  // never an implicit reload; the boot language comes from #kybernos-locale (kybernos-language).
+  const f = mkEnv()
+  f.win.__KB_LANG_RESOLVE__ = () => 'en'
+  const loc = mkLoc({ fr: true, active: 'fr' })
+  const rt = rtFor(f, loc, mkCtx())
+  f.advance(900)
+  f.advance(KB_LANG_GRACE_MS + 10)
+  f.advance(500)
+  check('DSH French, no stored choice, resolver still English: no implicit reload and no choice written', f.reloads.n === 0 && f.storage.getItem('kybernos.theme.lang') === null, { n: f.reloads.n, lang: f.storage.getItem('kybernos.theme.lang') })
+  check('… even with a resolver present, wanted("fr", null) leaves the page alone', rt.wanted('fr', null) === null)
+}
+{
+  // An EXPLICIT Kybernos choice in another language still follows a French DSH, once.
+  const f = mkEnv()
+  f.win.__KB_LANG_RESOLVE__ = () => 'en'
+  const loc = mkLoc({ fr: true, active: 'fr' })
+  rtFor(f, loc, mkCtx())
+  f.storage.setItem('kybernos.theme.lang', 'en')
+  f.advance(900)
+  f.advance(KB_LANG_GRACE_MS + 10)
+  check('explicit English over a French DSH: Kybernos aligns to French', f.storage.getItem('kybernos.theme.lang') === 'kybernos' && f.reloads.n === 0, { lang: f.storage.getItem('kybernos.theme.lang'), n: f.reloads.n })
+  f.advance(400)
+  check('… and reloads once to apply the explicit alignment', f.reloads.n === 1, f.reloads.n)
+}
+{
   const f = mkEnv(); const loc = mkLoc(); const ctx = mkCtx()
   setPack(f.storage, 'es', ES)
   const rt = rtFor(f, loc, ctx)
