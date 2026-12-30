@@ -112,3 +112,8 @@ a.bt{text-decoration:none;color:inherit}a.bt.dark{color:var(--bt,#fff)}
 .mag .mlu{display:flex;align-items:center;gap:5px;font-size:calc(12.5px*var(--tk));opacity:.75;margin:0}.mag .mlu:empty{display:none}
 .mnm{margin:0 0 4px;font-size:calc(22px*var(--tk));font-weight:600;overflow-wrap:anywhere}.mhero .hint{margin:0}.otr{margin-top:12px;flex-wrap:wrap}.mcd{font-size:calc(12.5px*var(--tk));overflow-wrap:anywhere}.mkg.hot u{background:var(--orange,var(--bar))}.mkl.lgo{display:grid;grid-template:100%/100%;place-items:center}.mkl.lgo img{display:block;width:62%;height:62%;border-radius:0}.mav.lgo.xs img{width:100%;height:100%}
 .mag .mtm .bt.soft{color:var(--ink)}
+
+/* Creations gallery: the title link is a 24 px target, the footer stays in flow (never over the cards), and narrow screens show the whole file name. */
+.cag>header a{min-height:24px;line-height:24px}
+#body.v-gallery:has(.gl>.mag.cag)>.pg{position:static}
+@media(max-width:760px){.cag>header a{white-space:normal;overflow-wrap:anywhere;text-overflow:clip;line-height:1.25;padding-block:2px}}
