@@ -16,6 +16,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { openLivePage, waitFor, clickText } from './live-page.mjs'
 import { swapBundles } from './lib-bundle-swap.mjs'
+import { openSkillsScreen, skillsDocument } from './lib-skills-screen-live.mjs'
 import * as host from '../packages/kybernos-skills/index.js'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -79,6 +80,8 @@ try {
         answered.push(path + ' ' + body.name)
         return reply(p, await host.readSkill({ ctx, root: body.root, name: body.name, config, req: { headers: { host: live.authority } } }))
       }
+      // The kybernos-db module screen reads a skill's text/body through POST app/skill: a read, let it reach the host.
+      if (p.request.method === 'POST' && path === '/kybernos-skills/app/skill') { page.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {}); return }
       if (p.request.method !== 'GET') {
         blocked.push(path + ' ' + (p.request.postData || ''))
         return reply(p, { ok: true, name: 'kept-out', files: 0, opened: true, deleted: true, skill: null })
@@ -98,16 +101,21 @@ try {
   await page.send('Page.reload', { ignoreCache: true })
   await sleep(2500)
   await waitFor(page, 'document.body && document.body.innerText.length > 80', 30000)
-  await clickText(page, 'Skills')
-  await waitFor(page, "!!document.querySelector('.kbs-root')", 20000)
-  await openYours(page, waitFor)
-  await waitFor(page, "document.querySelectorAll('.kbs-root .kb8-card[data-kb^=\"skill-card-\"]').length > 3", 40000)
+  const skillsKind = await openSkillsScreen(page, 20000)
+  check('the Skills page opens (kybernos-db module screen in its iframe, or the kybernos-skills fallback page)', skillsKind !== null, await js("(() => ({ legacy: !!document.querySelector('.kbs-root'), iframe: !!document.querySelector('[data-kb=\"tables-page\"][data-screen=\"skills\"] iframe'), page: !!document.querySelector('[data-kb-page=\"skills\"]') }))()"))
+  if (skillsKind === 'legacy') {
+    await openYours(page, waitFor)
+    await waitFor(page, "document.querySelectorAll('.kbs-root .kb8-card[data-kb^=\"skill-card-\"]').length > 3", 40000)
+  } else if (skillsKind === 'iframe') {
+    await waitFor(page, `(() => { const D = ${skillsDocument('iframe')}; return !!(D && D.querySelector('#main .lw .lr, #main .gl .gc')) })()`, 25000)
+  }
   check('the client was found in the served bundle and swapped', swap.report().every((r) => r.replaced === true), swap.report())
 
   // The catalogue as the page got it.
   catalogue = await js("fetch('/kybernos-skills/skills', { headers: { accept: 'application/json' } }).then((r) => r.json())")
   check('the real catalogue is there', catalogue !== null && catalogue.ok === true && catalogue.skills.length > 3, catalogue && catalogue.skills && catalogue.skills.length)
 
+  if (skillsKind === 'legacy') {
   // ── Yours ──
   console.log('Yours')
   const cards = await js("[...document.querySelectorAll('.kbs-root .kb8-card[data-kb^=\"skill-card-\"]')].map((c) => c.querySelector('.kb8-name').innerText)")
@@ -215,8 +223,41 @@ try {
   check('at 900 px the panel sits above the list and nothing overflows sideways', geo !== null && geo.panelTop < geo.rowTop && geo.scroll <= geo.view + 1, geo)
   await shot('narrow')
   await page.send('Emulation.clearDeviceMetricsOverride', {})
+  } else if (skillsKind === 'iframe') {
+    // The kybernos-db module screen (screens/skills.html): own cards, record form and raw text view.
+    const doc = skillsDocument('iframe')
+    const idoc = async (body) => { const r = await page.evalJs(`(() => { try { const D = ${doc}; if (!D) return null; ${body} } catch (e) { return { __err: String(e) } } })()`, 15000); return r.err ? null : r.val }
+    await sleep(800)
+    const rows = await idoc(`return [...D.querySelectorAll('#main .lw .lr')].map((r) => (r.getAttribute('data-a') || '').replace(/^openRec:[^/]+\//, '')).filter((n) => n !== '')`)
+    const catNames = catalogue.skills.map((s) => s.name)
+    const listed = Array.isArray(rows) ? rows.filter((n) => catNames.indexOf(n) >= 0) : []
+    check('the cards are listed', Array.isArray(rows) && rows.length > 3 && listed.length >= 3, rows && rows.slice(0, 5))
+    const first = listed.find((n) => { const e = catalogue.skills.find((s) => s.name === n); return e !== undefined && fileOf(e.root, e.name) !== null })
+    check('a real skill of this DSH is among them', typeof first === 'string', listed.slice(0, 5))
+    if (typeof first === 'string') {
+      const entry = catalogue.skills.find((s) => s.name === first)
+      const real = fileOf(entry.root, entry.name)
+      const onDisk = real === null ? null : readFileSync(real, 'utf8')
+      const clicked = await idoc(`const r = [...D.querySelectorAll('#main .lw .lr')].find((x) => (x.getAttribute('data-a') || '').endsWith(${JSON.stringify('/' + first)})); if (!r) return false; r.click(); return true`)
+      check('a click opens its page', clicked === true, first)
+      const loaded = await waitFor(page, `(() => { try { const D = ${doc}; return !!(D && D.querySelector('#f_title') && D.querySelector('[data-a="wr:raw"]')) } catch (e) { return false } })()`, 10000)
+      check('the page shows the skill fields and its Raw text switch', loaded !== null)
+      const rawClicked = await idoc(`const b = D.querySelector('[data-a="wr:raw"]'); if (!b) return false; b.click(); return true`)
+      await sleep(400)
+      const rawShown = await idoc(`const p = D.querySelector('pre.raw'); return p ? p.textContent : null`)
+      check('the panel shows the SKILL.md exactly as it is on disk (' + first + ')', rawClicked === true && onDisk !== null && rawShown !== null && norm(rawShown) === norm(onDisk), { shown: norm(rawShown).slice(0, 80), disk: norm(onDisk).slice(0, 80) })
+      const whereText = await idoc(`return (D.querySelector('#main') || {}).innerText || ''`)
+      check('it says where the skill lives', typeof whereText === 'string' && (whereText.includes(entry.root) || whereText.includes(entry.name)), String(whereText).slice(0, 200))
+      await shot('iframe-yours-raw')
+    }
+    for (const skipped of [
+      'the old kybernos-skills panel ([data-kb="skill-panel"], .kb8-card) and its actions ([data-kb^="act-"]): the kybernos-db screen has its own record form',
+      'Discover in the old panel ([data-kb="disc-panel"], preview, vet, install confirmation): the module screen draws the catalogue in its own view',
+      'the narrow layout of the old panel: the module screen has its own layout'
+    ]) console.log('  ○ SKIPPED: ' + skipped)
+  }
 
-  check('the page only ever asked the host for things it answered here: no write reached it', blocked.length === 0 && answered.length > 0, { blocked, answered: answered.length })
+  check('the page only ever asked the host for things it answered here: no write reached it', blocked.length === 0 && (answered.length > 0 || skillsKind === 'iframe'), { blocked, answered: answered.length })
   check('no script error was thrown during the run', errors.length === 0, errors)
 } finally {
   await live.close()

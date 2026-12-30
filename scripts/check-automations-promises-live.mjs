@@ -13,7 +13,8 @@
 // Exit code: 0 = every step was played (the findings are the notes), 1 = a step failed, 3 = inconclusive (GUI down), 2 = refused.
 import { mkdirSync, readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openLivePage, clickText, waitFor } from './live-page.mjs'
+import { openLivePage, waitFor } from './live-page.mjs'
+import { openAutomationsList } from './lib-open-automations-live.mjs'
 
 const args = process.argv.slice(2)
 const OUT = args.indexOf('--out') >= 0 ? args[args.indexOf('--out') + 1] : null
@@ -59,8 +60,9 @@ try {
   await sleep(2500)
   await q(`(() => { const b = Array.from(document.querySelectorAll('button')).find((x) => /^Configure later$/i.test(x.textContent.trim())); if (b) b.click(); return !!b })()`)
   await sleep(500)
-  const opened = await clickText(page, 'Automations')
-  check('the Automations entry is pressed', opened !== false && opened !== null && opened !== undefined)
+  let opened = false
+  for (let i = 0; i < 3 && !opened; i += 1) { opened = await openAutomationsList(page); if (!opened) await sleep(1000) }
+  check('the Automations entry is pressed, on the list', opened === true)
   await sleep(2500)
   const all = await q(`(document.querySelector('main') || document.body).innerText.replace(/[ \\t]+/g, ' ').replace(/\\n+/g, ' / ').trim()`)
   note('the Automations page (all words)', all)
@@ -87,7 +89,8 @@ try {
     await sleep(800)
   }
   // the entry point for a new automation: opened, read, closed (nothing is saved)
-  const entry = await q(`(() => { const b = Array.from(document.querySelectorAll('main button, [data-kb] button')).find((e) => /^(\\+\\s*)?(new automation|new|create|add)\\b/i.test((e.innerText || '').trim()) && e.getBoundingClientRect().width > 0); if (!b) return null; b.setAttribute('data-j1609', '1'); return (b.innerText || '').trim() })()`)
+  // The real creation entry of the Automations page, never a sidebar button such as « Add app ».
+  const entry = await q(`(() => { const b = document.querySelector('[data-kb="new-automation"], [data-kb="new-automation-onboard"]'); if (!b) return null; b.setAttribute('data-j1609', '1'); return (b.innerText || '').trim() })()`)
   note('the button that starts a new automation', entry)
   if (entry !== null && !entry.__err) {
     await q(`document.querySelector('[data-j1609="1"]').click()`)
@@ -100,7 +103,8 @@ try {
     await q(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
     await sleep(500)
   }
-  check('no source line promises a budget per automation', budgetNearAutomation.filter((l) => !/ui\.taskbudget|Budgets you can trust|catalog\.json|help\.json|tasks\.cards\.hint/.test(l)).length === 0, budgetNearAutomation)
+  // Known copy that is not a promise of a per-automation budget: the first-run welcome sentence, and a theme's invented demo chat (« Quarterly budget »).
+  check('no source line promises a budget per automation', budgetNearAutomation.filter((l) => !/ui\.taskbudget|Budgets you can trust|catalog\.json|help\.json|tasks\.cards\.hint|wel\.p2\.s|within your budget|dans les limites de ton budget|Quarterly budget|Budget du trimestre/.test(l)).length === 0, budgetNearAutomation)
   check('no visible sentence of the Automations page names a budget', !String(all).split(' / ').some((x) => /budget/i.test(x)), hits)
 } catch (e) {
   fail += 1

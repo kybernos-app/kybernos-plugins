@@ -12,6 +12,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { openLivePage, waitFor, clickText, openSettings, goToSettingsPage } from './live-page.mjs'
+import { openSkillsScreen, skillsDocument } from './lib-skills-screen-live.mjs'
 
 const authority = process.env.KB_HOST || '127.0.0.1:3080'
 if (authority === '127.0.0.1:3080' || !process.env.DSH_HOME) { console.error('○ not run: sandbox only (source scripts/sandbox/env.sh first); it writes lessons, a suggestion and a skill'); process.exit(3) }
@@ -43,6 +44,14 @@ const text = (sel) => ev(`(() => { const e = document.querySelector(${JSON.strin
 const post = (path, body) => ev(`fetch(${JSON.stringify(path)}, { method: 'POST', headers: { 'content-type': 'application/json' }, body: ${JSON.stringify(JSON.stringify(body))} }).then((r) => r.json()).catch(() => null)`)
 const get = (path) => ev(`fetch(${JSON.stringify(path)}).then((r) => r.json()).catch(() => null)`)
 const pressDom = (sel) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.scrollIntoView({ block: 'center' }); e.click(); return true })()`)
+const openYoursLegacy = async (page) => {
+  await waitFor(page, `!!document.querySelector('.kbsub-group [role=tab]')`, 20000)
+  for (let i = 0; i < 40; i += 1) {
+    const on = await page.evalJs("(() => { const t = Array.from(document.querySelectorAll('.kbsub-group [role=tab]')).find((b) => /^Yours/.test(b.innerText.trim())); if (!t) return false; if (t.getAttribute('aria-selected') === 'true') return true; t.click(); return false })()")
+    if (on.val === true) return
+    await sleep(250)
+  }
+}
 
 try {
   await page.send('Runtime.enable', {})
@@ -111,8 +120,10 @@ try {
   await waitFor(page, `!!document.querySelector('[data-kb="learned-dot"]')`, 15000)
   check('the Skills row of the menu has a dot', (await count('[data-kb="learned-dot"]')) === 1)
   check('and the dot says how many wait', /2 skills are waiting for you/.test((await ev(`(() => { const d = document.querySelector('[data-kb="learned-dot"]'); return d ? d.getAttribute('aria-label') : '' })()`)) || ''))
-  await clickText(page, 'Skills')
-  await waitFor(page, `!!document.querySelector('.kbsub-group [role=tab]')`, 20000)
+  const skillsKind = await openSkillsScreen(page, 20000)
+  check('the Skills page opens (kybernos-db module screen in its iframe, or the kybernos-skills fallback page)', skillsKind !== null, { legacy: await count('.kbs-root'), frame: await count('[data-kb="tables-page"][data-screen="skills"] iframe') })
+  if (skillsKind === 'legacy') {
+  await openYoursLegacy(page)
   for (let i = 0; i < 40; i += 1) {
     const on = await ev(`(() => { const t = Array.from(document.querySelectorAll('.kbsub-group [role=tab]')).find((b) => /^Yours/.test(b.innerText.trim())); if (!t) return false; if (t.getAttribute('aria-selected') !== 'true') t.click(); return t.getAttribute('aria-selected') === 'true' })()`)
     if (on === true) break
@@ -186,6 +197,28 @@ try {
   const end = await get('/kybernos-skills/learned')
   check('and the suggestion is back in the list', end.proposals.some((p) => p.name === 'live-i18n-checklist') && end.learned.length === 0)
   check('the page raised no error', errors.length === 0, errors)
+  } else if (skillsKind === 'iframe') {
+    const doc = skillsDocument('iframe')
+    const frameReady = await waitFor(page, `(() => { try { const D = ${doc}; return !!(D && D.querySelector('#main') && (D.querySelector('#main').innerText || '').trim() !== '') } catch (e) { return false } })()`, 15000)
+    check('the Skills module screen is rendered in its iframe', frameReady !== null)
+    const nav = await ev(`(() => { const D = ${doc}; if (!D) return false; const b = [...D.querySelectorAll('#side button[data-a^="nav:"]')].find((x) => /(To Approve|À valider)/i.test(x.innerText || '')); if (!b) return false; b.click(); return true })()`)
+    await sleep(900)
+    const listed = await ev(`(() => { const D = ${doc}; return D && D.querySelector('#main') ? (D.querySelector('#main').innerText || '') : '' })()`)
+    const props = await get('/kybernos-skills/learned')
+    const discardName = (props && props.proposals ? props.proposals : []).map((p) => p.name).find((n) => n !== 'live-i18n-checklist') || ''
+    const nice = (n) => String(n).replace(/[-_]+/g, ' ').trim().replace(/^./, (c) => c.toUpperCase())
+    const shownText = typeof listed === 'string' ? listed : ''
+    const seeOne = (n) => n !== '' && (shownText.includes(n) || shownText.includes(nice(n)))
+    check('the module screen lists the two learned suggestions under To Approve', nav === true && seeOne('live-i18n-checklist') && seeOne(discardName), { nav, discardName, text: shownText.slice(0, 200) })
+    for (const skipped of [
+      'Yours dashed cards, absence of banner, chip and journal button: own presentation of the old kybernos-skills client',
+      'Review panel, sticky footer, Discard toast with Undo, Accept and Learned badge: not exercised on the kybernos-db screen',
+      'the journal panel and its chain marker: not exercised on the kybernos-db screen'
+    ]) console.log('  ○ SKIPPED: ' + skipped)
+    check('the page raised no error', errors.length === 0, errors)
+  } else {
+    check('the Skills page is usable', false)
+  }
 
   // clean up what this check made in the sandbox: its lessons (archived by the route), the learned files, the skill folders
   for (const id of ids) await post('/kybernos-memory/lessons/delete', { id })

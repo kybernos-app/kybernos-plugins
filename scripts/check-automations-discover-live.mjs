@@ -33,6 +33,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { openLivePage, clickText, openSettings, goToSettingsPage } from './live-page.mjs'
+import { openAutomationsPage, showAutomationsSection } from './lib-open-automations-live.mjs'
 
 const args = process.argv.slice(2)
 const shotDir = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null
@@ -89,8 +90,12 @@ const openAutomations = async () => {
   await sleep(1500)
   if ((await val(`/Add an API key to get started/.test(document.body.innerText)`)) === true) await clickText(page, 'Configure later')
   for (let i = 0; i < 4; i += 1) {
-    await clickText(page, 'Automations')
-    if (await poll(() => q('[data-kb="page-automations"]'), 6000)) return true
+    if (await openAutomationsPage(page, 8000)) {
+      // The module lands on its Home when Tables is on: show the Automations section (rail or tabs).
+      await showAutomationsSection(page, 'yours')
+      await poll(async () => (await q('.kba-lcard, [data-kb="auto-card"], [data-kb^="view-"]')) > 0 || (await q('[data-kb="automations-onboarding"]')) > 0, 15000)
+      return true
+    }
   }
   return false
 }
@@ -161,7 +166,7 @@ try {
   await shot('cards')
 
   console.log('\n── Workflow ──')
-  check('the detail has four tabs, Overview, Workflow, Sessions and Where it runs: no Webhook tab, no Journal tab, and it opens on the Overview', (await val(`Array.from(document.querySelectorAll('[data-kb="detail-tabs"] [role="tab"]')).map((b) => b.textContent.replace(/\\s+/g, ' ').trim()).join('|')`)) === 'Overview|Workflow|Sessions · 6|Where it runs' && (await q('[data-kb="automation-sheet"]')) === 1)
+  check('the detail has its tabs, Overview, Workflow, Sessions and Versions in the module: no Webhook tab, no Journal tab, and it opens on the Overview', /^Overview\|Workflow\|Sessions · 6(\|Versions)?$/.test(await val(`Array.from(document.querySelectorAll('[data-kb="detail-tabs"] [role="tab"]')).map((b) => b.textContent.replace(/\\s+/g, ' ').trim()).join('|')`)) && (await q('[data-kb="automation-sheet"]')) === 1)
   await click('[data-kb="tab-flow"]')
   check('the Workflow opens on the cards: the trigger, the three steps and the record of the run', (await poll(async () => (await q('[data-kb="flow-card"]')) === 5, 5000)) === true)
   check('Flow, Text and Code are three quiet icons in the toolbar of the canvas, Flow first and chosen', (await val(`Array.from(document.querySelectorAll('[data-kb="flow-canvas"] [data-kb^="view-"]')).map((b) => b.dataset.kb + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join()`)) === 'view-flow*,view-text,view-code')

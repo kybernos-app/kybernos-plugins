@@ -30,7 +30,8 @@
 // Exit code 0 / 1 / 2 (bad arguments) / 3 (inconclusive: no sandbox).
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openLivePage, clickText } from './live-page.mjs'
+import { openLivePage } from './live-page.mjs'
+import { openAutomationsPage, showAutomationsSection } from './lib-open-automations-live.mjs'
 
 const args = process.argv.slice(2)
 const shotDir = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null
@@ -100,10 +101,10 @@ page.on('Runtime.exceptionThrown', (p) => { exceptions.push(String((p.exceptionD
 const openAutomations = async () => {
   await sleep(1500)
   for (let i = 0; i < 4; i += 1) {
-    await clickText(page, 'Automations')
-    if (await poll(() => q('[data-kb="page-automations"]'), 6000)) {
-      await poll(async () => (await q('[data-kb^="view-"]')) > 0 || (await q('[data-kb="automations-onboarding"]')) > 0, 15000)
-      return true
+    if (await openAutomationsPage(page, 8000)) {
+      // The module lands on its Home when Tables is on: show the Automations section (rail or tabs), then its toolbar or empty state.
+      await showAutomationsSection(page, 'yours')
+      if (await poll(async () => (await q('[data-kb^="view-"]')) > 0 || (await q('[data-kb="automations-onboarding"]')) > 0, 15000)) return true
     }
   }
   return false

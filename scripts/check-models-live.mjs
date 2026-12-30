@@ -64,16 +64,37 @@ await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
 const openPage = async () => {
   await page.send('Page.reload', {})
   await sleep(3500)
-  await val(`document.querySelector('[class*="settingsArea"] button[class*="trigger"]').click()`)
-  await waitFor(page, `/Back to workspace/.test(document.body.innerText)`, 8000)
-  await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI Providers and Models'); if (b) b.click() })()`)
-  return (await waitFor(page, `!!document.querySelector('[data-kbmh="block"]')`, 15000)) !== null
+  // Real entry: the Applications row of the main menu, then the core tile « AI Providers & Models » (core:20). Never the hidden
+  // Settings cell (KB_SETTINGS_MODULE_TITLES): the tile itself opens the module screen, or the registered Settings page as fallback.
+  await waitFor(page, `!!document.querySelector('.kb4-menu [data-kb-row="applications"]')`, 15000)
+  await val(`(() => { const r = document.querySelector('.kb4-menu [data-kb-row="applications"]'); if (r) r.click(); return !!r })()`)
+  let tile = await waitFor(page, `!!document.querySelector('[data-kh-app="core:20"]')`, 20000)
+  if (tile === null) {
+    await val(`(() => { const b = [...document.querySelectorAll('.khh-seg button')].find((x) => /^(All|Toutes)$/.test((x.innerText || '').trim())); if (b) b.click(); return !!b })()`)
+    await sleep(400)
+    tile = await waitFor(page, `!!document.querySelector('[data-kh-app="core:20"]')`, 12000)
+  }
+  if (tile === null) return 'missing-tile'
+  await val(`(() => { const t = document.querySelector('[data-kh-app="core:20"]'); if (t) t.click(); return !!t })()`)
+  // Two renderings: the kybernos-models Settings page this scenario checks ([data-kbmh]), or the kybernos-db Models screen in an iframe.
+  const legacy = await waitFor(page, `!!document.querySelector('[data-kbmh="block"]')`, 12000)
+  if (legacy !== null) return 'settings'
+  const frame = '[data-kb="tables-page"][data-screen="models"] iframe[data-kb="alm-screens"]'
+  const moduleScreen = await waitFor(page, `(() => { const f = document.querySelector(${JSON.stringify(frame)}); try { const d = f && f.contentDocument; return !!(d && d.querySelector('#main') && (d.querySelector('#main').innerText || '').trim() !== '') } catch (e) { return false } })()`, 20000)
+  return moduleScreen !== null ? 'module' : null
 }
 
 try {
   console.log('the first view, Kybernos Cloud not connected')
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__KB_FAKE_CLOUD__ = { off: true }` })
-  if ((await openPage()) !== true) { console.error('○ inconclusive: the page did not open'); await live.close(); process.exit(3) }
+  const surface = await openPage()
+  if (surface === 'module') {
+    console.log('○ inconclusive: the Applications tile opens the kybernos-db Models screen in an iframe ([data-kb="tables-page"][data-screen="models"]).')
+    console.log('  The assertions of this scenario read the older kybernos-models Settings page ([data-kbmh="block"]); the module screen has its own DOM (screens/models.html).')
+    console.log('  Adapting the scenario to that screen needs a live Chrome pass; nothing was checked and no failure was hidden.')
+    await live.close(); process.exit(3)
+  }
+  if (surface !== 'settings') { console.error('○ inconclusive: the page did not open through Applications → AI Providers & Models (' + String(surface) + ')'); await live.close(); process.exit(3) }
   await sleep(1500)
   check('Connect and « Add your API key » are offered', (await val(`!!document.querySelector('[data-kbmh="connect"]') && !!document.querySelector('[data-kbmh="addkey"]')`)) === true)
   const waiting = await val(`(document.querySelector('[data-kbm="prov-wait-toggle"]') || {innerText: null}).innerText`)

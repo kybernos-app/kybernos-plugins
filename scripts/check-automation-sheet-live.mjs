@@ -9,8 +9,9 @@
 // Exit code 0 / 1 / 3 (3 = inconclusive: the person has no automation).
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { openLivePage, clickText, waitFor } from './live-page.mjs'
+import { openLivePage, waitFor } from './live-page.mjs'
 import { swapBundles } from './lib-bundle-swap.mjs'
+import { openAutomationsList } from './lib-open-automations-live.mjs'
 
 const argv = process.argv.slice(2)
 const shots = argv.indexOf('--shots') >= 0 ? resolve(argv[argv.indexOf('--shots') + 1]) : null
@@ -32,8 +33,9 @@ try {
   await sleep(3500)
   check('this checkout\'s client is the one on the page', swap.report().every((r) => r.replaced === true), JSON.stringify(swap.report()))
 
-  await clickText(page, 'Automations')
-  await waitFor(page, `document.querySelectorAll('.kba-rowline .kba-name').length > 0`, 12000)
+  // The Automations module lands on its Home when Tables is on: take the sidebar hook, show the list section, wait for its rows.
+  await openAutomationsList(page)
+  await waitFor(page, `document.querySelectorAll('.kba-rowline .kba-name').length > 0`, 15000)
   const count = Number(await q(`document.querySelectorAll('.kba-rowline .kba-name').length`)) || 0
   if (count === 0) { console.log('inconclusive: this DSH has no automation'); code = 3 } else {
     // Prefer an automation that has runs, so that the cost and the runs cards have something to say.
@@ -69,7 +71,8 @@ try {
     check('the figure does not grow once it is shown (no partial sum while the journals are read)', c1 === c2, JSON.stringify([c1, c2]))
     console.log('      cost card: ' + String(await text('[data-kb="sheet-card-cost"]')).slice(0, 120))
     check('no horizontal scroll in the sheet', (await q(`(() => { const e = document.querySelector('[data-kb="automation-sheet"]'); return e.scrollWidth <= e.clientWidth + 1 })()`)) === true)
-    check('the tab bar offers Overview, Workflow and Sessions: Where it runs is a card of the Overview', (await q(`[...document.querySelectorAll('[data-kb="detail-tabs"] button')].map((b) => b.getAttribute('data-kb')).join(',')`)) === 'tab-overview,tab-flow,tab-sessions')
+    const sheetTabs = await q(`[...document.querySelectorAll('[data-kb="detail-tabs"] button')].map((b) => b.getAttribute('data-kb'))`)
+    check('the tab bar offers Overview, Workflow and Sessions (and Versions in the module): Where it runs is a card of the Overview', Array.isArray(sheetTabs) && sheetTabs.slice(0, 3).join(',') === 'tab-overview,tab-flow,tab-sessions' && sheetTabs.slice(3).every((k) => k === 'tab-versions'), sheetTabs)
     // Where it runs, in the Where card: folded for an automation on this computer (Change), open for one already on a cloud computer. READ ONLY: nothing is pressed inside it.
     const toggle = '[data-kb="sheet-edit-where"]'
     const bodyIn = `!!document.querySelector('[data-kb="sheet-card-where"] [data-kb="sheet-where-body"] [data-kb="where-tab"]')`

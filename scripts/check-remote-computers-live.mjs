@@ -72,6 +72,11 @@ try {
   await shot('3-connected')
   await key('Escape', 27)
   await sleep(800)
+  // The popup page of Remote computers lives in the Settings window: close it before the composer pass, or Settings stays in front of the chat.
+  await ev(`(() => { const b = [...document.querySelectorAll('button, a, [role=button]')].find((x) => /Back to workspace|Retour au workspace/.test(x.innerText || x.textContent || '')); if (b) b.click(); return !!b })()`)
+  await sleep(600)
+  if (await has('[data-shortcut-modal="settings"]')) { await key('Escape', 27); await sleep(500) }
+  check('Settings is closed before the composer is checked', await until(`!document.querySelector('[data-shortcut-modal="settings"]') && !document.querySelector('[data-kb="remote-computers-page"]')`, 6000))
 
   console.log('the menu')
   check('the menu is in the composer, and the cloud plugin\'s has stepped aside', (await until(`!!document.querySelector('${sel('run-on-button')}')`)) && !(await has('.kbro-root')))

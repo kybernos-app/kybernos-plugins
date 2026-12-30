@@ -31,6 +31,7 @@ import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openLivePage, clickText } from './live-page.mjs'
+import { openAutomationsPage, showAutomationsSection } from './lib-open-automations-live.mjs'
 
 const args = process.argv.slice(2)
 const shotDir = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null
@@ -108,9 +109,9 @@ const openAutomations = async () => {
   await sleep(1500)
   if ((await val(`/Add an API key to get started/.test(document.body.innerText)`)) === true) await clickText(page, 'Configure later')
   for (let i = 0; i < 4; i += 1) {
-    await clickText(page, 'Automations')
-    if (await poll(() => q('[data-kb="page-automations"]'), 6000)) {
-      // The page is there before the host has answered: wait for the list (its toolbar) or the empty state.
+    if (await openAutomationsPage(page, 8000)) {
+      // The module lands on its Home when Tables is on: ask for the Automations section; its view is the saved one (List on a fresh profile).
+      await showAutomationsSection(page, 'yours')
       await poll(async () => (await q('[data-kb^="view-"]')) > 0 || (await q('[data-kb="automations-onboarding"]')) > 0, 15000)
       return true
     }
@@ -405,7 +406,8 @@ try {
   mode = 'hold'
   await page.send('Page.reload', { ignoreCache: true })
   await poll(() => val(`document.readyState === 'complete' && /Automations/.test(document.body.innerText)`), 30000)
-  await clickText(page, 'Automations')
+  await openAutomationsPage(page, 15000)
+  await showAutomationsSection(page, 'yours')
   const skel = await poll(() => q('.kbbd-skel[aria-busy="true"]'), 20000) // held: the skeleton stays up until the check releases the request
   check('a loading skeleton in the shape of the board, announced once', skel === 1 && (await q('.kbbd-skel .kbbd-col')) === 4, skel)
   await shot('automations-skeleton')
