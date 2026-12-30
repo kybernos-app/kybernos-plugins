@@ -351,15 +351,17 @@ async function editLessons (dir, edit) {
 }
 
 // ── putting a setup in place ────────────────────────────────────────────────────────────────────────────────────────
-const copyTree = async (from, to, rename = (rel) => rel) => {
+const stageName = () => '.setup-' + randomBytes(6).toString('hex')
+const copyTree = async (from, to, { rename = (rel) => rel, stage = stageName(), beforeMove } = {}) => {
   // Made beside its place and moved in one step: a folder is there whole, or not at all.
-  const tmp = join(dirname(to), '.setup-' + randomBytes(6).toString('hex'))
+  const tmp = join(dirname(to), stage)
   try {
     for (const rel of await walk(from)) {
       const target = join(tmp, rename(rel))
       await fsp.mkdir(dirname(target), { recursive: true })
       await fsp.copyFile(join(from, rel), target)
     }
+    if (beforeMove) await beforeMove(tmp)
     await fsp.rename(tmp, to)
   } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }); throw e }
 }
@@ -419,8 +421,18 @@ export async function applySetup ({ home, dir, manifest, groups, deps = {}, clou
         const to = join(at.skills, name)
         if (!(await exists(to))) {
           await fsp.mkdir(at.skills, { recursive: true })
-          await copyTree(from, to)
-          await note({ kind: 'skill', key: name, name, hash: await treeHash(to) })
+          // Record the scratch path before copying, then the directory identity before
+          // publishing. A restart can distinguish our rename from a competing install.
+          const pending = { key: name, stage: stageName() }
+          journal.pending = pending
+          await save(journal)
+          await copyTree(from, to, { stage: pending.stage, beforeMove: async (tmp) => {
+            pending.ino = String((await fsp.lstat(tmp, { bigint: true })).ino)
+            pending.hash = await treeHash(tmp)
+            await save(journal)
+          } })
+          delete journal.pending
+          await note({ kind: 'skill', key: name, name, hash: pending.hash })
           count('added', 'skills')
           break
         }
@@ -444,7 +456,7 @@ export async function applySetup ({ home, dir, manifest, groups, deps = {}, clou
           // A folder with no definition holds only what the team learned before it was removed: the team moves in, beside it.
           if (await exists(to)) { key = t.key.slice(0, 58) + '-' + String(n); continue }
           await fsp.mkdir(at.teams, { recursive: true })
-          await copyTree(from, to, (rel) => (rel === 'kyber-ui.json' ? '.kyber-ui.json' : rel))
+          await copyTree(from, to, { rename: (rel) => (rel === 'kyber-ui.json' ? '.kyber-ui.json' : rel) })
           await note({ kind: 'team', key, name: title })
           count('added', 'teams')
           break
@@ -658,9 +670,23 @@ export async function checkSetup ({ home, journal }) {
  * touched anything.
  */
 export async function undoSetup ({ home, journal, deps = {}, save = async () => {}, force = false }) {
+  if (journal.state === 'undone') return { kept: [] }
   const at = places(home)
   const kept = []
   const keep = (group, name) => { kept.push({ group, name }) }
+  const pending = journal.pending
+  if (pending && SKILL.test(pending.key) && /^\.setup-[a-f0-9]{12}$/.test(pending.stage)) {
+    const dir = join(at.skills, pending.key)
+    const stage = join(at.skills, pending.stage)
+    const st = await fsp.lstat(dir, { bigint: true }).catch((e) => { if (e.code !== 'ENOENT') throw e; return null })
+    if (st !== null) {
+      // Move back first: a second stop during deletion leaves only scratch data.
+      if (st.isDirectory() && String(st.ino) === pending.ino && (await treeHash(dir)) === pending.hash) await fsp.rename(dir, stage)
+      else keep('skills', pending.key)
+    }
+    await fsp.rm(stage, { recursive: true, force: true })
+    delete journal.pending
+  }
   // A workspace somebody uses stays whole, with the instructions and the memory it came with.
   const used = new Set()
   if (!force) {

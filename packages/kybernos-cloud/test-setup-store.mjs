@@ -1,5 +1,6 @@
 // What a setup copies, how it is put in place, and how it is taken back (setup-store.mjs), on two temporary homes with real databases.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -294,6 +295,44 @@ try {
     await assert.rejects(() => travel(a, k), /disk full/)
     assert.deepEqual(Object.keys(tree(k.home)).filter((f) => !/lessons.jsonl$|AGENTS.md$/.test(f)), Object.keys(was))
     assert.equal(existsSync(join(k.home, 'kybers/shop')), false)
+  })
+  await test('OS-65: restarting across the second skill rename rolls back the whole import', async () => {
+    const dir = join(root, 'incoming')
+    const items = ['alpha', 'beta'].map((key) => ({ group: 'skills', key }))
+    for (const { key } of items) put(join(dir, 'skills', key, 'SKILL.md'), key)
+    for (const cut of ['after', 'before', 'staged', 'saved']) {
+      const { home } = computer('restart-' + cut)
+      const file = join(home, 'journal.json')
+      const skills = join(home, 'skills')
+      const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+        import { applySetup } from ${JSON.stringify(new URL('./setup-store.mjs', import.meta.url).href)}
+        import { existsSync, writeFileSync } from 'node:fs'
+        const [cut, file, beta, options] = process.argv.slice(1)
+        await applySetup({ ...JSON.parse(options), save: async (journal) => {
+          if (cut === 'after' && existsSync(beta)) process.exit(73)
+          writeFileSync(file, JSON.stringify(journal))
+          if (cut === 'before' && journal.pending?.key === 'beta') process.exit(73)
+          if (cut === 'staged' && journal.pending?.key === 'beta' && journal.pending.ino) process.exit(73)
+          if (cut === 'saved' && existsSync(beta)) process.exit(73)
+        } })
+      `, cut, file, join(skills, 'beta'), JSON.stringify({ home, dir, manifest: { items }, groups: ['skills'] })], { encoding: 'utf8' })
+      assert.equal(child.status, 73, child.stderr)
+      const journal = read(file)
+      assert.equal(journal.state, 'running')
+      assert.equal(existsSync(join(skills, 'alpha')), true)
+      const local = cut === 'before' || cut === 'staged'
+      assert.equal(existsSync(join(skills, 'beta')), !local)
+      if (local) put(join(skills, 'beta/SKILL.md'), 'beta') // Same content, different directory.
+      const save = async (j) => put(file, j)
+      await undoSetup({ home, journal, force: true, save })
+      assert.deepEqual(readdirSync(skills), local ? ['beta'] : [])
+      assert.equal(read(file).state, 'undone')
+      assert.equal(read(file).pending, undefined)
+      put(join(skills, 'alpha/SKILL.md'), 'new')
+      await undoSetup({ home, journal: read(file), force: true, save })
+      assert.equal(readFileSync(join(skills, 'alpha/SKILL.md'), 'utf8'), 'new')
+      if (local) assert.equal(readFileSync(join(skills, 'beta/SKILL.md'), 'utf8'), 'beta')
+    }
   })
   await test('the skills of a team follow their new names, wherever they are written', () => {
     const map = new Map([['a', 'a-2']])

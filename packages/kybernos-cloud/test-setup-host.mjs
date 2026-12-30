@@ -203,6 +203,10 @@ try {
     await other.host.recover()
     assert.equal(existsSync(join(other.home, 'skills/half')), false)
     assert.equal(JSON.parse(readFileSync(join(other.home, 'kybernos/setup/journals', id + '.json'))).state, 'undone')
+    skill(other.home, 'half')
+    put(join(other.home, 'kybernos/setup/journals', id + '.json.tmp'), JSON.stringify({ v: 1, id, state: 'running', done: [{ kind: 'skill', key: 'half', name: 'half', hash: 'x' }] }))
+    await other.host.recover()
+    assert.equal(existsSync(join(other.home, 'skills/half')), true, 'never replay a stale temporary journal')
   })
   await test('the runner cannot name a folder outside its missions', async () => {
     const missions = join(root, 'missions-' + A)

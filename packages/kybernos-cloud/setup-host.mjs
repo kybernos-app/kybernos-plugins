@@ -164,6 +164,8 @@ export function createSetupHost (deps) {
   /** At start: an import that DSH's stop cut in two is taken back, so a computer is never left with half a setup. */
   const recover = async () => {
     for (const name of await fsp.readdir(join(root(), 'journals')).catch(() => [])) {
+      // A stop before writeJson's rename may leave a complete but uncommitted .tmp.
+      if (!name.endsWith('.json')) continue
       const journal = readJson(join(root(), 'journals', name))
       if (!plain(journal) || journal.state !== 'running' || !Array.isArray(journal.done) || !UUID.test(String(journal.id)) || (current !== null && current.id === journal.id)) continue
       await undoSetup({ home: deps.home(), journal, deps: deps.store(), save: (j) => writeJson(journalFile(journal.id), j), force: true })
