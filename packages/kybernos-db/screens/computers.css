@@ -146,4 +146,9 @@
   .cc-onprem-footnote{width:100%}
   .cc-onprem-field .in{min-height:44px;font-size:16px}
   .cc-onprem-title{font-size:calc(22px*var(--tk))}
+  /* On-prem list: title on its own row, then Connect and Settings share the next row without clipping. */
+  .hx3:has([data-a="ccRemoteAdd"]){flex-wrap:wrap;align-items:flex-start}
+  .hx3:has([data-a="ccRemoteAdd"])>span:first-child{flex:1 1 100%;min-width:0}
+  .hx3:has([data-a="ccRemoteAdd"])>.sp{display:none}
+  .hx3:has([data-a="ccRemoteAdd"])>.bt{flex:1 1 0;min-width:0;justify-content:center;padding-inline:8px}
 }
