@@ -246,6 +246,20 @@ console.log('\n── provider screen: the real module factory, with a stub host
   new Function('window', 'fetch', src.replace('// KB-SCREEN-SEAM-END', 'window.test = { KBM, KBS, kbsSeam, connect: remote => { kbCtx = { remote } } }; return;'))(win, fakeFetch)
   const { KBM, KBS, kbsSeam } = win.test
   const call = (op, ...args) => kbsSeam(op, args)
+  KBM.routes = ['openai-codex']
+  const openai = () => call('list').provs.find(x => x.id === 'openai')
+  ok('Codex alone does not provide an OpenAI API key pool', openai().st === 'ok' && !openai().pool)
+  const hybrids = ['openai', 'anthropic', 'google']
+  const others = ['kybernos', 'ollama-local', 'groq']
+  KBM.routes.push(...hybrids, ...others)
+  KBM.userProviders = Object.fromEntries(KBM.routes.map(id => [id, { apiKeyEnv: 'TEST_API_KEY' }]))
+  KBM.keys = { TEST_API_KEY: true }
+  const all = call('list').provs
+  for (const id of hybrids) {
+    const maker = all.find(x => x.id === id)
+    ok(`${id}: a hybrid with an active API route supports pooling`, maker.kind === 'sub' && maker.key === 'ok' && maker.ways.some(w => w.k === 'api' && w.st === 'ok') && maker.pool)
+  }
+  ok('managed, local and free-only providers have no pool', others.every(id => all.find(x => x.id === id)?.pool === false))
   Object.assign(KBM, { writable: true, routes: [route], userProviders: { [route]: { apiKeyEnv: 'AI_GATEWAY_API_KEY' } }, keys: { AI_GATEWAY_API_KEY: true } })
   const cards = () => call('list').provs.filter(x => x.id === passId)
   const [tp] = cards()

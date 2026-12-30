@@ -3390,7 +3390,7 @@ window.__ModuleLoader__.load({
           worker ? renderWay(worker, 'api') : null,
           // The key, what the provider says about it, the models (all of them, ticked as the route serves them) and the custom models.
           h(PvSheetBody, { d: dr, set: setD, route, keyState: ks, custom: dr.custom === true, ro, served }),
-          route === chatRoute ? null : h(KbPoolSection, { key: route, route, ro }),
+          kbsCanPool(route) ? h(KbPoolSection, { key: route, route, ro }) : null,
           dr.custom === true || route === chatRoute ? null : renderCustomModels(route),
           route === chatRoute ? null : h('button', { type: 'button', className: 'kbpv-adv', 'data-kbm': 'pv-adv', 'aria-expanded': dr.adv === true ? 'true' : 'false', onClick: () => setD({ adv: dr.adv !== true }) }, Ic('chevron', 14), m('kb.pv.customized')),
           dr.adv === true ? h('div', { className: 'kbpv-advbox', 'data-kbm': 'pv-advbox' },
@@ -6897,6 +6897,13 @@ window.__ModuleLoader__.load({
           description: kbsSay(`Pass API · ${featured.length} modèles phares`, `Token Pass · ${featured.length} featured models`),
           available: !known.includes(entry.id) && kbCompanionOf(entry.id, known) === null }
       }
+      // The API route belongs to the maker, never the subscription adapter.
+      // Google is both a hybrid maker and a free-key catalogue entry.
+      const kbsCanPool = (route) => {
+        if (!kbsMain(route) || route === chatRoute || KB_MANAGED_ROUTES.includes(route) || subscriptionFor(route) || kbsCode(route) === 'none') return false
+        const tier = kbPvTier(route, kbMOBJ(KBM.userProviders)[route])
+        return tier === 'premium' || (tier === 'free' && Object.values(KBS_MAKER).includes(route))
+      }
       const kbsProviders = () => {
         const out = []
         const done = new Set()
@@ -6927,7 +6934,7 @@ window.__ModuleLoader__.load({
         for (const e of KB_FREE_KEYS) push(kbsProvider(e.id, 'free', 'none', { t: e.nom }))
         for (const x of out) {
           if (tp && x.id === tp.id) Object.assign(x, { t: tp.t, description: tp.description, featured: tp.featured, logo: kbsLogo(tp.id) || 'vercel', plan: true })
-          x.pool = (x.kind === 'key' || x.kind === 'free') && x.route && !x.ds && x.key !== 'none'
+          x.pool = !x.ds && (x.kind === 'key' || x.ways.some((w) => w.k === 'api')) && kbsCanPool(x.id)
           const e = KB_FREE_KEYS.filter((y) => y.id === x.id)[0]
           if (e !== undefined && x.kind === 'free') { x.quota = m('kb.fk.' + e.id + '.quota'); x.note = m('kb.fk.' + e.id + '.note'); x.getKey = e.cle }
         }

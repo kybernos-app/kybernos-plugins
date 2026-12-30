@@ -364,7 +364,8 @@ const mlVisit = () => {
     if (S.page === 'mlocal') jobTick();
     if (S.page === 'musage' && UX.tab === 'lim') A.mout('lim');
   }
-  const route = S.page === 'doc' && D().key === 'prov' && TB.k === 'link' && PV1(S.name)?.pool ? S.name : '';
+  const provider = S.page === 'doc' && D().key === 'prov' && TB.k === 'link' && PV1(S.name);
+  const route = provider?.pool && (!provider.sub || wayOf(provider) === 'api') ? provider.id : '';
   if (route !== ML.poolRoute) { ML.poolRoute = route; if (route) mlS('poolList', route); }
 };
 /* ---------- the start ---------- */
