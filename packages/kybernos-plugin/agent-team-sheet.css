@@ -549,8 +549,8 @@
 .kb9m .kbm-col{gap:0!important}
 .kb9m .kbm-mhead-v5{display:block}
 .kb9m .kb9-convtext{white-space:pre-wrap;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}
-/* Phone (<=760px): the menu folds into one picker (.kb9v-navsel, KbV9Nav) in an opaque bar that stays on top while the page scrolls UNDER it;
-   the header wraps (name and meta on one line each, the state and actions on a second row). Desktop: the picker is never shown. */
+.kb9m :is(.top button,.ph button,.seg button,.kb9v-navsel):focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:2px}
+/* Phone: one sticky picker. Wrap names and fixed copy, but keep unbounded member lists compact. */
 .kb9m .kb9v-navsel{display:none}
 @media (max-width:760px){
 .kb9m .body{grid-template-columns:minmax(0,1fr);min-height:0}
@@ -559,12 +559,24 @@
 .kb9m .kb9v-navsel{display:block;width:100%;height:44px;padding:0 34px 0 12px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);font:inherit;font-weight:600;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
 .kb9m .main{padding:16px 16px 48px}
 .kb9m .top{flex-wrap:wrap;gap:6px 10px;padding:10px 16px 12px}
-.kb9m .top .crumbrow{flex:0 0 100%}
+.kb9m .top .crumbrow{flex:0 0 100%;min-width:0}
+.kb9m .top .crumb{color:var(--dsw-alias-label-secondary);text-align:left}
 .kb9m .top .ttl{flex:1 1 calc(100% - 64px)}
-.kb9m .ttl h1{font-size:17px;line-height:24px}
+.kb9m .ttl h1{font-size:17px;line-height:24px;white-space:normal;overflow-wrap:anywhere}
 .kb9m .ttl .nm{min-width:0}
 .kb9m .ttl .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kb9m .top>.sub{margin-right:auto}
+.kb9m [data-kb="kaby-head"] .ttl .meta{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
+.kb9m .top>.sub{margin-right:auto;min-width:0;overflow-wrap:anywhere}
+.kb9m .top .pill{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.kb9m .ph{flex-wrap:wrap}
+.kb9m .ph .grow{flex-basis:12rem;overflow-wrap:anywhere}
+.kb9m .top .crumb,.kb9m .top .iconbtn,.kb9m .top>.kbm-btn,.kb9m .top>button.pill,
+.kb9m .ph .kbm-btn,.kb9m .acts2 .kbm-btn,.kb9m .seg button,.kb9m .top .kb8-th-menu button{
+  min-width:var(--kb-touch,44px);min-height:var(--kb-touch,44px);height:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere
+}
+/* More can wrap onto its own row. Keep its menu inside the sheet and above the sticky picker. */
+.kb9m .top .kb8-th-more{margin-left:auto}
+.kb9m .top .kb8-th-menu{top:calc(100% + 4px);z-index:21;min-width:min(180px,calc(100vw - 32px))}
 /* Recette 2026-12-12: the page clips what overflows sideways (.kb8-page), so nothing may keep desktop columns here.
    Conversations (U-01): one column, the list, then the thread, then the contact. Identity (U-02): the preview goes under the form.
    Quality (U-12): the score ring above the notes; two-card rows stack, so the Prompt Lab menu (U-11) opens in the page's width. A form row (U-13): its label above its control, and a segment wraps. */
