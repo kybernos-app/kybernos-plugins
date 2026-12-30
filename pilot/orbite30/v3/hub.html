@@ -1,0 +1,35 @@
+<div id="dock">
+ <a href="#" id="brandHome" aria-label="Kybernos Arcade, accueil"><svg width="43" height="38" viewBox="0 0 52 44" aria-hidden="true"><path fill="#a496ff" d="M10 6Q14 2 21 5L31 5Q39 2 43 8L51 31Q52 42 43 40L33 32H19L9 40Q-2 42 1 31Z"/><path stroke="#211947" stroke-width="4" stroke-linecap="round" d="M12 19h11m-5.5-5.5v11"/><circle cx="33" cy="21" r="3" fill="#241c42"/><circle cx="40" cy="15" r="3" fill="#fffba0"/></svg><span>Kybernos <em>Arcade</em></span></a>
+ <button id="returnHub">← Jeux</button>
+ <div class="links"><button id="openMarket">Marché</button><button id="openRanks">Classements</button></div>
+ <button id="identity" disabled><canvas id="portrait" width="90" height="90"></canvas><span id="nickLabel">Compte</span><strong id="credit" hidden></strong></button>
+</div>
+<div id="lobby">
+ <section id="feature">
+  <svg class="hills" viewBox="0 0 820 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+   <defs>
+    <linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#54b9ef"/><stop offset="1" stop-color="#ffe4bd"/></linearGradient>
+    <linearGradient id="land" x2="0.25" y2="1"><stop stop-color="#917566"/><stop offset="1" stop-color="#534065"/></linearGradient>
+    <g id="cloud"><path fill="#fffbe2" d="M0 26q0-19 20-19 19-30 46-5 25-2 29 24Z"/></g>
+    <g id="isle"><path fill="url(#land)" d="M0 0h238l-26 80-30 9-12 40-48-15-26 25-54-29-12-57Z"/><path fill="#393663" opacity=".55" d="M86 10l23 89 9-40 24 6 16-55M189 10l-18 83 21-33 10-50"/><rect x="-8" y="-17" width="254" height="44" rx="19" fill="#238775"/><rect x="-9" y="-23" width="256" height="37" rx="17" fill="#85df7f"/><path stroke="#cbf886" stroke-linecap="round" stroke-width="9" d="M8-15h219"/></g>
+   </defs>
+   <rect width="820" height="360" fill="url(#dawn)"/><circle cx="527" cy="128" r="151" fill="#fff2bd" opacity=".22"/><circle cx="527" cy="128" r="118" fill="#fff1b7"/>
+   <g opacity=".8"><use href="#cloud" transform="translate(205 70) scale(1.7)"/><use href="#cloud" transform="translate(638 93) scale(1.25)"/><use href="#cloud" transform="translate(343 185) scale(.8)"/></g>
+   <path fill="#75b7c5" d="M0 310Q120 9 241 282Q287 156 398 295Q589 91 698 239Q781 37 859 200V360H0Z"/><path fill="#458e9f" d="M0 360Q211 126 415 303Q635 168 711 285Q798 197 830 231V360Z"/>
+   <use href="#cloud" transform="translate(602 297) scale(3)"/><use href="#cloud" transform="translate(112 282) scale(3.2)"/>
+   <use href="#isle" transform="translate(660 213) scale(.54)"/><g transform="translate(712 171)"><path fill="#fff4d3" d="M-24 0H25V31H-24Z"/><path fill="#da5854" d="M-34 2L0-28 34 2Z"/><path fill="#633955" d="M-7 31V11H7V31Z"/></g>
+   <path d="M155 256Q258 180 294 90T420 62" stroke="white" stroke-width="3" stroke-dasharray="6 9" fill="none" opacity=".85"/>
+   <g transform="translate(400 34) rotate(14)"><rect width="47" height="32" rx="4" fill="#fff6d8" stroke="#bd5c50" stroke-width="3"/><path d="M1 3L24 20 46 3" fill="none" stroke="#ec7861" stroke-width="3"/></g>
+   <use href="#isle" transform="translate(356 281) scale(1.23)"/>
+   <g fill="#ffbf35" stroke="#ffe68a" stroke-width="4"><ellipse cx="292" cy="163" rx="10" ry="15"/><ellipse cx="333" cy="128" rx="10" ry="15"/><ellipse cx="379" cy="110" rx="10" ry="15"/></g>
+  </svg>
+  <canvas id="heroBuddy" width="430" height="430"></canvas>
+  <div class="introArc"><span class="tagArc">Plateformes &nbsp; / &nbsp; 5 niveaux</span><h1>Pico</h1><h2>La poste des nuages</h2><button id="featuredPlay" disabled>Jouer à Pico <span>▶</span></button></div>
+ </section>
+ <div class="subhead"><h2>Les autres jeux</h2><button id="openCode">Entrer un défi ↗</button></div>
+ <div id="shelf"></div>
+ <div class="arcFoot"><span>Kybernos Arcade · Pilote local</span><span>KyCoins simulés · Aucun débit réel</span></div>
+</div>
+<div id="cabinet"><iframe title="Jeu Arcade" id="machine" allow="clipboard-write 'self'"></iframe></div>
+<div id="arcNotice" role="status" hidden></div>
+<dialog id="rankPanel"><div class="row"><h2 id="rankTitle">Classements</h2><button id="rankClose" aria-label="Fermer">×</button></div><div id="rankBody"></div></dialog>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="dark"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'">
+<title>Pico — La poste des nuages</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:#141e38;color:#fff4d8;font:17px/1.35 'Avenir Next',system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;user-select:none;overscroll-behavior:none}main{width:min(96vw,1150px,calc((100svh - 166px)*1.92));min-width:min(96vw,560px)}header,footer,.row,.keys,.stats,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}header{margin:14px 0}.brand{font-weight:1000;font-size:clamp(23px,3vw,34px);font-style:italic;letter-spacing:-.06em;line-height:1}.brand b{color:#ffcb54}.stats{font-weight:800}#wallet,.cost{color:#ffda6d;white-space:nowrap}#wallet:before,.cost:before{content:'◆ ';color:#ffbe38}#hearts{color:#ff9281;letter-spacing:3px}button{border:0;border-radius:20px;padding:12px 19px;background:#334567;color:#fff8e4;font:inherit;font-weight:750;cursor:pointer;touch-action:manipulation;min-height:44px}button:hover{filter:brightness(1.13)}button:active,.pressed{transform:translateY(2px);filter:brightness(.85)}button:focus-visible{outline:3px solid white;outline-offset:3px}button:disabled{opacity:.55;cursor:default}.primary{background:#ffcf59;color:#31233a;box-shadow:0 4px #de813c}#stage{position:relative;overflow:hidden;border-radius:24px;box-shadow:0 22px 65px #070d223d}canvas{display:block;width:100%;aspect-ratio:960/500;touch-action:none}#splash{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 6%;background:linear-gradient(90deg,#122345c9,#10204477 41%,transparent 72%);text-shadow:0 2px 6px #151b3850}h1{font:italic 1000 clamp(56px,8vw,116px)/.95 system-ui;letter-spacing:-.07em;margin:0;color:#ffdd74;text-shadow:0 6px #e36a4e,0 9px #392854}h2{font-size:clamp(24px,3vw,39px);line-height:1.04;letter-spacing:-.045em;margin:12px 0}p{margin:8px 0 20px;max-width:34ch}footer{margin:20px 0 10px}.keys button{width:63px;font-size:23px;padding:9px;touch-action:none}.keys #jump{width:auto;padding:10px 24px;font-size:18px}#hint{text-align:center;color:#c7d6ed;font-size:15px}#level{font-weight:750}#message{font-size:14px;color:#ffda74;text-align:center;min-height:22px}dialog{background:#192844;color:#fff5da;border:1px solid #49577b;max-width:94vw;width:490px;padding:22px;border-radius:24px;max-height:92svh}dialog::backdrop{background:#10182bd4}dialog p{max-width:none;color:#cbd7ed;font-size:15px}dialog .row{margin-bottom:10px}.offer{padding:14px 0;border-top:1px solid #455276;display:flex;justify-content:space-between;gap:12px;align-items:center}.offer small{display:block;color:#cad9e8;margin-top:3px}.offer button{min-width:94px;padding:11px}#levels{display:grid;gap:7px}#levels button{text-align:left}#levels .here{background:#655885}#note{min-height:27px;color:#ffda6d;font-size:15px}#pause{font-size:19px}#shop,#map,#pause{padding:9px 15px;font-size:15px}#shop{color:#ffdb77}#again{margin-left:10px} [hidden]{display:none!important}
+@media(max-width:780px){main{width:96vw;min-width:0}header{gap:7px;flex-wrap:wrap;font-size:14px;margin:9px 0}nav,.stats,.keys{gap:6px}#shop,#map,#pause{font-size:13px;padding:7px 10px;min-height:38px}#hearts{letter-spacing:0}#stage{border-radius:16px}footer{margin:12px 0 6px}.keys button{width:58px}#hint{font-size:12px}#splash{padding:0 5%}h1{font-size:54px}h2{font-size:24px}#splash p{font-size:14px;margin:4px 0 11px}#splash button{padding:9px 15px;font-size:15px}}
+@media(max-aspect-ratio:1/1){main{max-width:600px;width:95vw}canvas{aspect-ratio:1/1.07}header{display:grid;grid-template-columns:1fr auto}nav{grid-column:span 2}#map{margin-right:auto}#hint{display:none}#splash{justify-content:flex-start;padding-top:12%;background:linear-gradient(145deg,#132144d9,transparent 90%)}#splash p{max-width:26ch}#level{font-size:14px}.keys button{width:66px;min-height:56px}#message{font-size:13px}}
+@media(orientation:landscape) and (max-height:550px){main{width:min(98vw,calc((100svh - 52px)*1.92));min-width:0}header{margin:3px 0}#stage{border-radius:10px}footer{position:fixed;bottom:6px;left:1vw;right:1vw;margin:0;pointer-events:none}.keys{pointer-events:auto}.keys button{opacity:.88}#hint,#message{display:none}#splash{padding-bottom:26px}#splash h1{font-size:44px}#splash h2{margin:9px 0 2px;font-size:22px}#splash p{font-size:14px;margin:4px 0 10px}.brand{font-size:22px}#shop,#map,#pause{min-height:34px;padding:5px 10px}}
+</style>
+<main><header><div class="brand">Pico<b>.</b></div><div class="stats"><span id="hearts"></span><span id="wallet"></span></div><nav><button id="map">Niveaux</button><button id="shop">Boutique</button><button id="pause" aria-label="Pause">Ⅱ</button></nav></header>
+<div id="stage"><canvas width="1920" height="1000" id="scene" aria-label="Jeu de plateformes : livre le courrier à la maison rouge à droite."></canvas><div id="splash"><h1>Pico</h1><h2>La poste des nuages</h2><p id="intro"></p><button id="play" class="primary">En route !</button></div></div>
+<footer><div class="keys"><button id="left" aria-label="Gauche">←</button><button id="right" aria-label="Droite">→</button></div><div id="hint"><div id="level"></div>Flèches pour courir · Espace pour sauter</div><div class="keys"><button class="primary" id="jump">Sauter ↑</button></div></footer><div id="message" role="status"></div></main>
+<dialog id="modal"><div class="row"><h2 id="title"></h2><button id="close" aria-label="Fermer">×</button></div><div id="content"></div><div id="note" role="status"></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),canvas=$('scene'),c=canvas.getContext('2d'),tau=2*Math.PI;
+const worlds=[['Les îles miel','#60c8ec','#ffedb1','#66b7b2','#75d886','#347e68'],['La baie corail','#f7947a','#ffe2a6','#bf747f','#ffbe65','#bc5659'],['Les jardins de brume','#76c5cf','#e6ffd2','#669493','#b3df54','#368771'],['La vallée violette','#7259bd','#ffc597','#9066a9','#ee99ba','#6f497e'],['Le sommet des étoiles','#243878','#bc92d6','#545795','#69e4d8','#3d6991']];
+const goods=[['Bottes de vent','Un deuxième saut en plein vol.',75],['Aimant solaire','Attire les pièces à proximité.',50],['Cœur de poche','Un quatrième cœur à chaque départ.',90],['Foulard étoilé','Une longue traîne dorée.',35]];
+const key='pico.mail.v1';let save={bank:100,open:0,won:[],items:[],coins:[]},stored=true;
+try{const d=JSON.parse(localStorage.getItem(key));if(d&&Number.isSafeInteger(d.bank)&&d.bank>=0&&Number.isInteger(d.open)&&d.open>=0&&d.open<5&&['won','items','coins'].every(k=>Array.isArray(d[k])))save=d}catch{stored=false}
+const has=i=>save.items.includes(i);function persist(){try{localStorage.setItem(key,JSON.stringify(save));stored=true}catch{stored=false}hud();return stored}
+let W=960,idx=save.open,mode='home',p,tiles,coins,bugs,particles=[],cam=0,clock=0,anchor=0,hp,inv=0,keys=new Set(),buffer=0,grace=0,extra=true,toast=0,previous,raf=0;
+function hud(){$('wallet').textContent=save.bank;$('hearts').textContent='♥'.repeat(hp);$('level').textContent=`${idx+1}/5 · ${worlds[idx][0]}`;$('map').textContent=`Niveaux · ${idx+1}/5`;$('pause').disabled=mode!=='run'}
+function tell(s){$('message').textContent=s;toast=3}
+function resize(){W=matchMedia('(max-aspect-ratio: 1/1)').matches?468:960;canvas.width=W*2;canvas.height=1000;c.setTransform(2,0,0,2,0,0)}resize();addEventListener('resize',resize);
+const heights=[[395,355,307,365,333,275,326,380,318,362],[395,332,390,314,265,321,375,300,247,304,378],[395,329,264,346,290,220,292,372,315,243,302,355],[395,322,391,321,250,307,230,310,386,315,249,318,388],[395,322,248,316,241,310,382,306,235,315,247,324,392,320,253]];
+function load(n){idx=n;clock=0;cam=0;anchor=0;hp=has(2)?4:3;tiles=[];coins=[];bugs=[];particles=[];let x=0;
+ heights[n].forEach((y,i,a)=>{const end=i===a.length-1,w=i===0?354:end?295:170+(i*37%55)-n*8;const t={x,y,w,i,spring:n>0&&i===3,flag:i===Math.floor(a.length/2),end};tiles.push(t);
+ if(!end){for(let j=0;j<3;j++){const id=`${idx}:${i}:${j}`;coins.push({x:x+w*.5+(j-1)*35,y:y-55-(j===1?18:0),id,got:save.coins.includes(id)})}}
+ if(i>1&&!t.flag&&!t.spring&&!end&&(i%3===2||n>=3&&i%3===0))bugs.push({tile:t,dead:false,x:x+w/2,y:y-14});
+ x+=w+49+7*n+(i*11%21)});spawn();hud();tell(worlds[idx][0]+' · Rejoins la maison →')}
+function spawn(){const t=tiles[anchor];p={x:t.x+(anchor?42:88),y:t.y,vx:0,vy:0,face:1,floor:true};inv=1;buffer=0;grace=.1;extra=true;keys.clear();cam=Math.max(0,p.x-W*.32)}
+function burst(x,y,col){for(let j=0;j<10;j++)particles.push({x,y,vx:Math.cos(j*2.4)*90,vy:-80+Math.sin(j*2.4)*85,t:.5,col})}
+function hurt(){hp--;hud();if(hp===0){mode='lost';panel('Courrier égaré','Tes pièces restent dans ta cagnotte. Repars avec tous tes cœurs.','Réessayer',()=>begin(idx));return}spawn();tell('Reprise au relais · '+hp+' cœur'+(hp>1?'s':''))}
+function victory(){mode='win';const first=!save.won.includes(idx);if(first){save.won.push(idx);save.bank+=25}save.open=Math.max(save.open,Math.min(idx+1,4));persist();panel(idx===4?'Tournée terminée !':'Lettre livrée !',(first?'+25 pièces · ':'')+(idx===4?'Les cinq villages ont reçu leur courrier. Bravo, Pico !':'Prochaine étape : '+worlds[idx+1][0]),idx===4?'Repartir du début':'Niveau suivant',()=>begin((idx+1)%5))}
+function begin(n){mode='run';$('splash').hidden=true;load(n);$('play').blur()}
+function step(dt){clock+=dt;inv-=dt;buffer-=dt;grace-=dt;toast-=dt;if(toast<=0)$('message').textContent=stored?'':'Sauvegarde indisponible · partie locale';
+ const dx=Number(keys.has('right'))-Number(keys.has('left'));if(dx)p.face=dx;p.vx+=Math.max(-2100*dt,Math.min(2100*dt,dx*285-p.vx));
+ if(buffer>0&&(grace>0||extra&&has(0))){if(grace<=0)extra=false;p.vy=-625;p.floor=false;buffer=grace=0;burst(p.x,p.y,'#fff5cd')}
+ const last=tiles.at(-1),old=p.y;p.x=Math.max(14,Math.min(last.x+last.w-16,p.x+p.vx*dt));p.vy+=1530*dt;p.y+=p.vy*dt;p.floor=false;
+ for(const t of tiles){if(p.x<t.x-10||p.x>t.x+t.w+10||p.vy<0||old>t.y+.1||p.y<t.y)continue;
+ p.y=t.y;p.vy=0;p.floor=true;grace=.105;extra=true;
+ if(t.flag&&anchor<t.i){anchor=t.i;tell('Relais activé !');burst(t.x+40,t.y-50,'#fff076')}
+ if(t.spring&&Math.abs(p.x-t.x-t.w*.5)<23){p.vy=-770;p.floor=false;grace=0;burst(p.x,p.y,'#fd7d80')}
+ if(t.end&&p.x>t.x+135){victory();return}break}
+ if(p.y>555){hurt();return}
+ for(const coin of coins){if(coin.got||Math.hypot(coin.x-p.x,coin.y-p.y+23)>(has(1)?116:32))continue;coin.got=true;save.bank+=2;save.coins.push(coin.id);burst(coin.x,coin.y,'#ffdb54');persist()}
+ for(const b of bugs){if(b.dead)continue;b.x=b.tile.x+b.tile.w/2+Math.sin(clock*(1.4+idx*.15)+b.tile.i)*b.tile.w*.25;if(Math.abs(p.x-b.x)>26||p.y<b.y-13||p.y-39>b.y+11)continue;
+ if(p.vy>0&&old<=b.y-5){b.dead=true;p.vy=-420;burst(b.x,b.y,'#fef4ef')}else if(inv<=0){hurt();return}}
+ cam=Math.max(0,Math.min(last.x+last.w-W,p.x-W*.32));for(const q of particles){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=350*dt;q.t-=dt}particles=particles.filter(q=>q.t>0)
+}
+function box(x,y,w,h,r,col){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function oval(x,y,w,h,col){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fill()}
+function shape(col,...a){c.beginPath();for(let i=0;i<a.length;i+=2)c.lineTo(a[i],a[i+1]);c.closePath();c.fillStyle=col;c.fill()}
+function cloud(x,y,s){c.save();c.translate(x,y);c.scale(s,s);box(-63,-14,126,28,14,'#fff8df');oval(-20,-14,25,25,'#fff8df');oval(14,-22,31,31,'#fff8df');c.restore()}
+function backdrop(){const w=worlds[idx],g=c.createLinearGradient(0,0,0,500);g.addColorStop(0,w[1]);g.addColorStop(.8,w[2]);c.fillStyle=g;c.fillRect(0,0,W,500);
+ for(let r of [78,62,47])oval(W*.81,98,r,r,r===47?'#fff5c3':'#fff9c32e');
+ if(idx===4)for(let j=0;j<70;j++)oval(j*127%W,j*53%210,1.3,1.3,'#ffedaa');
+ c.globalAlpha=.78;for(let i=-1;i<9;i++)cloud(i*251-(cam*.16%251),65+(i*77+352)%121,.55+(i+1)%3*.23);c.globalAlpha=1;
+ for(let row=0;row<2;row++){c.globalAlpha=.35+row*.24;for(let i=-1;i<12;i++){let x=i*157-cam*(row?.24:.12)%157,y=195+row*97+Math.sin(i*8+idx)*54;box(x-75,y,178,500,89,w[3]);oval(x+11,y+46,50,21,'#ffffff25')}}c.globalAlpha=1;
+ for(let i=0;i<10;i++)cloud(i*172-(cam*.4%172),492+Math.sin(i)*17,1.8)}
+function cabin(x,y){c.save();c.translate(x,y);box(-50,-84,100,84,8,'#ffdda0');box(23,-119,14,43,3,'#793e4d');shape('#873948',-66,-74,0,-133,66,-74);shape('#ed5746',-66,-81,0,-139,66,-81);box(-15,-49,30,49,[14,14,0,0],'#70405a');oval(6,-21,3,3,'#ffce57');for(const j of [-35,35]){box(j-9,-57,18,24,5,'#43768c');box(j-9,-48,18,3,0,'#fff6d5')}box(-17,-104,34,21,3,'#fff3d4');shape('#f77a50',-17,-104,0,-91,17,-104);c.restore()}
+function island(t){const {x,y,w}=t,pal=worlds[idx];box(x,y,w,106,28,pal[5]);for(let i=0;i<w-40;i+=37){box(x+i+9,y+29,20,47+(i*7%54),10,pal[5]);box(x+i+11,y+41,9,20+i%35,5,'#ffffff20')}
+ box(x,y,w,28,14,pal[4]);box(x+7,y,w-14,7,4,'#fffaac');for(let i=22;i<w-12;i+=38)oval(x+i,y+22,12,12,pal[4]);
+ for(let j=0;j<3;j++){let a=x+w-18-j*12;oval(a,y-5,3,8,pal[5]);oval(a,y-12,5,5,j%2?'#ff8b67':'#ffefa9')}
+ if(t.flag){box(x+37,y-90,5,90,2,'#633b50');shape(anchor>=t.i?'#ffe163':'#ec594d',x+42,y-90,x+85,y-76,x+42,y-60)}
+ if(t.spring){box(x+w/2-16,y-10,32,12,3,'#fff6a9');box(x+w/2-23,y-16,46,9,4,'#e8446b')}
+ if(t.end)cabin(x+177,y)}
+function fox(x,y,s,dir){c.save();c.translate(x,y);c.scale(s*dir,s);let walk=p.floor&&Math.abs(p.vx)>30?Math.sin(clock*20)*4:0;
+ c.save();c.rotate(Math.sin(raf*.004)*.13);oval(-20,-16,19,10,'#da562b');oval(-32,-16,8,9,'#ffedcb');c.restore();
+ for(let j of [-1,1])box(j*7-5,-9+j*walk,11,9,4,'#482d42');box(-12,-30,26,24,9,'#ef7430');
+ shape('#f6a12e',-17,-31,-17,-57,-2,-45,10,-55,16,-32);shape('#803647',-14,-49,-7,-43,-14,-40);box(-17,-45,35,26,10,'#ff9137');oval(10,-29,13,8,'#fff3d4');oval(21,-32,4,3,'#332637');oval(7,-37,2.7,3.8,'#352438');oval(8,-38,1,1,'white');
+ box(-15,-23,30,6,3,has(3)?'#ffcd39':'#22798c');shape(has(3)?'#ffe05a':'#298da1',-12,-22,has(3)?-47:-32,-26+3*Math.sin(raf/130),-27,-17,-12,-18);
+ box(-17,-19,19,14,3,'#663743');box(-15,-18,15,10,1,'#ffecd3');shape('#e97450',-15,-18,-7,-12,0,-18);c.restore()}
+function draw(){backdrop();if(mode==='home'){let x=W*.75,y=W<600?395:350;island({x:x-134,y,w:276});fox(x,y,2.7,1);return}
+ c.save();c.translate(-cam,0);for(const t of tiles)if(t.x<cam+W+30&&t.x+t.w>cam-30)island(t);
+ for(const a of coins)if(!a.got&&a.x>cam-15&&a.x<cam+W+15){let y=a.y+Math.sin(clock*4+a.x)*4;oval(a.x,y,11,13,'#dc782d');oval(a.x,y-2,10,12,'#ffdc45');shape('#fff7ab',a.x,y-11,a.x+5,y-2,a.x,y+6,a.x-5,y-2)}
+ for(const b of bugs)if(!b.dead){oval(b.x,b.y,19,15,'#543065');for(let j of [-1,1]){oval(b.x+j*7,b.y-1,5,6,'#ffe7ce');oval(b.x+j*6,b.y,2,3,'#392647');shape('#75407c',b.x+j*7,b.y-10,b.x+j*15,b.y-23,b.x+j*17,b.y-6)}}
+ if(inv<0||Math.floor(inv*12)%2===0)fox(p.x,p.y,1,p.face);for(const q of particles)oval(q.x,q.y,q.t*8,q.t*8,q.col);c.restore();
+ box(18,16,W-36,6,3,'#172d5540');box(18,16,(W-36)*Math.min(1,p.x/(tiles.at(-1).x+135)),6,3,'#ffef9a')}
+function loop(t){let dt=Math.min(.06,(t-raf)/1000);raf=t;if(mode==='run')while(dt>0&&mode==='run'){let d=Math.min(dt,1/120);step(d);dt-=d}draw();requestAnimationFrame(loop)}
+function open(title){previous=mode;mode='dialog';keys.clear();buffer=0;$('title').textContent=title;$('content').replaceChildren();$('note').textContent='';$('close').hidden=false;$('modal').showModal()}
+function closePanel(){mode=previous;$('modal').close();hud()}
+$('close').onclick=closePanel;$('modal').oncancel=e=>{e.preventDefault();if(!$('close').hidden)closePanel()};
+function button(parent,label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;parent.append(b);return b}
+function panel(title,body,label,fn){open(title);$('close').hidden=true;const txt=document.createElement('p');txt.textContent=body;$('content').append(txt);button($('content'),label,()=>{$('modal').close();fn()}).className='primary'}
+function shop(){const root=$('content');root.replaceChildren();const info=document.createElement('p');info.textContent=`${save.bank} pièces disponibles · Achats permanents, sans argent réel.`;root.append(info);
+ goods.forEach(([title,desc,price],i)=>{const el=document.createElement('div');el.className='offer';const name=document.createElement('div');name.textContent=title;const sub=document.createElement('small');sub.textContent=desc;name.append(sub);el.append(name);
+ const b=button(el,has(i)?'Acquis':'◆ '+price,()=>{if(has(i)||save.bank<price)return;save.bank-=price;save.items.push(i);
+ if(!persist()){save.bank+=price;save.items.pop();hud();$('note').textContent='Sauvegarde bloquée. Achat annulé, pièces rendues.';return}
+ if(i===2)hp=4;hud();shop();$('note').textContent=title+' · Achat effectué !'});b.className='cost';b.textContent=has(i)?'Acquis':String(price);b.disabled=has(i)||save.bank<price;root.append(el)})}
+$('shop').onclick=()=>{open('Boutique');shop()};$('map').onclick=()=>{open('Les cinq villages');const div=document.createElement('div');div.id='levels';$('content').append(div);worlds.forEach(([name],i)=>{const b=button(div,`${i+1}. ${name} ${save.won.includes(i)?'✓':i>save.open?'· Verrouillé':''}`,()=>{$('modal').close();begin(i)});b.disabled=i>save.open;if(i===idx)b.className='here'})};
+function pause(){if(mode==='run')panel('Pause','Saute sur les petites bêtes violettes et passe le drapeau pour activer le relais.','Reprendre',()=>{mode='run';hud()})}
+$('pause').onclick=pause;window.addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+$('play').onclick=()=>begin(idx);function down(k){if(mode!=='run')return;if(k==='jump')buffer=.15;else keys.add(k)}
+for(const k of ['left','right','jump']){const el=$(k);el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);down(k)};el.onlostpointercapture=el.onpointercancel=el.onpointerup=()=>keys.delete(k);el.oncontextmenu=e=>e.preventDefault()}
+canvas.onpointerdown=()=>down('jump');const controls={ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyQ:'left',KeyD:'right',Space:'jump',ArrowUp:'jump',KeyW:'jump'};
+window.onkeydown=e=>{if(mode==='dialog')return;if(e.key==='Escape'){pause();return}const k=controls[e.code];if(!k)return;e.preventDefault();if(e.repeat)return;if(mode==='home'){begin(idx);if(k==='jump')return}down(k)};window.onkeyup=e=>keys.delete(controls[e.code]);
+load(idx);$('intro').textContent=save.won.length?'Les villages t’attendent. Reprends ta tournée !':'Livre cinq lettres de sommet en sommet. Les pièces te permettent de t’équiper !';$('play').textContent=save.open?'Continuer':'En route !';requestAnimationFrame(loop);
+</script></html>

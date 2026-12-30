@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>%%TITLE%%</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;--accent:%%COLOR%%;--base:%%BASE%%;color:#fffaf0;background:radial-gradient(ellipse at 78% 45%,color-mix(in srgb,var(--accent) 15%,var(--base)),transparent 62%),var(--base);font:17px/1.45 'Avenir Next',system-ui,sans-serif}main{width:min(1120px,91vw);min-height:100svh;margin:auto;display:flex;flex-direction:column;justify-content:space-between;padding:4vh 0;gap:14px}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}header{font-weight:700}header span:first-child{display:flex;align-items:center;gap:11px}svg{color:var(--accent)}footer,#kind{font-size:14px;opacity:.84}section{display:grid;grid-template-columns:45% 55%;align-items:center}article{padding:0 6% 0 2%;min-width:0}h1{font:italic 950 clamp(54px,6.45vw,90px)/.99 system-ui,sans-serif;letter-spacing:-.055em;overflow-wrap:anywhere;margin:0 0 26px;color:var(--accent)}p{max-width:390px;margin:12px 0 22px}canvas{width:min(99%,72svh);aspect-ratio:1;justify-self:center;cursor:pointer;touch-action:none;border-radius:6%;box-shadow:0 18px 56px #0003;background:#0002;display:block}button{background:none;color:inherit;font:inherit;font-size:15px;font-weight:650;cursor:pointer;border:none;min-height:44px;padding:10px 12px;border-radius:32px;touch-action:manipulation}button:focus-visible,canvas:focus-visible{outline:3px solid #fff;outline-offset:3px}button:hover{background:#ffffff18}button:active{transform:translateY(2px)}.primary{background:var(--accent);color:var(--base);padding:14px 26px;font-size:18px}.primary:hover{background:#fff}#hud{display:flex;align-items:center;gap:14px;margin:16px 0;min-height:55px}#value{font-size:44px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}#unit,#info{font-size:15px}#info{border-left:1px solid #ffffff50;padding-left:14px;color:var(--accent)}#controls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#feedback{font-size:14px;min-height:22px;margin-top:8px;color:var(--accent)}#entry{border:1px solid #ffffff40;padding:8px 18px}dialog{border:1px solid #ffffff40;max-width:min(420px,94vw);padding:24px;border-radius:22px;background:var(--base);color:white}dialog::backdrop{background:#0009}dialog h2{margin:0;font-size:25px}input{font:16px monospace;width:100%;margin:12px 0;padding:12px;border:1px solid #ffffff55;background:#0002;color:white;border-radius:12px}#error{color:#ffb39e}#challenge{display:block;width:100%;border-radius:16px;margin:10px 0}a{color:var(--accent);font-weight:bold;display:inline-block;padding:10px 0}small{display:block} [hidden]{display:none!important}
+@media(max-width:780px),(max-aspect-ratio:9/10){main{padding:10px 0;gap:9px;width:92vw}header{font-size:15px}section{display:flex;flex-direction:column-reverse;gap:17px}canvas{width:min(92vw,48svh)}article{text-align:center;padding:0;width:100%}h1{font-size:clamp(35px,10vw,53px);margin:0 auto 10px}p{font-size:15px;margin:8px auto 10px}#hud,#controls{justify-content:center}#hud{min-height:35px;margin:8px 0 12px}#value{font-size:32px}#info,#unit{font-size:13px}#feedback{margin-top:5px;min-height:0}footer,#kind{font-size:12px}.primary{font-size:16px;padding:11px 18px}button{font-size:14px;padding:8px}#entry{padding:7px 12px}}
+@media(orientation:landscape) and (max-height:520px){main{padding:4px 0;gap:0}section{display:grid;grid-template-columns:50% 50%;gap:0}article{text-align:left;padding-right:10px}canvas{width:min(77svh,42vw)}h1{font-size:34px;margin:0}p{font-size:14px;margin:7px 0}#hud,#controls{justify-content:start}#hud{margin:7px 0;min-height:29px}#value{font-size:27px}footer{display:none}button,.primary{font-size:14px;min-height:36px;padding:7px 10px}}
+</style>
+<main><header><span><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" stroke="currentColor" fill="none"/><path fill="currentColor" d="M16 0L20 12L32 16L20 20L16 32L12 20L0 16L12 12Z"/><circle cx="16" cy="16" r="3" fill="var(--base)"/></svg>Arcade</span><button id="entry">Entrer un défi</button></header>
+<section><article><h1>%%TITLE%%</h1><p id="guide"></p><div id="hud"><span id="value">0</span><span id="unit"></span><span id="info" role="status"></span></div><div id="controls"><button class="primary" id="go">Jouer</button><button id="next">Autre parcours</button><button id="invite">Défier un ami</button></div><div id="feedback"></div></article><canvas tabindex="0" width="1200" height="1200" id="board" aria-label="Plateau de jeu interactif"></canvas></section>
+<footer><span id="hint"></span><span id="kind"></span></footer></main>
+<dialog id="modal"><div class="row"><h2 id="heading">Entrer un défi</h2><button id="close" aria-label="Fermer">✕</button></div><form id="join"><p>Utilise un code de ce jeu pour retrouver la même partie de départ.</p><label for="code">Code du défi</label><input id="code" maxlength="42" autocomplete="off"><small id="error" role="alert"></small><button class="primary">Commencer</button></form><div id="export" hidden><img alt="Carte de défi" id="challenge"><label for="out">Code à transmettre avec le jeu</label><input readonly id="out"><button id="copy" class="primary">Copier le code</button> <a id="download" download="defi.png">Carte PNG</a><small>La carte reste sur ton appareil.</small></div></dialog>
+<script>
+'use strict';
+%%ENGINE%%
+const config=%%CONFIG%%;
+const $=id=>document.getElementById(id),board=$('board'),ctx=board.getContext('2d');
+const flying=config.type==='arcade', puzzle=config.type==='puzzle';
+let seed=config.seed,level=config.level,game,state,score,last=0,dirty=true,played=false;
+const code=()=>config.tag+'-'+level+'-'+seed.toString(16).padStart(8,'0').toUpperCase();
+function buttons(){
+ $('go').textContent=state==='ready'?'Jouer':state==='paused'?'Reprendre':state==='done'?'Rejouer':flying?'Pause':'Recommencer';
+ $('next').hidden=state==='playing'&&flying;$('invite').hidden=state==='playing'&&flying;
+ $('next').textContent=puzzle?'Autre grille':flying?'Autre vol':'Autre jardin';
+ $('entry').disabled=state==='playing'&&flying;
+ $('kind').textContent=['','Découverte','Classique','Expert'][level];
+}
+function update(n,msg){score=n;$('value').textContent=n;$('info').textContent=msg;$('unit').textContent=(puzzle?'coup':'point')+(n===1?'':'s');dirty=true}
+function finish(n,msg){state='done';update(n,msg);buttons();$('feedback').textContent=puzzle?'Le phare est allumé !':'À toi de battre ce score !'}
+function init(run=false){played=false;state=run?'playing':'ready';$('feedback').textContent='';game=makeGame({ctx,seed,level,update,finish});last=performance.now();buttons();dirty=true}
+function start(){if(state==='done')return init(true);state='playing';last=performance.now();buttons();$('feedback').textContent=''}
+function pause(){if(state==='playing'&&flying){state='paused';buttons();$('feedback').textContent='Vol en pause'}}
+function render(now){if(state==='playing'&&flying){game.step(Math.max(0,now-last));last=now;dirty=true}if(dirty){ctx.save();ctx.scale(2,2);ctx.clearRect(0,0,600,600);game.draw();ctx.restore();dirty=false}requestAnimationFrame(render)}
+$('guide').textContent=config.guide;$('hint').textContent=config.hint;
+$('go').onclick=()=>{if(state==='playing'){if(flying)pause();else init(true)}else start();board.focus({preventScroll:true})};
+$('next').onclick=()=>{seed=crypto.getRandomValues(new Uint32Array(1))[0];init()};
+function touch(e){const r=board.getBoundingClientRect();game.tap((e.clientX-r.left)*600/r.width,(e.clientY-r.top)*600/r.height);dirty=played=true}
+board.onpointerdown=e=>{if(!e.isPrimary||e.button!==0||state==='done'||state==='paused')return;if(state==='ready')start();board.focus({preventScroll:true});touch(e)};
+board.onpointermove=e=>{if(e.isPrimary&&flying&&state==='playing'&&e.buttons===1)touch(e)};
+window.addEventListener('keydown',e=>{if($('modal').open)return;if(e.key==='Escape')return pause();if(!['ArrowLeft','ArrowUp','ArrowDown','ArrowRight',' ','Enter'].includes(e.key))return;if(e.target.tagName==='BUTTON'&&[' ','Enter'].includes(e.key))return;e.preventDefault();if(state==='done'||state==='paused')return;if(state==='ready')start();board.focus({preventScroll:true});game.key(e.key);dirty=played=true});
+window.addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+function dialog(sharing){$('heading').textContent=sharing?'Ton défi':'Entrer un défi';$('join').hidden=sharing;$('export').hidden=!sharing;$('code').value='';$('error').textContent='';$('modal').showModal();if(!sharing)$('code').focus()}
+$('entry').onclick=()=>dialog(false);$('close').onclick=()=>$('modal').close();
+$('join').onsubmit=e=>{e.preventDefault();const s=$('code').value.trim().toUpperCase();const m=/^([A-Z]+-1-[A-F0-9]{8})-([123])-([A-F0-9]{8})$/.exec(s);if(!m||m[1]!==config.tag){$('error').textContent='Code invalide ou incompatible.';return}level=+m[2];seed=parseInt(m[3],16);$('modal').close();init();board.focus({preventScroll:true})};
+$('invite').onclick=()=>{
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=1080;const c=canvas.getContext('2d');c.fillStyle=config.base;c.fillRect(0,0,1080,1080);c.textAlign='center';
+ function text(s,y,n,color){c.fillStyle=color;c.font=`bold ${n}px system-ui`;c.fillText(s,540,y,990)}
+ text(document.title,112,78,config.color);c.save();c.translate(240,155);c.drawImage(board,0,0,600,600);c.restore();
+ const label=state==='done'?score+' '+$('unit').textContent+' · À toi de jouer !':'Relève le défi !';text(label,864,59,'#fff');text(code(),988,44,config.color);
+ $('download').href=$('challenge').src=canvas.toDataURL();$('out').value=code();$('copy').textContent='Copier le code';dialog(true)
+};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(code());$('copy').textContent='Copié !'}catch{$('out').select();$('copy').textContent='Copie la sélection'}};
+init();requestAnimationFrame(render);
+</script></html>
