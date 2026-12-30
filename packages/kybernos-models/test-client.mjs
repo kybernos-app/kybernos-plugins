@@ -240,15 +240,18 @@ console.log('\n── provider screen: the real module factory, with a stub host
   const route = 'vercel-ai-gateway', passId = 'vercel-token-pass'
   let failRead = false
   let subResponder = null
+  let gpuHandler = null
   const fakeFetch = async (path, o = {}) => {
     calls.push([path, o.method || 'GET', o.body && JSON.parse(o.body)])
     if (failRead && !o.method) throw new Error('offline')
     if (path === '/kybernos-models/subscriptions' && subResponder !== null) return subResponder(JSON.parse(o.body))
+    if (gpuHandler !== null) { const r = await gpuHandler(path, o); if (r !== undefined) return r }
     return { status: 200, ok: true, json: async () => ({ ok: true, pools: { [route]: [{ id: 'one', label: 'First' }, { id: 'two', disabled: true }, { id: 'three', cooldownUntil: new Date(Date.now() + 60000).toISOString() }] } }) }
   }
   const win = { __ModuleLoader__: { load: mod => mod.factory(() => ({ Component: class {}, createElement () {} })) } }
-  new Function('window', 'fetch', src.replace('// KB-SCREEN-SEAM-END', 'window.test = { KBM, KBS, kbsSeam, kbsCanPool, kbsSub, kbsSubState, connect: remote => { kbCtx = { remote } } }; return;'))(win, fakeFetch)
-  const { KBM, KBS, kbsSeam, kbsSub, kbsSubState } = win.test
+  win.fetch = fakeFetch
+  new Function('window', 'fetch', src.replace('// KB-SCREEN-SEAM-END', 'window.test = { KBM, KBS, kbsSeam, kbsCanPool, kbsSub, kbsSubState, kbsGpuRefresh, connect: remote => { kbCtx = { remote } } }; return;'))(win, fakeFetch)
+  const { KBM, KBS, kbsSeam, kbsSub, kbsSubState, kbsGpuRefresh } = win.test
   const call = (op, ...args) => kbsSeam(op, args)
   KBM.routes = ['openai-codex']
   const openai = () => call('list').provs.find(x => x.id === 'openai')
@@ -335,11 +338,39 @@ console.log('\n── provider screen: the real module factory, with a stub host
   answerSecond({ ok: true, connected: true, installed: true, models: [] })
   await secondProbe
   ok('the newer subscription answer is the one kept, not overwritten by the older', kbsSubState('claude-local') === 'ok' && KBS.subs['claude-local'].connected === true)
+  subResponder = async () => ({ status: 200, ok: true, json: async () => ({ ok: false, error: 'provider down' }) })
+  let failedProbe = null
+  try { await kbsSub('claude-local', 'status') } catch (e) { failedProbe = e }
+  ok('a failed status after a success never leaves the provider shown as working', failedProbe !== null && KBS.subs['claude-local'].connected === false && KBS.subs['claude-local'].error === true && kbsSubState('claude-local') === 'todo')
+  // GPU: the first refresh has an enabled load in flight when a second refresh brings a disabled summary.
+  subResponder = null
+  gpuHandler = async (path) => {
+    if (path.indexOf('summary=1') >= 0) {
+      const n = (gpuHandler.summaries = (gpuHandler.summaries || 0) + 1)
+      const enabled = n === 1
+      return { status: 200, ok: true, json: async () => ({ ok: true, connected: true, configured: true, enabled, models: [{ id: 'm' }], selected: enabled ? ['m'] : [] }) }
+    }
+    if (path === '/kybernos-cloud/gpu/provider') {
+      return new Promise((resolve) => {
+        gpuHandler.release = () => resolve({ status: 200, ok: true, json: async () => ({ ok: true, connected: true, configured: true, enabled: true, scope: 's', models: [{ id: 'm' }], selected: ['m'] }) })
+      })
+    }
+    return undefined
+  }
+  const gpuFirst = kbsGpuRefresh()
+  await new Promise((r) => setTimeout(r, 5))
+  const gpuSecond = kbsGpuRefresh()
+  await new Promise((r) => setTimeout(r, 5))
+  ok('two GPU refreshes are ordered and the first is waiting on its enabled load', gpuHandler.summaries === 1 && typeof gpuHandler.release === 'function')
+  gpuHandler.release()
+  await Promise.all([gpuFirst, gpuSecond])
+  ok('a newer GPU summary (disabled) is never overwritten by the older enabled load', gpuHandler.summaries === 2 && KBS.gpu !== null && KBS.gpu.enabled === false)
+  gpuHandler = null
   const readBody = src.slice(src.indexOf('const kbsRead = async'), src.indexOf('// ── what a provider says when it is asked ──'))
   ok('the first read renders before CLI subscription probes, GPU catalog load and bare-route discovery',
     readBody.length > 0 && !/snapshot\.then\(\(\) => Promise\.all\(KBM\.local/.test(readBody) && !/await Promise\.all\(bare\.map/.test(readBody) && !/await gpuRequest\('load'\)/.test(readBody)
     && /KBS\.ready = true/.test(readBody) && /if \(KBM\.local\.length > 0\)/.test(readBody) && /for \(const route of bare\)/.test(readBody)
-    && /kbsSubStatus\(/.test(readBody) && /kbsGpuLoad\(/.test(readBody))
+    && /kbsSubStatus\(/.test(readBody) && /kbsGpuRefresh\(/.test(readBody))
 }
 
 console.log('\n── provider writes: the actions, against a fake settings and credential store ──')
