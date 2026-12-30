@@ -60,6 +60,13 @@
 .cc-home .md{margin:0 0 8px;min-width:0;overflow-x:auto}
 .cc-home .mkt{min-width:0}
 .cc-home .mkt b{overflow-wrap:anywhere}
+/* A decision may be longer than the card even when its flex row wraps. */
+[data-ccj-approval]>.mkt>.bt{box-sizing:border-box;min-width:0;max-width:100%;height:auto;min-height:36px;padding-block:7px;white-space:normal;overflow-wrap:anywhere;justify-content:center;text-align:center;line-height:1.35}
+@media(max-width:760px),(pointer:coarse){
+  [data-ccj-approval]>.mkt>.bt{min-height:44px}
+  .cc-line input.in{height:44px}
+}
+@container(max-width:360px){[data-ccj-approval]>.mkt>.bt{width:100%}}
 .cc-home .cc-block>.rl> :last-child{border-bottom:0}
 .cc-home .rl small{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
 .cc-home .cc-block>.hint:last-child{margin-bottom:4px}

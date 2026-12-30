@@ -405,6 +405,7 @@ window.KB_START = () => {
   A.ccRefresh = () => { readJobs(); load(); };
   function showNav(key, keepSelection = false) {
     const previous = S.page;
+    watchSearchHint(null);
     const separate = ['devices', 'jobs', 'settings', 'gpu'];
     S.page = ['computers', ...separate].includes(key) ? key : 'home';
     if (!(keepSelection && S.page === 'computers')) selected = null;
@@ -418,6 +419,7 @@ window.KB_START = () => {
     else if (separate.includes(previous)) load();
     $('#main').innerHTML = '<div id="cc-head"></div><div class="cc-body"><div id="cc-detail"></div><div id="cc-home"></div><div id="cc-list"><div class="cc-line"><input class="in" id="cc-q" type="search" maxlength="60" aria-label="' + h(search) + '" placeholder="' + h(search) + '" value="' + h(query) + '"></div><div id="cc-rows"></div></div></div>';
     $('#main').scrollTop = 0;
+    watchSearchHint($('#cc-q'), ccT('Rechercher', 'Search'), search);
     $('#cc-q').oninput = e => {
       query = e.target.value;
       request?.abort(); clearTimeout(timer); timer = setTimeout(() => change(1), 300);

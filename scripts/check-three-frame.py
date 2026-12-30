@@ -88,6 +88,64 @@ def inspect(frame, key):
         overflow:Math.max(document.documentElement.scrollWidth-innerWidth,base.scrollWidth-base.clientWidth)}
     }''', key)
 
+def check_hint(frame, selector, width):
+    # Measure independently of the product's canvas helper, including real font metrics.
+    field = frame.locator(selector)
+    field.wait_for()
+    state = field.evaluate('''async el=>{
+      await document.fonts.ready;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const style=getComputedStyle(el), label=getComputedStyle(el,'::placeholder');
+      const span=document.createElement('span');
+      Object.assign(span.style,{position:'fixed',visibility:'hidden',whiteSpace:'pre',font:label.font||style.font,letterSpacing:label.letterSpacing});
+      const measure=text=>{span.textContent=text;return span.getBoundingClientRect().width};
+      document.body.append(span);
+      try {
+        const available=el.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+        const full=el.dataset.searchHint||el.getAttribute('aria-label');
+        return {available,required:measure(el.placeholder),fullWidth:measure(full),long:el.placeholder===full,
+          hint:el.placeholder,label:el.getAttribute('aria-label'),empty:!el.value};
+      }finally{span.remove()}
+    }''')
+    measurements.append(dict(kind='search',theme=theme,selector=selector,width=width,**state))
+    assert state['empty'] and state['hint'] and state['label'], (selector,width,state)
+    assert state['long'] or state['hint']==('Rechercher' if french else 'Search'), (selector,width,state)
+    assert state['required'] <= state['available']+1, (selector,width,state)
+    if state['available'] >= state['fullWidth']+(22 if selector=='#cc-q' else 4)+1:
+        assert state['long'], ('example not restored',selector,width,state)
+
+def check_approval(frame, width):
+    # Never click an approval. A page may fit while a button still spills out of its card.
+    buttons = frame.locator('#cc-home [data-ccj-approval]>.mkt>button')
+    findings = buttons.evaluate_all('''buttons=>buttons.map(b=>{
+      const row=b.parentElement.getBoundingClientRect(),r=b.getBoundingClientRect(),card=b.closest('[data-ccj-approval]').getBoundingClientRect();
+      return {height:r.height,width:r.width,spill:Math.max(row.left-r.left,r.right-row.right,row.top-r.top,r.bottom-row.bottom,
+        card.left-r.left,r.right-card.right,card.top-r.top,r.bottom-card.bottom),
+        overflow:Math.max(b.scrollWidth-b.clientWidth,b.scrollHeight-b.clientHeight)}
+    })''')
+    measurements.append(dict(kind='approval',theme=theme,width=width,targets=findings))
+    assert len(findings)==3, ('approval count',width,findings)
+    assert all(r['spill']<=1 and r['overflow']<=1 and min(r['width'],r['height'])>=(44 if width<=760 else 36) for r in findings), ('approval geometry',width,findings)
+
+def check_drawer(side, menu, key, theme, width):
+    # Measure after the slide finishes, without activating any drawer actions.
+    targets = side.evaluate('''async root=>{
+      await Promise.allSettled(root.getAnimations().filter(a=>a.transitionProperty==='transform').map(a=>a.finished));
+      const buttons=[...root.querySelectorAll('button')].filter(b=>b.offsetWidth && getComputedStyle(b).visibility==='visible');
+      return buttons.map(b=>{
+        const r=b.getBoundingClientRect(), label=b.querySelector('span'), hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+        return {action:b.matches('.kb-ask,.kaby-launch')?'ask':b.dataset.a,width:r.width,height:r.height,
+          reachable:b.contains(hit),clipped:!!label && label.scrollWidth>label.clientWidth+1};
+      });
+    }''')
+    trigger = menu.bounding_box()
+    measurements.append(dict(kind='targets',module=key,theme=theme,width=width,trigger=trigger,targets=targets))
+    actions = [item['action'] for item in targets]
+    assert trigger and min(trigger['width'],trigger['height'])>=44, ('menu trigger',key,width,trigger)
+    assert all(actions.count(a)==1 for a in ('nav:home','ask','apps')) and 'sidefold' not in actions, (key,width,actions)
+    for item in targets:
+        assert min(item['height'],item['width'])>=44 and item['reachable'] and not item['clipped'], ('drawer target',key,width,item)
+
 def journey(p, f, key, theme):
     prefix = '[data-kb="page-automations"] ' if key=='tasks' else ''
     def find(sel): return f.locator(prefix+sel).first
@@ -126,8 +184,10 @@ def journey(p, f, key, theme):
         host_chat.wait_for(state='hidden')
         find('[data-a=kabyopen]:focus').wait_for()
     if key=='skills':
-        for width in [1280,1150]:
+        check_hint(f,'#lq',1440)
+        for width in [1280,1150,900,761]:
             p.set_viewport_size({'width':width,'height':920}); shot(str(width))
+            check_hint(f,'#lq',width)
             assert inspect(f,key)['listOverflow']<=1, (key,width,'table overflow')
     if key=='computers':
         find('#cc-home .cc-home').wait_for()
@@ -138,6 +198,7 @@ def journey(p, f, key, theme):
         assert not find('.cc-grid').count()
     for width in [390,320]:
         p.set_viewport_size({'width':width,'height':844}); shot(str(width))
+        if key=='skills': check_hint(f,'#lq',width)
         info=inspect(f,key)
         assert info['overflow']<=1 and not info['clipped'], (key,width,info)
         menu = find('header.hd [data-kb="module-menu"]' if key=='tasks' else 'header.hd .burger')
@@ -146,20 +207,34 @@ def journey(p, f, key, theme):
             assert abs(mid(menu.bounding_box())-mid(find('header.hd h1').bounding_box()))<2, 'mobile title alignment'
         menu.click()
         find('[data-a="nav:home"]').wait_for()
-        if width==390: shot('drawer')
+        side = find('[data-kb="module-side"]' if key=='tasks' else '#side')
+        shot('drawer' if width==390 else 'drawer-320')
+        check_drawer(side,menu,key,theme,width)
+        if key=='tasks':
+            find('[data-kb=module-side] [data-a="nav:home"]:focus').wait_for()
+            p.keyboard.press('Shift+Tab')
+            find('[data-kb=module-side] [data-a="apps"]:focus').wait_for()
         p.keyboard.press('Escape')
         assert menu.evaluate('el=>el===document.activeElement'), (key,width,'menu focus')
         if key=='tasks':
-            menu.click(); ask.focus(); p.keyboard.press('Enter')
+            # Use the real keyboard order, not a programmatic focus racing a passive effect.
+            menu.click()
+            find('[data-kb=module-menu][aria-expanded=true]').wait_for()
+            find('[data-kb=module-side] [data-a="nav:home"]:focus').wait_for()
+            p.keyboard.press('Tab')
+            find('[data-kb=module-side] .kb-ask:focus').wait_for()
+            p.keyboard.press('Enter')
             p.locator('[data-kb=kaby-panel]:focus').first.wait_for()
             find('[data-kb=module-menu][aria-expanded=false]').wait_for()
             p.keyboard.press('Escape')
             p.locator('[data-kb=kaby-panel]').first.wait_for(state='hidden')
             find('[data-kb=module-menu]:focus').wait_for()
+            measurements.append(dict(kind='drawer',theme=theme,width=width,focus=['home','ask','panel','menu']))
             if width==390:
                 menu.click(); nav('yours'); shot('list-phone'); menu.click(); nav('home')
     p.set_viewport_size({'width':1440,'height':920})
     p.wait_for_timeout(400)
+    if key=='skills': check_hint(f,'#lq',1440)
 
 def check_fleet(p,f,theme):
     global fleet
@@ -172,6 +247,7 @@ def check_fleet(p,f,theme):
             for width in [390,320,1440]:
                 p.set_viewport_size({'width':width,'height':844 if width<400 else 920}); p.wait_for_timeout(350)
                 p.screenshot(path=out/f'{theme}-computers-populated-{width}.png')
+                check_approval(f,width)
                 assert f.locator('#main').evaluate('el=>el.scrollWidth<=el.clientWidth+1'), ('populated overflow',width)
                 if width==320:
                     f.locator('#cc-home .cc-block').last.scroll_into_view_if_needed()
@@ -183,13 +259,14 @@ def check_fleet(p,f,theme):
         assert bool(f.locator('[data-a=ccNew]').count())==create, 'creation rights'
         assert bool(f.locator('[data-a=ccPolicy]').count())==policy, 'policy rights'
         if create:
-            for width in [320,1440]:
+            for width in [390,320,1440]:
                 p.set_viewport_size({'width':width,'height':844 if width<400 else 920}); p.wait_for_timeout(350)
                 p.screenshot(path=out/f'{theme}-computers-cards-{width}.png')
+                check_hint(f,'#cc-q',width)
                 assert f.locator('#main').evaluate('el=>el.scrollWidth<=el.clientWidth+1'), ('cards overflow',width)
     fleet = None
 
-errors, metrics = [], {}
+errors, metrics, measurements = [], {}, []
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='chrome')
     for theme in (['dark'] if '--quick' in sys.argv else ['dark','light']):
@@ -208,7 +285,9 @@ with sync_playwright() as pw:
         p.wait_for_function("typeof window.__KB_THEME_MODE__==='function'")
         p.evaluate('theme=>window.__KB_THEME_MODE__(theme)',theme)
         p.wait_for_timeout(600)
-        if french: assert p.evaluate('window.__KB_LANG_RESOLVE__()')=='kybernos', 'French locale required'
+        locale = p.evaluate('window.__KB_LANG_RESOLVE__()')
+        assert locale=='kybernos' if french else locale.split('-')[0]=='en', ('Unexpected pilot locale',locale)
+        assert p.evaluate('document.body.hasAttribute("data-ds-dark-theme")')==(theme=='dark'), 'Unexpected pilot theme'
         for key in (['skills'] if '--skills' in sys.argv else ['skills','tasks','computers']):
             p.set_viewport_size({'width':1440,'height':920})
             frame = open_module(p,key)
@@ -231,5 +310,6 @@ with sync_playwright() as pw:
         ctx.close()
     browser.close()
 (out/'metrics.json').write_text(json.dumps(metrics,indent=2))
+(out/'controls.json').write_text(json.dumps(measurements,indent=2))
 if errors:
     sys.exit('Failed: '+str(errors))

@@ -85,7 +85,12 @@ function harness({ lang = 'en', signedIn = false, approvalFailure = false, taskF
     lines: l => `<div class="rl">${l.join('')}</div>`,
     sect: (t, b, more = '') => `<section class="fs own"><h3><span>${escapeHtml(t)}</span>${more}</h3>${b}</section>`,
     sec: (t, l, more = '', hint = '') => ctx.sect(t, (Array.isArray(l) ? ctx.lines(l) : l) + (hint ? `<p class="hint">${hint}</p>` : ''), more),
-    watchDocTheme() {}, dlg() {}, toast() {}, pop() {}, mi: () => '', burger: '', go1: '',
+    watchDocTheme() {}, watchSearchHint(input, short, full) {
+      if (!input) return
+      assert.equal(input.id, 'cc-q')
+      assert.equal(short, fe('Rechercher', 'Search'))
+      assert.equal(full, fe('Rechercher un ordinateur cloud', 'Search cloud computers'))
+    }, dlg() {}, toast() {}, pop() {}, mi: () => '', burger: '', go1: '',
     AbortController, AbortSignal, URLSearchParams, encodeURIComponent,
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length }, clearTimeout() {},
     ccDevices: () => ({ html: () => '<div>devices</div>', load: async () => {} }),

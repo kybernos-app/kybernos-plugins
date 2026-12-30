@@ -407,6 +407,32 @@ A.docs = () => { const d = D(); if (!d) return; dlg(h(S.dt) + ' ' + T('Documenta
 const viewBody = () => (MORE_VIEWS[S.view]?.body || { list: listBody, report: reportBody, dashboard: dashBody, kanban: kanBody }[S.view])() + (PARTS.total && !['list', 'report', 'dashboard'].includes(S.view) ? `<div class="pg">${PARTS.total()}</div>` : '');
 const homeBody = () => moduleHeader({ kind: 'home', icon: APPS[S.app].icon, title: S.app }) + `<div class="ho">${boardHtml()}</div>`;
 
+// <search-hint>
+// One search box per module. A desktop window can contain a phone-sized pane.
+let searchHintBinding, searchHintMeasure;
+function watchSearchHint(input, short, full) {
+  if (searchHintBinding && searchHintBinding.input === input && searchHintBinding.short === short && searchHintBinding.full === full) return;
+  searchHintBinding?.observer.disconnect();
+  searchHintBinding = null;
+  if (!input) return;
+  input.placeholder = short;
+  if (!full || full === short || typeof ResizeObserver !== 'function') return;
+  const measure = searchHintMeasure ||= document.createElement('canvas').getContext('2d');
+  if (!measure) return;
+  const observer = new ResizeObserver(([entry]) => {
+    if (observer !== searchHintBinding?.observer || !input.isConnected || entry?.target !== input) return;
+    const style = getComputedStyle(input);
+    measure.font = style.font || `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    // contentRect excludes padding, but not the native search cancel affordance.
+    const reserve = input.type === 'search' ? 22 : 4;
+    const hint = measure.measureText(full).width + reserve <= entry.contentRect.width ? full : short;
+    if (input.placeholder !== hint) input.placeholder = hint;
+  });
+  searchHintBinding = { observer, input, short, full };
+  observer.observe(input);
+}
+// </search-hint>
+
 /* ---------- draw + events ---------- */
 function draw() {
   const f = document.activeElement, k = f?.dataset?.k, p = k && f.selectionStart, m = $('#main'), t = m.scrollTop, lt = $('.lw')?.scrollTop || 0; drawSide(); sync(); remember(); const pt = $('.pk')?.scrollTop || 0;
@@ -417,6 +443,8 @@ function draw() {
   if ($('.pk')) { $('.pk').scrollTop = pt; $$('.lr,article').forEach(x => x.dataset.a === `openRec:${S.dt}/${S.name}` && x.classList.add('cur')); }
   if (BR) { const c = bCtx(); if (BR.c !== c) { BR.t = ''; BR.c = c; } drawBr();  }
   PARTS.after.forEach(fn => fn());
+  const search = $('#lq[data-search-hint]');
+  watchSearchHint(search, T('Search'), search?.dataset.searchHint);
   m.scrollTop = t; if ($('.lw')) $('.lw').scrollTop = lt; if (k) { const n = $(`[data-k="${CSS.escape(k)}"]`); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(p, p); } catch { } } }
 }
 let downAt = null; document.addEventListener('pointerdown', e => { downAt = e.target; }, true);

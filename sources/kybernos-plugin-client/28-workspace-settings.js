@@ -2750,7 +2750,10 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
 .kba-module .kba-main{grid-column:1;grid-row:1}
 .kba-module .kba-frame>[data-kb="module-side"]{position:absolute;inset:0 auto 0 0;width:280px;max-width:calc(100% - 44px);z-index:20;visibility:hidden;transform:translateX(-100%);transition:transform .18s ease,visibility .18s;background:var(--dsw-alias-bg-base,Canvas);box-shadow:0 12px 40px rgba(0,0,0,.28);border-right:1px solid var(--dsw-alias-border-l1)}
 .kba-module.kba-drawer-open .kba-frame>[data-kb="module-side"]{transform:none;visibility:visible}
-.kba-module .kba-burger{display:inline-grid}
+.kba-module .kba-burger{display:inline-grid;min-width:44px;min-height:44px}
+.kba-module [data-kb="module-side"]>nav>button.si,
+.kba-module [data-kb="module-side"]>nav>.kb-modacts .kb-ask,
+.kba-module [data-kb="module-side"]>.sf .swt{min-height:44px}
 .kba-module .kba-scrim{display:block;position:absolute;inset:0;z-index:10;padding:0;border:0;background:rgba(0,0,0,.32);cursor:pointer}
 .kba-module .kba-main>.hd{height:auto;min-height:58px;padding:6px 10px;gap:5px;flex-wrap:wrap}
 .kba-module .hd>h1.w{font-size:17px;gap:4px;flex:1 1 auto;white-space:normal;overflow:visible}

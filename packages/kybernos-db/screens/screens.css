@@ -163,7 +163,11 @@ label.fd>span.qf{display:flex;margin:0}:where(.kbsc) .bk>button.card{display:fle
 :where(.kbsc) .sf{display:flex;align-items:center;padding-right:7px;flex:none}:where(.kbsc) .sf .swt{flex:1;min-width:0;margin-right:2px}:where(.kbsc) .sf .swt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :where(.kbsc) .mini{grid-template-columns:52px minmax(0,1fr)}:where(.kbsc) .mini .ah,:where(.kbsc) .mini .sf{flex-direction:column;padding:0;gap:4px}:where(.kbsc) .mini .appsw{flex:none;width:40px;height:40px;padding:0;margin:4px 0 0;justify-content:center}:where(.kbsc) .mini .appsw i{width:26px;height:26px;border-radius:calc(7px*var(--rk));color:#fff;display:grid;place-items:center}
 :where(.kbsc) .mini #side nav{padding:8px 8px 2px;align-items:center}:where(.kbsc) .mini .si{width:34px;height:32px;padding:0;justify-content:center}:where(.kbsc) .mini .si>span,:where(.kbsc) .mini .si>.ic+span+.ic,:where(.kbsc) .mini .swt span{display:none}:where(.kbsc) .mini .sf .swt{flex:none;margin:0;width:34px;justify-content:center;padding:0}:where(.kbsc) .mini .sf{padding-bottom:8px}
-@media(max-width:760px){[data-a=sidefold]{display:none}}
+@media(max-width:760px){
+  #side>.sf>[data-a=sidefold]{display:none}
+  #side>nav>button:is(.si,.kaby-launch),#side>.sf>button.swt{min-height:44px}
+  .hd>.ib.burger{min-width:44px;min-height:44px}
+}
 
 
 

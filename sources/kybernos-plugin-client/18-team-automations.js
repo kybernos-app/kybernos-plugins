@@ -1490,7 +1490,10 @@
         if (side === null) return undefined
         const focusables = () => Array.prototype.slice.call(side.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter((el) => el.offsetParent !== null)
         const first = focusables()[0]
-        if (first !== undefined) { try { first.focus({ preventScroll: true }) } catch (err) { first.focus() } }
+        // A keyboard user may already have reached a drawer action before this effect runs.
+        if (first !== undefined && !side.contains(document.activeElement)) {
+          try { first.focus({ preventScroll: true }) } catch (err) { first.focus() }
+        }
         const onKey = (e) => {
           if (e.key === 'Escape') {
             e.preventDefault()
