@@ -60,9 +60,8 @@ def open_module(page, name):
         frame = page
         page.locator('[data-kb="page-automations"] h1:visible').first.wait_for()
     else:
-        sel = page.locator(f'iframe:visible[src*="/screens/{name}.html"]').first
-        sel.wait_for()
-        frame = sel.element_handle().content_frame()
+        # The host can replace the initial iframe before the module title appears.
+        frame = page.frame_locator(f'iframe:visible[src*="/screens/{name}.html"]').first
         frame.locator('#main h1').first.wait_for()
         if name == 'skills':
             frame.locator('#main h1').filter(has_text='120').first.wait_for()
@@ -70,7 +69,7 @@ def open_module(page, name):
     return frame
 
 def inspect(frame, key):
-    return frame.evaluate('''key=>{
+    return frame.locator('body').evaluate('''(body,key)=>{
       const base=key==='tasks'?document.querySelector('[data-kb="page-automations"]'):document.body;
       const side=base.querySelector('#side,[data-kb="module-side"]');
       const home=side?.querySelector('[data-a="nav:home"],[data-kb="section-home"]');
