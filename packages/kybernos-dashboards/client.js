@@ -2147,6 +2147,25 @@ window.__ModuleLoader__.load({
       })()
       return (function (model, chart, sample) {
         // ── src/operations.js
+        // Local brand paths: Iconify Logos (gilbarbara/logos), Stripe glyph from Simple Icons v13.
+        // Only fixed fill/path pairs, never external markup or a network request.
+        const opsMarks = {
+          Gmail: [256, 193, [["#4285f4", "M58.182 192.05V93.14L27.507 65.077L0 49.504v125.091c0 9.658 7.825 17.455 17.455 17.455z"], ["#34a853", "M197.818 192.05h40.727c9.659 0 17.455-7.826 17.455-17.455V49.505l-31.156 17.837l-27.026 25.798z"], ["#ea4335", "m58.182 93.14l-4.174-38.647l4.174-36.989L128 69.868l69.818-52.364l4.669 34.992l-4.669 40.644L128 145.504z"], ["#fbbc04", "M197.818 17.504V93.14L256 49.504V26.231c0-21.585-24.64-33.89-41.89-20.945z"], ["#c5221f", "m0 49.504l26.759 20.07L58.182 93.14V17.504L41.89 5.286C24.61-7.66 0 4.646 0 26.23z"]]],
+          Meet: [256, 211, [["#00832d", "m144.822 105.322l24.957 28.527l33.562 21.445l5.838-49.792l-5.838-48.669l-34.205 18.839z"], ["#0066da", "M0 150.66v42.43c0 9.688 7.864 17.554 17.554 17.554h42.43l8.786-32.059l-8.786-27.925l-29.11-8.786z"], ["#e94235", "M59.984 0L0 59.984l30.876 8.765l29.108-8.765l8.626-27.545z"], ["#2684fc", "M.001 150.679h59.983V59.983H.001z"], ["#00ac47", "M241.659 25.398L203.34 56.834v98.46l38.477 31.558c5.76 4.512 14.186.4 14.186-6.922V32.18c0-7.403-8.627-11.495-14.345-6.781"], ["#00ac47", "M144.822 105.322v45.338H59.984v59.984h125.804c9.69 0 17.553-7.866 17.553-17.554v-37.796z"], ["#ffba00", "M185.788 0H59.984v59.984h84.838v45.338l58.52-48.49V17.555c0-9.69-7.864-17.554-17.554-17.554"]]],
+          Calendar: [256, 256, [["#fff", "M195.368 60.632H60.632v134.736h134.736z"], ["#ea4335", "M195.368 256L256 195.368l-30.316-5.172l-30.316 5.172l-5.533 27.73z"], ["#188038", "M0 195.368v40.421C0 246.956 9.044 256 20.21 256h40.422l6.225-30.316l-6.225-30.316l-33.033-5.172z"], ["#1967d2", "M256 60.632V20.21C256 9.044 246.956 0 235.79 0h-40.422q-5.532 22.554-5.533 33.196q0 10.641 5.533 27.436q20.115 5.76 30.316 5.76T256 60.631"], ["#fbbc04", "M256 60.632h-60.632v134.736H256z"], ["#34a853", "M195.368 195.368H60.632V256h134.736z"], ["#4285f4", "M195.368 0H20.211C9.044 0 0 9.044 0 20.21v175.158h60.632V60.632h134.736z"], ["#4285f4", "M88.27 165.154c-5.036-3.402-8.523-8.37-10.426-14.94l11.689-4.816q1.59 6.063 5.558 9.398c2.627 2.223 5.827 3.318 9.566 3.318q5.734 0 9.852-3.487c2.746-2.324 4.127-5.288 4.127-8.875q0-5.508-4.345-8.994c-2.897-2.324-6.535-3.486-10.88-3.486h-6.754v-11.57h6.063q5.608 0 9.448-3.033c2.56-2.02 3.84-4.783 3.84-8.303c0-3.132-1.145-5.625-3.435-7.494c-2.29-1.87-5.188-2.813-8.708-2.813c-3.436 0-6.164.91-8.185 2.745a16.1 16.1 0 0 0-4.413 6.754l-11.57-4.817c1.532-4.345 4.345-8.185 8.471-11.503s9.398-4.985 15.798-4.985c4.733 0 8.994.91 12.767 2.745c3.772 1.836 6.736 4.379 8.875 7.613c2.14 3.25 3.2 6.888 3.2 10.93c0 4.126-.993 7.613-2.98 10.476s-4.43 5.052-7.327 6.585v.69a22.25 22.25 0 0 1 9.398 7.327c2.442 3.284 3.672 7.208 3.672 11.79c0 4.58-1.163 8.673-3.487 12.26c-2.324 3.588-5.54 6.417-9.617 8.472c-4.092 2.055-8.69 3.1-13.793 3.1c-5.912.016-11.369-1.685-16.405-5.087m71.797-58.005l-12.833 9.28l-6.417-9.734l23.023-16.607h8.825v78.333h-12.598z"]]],
+          Slack: [256, 256, [["#e01e5a", "M53.841 161.32c0 14.832-11.987 26.82-26.819 26.82S.203 176.152.203 161.32c0-14.831 11.987-26.818 26.82-26.818H53.84zm13.41 0c0-14.831 11.987-26.818 26.819-26.818s26.819 11.987 26.819 26.819v67.047c0 14.832-11.987 26.82-26.82 26.82c-14.83 0-26.818-11.988-26.818-26.82z"], ["#36c5f0", "M94.07 53.638c-14.832 0-26.82-11.987-26.82-26.819S79.239 0 94.07 0s26.819 11.987 26.819 26.819v26.82zm0 13.613c14.832 0 26.819 11.987 26.819 26.819s-11.987 26.819-26.82 26.819H26.82C11.987 120.889 0 108.902 0 94.069c0-14.83 11.987-26.818 26.819-26.818z"], ["#2eb67d", "M201.55 94.07c0-14.832 11.987-26.82 26.818-26.82s26.82 11.988 26.82 26.82s-11.988 26.819-26.82 26.819H201.55zm-13.41 0c0 14.832-11.988 26.819-26.82 26.819c-14.831 0-26.818-11.987-26.818-26.82V26.82C134.502 11.987 146.489 0 161.32 0s26.819 11.987 26.819 26.819z"], ["#ecb22e", "M161.32 201.55c14.832 0 26.82 11.987 26.82 26.818s-11.988 26.82-26.82 26.82c-14.831 0-26.818-11.988-26.818-26.82V201.55zm0-13.41c-14.831 0-26.818-11.988-26.818-26.82c0-14.831 11.987-26.818 26.819-26.818h67.25c14.832 0 26.82 11.987 26.82 26.819s-11.988 26.819-26.82 26.819z"]]],
+          Figma: [256, 384, [["#0acf83", "M64 384c35.328 0 64-28.672 64-64v-64H64c-35.328 0-64 28.672-64 64s28.672 64 64 64"], ["#a259ff", "M0 192c0-35.328 28.672-64 64-64h64v128H64c-35.328 0-64-28.672-64-64"], ["#f24e1e", "M0 64C0 28.672 28.672 0 64 0h64v128H64C28.672 128 0 99.328 0 64"], ["#ff7262", "M128 0h64c35.328 0 64 28.672 64 64s-28.672 64-64 64h-64z"], ["#1abcfe", "M256 192c0 35.328-28.672 64-64 64s-64-28.672-64-64s28.672-64 64-64s64 28.672 64 64"]]],
+          Stripe: [24, 24, [["#635bff", "M13.976 9.15c-2.172-.806-3.356-1.426-3.356-2.409 0-.831.683-1.305 1.901-1.305 2.227 0 4.515.858 6.09 1.631l.89-5.494C18.252.975 15.697 0 12.165 0 9.667 0 7.589.654 6.104 1.872 4.56 3.147 3.757 4.992 3.757 7.218c0 4.039 2.467 5.76 6.476 7.219 2.585.92 3.445 1.574 3.445 2.583 0 .98-.84 1.545-2.354 1.545-1.875 0-4.965-.921-6.99-2.109l-.9 5.555C5.175 22.99 8.385 24 11.714 24c2.641 0 4.843-.624 6.328-1.813 1.664-1.305 2.525-3.236 2.525-5.732 0-4.128-2.524-5.851-6.594-7.305h.003z"]]],
+         }
+        function opsLogo (app, size, centered = false) {
+          const [w, height, paths] = opsMarks[app]
+          const attrs = { 'data-ops-app': app, 'aria-label': app, role:'img' }
+          const shapes = paths.map(([fill,d],key)=>h('path',{key,fill,d}))
+          if (centered) return h('g', { ...attrs, transform:`scale(${size/Math.max(w,height)}) translate(${-w/2} ${-height/2})` }, shapes)
+          return h('svg', { ...attrs, viewBox:`0 0 ${w} ${height}`, width:size, height:size, style:{width:size,height:size} }, shapes)
+        }
+        const opsCost = cents => (cents/100).toLocaleString(langBase()==='fr'?'fr-FR':'en-US',{style:'currency',currency:'EUR'})
+
         // Native operations player. The sample topology is never applied to recorded turns.
         function LiveOperations ({ scenario, canRead, inView }) {
           const [mode, setMode] = useState('sample')
@@ -2218,12 +2237,13 @@ window.__ModuleLoader__.load({
           const message = real && !snapshot ? (live && paused ? 'Pause' : kt('Lecture…','Loading…')) : snapshot?.error ? kt('Journal indisponible','Journal unavailable') : !current ? kt('Aucun événement sur cette période','No events in this period') : ''
           const recorded = real ? kt('Journal des chats','Chat history') : kt('Données fictives','Sample data')
           const decision = !real && !replay
+          const total = real || !current ? null : events.slice(0,index+1).reduce((sum,e)=>sum+e.cents,0)
           const cards = events.slice(Math.max(0,index-39),index+1).reverse()
           const choose = value=>update(s=>({...s,choice:value}))
           return h('div',{ref:root,className:'kbdb-ops','data-mc':'operations'},
             h('div',{className:'op-left'},
               h('div',{className:'op-heading'},
-                h('div',{className:'op-bar op-title'},h('i',{className:'op-dot',style:paused?{background:'#efa122'}:{}}),'LIVE BUSINESS OPERATIONS',h('span',{style:{color:'var(--green)'}},recorded+' · '+(index+1)+' / '+events.length+kt(' événements',' events'))),
+                h('div',{className:'op-bar op-title'},h('i',{className:'op-dot',style:paused?{background:'#efa122'}:{}}),'LIVE BUSINESS OPERATIONS',h('span',{style:{color:'var(--green)'}},recorded+' · '+(index+1)+' / '+events.length+kt(' événements',' events')),h('span',{className:'op-total','data-ops':'total'},real ? kt('Coût IA indisponible','AI cost unavailable') : kt('Cumul IA estimé : ','Est. AI total: ')+(total===null?'—':opsCost(total)))),
                 h('div',{className:'op-bar'},btn('sample',kt('Démo','Sample'),()=>setMode('sample'),{'aria-pressed':mode==='sample'}),btn('live',canRead? kt('Direct','Live'):kt('Direct hors ligne','Live offline'),()=>setMode('live'),{disabled:!canRead,'aria-pressed':!!live}),
                   btn('replay','↺ Replay',()=>setMode(real?'history':'replay'),{'aria-pressed':replay}),
                   replay && canRead && btn('source',real?kt('Revoir la démo','Replay sample'):kt('Revoir mes chats','Replay my chats'),()=>setMode(real?'replay':'history')),
@@ -2234,11 +2254,11 @@ window.__ModuleLoader__.load({
               h('div',{className:'op-map'},message ? h('b',{style:{margin:'auto'},role:'status'},message) : real ? h(OpsHistory,{events,index,inspect}) : h(OpsMap,{events,index,inspect,moving,speed,compact:narrow && zoom}),
               ),
               replay && current && h('div',{className:'op-bar op-transport'},btn('prev','◀',()=>inspect(index-1),{disabled:index===0,'aria-label':kt('Précédent','Previous')}),opsTime(current.at),h('input',{type:'range','data-ops':'seek',min:0,max:last,value:index,'aria-label':kt('Événement','Event'),onChange:e=>inspect(Number(e.target.value))}),btn('next','▶',()=>inspect(index+1),{disabled:index===last,'aria-label':kt('Suivant','Next')}),kt('Lecture seule','Read only')),
-              h('div',{className:'op-bar op-tools'},real ? (live ? kt('24 h · relevé toutes les 30 s','24 h · every 30 s') : kt('Tours terminés · 30 jours maximum','Finished turns · up to 30 days')) : [kt('OUTILS SIMULÉS','SAMPLE TOOLS'),...['Stripe','Gmail','Studio Forma'].map(t=>h('span',{key:t},t))], replay && kt(' · 2,6 s par événement à 1×',' · 2.6 s per event at 1×'))),
+              h('div',{className:'op-bar op-tools'},real ? (live ? kt('24 h · relevé toutes les 30 s','24 h · every 30 s') : kt('Tours terminés · 30 jours maximum','Finished turns · up to 30 days')) : [kt('OUTILS SIMULÉS','SAMPLE TOOLS'),...Object.keys(opsMarks).map(t=>h('span',{key:t},opsLogo(t,15),t==='Calendar'?kt('Agenda','Calendar'):t))], replay && kt(' · 2,6 s par événement à 1×',' · 2.6 s per event at 1×'))),
             h('div',{className:'op-feed',ref:feed},h('div',{className:'op-bar'},decision?kt('Décisions & activité','Decisions & activity'):kt('Activité','Activity'),h('span',{style:{color:'var(--amber)'}},replay?kt('Lecture seule','Read only'):decision&&!choice.choice?kt('1 décision','1 decision'):live?'24 h':'Studio Forma')),
               snapshot?.partial && h('p',{role:'status'},kt('Limite de 5 000 tours atteinte. Historique potentiellement incomplet.','5,000 turn limit reached. History may be incomplete.')),
               decision && h('div',{className:'op-card op-alert'},h('div',{className:'op-bar'},'◆ Horizon · '+kt('Simulation','Simulation')),h('b',null,choice.choice?(choice.choice==='split'?kt('Portail vendredi, tableau de bord lundi.','Portal Friday, dashboard Monday.'):kt('Tout lundi.','All Monday.'))+kt(' Brouillon non envoyé.',' Unsent draft.'):kt('Formation vendredi. Le tableau de bord sera prêt lundi. Que livrer vendredi ?','Training Friday. The dashboard will be ready Monday. What ships Friday?')),h('div',null,choice.choice?btn('change',kt('Modifier','Change'),()=>choose('')):[btn('split',kt('Portail vendredi','Portal Friday'),()=>choose('split')),btn('monday',kt('Tout lundi','All Monday'),()=>choose('monday'))])),
-              cards.map((e,i)=>btn('row'+(index-i),h(React.Fragment,null,h('span',{className:'op-bar',style:e.failed?{color:'var(--amber)'}:{}},'● '+e.title,h('time',null,opsTime(e.at))),e.text,paused && !i && h('div',{style:{marginTop:6,color:'var(--kbdb-t2)'}},new Date(e.at).toLocaleDateString(langBase()==='fr'?'fr-FR':'en-US')+' · '+(real?kt('Fin du tour','Turn end'):e.node.slice(0,2).join(' → ')))),()=>inspect(index-i),{'data-ops':'event',className:'op-card'+(!i&&paused?' op-focus':'')}))))
+              cards.map((e,i)=>btn('row'+(index-i),h(React.Fragment,null,h('span',{className:'op-bar',style:e.failed?{color:'var(--amber)'}:{}},e.app && opsLogo(e.app,16),e.title,h('time',null,opsTime(e.at)),!real && h('strong',{'data-ops':'cost',title:kt('Coût IA estimé · démo','Estimated AI cost · sample')},opsCost(e.cents))),e.text,paused && !i && h('div',{style:{marginTop:6,color:'var(--kbdb-t2)'}},new Date(e.at).toLocaleDateString(langBase()==='fr'?'fr-FR':'en-US')+' · '+(real?kt('Fin du tour','Turn end'):e.node.slice(0,2).join(' → ')))),()=>inspect(index-i),{'data-ops':'event',className:'op-card'+(!i&&paused?' op-focus':'')}))))
         }
 
         function OpsHistory ({ events,index,inspect }) {
@@ -2271,7 +2291,10 @@ window.__ModuleLoader__.load({
         .kbdb-ops svg [role=button]{cursor:pointer}
         .kbdb-ops svg [role=button]:is(:focus,:hover) circle{stroke:var(--kbdb-s1);stroke-width:3}
         .kbdb-ops .op-tools,.kbdb-ops .op-transport{padding:9px 14px;border-top:1px solid var(--line);background:var(--mist);color:var(--kbdb-t2)}
-        .kbdb-ops .op-tools span{background:var(--paper);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--kbdb-t1)}
+        .kbdb-ops .op-total{margin-left:auto;color:var(--kbdb-t1);font-variant-numeric:tabular-nums}
+        .kbdb-ops .op-card strong{color:var(--kbdb-t1);white-space:nowrap;border-left:1px solid var(--line);padding-left:7px}
+        .kbdb-ops .op-bar svg{background:white;border-radius:4px;padding:1px;box-sizing:border-box}
+        .kbdb-ops .op-tools span{display:inline-flex;align-items:center;gap:4px;background:var(--paper);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--kbdb-t1)}
         .kbdb-ops .op-transport input[type=range]{flex:1;min-width:75px;accent-color:var(--kbdb-accent);padding:0}
         .kbdb-ops input[type=datetime-local]{border-radius:7px;background:var(--paper);max-width:100%;padding:5px}
         .kbdb-ops .op-feed{background:var(--mist);border-left:1px solid var(--line);overflow:auto;padding:0 12px 12px}
@@ -2299,6 +2322,9 @@ window.__ModuleLoader__.load({
             [kt('Facture','Invoice'), 'Gmail', 1], [kt('Contrôle','Check'), 'Kaby', 3], [kt('Banque','Bank'), 'EUR', 3], [kt('Rapproché','Matched'), 'Stripe', 3],
             ['Brief', 'Studio', 0], [kt('Création','Design'), 'Maya', 0], [kt('Visuels','Artwork'), 'Maya', 3]
           ]
+          // Fictional AI estimates in euro cents per event, not app fees or invoice amounts.
+          const costs = [1,6,2,4,9,3,0,1,2,1,2,1,12,8]
+          const apps = ['Gmail',null,null,null,'Meet','Calendar',null,'Gmail',null,null,'Stripe','Slack','Figma','Figma']
           const order = [7, 0, 4, 11, 8, 1, 5, 9, 12, 6, 2, 10, 3, 13]
           const descriptions = [
             kt('Demande de devis reçue par e-mail.', 'Quote request received by email.'), kt('Noé prépare une première estimation.', 'Noé prepares an estimate.'), kt('Lina confirme la disponibilité des articles.', 'Lina confirms availability.'), kt('Noé relit le devis avant validation.', 'Noé reviews the quote before approval.'),
@@ -2308,7 +2334,7 @@ window.__ModuleLoader__.load({
           ]
           return order.map((id, i) => {
             const group = id < 4 ? 0 : id < 7 ? 1 : id < 11 ? 2 : 3
-            return { at: start + i * 120000, id, group, title: groups[group], text: descriptions[id], node: nodes[id] }
+            return { at: start + i * 120000, id, group, cents:costs[id], app:apps[id], title: groups[group], text: descriptions[id], node: nodes[id] }
           })
         }
 
@@ -2320,7 +2346,7 @@ window.__ModuleLoader__.load({
           }, [moving])
           const colors = ['#0898b9', '#ed4938', '#6557fa', '#008b77', '#ed4991']
           const icons = ['M-5 -3H2V3H-5Z M2 0L6 -3V3Z','M-5 -3H5V4H-5Z M-5 -3L0 1L5 -3','M3 -3Q-3 -5 -3 -2C-3 1 3 -1 3 2Q3 5 -3 3 M0 -5V5','M-5 -2L0 -5L5 -2Z M-4 0V3 M0 0V3 M4 0V3 M-5 5H5','M-2 -2A2 2 0 1 0 2 -2A2 2 0 1 0 -2 -2 M-4 4Q0 -2 4 4','M-4 0L-1 3L4 -3']
-          const sources = [[kt('Appels & vidéo','Calls & video'),kt('Rendez-vous','Meetings')],[kt('E-mails','Emails'),kt('Demandes','Requests')],['Stripe',kt('Règlements','Payments')],[kt('Banque','Bank'),kt('Comptabilité','Accounting')],[kt('Équipe','Team'),'Studio Forma']]
+          const sources = [['Google Meet',kt('Rendez-vous','Meetings')],['Gmail',kt('Demandes','Requests')],['Stripe',kt('Règlements','Payments')],[kt('Banque','Bank'),kt('Comptabilité','Accounting')],['Slack','Studio Forma']]
           const centers = [[455,105],[704,105],[455,305],[704,305]]
           const focus = events[index]
           const paths = [], labels = []
@@ -2328,21 +2354,21 @@ window.__ModuleLoader__.load({
             paths.push(h('path', { key, d, fill: 'none', stroke: color, opacity: active ? .62 : .19, strokeWidth: active ? 1.6 : 1 }))
             if (active && !key.startsWith('n') && !reduceMotion()) paths.push(h('g', { key: 'p'+key }, h('circle',{r:9,fill:color,opacity:.22}), h('circle',{r:5,fill:color,style:{filter:'blur(1px)'}}),h('circle',{r:2,fill:'white'}), h('animateMotion', { path:d, dur:(2.8/speed)+'s', repeatCount:'indefinite' })))
           }
-          function orb (key,x,y,icon,label,sub,dy,selected,action,dim) {
+          function orb (key,x,y,icon,label,sub,dy,selected,action,dim,app) {
             const source = key[0] === 's', color = colors[icon] || '#05976f'
             const text = { x:source ? -19 : 0, y:dy, style:{textAnchor:source?'end':'middle'} }
             labels.push(h('g',{key,transform:`translate(${x} ${y})`,opacity:dim ? .65 : 1,...(action ? {role:'button',tabIndex:0,'aria-label':label+' · '+sub,onClick:action,onKeyDown:e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();action()}}} : {})},
-              h('circle',{r:source?13:10.5,fill:color,style:{filter:`drop-shadow(0 1px 6px ${color}66)`}}),
+              h('circle',{r:source?14:11,fill:app?'white':color,style:{filter:`drop-shadow(0 1px 6px ${color}66)`}}),
               selected && h('circle',{r:15,fill:'none',stroke:color,strokeWidth:1.6}),
-              h('path',{d:icons[icon],fill:'none',stroke:'white',strokeWidth:1.4,strokeLinejoin:'round',strokeLinecap:'round'}),
+              app ? opsLogo(app,source?19:15,true) : h('path',{d:icons[icon],fill:'none',stroke:'white',strokeWidth:1.4,strokeLinejoin:'round',strokeLinecap:'round'}),
               h('text',text,label),h('text',{...text,y:dy+12,className:'op-sub'},sub)))
           }
-          const channel = [1,0,3,4][focus?.group]
+          const channel = ({ Gmail:1, Meet:0, Stripe:2, Slack:4 })[focus?.app] ?? [1,0,3,4][focus?.group]
           sources.forEach(([a,b],i)=>{
             if (compact) return
             const y=57+i*74
             link(`M140 ${y} C204 ${y} 202 205 268 205`,i===channel?colors[i]:'#8290a4',i===channel,'src'+i)
-            orb('s'+i,140,y,i,a,b,-2,false)
+            orb('s'+i,140,y,i,a,b,-2,false,null,false,['Meet','Gmail','Stripe',null,'Slack'][i])
           })
           centers.forEach(([x,y],g)=>{
             if (compact && focus.group!==g) return
@@ -2358,7 +2384,7 @@ window.__ModuleLoader__.load({
               const p=e.id-[0,4,7,11][g], [dx,dy]=pts[p], seen=events.indexOf(e)<=index
               const prior=pts[p-1]
               if(prior) link(`M${x+prior[0]} ${y+prior[1]}L${x+dx} ${y+dy}`,col,seen && group.some(t=>t.id===e.id-1),'n'+e.id)
-              orb('n'+e.id,x+dx,y+dy,seen && e!==focus && e.id!==6?5:e.node[2],e.node[0],e.node[1],dy<0?-31:25,e===focus,seen?()=>inspect(events.indexOf(e)):null,!seen)
+              orb('n'+e.id,x+dx,y+dy,seen && e!==focus && e.id!==6?5:e.node[2],e.node[0],e.node[1],dy<0?-31:25,e===focus,seen?()=>inspect(events.indexOf(e)):null,!seen,e.app)
             })
             if(group.length) labels.push(h('g',{key:'t'+g,transform:`translate(${x} ${y})`},h('rect',{x:-51,y:-10,width:102,height:20,rx:10,fill:'var(--paper)',stroke:col,strokeOpacity:.5}),h('text',{y:3.5,style:{font:'600 10px ui-monospace,monospace',fill:g===2?'var(--amber)':'var(--kbdb-t1)'}},group[0].title)))
           })
