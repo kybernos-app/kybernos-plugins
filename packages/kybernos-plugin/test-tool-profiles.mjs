@@ -181,17 +181,16 @@ console.log('filter')
   for (const profile of ['code', 'office', 'automation']) {
     assert.equal(filterFor(profile, [...LIVE_TOOL_UNIVERSE, discovery]).allow.includes(discovery), profile === 'code')
   }
-  const controls = ['get_goal', 'update_goal']
+  const controls = ['get_goal', 'update_goal', 'create_goal']
   const withoutGoals = LIVE_TOOL_UNIVERSE.filter(name => !controls.includes(name))
   const baseCode = filterFor('code', withoutGoals).allow
   assert.ok(baseCode.length <= 34, 'keep the existing non-goal footprint')
-  for (const available of [[], ['get_goal'], ['update_goal'], controls]) {
+  for (const available of [[], ['get_goal'], ['update_goal'], ['create_goal'], controls]) {
     const actual = filterFor('code', [...withoutGoals, ...available]).allow
     assert.deepEqual(new Set(actual), new Set([...baseCode, ...available]))
-    assert.ok(!actual.includes('create_goal'))
   }
   for (const profile of ['office', 'automation']) assert.ok(!filterFor(profile, LIVE_TOOL_UNIVERSE).allow.some(name => controls.includes(name)))
-  ok('code can inspect and finish native goals only when mounted; goal creation stays hidden')
+  ok('code keeps every mounted native Goal control, including create_goal; hidden names stay hidden')
   const steps = ['timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull']
   for (const available of [[], ['timeline_read'], steps]) {
     const names = [...LIVE_TOOL_UNIVERSE, 'timeline_reply', ...available]
@@ -566,12 +565,12 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   assert.equal(layers.get(agent).size, 1)
   ok('explicit capability changes are turn-bound, scoped, reversible and atomic')
 
-  assert.ok(!base.includes('create_goal'))
-  assert.ok(!registry.facadeFor(agent).getAll().some(t => t.name === 'create_goal'))
-  send(19, 'Active les outils Goal')
-  assert.ok(registry.scoped.get(agent).has('create_goal'))
+  assert.ok(base.includes('create_goal'))
+  assert.ok(registry.facadeFor(agent).getAll(agent).some(t => t.name === 'create_goal'))
+  send(19, 'Désactive les outils Goal')
+  assert.ok(!registry.scoped.get(agent).has('create_goal') && !registry.scoped.get(agent).has('get_goal') && !registry.scoped.get(agent).has('update_goal'))
   assert.deepEqual([...registry.scoped.get(other)], base)
-  send(20, 'Désactive les outils Goal')
+  send(20, 'Active les outils Goal')
   assert.deepEqual([...registry.scoped.get(agent)], base)
   const timeline = ['timeline_tree', 'timeline_tasks', 'timeline_pull']
   for (const name of [...timeline, 'timeline_reply']) registry.global.set(name, { name })
@@ -627,9 +626,9 @@ console.log('named tools (a shipped automation calls its one tool by name)')
 }
 
 {
-  // Reproduce a 51-tool profile on a 195-tool host without a personal log.
+  // Reproduce a 52-tool profile on a 195-tool host without a personal log.
   const browser = 'mcp__playwright-mcp__browser_navigate'
-  const base = [...new Set(['get_goal', 'update_goal', 'timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull', ...CORE_TOOLS, ...PROFILE_TOOLS.code])].slice(0, 51)
+  const base = [...new Set(['create_goal', 'get_goal', 'update_goal', 'timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull', ...CORE_TOOLS, ...PROFILE_TOOLS.code])].slice(0, 52)
   const names = [...new Set([...base, browser, 'plugin_manager', 'subagent_codex', 'skill_scout', 'records_list', 'lesson_read', 'cua_run_code', 'memory_search', 'create_goal'])]
   while (names.length < 195) names.push('extra_' + names.length)
   const registry = makeRegistry(names, { alpha3: true })
@@ -655,21 +654,21 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   assert.deepEqual(restored.kept, new Set(base))
   const beforeTimeline = base.filter(name => !name.startsWith('timeline_'))
   assert.deepEqual((await resume('before-timeline', beforeTimeline)).kept, new Set(beforeTimeline), 'no new Timeline controls on resume')
-  const legacy = base.filter(name => name !== 'get_goal' && name !== 'update_goal')
+  const legacy = base.filter(name => name !== 'get_goal' && name !== 'update_goal' && name !== 'create_goal')
   assert.deepEqual((await resume('legacy', legacy)).kept, new Set(legacy), 'old profiles do not gain goal controls on resume')
   assert.equal(restored.sections.length, 1)
   assert.equal(registry.global.size, 195)
   const inflated = await resume('inflated', names)
   assert.deepEqual(inflated.kept, new Set(base), 'a full snapshot is not explicit widening')
-  const expanded = [...base.filter(n => n !== 'cua'), browser, 'records_list', 'skill_scout']
+  const expanded = [...base.filter(n => n !== 'cua' && n !== 'create_goal'), browser, 'records_list', 'skill_scout']
   const widened = await resume('widened', [...expanded, 'subagent_codex', 'unmounted_tool'])
   assert.deepEqual(widened.kept, new Set(expanded), 'restore explicit changes but not revoked workers or unmounted tools')
   const remembered = [...expanded, 'memory_search']
   for (const extra of [[], ['create_goal']]) {
     const resumed = await resume('after-goal-' + extra.length, [...remembered, ...extra])
-    assert.deepEqual(resumed.kept, new Set(remembered), 'temporary Goal creation must not reset other opt-ins or re-enable Computer Use')
+    assert.deepEqual(resumed.kept, new Set([...remembered, ...extra]), 'a recorded Goal control is restored without resetting other opt-ins or re-enabling Computer Use')
   }
-  ok('restoring after Goal creation keeps unrelated opt-ins and revocations')
+  ok('restoring a session that used create_goal keeps unrelated opt-ins and revocations')
   const incompatible = await resume('untrusted-extra', [...remembered, 'plugin_manager'])
   assert.ok(!incompatible.kept.has('cua') && !incompatible.kept.has('memory_search') && !incompatible.kept.has('plugin_manager'))
   ok('an incompatible header does not reinstate omitted desktop tools')
@@ -678,7 +677,7 @@ console.log('named tools (a shipped automation calls its one tool by name)')
     assert.equal((await resume('unproven', base, latest)).kept, undefined)
   }
   assert.equal((await resume('cancelled', base, event([]), AbortSignal.abort())).kept, undefined)
-  ok('synthetic restart: 195 → 51 tools; trusted attribution, explicit widening, worker revocations and cancellation')
+  ok('synthetic restart: 195 → 52 tools; trusted attribution, explicit widening, worker revocations and cancellation')
 }
 
 console.log('Phase 0: worker policy single-pass composition, proven scopes and execution guard')
@@ -825,7 +824,7 @@ console.log('measure')
   console.log('    code: ' + code.allow.length + ' tools')
   console.log('    office: ' + office.allow.length + ' tools')
   console.log('    automation: ' + automation.allow.length + ' tools')
-  assert.ok(code.allow.length <= 36 && code.allow.includes('get_goal') && code.allow.includes('update_goal'), '34 existing tools plus two goal controls')
+  assert.ok(code.allow.length <= 37 && code.allow.includes('get_goal') && code.allow.includes('update_goal') && code.allow.includes('create_goal'), '34 existing tools plus three goal controls')
   ok('measured on the real tool universe: code profile ' + code.allow.length + '/' + before)
 }
 

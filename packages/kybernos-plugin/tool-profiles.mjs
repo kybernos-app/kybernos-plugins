@@ -114,12 +114,13 @@ export const MAKING_TOOLS = [
   'automation_home', 'automation_suggest', 'automation_save',
 ]
 
-// Creation is never a default or restored permission. The native tool checks human intent.
-// Timeline is optional. Only keep its planning controls, not discussion replies.
-const GOAL_CONTROLS = ['get_goal', 'update_goal']
+// Goal creation is available in the code profile when the engine mounts it: the Kybernos Goal guidance asks the agent
+// to open a Goal for a real objective immediately. Timeline stays optional. Only planning controls are kept, not
+// discussion replies. A Goal is never restored from a header alone; the native tool still checks human intent.
+const GOAL_CONTROLS = ['get_goal', 'update_goal', 'create_goal']
 const TIMELINE_CONTROLS = ['timeline_tree', 'timeline_tasks', 'timeline_read', 'timeline_pull']
 const PROGRESS_CONTROLS = [...GOAL_CONTROLS, ...TIMELINE_CONTROLS]
-const PLANNING = { goal: [...GOAL_CONTROLS, 'create_goal'], timeline: TIMELINE_CONTROLS }
+const PLANNING = { goal: GOAL_CONTROLS, timeline: TIMELINE_CONTROLS }
 
 /** Tool sets per profile, on top of {@link CORE_TOOLS}. `full` is the fallback: no restriction. */
 export const PROFILE_TOOLS = {
@@ -302,7 +303,7 @@ export const profileNote = (profile) => {
   const base = PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. For mounted browser or desktop capabilities the user can send a standalone message: "Enable Browser Use" or "Enable Computer Use" (translate the verb for French). These commands do not install a driver. A late Playwright attachment is visible only on a subsequent model step. Tools shows profile configuration, not readiness in this chat. If tools are absent, do not ask the user to repeat the command or change language. Disable cancels a pending browser request and reverses inherited tools; switch off agent-local drivers in Tools. Visibility is not permission to act. Verify availability in the current tool list. Never call or describe a tool that is not in your tool list.'
   const guidance = base + ' For specialist tools the user can send "Enable Memory Tools" (or History, Tables, Automation); Disable removes only the added tools.'
   if (profile === 'code') {
-    return guidance + ' In a root Code chat, "Enable Goal Tools" or "Enable Timeline Tools" requests mounted controls separately. Enabling is not a request to create or edit a goal. Read the current goal before editing; preserve its ID and use its latest revision.'
+    return guidance + ' In a root Code chat, Goal controls are available when mounted: create a Goal only for a real objective, and read it before editing; preserve its ID and use its latest revision. "Enable Timeline Tools" requests mounted Timeline controls separately; "Disable Goal Tools" hides the Goal controls and "Enable Goal Tools" restores them.'
       + ' For coding subagents via subagent, pass agent_preset: "code-worker" and prefer a fast model; prefer mcp__repomap__code_map / code_read_symbol, mcp__lsp__*, grep/glob and batched parallel tool calls over serial reads.'
   }
   return guidance
@@ -823,7 +824,7 @@ export function mountToolProfiles(ctx, options = {}) {
     const denied = normalizeWorkerSet(policyOf(agent)?.deny)
     const baseline = PROFILE_TOOLS[was.profile]
     const allow = was.filter.allow.filter(name => {
-      if (planning?.includes(name)) return was.initial.has(name) || (command.enable && live.has(name))
+      if (planning?.includes(name)) return command.enable && (was.initial.has(name) || live.has(name))
       const family = capabilityOf(name)
       return !denied.has(name) && (family === null || baseline.includes(name) || (family !== command.family && live.has(name)))
     })
