@@ -32,4 +32,9 @@ check('the header names five columns (name, trigger, state, success, sessions) a
 check('the grid has five tracks, the same for the header and the rows (the State track has room for the weight of a run)', /\n\.kba-rowbtn,\.kba-rowhead\{display:grid;grid-template-columns:minmax\(0,1\.2fr\) minmax\(0,1\.2fr\) minmax\(150px,236px\) 112px 64px;/.test(SRC))
 check('the narrow layouts hide the success and sessions columns, the fourth and the fifth', /\.kba-rowbtn>:nth-child\(n\+4\),\.kba-rowhead>:nth-child\(n\+4\)\{display:none\}/.test(SRC))
 check('the skeleton row has a bone for each column, like the real row', /kbBone\('72%', 12\), kbBone\('70%', 12\), kbBone\('60%', 12\), kbBone\(20, 12\)\)/.test(SRC))
+console.log('list and calendar labels (V-1, V-2, 30/12)')
+// V-1: long trigger and last-run labels wrap inside their cell instead of being ellipsized on a wide list row.
+check('long trigger and last-run labels wrap inside the list rows instead of being ellipsized', /\n\.kba-rowbtn \.kba-ell\{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word\}/.test(SRC) && !/\.kba-rowbtn \.kba-ell\{[^}]*white-space:normal;overflow:visible;text-overflow:clip\}/.test(SRC.slice(SRC.indexOf('@container (max-width:699px)'), SRC.indexOf('@container (max-width:519px)'))))
+// V-2: the hook chips of the board and the calendar wrap their whole label on a phone instead of being ellipsized.
+check('the hook chips wrap their whole label instead of being ellipsized', /\.kbbd-hooks \.kbbd-chip\{height:auto;min-height:20px;white-space:normal;padding-block:2px;line-height:1\.35\}/.test(SRC) && /\.kbbd-hooks \.kbbd-chip-t\{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;text-align:start\}/.test(SRC))
 process.exit(fail === 0 ? 0 : 1)

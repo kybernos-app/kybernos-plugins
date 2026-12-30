@@ -41,6 +41,27 @@ test('ALM result filters wrap instead of scrolling past the verdict and reset', 
   assert.ok(css.includes(pins + '{flex-wrap:wrap;overflow:visible}'))
   assert.ok(css.includes(pins + '>:is(.pl1,.chip){max-width:100%;height:auto;min-height:36px;white-space:normal;overflow-wrap:anywhere;'))
 })
+test('T1 residuals: narrow row links keep their 44 px hit area, light count badges pass AA, agent title links reach 24 px', () => {
+  const rights = readFileSync(join(DIR, 'rights.css'), 'utf8')
+  const at = rights.indexOf('@media(max-width:760px){')
+  assert.ok(at >= 0)
+  // The link clips on the inline axis only, so its ::before above and below is no longer cut by the anchor's own overflow (V3-R1).
+  const link = 'html.kbsc .lr>.t{padding-block:2px;overflow-x:clip;overflow-y:visible}'
+  assert.ok(rights.indexOf(link, at) > at)
+  assert.equal(rights.includes('html.kbsc .lr>.t{padding-block:2px}'), false)
+  assert.ok(rights.includes('html.kbsc .lr>.t::before{content:"";position:absolute;inset:-10px 0}'))
+  // The count badge ink is darkened in light theme only (the dark theme keeps its own ink) (V3-R2).
+  assert.ok(rights.includes(':root[data-theme=light] .ct0{color:#5F646E}'))
+  const lum = (hex) => {
+    const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
+  }
+  const contrast = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05)
+  assert.ok(contrast('#5F646E', '#F2F2EF') >= 4.5)
+  // The card title link (the « Kaby » link was 22 px high) reaches 24 px without moving the card (V3-R3).
+  const agents = readFileSync(join(DIR, 'agents.css'), 'utf8')
+  assert.ok(agents.includes('.mag>a{display:flex;align-items:center;min-height:24px}'))
+})
 test('ALM rings describe passes rather than completion in both languages', () => {
   const src = readFileSync(join(DIR, 'model.js'), 'utf8').match(/^function doneLabel.*$/m)[0]
   for (const [lang, expected] of [[0, 'réussis'], [1, 'passed']]) {

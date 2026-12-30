@@ -27,9 +27,12 @@ html.kbsc .hb{position:relative;place-items:center;width:24px;height:24px;margin
 html.kbsc .lr>.t{position:relative;min-height:24px;padding-block:3px}
 @media(max-width:760px){
   html.kbsc .hb::before{content:"";position:absolute;inset:-10px}
-  html.kbsc .lr>.t{padding-block:2px}
+  /* Clip on the inline axis only: a full overflow:hidden would also cut the 44 px ::before above and below the link (V3-R1). */
+  html.kbsc .lr>.t{padding-block:2px;overflow-x:clip;overflow-y:visible}
   html.kbsc .lr>.t::before{content:"";position:absolute;inset:-10px 0}
 }
+/* Count badges sit on --soft (#F2F2EF), where the host tertiary ink (#6B707A) reaches only 4.43:1: a darker local ink gives 5.3:1 in light themes only (V3-R2). */
+:root[data-theme=light] .ct0{color:#5F646E}
 /* The request status summary keeps its labels whole: the column gets more room and a long status wraps instead of being ellipsized. */
 @media(min-width:481px){
   body[data-t=request] .bn .ld button{height:auto;min-height:28px;padding-block:3px}

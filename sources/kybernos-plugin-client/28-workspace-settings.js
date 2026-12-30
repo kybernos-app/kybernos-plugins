@@ -1120,7 +1120,6 @@ body{--kb-soft:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,var(--dsw-ali
 @container (max-width:699px){
   .kba-rowline-head{display:none}
   .kba-rowbtn{grid-template-columns:minmax(0,1fr);row-gap:4px;padding:10px 0}
-  .kba-rowbtn .kba-ell{white-space:normal;overflow:visible;text-overflow:clip}
 }
 @container (max-width:519px){
   .kba-rowline{grid-template-columns:minmax(0,1fr) 40px;grid-template-areas:"main sw" "acts acts";padding:0 12px 6px}
@@ -1146,6 +1145,8 @@ body{--kb-soft:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,var(--dsw-ali
 .kba-trgcell{display:flex;align-items:center;gap:10px;color:var(--dsw-alias-label-secondary);min-width:0}
 .kba-trigger-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-state-warn-primary);font-size:11px;flex:none}
 .kba-ell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* V-1 (30/12): the List's long trigger and last-run labels wrap inside their cell instead of being ellipsized on a wide screen. */
+.kba-rowbtn .kba-ell{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
 .kba-last{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px}
 .kba-kdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--dsw-alias-state-idle-primary)}
 .kba-kdot.ok{background:var(--dsw-alias-state-success-primary)}
@@ -1181,6 +1182,9 @@ body{--kb-soft:color-mix(in srgb,var(--dsw-alias-label-primary) 5%,var(--dsw-ali
 .kbbd-hooks{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--dsw-alias-label-tertiary,#777)}
 .kbbd-chip{display:inline-flex;align-items:center;gap:5px;height:20px;max-width:100%;min-width:0;padding:0 8px;border-radius:10px;font:inherit;font-size:11.5px;font-weight:500;border:1px solid var(--dsw-alias-border-l3,#cfcfcf);background:transparent;color:var(--dsw-alias-label-secondary,#555);white-space:nowrap;overflow:hidden}
 .kbbd-chip-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* V-2 (30/12): the hook chips of the automation board and calendar wrap their whole label on a phone instead of being ellipsized. */
+.kbbd-hooks .kbbd-chip{height:auto;min-height:20px;white-space:normal;padding-block:2px;line-height:1.35}
+.kbbd-hooks .kbbd-chip-t{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;text-align:start}
 .kbbd-chip.ok{color:var(--dsw-alias-state-success-primary,#067647);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#067647) 50%,transparent)}
 .kbbd-chip.warn{color:var(--dsw-alias-state-warn-primary,#b54708);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#b54708) 50%,transparent)}
 .kbbd-chip.err{color:var(--dsw-alias-state-error-primary,#d92d20);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#d92d20) 50%,transparent)}
