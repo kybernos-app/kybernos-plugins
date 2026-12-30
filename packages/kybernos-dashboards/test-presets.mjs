@@ -25,7 +25,13 @@ for (const p of PRESETS) {
   ok(p.id + ': room on the page, 6 to 14 widgets', v.dashboard.widgets.length >= 6 && v.dashboard.widgets.length <= 14, v.dashboard.widgets.length)
   ok(p.id + ': titles are filled and unique', v.dashboard.widgets.filter((w) => w.type !== 'note').every((w) => w.title !== '') && new Set(v.dashboard.widgets.map((w) => w.title)).size === v.dashboard.widgets.length)
   // numbers first, as the builder skill says: the first widgets of a preset are cards
-  ok(p.id + ': leads with the numbers', ['card'].includes(v.dashboard.widgets[0].type))
+  if (p.id === 'mission-control-sample') {
+    const ws = v.dashboard.widgets
+    ok('Studio Forma: seven ordered sections', ws.map(w => w.section).join() === 'briefing,operations,decision,business,learning,resources,journal')
+    ok('Studio Forma: no real source or binding', ws.every(w => w.type === 'missionSample' && !w.source && !w.bind) && !v.dashboard.sample)
+    const dirty = M.validateDashboard({ widgets: [{ ...ws[0], source: { provider: 'kaby.journal' } }, { ...ws[1], section: 'bad' }] })
+    ok('Studio Forma: rejects unknown sections and strips sources', dirty.errors.length > 0 && dirty.dashboard.widgets.length === 1 && !dirty.dashboard.widgets[0].source)
+  } else ok(p.id + ': leads with the numbers', ['card'].includes(v.dashboard.widgets[0].type))
   // only local sources: a preset must work on a machine with no account and no connected app
   const local = new Set(M.PROVIDER_IDS)
   ok(p.id + ': only sources of this catalogue', v.dashboard.widgets.every((w) => w.source === undefined || local.has(w.source.provider)))

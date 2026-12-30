@@ -133,6 +133,33 @@ const walk = async (page) => {
   await settle(page)
 }
 const shot = (page, name, opts) => page.screenshot({ path: join(out, name + '.png'), fullPage: !(opts && opts.viewport) })
+if (process.argv.includes('--mission')) {
+  try {
+    const { page } = await open({ width: 1260, height: 1100 })
+    page.setDefaultTimeout(5000)
+    await page.evaluate(() => { window.__KB_LANG_RESOLVE__ = () => 'fr' })
+    await mount(page, PAGE)
+    await page.locator('[data-id="mission-control-sample"] [data-act="use-preset"]').click()
+    await loaded(page)
+    await walk(page)
+    await shot(page, 'mission-gallery')
+    check('seven fictional panels', await page.locator('[data-mc]').count() === 7)
+    const click = key => page.locator('[data-mc-action="' + key + '"]').click()
+    const text = key => page.locator('[data-mc="' + key + '"]').innerText()
+    const first = await text('journal')
+    await page.evaluate(() => { window.__demoCalls = []; window.fetch = async url => { window.__demoCalls.push(String(url)); throw Error('Unexpected request') } })
+    await click('split')
+    check('staged release updates the journal', (await text('journal')).includes('vendredi'))
+    await click('change'); await click('monday')
+    check('full release updates the briefing', (await text('briefing')).includes('complète lundi'))
+    await click('rule'); await click('reset')
+    check('replay resets both choices', await text('journal') === first && (await text('learning')).includes('Simuler'))
+    check('no demo writes or reads', await page.evaluate(() => window.__demoCalls.length === 0))
+    check('no rendering errors', errors.length === 0, errors)
+    if (failed) process.exitCode = 1
+  } finally { await browser.close() }
+  process.exit(process.exitCode || 0)
+}
 if (process.argv.includes('--progress')) {
   try {
     const made = JSON.parse((await hostCall('POST', '/kybernos-dashboards/preset', JSON.stringify({ preset: 'quiet-progress' }))).body)
