@@ -39,46 +39,30 @@ window.__ModuleLoader__.load({
       const React = require('react')
       const h = React.createElement
 
-      // Provider key pool (routes /kybernos-models/pool): several keys for one provider. The key value goes once to the host,
-      // which writes it to the vault; the page never receives it again. Soft disable keeps the entry and its vault value.
+      // Both views subscribe to the same pool. Only the form owns its unsent input.
       const KbPoolSection = ({ route, ro }) => {
-        const [state, setState] = React.useState({ phase: 'loading', pools: {} })
+        const [, redraw] = React.useState(0)
         const [key, setKey] = React.useState('')
         const [label, setLabel] = React.useState('')
-        const [busy, setBusy] = React.useState(false)
-        const [msg, setMsg] = React.useState(null)
-        const load = () => {
-          fetch('/kybernos-models/pool', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setState({ phase: 'ready', pools: j && j.ok === true && j.pools ? j.pools : {} })).catch(() => setState({ phase: 'error', pools: {} }))
-        }
-        React.useEffect(() => { load() }, [route])
-        const post = async (body) => {
-          setBusy(true); setMsg(null)
-          try {
-            const r = await fetch('/kybernos-models/pool', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-            const j = await r.json().catch(() => null)
-            if (!j || j.ok !== true) { setMsg(kbsSay('Impossible de modifier la clé.', 'Could not update the key.')); return false }
-            load(); return true
-          } catch (e) { setMsg(kbsSay('Erreur réseau.', 'Network error.')); return false } finally { setBusy(false) }
-        }
-        const keys = state.pools[route] || []
-        const nowMs = Date.now()
-        const rows = keys.map((e) => {
-          const cool = e.cooldownUntil != null && Date.parse(e.cooldownUntil) > nowMs
-          const badge = e.disabled === true ? kbsSay('désactivée', 'disabled') : (cool ? kbsSay('en pause', 'paused') : 'active')
-          return h('div', { key: e.id, className: 'kbpv-pool-row', 'data-kbm': 'pool-key' },
-            h('span', { className: 'kbpv-pool-name' }, e.label || e.ref),
-            h('span', { className: 'kbpv-pool-state' }, badge),
-            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', disabled: ro === true || busy, 'data-kbm': e.disabled === true ? 'pool-enable' : 'pool-disable',
-              onClick: () => post({ route, id: e.id, op: e.disabled === true ? 'enable' : 'disable', ...(e.disabled === true ? {} : { reason: kbsSay('Désactivée depuis Fournisseurs IA', 'Disabled from AI Providers') }) }) }, e.disabled === true ? kbsSay('Réactiver', 'Enable') : kbsSay('Désactiver', 'Disable')))
-        })
-        return h('div', { className: 'kbpv-zone kbpv-pool', 'data-kbm': 'pool-section' },
-          h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, kbsSay('Clés (pool)', 'Keys (pool)')), h('span', null, kbsSay('Une clé par session (cache préservé) ; la clé déjà configurée devient la clé 1.', 'One key per session to preserve the cache. The existing key becomes key 1.')))),
-          msg !== null ? h('div', { className: 'kbpv-fail', role: 'alert', 'data-kbm': 'pool-msg' }, msg) : null,
-          rows.length > 0 ? h('div', { className: 'kbpv-pool-rows' }, rows) : null,
+        React.useEffect(() => {
+          const off = kbsOps.poolSubscribe(() => redraw((n) => n + 1))
+          void kbsOps.poolList(route)
+          return off
+        }, [route])
+        const { rows, busy, error, words } = kbsOps.poolView(route)
+        const locked = ro === true || busy
+        return h('div', { className: 'kbpv-zone kbpv-pool', 'data-kbm': 'pool-section', 'aria-busy': busy },
+          h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, words.title), h('span', null, words.hint))),
+          busy ? h('span', { role: 'status' }, words.loading) : null,
+          error ? h('div', { className: 'kbpv-fail', role: 'alert', 'data-kbm': 'pool-msg' }, error, h('button', { type: 'button', className: 'kbm-btn', onClick: () => kbsOps.poolList(route) }, words.retry)) : null,
+          h('div', { className: 'kbpv-pool-rows' }, rows.map((e) => h('div', { key: e.id, className: 'kbpv-pool-row', 'data-kbm': 'pool-key' },
+            h('span', { className: 'kbpv-pool-name' }, e.label), h('span', { className: 'kbpv-pool-state' }, e.state),
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', disabled: locked, 'data-kbm': 'pool-' + e.action,
+              onClick: () => kbsOps.poolToggle(route, e.id, e.action) }, e.button)))),
           h('div', { className: 'kbpv-pool-add' },
-            h('input', { type: 'password', className: 'kbm-in-input kbpv-in', placeholder: kbsSay('Nouvelle clé API', 'New API key'), autoComplete: 'off', 'data-kbm': 'pool-key-input', value: key, onChange: (ev) => setKey(ev.target.value) }),
-            h('input', { className: 'kbm-in-input kbpv-in', placeholder: kbsSay('Nom (optionnel)', 'Name (optional)'), autoComplete: 'off', 'data-kbm': 'pool-label-input', value: label, onChange: (ev) => setLabel(ev.target.value) }),
-            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kbm': 'pool-add', disabled: ro === true || busy || key.trim() === '', onClick: async () => { const ok = await post({ route, op: 'add', key: key.trim(), ...(label.trim() !== '' ? { label: label.trim() } : {}) }); if (ok) { setKey(''); setLabel('') } } }, kbsSay('Ajouter une clé', 'Add key'))))
+            h('input', { type: 'password', className: 'kbm-in-input kbpv-in', placeholder: words.key, autoComplete: 'off', 'data-kbm': 'pool-key-input', value: key, onChange: (ev) => setKey(ev.target.value) }),
+            h('input', { className: 'kbm-in-input kbpv-in', placeholder: words.name, autoComplete: 'off', 'data-kbm': 'pool-label-input', value: label, onChange: (ev) => setLabel(ev.target.value) }),
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kbm': 'pool-add', disabled: locked || key.trim() === '', onClick: async () => { if (await kbsOps.poolAdd(route, key, label)) { setKey(''); setLabel('') } } }, words.add)))
       }
 
       // ── language: what Kybernos resolved, otherwise English ────────────────────
@@ -1003,6 +987,7 @@ window.__ModuleLoader__.load({
         writable: null,
         revision: null,
         routes: [],
+        local: [],
         annotations: {},
         written: null,
         contract: null,
@@ -2026,6 +2011,7 @@ window.__ModuleLoader__.load({
         { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214', contextWindow: 1048576, maxTokens: 262144, input: ['text', 'image'] },
         { id: 'amazon/ergo-1.0', name: 'Ergo 1.0', contextWindow: 1048576, maxTokens: 131072, input: ['text'] },
       ]
+      const TOKEN_PASS = 'vercel-token-pass'
       const PROV_CATALOG = [
         { id: 'openrouter', nom: 'OpenRouter', env: 'OPENROUTER_API_KEY', url: 'https://openrouter.ai/api/v1', logo: 'openrouter', libre: true },
         { id: 'nvidia', nom: 'NVIDIA NIM', env: 'NVIDIA_API_KEY', url: 'https://integrate.api.nvidia.com/v1', logo: 'nvidia', libre: true },
@@ -2058,7 +2044,7 @@ window.__ModuleLoader__.load({
         { id: 'digitalocean', nom: 'DigitalOcean', env: 'DIGITALOCEAN_ACCESS_TOKEN', url: 'https://inference.do-ai.run/v1', logo: 'digitalocean' },
         { id: 'hetzner', nom: 'Hetzner', env: 'HETZNER_API_KEY', url: 'https://inference.hetzner.com/api/v1', logo: 'hetzner' },
         { id: 'vercel', nom: 'Vercel AI Gateway', env: 'AI_GATEWAY_API_KEY', url: 'https://ai-gateway.vercel.sh/v1', logo: 'vercel' },
-        { id: 'vercel-token-pass', nom: 'Vercel Token Pass', env: 'AI_GATEWAY_API_KEY', url: 'https://ai-gateway.vercel.sh/v1', logo: 'vercel', models: TOKEN_PASS_MODELS },
+        { id: TOKEN_PASS, nom: 'Vercel Token Pass', env: 'AI_GATEWAY_API_KEY', url: 'https://ai-gateway.vercel.sh/v1', logo: 'vercel', models: TOKEN_PASS_MODELS },
         { id: 'requesty', nom: 'Requesty', env: 'REQUESTY_API_KEY', url: 'https://router.requesty.ai/v1', logo: null },
         { id: 'aihubmix', nom: 'AIHubMix', env: 'AIHUBMIX_API_KEY', url: 'https://aihubmix.com/v1', logo: null },
         { id: '302ai', nom: '302.AI', env: '302AI_API_KEY', url: 'https://api.302.ai/v1', logo: null },
@@ -3283,7 +3269,8 @@ window.__ModuleLoader__.load({
         const doCreate = async () => {
           const d = { ...dr }
           if (d.tab === 'catalog') { const p = catDe(d.prov); d.name = p !== null ? p.nom : d.id }
-          const out = await run(() => kbPvCreate(d), 'kb.pv.add.err', d.id)
+          const out = await run(() => d.id === TOKEN_PASS && d.tab === 'catalog' && d.prov === TOKEN_PASS && d.key.trim() !== ''
+            ? kbsOps.key(d.id, d.key).then(() => ({ slug: d.id, keyOk: true })) : kbPvCreate(d), 'kb.pv.add.err', d.id)
           if (out === undefined) return
           setDr(null); uiSet('prov', out.slug)
           patch({ drawer: null, busy: false, waitOpen: true, note: m(out.keyOk === false ? 'kb.prov.add.fait.cleko' : (out.keyOk === true ? 'kb.prov.add.fait.cleok' : 'kb.prov.add.fait'), { slug: out.slug }) })
@@ -3403,7 +3390,7 @@ window.__ModuleLoader__.load({
           worker ? renderWay(worker, 'api') : null,
           // The key, what the provider says about it, the models (all of them, ticked as the route serves them) and the custom models.
           h(PvSheetBody, { d: dr, set: setD, route, keyState: ks, custom: dr.custom === true, ro, served }),
-          route === chatRoute ? null : h(KbPoolSection, { route, ro }),
+          route === chatRoute ? null : h(KbPoolSection, { key: route, route, ro }),
           dr.custom === true || route === chatRoute ? null : renderCustomModels(route),
           route === chatRoute ? null : h('button', { type: 'button', className: 'kbpv-adv', 'data-kbm': 'pv-adv', 'aria-expanded': dr.adv === true ? 'true' : 'false', onClick: () => setD({ adv: dr.adv !== true }) }, Ic('chevron', 14), m('kb.pv.customized')),
           dr.adv === true ? h('div', { className: 'kbpv-advbox', 'data-kbm': 'pv-advbox' },
@@ -3657,14 +3644,13 @@ window.__ModuleLoader__.load({
             h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, h('button', { type: 'button', className: 'kbpv-link', onClick: () => openSubscription(p) }, p.nom)), h('span', { className: 'kbpv-meta' }, h('span', { className: 'kbpv-one' }, [p.worker && cliOn(p) ? p.app : null, apiOn(p) ? p.apiName : null].filter(Boolean).join(' + ') || p.app))),
             h('div', { className: 'kbpv-right' }, h(SubscriptionSwitch, { p, ro, on: cliOn(p), apiRoute: !cliOn(p) && apiOn(p) ? p.api : null, open: () => openSubscription(p), offApi: (route) => patch({ dlg: { type: 'off', id: route } }) })))
         }))
-        const tpEntry = catDe('vercel-token-pass')
-        const tpConfigured = routes.indexOf('vercel-token-pass') >= 0 || parkedShown.some((p) => p.slug === 'vercel-token-pass') || kbCompanionOf('vercel-token-pass', knownRoutes) !== null
-        const tokenPassCard = tpEntry !== null && !tpConfigured ? {
-          route: 'vercel-token-pass', tier: 'premium', waiting: false, hay: 'vercel-token-pass Vercel Token Pass',
-          node: h('div', { key: 'vercel-token-pass', className: 'kbpv-card kbpv-sub-card', 'data-kbm': 'prov-token-pass', 'data-prov': 'vercel-token-pass', onClick: kbPvCardOpen(() => openAdd('vercel-token-pass')) },
-            h(LogoTile, { p: tpEntry, taille: 30, tuile: 46 }),
-            h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, h('button', { type: 'button', className: 'kbpv-link', onClick: () => openAdd('vercel-token-pass') }, 'Vercel Token Pass')), h('span', { className: 'kbpv-meta' }, h('span', { className: 'kbpv-one' }, say(['Pass API · 9 modèles phares', 'Token Pass · 9 featured models'])))),
-            h('div', { className: 'kbpv-right' }, h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kbm': 'prov-token-pass-setup', onClick: (ev) => { ev.stopPropagation(); openAdd('vercel-token-pass') } }, say(['Configurer', 'Set up']))))
+        const tp = kbsTokenPass()
+        const tokenPassCard = tp && tp.available ? {
+          route: tp.id, tier: 'premium', waiting: false, hay: tp.id + ' ' + tp.t,
+          node: h('div', { key: tp.id, className: 'kbpv-card kbpv-sub-card', 'data-kbm': 'prov-token-pass', 'data-prov': tp.id, onClick: kbPvCardOpen(() => openAdd(tp.id)) },
+            h(LogoTile, { p: tp.entry, taille: 30, tuile: 46 }),
+            h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, h('button', { type: 'button', className: 'kbpv-link', onClick: () => openAdd(tp.id) }, tp.t)), h('span', { className: 'kbpv-meta' }, h('span', { className: 'kbpv-one' }, tp.description))),
+            h('div', { className: 'kbpv-right' }, h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kbm': 'prov-token-pass-setup', onClick: (ev) => { ev.stopPropagation(); openAdd(tp.id) } }, say(['Configurer', 'Set up']))))
         } : null
         const allCards = subscriptionCards.concat(tokenPassCard === null ? [] : [tokenPassCard], allCards0.filter((x) => fkIds.indexOf(x.route) < 0), fkCards)
         const cards = tier === 'all' ? allCards : allCards.filter((x) => x.tier === tier)
@@ -5158,7 +5144,15 @@ window.__ModuleLoader__.load({
       }
 
       /** Lecture : settings.yaml (couches value/base/user) + annotations locales. */
-      const kbMLoad = async () => {
+      // The app may open while the plugin's initial read is still in flight. Writes
+      // still start their own fresh read; only the screen joins an existing one.
+      let kbMLoading = null
+      const kbMLoad = () => {
+        const pending = kbMLoadSnapshot().finally(() => { if (kbMLoading === pending) kbMLoading = null })
+        kbMLoading = pending
+        return pending
+      }
+      const kbMLoadSnapshot = async () => {
         const api = kbMApi()
         if (api === null || api.settings === null) { KBM.loadError = m('kb.models.error.remote'); KBM.loading = false; kbmNotify(); return false }
         KBM.loading = true
@@ -5177,19 +5171,18 @@ window.__ModuleLoader__.load({
           const view = namespaces.filter((n) => n.ns === KB_NS)[0]
           if (view === undefined) throw new Error('namespace ' + KB_NS + ' absent')
           KBM.revision = typeof view.revision === 'number' ? view.revision : null
-          const annotations = await kbMAnnotations()
-          KBM.annotations = annotations === null || annotations.models === undefined ? {} : annotations.models
-          await kbMLoadParked()
-          await kbMLoadBase()
           const valueProviders = kbMProviders(view.value)
           const userProviders = kbMProviders(view.user)
           const baseProviders = kbMProviders(view.base)
-          const routes = Object.keys(valueProviders)
+          // Private key slots must not become extra provider cards or model rows.
+          const routes = Object.keys(valueProviders).filter((route) => !/-kbkey(?:[2-9]|[1-9]\d+)$/.test(route))
           KBM.userProviders = userProviders
           KBM.baseProviders = baseProviders
-          await kbMLoadKeys(api, userProviders)
-          await kbMLoadDirectory(api)
-          await kbMLoadDsKey(api)
+          const [annotations, creation, local] = await Promise.all([
+            kbMAnnotations(), kbMCreation(), kbMLocal(), kbMLoadParked(), kbMLoadBase(),
+            kbMLoadKeys(api, userProviders), kbMLoadDirectory(api), kbMLoadDsKey(api),
+          ])
+          KBM.annotations = annotations === null || annotations.models === undefined ? {} : annotations.models
           const avant = KBM.models
           const rows = []
           for (const route of routes) {
@@ -5247,8 +5240,8 @@ window.__ModuleLoader__.load({
             }
           }
           // The server's pictures, videos and voices: read-only rows, never from settings.yaml (see KB-CREATION-PURE).
-          for (const c of await kbMCreation()) rows.push(kbmMakeModel(c, c.route + '/' + c.id))
-          KBM.local = await kbMLocal()
+          for (const c of creation) rows.push(kbmMakeModel(c, c.route + '/' + c.id))
+          KBM.local = local
           KBM.routes = routes
           KBM.models = kbMReprendre(avant, rows)
           KBM.loadError = null
@@ -6820,7 +6813,7 @@ window.__ModuleLoader__.load({
         const key = mo.route + '/' + mo.id
         const score = KBM.scoreOf[key] !== undefined ? KBM.scoreOf[key] : KBS.extraScore[key]
         return {
-          id: key, route: mo.route, m: mo.id, p, t: mo.name || mo.id, on: on === true, type: kbsText(kbmVal(mo, 'type')) || 'chat', made: mo.kind === 'creation', f, pub, cap, ov,
+          id: key, route: mo.route, m: mo.id, p, plan: p === TOKEN_PASS, t: mo.name || mo.id, on: on === true, type: kbsText(kbmVal(mo, 'type')) || 'chat', made: mo.kind === 'creation', f, pub, cap, ov,
           levels: Array.isArray(mo.remote.reasoningLevels) ? mo.remote.reasoningLevels.slice() : [], known: Object.keys(mo.remote).length > 0, read: mo.synced === true, score: typeof score === 'number' ? score : null,
           price: mo.kind === 'creation' ? kbsText(mo.baseCtl.unitPrice) : '', unit: mo.kind === 'creation' ? kbsText(mo.baseCtl.unit) : '', free: kbModelTier(mo) === 'free',
           mine: false, fix: false, lock: true, error: mo.error || '', ...(more || {}),
@@ -6863,7 +6856,7 @@ window.__ModuleLoader__.load({
           for (const x of KBS.gpu.models) add(kbsModel(kbsExtra(p, x.id, x.name, kbsCandBase(x)), p, KBS.gpu.enabled === true && chosen.indexOf(x.id) >= 0, { lock: false }))
         }
         for (const route of [p].concat(p === 'openai' ? [chatRoute] : [])) {
-          const cands = Array.isArray(KBS.cands[route]) ? KBS.cands[route] : []
+          const cands = route === TOKEN_PASS ? kbsTokenPass().featured : (Array.isArray(KBS.cands[route]) ? KBS.cands[route] : [])
           // A provider that declares no list serves the ones its own catalogue describes.
           const bare = KBM.routes.indexOf(route) >= 0 && KBM.models.every((mo) => mo.route !== route)
           for (const c of cands) if (KBM.models.every((mo) => mo.id !== c.id || kbProvOf(mo.route) !== route)) add(kbsModel(kbsExtra(route, c.id, c.name, kbsCandBase(c)), p, bare && c.undescribed !== true, { lock: locked || KBM.routes.indexOf(route) < 0, fix: false }))
@@ -6895,6 +6888,15 @@ window.__ModuleLoader__.load({
         return { id: p, t: KBS_NAME[p] || pvLabel(p), kind, st, use: 'text', logo: kbsLogo(p), url: typeof prof.baseURL === 'string' ? prof.baseURL : '', proto: typeof prof.api === 'string' ? prof.api : 'openai-completions', custom, key: kbsCode(p), route: kbsMain(p) !== null,
           doc: entry !== null && typeof entry.doc === 'string' ? entry.doc : '', lock: lock || '', sub: '', tasks: false, ways: [], note: '', quota: '', getKey: '', readAt: KBS.readAt[p] || 0, ...(more || {}) }
       }
+      const kbsTokenPass = () => {
+        const entry = catDe(TOKEN_PASS)
+        if (!entry) return null
+        const known = KBM.routes.concat(KBM.parked.map((x) => x.slug))
+        const featured = entry.models || TOKEN_PASS_MODELS
+        return { id: entry.id, entry, t: entry.nom, featured,
+          description: kbsSay(`Pass API · ${featured.length} modèles phares`, `Token Pass · ${featured.length} featured models`),
+          available: !known.includes(entry.id) && kbCompanionOf(entry.id, known) === null }
+      }
       const kbsProviders = () => {
         const out = []
         const done = new Set()
@@ -6920,8 +6922,12 @@ window.__ModuleLoader__.load({
         const mine = kbProvRoutes().filter((r) => KB_MANAGED_ROUTES.indexOf(r) < 0 && r !== chatRoute)
         for (const p of mine) push(kbsProvider(p, { local: 'local', free: 'free' }[kbPvTier(p, kbMOBJ(KBM.userProviders)[p])] || 'key', kbsKeyState(p)))
         for (const x of kbMParkedShown(KBM.parked, KBM.routes)) if (KBS_MAKER[x.slug] === undefined && kbCompanionOf(x.slug, KBM.routes.concat(KBM.parked.map((y) => y.slug))) === null) push(kbsProvider(x.slug, { local: 'local', free: 'free' }[kbPvTier(x.slug, {})] || 'key', 'off'))
+        const tp = kbsTokenPass()
+        if (tp && tp.available) push(kbsProvider(tp.id, 'key', 'none', { key: 'missing', url: tp.entry.url }))
         for (const e of KB_FREE_KEYS) push(kbsProvider(e.id, 'free', 'none', { t: e.nom }))
         for (const x of out) {
+          if (tp && x.id === tp.id) Object.assign(x, { t: tp.t, description: tp.description, featured: tp.featured, logo: kbsLogo(tp.id) || 'vercel', plan: true })
+          x.pool = (x.kind === 'key' || x.kind === 'free') && x.route && !x.ds && x.key !== 'none'
           const e = KB_FREE_KEYS.filter((y) => y.id === x.id)[0]
           if (e !== undefined && x.kind === 'free') { x.quota = m('kb.fk.' + e.id + '.quota'); x.note = m('kb.fk.' + e.id + '.note'); x.getKey = e.cle }
         }
@@ -6971,9 +6977,9 @@ window.__ModuleLoader__.load({
         if (KBS.busy !== null) return KBS.busy
         if (force !== true && KBS.ready === true && Date.now() - KBS.at < 60000) return true
         KBS.busy = (async () => {
-          if (force === true || KBM.models.length === 0 || KBM.writable === null) await kbMLoad()
+          const snapshot = kbMLoading || (force === true || KBM.loadError || KBM.writable === null ? kbMLoad() : Promise.resolve())
           const [workers, gpu, calls, cloud] = await Promise.all([kbsJson('/kybernos-workers/state'), kbsJson('/kybernos-cloud/gpu/provider?summary=1'), kbsJson('/kybernos-call/status'), kbsJson('/kybernos-cloud/status'),
-            KB_CATALOGUE === PROV_CATALOG ? kbQuickCatalogue() : null, ...KBM.local.map((id) => kbsSub(id, 'status').catch(() => null))])
+            KB_CATALOGUE === PROV_CATALOG ? kbQuickCatalogue() : null, snapshot.then(() => Promise.all(KBM.local.map((id) => kbsSub(id, 'status').catch(() => null))))])
           KBS.workers = workers !== null && workers.ok === true && Array.isArray(workers.workers) ? workers.workers : null
           KBS.profile = workers !== null && typeof workers.profil === 'string' ? workers.profil : null
           KBS.calls = calls !== null && calls.ok !== false ? calls : null
@@ -7109,7 +7115,52 @@ window.__ModuleLoader__.load({
         return true
       }
       const kbsMo = (id) => KBM.models.filter((mo) => mo.route + '/' + mo.id === id)[0] || null
+      // One shared snapshot per route, never a key value. A successful POST is not retried if the next GET fails.
+      const kbsPools = new Map()
+      const kbsPoolListeners = new Set()
+      const kbsPoolNotify = () => { for (const fn of kbsPoolListeners) { try { fn() } catch (e) { /* closed view */ } } }
+      const kbsPoolView = (route) => {
+        const state = kbsPools.get(route)
+        const words = {
+          title: kbsSay('Clés (pool)', 'Keys (pool)'), hint: kbsSay('Une clé par session pour préserver le cache. La clé déjà configurée devient la clé 1.', 'One key per session to preserve the cache. The existing key becomes key 1.'),
+          key: kbsSay('Nouvelle clé API', 'New API key'), name: kbsSay('Nom (optionnel)', 'Name (optional)'), add: kbsSay('Ajouter une clé', 'Add key'),
+          loading: kbsSay('Lecture…', 'Loading…'), retry: kbsSay('Relire', 'Reload')
+        }
+        const rows = (state ? state.keys : []).map((e) => {
+          const disabled = e.disabled === true
+          const paused = Date.parse(e.cooldownUntil) > Date.now()
+          return { id: e.id, label: e.label || e.ref, action: disabled ? 'enable' : 'disable',
+            button: disabled ? kbsSay('Réactiver', 'Enable') : kbsSay('Désactiver', 'Disable'),
+            state: disabled ? kbsSay('désactivée', 'disabled') : (paused ? kbsSay('en pause', 'paused') : 'active'), tone: disabled ? 'gray' : (paused ? 'orange' : 'green') }
+        })
+        return { words, rows, busy: !state || !!state.pending, error: state && state.error }
+      }
+      const kbsPoolRequest = (route, body) => {
+        const path = '/kybernos-models/pool'
+        const state = kbsPools.get(route) || { keys: [] }
+        if (state.pending) return body ? Promise.resolve(false) : state.pending
+        if (body && KBM.writable === false) return Promise.resolve(false)
+        kbsPools.set(route, state)
+        state.error = ''
+        state.pending = (async () => {
+          if (body) {
+            const posted = await kbsJson(path, body)
+            if (!posted || posted.ok !== true) { state.error = kbsSay('Impossible de modifier la clé.', 'Could not update the key.'); return false }
+          }
+          const data = await kbsJson(path)
+          if (!data || !data.ok || !data.pools) { state.error = kbsSay('Impossible de lire les clés.', 'Could not load keys.'); return !!body }
+          state.keys = Array.isArray(data.pools[route]) ? data.pools[route] : []
+          return true
+        })().finally(() => { state.pending = null; kbsPoolNotify() })
+        kbsPoolNotify()
+        return state.pending
+      }
       const kbsOps = {
+        poolView: kbsPoolView,
+        poolSubscribe: (fn) => { kbsPoolListeners.add(fn); return () => kbsPoolListeners.delete(fn) },
+        poolList: (route) => kbsPoolRequest(route),
+        poolAdd: (route, key, label = '') => key.trim() ? kbsPoolRequest(route, { route, op: 'add', key: key.trim(), label: label.trim() }) : Promise.resolve(false),
+        poolToggle: (route, id, op) => op === 'enable' || op === 'disable' ? kbsPoolRequest(route, { route, id, op }) : Promise.resolve(false),
         list: kbsList,
         read: kbsRead,
         subscribe: (fn) => { KBM.listeners.add(fn); return () => { KBM.listeners.delete(fn) } },

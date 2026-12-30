@@ -234,6 +234,48 @@ console.log('\n── Vercel Token Pass: the bundled fallback catalogue and its 
   ok('catalogue fusion keeps the curated models of a fallback entry the host list does not hold', fused !== undefined && fused.models !== undefined && fused.models.length === 9 && fused.models[0].id === 'moonshotai/kimi-k3')
 }
 
+console.log('\n── provider screen: the real module factory, with a stub host ──')
+{
+  const calls = []
+  const route = 'vercel-ai-gateway', passId = 'vercel-token-pass'
+  const fakeFetch = async (path, o = {}) => {
+    calls.push([path, o.method || 'GET', o.body && JSON.parse(o.body)])
+    return { status: 200, ok: true, json: async () => ({ ok: true, pools: { [route]: [{ id: 'one', label: 'First' }, { id: 'two', disabled: true }, { id: 'three', cooldownUntil: new Date(Date.now() + 60000).toISOString() }] } }) }
+  }
+  const win = { __ModuleLoader__: { load: mod => mod.factory(() => ({ Component: class {}, createElement () {} })) } }
+  new Function('window', 'fetch', src.replace('// KB-SCREEN-SEAM-END', 'window.test = { KBM, KBS, kbsSeam, connect: remote => { kbCtx = { remote } } }; return;'))(win, fakeFetch)
+  const { KBM, KBS, kbsSeam } = win.test
+  const call = (op, ...args) => kbsSeam(op, args)
+  Object.assign(KBM, { writable: true, routes: [route], userProviders: { [route]: { apiKeyEnv: 'AI_GATEWAY_API_KEY' } }, keys: { AI_GATEWAY_API_KEY: true } })
+  const cards = () => call('list').provs.filter(x => x.id === passId)
+  const [tp] = cards()
+  const catalogue = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'provider-catalog.json'), 'utf8')).providers.find(x => x.id === passId)
+  ok('the host gateway and unconfigured pass coexist, even with a gateway key', tp.st === 'none' && tp.key === 'missing' && !tp.pool && tp.url === catalogue.url && tp.logo === 'vercel' && call('list').provs.some(x => x.id === route && x.pool))
+  ok('one client definition, one pool endpoint, no second copy of the nine models', src.split(passId).length === 2 && src.split('/kybernos-models/pool').length === 2 && tp.featured.length === 9 && tp.featured.every(x => src.split(`'${x.id}'`).length === 2) && JSON.stringify(tp.featured) === JSON.stringify(catalogue.models))
+  KBM.parked = [{ slug: passId }]
+  ok('a parked pass has no unconfigured duplicate', cards().length === 1 && cards()[0].st === 'off')
+  KBM.parked = []; KBM.routes.push(passId); KBS.cands[passId] = [{ id: 'gateway-only' }]
+  const featured = call('list').mods.filter(x => x.p === passId)
+  ok('a configured pass is unique and keeps its plan instead of the full gateway', cards().length === 1 && cards()[0].pool && featured.length === 9 && featured.every(x => x.plan && x.m !== 'gateway-only'))
+  await Promise.all([call('poolList', route), call('poolList', route)])
+  const view = call('poolView', route)
+  ok('two views share the same pending read and key states', calls.length === 1 && view.rows.map(x => x.state).join() === 'active,disabled,paused')
+  await call('poolAdd', route, ' dummy ', ' Spare ')
+  await call('poolToggle', route, 'one', 'disable')
+  await call('poolToggle', route, 'two', 'enable')
+  ok('each pool write refreshes metadata, never returning the input', calls.every(([path]) => path === '/kybernos-models/pool') && calls.map(x => x[1]).join() === 'GET,POST,GET,POST,GET,POST,GET' && !JSON.stringify(call('poolView', route)).includes('dummy'))
+  ok('pool operations send the route, entry and action', JSON.stringify(calls.filter(x => x[2]).map(x => x[2])) === JSON.stringify([{ route, op: 'add', key: 'dummy', label: 'Spare' }, { route, id: 'one', op: 'disable' }, { route, id: 'two', op: 'enable' }]))
+  const providers = { ...KBM.userProviders, [route + '-kbkey2']: { models: [{ id: 'hidden' }] } }, saved = []
+  win.test.connect({ settings: {
+    describe: async () => ({ ok: true, value: { writable: true, namespaces: [{ ns: 'llm-pi-ai', user: { providers }, value: { providers }, revision: 1 }] } }),
+    mutate: async (ns, [op]) => { providers[op.path[1]] = op.value; return { ok: true, value: { revision: 2 } } }
+  }, credentials: { set: async ref => { saved.push(ref); return { ok: true } } } })
+  KBM.routes = [route]
+  const added = await call('key', passId, 'dummy')
+  ok('the key action creates a separate pass on the gateway endpoint with nine models', added.n === 9 && providers[passId].baseURL === catalogue.url && saved.join() === 'VERCEL_TOKEN_PASS_API_KEY' && cards().length === 1)
+  ok('host pool siblings are not providers or models after reload', !call('list').provs.some(x => x.id.endsWith('-kbkey2')) && !call('list').mods.some(x => x.m === 'hidden'))
+}
+
 console.log('\n── provider writes: the actions, against a fake settings and credential store ──')
 {
   const { mkdtempSync } = await import('node:fs')
@@ -583,11 +625,11 @@ console.log('\n── DeepSeek: the two adapters outside llm-pi-ai, edited here 
   console.log('  — wiring')
   const w2 = (frag) => src.includes(frag)
   ok('each namespace has its own revision in the mutate helper', w2('ns === KB_NS ? KBM.revision : (KBM.ds[ns] !== undefined ? KBM.ds[ns].revision : null)'))
-  ok('the DeepSeek namespaces are read in kbMLoad, and the key state after the directory', w2('for (const ns of KB_DS_NS)') && w2('await kbMLoadDsKey(api)'))
+  ok('the DeepSeek namespaces are read before key state and directory in parallel', /for \(const ns of KB_DS_NS\)[\s\S]+?await Promise.all\(\[[^\]]+kbMLoadDirectory\(api\), kbMLoadDsKey\(api\)/.test(src))
   ok('both cards edit in a panel: key (official only) folded under Customized settings with the URL and the catalog; the account shows its catalog directly', w2("'data-prov': c.provider") && w2("official ? h('button', { type: 'button', className: 'kbpv-adv'") && w2("'data-kbm': 'ds-account-note'"))
   ok('the catalog editor: id, name, context window, max tokens, image input, add, delete, restore; Apply is disabled while a row is invalid', w2("'data-kbm': 'ds-ctx'") && w2("'data-kbm': 'ds-max'") && w2("'data-kbm': 'ds-img'") && w2("'data-kbm': 'ds-model-add'") && w2("'data-kbm': 'ds-restore'") && w2('disabled: ui.busy === true || urlBad || rowsBad || ro'))
   ok('the Providers count includes both DeepSeek cards', w2('kbProvRoutes().length + kbDsCardsOf(KBM.ds, KBM.dsDir, KBM.baseRows).length'))
-  ok('the base state is read with the parked one, and a switch rereads the page', w2('await kbMLoadParked()') && w2('await kbMLoadBase()') && w2("await kbMParkCall('base', { slug, enabled: enabled === true })") && w2('await kbMLoad()'))
+  ok('the base state is read with the parked one, and a switch rereads the page', /await Promise.all\(\[[^\]]+kbMLoadParked\(\), kbMLoadBase\(\)/.test(src) && w2("await kbMParkCall('base', { slug, enabled: enabled === true })") && w2('await kbMLoad()'))
   ok('a built-in provider has a switch and a confirmation dialog, while enable stays immediate', w2("'data-kbm': off ? 'prov-card-off' : 'prov-card'") && w2("patch({ dlg: { type: 'off', id: route, base: true, name: name || null } })") && w2('doBaseSet(route, true)') && w2('base ? doBaseSet(route, false) : doDisable(route)'))
   ok('the dialog sentence depends on the kind: settings provider or built-in row, in both languages', w2("m(base ? 'kb.prov.off.dlg.body.ds' : 'kb.prov.off.dlg.body', { slug: shown })"))
   ok('the built-in card says the model count is unknown when its row is off, and a click edits only with a settings namespace', w2("n: count === null ? '—' : count") && w2("off || view === undefined || ro ? h('span', { className: 'kbpv-link kbpv-static' }, c.name)") && w2("onClick: () => openDs(c.ns)") && !w2("'data-kbm': 'prov-edit'"))
@@ -1194,7 +1236,7 @@ console.log('\n── the server\'s creation models (pictures, videos, voices) �
   const sync = src.slice(src.indexOf('const kbmSync = (key) =>'), src.indexOf('const kbmSync = (key) =>') + 300)
   ok('a creation row is not synchronised with models.dev', /mo\.kind === 'creation'\) return/.test(sync), sync)
   ok('a creation row has no trash button', /mo\.kind === 'creation' \? null : h\('button', \{\s*type: 'button', className: 'kbm-btn kbm-btn-icon kbm-btn-ghost kbmp-danger'/.test(src))
-  ok('the rows come from the cloud models route, after the annotations overlay and before the route list', /await kbMCreation\(\)[\s\S]{0,120}KBM\.routes = routes/.test(src) && /fetch\('\/kybernos-cloud\/models'/.test(src))
+  ok('the rows come from the cloud models route, after the annotations overlay and before the route list', /kbMAnnotations\(\), kbMCreation\(\)[\s\S]+?mo\.ov\[k\] = noted\[k\][\s\S]+?for \(const c of creation\)[\s\S]{0,120}KBM\.routes = routes/.test(src) && /fetch\('\/kybernos-cloud\/models'/.test(src))
   ok('a creation model is priced per unit, not per million tokens', /if \(mo\.kind === 'creation'\) \{\s*const p = String\(mo\.baseCtl\.unitPrice/.test(src))
   ok('the page says it is managed, in both languages', /'kb\.models\.creation': \{ kybernos: [^}]+en: /.test(src) && /'kb\.models\.error\.managed': \{ kybernos: [^}]+en: /.test(src))
 }

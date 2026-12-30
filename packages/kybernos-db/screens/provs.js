@@ -46,7 +46,13 @@ const MLREAD = {
   lcat: async () => { const j = await mlJ('/modeles-locaux/catalogue'), W = mlW(); ML.lcat = !!W?.cards; if (W?.adopt) W.adopt(j); }, job: async () => { ML.job = okJ(await mlJ('/modeles-locaux/installation'), j => j.job); },
   around: async () => { ML.chats = Object.fromEntries(Object.entries(mlP('chats') || {}).map(([k, v]) => [chK(k), { ...v, sid: k }])); ML.agents = mlP('agents') || {}; ML.fav = mlP('favourites') || []; },
 };
-const mlLoad = async (...k) => { await Promise.all(k.map(x => MLREAD[x]().catch(() => { ML[x] = null; }))); mlMake(); quiet(); };
+// Navigation, a timer and manual refresh can overlap.
+const mlPending = new Map(), mlLoaded = new Set();
+const mlReadOnce = k => {
+  if (!mlPending.has(k)) mlPending.set(k, MLREAD[k]().catch(() => { ML[k] = null; }).finally(() => { mlLoaded.add(k); mlPending.delete(k); }));
+  return mlPending.get(k);
+};
+const mlLoad = async (...keys) => { await Promise.all(keys.map(mlReadOnce)); mlMake(); quiet(); };
 
 /* ---------- the records ---------- */
 const PV1 = id => M('prov', id), MO1 = id => M('mod', id), msOf = p => MK.recs.mod.filter(m => m.p === p.id), liveP = p => !!p && ['ok', 'bad', 'todo'].includes(p.st) && (p.route || p.kind === 'kyb' || p.kind === 'sub'), onM = () => MK.recs.mod.filter(m => m.on), textM = m => m.use === 'text';
@@ -57,7 +63,7 @@ const whyM = e => { const s = String(e || '').trim(); return !/^[A-Z][A-Z0-9_-]+
 const mlMake = () => {
   const L = ML.list; if (!L) { MK.recs.prov = []; MK.recs.mod = []; mkAuto(); return; }
   const fav = new Set(ML.fav), seat = ML.seat, fl = new Map((seat?.models || []).map(x => [x.cle, x])), may = new Set(seat?.whitelist || []), cnt = new Map(); useAll().forEach(r => cnt.set(r.model, (cnt.get(r.model) || 0) + r.n));
-  MK.recs.prov = L.provs.map((x, i) => ({ ...x, i, ...(x.kind === 'dsh' && x.st === 'ok' && !L.mods.some(m => m.p === x.id) ? { st: 'none' } : {}), d: WHATP[x.id] || (x.use !== 'text' ? x.note || VOICE1[x.use] : x.kind === 'free' ? x.quota || x.note : KIND1[x.kind]) || '', w: { task: !!ML.det[x.id]?.worker?.task, bg: !!ML.det[x.id]?.worker?.bg } }));
+  MK.recs.prov = L.provs.map((x, i) => ({ ...x, i, ...(x.kind === 'dsh' && x.st === 'ok' && !L.mods.some(m => m.p === x.id) ? { st: 'none' } : {}), d: x.description || WHATP[x.id] || (x.use !== 'text' ? x.note || VOICE1[x.use] : x.kind === 'free' ? x.quota || x.note : KIND1[x.kind]) || '', w: { task: !!ML.det[x.id]?.worker?.task, bg: !!ML.det[x.id]?.worker?.bg } }));
   const byP = new Map(MK.recs.prov.map(x => [x.id, x]));
   MK.recs.mod = L.mods.map(m => { const h1 = ML.health?.get(m.id), log = (h1?.uses || []).slice().sort((a, b) => b.at - a.at), f = fl.get(m.id), x = byP.get(m.p), use = useOf(m.type), l = log[0];
     const hs = l ? !l.ok ? 'bad' : l.ms > SLOW && use === 'text' ? 'slow' : 'ok' : h1?.lastErrorAt && !(msT(h1.lastOkAt) > msT(h1.lastErrorAt)) ? 'bad' : h1?.lastOkAt ? 'ok' : 'new';

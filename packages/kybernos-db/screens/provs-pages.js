@@ -10,6 +10,17 @@ const busyO = async (id, f, t) => { if (ML.busy[id]) return; ML.busy[id] = 1; re
 const meter = (v, label, warn) => `<i class="mkg${warn ? ' hot' : ''}" role="img" aria-label="${h(label)}"><u style="width:${Math.max(0, Math.min(100, v))}%"></u></i>`;
 
 /* ---------- a provider ---------- */
+const poolO = x => {
+  if (!x.pool) return '';
+  const view = mlS('poolView', x.id);
+  if (!view) return '';
+  const { words, rows, busy, error } = view, edit = !busy && ML.list?.writable !== false;
+  const body = (error ? `<p class="merr" role="alert">${h(error)} ${btnS('mopoolread:' + x.id, words.retry, 'soft')}</p>` : '')
+    + (busy ? `<p class="hint" role="status">${h(words.loading)}</p>` : '')
+    + (rows.length ? lines(rows.map(e => it('key-round', e.label, '', bdg(e.state, e.tone) + (edit ? btnS(`mopooltoggle:${x.id}|${e.id}|${e.action}`, e.button, 'soft') : '')))) : '')
+    + (edit ? `<div class="kbpv-pool-add">${fdL('mpkey', words.key, '', '', 'password')}${fdL('mplabel', words.name)}${btnS('mopooladd:' + x.id, words.add, 'dark', 'plus')}</div>` : '');
+  return sec(words.title, `<div class="kbpv-pool">${body}</div>`, '', h(words.hint));
+};
 const WAYT = x => ({ sub: ['terminal', x.app || 'Codex', x.id === 'openai' ? mqT('Utilise ton abonnement ChatGPT.', 'Uses your ChatGPT subscription.') : mqT('Utilise ton abonnement. Dans un chat, il répond avec ses propres outils.', 'Uses your subscription. In a chat it answers with its own tools.')], api: ['key-round', mqT('Une clé', 'An API key'), mqT('Payé à l’usage. Kaby répond avec tous ses outils.', 'Paid by use. Kaby answers with all its tools.')] });
 const wayOf = x => ML.way?.[x.id] || (x.ways.find(w => w.st === 'bad') || x.ways.find(w => w.st === 'ok') || x.ways.find(w => w.st === 'todo') || x.ways[0])?.k, wayS = x => sec(mqT('Deux façons de l’utiliser', 'Two Ways to Use It'), `<div class="mks" role="radiogroup" aria-label="${mqT('Façon de l’utiliser', 'Way to use it')}">${x.ways.map(w => radio(`moway:${x.id}|${w.k}`, wayOf(x) === w.k, WAYT(x)[w.k][0], WAYT(x)[w.k][1], WAYT(x)[w.k][2], w.st === 'none' ? '' : bdg(w.st === 'ok' ? mqT('Prêt', 'Ready') : stP(w.st)[1], stP(w.st)[2]))).join('')}</div>`, '', '', mqT('Les deux peuvent rester prêtes. Dans le chat, tu choisis pour chaque modèle.', 'Both can stay ready. In the chat, you choose for each model.'));
 const keyO = (x, st) => { const bad = st === 'bad', has = x.key === 'ok' || bad, free = x.getKey || x.doc; return sec(mqT('Clé', 'Key'), [it('lock', has ? mqT('Gardée sur cet ordinateur, jamais remontrée', 'Kept on this computer, never shown again') : x.key === 'none' && x.route ? mqT('Aucune clé n’est demandée', 'No key is asked for') : mqT('Colle la clé de ton compte', 'Paste the key of your account'), bad ? mqT('Le fournisseur a répondu que cette clé n’est plus valable', 'The provider answered that this key is not valid any more') : has ? '' : x.kind === 'free' || x.freeKey ? mqT('Tu la crées gratuitement sur le site du fournisseur', 'You make it for free on the provider’s site') : '', (has ? bdg(bad ? mqT('Clé refusée', 'Key refused') : mqT('La clé est là', 'The key is there'), bad ? 'red' : 'green') : '') + btnS('mokey:' + x.id, has ? mqT('Remplacer', 'Replace') : mqT('Ajouter ma clé', 'Add my key'), has && !bad || x.key === 'none' && x.route ? 'soft' : 'dark')),
@@ -80,8 +91,8 @@ const accessPanel = (scope, keys) => {
 };
 const VP = {
   access: x => accessPanel('providers', accessRoutes(x)),
-  link: x => (x.ways.length > 1 ? wayS(x) : '') + (x.id === 'kybernos' ? cloudS(x) : x.id === 'kybernos-gpu' ? sec(mqT('Tes machines', 'Your Machines'), [it('cpu', x.st === 'none' ? mqT('Aucune machine encore', 'No machine yet') : mqT('Un modèle ouvert sur ta machine', 'An open model on your machine'), mqT('Elle s’endort quand personne ne s’en sert, et tu ne paies plus', 'It sleeps when nobody uses it, and you stop paying'), btnS('mogpu', x.st === 'none' ? mqT('En créer une', 'Create one') : mqT('Gérer', 'Manage'), x.st === 'none' ? 'dark' : 'soft'))]) : x.kind === 'call' ? callS(x) : x.sub && (wayOf(x) === 'sub' || x.ways.length < 2) ? stepsO(x) : LOCALP.includes(x.id) ? localS(x) : x.kind === 'dsh' ? sec(mqT('Ton compte', 'Your Account'), [it('user', x.st === 'none' ? mqT('Ton compte DeepSeek n’est pas connecté', 'Your DeepSeek account is not connected') : mqT('Connecté avec ton compte DeepSeek', 'Signed in with your DeepSeek account'), x.st === 'none' ? mqT('Aucun de ses modèles n’est là', 'None of its models is here') : mqT('Aucune clé à coller', 'No key to paste'), bP(x.st))]) : keyO(x, x.ways.find(w => w.k === 'api')?.st || x.st)),
-  models: x => { const l = msOf(x).sort((a, b) => b.on - a.on || (b.score ?? -1) - (a.score ?? -1)), free = l.filter(m => !m.lock && !m.mine), n = l.filter(m => m.on).length; return sec(mqT('Modèles que tu vois', 'Models You See'), l.length ? long('m' + x.id, l, modLine, '', 8) : `<p class="hint">${liveP(x) ? mqT('Aucun modèle encore.', 'No model yet.') : mqT('La liste arrive quand le fournisseur est connecté.', 'The list appears once the provider is connected.')}</p>`, liveP(x) ? `${x.readAt ? `<small class="mrd">${mqT('Lus ', 'Read ')}${agoT(x.readAt)}</small>` : ''}<button class="ib soft${ML.busy['ref' + x.id] ? ' spin9' : ''}" data-a="moref:${x.id}" data-k="moref" aria-label="${mqT('Rafraîchir la liste', 'Refresh the list')}" title="${mqT('Rafraîchir la liste', 'Refresh the list')}">${ic('refresh-cw', 16)}</button>` + (free.length > 1 ? btnS(`moall:${x.id}|1`, mqT('Tous', 'All')) + btnS(`moall:${x.id}|0`, mqT('Un seul', 'Only one')) : '') : '', '', mqT('Ceux qui sont allumés apparaissent dans le chat et dans Auto Mode.', 'The ones that are on appear in the chat and in Auto Mode.'))
+  link: x => (x.ways.length > 1 ? wayS(x) : '') + (x.id === 'kybernos' ? cloudS(x) : x.id === 'kybernos-gpu' ? sec(mqT('Tes machines', 'Your Machines'), [it('cpu', x.st === 'none' ? mqT('Aucune machine encore', 'No machine yet') : mqT('Un modèle ouvert sur ta machine', 'An open model on your machine'), mqT('Elle s’endort quand personne ne s’en sert, et tu ne paies plus', 'It sleeps when nobody uses it, and you stop paying'), btnS('mogpu', x.st === 'none' ? mqT('En créer une', 'Create one') : mqT('Gérer', 'Manage'), x.st === 'none' ? 'dark' : 'soft'))]) : x.kind === 'call' ? callS(x) : x.sub && (wayOf(x) === 'sub' || x.ways.length < 2) ? stepsO(x) : LOCALP.includes(x.id) ? localS(x) : x.kind === 'dsh' ? sec(mqT('Ton compte', 'Your Account'), [it('user', x.st === 'none' ? mqT('Ton compte DeepSeek n’est pas connecté', 'Your DeepSeek account is not connected') : mqT('Connecté avec ton compte DeepSeek', 'Signed in with your DeepSeek account'), x.st === 'none' ? mqT('Aucun de ses modèles n’est là', 'None of its models is here') : mqT('Aucune clé à coller', 'No key to paste'), bP(x.st))]) : keyO(x, x.ways.find(w => w.k === 'api')?.st || x.st) + poolO(x)),
+  models: x => { if (!x.route && x.featured?.length) return sec(x.description, x.featured.map(m => it('cpu', m.name, m.id))); const l = msOf(x).sort((a, b) => b.on - a.on || (b.score ?? -1) - (a.score ?? -1)), free = l.filter(m => !m.lock && !m.mine), n = l.filter(m => m.on).length; return sec(mqT('Modèles que tu vois', 'Models You See'), l.length ? long('m' + x.id, l, modLine, '', 8) : `<p class="hint">${liveP(x) ? mqT('Aucun modèle encore.', 'No model yet.') : mqT('La liste arrive quand le fournisseur est connecté.', 'The list appears once the provider is connected.')}</p>`, liveP(x) ? `${x.readAt ? `<small class="mrd">${mqT('Lus ', 'Read ')}${agoT(x.readAt)}</small>` : ''}<button class="ib soft${ML.busy['ref' + x.id] ? ' spin9' : ''}" data-a="moref:${x.id}" data-k="moref" aria-label="${mqT('Rafraîchir la liste', 'Refresh the list')}" title="${mqT('Rafraîchir la liste', 'Refresh the list')}">${ic('refresh-cw', 16)}</button>` + (free.length > 1 ? btnS(`moall:${x.id}|1`, mqT('Tous', 'All')) + btnS(`moall:${x.id}|0`, mqT('Un seul', 'Only one')) : '') : '', '', mqT('Ceux qui sont allumés apparaissent dans le chat et dans Auto Mode.', 'The ones that are on appear in the chat and in Auto Mode.'))
     + (ownKey(x) && x.route && !x.lock || x.ds ? sec(mqT('Plus', 'More'), [...(x.custom ? [] : [it('rotate-ccw', mqT('Revenir à la liste de départ', 'Go back to the first list'), mqT('Les modèles que l’app donne pour ce fournisseur', 'The models the app gives for this provider'), waitB('def' + x.id, mqT('Revenir', 'Go back'), 'modef:' + x.id, 'soft'))]), ...(x.ds ? [] : [it('plus', mqT('Ajouter un modèle par son nom', 'Add a model by its name'), mqT('Quand le fournisseur l’a sans le lister', 'When the provider has it but does not list it'), btnS('moname:' + x.id, mqT('Ajouter', 'Add')))])]) : ''); },
   tasks: x => { const w = ML.det[x.id]?.worker;
     const locked = w?.locked && mqT('Cette ligne est écrite à la main dans ton profil : elle se change là-bas.', 'This line is written by hand in your profile: change it there.');
@@ -223,6 +234,9 @@ const areaK = (id, l, help = '') => fdL(id, l, '', '', 'password', help), linkO 
 const workO = async (a, f) => { const b = $(`#dlg [data-a="${CSS.escape(a)}"]`), was = b?.innerHTML; if (b?.disabled) return null; if (b) { b.disabled = true; b.textContent = mqT('Un instant…', 'One moment…'); } $('#dlg .merr')?.remove(); const r = await mlTry(f); if (b?.isConnected) { b.disabled = false; b.innerHTML = was; } if (r?.bad || r === false) { errO(r?.bad || NOTO()); return null; } return r ?? true; };
 const jobTick = async () => { const was = ML.job; await MLREAD.job(); const j = ML.job; if (j?.running) { if (S.page === 'mlocal') quiet(); return void setTimeout(jobTick, 900); } if (!was?.running || !j) return; const t = String(j.cible || ''), w = W1(); ML.locNow = true; await MLREAD.loc(); if (j.ok === true) { delete ML.jobBad[t]; delete ML.jobBad._; const c = locL()?.find(x => x.target === t); if (c?.chats && !c.chat) { await w.wire(c.id); await mlTry(() => mlS('read', true)); } mlDraw(mqT(`${t} est prêt`, `${t} is ready`)); } else { if (j.annule !== true) { const why = w?.why(j.ligne || j.cmd) || mqT('L’installation a échoué', 'The install failed'); ML.jobBad[locL()?.some(x => x.target === t) ? t : '_'] = why; } mlDraw(j.annule ? mqT('Arrêté', 'Stopped') : ''); } };
 Object.assign(A, {
+  mopoolread: id => mlS('poolList', id),
+  mopooladd: id => { const key = valOf('mpkey'); if (!key) return $('#mpkey')?.focus(); return mlS('poolAdd', id, key, valOf('mplabel')); },
+  mopooltoggle: value => mlS('poolToggle', ...value.split('|')),
   moagentrefresh: () => busyO('access', async () => { await MLREAD.access(); return !!ML.access; }, ok => ok ? '' : NOTO()),
   moaccess: value => {
     const [scope, key] = cutO(value), own = ML.access[scope][key];
@@ -319,23 +333,62 @@ const panelsO = () => { const ut = () => UM[kU()][0]; Object.assign(PANELS, {
   p7: [mqT('Modèles favoris', 'Favourite Models'), 2, () => { const l = onM().filter(m => m.fav); return l.length ? lines(l.slice(0, 5).map(m => it(lgM(m, 'sm'), m.t, PV1(m.p)?.t, `<small>${h(priceM(m))}</small>` + go1, opensR('mod', m.id)))) : `<p class="hint">${mqT('Aucun favori encore. L’étoile est dans la fiche d’un modèle.', 'No favourite yet. The star is in the record of a model.')}</p>`; }, ['mod']],
   p8: [mqT('Les plus utilisés', 'Most Used'), 2, () => { const l = byOU('model', useF({}, 0, 30)).filter(([k]) => MO1(k)).slice(0, 5); return l.length ? lines(l.map(([k, v]) => { const m = MO1(k); return it(lgM(m, 'sm'), m.t, `${UM[kU()][1](v)}${kU() === 'tok' ? ' tokens' : ''} ${mqT('en 30 jours', 'in 30 days')}`, go1, opensR('mod', m.id)); })) : `<p class="hint">${mqT('Rien encore sur 30 jours.', 'Nothing yet in 30 days.')}</p>`; }, ['mod']] }); };
 
+// Pending values must not look like zero spend or empty rankings.
+const homePanelsO = () => {
+  panelsO();
+  const usage = ['sum', 'ans', 'around'];
+  for (const [id, needs] of Object.entries({ p2: ['seat'], p3: [...usage, 'quota'], p4: usage, p9: usage, p10: usage, p7: ['around'], p8: usage })) {
+    const render = PANELS[id][2];
+    PANELS[id][2] = () => needs.every(k => mlLoaded.has(k)) ? render() : rdO(undefined);
+  }
+};
+const mlNeeds = () => {
+  if (S.page === 'mlocal') return ['loc', 'lcat'];
+  if (S.page === 'mauto') return ['rt', 'seat', 'mem', 'health', 'sum', 'ans', 'around'];
+  if (S.page === 'musage') return ['ans', 'sum', 'quota', 'around'];
+  if (S.page === 'doc') {
+    const keys = S.name ? ['access'] : [];
+    if (D().key === 'mod') keys.push('health', 'seat', 'around', 'ans', 'sum', 'rt');
+    if (D().key === 'prov' && S.name === 'kybernos') keys.push('quota');
+    if (D().key === 'prov' && PV1(S.name)?.kind === 'local') keys.push('loc', 'lcat');
+    return keys;
+  }
+  return ['health', 'seat', 'around', 'sum', 'ans', 'quota', 'rt'];
+};
+const mlVisit = () => {
+  const view = [S.page, S.dt, S.name].join('|');
+  if (view !== ML.view) {
+    ML.view = view;
+    const needed = mlNeeds().filter(k => !mlLoaded.has(k) || k === 'around' || S.page === 'musage');
+    if (needed.length) mlLoad(...needed);
+    if (S.page === 'mlocal') jobTick();
+    if (S.page === 'musage' && UX.tab === 'lim') A.mout('lim');
+  }
+  const route = S.page === 'doc' && D().key === 'prov' && TB.k === 'link' && PV1(S.name)?.pool ? S.name : '';
+  if (route !== ML.poolRoute) { ML.poolRoute = route; if (route) mlS('poolList', route); }
+};
 /* ---------- the start ---------- */
 window.KB_START = async () => {
   document.documentElement.lang = LANG; document.title = APP.name = 'AI Providers & Models'; watchDocTheme(); $('#main').innerHTML = `<div class="em" role="status"><p>${mqT('Lecture de tes fournisseurs…', 'Reading your providers…')}</p></div>`;
-  for (let n = 0; n < 60 && !host('__KB_MODEL_SCREEN__'); n++) await new Promise(f => setTimeout(f, 150)); const all = Object.keys(MLREAD).filter(k => k !== 'loc');
-  const first = Promise.all(all.map(k => MLREAD[k]().catch(() => { if (ML[k] === undefined) ML[k] = null; }))), core = mlTry(() => mlS('read')); await Promise.race([core, new Promise(f => setTimeout(f, 12000))]); await Promise.race([first, new Promise(f => setTimeout(f, 3000))]); mlList(); mlMake();
+  for (let n = 0; n < 60 && !host('__KB_MODEL_SCREEN__'); n++) await new Promise(f => setTimeout(f, 150));
+  const core = mlTry(() => mlS('read'));
+  let loaded = false;
+  await Promise.race([core.then(() => { loaded = true; }), new Promise(f => setTimeout(f, 12000))]);
+  if (loaded) mlList();
+  mlMake();
+  const offPool = mlS('poolSubscribe', () => { if (ML.poolRoute) queueMicrotask(quiet); });
+  if (typeof offPool === 'function') addEventListener('pagehide', offPool);
   const goTo = to => { const [k, id] = cutO(to); if (k === 'page') return A.nav({ automode: 'mauto', local: 'mlocal', usage: 'musage' }[id] || 'home'); if (!['prov', 'mod'].includes(k)) return; if (id && M(k, id)) return A.mkgo(`${k}|${id}`); go({ dt: T1(k).name, ...(k === 'prov' ? { view: 'gallery' } : {}) }); }, at0 = QS.get('at') || 'page|home';
   addEventListener('message', e => { if (e.source === parent && e.origin === location.origin && typeof e.data?.kbScreenGo === 'string' && e.data.kbScreenGo.includes('|')) goTo(e.data.kbScreenGo); });
   const none = () => !MK.recs.prov.some(p => ['ok', 'bad', 'todo', 'off'].includes(p.st)), wait = e => ML.list ? e : [mqT('La liste ne répond pas.', 'The list is not answering.'), mqT('Réessayer', 'Try again'), 'refresh'], side = [[mqT('Accueil', 'Home'), 'house', 'home'], [T1a('prov', 0), 'plug', T1a('prov', 1)], [T1a('mod', 0), 'cpu', T1a('mod', 1)], [mqT('Modèle par défaut', 'Default Model'), 'route', 'mauto'], [mqT('Cet ordinateur', 'This Computer'), 'monitor', 'mlocal'], ['Usage', 'gauge', 'musage']];
-  await kitStart({ tables: TABSO(), fill: mlFill, read: async () => { ML.det = {}; await Promise.all([mlTry(() => mlS('read', true)), ...all.map(k => MLREAD[k]().catch(() => {}))]); mlList(); mlMake(); }, crumb: (k, n) => M(k, n)?.t,
-    home: { todo: todoO, ideas: ideasO, panels: panelsO, none, board: ['p1', 'p2', 'p3', 'p4', 'p9', 'p10', 'p7', 'p8'], start: () => [[mqT('Commence avec Kybernos', 'Start with Kybernos'), mqT('Le texte, les images et la voix, sans clé à coller', 'Text, images and voice, with no key to paste'), mqT('Se connecter', 'Sign in'), 'mocloud'], [mqT('Apporte un abonnement que tu paies déjà', 'Bring a subscription you already pay'), mqT('Claude, ChatGPT ou Gemini : rien de plus à payer', 'Claude, ChatGPT or Gemini: nothing more to pay'), mqT('Le connecter', 'Connect it'), 'mogo:anthropic'], [mqT('Essaie un modèle sur cet ordinateur', 'Try a model on this computer'), mqT('Gratuit, et rien n’en sort', 'Free, and nothing leaves it'), mqT('Voir les modèles', 'See the models'), 'monav:mlocal']] },
+  await kitStart({ tables: TABSO(), fill: mlFill, read: async force => { if (!force) return; ML.det = {}; ML.asked = ''; await Promise.all([mlTry(() => mlS('read', true)), ...mlNeeds().map(mlReadOnce), ML.poolRoute && mlS('poolList', ML.poolRoute)]); mlList(); mlMake(); }, crumb: (k, n) => M(k, n)?.t,
+    home: { todo: todoO, ideas: ideasO, panels: homePanelsO, none, board: ['p1', 'p2', 'p3', 'p4', 'p9', 'p10', 'p7', 'p8'], start: () => [[mqT('Commence avec Kybernos', 'Start with Kybernos'), mqT('Le texte, les images et la voix, sans clé à coller', 'Text, images and voice, with no key to paste'), mqT('Se connecter', 'Sign in'), 'mocloud'], [mqT('Apporte un abonnement que tu paies déjà', 'Bring a subscription you already pay'), mqT('Claude, ChatGPT ou Gemini : rien de plus à payer', 'Claude, ChatGPT or Gemini: nothing more to pay'), mqT('Le connecter', 'Connect it'), 'mogo:anthropic'], [mqT('Essaie un modèle sur cet ordinateur', 'Try a model on this computer'), mqT('Gratuit, et rien n’en sort', 'Free, and nothing leaves it'), mqT('Voir les modèles', 'See the models'), 'monav:mlocal']] },
     empty: { prov: () => wait([mqT('Aucun fournisseur.', 'No provider.'), mqT('Ajouter un fournisseur', 'Add a provider'), 'moadd']), mod: () => wait([mqT('Aucun modèle encore. Connecte un fournisseur pour voir les siens.', 'No model yet. Connect a provider to see its models.'), mqT('Voir les fournisseurs', 'See the providers'), 'monav:' + T1a('prov', 1)]) },
     pins: { prov: ['use', 'kind', 'state', '#look', '#sort'], mod: ['use', 'prov', 'good', '#look', '#sort'] }, side, make: () => A.moadd(), add: k => k === 'prov' ? btnS('moadd', mqT('Ajouter un fournisseur', 'Add a provider'), 'dark', 'plus') : '',
     first: () => { const [k, id] = cutO(at0); return ['prov', 'mod'].includes(k) ? id && M(k, id) ? { dt: T1(k).name, name: id } : { dt: T1(k).name, ...(k === 'prov' ? { view: 'gallery' } : {}) } : { page: { automode: 'mauto', local: 'mlocal', usage: 'musage' }[id] || 'home' }; },
-    tidy: (m, on) => { if (on && ['use', 'link'].includes(TB.k)) noName(m); if (on && D().key === 'prov' && ML.asked !== S.name) { ML.asked = S.name; detL(S.name); if (PV1(S.name)?.kind === 'local' && !ML.loc) mlLoad('loc'); } if (on && D().key === 'mod' && TB.k === 'about' && ML.sc[S.name] === undefined) { const n = S.name; ML.sc[n] = null; mlTry(() => mlS('scores', n)).then(r => { ML.sc[n] = r && !r.bad ? r : null; quiet(); }); } if (!on) { ML.asked = ''; FIXO = ''; } } });
+    tidy: (m, on) => { mlVisit(); if (on && ['use', 'link'].includes(TB.k)) noName(m); if (on && D().key === 'prov' && ML.asked !== S.name) { ML.asked = S.name; detL(S.name); } if (on && D().key === 'mod' && TB.k === 'about' && ML.sc[S.name] === undefined) { const n = S.name; ML.sc[n] = null; mlTry(() => mlS('scores', n)).then(r => { ML.sc[n] = r && !r.bad ? r : null; quiet(); }); } if (!on) { ML.asked = ''; FIXO = ''; } } });
   T1('mod').dview = 'list'; picStart(); band = picBar; draw();
-  const nav0 = A.nav; A.nav = (n, ...r) => { if (n === 'mlocal' && !ML.loc) mlLoad('loc'); if (n === 'mlocal') jobTick(); if (n === 'musage') { UX.tab === 'lim' && A.mout('lim'); mlLoad('ans', 'sum', 'around'); } return nav0(n, ...r); }; if (S.page === 'mlocal') { mlLoad('loc'); jobTick(); }
-  first.then(() => { mlMake(); quiet(); }); core.then(() => { mlList(); mlMake(); quiet(); });
+  if (!loaded) core.then(() => { mlList(); mlMake(); quiet(); });
   /* the lists follow what changes anywhere in the app; how the models answer is read again from time to time, nothing is ever sent to a model */
   let due = 0; mlTry(() => mlS('subscribe', () => { clearTimeout(due); due = setTimeout(() => { if (mlList()) { mlMake(); quiet(); } }, 250); })).then(off => { if (typeof off === 'function') addEventListener('pagehide', off); });
   setInterval(() => { if (document.visibilityState !== 'hidden' && !MK.busy) mlLoad('health', 'seat', 'around'); }, 20000); setInterval(() => { if (document.visibilityState !== 'hidden' && !MK.busy) mlLoad('ans', 'sum', 'quota'); }, 90000);
