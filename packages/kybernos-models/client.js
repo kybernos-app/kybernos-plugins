@@ -6791,11 +6791,15 @@ window.__ModuleLoader__.load({
       }
       // Every GPU state read or write (summary, load, save, detail) goes through the same chain, in the order it was asked:
       // an older load can never overwrite a newer summary or save.
-      const kbsGpuRefresh = () => kbsOnGpuChain(async () => {
+      const kbsGpuSummary = async () => {
         const sum = await kbsJson('/kybernos-cloud/gpu/provider?summary=1')
-        if (sum === null || sum.ok !== true) { KBS.gpu = null; kbmNotify(); return null }
+        if (sum === null || sum.ok !== true) { KBS.gpu = null; return null }
         KBS.gpu = { ...sum, models: KBS.gpu !== null && Array.isArray(KBS.gpu.models) ? KBS.gpu.models : [], selected: KBS.gpu !== null && Array.isArray(KBS.gpu.selected) ? KBS.gpu.selected : [] }
-        if (KBS.gpu.enabled === true) {
+        return KBS.gpu
+      }
+      const kbsGpuRefresh = () => kbsOnGpuChain(async () => {
+        await kbsGpuSummary()
+        if (KBS.gpu !== null && KBS.gpu.enabled === true) {
           try { KBS.gpu = await gpuRequest('load') } catch (e) { /* the summary stands */ }
         }
         kbmNotify()
@@ -7031,6 +7035,9 @@ window.__ModuleLoader__.load({
           KBS.profile = workers !== null && typeof workers.profil === 'string' ? workers.profil : null
           KBS.calls = calls !== null && calls.ok !== false ? calls : null
           KBS.cloud = cloud !== null && cloud.ok === true ? cloud : null
+          // The summary is tiny and its presence decides whether a cold deep link to the GPU provider resolves;
+          // only the catalogue load and everything else stay in the background.
+          if (KBS.gpu === null) { try { await kbsOnGpuChain(kbsGpuSummary) } catch (e) { /* the GPU card waits for a later read */ } }
           // A provider that declares no list: the engine's own catalogue says what it serves.
           const declared = new Set(KBM.models.map((mo) => mo.route))
           const bare = KBM.routes.filter((route) => route !== TOKEN_PASS && !declared.has(route) && KBS.bare[route] !== true)
