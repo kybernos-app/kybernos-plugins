@@ -81,7 +81,11 @@ A.nav = t => { if (t === 'home') return go({ page: 'home' }); if (PARTS.pages?.[
 A.openRec = a => { const i = a.indexOf('/'); go({ dt: a.slice(0, i), name: a.slice(i + 1) }); };
 A.app = a => { S.app = a; go({ page: 'home' }); };
 A.apps = () => { const f = host('__KB_OPEN__'); f ? f({ view: 'applications' }) : toast(T('Applications opens from Kybernos')); };
-A.menu = () => document.body.classList.toggle('nav');
+A.menu = () => {
+  if (document.body.classList.toggle('nav')) {
+    ($('#side [aria-current="page"]') || $('#side nav button'))?.focus({ preventScroll: true });
+  } else $('#main .burger')?.focus({ preventScroll: true });
+};
 
 /* ---------- sidebar ---------- */
 let MINI = false;
@@ -102,12 +106,29 @@ function moduleLauncher(mode, hosted, chat, open) {
   }
   return { row: '', tool: `<button type="button" class="ib${open ? ' on' : BSEEN ? '' : ' wink'}" data-a="brush" aria-label="Kaby" aria-pressed="${open}">${ic('kaby-comment')}${count ? `<b class="cnt">${count}</b>` : ''}</button>` };
 }
+// <shared-module-frame> Pure layout. The host build consumes this same block.
 function kabySideRows(rows, launcher) {
   const out = rows.map(x => x.html);
   if (!launcher) return out;
   const home = rows.findIndex(x => x.home);
   if (home < 0) out.unshift(launcher); else out.splice(home + 1, 0, launcher);
   return out;
+}
+function moduleFrameSide(el, { top, rows, launcher, footer }) {
+  return [top, el('nav', { key: 'navigation' }, ...kabySideRows(rows, launcher)), footer];
+}
+function moduleFrameHeader(el, { record, menu, leading, icon, crumb, title, count, titleTools, status, extra, actions }) {
+  const mark = icon ? el('i', { className: 'hi' }, icon) : null;
+  const label = el('span', null, title);
+  const badge = count == null || count === '' ? null : el('small', { className: 'ct0' }, count);
+  return el('header', { className: record ? 'hd fm' : 'hd' }, menu, leading,
+    el('h1', icon ? { className: 'w' } : null, mark, crumb, label, badge, titleTools),
+    status, el('span', { className: 'sp' }), extra, actions);
+}
+// </shared-module-frame>
+// Tag and class names are internal constants. Escape text at the adapter boundary.
+function frameHtml(tag, props, ...children) {
+  return `<${tag}${props?.className ? ` class="${props.className}"` : ''}>${children.join('')}</${tag}>`;
 }
 function drawSide() {
   const mini = MINI && wide(), al = l => mini ? ` aria-label="${h(l)}"` : ''; document.body.classList.toggle('mini', mini);
@@ -129,8 +150,9 @@ function drawSide() {
     }
     if (html) rendered.push({ html, home: !e.sub && e.to === 'home' });
   }
-  $('#side').innerHTML = `<div class="ah"><button class="appsw" data-a="appmenu" aria-haspopup="menu"${al(S.app + T(': change module or edit the sidebar'))}>${mini ? `<i style="background:${a.color}">${ic(a.icon, 15)}</i>` : `<span>${h(S.app)}</span>${ic('chevron-down')}`}</button>${launch.tool}</div><nav>${kabySideRows(rendered, launch.row).join('')}</nav>
-    <div class="sf"><button class="swt" data-a="apps"${al(T('All apps'))}><i style="background:${a.color}">${ic('grid-2x2', 12)}</i><span>${T('All apps')}</span></button><button class="ib" data-a="sidefold" aria-expanded="${!mini}" aria-label="${mini ? T('Expand') : T('Collapse')} ${T('the sidebar (⌘B)')}">${ic(mini ? 'panel-left-open' : 'panel-left-close')}</button></div>`;
+  const top = `<div class="ah"><button class="appsw" data-a="appmenu" aria-haspopup="menu"${al(S.app + T(': change module or edit the sidebar'))}>${mini ? `<i style="background:${a.color}">${ic(a.icon, 15)}</i>` : `<span>${h(S.app)}</span>${ic('chevron-down')}`}</button>${launch.tool}</div>`;
+  const footer = `<div class="sf"><button class="swt" data-a="apps"${al(T('All apps'))}><i style="background:${a.color}">${ic('grid-2x2', 12)}</i><span>${T('All apps')}</span></button><button class="ib" data-a="sidefold" aria-expanded="${!mini}" aria-label="${mini ? T('Expand') : T('Collapse')} ${T('the sidebar (⌘B)')}">${ic(mini ? 'panel-left-open' : 'panel-left-close')}</button></div>`;
+  $('#side').innerHTML = moduleFrameSide(frameHtml, { top, rows: rendered, launcher: launch.row, footer }).join('');
 }
 A.sec = (k) => { if (document.body.classList.contains('mini')) { MINI = false; S.open[k] = true; } else S.open[k] = !S.open[k]; drawSide(); };
 A.appmenu = (_, el) => { el.classList.add('up'); pop(el, `${mi('grid-2x2', T('All apps'), 'apps')}<hr>${mi('pencil', T('Edit Sidebar'), 'editSide')}<hr>${mi('info', T('Help'), 'help', { r: ic('chevron-right') })}<div class="inl" id="helpsub" hidden>${mi('', T('Documentation'), 'docs')}${mi('', T('Keyboard Shortcuts'), 'keys')}</div>`, { w: 210, cls: 'app', focus: false }); };
@@ -174,14 +196,14 @@ const viewsOf = d => Object.keys(VIEWS).filter(k => !d.off.includes(k) && (MORE_
 /* the view a table opens on: the one of its layout when this app draws it (an employee's schedule is not drawn in Payroll), else the list */
 const firstView = d => viewsOf(d).includes(d.dview) ? d.dview : 'list';
 const grpF = d => S.view === 'report' ? S.group : S.view === 'kanban' ? (S.kan[S.dt] || (fld(d, d.status)?.calc ? '' : d.status) || vf(d).find(f => f.t === 'Select' && !f.calc)?.n) : d.grp;
-const burger = `<button class="ib burger" data-a="menu" aria-label="${T('Menu')}">${ic('menu')}</button>`;
+const burger = `<button class="ib burger" data-a="menu" aria-controls="side" aria-label="${T('Menu')}">${ic('menu')}</button>`;
 // One frame for Home, lists, records and domain pages. Only internal controls supply markup.
 function moduleHeader({ kind = 'page', icon, title, count, titleTools = '', actions = '', menu = true, leading = '', parentTitle, status = '' }) {
   const record = kind === 'record';
   const crumb = parentTitle ? `<button data-a="nav:${h(parentTitle)}">${h(parentTitle)}</button><i>/</i>` : '';
-  const badge = count == null || count === '' ? '' : `<small class="ct0">${h(count)}</small>`;
   const extra = PARTS.chrome?.actions?.(kind) ?? '';
-  return `<header class="hd${record ? ' fm' : ''}">${menu ? burger : ''}${leading}<h1${icon ? ' class="w"' : ''}>${icon ? `<i class="hi">${ic(icon, 19)}</i>` : ''}${crumb}<span>${h(title)}</span>${badge}${titleTools}</h1>${status}<span class="sp"></span>${extra}${actions}</header>`;
+  return moduleFrameHeader(frameHtml, { record, menu: menu ? burger : '', leading, icon: icon ? ic(icon, 19) : '',
+    crumb, title: h(title), count: count == null ? null : h(count), titleTools, status, extra, actions });
 }
 // Keep an accessible name even when a narrow layout hides the visible label.
 function listAdd(label = `${T('Add')} ${S.dt}`, { split = false, empty = false } = {}) {
@@ -438,7 +460,11 @@ A.pick = v => { const t = popAt; delete linkText[t.dataset.e]; S.draft[t.dataset
 A.mknew = n => go({ dt: n, name: '*' });
 document.addEventListener('keydown', e => { const t = e.target, m = e.metaKey || e.ctrlKey;
   if (m && e.key === 's') { e.preventDefault(); if (S.name) A.save(); } else if (m && e.key === 'b' && wide() && !$('#dlg').open) { e.preventDefault(); A.sidefold(); }
-  else if (e.key === 'Escape') { if (popAt) { const p = popAt; closePop(); p.focus(); e.preventDefault(); } else if (S.peek && S.name && !$('#dlg').open && !t.closest('#side')) { e.preventDefault(); A.shut(); } document.body.classList.remove('nav'); }
+  else if (e.key === 'Escape') {
+    if (popAt) { const p = popAt; closePop(); p.focus(); e.preventDefault(); }
+    else if (document.body.classList.contains('nav') && !$('#dlg').open) { e.preventDefault(); A.menu(); }
+    else if (S.peek && S.name && !$('#dlg').open && !t.closest('#side')) { e.preventDefault(); A.shut(); }
+  }
   else if (e.key === 'Enter' && t.id === 'com' && t.value.trim()) { const v = t.value.trim(); t.value = ''; cAct('add', { at: { object: D().key, record: S.name }, text: v }); }
   else if (e.key === 'Enter' && t.id === 'sq') { e.preventDefault(); A.sgo(); }
   else if (e.key === 'Enter' && t.id === 'svn') A.saveView2(); else if (e.key === 'Enter' && t.id === 'rn') A.rename2(); else if (e.key === 'Enter' && t.dataset.es) { E[t.dataset.es].edit = 0; drawEs(); }

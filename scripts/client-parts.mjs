@@ -39,12 +39,25 @@ export const join_ = (pieces) => pieces.map((p) => p.text).join('')
 
 const readPieces = (manifest, dir) => manifest.parts.map((p) => ({ file: p.file, text: readFileSync(join(dir, p.file), 'utf8') }))
 
+// The React host and the native iframe cannot share a JS scope. Keep their
+// renderer identical at build time, without runtime fetching or evaluation.
+const framePiece = '16b-module-frame.js'
+export function sharedFrame (repo = REPO) {
+  const app = readFileSync(join(repo, 'packages/kybernos-db/screens/app.js'), 'utf8')
+  const blocks = [...app.matchAll(/^\/\/ <shared-module-frame>[^\n]*\n([\s\S]*?)^\/\/ <\/shared-module-frame>$/gm)]
+  if (blocks.length !== 1) throw new Error('Expected one shared module frame in screens/app.js')
+  return '    // ── Shared module frame — generated from kybernos-db/screens/app.js; do not edit here.\n' + blocks[0][1].replace(/^(.+)/gm, '    $1')
+}
+
 /** `{ same, detail }` for the files on disk. */
 export function compare (dir = DIR, repo = REPO) {
   const manifest = readManifest(dir)
   const target = readFileSync(join(repo, manifest.target), 'utf8')
   const missing = manifest.parts.filter((p) => !existsSync(join(dir, p.file))).map((p) => p.file)
   if (missing.length > 0) return { same: false, detail: 'missing pieces: ' + missing.join(', ') }
+  if (manifest.parts.some(p => p.file === framePiece) && readFileSync(join(dir, framePiece), 'utf8') !== sharedFrame(repo)) {
+    return { same: false, detail: 'Shared module frame is stale; run node scripts/client-parts.mjs build' }
+  }
   const built = join_(readPieces(manifest, dir))
   if (built === target) return { same: true, detail: '' }
   let n = 0; while (n < built.length && built[n] === target[n]) n++
@@ -56,6 +69,7 @@ const main = (cmd) => {
   const manifest = readManifest()
   const targetPath = join(REPO, manifest.target)
   if (cmd === 'build') {
+    writeFileSync(join(DIR, framePiece), sharedFrame())
     writeFileSync(targetPath, join_(readPieces(manifest, DIR)))
     console.log('built ' + manifest.target + ' from ' + manifest.parts.length + ' pieces')
   } else if (cmd === 'split') {

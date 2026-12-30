@@ -296,6 +296,9 @@ test('Notes redraws graph, board and bilingual creation labels without stale act
 
 test('Skills keeps creation, title help, scanning and log controls on their own lists', () => {
   const { render, SK, S, run } = actionFrame('skills')
+  assert.match(run('moduleLauncher(PARTS.chrome.kaby, true, false, false).row'), /data-a="kabyopen".*Ask Kaby/)
+  assert.equal(run('moduleLauncher(PARTS.chrome.kaby, false, false, false).row'), '')
+  assert.equal(run('moduleLauncher(PARTS.chrome.kaby, false, false, false).tool'), '')
   const skill = render('skill')
   assert.equal(skill.actions, 'menu help refresh add addmore')
   assert.match(skill.header, /data-a="help".*<\/h1>.*aria-label="Create with Kaby"/)

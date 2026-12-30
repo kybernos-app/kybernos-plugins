@@ -233,6 +233,11 @@ export const appText = (db, app, name) => [
 
 /** The apps that hold no database, by the name of their screens: they have a chat, and no comment is kept for them. What Kaby is told in it. */
 export const ALONE = Object.freeze({
+  computers: () => [
+    'This chat accompanies Cloud & Computers. You cannot see the machine list, task output or readings from this screen. It has no database.',
+    'Explain the controls and help interpret information the person chooses to share. Never ask for credentials.',
+    'Do not run commands, approve requests, change resources or spend money on behalf of the person. Those actions require their own controls and confirmation.',
+  ].join('\n'),
   skills: (name) => [
     'This conversation is the chat of the app « ' + oneLine(name) + ' », shown in a window over its screens: the skills the person has on this computer. The person sees the app while they write here. It has no database.',
     'A new skill: ask at most two short questions if something essential is missing, look whether a skill they have already does it (then offer to change that one), and call skill_propose. Offer to show what it gives on an invented example.',

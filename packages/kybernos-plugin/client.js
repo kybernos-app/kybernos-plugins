@@ -26980,6 +26980,25 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const KB_KY = (() => { try { const b = ((window.__DSH_BOOT__ || {}).entries) || []; return b.some((e) => e !== null && e !== undefined && e.id === '@local/kybernos-kyber') } catch (e) { return false } })()
     const kbComposio = (() => { try { return require('@local/kybernos-composio/client').composio } catch (e) { return null } })()
     const ComposioPage = (kbComposio !== null && kbComposio !== undefined && kbComposio.page !== undefined) ? kbComposio.page : () => h('div', { className: 'kbg-empty' }, kbt('kbui.composio.absent'))
+    // ── Shared module frame — generated from kybernos-db/screens/app.js; do not edit here.
+    function kabySideRows(rows, launcher) {
+      const out = rows.map(x => x.html);
+      if (!launcher) return out;
+      const home = rows.findIndex(x => x.home);
+      if (home < 0) out.unshift(launcher); else out.splice(home + 1, 0, launcher);
+      return out;
+    }
+    function moduleFrameSide(el, { top, rows, launcher, footer }) {
+      return [top, el('nav', { key: 'navigation' }, ...kabySideRows(rows, launcher)), footer];
+    }
+    function moduleFrameHeader(el, { record, menu, leading, icon, crumb, title, count, titleTools, status, extra, actions }) {
+      const mark = icon ? el('i', { className: 'hi' }, icon) : null;
+      const label = el('span', null, title);
+      const badge = count == null || count === '' ? null : el('small', { className: 'ct0' }, count);
+      return el('header', { className: record ? 'hd fm' : 'hd' }, menu, leading,
+        el('h1', icon ? { className: 'w' } : null, mark, crumb, label, badge, titleTools),
+        status, el('span', { className: 'sp' }), extra, actions);
+    }
     // ── Page Tâches planifiées
     // Créer / modifier / déclencher. Le host tourne le tick (30 s) et ouvre la
     // session via sessionController ; sans ce service il marque pendingFire et
@@ -29886,9 +29905,27 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         }),
         rows.length > 5 ? h('button', { type: 'button', className: 'kba-btn', onClick: () => setLimit(limit < rows.length ? limit + 10 : 5) }, kbt(limit < rows.length ? 'tasks.home.more' : 'tasks.home.less')) : null)
     }
-    const KbAutomationHome = ({ tasks, sums, onOpen, onList }) => {
+    const KbAutomationHome = ({ tasks, sums, onOpen, onList, moduleFrame }) => {
       const data = kbAutomationHome(tasks, Date.now(), sums)
       const group = (title, rows, activity) => h(KbAutomationHomeGroup, { title, rows, onOpen, activity })
+      if (moduleFrame === true) {
+        // Decisions precede the summary. Only show figures derived from this snapshot.
+        const kpi = (label, value) => h('div', { className: 'kba-kpi', key: label },
+          h('span', { className: 'kba-kpi-l' }, label),
+          h('strong', { className: 'kba-kpi-v' }, String(value)))
+        return h('div', { className: 'kba-home kba-home-module', 'data-kb': 'automation-home' },
+          group(kbt('tasks.home.attention'), data.attention),
+          h('div', { className: 'kba-home-kpis', 'data-kb': 'automation-home-kpis' },
+            kpi(kbt('tasks.module.yours'), data.total),
+            kpi(kbt('tasks.home.attention'), data.attention.length),
+            kpi(kbt('tasks.home.upcoming'), data.upcoming.length),
+            kpi(kbt('tasks.home.recent'), data.recent.length)),
+          h('button', { type: 'button', className: 'kba-jrow kba-card', onClick: onList },
+            h('strong', null, kbt('tasks.home.enabled').replace('{enabled}', String(data.enabled)).replace('{total}', String(data.total))),
+            h('span', { className: 'kba-jwhen' }, kbt('tasks.tab.yours'))),
+          group(kbt('tasks.home.upcoming'), data.upcoming),
+          group(kbt('tasks.home.recent'), data.recent, true))
+      }
       return h('div', { className: 'kba-home', 'data-kb': 'automation-home' },
         group(kbt('tasks.home.attention'), data.attention),
         h('button', { type: 'button', className: 'kba-jrow kba-card', onClick: onList },
@@ -30230,6 +30267,38 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const listSums = listSumPair[0]
       // Keep navigation stable across refreshes and preserve the original page without Tables.
       const [moduleMode] = React.useState(() => typeof window !== 'undefined' && !!window.__KB_TABLES__)
+      // Module frame: a rail folded to icons, a drawer under 760 px (closed on Escape, focus kept inside while open).
+      const [sideMini, setSideMini] = React.useState(false)
+      const [drawerOpen, setDrawerOpen] = React.useState(false)
+      const pageRef = React.useRef(null)
+      const sideRef = React.useRef(null)
+      const menuBtnRef = React.useRef(null)
+      React.useEffect(() => {
+        if (moduleMode !== true || drawerOpen !== true) return undefined
+        const side = sideRef.current
+        if (side === null) return undefined
+        const focusables = () => Array.prototype.slice.call(side.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')).filter((el) => el.offsetParent !== null)
+        const first = focusables()[0]
+        if (first !== undefined) { try { first.focus({ preventScroll: true }) } catch (err) { first.focus() } }
+        const onKey = (e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            setDrawerOpen(false)
+            try { if (menuBtnRef.current !== null) menuBtnRef.current.focus({ preventScroll: true }) } catch (err) { /* focus returns to the trigger */ }
+            return
+          }
+          if (e.key !== 'Tab') return
+          const list = focusables()
+          if (list.length === 0) return
+          const last = list[list.length - 1]
+          if (e.shiftKey && document.activeElement === list[0]) { e.preventDefault(); last.focus() }
+          else if (e.shiftKey !== true && document.activeElement === last) { e.preventDefault(); list[0].focus() }
+        }
+        document.addEventListener('keydown', onKey)
+        const resize = new ResizeObserver(() => { if (!menuBtnRef.current?.offsetWidth) setDrawerOpen(false) })
+        resize.observe(side.parentElement)
+        return () => { document.removeEventListener('keydown', onKey); resize.disconnect() }
+      }, [moduleMode, drawerOpen])
       const sectionPair = React.useState(moduleMode ? 'home' : 'yours')
       const section = sectionPair[0]
       const setSection = sectionPair[1]
@@ -31040,11 +31109,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         list.length > 0 ? { id: 'journal', label: kbt('tasks.tab.journal') } : null,
         { id: 'discover', label: kbt('tasks.tab.discover') },
       ]
-      const moduleTabs = ['home', 'yours', 'journal', 'rules', 'discover', 'settings'].map((id) => ({ id, label: kbt(id === 'home' ? 'tasks.home.title' : 'tasks.module.' + id) }))
-      const moduleSection = section === 'team' ? 'yours' : section === 'suggestions' ? 'home' : section
-      const moduleExtra = moduleSection === 'home' && waitingCount > 0
-        ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'section-suggestions', 'aria-pressed': section === 'suggestions', onClick: () => setSection(section === 'suggestions' ? 'home' : 'suggestions') }, kbt('tasks.tab.suggestions').replace('{n}', String(waitingCount)))
-        : moduleSection === 'yours' && team.phase !== 'absent' ? h(KbTabsBar, { dataKb: 'automation-ownership', value: section === 'team' ? 'team' : 'personal', onChange: () => setSection('yours'), tabs: [{ id: 'personal', label: kbt('tasks.tab.yours') }], extra: [kbtaSegment(team, section, () => setSection('team'))] }) : null
       // The Journal: what each automation did last, newest first, in the words of the list (a paused or failed one says so); a row opens the automation on its sessions.
       const kbaJournal = () => h('div', { className: 'kba-card kba-lcard kba-jcard', 'data-kb': 'automations-journal' },
         kbJournalOrder(items).map((a) => h('button', { key: a.id, type: 'button', className: 'kba-jrow', 'data-kb': 'journal-row', onClick: () => { setDetail(a.id); setTab('sessions'); setNodeSel(null) } },
@@ -31054,46 +31118,27 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         h('button', { type: 'button', key: 'new', className: 'kb8-primary kba-new-btn', 'data-kb': 'new-automation', onClick: () => { try { kbStartChatText(kbt('tasks.wiz.chat.launch')) } catch (e) { /* chat unavailable: nothing else to open */ } } },
           Icon('plus', 14), ' ', kbt('kbui.create')),
       ]
-      return h('div', { className: 'kba-root', 'data-kb': 'page-automations' },
-        h('div', { className: 'kb6-headrow' },
-          h('div', { className: 'kb6-headcol' },
-            h('div', { className: 'kb6-titlerow' },
-              h(KbHomeButton),
-              h('h1', { className: 'kb6-title' }, kbDomainTitle('tasks', kbt('tasks.title'))),
-              // The empty « Yours » tab already shows the home the « ? » would open: there the button would do nothing visible, so it is not drawn (UJ-15).
-              // On a phone the home below is cut down to its three doors and its button, and the words that were around them wait behind this « ? ».
-              (list.length === 0 && section === 'yours' ? (kbOnPhone() ? kbPagePill('automations', kbt('tasks.subtitle'), kbDomainTitle('tasks', kbt('tasks.title'))) : null) : h(KbHelpButton, { open: guide === true, dataKb: 'automation-help', title: kbt('tasks.help'), onClick: () => setGuide(guide === false) })))),
-          moduleMode ? null : h(KbSettingsGear, { page: 'kybernos-automations', dataKb: 'automations-settings' }),
-          h(KbModuleActions, { id: 'tasks', title: kbDomainTitle('tasks', kbt('tasks.title')) }),
-          (list.length > 0 && section === 'yours'
-            ? h(KbToolbar, {
-              page: true,
-              barScope: 'automations', automationViews: true,
-              state: tbAutoView,
-              onUpdate: onAutoUpdate,
-              views: ['columns', 'calendar', 'cards', 'list'],
-              viewLabels: true,
-              hideSort: boardView === 'columns' || boardView === 'calendar',
-              searchPlaceholder: kbt('kbui.search.task'),
-              sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'sessions', label: kbt('tasks.sort.mostsessions') }, { id: 'recent', label: kbt('tasks.sort.recent') }],
-              facets: { type: { options: [
-                { id: 'all', label: kbt('tasks.filter.all'), count: list.length },
-                { id: 'active', label: kbt('tasks.filter.active'), count: activeCount },
-                { id: 'attention', label: kbt('tasks.filter.attention'), count: attentionCount },
-              ] } },
-              total: items.length, shown: filtered.length,
-              trailing: autoActions,
-            })
-            : section === 'rules' || section === 'settings' ? null : h('div', { className: 'kb6-headacts' }, autoActions))),
-        // Aide ( ? ) : l'accueil onboarding rouvre AU-DESSUS de la liste, sur chaque onglet ;
-        // seul l'onglet « Yours » vide l'a déjà à l'écran (et n'a alors pas de « ? »).
-        (guide === true && !(list.length === 0 && section === 'yours') ? kbaOnboard(true) : null),
-        h('div', { className: 'kbld-row' },
-          moduleMode ? h(KbTabsBar, { dataKb: 'automations-module', value: moduleSection, onChange: setSection, tabs: moduleTabs }) : h(KbTabsBar, { dataKb: 'automations-sections', value: section, onChange: setSection, tabs: autoTabs, extra: [kbtaSegment(team, section, () => setSection('team'))] }),
-          h(KbLoadStrip, { load: machineLoadPair[0], computers: computersPair[0].list, computersAt: computersPair[0].at })),
-        moduleMode ? moduleExtra : null,
-        sugEl,
-        initEl,
+      const autoToolbar = list.length > 0 && section === 'yours'
+        ? h(KbToolbar, {
+          page: true,
+          barScope: 'automations', automationViews: true,
+          state: tbAutoView,
+          onUpdate: onAutoUpdate,
+          views: ['columns', 'calendar', 'cards', 'list'],
+          viewLabels: true,
+          hideSort: boardView === 'columns' || boardView === 'calendar',
+          searchPlaceholder: kbt('kbui.search.task'),
+          sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'sessions', label: kbt('tasks.sort.mostsessions') }, { id: 'recent', label: kbt('tasks.sort.recent') }],
+          facets: { type: { options: [
+            { id: 'all', label: kbt('tasks.filter.all'), count: list.length },
+            { id: 'active', label: kbt('tasks.filter.active'), count: activeCount },
+            { id: 'attention', label: kbt('tasks.filter.attention'), count: attentionCount },
+          ] } },
+          total: items.length, shown: filtered.length,
+          trailing: moduleMode ? null : autoActions,
+        })
+        : null
+      const mainContent = (
         (section === 'suggestions' ? (sug.length === 0 && initEl === null ? h('div', { className: 'kba-card' }, h('div', { className: 'kba-empty', 'data-kb': 'suggestions-empty' }, kbt('tasks.sug.tabempty'))) : null)
           : section === 'settings' ? h(KbAutomationsSettings)
           : moduleMode && section !== 'discover' && section !== 'team' && loadErr !== null ? kbaLoadError()
@@ -31101,7 +31146,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           : section === 'rules' ? h(KbAutomationRules, { items, refresh, onOpen: (id) => { setDetail(id); setTab('overview'); setNodeSel(null) } })
           : section === 'home' && loadErr !== null ? kbaLoadError()
           : section === 'home' && list.length > 0 ? h(KbAutomationHome, {
-            tasks: items.map((item) => ({ ...item._t, name: item.name })), sums: listSums, onList: () => setSection('yours'),
+            tasks: items.map((item) => ({ ...item._t, name: item.name })), sums: listSums, onList: () => setSection('yours'), moduleFrame: moduleMode,
             onOpen: (row) => {
               const task = list.find((entry) => entry.id === row.id)
               if (!task) return
@@ -31137,10 +31182,101 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                 (team.phase !== 'absent' ? h('button', { type: 'button', className: 'kb-favbtn', 'data-kb': 'action-propose', title: kbt('kbta.propose.menu'), 'aria-label': kbt('kbta.propose.row').replace('{name}', () => a.name), onClick: (e2) => { e2.stopPropagation(); proposeTask(a.id) } }, Icon('users', 13)) : null),
                 h('button', { type: 'button', className: 'kb-favbtn kba-trash', 'data-kb': 'action-delete', title: kbt('tasks.delete'), 'aria-label': kbt('tasks.row.delete').replace('{name}', () => a.name), onClick: (e2) => { e2.stopPropagation(); askDelete(a.id, a.name, a.core === true) } }, Icon('trash', 13))),
               h('span', { role: 'switch', 'aria-checked': a.active === true ? 'true' : 'false', 'aria-label': kbt('tasks.row.toggle').replace('{name}', () => a.name), className: 'kba-toggle' + (a.active === true ? ' on' : ''), tabIndex: 0, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (kbGateToggleIntent(kbGateOf(a._t), a._t) === 'review') gateReview(a._t); else gateToggle(a._t) } }, onClick: () => { if (kbGateToggleIntent(kbGateOf(a._t), a._t) === 'review') gateReview(a._t); else gateToggle(a._t) } },
-                h('span', { className: 'kba-toggle-knob' }))))))),
+                h('span', { className: 'kba-toggle-knob' })))))))
+      )
+      const autoToasts = [
         (msg !== null ? h('div', { className: 'kba-toast', role: 'status' }, h('span', { className: 'kba-kdot ok' }), h('span', { style: { flex: 1 } }, msg), h('button', { type: 'button', 'aria-label': kbt('tasks.dismiss'), onClick: () => setMsg(null) }, '\u2715')) : null),
         (confirmAsk !== null ? h(KbConfirm, { title: confirmAsk.title, body: confirmAsk.body, confirmLabel: confirmAsk.confirmLabel, onConfirm: confirmAsk.onConfirm, onClose: () => setConfirm(null) }) : null),
-        (modal !== null ? h(KbTaskModal, { task: modal, onClose: () => setModal(null), onSaved: (m, extra) => { setModal(null); toast(m); refresh(); if (extra !== null && extra !== undefined && typeof extra.openWebhookOf === 'string') { setDetail(extra.openWebhookOf); setTab('flow'); setView('flow'); setNodeSel('hook') } } }) : null))
+        (modal !== null ? h(KbTaskModal, { task: modal, onClose: () => setModal(null), onSaved: (m, extra) => { setModal(null); toast(m); refresh(); if (extra !== null && extra !== undefined && typeof extra.openWebhookOf === 'string') { setDetail(extra.openWebhookOf); setTab('flow'); setView('flow'); setNodeSel('hook') } } }) : null),
+      ]
+      // The module frame: the same rail and header as the native app screens, drawn by the shared pure renderers.
+      // The standalone page (no Tables) keeps its own header, tabs and strip below, untouched.
+      if (moduleMode) {
+        const moduleTitle = kbDomainTitle('tasks', kbt('tasks.title'))
+        const sideActive = section === 'yours' && boardView === 'calendar' ? 'calendar' : section
+        const sideGo = (id) => {
+          if (id === 'calendar') { setSection('yours'); tbAuto[1]({ viewMode: 'calendar' }); setDetail(null) }
+          else { setSection(id); if (id === 'yours' && boardView === 'calendar') tbAuto[1]({ viewMode: 'list' }) }
+          if (drawerOpen === true) {
+            setDrawerOpen(false)
+            try { if (menuBtnRef.current !== null) menuBtnRef.current.focus({ preventScroll: true }) } catch (e) { /* focus returns to the trigger */ }
+          }
+        }
+        const sideRow = (id, iconName, label, badge) => h('button', {
+          type: 'button', className: 'si' + (sideActive === id ? ' on' : ''), 'data-a': 'nav:' + id, 'data-kb': 'section-' + id,
+          'aria-current': sideActive === id ? 'page' : undefined, 'aria-label': sideMini === true ? label : undefined, title: label, onClick: () => sideGo(id),
+        }, Icon(iconName, 16), h('span', null, label), badge > 0 ? h('small', { className: 'kba-sidecnt' }, String(badge)) : null)
+        const teamPending = team.phase === 'ready' && team.counts ? team.counts.pending : 0
+        const sideRows = [
+          { html: sideRow('home', 'house', kbt('tasks.home.title')), home: true },
+          waitingCount > 0 ? { html: sideRow('suggestions', 'bookOpen', kbt('tasks.tab.suggestions').replace('{n}', String(waitingCount)), waitingCount) } : null,
+          { html: sideRow('yours', 'zap', kbt('tasks.module.yours')) },
+          team.phase !== 'absent' ? { html: sideRow('team', 'users', kbt('kbta.team'), teamPending) } : null,
+          { html: sideRow('journal', 'activity', kbt('tasks.module.journal')) },
+          { html: sideRow('calendar', 'calendar', kbt('tb.view.calendar')) },
+          { html: sideRow('rules', 'sliders', kbt('tasks.module.rules')) },
+          { html: sideRow('discover', 'layers', kbt('tasks.module.discover')) },
+          { html: sideRow('settings', 'settings', kbt('tasks.module.settings')) },
+        ].filter(Boolean)
+        const sideLauncher = h(KbModuleActions, { id: 'tasks', title: moduleTitle, target: pageRef })
+        const sideTop = h('div', { className: 'ah' },
+          h('div', { className: 'appsw', 'data-kb': 'module-name' }, h('i', { className: 'kba-appico' }, Icon('zap', 15)), h('span', null, moduleTitle)))
+        const allApps = kbe('All apps', 'Toutes les apps')
+        const foldLabel = sideMini === true ? kbe('Expand the sidebar', 'Déplier le menu') : kbe('Collapse the sidebar', 'Replier le menu')
+        const sideFooter = h('div', { className: 'sf' },
+          h('button', { type: 'button', className: 'swt', 'data-a': 'apps', title: allApps, 'aria-label': allApps, onClick: () => { try { window.__KB_OPEN__({ view: 'applications' }) } catch (e) { /* no applications page from here */ } } },
+            h('i', null, Icon('grid', 12)), h('span', null, allApps)),
+          h('button', { type: 'button', className: 'sf-fold', 'data-a': 'sidefold', 'aria-expanded': sideMini !== true ? 'true' : 'false', 'aria-label': foldLabel, title: foldLabel, onClick: () => setSideMini(sideMini !== true) }, Icon('panelRight', 16)))
+        const closeOnAsk = e => { if (drawerOpen && e.target.closest?.('.kb-ask')) setDrawerOpen(false) }
+        const sideNode = h('aside', { ref: sideRef, id: 'kba-module-side', 'data-kb': 'module-side', 'aria-label': moduleTitle, onClick: closeOnAsk },
+          ...moduleFrameSide(h, { top: sideTop, rows: sideRows, launcher: sideLauncher, footer: sideFooter }))
+        // The empty « Yours » tab already shows the home the « ? » would open: there the button would do nothing visible, so it is not drawn (UJ-15).
+        const moduleHelp = list.length === 0 && section === 'yours'
+          ? (kbOnPhone() ? kbPagePill('automations', kbt('tasks.subtitle'), moduleTitle) : null)
+          : h(KbHelpButton, { open: guide === true, dataKb: 'automation-help', title: kbt('tasks.help'), onClick: () => setGuide(guide === false) })
+        const moduleActions = section === 'rules' || section === 'settings' ? null : h('div', { className: 'kba-hdacts' }, autoActions)
+        const drawerButton = h('button', { type: 'button', ref: menuBtnRef, className: 'kba-burger', 'data-kb': 'module-menu', 'aria-label': kbe('Open the menu', 'Ouvrir le menu'), 'aria-controls': 'kba-module-side', 'aria-expanded': drawerOpen === true ? 'true' : 'false', onClick: () => setDrawerOpen(true) }, Icon('list', 20))
+        const quickFrame = moduleFrameHeader(h, { icon: Icon('zap', 20), title: moduleTitle, menu: drawerButton, titleTools: moduleHelp, actions: moduleActions })
+        const loadRow = h('div', { className: 'kbld-row kba-modload' }, h(KbLoadStrip, { load: machineLoadPair[0], computers: computersPair[0].list, computersAt: computersPair[0].at }))
+        const loadLast = section === 'home' || section === 'suggestions'
+        return h('div', { className: 'kba-root kba-module' + (sideMini === true ? ' kba-side-mini' : '') + (drawerOpen === true ? ' kba-drawer-open' : ''), 'data-kb': 'page-automations' },
+          h('div', { className: 'kba-frame' },
+            sideNode,
+            drawerOpen === true ? h('button', { type: 'button', className: 'kba-scrim', tabIndex: -1, 'aria-label': kbe('Close the menu', 'Fermer le menu'), onClick: () => setDrawerOpen(false) }) : null,
+            h('div', { className: 'kba-main' },
+              quickFrame,
+              h('div', { className: 'kba-mbody', ref: pageRef },
+                (guide === true && !(list.length === 0 && section === 'yours') ? kbaOnboard(true) : null),
+                autoToolbar && h('div', { className: 'kba-controls' }, autoToolbar),
+                loadLast ? null : loadRow,
+                sugEl,
+                initEl,
+                mainContent,
+                loadLast ? loadRow : null),
+              autoToasts)))
+      }
+      return h('div', { className: 'kba-root', 'data-kb': 'page-automations' },
+        h('div', { className: 'kb6-headrow' },
+          h('div', { className: 'kb6-headcol' },
+            h('div', { className: 'kb6-titlerow' },
+              h(KbHomeButton),
+              h('h1', { className: 'kb6-title' }, kbDomainTitle('tasks', kbt('tasks.title'))),
+              // The empty « Yours » tab already shows the home the « ? » would open: there the button would do nothing visible, so it is not drawn (UJ-15).
+              // On a phone the home below is cut down to its three doors and its button, and the words that were around them wait behind this « ? ».
+              (list.length === 0 && section === 'yours' ? (kbOnPhone() ? kbPagePill('automations', kbt('tasks.subtitle'), kbDomainTitle('tasks', kbt('tasks.title'))) : null) : h(KbHelpButton, { open: guide === true, dataKb: 'automation-help', title: kbt('tasks.help'), onClick: () => setGuide(guide === false) })))),
+          h(KbSettingsGear, { page: 'kybernos-automations', dataKb: 'automations-settings' }),
+          h(KbModuleActions, { id: 'tasks', title: kbDomainTitle('tasks', kbt('tasks.title')) }),
+          (autoToolbar !== null ? autoToolbar : section === 'rules' || section === 'settings' ? null : h('div', { className: 'kb6-headacts' }, autoActions))),
+        // Aide ( ? ) : l'accueil onboarding rouvre AU-DESSUS de la liste, sur chaque onglet ;
+        // seul l'onglet « Yours » vide l'a déjà à l'écran (et n'a alors pas de « ? »).
+        (guide === true && !(list.length === 0 && section === 'yours') ? kbaOnboard(true) : null),
+        h('div', { className: 'kbld-row' },
+          h(KbTabsBar, { dataKb: 'automations-sections', value: section, onChange: setSection, tabs: autoTabs, extra: [kbtaSegment(team, section, () => setSection('team'))] }),
+          h(KbLoadStrip, { load: machineLoadPair[0], computers: computersPair[0].list, computersAt: computersPair[0].at })),
+        sugEl,
+        initEl,
+        mainContent,
+        autoToasts)
     }
 
     const KB_MOCK_SKILLS = [
@@ -47782,6 +47918,97 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
 .kbfc-nd.dim{opacity:.35}
 .kbfc .kbfc-ic.logo{background:#fff;padding:4px;box-sizing:border-box;border:1px solid var(--nd-line)}
 .kbfc .kbfc-ic.logo svg{width:100%;height:100%;display:block}
+/* ── Automations module frame (moduleMode only): the same rail and header as the native app screens ── */
+.kba-root.kba-module{--kba-accent:var(--kybernos-accent,var(--dsw-alias-brand-primary));display:flex;flex-direction:column;flex:1 1 auto;height:100%;min-height:0;max-height:100%;box-sizing:border-box;padding:24px 28px 12px;overflow:hidden;container:kba-area / inline-size}
+.kba-module .kba-frame{position:relative;display:grid;grid-template-columns:248px minmax(0,1fr);flex:1 1 auto;min-height:0;min-width:0;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-base,Canvas);overflow:hidden}
+.kba-module .kba-frame>[data-kb="module-side"]{display:flex;flex-direction:column;min-height:0;min-width:0;background:color-mix(in srgb,var(--dsw-alias-label-primary) 3%,var(--dsw-alias-bg-base,Canvas));box-sizing:border-box}
+.kba-module [data-kb="module-side"]>.ah{display:flex;align-items:center;flex:none;height:62px;padding:0 10px;gap:6px}
+.kba-module [data-kb="module-side"]>.ah .appsw{display:flex;align-items:center;gap:9px;flex:1;min-width:0;height:44px;padding:0 10px;border-radius:10px;color:var(--dsw-alias-label-primary);font-size:15px;font-weight:600;letter-spacing:-.01em}
+.kba-module [data-kb="module-side"]>.ah .appsw .kba-appico{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:none;background:var(--kba-accent);color:var(--dsw-alias-label-primary-foreground)}
+.kba-module [data-kb="module-side"]>.ah .appsw span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kba-module [data-kb="module-side"]>nav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:3px;padding:4px 10px}
+.kba-module [data-kb="module-side"]>nav>button.si{width:100%;height:37px;flex:none;display:flex;align-items:center;gap:11px;padding:0 11px;box-sizing:border-box;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:14px;font-weight:450;line-height:1.2;text-align:left;cursor:pointer}
+.kba-module [data-kb="module-side"]>nav>button.si:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.kba-module [data-kb="module-side"]>nav>button.si.on{background:color-mix(in srgb,var(--kba-accent) 12%,transparent);color:var(--kba-accent);font-weight:560}
+.kba-module [data-kb="module-side"]>nav>button.si:focus-visible{outline:2px solid var(--kba-accent);outline-offset:-2px}
+.kba-module [data-kb="module-side"]>nav>button.si>svg{flex:none}
+.kba-module [data-kb="module-side"]>nav>button.si>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kba-module .kba-sidecnt{flex:none;font-size:11.5px;font-weight:600;line-height:1.4;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--kba-accent) 14%,transparent);color:var(--kba-accent);font-variant-numeric:tabular-nums}
+.kba-module [data-kb="module-side"]>nav>.kb-modacts{display:flex;flex:none;margin:2px 0 4px;padding:0}
+.kba-module [data-kb="module-side"]>nav>.kb-modacts .kb-ask{display:flex;align-items:center;justify-content:flex-start;width:100%;height:37px;min-height:37px;padding:0 11px;gap:10px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-base,Canvas);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;font-weight:550;box-shadow:none;white-space:nowrap;cursor:pointer}
+.kba-module [data-kb="module-side"]>nav>.kb-modacts .kb-ask:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.kba-module [data-kb="module-side"]>nav>.kb-modacts .kb-ask>svg{flex:none;color:var(--kba-accent)}
+.kba-module [data-kb="module-side"]>nav>.kb-modacts .kb-ask>span{display:inline;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.kba-module [data-kb="module-side"]>.sf{display:flex;align-items:center;gap:2px;flex:none;padding:6px 9px 9px;border-top:1px solid var(--dsw-alias-border-l1);margin-top:2px}
+.kba-module [data-kb="module-side"]>.sf .swt{flex:1;min-width:0;height:38px;display:flex;align-items:center;gap:10px;padding:0 9px;margin:0;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13.5px;cursor:pointer;text-align:left}
+.kba-module [data-kb="module-side"]>.sf .swt:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.kba-module [data-kb="module-side"]>.sf .swt>i{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:none;background:var(--kba-accent);color:var(--dsw-alias-label-primary-foreground)}
+.kba-module [data-kb="module-side"]>.sf .swt>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kba-module [data-kb="module-side"]>.sf .sf-fold{flex:none;width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kba-module [data-kb="module-side"]>.sf .sf-fold:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.kba-module .kba-main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.kba-module .kba-main>.hd{flex:none;height:66px;display:flex;align-items:center;gap:12px;padding:0 20px;box-sizing:border-box;border-bottom:1px solid var(--dsw-alias-border-l1);background:inherit;position:relative;z-index:2;min-width:0}
+.kba-module .hd>h1.w{display:flex;align-items:center;gap:12px;margin:0;padding:0;min-width:0;font-size:22px;line-height:1.2;font-weight:500;letter-spacing:-.012em;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kba-module .hd>h1.w>.hi{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--kba-accent) 14%,transparent);color:var(--kba-accent)}
+/* The mobile shell already reserves its own menu row above this frame. */
+.kba-module .hd>[data-kbmob-lead]{margin-top:0!important}
+.kba-module .hd>h1.w>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kba-module .hd>h1.w .kb6-helpbtn{width:36px;height:36px;border-radius:10px}
+.kba-module .hd>h1.w .kb6-helpbtn:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.kba-module .hd>.sp{flex:1 1 auto;min-width:0}
+.kba-module .kba-hdacts{display:flex;align-items:center;gap:8px;flex:none}
+.kba-module .hd .kb8-primary,.kba-module .hd .kba-new-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:10px;font-size:13.5px;font-weight:560;flex:none;white-space:nowrap}
+.kba-module .kba-burger{display:none;flex:none;width:36px;height:36px;align-items:center;justify-content:center;padding:0;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}
+.kba-module .kba-burger:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.kba-module .kba-scrim{display:none}
+.kba-module .kba-mbody{flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:14px;padding:18px 20px 24px;box-sizing:border-box}
+.kba-module .kba-mbody>*{flex:0 0 auto;min-width:0}
+.kba-module .kba-mbody>.kbld-row{margin:0}
+.kba-module .kba-home{padding-bottom:8px}
+.kba-module .kba-home-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kba-module .kba-kpi{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);min-width:0}
+.kba-module .kba-kpi-l{font-size:13px;color:var(--dsw-alias-label-secondary);overflow-wrap:break-word}
+.kba-module .kba-kpi-v{font-size:24px;line-height:1.15;font-weight:600;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}
+.kba-module .kba-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.kba-module .kba-controls>.kb-bar-top{margin-inline-start:auto;flex:0 1 auto;max-width:100%;flex-wrap:wrap}
+.kba-module .kba-controls>.kb-bar-line{order:0}
+.kba-module .kba-onboard{flex:0 0 auto}
+@container kba-area (width > 760px){
+.kba-module.kba-side-mini .kba-frame{grid-template-columns:64px minmax(0,1fr)}
+.kba-module.kba-side-mini [data-kb="module-side"]>.ah{padding:8px 0 4px;justify-content:center}
+.kba-module.kba-side-mini [data-kb="module-side"]>.ah .appsw{flex:none;width:40px;height:38px;padding:0;margin:6px auto 4px;justify-content:center}
+.kba-module.kba-side-mini [data-kb="module-side"]>.ah .appsw>span{display:none}
+.kba-module.kba-side-mini [data-kb="module-side"]>nav{padding:4px 8px 2px;align-items:center}
+.kba-module.kba-side-mini [data-kb="module-side"]>nav>button.si{width:40px;height:38px;padding:0;justify-content:center}
+.kba-module.kba-side-mini [data-kb="module-side"]>nav>button.si>span,.kba-module.kba-side-mini .kba-sidecnt{display:none}
+.kba-module.kba-side-mini [data-kb="module-side"]>nav>.kb-modacts{width:40px;margin:2px 0 4px}
+.kba-module.kba-side-mini [data-kb="module-side"]>nav>.kb-modacts .kb-ask{width:40px;padding:0;justify-content:center}
+.kba-module.kba-side-mini [data-kb="module-side"]>nav>.kb-modacts .kb-ask>span{display:none}
+.kba-module.kba-side-mini [data-kb="module-side"]>.sf{flex-direction:column;gap:4px;padding:8px 0 10px}
+.kba-module.kba-side-mini [data-kb="module-side"]>.sf .swt{flex:none;width:40px;height:38px;padding:0;justify-content:center;margin:0}
+.kba-module.kba-side-mini [data-kb="module-side"]>.sf .swt>span{display:none}
+}
+@media (max-width:760px){.kba-root.kba-module{padding:0;height:100%}}
+@container kba-area (max-width:760px){
+.kba-module .kba-frame{grid-template-columns:minmax(0,1fr);border:0;border-radius:0}
+.kba-module .kba-main{grid-column:1;grid-row:1}
+.kba-module .kba-frame>[data-kb="module-side"]{position:absolute;inset:0 auto 0 0;width:280px;max-width:calc(100% - 44px);z-index:20;visibility:hidden;transform:translateX(-100%);transition:transform .18s ease,visibility .18s;background:var(--dsw-alias-bg-base,Canvas);box-shadow:0 12px 40px rgba(0,0,0,.28);border-right:1px solid var(--dsw-alias-border-l1)}
+.kba-module.kba-drawer-open .kba-frame>[data-kb="module-side"]{transform:none;visibility:visible}
+.kba-module .kba-burger{display:inline-grid}
+.kba-module .kba-scrim{display:block;position:absolute;inset:0;z-index:10;padding:0;border:0;background:rgba(0,0,0,.32);cursor:pointer}
+.kba-module .kba-main>.hd{height:auto;min-height:58px;padding:6px 10px;gap:5px;flex-wrap:wrap}
+.kba-module .hd>h1.w{font-size:17px;gap:4px;flex:1 1 auto;white-space:normal;overflow:visible}
+.kba-module .hd>h1.w>span{overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+.kba-module .hd>h1.w>.hi,.kba-module .hd>.sp{display:none}
+.kba-module .kba-hdacts{margin-inline-start:auto}
+.kba-module .hd .kba-new-btn{height:40px;padding:0 10px}
+.kba-module [data-kb="module-side"]>.sf .sf-fold{display:none}
+.kba-module .kba-mbody{padding:14px 14px 20px}
+.kba-module .kba-home-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kba-module .kba-home .kba-jrow{height:auto;min-height:52px;padding-block:10px}
+.kba-module .kba-home .kba-jwhen{white-space:normal;text-align:end}
+}
+@media (prefers-reduced-motion:reduce){.kba-module .kba-frame>[data-kb="module-side"]{transition:none}}
 `), 'kybers: styles automation canvas')
     // ── Brand: the K, the "Kybernos" wordmark, the tab icon and title
     // The mark is a red K whose stem carries three white dots: the typing dots of a chat. It is the logo AND

@@ -32,6 +32,12 @@ PARTS.pages.summary = () => moduleHeader({ icon: 'list', title: summaryLabel(), 
 - `actions(kind)` prepends controls to `home`, `list` (including reports), `record` or `page`. A side peek renders both a list and a record. Use `menu: false` for an embedded detail without its own menu. Only trusted, local control builders may supply `actions`, `leading` or `status` markup. Escape values within those builders. Never pass row data as markup or use UI visibility as authorization.
 - Default launcher: a labelled row for a database with chat, otherwise the existing compact comment control. `host` requires the host and supports a module without a database. `comments` keeps a labelled comment picker when standalone. `none` hides the launcher. Labelled rows follow visible Home, or lead when Home is absent. Chat capability is checked separately; no mode grants access or submits anything.
 
+## React and native adapters
+
+`moduleFrameHeader` and `moduleFrameSide` in the shared block of `screens/app.js` own header structure and sidebar order. The native adapter supplies escaped text and trusted controls. The React adapter supplies plain text and elements. `node scripts/client-parts.mjs build` generates the host adapter's copy in `16b-module-frame.js` before assembling the client; do not edit the generated piece. `node scripts/test-three-frame.mjs` rejects drift. A custom Home that does not use board blocks sets `PARTS.chrome.boardHome` to `false` so ending a Kaby selection does not replace the page with a board.
+
+Use the isolated sandbox from this checkout for the three-route journey (Python with Playwright and Chrome). If Playwright lives in the user site, export `PYTHONPATH=$(python3 -m site --user-site)` before sourcing `scripts/sandbox/env.sh`. Run `python3 scripts/check-three-frame.py /tmp/frame-proof`. The browser stubs the 120 Skills rows and a separate fleet permission scenario. It does not submit a chat, start automations, or confirm a machine action.
+
 ## Adoption and remaining work
 
 1. Native lists, reports, Home and records inherit by default. Products, Agents, Approvals and the host-backed app kit now declare their controls. Domain pages include Team, Supply, Vault, Workspaces, Creations, Providers, Computers, Publishing and Rules. This is source coverage, not a claim that every route was opened.

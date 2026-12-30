@@ -213,6 +213,11 @@ await ok('each app has one chat of its own, made at the first opening, told what
   assert.equal((await act('open')).error, 'no_chat', 'not taken for a deleted chat')
   ctl.down = false; live.delete('app-1')
   assert.equal((await act('open')).session, 'app-4')
+  const cloud = await act('open', { db: '', app: 'computers', name: 'Cloud & Computers' })
+  assert.ok(cloud.ok && cloud.session !== alone.session)
+  assert.match(C.textFor(cloud.session), /Cloud & Computers[\s\S]*Do not run commands/)
+  assert.equal((await act('open', { db: '', app: 'computers' })).session, cloud.session)
+  assert.equal((await act('add', { db: '', app: 'computers', at: { screen: 'x' }, text: 'x' })).ok, false)
 })
 
 await ok('a comment can be on a screen or a file that is no record, by its name on one line', async () => {

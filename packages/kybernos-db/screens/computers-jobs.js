@@ -490,7 +490,7 @@
       return result;
     };
 
-    const errorsBlock = list => {
+    const errorsBlock = (list, prefix = '') => {
       if (!list.length) return '';
       const grouped = new Map();
       for (const item of list) {
@@ -499,7 +499,7 @@
         grouped.get(code).add(item.name);
       }
       return [...grouped.entries()].map(([code, names]) =>
-        `<p class="merr" role="alert">${h([...names].join(', ') + ' · ' + errText(code))}</p>`).join('');
+        `<p class="merr" role="alert">${h(prefix + [...names].join(', ') + ' · ' + errText(code))}</p>`).join('');
     };
 
     const unsupportedBlock = list => {
@@ -675,6 +675,24 @@
         h(ccjT('Une commande ne s’exécute que si tu l’autorises explicitement.', 'A command only runs if you explicitly allow it.')));
     }
 
+    /* Read-only view for the Cloud home: pending approvals, running/last work and errors, never raw answers. */
+    function overview() {
+      if (!snapshot) return { status: 'loading' };
+      if (snapshot.status !== 'ok') return { status: snapshot.status, error: snapshot.error || null, revoked: snapshot.revoked === true };
+      const data = collect();
+      return {
+        status: 'ok',
+        pending: data.pending.length,
+        approvalErrors: errorsBlock(data.errors.approvals) + unsupportedBlock(data.unsupported),
+        taskErrors: errorsBlock(data.errors.tasks, ccjT('État des tâches indisponible : ', 'Task status unavailable: ')),
+        runs: data.runs,
+        runLine,
+        runErrors: errorsBlock(data.errors.runs),
+        supportedCount: data.supportedCount,
+        unsupportedCount: data.unsupported.length,
+      };
+    }
+
     function setQuery(key, value, pos) {
       if (!Object.prototype.hasOwnProperty.call(SIZES, key)) return;
       search[key] = String(value || '').slice(0, 80);
@@ -771,8 +789,8 @@
       repaint();
     };
 
-    const instance = { load, html, home, setQuery };
+    const instance = { load, html, home, setQuery, overview };
     active = instance;
-    return { load, html, home };
+    return { load, html, home, overview };
   };
 })();

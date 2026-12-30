@@ -33,6 +33,7 @@
     { "file": "14m-model-screens.js", "from": "// ── AI Providers & Models, for the screens of kybernos-db" },
     { "file": "15-deliverables-renderers.js", "from": "// ── typage des livrables ──" },
     { "file": "16-miniapp-runtime.js", "from": "// ── Runtime MiniApp générique" },
+    { "file": "16b-module-frame.js", "from": "// ── Shared module frame" },
     { "file": "17-automations-page.js", "from": "// ── Page Tâches planifiées" },
     { "file": "18-team-automations.js", "from": "// ── Team automations ──" },
     { "file": "19-widget-tab.js", "from": "// ═══ Onglet « Widget »" },

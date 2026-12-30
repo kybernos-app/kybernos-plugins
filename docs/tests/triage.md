@@ -1,3 +1,6 @@
+path: complet
+raison: The three-route pilot touches the native frame, its React adapter, and the standalone chat integration. The operational handlers and cloud permissions are unchanged.
+
 chemin: complet
 raison: Fixing 23 defects and harmonizing 134 screens across 66 packages requires multiple batches touching shared Settings/shell UI, cross-package public rendering paths and broad regression tests.
 sensibles: packages/kybernos-plugin/client.js, sources/kybernos-plugin-client, packages/*/client.js

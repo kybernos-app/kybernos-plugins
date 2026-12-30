@@ -195,6 +195,19 @@ export function makeKabyMode ({ React, portal, kbe: say, chat }) {
 
   /** The panel, beside the page and never over it: the column that holds `beside` makes room. Under 900 px, a sheet at the bottom. */
   const Side = ({ beside, title, onClose, ...props }) => {
+    const panel = useRef(null)
+    useEffect(() => {
+      // The drawer hides its launcher when the panel opens. Keep focus in the same module.
+      const launcher = beside.current
+      const drawer = launcher?.closest('[data-kb="module-side"]')
+      const menu = drawer?.parentElement?.querySelector('[data-kb="module-menu"]')
+      if (!menu || menu.getAttribute('aria-controls') !== drawer.id) return undefined
+      panel.current?.focus({ preventScroll: true })
+      return () => {
+        const trigger = menu.offsetWidth ? menu : launcher
+        if (trigger.isConnected) trigger.focus({ preventScroll: true })
+      }
+    }, [beside])
     useEffect(() => {
       const menu = document.querySelector('[data-kb-row="applications"]')
       let col = beside.current
@@ -208,7 +221,7 @@ export function makeKabyMode ({ React, portal, kbe: say, chat }) {
       return () => { narrow.removeEventListener('change', room); col.style.cssText = was }
     }, [])
     const kit = kitNow()
-    return portal(h('aside', { className: 'kbrq-side', 'data-kb': 'kaby-panel', 'aria-label': kbe('Ask Kaby', 'Demander à Kaby') },
+    return portal(h('aside', { ref: panel, tabIndex: -1, className: 'kbrq-side', 'data-kb': 'kaby-panel', 'aria-label': kbe('Ask Kaby', 'Demander à Kaby') },
       kit !== null ? h(kit.Panel, { ...props, onClose, placeholder: kbe('Ask Kaby about this page…', 'Demande à Kaby sur cette page…'), hint: kbe('Write above for the whole page, or click an element to talk about it.', 'Écris ci-dessus pour toute la page, ou clique sur un élément pour en parler.') })
         : h(Plain, { title, onDone: onClose })))
   }

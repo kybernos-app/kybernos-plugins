@@ -5306,9 +5306,13 @@ window.__ModuleLoader__.load({
             h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
             h(ScreenFrame, { url: appsUrl(kt('fr', 'en'), kit !== null), title: 'Apps', chat: kit }))
         }
-        Page.Computers = () => h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': 'computers' },
-          h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
-          h(ScreenFrame, { url: BASE + '/screens/computers.html' + qs({ app: 'computers', lang: kt('fr', 'en') }), title: kt('Cloud et ordinateurs', 'Cloud & Computers') }))
+        Page.Computers = ({ chat = null } = {}) => {
+          const kit = plain(chat) && typeof chat.Chat === 'function' ? chat : null
+          const url = BASE + '/screens/computers.html' + qs({ app: 'computers', lang: kt('fr', 'en'), ...(kit ? { chat: 1 } : {}) })
+          return h('div', { className: 'kbtb', 'data-kb': 'tables-page', 'data-screen': 'computers' },
+            h('style', { 'data-plugin': '@local/kybernos-db' }, CSS),
+            h(ScreenFrame, { url, title: kt('Cloud et ordinateurs', 'Cloud & Computers'), chat: kit }))
+        }
         /** The screens of « Workspaces », drawn by the page of the core. `chat` as above; `go` moves each time the menu asks for a workspace. */
         Page.Workspaces = ({ chat = null, go = { to: '|', n: 0 } }) => {
           const [first] = useState(go.to) // the address stays: another one would load the page again

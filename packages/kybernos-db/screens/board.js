@@ -12,7 +12,7 @@ const BOARDS = {}; let BE = null;
 const BT = { number: [T('Number'), 'hash', 1], bars: [T('Bar chart'), 'chart-bar', 2], donut: [T('Status ring'), 'chart-pie', 2], list: [T('List'), 'list', 2], links: [T('Shortcuts'), 'layout-grid', 4], text: [T('Free text'), 'type', 4] };
 /* the blocks a file of its own draws: (block, its records, its title, its place) */
 const BLOCK_BODY = {};
-const bkey = () => S.page === 'home' ? 'home' : D().key;
+const bkey = () => S.page === 'home' ? 'home' : D()?.key ?? S.page;
 const apDts = () => APPS[S.app].side.filter(e => DT[e.to] && !e.off);
 /* how many records are in a status: the first of `st` that the table has */
 const stdNum = (k, st, l) => { const d = BYKEY[k], f = d?.status && fld(d, d.status), o = f && st.map(k2 => f.o.find(x => f.keys[x] === k2)).find(Boolean); return o && { t: 'number', dt: d.name, l, f: [[d.status, '=', o]] }; };
@@ -45,7 +45,7 @@ function bBlock(b, i) {
 }
 const boardHtml = () => `<div class="gd">${board().map(bBlock).join('') || `<p class="hint">${T('This page is empty. Add a block to start.')}</p>`}</div>`;
 /* Kaby Comment can edit a block on Home or on the table dashboard. */
-const isBoard = () => S.page === 'home' || S.page === 'doc' && S.view === 'dashboard' && !S.name;
+const isBoard = () => S.page === 'home' ? PARTS.chrome?.boardHome !== false : S.page === 'doc' && S.view === 'dashboard' && !S.name;
 function bTools() {
   if (!isBoard()) return ''; const i = BR.el?.matches?.('.bk') ? +BR.el.dataset.bk : -1, l = board(), b = (a, i, t) => `<button class="bt soft" data-a="${a}">${ic(i, 14)}<span>${t}</span></button>`, x = (a, i, t, off) => `<button class="ib soft" data-a="${a}" aria-label="${t}"${off ? ' disabled' : ''}>${ic(i, 15)}</button>`;
   if (i < 0 || !l[i]) return '';

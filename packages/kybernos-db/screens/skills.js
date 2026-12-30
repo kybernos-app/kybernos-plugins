@@ -394,6 +394,7 @@ window.KB_START = async () => {
     return `<button class="bt dark" data-a="kimp" title="${imp}" aria-label="${imp}">${ic('kaby-comment')}<span>${imp}</span></button><button class="bt soft" data-a="kscout" title="${look}" aria-label="${look}"${SK.scanning ? ' disabled' : ''}>${ic('sparkles')}<span>${look}</span></button>`;
   };
   PARTS.chrome = {
+    kaby: 'host',
     more: false,
     primary: d => d.key === 'skill' ? listAdd(fe('Créer avec Kaby', 'Create with Kaby'), { split: true }) : '',
     emptyPrimary: () => '',
