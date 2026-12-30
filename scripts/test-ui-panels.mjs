@@ -36,9 +36,6 @@ check('Modeleur: Grid, view, Spin and drawing toggles carry aria-pressed; no man
   assert.match(modeleur, /'aria-pressed': CANEVAS\.spin/)
   assert.match(modeleur, /'aria-pressed': vue === 'iso'/)
 })
-check('Negative DoD baseline now passes (Modeleur contains aria-pressed)', () => {
-  assert.match(modeleur, /aria-pressed/)
-})
 check('Search: full/short placeholder chosen by measured room with ResizeObserver cleanup', () => {
   assert.match(search, /const shortPlaceholder = kt\('Chercher chats, skills…', 'Search chats, skills…'\)/)
   assert.match(search, /const fitPlaceholder = \(\) => \{/)
@@ -61,6 +58,50 @@ check('Right-pane strip: scoped selectors, no hardcoded hash, 44px targets, 390p
   assert.match(strip, /_tabClose"\]\{width:44px;height:44px/)
   assert.match(strip, /mask-image:none!important/)
   for (const token of ['RifKSG_', 'P3OORG_', 'PkMOCK_']) assert.ok(!strip.includes(token), 'no CSS module hash ' + token)
+})
+check('Right-pane title contract covers the three live structures without matching inner cards', () => {
+  const layer = read('packages/kybernos-plugin/polish.css').replace(/\/\*[\s\S]*?\*\//g, '')
+  const rules = [...layer.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  const titleRules = rules.filter(([, s]) => s.includes('[data-kb-panel-title]'))
+  assert.equal(titleRules.length, 1)
+  const [, selectors, declarations] = titleRules[0]
+  const scope = '[data-sidebar-right-panel] '
+  assert.deepEqual(selectors.split(',').map(s => s.trim()).sort(), [
+    '[data-kb-panel-title]', '.kc.kp-board>.kc-head>h2', '.kbsm>.kbsm-head>.kbsm-h', '.kbrec>.kbrec-head>.kbrec-title'
+  ].map(s => scope + s).sort())
+  const style = declarations.replace(/\s/g, '')
+  for (const pair of ['font-size:var(--kb-fs-lg)', 'font-weight:var(--kb-fw-semibold)', 'overflow-wrap:anywhere', 'margin:0']) {
+    assert.ok(style.split(';').includes(pair), pair)
+  }
+  assert.match(layer, /--kb-fs-lg:16px;/)
+  assert.match(layer, /--kb-fw-semibold:600;/)
+  assert.match(read('packages/kybernos-adaptive-ui/src/view.jsx'), /className="kc kp-board">[\s\S]*?className="kc-head">\s*<h2>\{boardName\(\)\}/)
+  assert.match(db, /className: 'kbrec-head' \},\s*h\('h3', \{ className: 'kbrec-title'/)
+  assert.match(read('packages/kybernos-summary/client.js'), /className: 'kbsm-head' \},\s*h\('h2', \{ className: 'kbsm-h'/)
+})
+check('Right-pane layout keeps the shared gutter, wrapping and touch sizes', () => {
+  const css = read('packages/kybernos-plugin/polish.css')
+  assert.match(css, /\[data-sidebar-right-panel\] :is\(\.kc\.kp-board,\.kbsm,\.kbrec\)\{[^}]*padding:var\(--kb-s-3\)/)
+  assert.match(css, /\[data-sidebar-right-panel\] :is\(\.kc\.kp-board>\.kc-head,\.kbsm>\.kbsm-head,\.kbrec>\.kbrec-head\)\{[^}]*flex-wrap:wrap/)
+  assert.ok(css.includes('margin:0 0 var(--kb-panel-head-space,0)'))
+  assert.ok(css.includes('.kbsm>.kbsm-head{--kb-panel-head-space:var(--kb-s-2)}'))
+  assert.match(css, /\[data-sidebar-right-panel\] \.kbsm :is\(\.kbsm-toggle,\.kbsm-sec-head\)\{[^}]*min-height:var\(--kb-touch\)/)
+})
+check('Only board section headings and the compact Webapps empty state opt into panel overrides', () => {
+  const layer = read('packages/kybernos-plugin/polish.css').replace(/\/\*[\s\S]*?\*\//g, '')
+  const rules = [...layer.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(([, selector, body]) => [selector.trim().replace(/\s*([>,])\s*/g, '$1'), body.replace(/\s/g, '')])
+    .filter(([s]) => s.includes('[data-sidebar-right-panel]'))
+  const sections = rules.filter(([s]) => /\bh3\b/.test(s))
+  assert.deepEqual(sections.map(([s]) => s), ['[data-sidebar-right-panel] .kc.kp-board>:is(.kapg-own,.ktv-own,.ktv-ready)>h3'])
+  assert.ok(sections[0][1].includes('font-size:var(--kb-fs-md)'))
+  const empty = rules.find(([s]) => s === '[data-sidebar-right-panel] [data-kb="webapps-pane"]>.kbwc-empty')
+  for (const prop of ['padding:var(--kb-s-3)', 'opacity:1', 'color:var(--dsw-alias-label-secondary,inherit)']) {
+    assert.ok(empty && empty[1].split(';').includes(prop), prop)
+  }
+  const webapps = read('packages/kybernos-webapp-creator/client.js')
+  assert.match(webapps, /const AppsList =[\s\S]*?className: 'kbwc-empty'/)
+  assert.match(webapps, /'data-kb': 'webapps-pane'[\s\S]*?h\(AppsList, [^\n]*compact: true/)
 })
 check('Adaptive UI: EN controls present in built client and widgets components use wt()', () => {
   for (const text of ['Track my metrics', 'Close tracking', 'Start tracking', 'Track a table', 'Add a received widget', 'Connect my phone', 'Full screen'])

@@ -68,6 +68,28 @@ body .kb4-menu .kb4-ncsolo:active{transform:scale(.99)}
 /* the small section labels (Pinned, …) share one size and weight */
 body .kbpin_label{font-size:12px;font-weight:var(--kb-fw-medium);letter-spacing:.01em}
 
+/* Right pane: new plugins can opt in with data-kb-panel-title on their main heading.
+   Only match the outer header of existing panels, not documents, pinned cards or full-screen views. */
+[data-sidebar-right-panel] :is(.kc.kp-board,.kbsm,.kbrec){box-sizing:border-box;padding:var(--kb-s-3) var(--kb-s-3) var(--kb-s-5)}
+[data-sidebar-right-panel] :is(.kc.kp-board>.kc-head,.kbsm>.kbsm-head,.kbrec>.kbrec-head){
+  display:flex;align-items:center;flex-wrap:wrap;gap:var(--kb-s-2);min-height:var(--kb-btn-h-md);margin:0 0 var(--kb-panel-head-space,0)
+}
+[data-sidebar-right-panel] .kbsm>.kbsm-head{--kb-panel-head-space:var(--kb-s-2)}
+[data-sidebar-right-panel] [data-kb-panel-title],
+[data-sidebar-right-panel] .kc.kp-board>.kc-head>h2,
+[data-sidebar-right-panel] .kbsm>.kbsm-head>.kbsm-h,
+[data-sidebar-right-panel] .kbrec>.kbrec-head>.kbrec-title{
+  margin:0;min-width:0;overflow-wrap:anywhere;font-size:var(--kb-fs-lg);font-weight:var(--kb-fw-semibold);line-height:1.35;color:var(--dsw-alias-label-primary,inherit)
+}
+/* Board section labels are not titles of the cards inside them. */
+[data-sidebar-right-panel] .kc.kp-board>:is(.kapg-own,.ktv-own,.ktv-ready)>h3{
+  font-size:var(--kb-fs-md);font-weight:var(--kb-fw-semibold);line-height:1.4;overflow-wrap:anywhere
+}
+[data-sidebar-right-panel] [data-kb="webapps-pane"]>.kbwc-empty{padding:var(--kb-s-3);opacity:1;color:var(--dsw-alias-label-secondary,inherit)}
+@media (max-width:760px),(pointer:coarse){
+  [data-sidebar-right-panel] .kbsm :is(.kbsm-toggle,.kbsm-sec-head){min-height:var(--kb-touch);min-width:var(--kb-touch)}
+}
+
 /* ── Buttons: DSH's capsule is the scale (shared-ui.css is generated from DSH's primitives; its values are these) ── */
 :where(body) .kbm-btn{border-radius:var(--kb-btn-r)}
 :where(body) .kbm-btn-md{height:var(--kb-btn-h-md)}
