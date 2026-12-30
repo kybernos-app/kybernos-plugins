@@ -102,7 +102,7 @@ async function executeCase (repo, c) {
  * Plays one started run and records every verdict. On failure an ALM bug is opened (or the existing one is reused);
  * the bug rule of ALM links its scenario. Evidence is the script, commit, exit code and SHA-256 of the local log.
  */
-export async function playPackRun (db, dbId, root, { runId, scenarioId, versionId, caseIds, pack, repo, commit, artifactsDir, projectId = null, actor = ALM_ACTOR, onEvent = () => {} }) {
+export async function playPackRun (db, dbId, root, { runId, scenarioId, versionId, caseIds, pack, repo, commit, artifactsDir, projectId = null, actor = ALM_ACTOR, onEvent = () => {}, guard }) {
   const progress = must(runProgress(db, runId), 'progress')
   if (progress.count.not_run === 0) return { runId, results: [], progress: progress.count }
   const reserved = must(claim(db, { run: runId, scenario: scenarioId, hours: 2 }, actor, 'agent'), 'claim')
@@ -112,32 +112,42 @@ export async function playPackRun (db, dbId, root, { runId, scenarioId, versionI
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const results = []
   for (const it of items) {
+    guard?.check()
     const c = it.c
     const row = db.get('test_result', it.id)
     if (row === null) throw new Error('recette: result row disappeared ' + it.id)
     onEvent({ type: 'case-start', runId, ref: c.ref, title: fr(c.title) })
     const out = await withActivity(root, { db: dbId, run: runId, commits: commit, result: row.id, rev: row.rev }, () => executeCase(repo, c))
+    // A script may catch TERM and return an ordinary exit code. Never publish that as a verdict.
+    guard?.check()
     const logPath = join(dir, c.ref + '.log')
     const text = 'case: ' + c.ref + '\nscript: ' + c.script + '\ncommit: ' + commit + '\nverdict: ' + out.verdict + '\nnote: ' + out.note + '\n\n' + out.log
     writeFileSync(logPath, text, { mode: 0o600 })
     const hash = createHash('sha256').update(text).digest('hex')
     const evidence = c.script + ' · ' + commit + ' · ' + out.note + ' · sha256:' + hash + ' · log: ' + relative(root, logPath)
     let bugId = null
-    if (out.verdict === 'failed') {
-      const existing = findBugForCase(db, it.case)
-      if (existing !== null) bugId = existing.id
-      else {
-        const bug = must(db.create('bug', {
-          title: '[' + c.ref + '] ' + fr(c.title), ref: c.ref, status: 'open', severity: c.severity, nature: 'technical',
-          seen_in: versionId, found_in: runId, cases: [it.case],
-          summary: 'Le cas ' + c.ref + ' a échoué (' + out.note + ').',
-          description: 'Script : ' + c.script + '. Preuve : ' + evidence,
-          evidence, ...(projectId ? { project: projectId } : {}),
-        }, actor), 'bug').record
-        bugId = bug.id
+    const publish = () => {
+      guard?.publish()
+      if (out.verdict === 'failed') {
+        const existing = findBugForCase(db, it.case)
+        if (existing !== null) bugId = existing.id
+        else {
+          const bug = must(db.create('bug', {
+            title: '[' + c.ref + '] ' + fr(c.title), ref: c.ref, status: 'open', severity: c.severity, nature: 'technical',
+            seen_in: versionId, found_in: runId, cases: [it.case],
+            summary: 'Le cas ' + c.ref + ' a échoué (' + out.note + ').',
+            description: 'Script : ' + c.script + '. Preuve : ' + evidence,
+            evidence, ...(projectId ? { project: projectId } : {}),
+          }, actor), 'bug').record
+          bugId = bug.id
+        }
       }
+      const recorded = recordResult(db, { result: it.id, verdict: out.verdict, evidence, ...(bugId === null ? {} : { bugs: [bugId] }) }, actor, 'agent')
+      // Re-sample just before commit. Roll back bug creation, verification and the verdict together.
+      guard?.publish()
+      return recorded
     }
-    const verdict = must(recordResult(db, { result: it.id, verdict: out.verdict, evidence, ...(bugId === null ? {} : { bugs: [bugId] }) }, actor, 'agent'), 'record result')
+    const verdict = must(guard ? db.together(publish) : publish(), 'record result')
     const result = { ref: c.ref, caseId: it.case, resultId: it.id, verdict: out.verdict, note: out.note, evidence, bugId: bugId || verdict.bugs?.[0] || null, verified: verdict.verified || [], reopened: verdict.reopened || [], logPath, sha256: hash }
     results.push(result)
     onEvent({ type: 'case-end', runId, ...result })
@@ -146,10 +156,12 @@ export async function playPackRun (db, dbId, root, { runId, scenarioId, versionI
 }
 
 /** Ensure pack + version, start the run, play every case and return the final counts. */
-export async function runPack ({ db, dbId, root, repo, pack, commit, environment = 'local-isolated', actor = ALM_ACTOR, projectId = null, again = true, recetteDir, onEvent = () => {} }) {
+export async function runPack ({ db, dbId, root, repo, pack, commit, environment = 'local-isolated', actor = ALM_ACTOR, projectId = null, again = true, recetteDir, onEvent = () => {}, guard }) {
+  guard?.check()
   const started = startPackRun(db, { pack, commit, environment, actor, projectId, again })
+  guard?.started(dbId, started.runId)
   const artifactsDir = join(recetteDir || join(root, 'recette'), 'runs')
-  const played = await playPackRun(db, dbId, root, { ...started, pack, repo, commit, artifactsDir, projectId, actor, onEvent })
+  const played = await playPackRun(db, dbId, root, { ...started, pack, repo, commit, artifactsDir, projectId, actor, onEvent, guard })
   const progress = must(runProgress(db, started.runId), 'progress')
   return { ...started, results: played.results, progress: progress.count, runStatus: progress.run.status, bugs: progress.bugs }
 }

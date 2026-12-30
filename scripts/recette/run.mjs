@@ -88,7 +88,7 @@ async function runSelection ({ selected, ctx, repo, opts, stream, projectId, com
       if (e.type === 'case-start') stream('  … ' + e.ref + ' ' + e.title)
       else if (e.type === 'case-end') stream((e.verdict === 'passed' ? '  ✓ ' : e.verdict === 'failed' ? '  ✗ ' : '  ! ') + e.ref + ' ' + e.verdict + (e.verdict === 'passed' ? '' : ' — ' + e.note))
     }
-    const r = await runPack({ db: ctx.db, dbId: ctx.dbId, root: ctx.root, repo, pack, commit, environment, projectId, recetteDir: ctx.recetteDir, onEvent })
+    const r = await runPack({ db: ctx.db, dbId: ctx.dbId, root: ctx.root, repo, pack, commit, environment, projectId, recetteDir: ctx.recetteDir, onEvent, guard: opts.guard })
     if (r.results.some((x) => x.verdict !== 'passed')) failed += 1
     if (!opts.json) printRunEnd(r, stream)
     else stream(JSON.stringify({ ok: r.results.every((x) => x.verdict === 'passed'), packId: pack.id, commit, ...r }))
@@ -144,6 +144,10 @@ export async function main (argv = process.argv.slice(2), io = { out: console.lo
       return failed > 0 ? 1 : 0
     }
     if (opts.command === 'auto') {
+      if (io.guard) {
+        lock = await acquireLoopLock(ctx.recetteDir)
+        opts.guard = io.guard
+      }
       const { ranked } = rankedFor({ repo, db: ctx.db, packs, now, days: opts.days, maxAgeMs })
       const pick = nextDue(ranked)
       if (pick === null) {

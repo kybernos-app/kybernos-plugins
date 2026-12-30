@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { PassThrough, Readable } from 'node:stream'
 import { SETUP_CAPABILITY, createSetupHost, setupAnswer, setupAnswerOf, setupJobOf, setupLine } from './setup-host.mjs'
+import { applySetup } from './setup-store.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'kb-setup-host-'))
 const put = (file, text) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text) }
@@ -198,11 +199,29 @@ try {
   })
   await test('an import cut by a restart is taken back when DSH starts again', async () => {
     const id = '55555555-5555-4555-8555-555555555555'
-    skill(other.home, 'half')
-    put(join(other.home, 'kybernos/setup/journals', id + '.json'), JSON.stringify({ v: 1, id, state: 'running', done: [{ kind: 'skill', key: 'half', name: 'half', hash: 'x' }] }))
-    await other.host.recover()
+    const dir = join(root, 'half-source')
+    const journals = join(other.home, 'kybernos/setup/journals')
+    skill(dir, 'half')
+    const install = async () => {
+      const { journal } = await applySetup({ id, home: other.home, dir, groups: ['skills'], manifest: { items: [{ group: 'skills', key: 'half' }] } })
+      return { ...journal, state: 'running' }
+    }
+    put(join(journals, id + '.json'), JSON.stringify(await install()))
+    await Promise.all([other.host.recover(), other.host.recover()])
     assert.equal(existsSync(join(other.home, 'skills/half')), false)
     assert.equal(JSON.parse(readFileSync(join(other.home, 'kybernos/setup/journals', id + '.json'))).state, 'undone')
+    const next = await install()
+    put(join(journals, id + '.json.tmp'), JSON.stringify(next))
+    put(join(journals, A + '.json'), JSON.stringify(next)) // Wrong file name.
+    put(join(journals, B + '.json'), JSON.stringify({ ...next, id: B, done: [null, ...next.done] }))
+    put(join(journals, OLD + '.json'), '{')
+    await other.host.recover()
+    assert.equal(existsSync(join(other.home, 'skills/half')), true, 'never replay a stale temporary journal')
+    put(join(journals, A + '.json'), JSON.stringify({ ...next, id: A, done: [{ kind: 'automations', tasks: [] }] })) // No task store here.
+    put(join(journals, id + '.json'), JSON.stringify(next))
+    await other.host.recover()
+    assert.equal(existsSync(join(other.home, 'skills/half')), false, 'one failing journal cannot block the next')
+    assert.equal(JSON.parse(readFileSync(join(journals, A + '.json'))).state, 'running')
   })
   await test('the runner cannot name a folder outside its missions', async () => {
     const missions = join(root, 'missions-' + A)
