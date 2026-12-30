@@ -6,7 +6,9 @@
 // Why: the « Start » page of the right column listed every tool in every chat, and a tab opened once in a chat (Databases, Slides...) came back each time
 // that chat was opened, so the column showed tools that had nothing to do with the chat on screen. Each tool now says whether the chat has content for it
 // (`has(sessionId)`: true, false, or null when it cannot tell): a tool that answers false loses its tile (a style sheet, no engine patch) and a tab of it
-// left in that chat closes itself. One shared registry per page, so six bundles make one poll and one style sheet.
+// left in that chat closes itself. One shared registry per page, so six bundles make one poll and one style sheet. An automatic open (a probe, a new scene
+// or deck arriving) opens in the background when another page than the tool (and than the Start guide) is active, so it never steals the selection from
+// what the person is looking at.
 // No browser: the `KB-TABGATE` block is cut out of every bundle and run as it ships, with a stub page, stub React and stub timers.
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -43,6 +45,10 @@ for (const [plugin, file, built, kind] of TOOLS) {
   check(plugin + ': its tab body closes itself when the chat has nothing', /GATE !== null\) GATE\.useEmptyClose\(props\)/.test(text))
   check(plugin + ': its kind is the one the tile carries', new RegExp("const KIND = '" + kind + "'").test(text))
   if (built !== undefined) check(plugin + ': the built client holds the same gate (rebuild with scripts/build.mjs)', flat(readFileSync(join(ROOT, plugin, built), 'utf8')).includes(canon))
+}
+for (const [plugin, file] of TOOLS.filter(([p]) => p !== 'dsh-db-viewer')) {
+  const text = readFileSync(join(ROOT, plugin, file), 'utf8')
+  check(plugin + ': automatic opens go through the gate\'s guarded opener', /GATE !== null[^\n]*GATE\.open\(/.test(text) || /GATE\.open\([A-Za-z_]+\)/.test(text))
 }
 
 // ── behaviour ───────────────────────────────────────────────────────────────
@@ -150,6 +156,24 @@ console.log('a tab left in a chat that has nothing closes itself')
   const before = s.timers.length
   const e1 = s.effects[0].fn(); const e2 = s.effects[1].fn()
   check('without the engine\'s tab hook or a session, the body schedules nothing', e1 === undefined && e2 === undefined && s.timers.length === before)
+}
+
+console.log('an automatic open does not steal the selection of another page')
+{
+  const p = page()
+  const gate = p.make({ ctx: ctxOf({ key: 'chat-1' }), kind: 'T', has: async () => true })
+  const calls = []
+  const sb = (cur) => ({ active: () => cur, openTab: (kind, options) => { calls.push({ kind, options }) } })
+  check('another tool is active: the tool opens in the background', gate.open(sb({ kind: 'kybernos-motion' })) === true && calls[0].kind === 'T' && calls[0].options.openMode === 'background-lazy', calls[0])
+  gate.open(sb({ kind: 'guide' }))
+  check('the Start guide is active: the tool opens in the foreground', calls[1] && calls[1].options.openMode === undefined, calls[1])
+  gate.open(sb(undefined))
+  check('no active page yet: the tool opens in the foreground', calls[2] && calls[2].options.openMode === undefined, calls[2])
+  gate.open(sb({ kind: 'T' }))
+  check('the tool itself is active: opening it again stays in the foreground', calls[3] && calls[3].options.openMode === undefined, calls[3])
+  check('a service without active() opens in the foreground', gate.open({ openTab: (kind, options) => { calls.push({ kind, options }) } }) === true && calls[4].options.openMode === undefined, calls[4])
+  check('a failed open answers false', gate.open({ openTab: () => { throw new Error('no session') } }) === false)
+  check('a missing service answers false', gate.open(null) === false)
 }
 
 console.log(failed === 0 ? '\nright-tab-gate: all green' : '\nright-tab-gate: ' + failed + ' failure(s)')

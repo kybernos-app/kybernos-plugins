@@ -1933,7 +1933,7 @@ window.__ModuleLoader__.load({
         function openTab () {
           try {
             const sb = CTX && CTX.get('sidebarRight')
-            if (sb && typeof sb.openTab === 'function') sb.openTab(KIND, {})
+            if (sb && typeof sb.openTab === 'function') { if (GATE !== null) GATE.open(sb); else sb.openTab(KIND, {}) }
           } catch (e) { /* no session mounted */ }
         }
 
@@ -2912,11 +2912,31 @@ window.__ModuleLoader__.load({
           // KB-TABGATE-BEGIN
           // A tool of the right column shows only in a chat that has something for it: its tile of the « Start » page is hidden (a style sheet, no engine patch)
           // and a tab of it left in such a chat closes itself. ONE registry per page (the first bundle to load makes it, the others join it): one poll, one
-          // style sheet. `spec.has(sessionId)` answers true, false or null (cannot tell): only false hides or closes anything.
+          // style sheet. `spec.has(sessionId)` answers true, false or null (cannot tell): only false hides or closes anything. An automatic open must not steal
+          // the selection: when another page than this tool (and than the Start guide) is already active, it opens in the background.
+          const kbTabAutoOptions = (sb, kind) => {
+            let cur = null
+            try { cur = sb !== null && sb !== undefined && typeof sb.active === 'function' ? sb.active() : null } catch (x) { cur = null }
+            const taken = cur !== null && cur !== undefined && typeof cur.kind === 'string' && cur.kind !== '' && cur.kind !== 'guide' && cur.kind !== kind
+            return taken ? { openMode: 'background-lazy' } : {}
+          }
           const kbTabGate = (spec) => {
             const w = typeof window !== 'undefined' ? window : null
-            if (w === null || !w.document) return { join: () => () => {}, useEmptyClose: () => {} }
+            if (w === null || !w.document) {
+              return {
+                join: () => () => {},
+                useEmptyClose: () => {},
+                open: (sb) => {
+                  if (!sb || typeof sb.openTab !== 'function') return false
+                  try { sb.openTab(spec.kind, kbTabAutoOptions(sb, spec.kind)); return true } catch (x) { return false }
+                },
+              }
+            }
             const G = w.__KB_TABGATE__ || (w.__KB_TABGATE__ = { kinds: new Map(), hidden: new Set(), cache: new Map(), sid: '', busy: false, timer: 0, style: null })
+            const open = (sb) => {
+              if (!sb || typeof sb.openTab !== 'function') return false
+              try { sb.openTab(spec.kind, kbTabAutoOptions(sb, spec.kind)); return true } catch (x) { return false }
+            }
             const key = () => {
               for (const e of G.kinds.values()) {
                 try {
@@ -3011,7 +3031,7 @@ window.__ModuleLoader__.load({
                 return () => { dead = true; clearTimeout(t0); clearInterval(t) }
               }, [sid, close])
             }
-            return { join, useEmptyClose }
+            return { join, useEmptyClose, open }
           }
           // KB-TABGATE-END
           GATE = kbTabGate({ ctx, kind: KIND, has: async (sid) => {
