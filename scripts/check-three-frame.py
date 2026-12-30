@@ -204,8 +204,10 @@ def journey(p, f, key, theme):
         menu = find('header.hd [data-kb="module-menu"]' if key=='tasks' else 'header.hd .burger')
         mid = lambda box: box['y']+box['height']/2
         delta = abs(mid(menu.bounding_box())-mid(find('header.hd h1').bounding_box()))
-        measurements.append(dict(kind='title',module=key,theme=theme,width=width,delta=delta))
+        action_delta = abs(mid(menu.bounding_box())-mid(find('[data-kb="new-automation"]').bounding_box())) if key=='tasks' else None
+        measurements.append(dict(kind='title',module=key,theme=theme,width=width,delta=delta,actionDelta=action_delta))
         assert delta<2, ('mobile title alignment',key,width,delta)
+        if key=='tasks': assert action_delta<2, ('Create wrapped below title',width,action_delta)
         menu.click()
         find('[data-a="nav:home"]').wait_for()
         side = find('[data-kb="module-side"]' if key=='tasks' else '#side')

@@ -2768,5 +2768,8 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
 .kba-module .kba-home .kba-jrow{height:auto;min-height:52px;padding-block:10px}
 .kba-module .kba-home .kba-jwhen{white-space:normal;text-align:end}
 }
+@container kba-area (max-width:340px){
+.kba-module .kba-main>.hd{padding-inline:6px;column-gap:4px}
+}
 @media (prefers-reduced-motion:reduce){.kba-module .kba-frame>[data-kb="module-side"]{transition:none}}
 `), 'kybers: styles automation canvas')
