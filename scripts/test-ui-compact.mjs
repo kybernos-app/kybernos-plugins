@@ -112,5 +112,45 @@ check('motion: only export locks the panel, not the revision or animation list',
 check('office: translated actions and long status text can wrap', some(base, '.kyo-bar', d => d['flex-wrap'] === 'wrap') && some(base, '.kyo-status', d => d['overflow-wrap'] === 'anywhere'))
 check('dashboards: narrow add tile follows the widget grid, not the viewport', /@container kbdb \(max-width:480px\)\s*\{\s*\.kbdb-grid\.kbdb-edit>\.kbdb-addtile\{grid-column:1\s*\/\s*-1/.test(layer))
 
+// Test what gets the larger hit area, not the size of the glyph or the visible track.
+const hitAreas = mobile.filter(({sel, d}) => /\.(?:kbsd|kbmo|kbdoc|kbch)-/.test(sel) &&
+  d['min-height'] === 'var(--kb-touch)' && d['min-width'] === 'var(--kb-touch)' && d['box-sizing'] === 'border-box')
+const matches = (rs, selector, predicate) => rs.some(({sel, d}) => sel === selector && predicate(d))
+for (const [prefix, footer, scene, tools] of [['kbsd', 'bar', 'scene', 'outils'], ['kbmo', 'foot', 'view', 'tools']]) {
+  const root = `.${prefix}-root`, rail = `${root}>.${prefix}-${footer}`, palette = `${root}>.${prefix}-${scene}>.${prefix}-${tools}`
+  const range = `${rail}>.${prefix}-track>.${prefix}-range`
+  const desired = [`${rail}>.${prefix}-line>button`, `${palette}>button`, range]
+  check(`${prefix}: transport and palette targets exclude the drawing and text editor`,
+    hitAreas.filter(r => r.sel.includes(root)).map(r => r.sel).sort().join('|') === desired.sort().join('|'))
+  check(`${prefix}: slider keeps a slim, centred track, no outer margin and visible keyboard focus`,
+    matches(base, range, d => d.margin === '0') && matches(mobile, range, d => /center\s*\/\s*100% 4px no-repeat/.test(d.background)) &&
+    matches(base, range + ':focus-visible', d => d.outline?.startsWith('2px solid')))
+  check(`${prefix}: short panels scroll and long titles wrap`, matches(base, `div${root}`, d => d['overflow-y'] === 'auto') &&
+    matches(base, `${root}>.${prefix}-head>.${prefix}-title`, d => d['white-space'] === 'normal' && d['overflow-wrap'] === 'anywhere'))
+}
+check('slides: account for the measured tool band even at the minimum scene height',
+  matches(base, '.kbsd-root>.kbsd-scene', d => d['box-sizing'] === 'border-box' && d['min-height']?.includes('var(--kbsd-tools-band)')))
+check('modeller: expanded tools scroll inside the view without collapsing controls',
+  matches(base, '.kbmo-root>.kbmo-view>.kbmo-tools', d => d['overflow-x'] === 'auto' && d['max-width'] === 'calc(100% - 16px)') &&
+  matches(mobile, '.kbmo-root>.kbmo-view>.kbmo-tools', d => d['flex-wrap'] === 'wrap' && d['overflow-y'] === 'auto' && !!d['max-height']) &&
+  matches(base, '.kbmo-root>.kbmo-view>.kbmo-tools>button', d => d.flex === 'none'))
+check('large swatch hit areas keep a small paint sample', ['.kbmo-tools>.kbmo-coul', '.kbsd-outils>.kbsd-coul'].every(end =>
+  mobile.some(({sel, d}) => sel.endsWith(end) && d['box-shadow']?.startsWith('inset ') && !d.background)))
+check('documents: list reserves both targets and the preview toolbar is separate from preview contents',
+  ['.kbdoc-rowact>.kbdoc-ib', '.kbdoc-ph>.kbdoc-ib', '.kbdoc-pa>.kbdoc-ib', '.kbdoc-pa>.kbdoc-btn'].every(s =>
+    matches(hitAreas, '[data-kb="documents-page"] ' + s, () => true)) &&
+  // The list ancestor outranks the local .kbdoc-row.head regardless of stylesheet order.
+  matches(narrowRules(layer, 720), '[data-kb="documents-page"] .kbdoc-list>.kbdoc-row', d => d['grid-template-columns'] === 'minmax(0,1fr) calc(2 * var(--kb-touch))'))
+check('documents: real folder tree, search and file card actions, never preview contents',
+  ['.kbdoc-side .kbdoc-tn', '.kbdoc-side>.kbdoc-search', '.kbdoc-bar>.kbdoc-btn', '.kbdoc-crumbs>.kbdoc-cb', '.kbdoc-card>.kbdoc-oc'].every(s =>
+    matches(hitAreas, '[data-kb="documents-page"] ' + s, () => true)) &&
+  matches(mobile, '[data-kb="documents-page"] .kbdoc-card>.kbdoc-oc-more', d => d.right === 'calc(16px + var(--kb-touch))') &&
+  matches(mobile, '[data-kb="documents-page"] .kbdoc-crumbs', d => d['overflow-x'] === 'auto') &&
+  !hitAreas.some(r => r.sel.includes('kbdoc') && /peek|preview|\.kbdoc\s+button/.test(r.sel)))
+check('changes: only the open card, never other composer controls or the static status',
+  ['.kbch-hd>.kbch-x', '.kbch-seg>button', '.kbch-act>.kbch-go', '.kbch-row2>.kbch-btn'].every(s =>
+    matches(hitAreas, '[data-kb="changes-card"] ' + s, () => true)) &&
+  hitAreas.filter(r => r.sel.includes('.kbch-')).every(r => r.sel.startsWith('[data-kb="changes-card"] ')))
+
 console.log(failed === 0 ? '\nUI compact: all checks passed.' : `\nUI compact: ${failed} check(s) failed.`)
 process.exitCode = failed === 0 ? 0 : 1

@@ -175,6 +175,88 @@ body .kbpin_label{font-size:12px;font-weight:var(--kb-fw-medium);letter-spacing:
   .kbdb-viewwrap>.kbdb-sample>.kbdb-btn{height:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 }
 
+/* Slides and Modeller: let the pane scroll in landscape. Only the toolbars
+   grow; never scale drawing coordinates or controls inside a slide editor. */
+div.kbsd-root,div.kbmo-root{overflow-y:auto;min-width:0}
+.kbsd-root>.kbsd-head,.kbmo-root>.kbmo-head{flex-wrap:wrap}
+.kbsd-root>.kbsd-head>.kbsd-title,.kbmo-root>.kbmo-head>.kbmo-title{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.kbsd-root>.kbsd-scene{box-sizing:border-box;min-height:calc(180px + var(--kbsd-tools-band))}
+/* Bound the floating palette to the canvas. Allow more rows on touch
+   screens when the pen adds eight controls beside the camera tools. */
+.kbmo-root>.kbmo-view>.kbmo-tools{box-sizing:border-box;max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:thin}
+.kbmo-root>.kbmo-view>.kbmo-tools>button{flex:none;white-space:nowrap}
+.kbsd-root>.kbsd-scene>.kbsd-outils>button:focus-visible,
+.kbmo-root>.kbmo-view>.kbmo-tools>button:focus-visible{outline:2px solid #1a1a1a;outline-offset:1px}
+.kbsd-root>.kbsd-bar>.kbsd-track>.kbsd-range,
+.kbmo-root>.kbmo-foot>.kbmo-track>.kbmo-range{margin:0}
+.kbsd-root>.kbsd-bar>.kbsd-track>.kbsd-range:focus-visible,
+.kbmo-root>.kbmo-foot>.kbmo-track>.kbmo-range:focus-visible,
+.kbsd-root>.kbsd-bar>.kbsd-line>button:focus-visible,
+.kbmo-root>.kbmo-foot>.kbmo-line>button:focus-visible,
+[data-kb="documents-page"] .kbdoc-side>.kbdoc-search:focus-within,
+[data-kb="documents-page"] .kbdoc-side .kbdoc-tn:focus-visible,
+[data-kb="changes-card"] button:focus-visible{outline:2px solid var(--dsw-alias-label-primary,currentColor);outline-offset:1px}
+/* A folder name can be wider than its pane. Keep both actions reachable. */
+[data-kb="documents-page"] .kbdoc-fh{flex-wrap:wrap}
+[data-kb="documents-page"] .kbdoc-fh>.kbdoc-h{min-width:0;overflow-wrap:anywhere}
+[data-kb="documents-page"] .kbdoc-fh>.kbdoc-fr{max-width:100%;flex-wrap:wrap}
+[data-kb="changes-card"] .kbch-mode{flex-wrap:wrap}
+[data-kb="changes-card"] .kbch-fs{white-space:normal;overflow-wrap:anywhere}
+@media (max-width:760px),(pointer:coarse){
+  .kbsd-root>.kbsd-bar>.kbsd-line>button,
+  .kbmo-root>.kbmo-foot>.kbmo-line>button,
+  .kbsd-root>.kbsd-scene>.kbsd-outils>button,
+  .kbmo-root>.kbmo-view>.kbmo-tools>button,
+  .kbsd-root>.kbsd-bar>.kbsd-track>.kbsd-range,
+  .kbmo-root>.kbmo-foot>.kbmo-track>.kbmo-range,
+  [data-kb="documents-page"] .kbdoc-side>.kbdoc-search,
+  [data-kb="documents-page"] .kbdoc-side .kbdoc-tn,
+  [data-kb="documents-page"] .kbdoc-bar>.kbdoc-btn,
+  [data-kb="documents-page"] .kbdoc-bar>.kbdoc-seg>.kbdoc-ib,
+  [data-kb="documents-page"] .kbdoc-crumbs>.kbdoc-cb,
+  [data-kb="documents-page"] .kbdoc-tip>.kbdoc-btn,
+  [data-kb="documents-page"] .kbdoc-fr>.kbdoc-btn,
+  [data-kb="documents-page"] .kbdoc-fr>.kbdoc-more,
+  [data-kb="documents-page"] .kbdoc-card>.kbdoc-oc,
+  [data-kb="documents-page"] .kbdoc-rowact>.kbdoc-ib,
+  [data-kb="documents-page"] .kbdoc-ph>.kbdoc-ib,
+  [data-kb="documents-page"] .kbdoc-pa>.kbdoc-btn,
+  [data-kb="documents-page"] .kbdoc-pa>.kbdoc-ib,
+  [data-kb="changes-card"] .kbch-hd>.kbch-x,
+  [data-kb="changes-card"] .kbch-seg>button,
+  [data-kb="changes-card"] .kbch-act>.kbch-go,
+  [data-kb="changes-card"] .kbch-row2>.kbch-btn,
+  [data-kb="changes-card"] .kbch-row2>.kbch-link,
+  [data-kb="changes-card"] .kbch-box input,
+  [data-kb="changes-card"] .kbch-rw>.kbch-rw-toggle,
+  [data-kb="changes-card"] .kbch-rw-row>.kbch-btn{box-sizing:border-box;min-width:var(--kb-touch);min-height:var(--kb-touch)}
+  /* The range itself takes touch input, not just its four-pixel paint. */
+  .kbsd-root>.kbsd-bar>.kbsd-track>.kbsd-range,
+  .kbmo-root>.kbmo-foot>.kbmo-track>.kbmo-range{
+    --kb-track-ink:color-mix(in srgb,var(--dsw-alias-label-primary,#1a1a1a) 30%,transparent);
+    background:linear-gradient(var(--kb-track-ink),var(--kb-track-ink)) center / 100% 4px no-repeat
+  }
+  .kbsd-root>.kbsd-bar>.kbsd-line>button,.kbmo-root>.kbmo-foot>.kbmo-line>button,
+  .kbsd-root>.kbsd-scene>.kbsd-outils>.kbsd-outil,.kbmo-root>.kbmo-view>.kbmo-tools>.kbmo-tool{font-size:var(--kb-fs-xs)}
+  /* Inline swatch backgrounds carry the selected paint. Keep the centre
+     small and its selection border visible inside the full-size target. */
+  .kbsd-root>.kbsd-scene>.kbsd-outils>.kbsd-coul,
+  .kbmo-root>.kbmo-view>.kbmo-tools>.kbmo-coul{box-shadow:inset 0 0 0 11px white}
+  .kbmo-root>.kbmo-view>.kbmo-tools{flex-wrap:wrap;max-height:min(50%,152px);overflow-y:auto}
+  [data-kb="documents-page"] .kbdoc-side>.kbdoc-search>input{min-width:0;height:100%}
+  [data-kb="documents-page"] .kbdoc-crumbs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  [data-kb="documents-page"] .kbdoc-crumbs>*{flex:none;white-space:nowrap}
+  [data-kb="documents-page"] .kbdoc-card>.kbdoc-oc{opacity:1}
+  [data-kb="documents-page"] .kbdoc-card>.kbdoc-oc:not(.fav){color:var(--dsw-alias-label-primary)}
+  [data-kb="documents-page"] .kbdoc-card>.kbdoc-oc-more{right:calc(16px + var(--kb-touch))}
+  [data-kb="documents-page"] .kbdoc-list>.kbdoc-row{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.7fr) calc(2 * var(--kb-touch));overflow-wrap:anywhere}
+  [data-kb="changes-card"] .kbch-row2>.kbch-link{display:inline-flex;align-items:center}
+  [data-kb="changes-card"] .kbch-btn,[data-kb="changes-card"] .kbch-go{height:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
+@media (max-width:720px){
+  [data-kb="documents-page"] .kbdoc-list>.kbdoc-row{grid-template-columns:minmax(0,1fr) calc(2 * var(--kb-touch))}
+}
+
 /* ── Buttons: DSH's capsule is the scale (shared-ui.css is generated from DSH's primitives; its values are these) ── */
 :where(body) .kbm-btn{border-radius:var(--kb-btn-r)}
 :where(body) .kbm-btn-md{height:var(--kb-btn-h-md)}
