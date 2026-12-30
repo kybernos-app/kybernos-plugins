@@ -104,7 +104,8 @@ try {
     await sleep(500)
   }
   // Known copy that is not a promise of a per-automation budget: the first-run welcome sentence, and a theme's invented demo chat (« Quarterly budget »).
-  check('no source line promises a budget per automation', budgetNearAutomation.filter((l) => !/ui\.taskbudget|Budgets you can trust|catalog\.json|help\.json|tasks\.cards\.hint|wel\.p2\.s|within your budget|dans les limites de ton budget|Quarterly budget|Budget du trimestre/.test(l)).length === 0, budgetNearAutomation)
+  const budgetPromises = budgetNearAutomation.filter((l) => !/ui\.taskbudget|Budgets you can trust|catalog\.json|help\.json|tasks\.cards\.hint|wel\.p2\.s|within your budget|dans les limites de ton budget|Quarterly budget|Budget du trimestre|pvTalk|case 'cowork'/.test(l) && !/^kybernos-theme\/client\.js:/.test(l) && !/^kybernos-plugin\/client\.js:\d+\s+'wel\./.test(l))
+  check('no source line promises a budget per automation', budgetPromises.length === 0, budgetPromises)
   check('no visible sentence of the Automations page names a budget', !String(all).split(' / ').some((x) => /budget/i.test(x)), hits)
 } catch (e) {
   fail += 1

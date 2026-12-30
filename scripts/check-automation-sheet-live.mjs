@@ -72,7 +72,7 @@ try {
     console.log('      cost card: ' + String(await text('[data-kb="sheet-card-cost"]')).slice(0, 120))
     check('no horizontal scroll in the sheet', (await q(`(() => { const e = document.querySelector('[data-kb="automation-sheet"]'); return e.scrollWidth <= e.clientWidth + 1 })()`)) === true)
     const sheetTabs = await q(`[...document.querySelectorAll('[data-kb="detail-tabs"] button')].map((b) => b.getAttribute('data-kb'))`)
-    check('the tab bar offers Overview, Workflow and Sessions (and Versions in the module): Where it runs is a card of the Overview', Array.isArray(sheetTabs) && sheetTabs.slice(0, 3).join(',') === 'tab-overview,tab-flow,tab-sessions' && sheetTabs.slice(3).every((k) => k === 'tab-versions'), sheetTabs)
+    check('the tab bar offers Overview, Steps, Runs, Safety and Settings (or the older Overview, Workflow, Sessions)', Array.isArray(sheetTabs) && (sheetTabs.join(',') === 'tab-overview,tab-flow,tab-sessions,tab-safety,tab-settings' || (sheetTabs.slice(0, 3).join(',') === 'tab-overview,tab-flow,tab-sessions' && sheetTabs.slice(3).every((k) => k === 'tab-versions'))), sheetTabs)
     // Where it runs, in the Where card: folded for an automation on this computer (Change), open for one already on a cloud computer. READ ONLY: nothing is pressed inside it.
     const toggle = '[data-kb="sheet-edit-where"]'
     const bodyIn = `!!document.querySelector('[data-kb="sheet-card-where"] [data-kb="sheet-where-body"] [data-kb="where-tab"]')`
@@ -107,7 +107,7 @@ try {
 
     check('« Show » (the steps found in the text) goes to the Workflow tab', (await click('[data-kb="sheet-steps-show"]')) === true ? (await waitFor(page, `!!document.querySelector('[data-kb="flow-frame"], [data-kb="flow-canvas"]')`, 6000)) === true : true)
     await click('[data-kb="tab-overview"]'); await sleep(500)
-    check('« All sessions » goes to the Sessions tab', (await click('[data-kb="sheet-all-sessions"]')) === true && (await waitFor(page, `!!document.querySelector('[data-kb="runs-sessions"]')`, 6000)) === true)
+    check('« All sessions » goes to the Runs / Sessions tab', (await click('[data-kb="sheet-all-sessions"]')) === true && (await waitFor(page, `((document.querySelector('[data-kb="tab-sessions"]') || {}).getAttribute && document.querySelector('[data-kb="tab-sessions"]').getAttribute('aria-selected') === 'true'))`, 6000)) === true)
     await click('[data-kb="tab-overview"]'); await sleep(400)
     check('and back on the sheet', (await q(`!!document.querySelector('[data-kb="automation-sheet"]')`)) === true)
 

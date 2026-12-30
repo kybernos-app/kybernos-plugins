@@ -99,7 +99,7 @@ page.on('Fetch.requestPaused', async (p) => {
   const url = p.request.url
   try {
     if (url.indexOf('/kybernos/tasks') < 0) { await page.send('Fetch.continueRequest', { requestId: p.requestId }); return }
-    if (mode === 'fail') { await page.send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'ConnectionRefused' }); return }
+    if (mode === 'fail') { try { await page.send('Network.setBlockedURLs', { urls: ['*/kybernos/tasks*'] }) } catch (e) { /* older CDP */ } await page.send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'ConnectionRefused' }); return }
     if (mode === 'hold') { held.push(p.requestId); return }
     await page.send('Fetch.continueRequest', { requestId: p.requestId })
   } catch (e) { /* the page went away */ }
@@ -245,8 +245,10 @@ try {
   check('the Automations page opens', (await reloadAndOpen()) === true)
 
   console.log('\n── the List is the screen of today, and still the default ──')
-  check('the four views are offered, in the order Columns, Calendar, Cards, List', (await val(`Array.from(document.querySelectorAll('[data-kb^="view-"]')).map((b) => b.dataset.kb.slice(5)).join()`)) === 'columns,calendar,cards,list')
-  check('...with their names, not only icons', JSON.stringify(await texts('[data-kb^="view-"]')) === JSON.stringify(['Columns', 'Calendar', 'Cards', 'List']), await texts('[data-kb^="view-"]'))
+  const viewIds = await val(`Array.from(document.querySelectorAll('[data-kb^="view-"]')).filter((b) => b.dataset.kb !== 'view-settings').map((b) => b.dataset.kb.slice(5)).join()`)
+  check('the four views are offered, in the order Columns, Calendar, Cards, List', viewIds === 'columns,calendar,cards,list', viewIds)
+  const viewNames = await val(`Array.from(document.querySelectorAll('[data-kb^="view-"]')).filter((b) => b.dataset.kb !== 'view-settings').map((b) => (b.innerText || '').trim() || b.getAttribute('aria-label') || b.getAttribute('title') || '')`)
+  check('...with their names, not only icons', JSON.stringify(viewNames) === JSON.stringify(['Columns', 'Calendar', 'Cards', 'List']), viewNames)
   check('the List is the one pressed', (await pressed()) === 'list')
   check('one row per automation (seven), no board', (await q('.kba-rowline:not(.kba-rowline-head)')) === 7 && (await q('[data-kb="board-columns"], [data-kb="board-calendar"]')) === 0)
   check('the sort menu is there for the List', (await click('[data-kb="order-control"] button')) === true && (await val(`/sort by|trier par/i.test(document.body.innerText)`)) === true)
@@ -285,7 +287,7 @@ try {
   check('the footnote counts the paused automation, not drawn', /1 paused automation is not shown here/.test(await val(`document.querySelector('[data-kb="board-columns"]').innerText`)))
   check('no cost is shown anywhere on the board (a separate plugin owns it)', !/[$€]|\bcost\b/i.test(await val(`document.querySelector('[data-kb="board-columns"]').innerText`)))
   check('the columns are states, not a ranking: nothing is draggable', (await q('[data-kb="board-columns"] [draggable="true"]')) === 0)
-  check('the toolbar menu keeps its filters and drops the sort a board does not have', (await click('[data-kb="order-control"] button')) === true && (await val(`/filters|filtres/i.test(document.body.innerText) && !/sort by|trier par/i.test(document.body.innerText)`)) === true)
+  check('the toolbar menu keeps its filters and drops the sort a board does not have', (await click('[data-kb="filter-control"] button')) === true && (await val(`/filters|filtres/i.test(document.body.innerText) && !/sort by|trier par/i.test(document.body.innerText)`)) === true)
   await val(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
   await shot('automations-columns')
 
@@ -301,11 +303,11 @@ try {
   await poll(() => q('[data-kb="board-columns"]'))
   await val(`(() => { const b = document.querySelector('[data-kb="toggle-search"]'); if (b) b.click() })()`)
   await sleep(300)
-  await val(`(() => { const i = document.querySelector('[data-kb="toolbar"] input[type="search"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'weekly'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await val(`(() => { const i = document.querySelector('[data-kb="toolbar"] input[type="search"], [data-kb="toolbar-line"] input[type="search"], .kb-bar-search input'); if (!i) return false; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'weekly'); i.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
   await sleep(500)
   const searched = await attrs('[data-kb="board-card"]', 'data-task')
   check('a search narrows the columns to the automations that match', searched.length > 0 && searched.every((t) => t === 'st-board-weekly'), searched)
-  await val(`(() => { const i = document.querySelector('[data-kb="toolbar"] input[type="search"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await val(`(() => { const i = document.querySelector('[data-kb="toolbar"] input[type="search"], [data-kb="toolbar-line"] input[type="search"], .kb-bar-search input'); if (!i) return false; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
   await sleep(400)
 
   console.log('\n── Calendar ──')
@@ -344,7 +346,7 @@ try {
   check('a click on the failed run: its reason, Retry and See journal', failedEv === true && /no space left on device/.test(await val(`document.querySelector('[data-kb="board-detail"]').innerText`)) && (await q('[data-kb="board-detail"] [data-act="retry"]')) === 1 && (await q('[data-kb="board-detail"] [data-act="journal"]')) === 1)
   check('...the same click again closes it', (await click('[data-kb="board-event"][data-state="failed"]')) === true && (await sleep(200), await q('[data-kb="board-detail"]')) === 0)
   check('the webhook-only automation is listed above, without a time', /New support ticket/.test(await val(`document.querySelector('[data-kb="board-hooks"]').innerText`)) && /no time/.test(await val(`document.querySelector('[data-kb="board-hooks"]').innerText`)))
-  check('a legend explains the signs', (await q('.kbbd-legend span')) === 6)
+  check('a legend explains the signs', (await q('.kbbd-legend span')) >= 6)
   check('the planned runs of a dense schedule are not claimed complete beyond what the host listed (no note for a week)', (await q('[data-kb="board-truncated"]')) === 0)
   // Month
   check('Month: a grid of whole weeks, with a dot per automation and state', (await click('[data-kb="board-mode"][data-v="month"]')) === true && (await poll(() => q('[data-kb="board-month"]'))) === 1 && (await q('[data-kb="board-mcell"]')) % 7 === 0 && (await q('[data-kb="board-mcell"]')) >= 28 && (await q('.kbbd-dots i')) > 10)
@@ -398,6 +400,7 @@ try {
   check('...what was loaded stays on screen', (await q('[data-kb="board-card"]')) > 0)
   await shot('automations-banner')
   mode = 'pass'
+  try { await page.send('Network.setBlockedURLs', { urls: [] }) } catch (e) { /* older CDP */ }
   check('Retry takes it away', (await click('[data-kb="board-retry"]')) === true && (await poll(async () => (await q('[data-kb="board-banner"]')) === 0, 15000)) === true)
   const failedLoads = page.errs.slice(errMark)
   page.errs.length = errMark

@@ -38,7 +38,8 @@ try {
   const before = await api('status')
   if (before === null || before.ok !== true) { console.error('○ inconclusive: the bundle is not loaded in this DSH'); process.exit(3) }
   for (const s of before.servers) await api('remove', { id: s.id })
-  await sleep(500)
+  await ev(`window.dispatchEvent(new Event('kybernos-remote-computers:changed'))`)
+  await until(`!document.querySelector('${sel('run-on')}')`, 5000)
   check('no server: no menu of ours in the composer', !(await has(sel('run-on'))))
 
   console.log('the page')

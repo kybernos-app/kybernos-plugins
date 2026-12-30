@@ -91,8 +91,11 @@ try {
     await waitFor(page, madeReady, 15000)
 
     // Apps are a source of Creations: one card per app, which opens the app in the Apps page.
-    const appCards = await inMade(`return [...D.querySelectorAll('#main .gl .gc')].filter((c) => /\\/src:apps\\//.test(c.getAttribute('data-a') || '')).map((c) => ({ a: c.getAttribute('data-a'), t: (c.innerText || '').replace(/\\s+/g, ' ').trim() }))`)
     const wantApps = appsOff ? 0 : (real && real.apps) || 0
+    // The apps are a source read after the made list first draws: wait for its cards (or for the empty made list when there are none).
+    const appCardsReady = `(() => { try { const f = document.querySelector(${JSON.stringify(CREATIONS_FRAME)}); const D = f && f.contentDocument; if (!D) return false; if (${wantApps} === 0) return !!D.querySelector('#main .gl, #main .em, #main .mfi'); return [...D.querySelectorAll('#main .gl .gc')].filter((c) => /\\/src:apps\\//.test(c.getAttribute('data-a') || '')).length >= ${wantApps} } catch (e) { return false } })()`
+    await waitFor(page, appCardsReady, 15000)
+    const appCards = await inMade(`return [...D.querySelectorAll('#main .gl .gc')].filter((c) => /\\/src:apps\\//.test(c.getAttribute('data-a') || '')).map((c) => ({ a: c.getAttribute('data-a'), t: (c.innerText || '').replace(/\\s+/g, ' ').trim() }))`)
     check('Apps: Creations draws one card per app of the source', Array.isArray(appCards) && appCards.length === wantApps && appCards.every((c) => typeof c.t === 'string' && c.t !== ''), JSON.stringify({ appCards, wantApps }))
     await page.shot(join(shotDir, 'creations-made-list.png'))
     if (Array.isArray(appCards) && appCards.length > 0) {

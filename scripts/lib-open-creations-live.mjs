@@ -16,7 +16,7 @@ const LEGACY_PAGE = '[data-kb="type-tiles"], [data-kb="type-customize"], .kb-cre
 
 const inPage = (page, js, ms = 5000) => page.evalJs(`(() => { try { ${js} } catch (e) { return null } })()`, ms).then((r) => r.val)
 const click = (page, sel, ms = 5000) => inPage(page, `const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true`, ms)
-const legacyReady = `(${LEGACY_PAGE} !== null && !!document.querySelector(${LEGACY_PAGE}))`
+const legacyReady = `(${JSON.stringify(LEGACY_PAGE)} !== null && !!document.querySelector(${JSON.stringify(LEGACY_PAGE)}))`
 const iframeReady = `(() => { const f = document.querySelector(${JSON.stringify(CREATIONS_FRAME)}); try { const d = f && f.contentDocument; return !!(d && d.querySelector('#main') && (d.querySelector('#main').innerText || '').trim() !== '') } catch (e) { return false } })()`
 
 /** Makes sure the menu is drawn (a narrow window keeps it in a drawer opened by its own button). */

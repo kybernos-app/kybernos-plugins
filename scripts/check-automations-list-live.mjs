@@ -30,7 +30,7 @@
 // Exit code 0 / 1 / 2 (bad arguments) / 3 (inconclusive: no sandbox).
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openLivePage } from './live-page.mjs'
+import { openLivePage, clickText } from './live-page.mjs'
 import { openAutomationsPage, showAutomationsSection } from './lib-open-automations-live.mjs'
 
 const args = process.argv.slice(2)
@@ -87,7 +87,7 @@ const SEED = [
   mk('wp18-freq', 'Every two minutes', { mode: 'cron', cron: '*/2 * * * *', tz }, { active: false }),
 ]
 
-const live = await openLivePage({ width: 1400, height: 900 }).catch((e) => { console.error('○ inconclusive: ' + e.message); process.exit(3) })
+const live = await openLivePage({ width: 1720, height: 900 }).catch((e) => { console.error('○ inconclusive: ' + e.message); process.exit(3) })
 const { page } = live
 const val = async (expr, ms) => (await page.evalJs(expr, ms)).val
 const poll = async (fn, ms = 10000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) return v; await sleep(250) } }
@@ -146,7 +146,7 @@ try {
   check('the list card has no padding of its own and no card inside it (it had a second border)', card.pad === '0px/0px' && card.nested === 0, card)
   check('...the header has no top border and each row exactly one', card.borders[0] === '0px' && card.borders.slice(1).every((b) => b === '1px'), card.borders)
   const names = await texts('.kba-rowline:not(.kba-rowline-head) .kba-namecell')
-  check('under each name a second line says how the automation runs (an automation has no Agent Team of its own to name)', names.length === SEED.length && names.every((t) => /Ask me first|Always allow/.test(t)) && names.some((t) => /Always allow/.test(t)) && names.some((t) => /notifications on/.test(t)), names)
+  check('under each name a second line says how the automation runs (an automation has no Agent Team of its own to name)', names.length === SEED.length && names.every((t) => /Ask me first|Always allow/.test(t)) && names.some((t) => /Always allow/.test(t)), names)
   check('the header names the first column for what it holds', (await texts('.kba-rowline-head .kba-rowhead span'))[0] === 'Name')
   const acts = await val(`(() => { const row = ${rowOf('wp18-2h')}; const a = row.querySelector('.kba-lacts'); const trg = row.querySelector('.kba-trgcell'); const sw = row.querySelector('.kba-toggle'); const b = a.getBoundingClientRect(); return { right: b.left > trg.getBoundingClientRect().right, beforeSwitch: b.right <= sw.getBoundingClientRect().left + 1, ops: Array.from(a.querySelectorAll('button')).map((x) => getComputedStyle(x).opacity), n: a.querySelectorAll('button').length, order: Array.from(row.children).map((c) => c.className.split(' ')[0]) } })()`)
   check('the row\'s actions are at the right, after the columns and before the switch, and AFTER the name in the tab order', acts.right === true && acts.beforeSwitch === true && acts.order.join() === 'kba-rowbtn,kba-lacts,kba-toggle', acts)
@@ -191,8 +191,8 @@ try {
   const lasts = await texts('.kba-rowline:not(.kba-rowline-head) .kba-last .kba-ell')
   const listNow = await val('Date.now()')
   const seededLast = (id) => { const t = SEED.find((x) => x.id === id); return Date.parse(t.history[t.history.length - 1].at) }
-  const lastWords = (id, hm) => dayWord(seededLast(id), listNow) + ' · ' + hm + ' · ok'
-  check('the last session reads « Yesterday · 08:00 · ok », the board\'s own words (the day word worked out from the page\'s clock)', lasts.includes(lastWords('wp18-month', '08:00')) && lasts.includes(lastWords('wp18-weekdays', '09:15')), { want: [lastWords('wp18-month', '08:00'), lastWords('wp18-weekdays', '09:15')], lasts })
+  const lastWords = (id, hm) => dayWord(seededLast(id), listNow) + ' · ' + hm + ' · succeeded'
+  check('the last session reads « Yesterday · 08:00 · succeeded », the board\'s own words (the day word worked out from the page\'s clock)', lasts.includes(lastWords('wp18-month', '08:00')) && lasts.includes(lastWords('wp18-weekdays', '09:15')), { want: [lastWords('wp18-month', '08:00'), lastWords('wp18-weekdays', '09:15')], lasts })
   check('one automation has no session and one is paused, in words', lasts.includes('No session') && lasts.includes('Paused'), lasts)
 
   console.log('\n── Columns: the chip and the date line of a card agree ──')

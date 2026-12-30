@@ -64,24 +64,18 @@ await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
 const openPage = async () => {
   await page.send('Page.reload', {})
   await sleep(3500)
-  // Real entry: the Applications row of the main menu, then the core tile « AI Providers & Models » (core:20). Never the hidden
-  // Settings cell (KB_SETTINGS_MODULE_TITLES): the tile itself opens the module screen, or the registered Settings page as fallback.
-  await waitFor(page, `!!document.querySelector('.kb4-menu [data-kb-row="applications"]')`, 15000)
-  await val(`(() => { const r = document.querySelector('.kb4-menu [data-kb-row="applications"]'); if (r) r.click(); return !!r })()`)
-  let tile = await waitFor(page, `!!document.querySelector('[data-kh-app="core:20"]')`, 20000)
-  if (tile === null) {
-    await val(`(() => { const b = [...document.querySelectorAll('.khh-seg button')].find((x) => /^(All|Toutes)$/.test((x.innerText || '').trim())); if (b) b.click(); return !!b })()`)
-    await sleep(400)
-    tile = await waitFor(page, `!!document.querySelector('[data-kh-app="core:20"]')`, 12000)
-  }
-  if (tile === null) return 'missing-tile'
-  await val(`(() => { const t = document.querySelector('[data-kh-app="core:20"]'); if (t) t.click(); return !!t })()`)
-  // Two renderings: the kybernos-models Settings page this scenario checks ([data-kbmh]), or the kybernos-db Models screen in an iframe.
+  // Providers & Models left the Settings menu: its own page opens through the same registered page seam
+  // (`__KB_SETTINGS_PAGE__(['kybernos-models'])`), which the layout routes to the kybernos-db module screen when Tables is on.
+  await val(`(() => { if (typeof window.__KB_SETTINGS_PAGE__ === 'function') window.__KB_SETTINGS_PAGE__(['kybernos-models']); return typeof window.__KB_SETTINGS_PAGE__ === 'function' })()`)
   const legacy = await waitFor(page, `!!document.querySelector('[data-kbmh="block"]')`, 12000)
   if (legacy !== null) return 'settings'
   const frame = '[data-kb="tables-page"][data-screen="models"] iframe[data-kb="alm-screens"]'
   const moduleScreen = await waitFor(page, `(() => { const f = document.querySelector(${JSON.stringify(frame)}); try { const d = f && f.contentDocument; return !!(d && d.querySelector('#main') && (d.querySelector('#main').innerText || '').trim() !== '') } catch (e) { return false } })()`, 20000)
-  return moduleScreen !== null ? 'module' : null
+  if (moduleScreen !== null) return 'module'
+  // Some builds keep the Settings section itself reachable through the menu cell after the seam.
+  const cell = await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI Providers and Models'); if (b) b.click(); return !!b })()`)
+  if (cell === true) return (await waitFor(page, `!!document.querySelector('[data-kbmh="block"]')`, 6000)) !== null ? 'settings' : 'module-or-unknown'
+  return null
 }
 
 try {

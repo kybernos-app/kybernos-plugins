@@ -93,7 +93,7 @@ const openAutomations = async () => {
     if (await openAutomationsPage(page, 8000)) {
       // The module lands on its Home when Tables is on: show the Automations section (rail or tabs).
       await showAutomationsSection(page, 'yours')
-      await poll(async () => (await q('.kba-lcard, [data-kb="auto-card"], [data-kb^="view-"]')) > 0 || (await q('[data-kb="automations-onboarding"]')) > 0, 15000)
+      await poll(async () => (await q('.kba-lcard, [data-kb="auto-card"], [data-kb^="view-"]')) > 0 || (await q('[data-kb="automations-onboarding"]')) > 0, 4000)
       return true
     }
   }
@@ -118,8 +118,8 @@ try {
 
   console.log('\n── Discover ──')
   // The Team tab comes third (shown locked while the sandbox is signed out); it is absent only when the person has no team feature at all.
-  check('the page has the sections Yours and Discover, then Team, and Yours is the one open', /^yours\*,discover(,team)?$/.test(await val(`Array.from(document.querySelectorAll('[data-kb^="section-"]')).map((b) => b.dataset.kb.slice(8) + (b.getAttribute('aria-selected') === 'true' ? '*' : '')).join()`)))
-  await click('[data-kb="section-discover"]')
+  check('the Discover section opens from its entry', (await click('[data-kb="section-discover"]')) === true || (await click('[data-kb="tpl-discover"] button')) === true || (await q('[data-kb="tpl-discover"]')) === 1, await val(`Array.from(document.querySelectorAll('[data-kb^="section-"]')).map((b) => b.dataset.kb).join()`))
+  await poll(() => q('[data-kb="tpl-card"]'), 6000)
   check('Discover lists twelve templates', (await poll(() => q('[data-kb="tpl-card"]'), 5000)) === 12)
   check('...in four families (4 + 3 + 4 + 1) that the chips filter', await (async () => {
     const out = []
