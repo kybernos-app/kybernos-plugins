@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
+import { summarizeGateRun } from './dev-merge.mjs'
 import { GATE_CERTIFICATE_TTL_MS, WIP_LIMIT, board, claimWorktree, devMerge, gateEnvironment, listWorktrees, newWorktree, readLease, releaseWorktree, repoInfo, verifyGateCertificate } from './worktree-governance.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -75,6 +76,17 @@ try {
   })
 
   console.log('── merge guard ──')
+  ok('gate output is full only for a full plan that tested every file green', () => {
+    const sha = 'a'.repeat(40)
+    assert.deepEqual(summarizeGateRun(0, '10 test files in 2 s: 10 green, 0 RED\n', `[tests] ${sha} full 10/10: shared change\n`, sha), { ok: true, full: true, tested: 10, total: 10 })
+    assert.deepEqual(summarizeGateRun(0, '3 test files in 1 s: 3 green, 0 RED\n', `[tests] ${sha} impact 3/10: one package\n`, sha), { ok: true, full: false, tested: 3, total: 10 })
+    assert.deepEqual(summarizeGateRun(0, '', `[tests] joined full run for ${sha}: 10 files, 0 RED, 2 skip categories\n`, sha), { ok: true, full: true, tested: 10, total: 10 })
+    assert.equal(summarizeGateRun(1, '10 test files in 2 s: 10 green, 0 RED\n', `[tests] ${sha} full 10/10: shared change\n`, sha).ok, false)
+    assert.equal(summarizeGateRun(0, '10 test files in 2 s: 9 green, 1 RED\n', `[tests] ${sha} full 10/10: shared change\n`, sha).full, false)
+    assert.equal(summarizeGateRun(0, '5 test files in 1 s: 5 green, 0 RED\n', `[tests] ${sha} full 10/10: shared change\n`, sha).full, false)
+    assert.equal(summarizeGateRun(0, '10 test files in 2 s: 10 green, 0 RED\n', `[tests] ${'b'.repeat(40)} full 10/10: shared change\n`, sha).full, false)
+  })
+
   ok('a worktree without a lease, or dirty, is refused before any gate runs', () => {
     git(repo, 'worktree', 'add', join(repo, '.worktrees', 'raw'), '-b', 'feat/raw', 'dev')
     let calls = 0
@@ -104,6 +116,9 @@ try {
     const info = repoInfo(repo)
     const proof = JSON.parse(readFileSync(join(info.commonDir, 'kybernos-gates', redSha + '.json'), 'utf8'))
     assert.equal(proof.ok, false)
+    assert.equal(proof.full, false)
+    assert.equal(proof.tested, 0)
+    assert.equal(proof.total, 0)
     assert.equal(proof.mergedSha, undefined)
     assert.equal(proof.tree, git(made.one.path, 'rev-parse', 'HEAD^{tree}'))
     assert.deepEqual(proof.env, gateEnvironment())
@@ -112,7 +127,7 @@ try {
 
   ok('a green gate fast-forwards the exact tested SHA into dev and marks the lease merged', () => {
     let calls = 0
-    const green = devMerge({ repo, branch: 'feat/one', now, cleanup: false, gate: ({ sha }) => { calls++; return { ok: sha === git(made.one.path, 'rev-parse', 'HEAD') } } })
+    const green = devMerge({ repo, branch: 'feat/one', now, cleanup: false, gate: ({ sha }) => { calls++; return { ok: sha === git(made.one.path, 'rev-parse', 'HEAD'), full: true, tested: 1222, total: 1222 } } })
     assert.equal(calls, 1)
     assert.equal(green.ok, true, JSON.stringify(green))
     assert.equal(git(repo, 'rev-parse', 'dev'), green.sha)
@@ -123,6 +138,9 @@ try {
     const info = repoInfo(repo)
     const proof = JSON.parse(readFileSync(join(info.commonDir, 'kybernos-gates', green.sha + '.json'), 'utf8'))
     assert.equal(proof.ok, true)
+    assert.equal(proof.full, true)
+    assert.equal(proof.tested, 1222)
+    assert.equal(proof.total, 1222)
     assert.equal(proof.sha, green.sha)
     assert.equal(proof.mergedSha, green.sha)
     assert.equal(proof.tree, git(made.one.path, 'rev-parse', green.sha + '^{tree}'))
@@ -166,6 +184,20 @@ try {
       const busy = devMerge({ repo, branch: 'feat/two', now, cleanup: false, gate: () => { calls++; return { ok: true } } })
       assert.equal(busy.ok, false); assert.equal(busy.error, 'merge_locked'); assert.equal(calls, 0)
     } finally { lock.exec('ROLLBACK'); lock.close() }
+  })
+
+  ok('an impact-only green gate lands the branch but records full:false and cannot stand in for the stable suite', () => {
+    const impact = devMerge({ repo, branch: 'feat/two', now, cleanup: false, gate: () => ({ ok: true, full: false, tested: 3, total: 1222 }) })
+    assert.equal(impact.ok, true, JSON.stringify(impact))
+    assert.equal(git(repo, 'rev-parse', 'dev'), impact.sha)
+    const info = repoInfo(repo)
+    const proof = JSON.parse(readFileSync(join(info.commonDir, 'kybernos-gates', impact.sha + '.json'), 'utf8'))
+    assert.equal(proof.ok, true)
+    assert.equal(proof.full, false)
+    assert.equal(proof.tested, 3)
+    assert.equal(proof.total, 1222)
+    assert.equal(proof.mergedSha, impact.sha)
+    assert.deepEqual(verifyGateCertificate({ commonDir: info.commonDir, sha: impact.sha, tree: proof.tree, now }), { ok: false, reason: 'impact-only' })
   })
 
   ok('the CLI claim writes a lease readable by the board', () => {

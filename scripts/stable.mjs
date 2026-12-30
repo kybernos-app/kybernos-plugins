@@ -13,9 +13,9 @@
 //
 // Before running the full suite on the clone of a commit, `promote` looks for the merge certificate left by
 // `scripts/dev-merge.mjs` in the source repository's git common dir (`kybernos-gates/<full sha>.json`). A
-// certificate with ok:true, mergedSha matching the commit, the clone's exact tree, the same Node/platform/arch and
-// merged less than 24 h ago lets the promotion skip the suite; the three repository checks still run. Any other
-// certificate runs the full suite fresh on the clone.
+// certificate with ok:true, full:true (the whole suite ran, not an impacted subset), mergedSha matching the commit,
+// the clone's exact tree, the same Node/platform/arch and merged less than 24 h ago lets the promotion skip the
+// suite; the three repository checks still run. Any other certificate runs the full suite fresh on the clone.
 //
 // Layout, outside the repository (`KB_STABLE_ROOT`, default `~/.kybernos-stable`):
 //   versions/<commit>/   one clone per promoted version, never edited
@@ -137,6 +137,7 @@ const gate = (dir, { source, sha, fresh = false } = {}) => {
   const useCertificate = !fresh && cert?.ok === true
   if (fresh) say('  gate: --fresh-gate — running the full suite')
   else if (useCertificate) say('  gate: certificate ' + sha.slice(0, 12) + ' (dev-merge, ' + Math.max(0, Math.round(cert.ageMs / 60000)) + ' min ago) — suite not re-run')
+  else if (cert?.reason === 'impact-only') say('  gate: certificate is impact-only — running full suite at promotion')
   else if (cert?.reason) say('  gate: no valid certificate for ' + sha.slice(0, 12) + ' (' + cert.reason + ') — running the full suite')
   const scripts = useCertificate ? ['garde-depot', 'test-lifecycle-engine', 'test-paquet'] : ['run-all-tests', 'garde-depot', 'test-lifecycle-engine', 'test-paquet']
   for (const script of scripts) {

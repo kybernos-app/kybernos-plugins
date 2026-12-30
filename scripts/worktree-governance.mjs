@@ -166,6 +166,8 @@ export function verifyGateCertificate ({ commonDir, sha, tree, env = gateEnviron
   if (cert.sha !== sha) return { ok: false, reason: 'sha' }
   if (cert.ok !== true) return { ok: false, reason: 'not-green' }
   if (typeof cert.mergedSha !== 'string' || cert.mergedSha !== sha) return { ok: false, reason: 'not-merged' }
+  if (cert.full !== true) return { ok: false, reason: 'impact-only' }
+  if (!Number.isInteger(cert.tested) || !Number.isInteger(cert.total) || cert.tested <= 0 || cert.tested !== cert.total) return { ok: false, reason: 'counts' }
   if (typeof cert.tree !== 'string' || cert.tree !== tree) return { ok: false, reason: 'tree' }
   const e = cert.env
   if (e === null || typeof e !== 'object' || e.node !== env.node || e.platform !== env.platform || e.arch !== env.arch) return { ok: false, reason: 'env' }
@@ -356,7 +358,10 @@ export function devMerge ({ repo = process.cwd(), branch = null, now = Date.now(
     const startedAt = Date.now()
     let result
     try { result = gate({ worktree: target.path, repo: info.root, branch: targetBranch, sha: candidate, baseDev }) } catch (e) { result = { ok: false, note: String(e?.message ?? e) } }
-    const proof = { sha: candidate, branch: targetBranch, baseDev, tree, env, ok: result?.ok === true, at: iso(now), durationMs: Date.now() - startedAt, ...(result?.note ? { note: oneLine(result.note, 240) } : {}) }
+    const full = result?.full === true
+    const tested = Number.isInteger(result?.tested) ? result.tested : 0
+    const total = Number.isInteger(result?.total) ? result.total : 0
+    const proof = { sha: candidate, branch: targetBranch, baseDev, tree, env, ok: result?.ok === true, full, tested, total, at: iso(now), durationMs: Date.now() - startedAt, ...(result?.note ? { note: oneLine(result.note, 240) } : {}) }
     writeGate(info, proof)
     if (!proof.ok) return fail('gate', 'the full gate failed on ' + candidate.slice(0, 12) + '; dev was not changed', { sha: candidate, baseDev, proof })
     if (tryGit(target.path, ['rev-parse', 'HEAD']).out !== candidate) return fail('changed_during_gate', 'the candidate HEAD changed while the gate was running', { sha: candidate })

@@ -78,7 +78,8 @@ const certDir = join(tree, '.git', 'kybernos-gates')
 const certPath = join(certDir, full + '.json')
 const goodCert = (over = {}) => ({
   v: 1, sha: full, branch: 'feat/cert', baseDev: full, ok: true,
-  at: new Date().toISOString(), durationMs: 1234, tree: treeHash, env: gateEnvironment(),
+  at: new Date().toISOString(), durationMs: 1234, full: true, tested: 120, total: 120,
+  tree: treeHash, env: gateEnvironment(),
   mergedAt: new Date().toISOString(), mergedSha: full, ...over,
 })
 const writeCert = (cert) => { mkdirSync(certDir, { recursive: true }); writeFileSync(certPath, JSON.stringify(cert, null, 2) + '\n') }
@@ -93,6 +94,32 @@ check('a valid dev-merge certificate skips the full suite and still runs the thr
   assert.equal(otherRuns().length - o0, 3)
   assert.match(r.stdout, /gate: certificate [a-f0-9]{12} \(dev-merge, \d+ min ago\) — suite not re-run/)
   assert.doesNotMatch(r.stdout, /testing: run-all-tests/)
+})
+
+check('an impact-only certificate (full:false) never skips the suite and says why', () => {
+  writeCert(goodCert({ full: false, tested: 12, total: 120 }))
+  const s0 = suiteRuns().length
+  const r = promote()
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(suiteRuns().length - s0, 1)
+  assert.match(r.stdout, /certificate is impact-only — running full suite at promotion/)
+})
+
+check('a certificate missing full, or with tested != total, never skips the suite', () => {
+  const legacy = goodCert()
+  delete legacy.full
+  writeCert(legacy)
+  const s0 = suiteRuns().length
+  let r = promote()
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(suiteRuns().length - s0, 1)
+  assert.match(r.stdout, /certificate is impact-only — running full suite at promotion/)
+  writeCert(goodCert({ tested: 119, total: 120 }))
+  const s1 = suiteRuns().length
+  r = promote()
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(suiteRuns().length - s1, 1)
+  assert.match(r.stdout, /\(counts\)/)
 })
 
 check('an absent certificate runs the full suite fresh with --no-cache and --jobs 8', () => {

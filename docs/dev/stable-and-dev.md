@@ -32,8 +32,9 @@ Without `--apply` nothing is written. With it, the command:
 1. refuses while a chat is running (`--force` goes on), and asks again just before touching the app;
 2. clones the commit (default: `dev`) into `~/.kybernos-stable/versions/<commit>`;
 3. runs the full suite without cache (`--jobs 8`, still subject to local test admission) and the three repository
-   checks on that clone. The suite is skipped only when a valid gate certificate from `dev-merge` covers the same
-   commit, tree (`HEAD^{tree}`) and runtime (`node`, `platform`, `arch`), merged less than 24 h earlier: `dev-merge.mjs`
+   checks on that clone. The suite is skipped only when a valid full-suite gate certificate from `dev-merge` covers
+   the same commit, tree (`HEAD^{tree}`) and runtime (`node`, `platform`, `arch`), merged less than 24 h earlier: a
+   certificate whose gate ran an impacted subset (`full:false`) is refused and the full suite runs. `dev-merge.mjs`
    writes it to the source repository's git common directory as `kybernos-gates/<sha>.json`. The three repository
    checks still run. `--fresh-gate` forces the full suite even when a valid certificate exists; `--no-gate` is
    refused. A failure stops the switch;
