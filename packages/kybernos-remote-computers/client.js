@@ -66,6 +66,9 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
 .kbrc-dlg h3{margin:0;font-size:17px}
 .kbrc-foot{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;align-items:center}
 .kbrc-kinds{display:grid;gap:8px;border:0;margin:0;padding:0;min-width:0}
+.kbrc-kinds[data-profiles="true"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kbrc-readonly{cursor:default;color:var(--dsw-alias-label-secondary,inherit);display:flex;align-items:center}
+select.kbrc-input{cursor:pointer}
 .kbrc-kind{display:grid;gap:1px;width:100%;padding:10px 14px;text-align:start;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.1));border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .kbrc-kind:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
 .kbrc-kind[aria-checked="true"]{border-color:var(--dsw-alias-brand-primary-new-color,#4176e6);box-shadow:inset 0 0 0 1px var(--dsw-alias-brand-primary-new-color,#4176e6)}
@@ -94,7 +97,7 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
 .kbrc-opt b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .kbrc-opt span{display:block;font-size:11px;color:var(--dsw-alias-label-secondary,#8a8a93)}
 @media (prefers-reduced-motion:reduce){.kbrc-wait{animation-duration:2.4s}.kbrc-btn{transition:none}.kbrc-btn:active:not(:disabled){transform:none}}
-@media (max-width:560px){.kbrc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kbrc-input{font-size:16px}.kbrc-foot .kbrc-btn{flex:1}}
+@media (max-width:560px){.kbrc-grid,.kbrc-kinds[data-profiles="true"]{grid-template-columns:repeat(2,minmax(0,1fr))}.kbrc-kinds[data-profiles="true"]{grid-template-columns:1fr}.kbrc-input{font-size:16px}.kbrc-foot .kbrc-btn{flex:1}}
 `
 
       // ── Words ──
@@ -185,19 +188,34 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
       const Form = ({ form, act }) => {
         const { type } = form
         const own = type !== 'e2b'
+        const gpu = form.profile === 'gpu'
         const set = (name) => (e) => act.set(name, e.target.value)
         const number = (name, label, props) => h(Field, Object.assign({ id: 'kbrc-' + name, label, type: 'number', inputMode: 'decimal', min: 0, value: form[name], onChange: set(name) }, props))
+        const profiles = [
+          ['cpu', kt('Serveur CPU', 'CPU server'), kt('Scripts et automatisations', 'Scripts and automation')],
+          ['gpu', kt('Serveur GPU', 'GPU server'), kt('Modèles IA et rendu vidéo', 'AI models and video rendering')],
+        ]
         return h('div', { className: 'kbrc-veil', role: 'presentation', onMouseDown: (e) => { if (e.target === e.currentTarget && !form.busy) act.close() } },
           h('form', { className: 'kbrc-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kbrc-form-t', 'data-kb': 'remote-form', noValidate: true, onSubmit: (e) => { e.preventDefault(); act.save() } },
             h('h3', { id: 'kbrc-form-t' }, form.id ? kt('Modifier le serveur', 'Edit the server') : kt('Connecter un serveur', 'Connect a server')),
-            h('div', { className: 'kbrc-kinds', role: 'radiogroup', 'aria-label': kt('Type de serveur', 'Kind of server') }, KINDS.map(([id, name, what]) => h('button', {
-              key: id, type: 'button', className: 'kbrc-kind', role: 'radio', 'aria-checked': String(id === type), 'data-kb': 'remote-kind-' + id, onClick: () => act.set('type', id),
-            }, h('b', null, word(name)), h('span', null, word(what))))),
+            h('p', { className: 'kbrc-note', style: { margin: 0 } }, kt('Utilise une machine de ton réseau, sans créer d’ordinateur chez Kybernos.', 'Use a machine on your network without creating a Kybernos cloud computer.')),
+            h('div', { className: 'kbrc-kinds', 'data-profiles': 'true', role: 'radiogroup', 'aria-label': kt('Type de serveur', 'Server type') }, profiles.map(([id, name, what]) => h('button', {
+              key: id, type: 'button', className: 'kbrc-kind', role: 'radio', 'aria-checked': String((id === 'gpu') === gpu), 'data-kb': 'remote-profile-' + id, onClick: () => act.profile(id),
+            }, h('b', null, name), h('span', null, what)))),
+            h('button', { type: 'button', className: 'kbrc-more', 'data-kb': 'remote-example', onClick: act.example }, kt('Remplir un exemple', 'Fill example')),
             h(Field, { id: 'kbrc-name', label: kt('Nom', 'Name'), value: form.name, maxLength: 40, placeholder: kt('Serveur de calcul', 'Compute server'), onChange: set('name') }),
-            own ? h(Field, { id: 'kbrc-address', label: kt('Adresse', 'Address'), value: form.address, inputMode: 'url', placeholder: type === 'e2b-own' ? 'http://10.0.0.5:3000' : 'http://10.0.0.5:8080', onChange: set('address'), hint: kt('Donnée par la personne qui a installé le serveur.', 'Given by the person who set the server up.') }) : null,
-            h(Field, { id: 'kbrc-key', label: kt('Ta clé', 'Your key'), type: 'password', autoComplete: 'new-password', value: form.key, onChange: set('key'), placeholder: form.id ? kt('Laisse vide pour garder la clé actuelle', 'Leave empty to keep the current key') : '', hint: kt('Gardée sur cet ordinateur, envoyée à ce serveur seulement.', 'Kept on this computer, sent to this server only.') }),
-            type === 'opensandbox' ? h('div', { className: 'kbrc-grid' },
-              number('cpu', 'CPU', { placeholder: '2' }), number('memoryGb', kt('Mémoire (Go)', 'Memory (GB)'), { placeholder: '4' }), number('gpu', 'GPU', { placeholder: '0' })) : null,
+            own ? h(Field, { id: 'kbrc-address', label: kt('Adresse du service', 'Service address'), value: form.address, inputMode: 'url', placeholder: type === 'e2b-own' ? 'http://10.0.0.5:3000' : 'http://10.0.0.5:8080', onChange: set('address'), hint: kt('Donnée par la personne qui a installé le serveur.', 'Given by the person who set the server up.') }) : null,
+            gpu
+              ? h('div', { className: 'kbrc-field' }, h('label', { htmlFor: 'kbrc-type' }, kt('Service sur site', 'On-prem service')), h('div', { className: 'kbrc-input kbrc-readonly', id: 'kbrc-type', 'data-kb': 'remote-type' }, 'OpenSandbox · GPU'))
+              : h('div', { className: 'kbrc-field' }, h('label', { htmlFor: 'kbrc-type' }, kt('Service sur site', 'On-prem service')),
+                h('select', { id: 'kbrc-type', className: 'kbrc-input', 'data-kb': 'remote-type', value: type, onChange: set('type') },
+                  h('option', { value: 'opensandbox' }, 'OpenSandbox'),
+                  h('option', { value: 'e2b-own' }, kt('E2B auto-hébergé', 'Self-hosted E2B')),
+                  h('option', { value: 'e2b' }, kt('E2B en ligne (hébergé)', 'E2B online (hosted)'))),
+                type === 'e2b' ? h('span', { className: 'kbrc-note' }, kt('Service hébergé par e2b.dev, hors réseau privé.', 'Service hosted by e2b.dev, outside your private network.')) : null),
+            h(Field, { id: 'kbrc-key', label: kt('Clé d’accès', 'Access key'), type: 'password', autoComplete: 'new-password', value: form.key, onChange: set('key'), placeholder: form.id ? kt('Laisse vide pour garder la clé actuelle', 'Leave empty to keep the current key') : '', hint: kt('Gardée sur cet ordinateur, envoyée à ce serveur seulement.', 'Kept on this computer, sent to this server only.') }),
+            type === 'opensandbox' ? h('div', { className: 'kbrc-grid', 'data-n': gpu ? '3' : '2' },
+              number('cpu', 'CPU', { placeholder: '2' }), number('memoryGb', kt('Mémoire (Go)', 'Memory (GB)'), { placeholder: '4' }), gpu ? number('gpu', 'GPU', { placeholder: '1' }) : null) : h('p', { className: 'kbrc-note' }, kt('Le modèle E2B définit le CPU et la mémoire. Pas de GPU.', 'The E2B template sets CPU and memory. No GPU.')),
             h('button', { type: 'button', className: 'kbrc-more', 'data-kb': 'remote-more', 'aria-expanded': String(form.more), onClick: () => act.set('more', !form.more) }, form.more ? kt('Moins de réglages', 'Fewer settings') : kt('Plus de réglages', 'More settings')),
             form.more ? h(React.Fragment, null,
               type === 'opensandbox'
@@ -254,8 +272,8 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
       const api = (name, body) => call('/kybernos-remote-computers/' + name, body)
       const CHANGED = 'kybernos-remote-computers:changed'
       const tell = (name) => { try { window.dispatchEvent(new Event(name)) } catch (e) { /* no window */ } }
-      const NEW_FORM = () => ({ type: 'opensandbox', name: '', address: '', key: '', image: '', computersAddress: '', cpu: '', memoryGb: '', gpu: '', idleMin: '', aloneHours: '', more: false, busy: false, error: null })
-      const formOf = (s) => Object.assign(NEW_FORM(), { id: s.id, type: s.type, name: s.name, address: s.type === 'e2b' ? '' : s.address, image: s.image, computersAddress: s.computersAddress, cpu: s.cpu || '', memoryGb: s.memoryGb || '', gpu: s.gpu || '', idleMin: s.idleMin, aloneHours: s.aloneHours })
+      const NEW_FORM = () => ({ type: 'opensandbox', profile: 'cpu', name: '', address: '', key: '', image: '', computersAddress: '', cpu: '', memoryGb: '', gpu: '', idleMin: '', aloneHours: '', more: false, busy: false, error: null })
+      const formOf = (s) => Object.assign(NEW_FORM(), { id: s.id, type: s.type, profile: s.type === 'opensandbox' && Number(s.gpu) > 0 ? 'gpu' : 'cpu', name: s.name, address: s.type === 'e2b' ? '' : s.address, image: s.image, computersAddress: s.computersAddress, cpu: s.cpu || '', memoryGb: s.memoryGb || '', gpu: s.gpu || '', idleMin: s.idleMin, aloneHours: s.aloneHours })
 
       const Page = () => {
         const [data, setData] = React.useState(null)
@@ -289,11 +307,39 @@ body:not([data-ds-dark-theme]) .kbrc-says[data-tone="ok"]{color:var(--kybernos-o
           add: () => setForm(NEW_FORM()),
           edit: (s) => setForm(formOf(s)),
           close: () => { setForm(null); setAsk(null) },
-          set: (name, value) => setForm((f) => Object.assign({}, f, { [name]: value, error: null })),
+          set: (name, value) => setForm((f) => {
+            const next = Object.assign({}, f, { [name]: value, error: null })
+            if (name === 'type') {
+              if (value === 'opensandbox') {
+                if (next.profile === 'gpu' && (next.gpu === '' || next.gpu === undefined || next.gpu === 0)) next.gpu = '1'
+              } else {
+                next.gpu = ''
+                next.profile = 'cpu'
+                next.cpu = ''
+                next.memoryGb = ''
+              }
+            }
+            return next
+          }),
+          profile: (profile) => setForm((f) => {
+            const next = Object.assign({}, f, { profile: profile === 'gpu' ? 'gpu' : 'cpu', error: null })
+            if (next.profile === 'gpu') {
+              next.type = 'opensandbox'
+              if (next.gpu === '' || next.gpu === undefined || next.gpu === 0 || next.gpu === '0') next.gpu = '1'
+            } else {
+              next.gpu = ''
+            }
+            return next
+          }),
+          example: () => setForm((f) => Object.assign({}, f, {
+            name: kt('Serveur de calcul', 'Compute server') + ' ' + (f.profile === 'gpu' ? 'GPU' : 'CPU'),
+            address: 'http://10.0.0.5:' + (f.type === 'opensandbox' ? '8080' : '3000'),
+            error: null,
+          })),
           save: async () => {
             if (form.busy) return
             setForm((f) => Object.assign({}, f, { busy: true, error: null }))
-            const { more, busy: b, error, ...sent } = form
+            const { more, profile, busy: b, error, ...sent } = form
             const r = await api('save', sent)
             if (!alive.current) return
             if (r.ok === true) { setForm(null); note(r.id, 'ok', kt('Connecté. « Essayer » démarre un ordinateur pour vérifier toute la chaîne.', 'Connected. “Try it” starts a computer to check the whole way.')); tell(CHANGED); void load() } else setForm((f) => (f === null ? f : Object.assign({}, f, { busy: false, error: say(r) })))

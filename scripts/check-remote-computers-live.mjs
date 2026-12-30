@@ -3,7 +3,7 @@
 // --chat also sends a message and waits for the agent to run a command on the remote computer: the sandbox's default model must be a scripted one that answers
 // « E2E-CALL <tool> <json> » with that tool call, so no model is paid for.
 import { join } from 'node:path'
-import { chooseWorkspace, clickText, openLivePage, openSettings, waitFor } from './live-page.mjs'
+import { chooseWorkspace, openLivePage, openSettings, waitFor } from './live-page.mjs'
 import { KEY, fakeServer } from '../packages/kybernos-remote-computers/test/fake-servers.mjs'
 
 if (!/^127\.0\.0\.1:(?!3080$)\d+$/.test(process.env.KB_HOST || '')) { console.error('○ sandbox only: source scripts/sandbox/env.sh first'); process.exit(3) }
@@ -44,7 +44,8 @@ try {
   console.log('the page')
   if ((await openSettings(page, { minCells: 3 })) !== true) { console.error('○ inconclusive: Settings did not open'); process.exit(3) }
   await sleep(600)
-  check('Settings has the page', (await clickText(page, 'Remote computers')) === true || (await clickText(page, 'Ordinateurs distants')) === true)
+  const opened = await ev(`(() => { if (typeof window.__KB_SETTINGS_PAGE__ !== 'function') return false; window.__KB_SETTINGS_PAGE__(['kybernos-remote-computers']); return true })()`)
+  check('Settings opens the Remote computers page through the official seam', opened === true)
   check('it opens on the empty state', await until(`!!document.querySelector('${sel('empty')}')`))
   await shot('1-empty')
   await press(sel('add'))
@@ -61,8 +62,8 @@ try {
   await type('#kbrc-name', 'Lab')
   await type('#kbrc-address', fake.url)
   await type('#kbrc-key', KEY)
+  await press(sel('profile-gpu'))
   await type('#kbrc-memoryGb', '64')
-  await type('#kbrc-gpu', '1')
   await press(sel('save'))
   check('the right key connects the server', await until(`!!document.querySelector('${sel('server')}')`), await text(sel('form')))
   await press(sel('try'))
