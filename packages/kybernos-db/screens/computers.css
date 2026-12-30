@@ -150,5 +150,9 @@
   .hx3:has([data-a="ccRemoteAdd"]){flex-wrap:wrap;align-items:flex-start}
   .hx3:has([data-a="ccRemoteAdd"])>span:first-child{flex:1 1 100%;min-width:0}
   .hx3:has([data-a="ccRemoteAdd"])>.sp{display:none}
-  .hx3:has([data-a="ccRemoteAdd"])>.bt{flex:1 1 0;min-width:0;justify-content:center;padding-inline:8px}
+  .hx3:has([data-a="ccRemoteAdd"])>.bt{flex:1 1 0;min-width:0;justify-content:center;padding-inline:6px}
+  .hx3:has([data-a="ccRemoteAdd"])>[data-a="ccRemoteAdd"]{flex:1.9 1 0}
+}
+@media(max-width:360px){
+  .hx3:has([data-a="ccRemoteAdd"])>.bt{flex:1 1 100%}
 }
