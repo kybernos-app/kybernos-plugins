@@ -1861,6 +1861,33 @@ ok('the query string leaves out what is empty and encodes the rest', () => {
   assert.equal(T.qs({ db: 'a b', object: 'task', deleted: false, q: '' }), '?db=a%20b&object=task')
   assert.equal(T.qs({ deleted: true }), '?deleted=1')
 })
+await okAsync('a server outage or an unreadable answer is announced as an outage, never as a refused value; a refused value keeps its wording', async () => {
+  const real = globalThis.fetch
+  const answer = (status, body) => async () => ({ status, json: async () => { if (body instanceof Error) throw body; return body } })
+  try {
+    for (const [status, body, want] of [
+      [500, { ok: false, error: 'qa forced outage' }, 'server_error'],
+      [500, { ok: false, error: 'failed' }, 'server_error'],
+      [500, { ok: false, error: 'invalid', message: 'name: 1 to 60 characters' }, 'server_error'],
+      [503, { ok: false, error: 'sqlite_unavailable' }, 'sqlite_unavailable'],
+      [503, { ok: false, error: 'db_newer' }, 'db_newer'],
+      [200, new Error('not json'), 'server_error'],
+      [500, new Error('not json'), 'server_error'],
+    ]) {
+      globalThis.fetch = answer(status, body)
+      const r = await T.call('GET', '/state')
+      assert.equal(r.ok, false)
+      assert.equal(r.error, want, status + ' ' + (body instanceof Error ? 'unreadable body' : JSON.stringify(body)))
+    }
+    globalThis.fetch = async () => { throw new Error('offline') }
+    assert.deepEqual(await T.call('GET', '/state'), { ok: false, error: 'network' }, 'a transport failure stays a network answer')
+  } finally { globalThis.fetch = real }
+  assert.equal(T.errorText({ error: 'server_error' }), 'The server did not answer correctly. Try again.')
+  assert.equal(inFrench(() => T.errorText({ error: 'server_error' })), 'Le serveur n’a pas répondu correctement. Réessaie.')
+  assert.equal(T.errorText({ error: 'invalid' }), 'This value is not accepted.', 'a refused value keeps its validation wording')
+  assert.equal(inFrench(() => T.errorText({ error: 'invalid' })), 'Cette valeur n’est pas acceptée.')
+  assert.notEqual(T.errorText({ error: 'server_error' }), T.errorText({ error: 'invalid' }))
+})
 
 console.log('── comments on the screen ──')
 ok('what a screen draws says which row and which field it is, so a comment finds it again', () => {
@@ -1894,6 +1921,21 @@ ok('colours come from DSH\'s tokens or from a hue, never a literal', () => {
   assert.equal(/(rgb|hsl)a?\(\s*\d/.test(css), false, 'no literal colour function')
   assert.ok(css.includes('prefers-reduced-motion'))
   assert.ok(/--dsw-alias-/.test(css))
+})
+ok('the app tab bar stays inside a phone-width page: the page is bounded, tabs wrap without shrinking, and the separator goes on a narrow container', () => {
+  const css = T.CSS
+  assert.match(css, /\.kbtb\{[^}]*max-width:100vw[^}]*\}/)
+  assert.match(css, /\.kbtb-main\{[^}]*max-width:100%[^}]*\}/)
+  assert.match(css, /\.kbtb-tabs\{[^}]*flex-wrap:wrap[^}]*max-width:100%[^}]*\}/)
+  assert.match(css, /\.kbtb-tab\{[^}]*flex:0 0 auto[^}]*max-width:100%[^}]*white-space:nowrap[^}]*\}/)
+  assert.ok(css.includes('@container kbtb-page (max-width:560px){.kbtb-tabs2 .kbtb-tabsep{display:none}}'))
+  const p = pageApi({ db: APP_SHOP, obj: APP_SHOP.objects[0] })
+  const tabs = tree(React.createElement(P.Tabs, { p }))
+  const bar = kb(tabs, 'tables-tabs')[0]
+  assert.equal(bar.props.className, 'kbtb-tabs kbtb-tabs2')
+  assert.deepEqual(kb(bar, 'tables-tab').map((n) => n.props['data-object']), ['customer', 'item', 'order'])
+  assert.equal(kb(bar, 'tables-tab-relations').length, 1)
+  assert.equal(kb(bar, 'tables-tab-journal').length, 1)
 })
 ok('every class of the page is its own: the prefix is not used by another bundle', () => {
   const classes = new Set((T.CSS.match(/\.kbtb-[a-z0-9-]+/g) || []))
