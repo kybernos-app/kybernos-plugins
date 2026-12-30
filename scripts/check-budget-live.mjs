@@ -19,6 +19,7 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   const ASK = kb('pay-ask')
   const attr = (sel, name) => val(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e ? e.getAttribute(${JSON.stringify(name)}) : null })()`)
   const kind = () => attr(ALERT, 'data-kind')
+  const alertText = async () => (await text(ALERT)) ?? ''
   const alertIs = async (want) => (await until(async () => (await kind()) === want, 12000)) === true
   const buttons = (sel) => val(`Array.from(document.querySelectorAll(${JSON.stringify(sel + ' button')})).map((b) => b.getAttribute('data-kb') + ':' + b.innerText.replace(/[\\u00a0\\u202f]/g, ' ').trim())`)
   // The account is read again, as after a payment: the alert follows at once.
@@ -43,7 +44,7 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   section('Free, almost nothing left of the welcome budget (mock-up screen 14)')
   check('the chat takes a Kybernos model from the picker', await pickModel(KYBERNOS_MODEL), await text('.kbmsl-trigger'))
   check('the card says how much is used', await alertIs('low'), await text(ALERT))
-  check('in percent, no dollars, with the offers and « Later »', (await text(ALERT)).includes('84 % de ton budget offert') && !(await text(ALERT)).includes('$') && JSON.stringify(await buttons(ALERT)) === JSON.stringify(['budget-plans:Voir les abonnements', 'budget-later:Plus tard']), await buttons(ALERT))
+  check('in percent, no dollars, with the offers and « Later »', (await alertText()).includes('84 % de ton budget offert') && !(await alertText()).includes('$') && JSON.stringify(await buttons(ALERT)) === JSON.stringify(['budget-plans:Voir les abonnements', 'budget-later:Plus tard']), await buttons(ALERT))
   await checkPlace('low')
   await checkLayout('low', ALERT)
   await checkContrast('low, dark', ALERT_TEXTS)
@@ -63,7 +64,7 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   section('Free, the welcome budget is used up (screen 8)')
   billing.gift = '0.00'
   await again()
-  check('the card says it', (await alertIs('over')) && (await text(ALERT)).includes('Ton budget offert est fini'), await text(ALERT))
+  check('the card says it', (await alertIs('over')) && (await alertText()).includes('Ton budget offert est fini'), await text(ALERT))
   check('plans, budget from the smallest top-up, or an own key', JSON.stringify(await buttons(ALERT)) === JSON.stringify(['budget-plans:Voir les abonnements', 'budget-topup:Ajouter du budget (dès 10 €)', 'budget-key:Utiliser ma clé API (payée à part)']), await buttons(ALERT))
   await checkPlace('over')
   await checkLayout('over', ALERT)
@@ -91,7 +92,7 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   billing.pots = { state: 'exhausted', spent: '13.00', back: inDays(14), helps: true }
   await again()
   check('the AI budget is used up (screen 23)', (await alertIs('out')) && (await attr(ALERT, 'data-tone')) === 'bad', await text(ALERT))
-  const out = await text(ALERT)
+  const out = await alertText()
   check('when it comes back, and what still works', /Il commence à revenir le \d/.test(out) && out.includes('Ton ordinateur en ligne et tes apps marchent encore.'), out)
   check('add budget first, or the next level', JSON.stringify(await buttons(ALERT)) === JSON.stringify(['budget-topup:Ajouter du budget (dès 10 €)', 'budget-plans:Passer en Pro']), await buttons(ALERT))
   await checkPlace('out')
@@ -101,7 +102,7 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   section('A pause after much use in a short time (screen 24)')
   billing.pots = { state: 'paused', spent: '6.00', back: new Date(Date.now() + 2 * 3600000).toISOString(), helps: true }
   await again()
-  check('the pause says when it ends', (await alertIs('paused')) && /revient tout seul (à \d{1,2}[ :h]\d{2}|le )/.test(await text(ALERT)), await text(ALERT))
+  check('the pause says when it ends', (await alertIs('paused')) && /revient tout seul (à \d{1,2}[ :h]\d{2}|le )/.test(await alertText()), await text(ALERT))
   check('budget, the next level, or an own key', JSON.stringify(await buttons(ALERT)) === JSON.stringify(['budget-topup:Ajouter du budget (dès 10 €)', 'budget-plans:Passer en Pro', 'budget-key:Utiliser ma clé API (payée à part)']), await buttons(ALERT))
   await checkLayout('paused', ALERT)
   await checkContrast('paused, dark', ALERT_TEXTS)
@@ -262,7 +263,7 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   await reload()
   await openMenu()
   const line = kb('menu-budget')
-  check('a subscriber sees the share of the AI budget used', (await seen(line)) && (await until(async () => (await text(line) || '').includes('68 % utilisés'), 8000)) === true && !(await text(line)).includes('$'), await text(line))
+  check('a subscriber sees the share of the AI budget used', (await seen(line)) && (await until(async () => (await text(line) || '').includes('68 % utilisés'), 8000)) === true && !((await text(line)) ?? '').includes('$'), await text(line))
   const menu = await text('.kbfp-menu')
   check('« See plans » and « Light or dark », no « credit », no old usage line', menu.includes('Voir les abonnements') && menu.includes('Clair ou sombre') && !/cr[ée]dit/i.test(menu) && !(await exists(kb('menu-usage-limits'))), menu)
   check('the line fits on one row', (await val(`(() => { const e = document.querySelector('${line}'); return e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height < 48 })()`)) === true)
@@ -277,7 +278,7 @@ await runPayLive(async ({ billing, fake, page, check, section, openedByHost, val
   await again()
   await reload()
   await openMenu()
-  check('on Free: the share of the welcome budget used', (await seen(line)) && (await text(line)).includes('36 % utilisés') && !(await text(line)).includes('$'), await text(line))
+  check('on Free: the share of the welcome budget used', (await seen(line)) && ((await text(line)) ?? '').includes('36 % utilisés') && !((await text(line)) ?? '').includes('$'), await text(line))
   await shot('s7-menu-free-fr')
   billing.old = true
   await sleep(21000) // the host keeps an answer about the budgets for twenty seconds

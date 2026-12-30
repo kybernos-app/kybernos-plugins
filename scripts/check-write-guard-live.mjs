@@ -4,7 +4,7 @@
 //   source scripts/sandbox/env.sh && node scripts/check-write-guard-live.mjs [--shots <dir>]
 //
 // For every write route the rule covers it plays, from this script (a local program, which is what the rule is about):
-//   - no header at all                                   -> 403
+//   - no header at all                                   -> 403 from the plugin's guard (DSH 0.2.3+ refuses it with 401 before the handler)
 //   - a foreign Origin, even with DSH's real cookie       -> 403
 //   - the right Origin and no cookie                      -> 401
 // and then, from INSIDE the signed-in page (what the plugin's own pages do: a same-origin fetch, so the browser adds the Origin and the
@@ -157,9 +157,15 @@ const wireHeaders = (path, method) => {
 const lastStatus = (path) => { const hits = answered.filter((a) => a.url === path); return hits.length === 0 ? null : hits[hits.length - 1].status }
 const q = (x) => JSON.stringify(x)
 const shot = async (name) => { if (shotsDir !== null) await page.shot(join(shotsDir, name + '.png')).catch(() => {}) }
-const gotoNav = async (label) => {
-  await waitFor(page, `[...document.querySelectorAll('[class*="navCell"]')].some(e => e.textContent.trim() === ${q(label)})`, 12000)
-  await ev(`(() => { const c = [...document.querySelectorAll('[class*="navCell"]')].find(e => e.textContent.trim() === ${q(label)}); if (c) { c.scrollIntoView({ block: 'center' }); c.click() } })()`)
+const gotoNav = async (labels) => {
+  const list = Array.isArray(labels) ? labels : [labels]
+  const clicked = await ev(`(() => { const list = ${q(list)}; const c = [...document.querySelectorAll('[class*="navCell"]')].find(e => { const r = e.getBoundingClientRect(); return list.includes(e.textContent.trim()) && r.width > 0 && r.height > 0 }); if (!c) return false; c.scrollIntoView({ block: 'center' }); c.click(); return true })()`)
+  if (clicked !== true) {
+    // Settings groups its pages into folds; a folded cell cannot be clicked. Reopen the dialog on the page through the plugin's own seam.
+    await ev(`(() => { for (const d of document.querySelectorAll('[role="dialog"]')) { const b = d.querySelector('button[class*="close"], button[aria-label="Close"], button[aria-label="Fermer"]'); if (b) b.click() } })()`)
+    await sleep(500)
+    await ev(`window.__KB_SETTINGS_PAGE__(${q(list.map((l) => l.toLowerCase()))})`)
+  }
   await sleep(1500)
 }
 /** A real click on the visible button with exactly this text (inside `within`, a selector, when given). */
@@ -175,7 +181,7 @@ try {
     const a = await ask(method, path, {}, body)
     const b = await ask(method, path, { origin: 'http://evil.example', cookie }, body)
     const c = await ask(method, path, { origin }, body)
-    check(method + ' ' + path + ': no header 403, foreign Origin 403, no cookie 401', a === 403 && b === 403 && c === 401, [a, b, c])
+    check(method + ' ' + path + ': no header refused (403 guard or 401 engine), foreign Origin 403, no cookie 401', (a === 403 || a === 401) && b === 403 && c === 401, [a, b, c])
     const p = await fromPage(method, path, body)
     check(method + ' ' + path + ': the signed-in page is answered (' + p + ')', p !== 401 && p !== 403 && p > 0 && p < 500, p)
   }
@@ -183,7 +189,7 @@ try {
     const a = await ask(method, path, {}, body)
     const b = await ask(method, path, { origin: 'http://evil.example', cookie }, body)
     const c = await ask(method, path, { origin }, body)
-    check(method + ' ' + path + ': no header 403, foreign Origin 403, no cookie 401 (nothing is sent for the page: it would act)', a === 403 && b === 403 && c === 401, [a, b, c])
+    check(method + ' ' + path + ': no header refused (403 guard or 401 engine), foreign Origin 403, no cookie 401 (nothing is sent for the page: it would act)', (a === 403 || a === 401) && b === 403 && c === 401, [a, b, c])
   }
 
   console.log('what the browser itself puts on the wire (the free-models gateway keys on it)')
@@ -209,19 +215,25 @@ try {
     const foreign = await ask(method, path, { origin: 'http://evil.example' }, {})
     const wrong = await ask(method, path, { origin, 'x-kybernos-call-token': 'f'.repeat(64) }, {})
     const signed = await ask(method, path, { origin, cookie: session.nom + '=' + session.valeur }, {})
-    check(method + ' ' + path + ': the Origin alone (' + open + ') and a wrong worker secret (' + wrong + ') are refused 401, no header or a foreign Origin 403, the signed session is answered (' + signed + ')', open === 401 && wrong === 401 && bare === 403 && foreign === 403 && signed !== 401 && signed !== 403 && signed > 0 && signed < 500, [open, wrong, bare, foreign, signed])
+    check(method + ' ' + path + ': the Origin alone (' + open + ') and a wrong worker secret (' + wrong + ') are refused 401, no header refused (403 guard or 401 engine) and a foreign Origin 403, the signed session is answered (' + signed + ')', open === 401 && wrong === 401 && (bare === 403 || bare === 401) && foreign === 403 && signed !== 401 && signed !== 403 && signed > 0 && signed < 500, [open, wrong, bare, foreign, signed])
   }
   check('/kybernos-cloud/computer/claimed: the cloud computer image\'s claimer is still answered with the Origin alone, and refused with none', await ask('POST', '/kybernos-cloud/computer/claimed', { origin }, {}) === 200 && await ask('POST', '/kybernos-cloud/computer/claimed', {}, {}) === 403)
 
   console.log('the pages\' own writes, clicked in the real GUI (the browser adds the Origin and the cookie itself)')
+  // The API probes above already got answers on these paths: start empty so each 200 below proves the click's own request.
+  answered.length = 0
   await waitFor(page, `document.readyState === 'complete'`, 15000)
   await sleep(2000)
   if (await openSettings(page, { minCells: 0 }) !== true) check('the Settings dialog opens', false)
   else {
     // Auto Routing: choose « Free models » (POST /kybernos-auto/settings from the page's own click), then put the scope back.
-    await gotoNav('Auto Routing')
+    await gotoNav(['Routage IA', 'AI Routing'])
     const autoBefore = await readJson('/kybernos-auto/state')
+    await waitFor(page, `!!document.querySelector('[data-kb="auto-advanced"]')`, 10000)
+    // « Free models » lives in the advanced settings, folded until asked for.
+    await ev(`(() => { const b = document.querySelector('[data-kb="auto-advanced"]'); if (!b) return false; if (b.getAttribute('aria-expanded') !== 'true') b.click(); return true })()`)
     await waitFor(page, `!!document.querySelector('[data-kb="auto-scope-free"]')`, 10000)
+    answered.length = 0
     check('Auto Routing: the « Free models » choice is there and is clicked', await ev(`(() => { const b = document.querySelector('[data-kb="auto-scope-free"]'); if (!b) return false; b.click(); return true })()`) === true)
     await sleep(1200)
     const auto = await readJson('/kybernos-auto/state')
@@ -231,12 +243,13 @@ try {
     await fromPage('POST', '/kybernos-auto/settings', { autoScope: (autoBefore && autoBefore.scope) || 'all' })
 
     // Memory & Lessons: the « Use memory in chats » switch (POST /kybernos-memory/settings/set carries the lessons' context), flipped, then put back.
-    await gotoNav('Memory & Lessons')
+    await gotoNav(['Mémoire & Leçons', 'Memory & Lessons'])
     await waitFor(page, `!!document.querySelector('[data-act=use] .kbmem-sw') && !document.querySelector('[data-act=use] .kbmem-sw').disabled`, 10000)
     const startCtx = await readJson('/kybernos-memory/settings')
     const was = startCtx !== null && startCtx.settings && startCtx.settings.context === true
     const flip = () => ev(`(() => { const b = document.querySelector('[data-act=use] .kbmem-sw'); if (!b || b.disabled) return false; b.click(); return true })()`)
     check('Memory & Lessons: the "Use memory in chats" switch is on the page', (await ev(`!!document.querySelector('[data-act=use] .kbmem-sw')`)) === true)
+    answered.length = 0
     check('Memory & Lessons: flipping it is sent to the host', await flip() === true)
     await sleep(1200)
     check('Memory & Lessons: the browser\'s own POST to /kybernos-memory/settings/set was answered 200', lastStatus('/kybernos-memory/settings/set') === 200, lastStatus('/kybernos-memory/settings/set'))

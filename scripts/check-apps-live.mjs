@@ -80,7 +80,7 @@ try {
   await sleep(600)
   await shot('01-gallery')
   const cards = await ev(`[...document.querySelectorAll('[data-kb="apps-card"]')].map((e) => ({ id: e.getAttribute('data-db'), t: e.innerText.replace(/\\s+/g, ' ') }))`)
-  check('one card per app, with its tables and rows', Array.isArray(cards) && cards.some((c) => c.id === home.id && /Home/.test(c.t) && /tables?/.test(c.t) && /rows?/.test(c.t)) && cards.some((c) => c.id === shop.id), cards)
+  check('one card per app, with its tables and rows', Array.isArray(cards) && cards.some((c) => c.id === home.id && /Home/.test(c.t) && /tables?/.test(c.t) && /(rows?|lignes?)/i.test(c.t)) && cards.some((c) => c.id === shop.id), cards)
   check('no hand-editing control anywhere on the page', (await count('textarea')) === 0 && !(await exists(kb('tables-new'))) && !(await exists(kb('tables-share'))))
   check('the page does not scroll sideways', (await overflow()) <= 0)
   await page.send('Emulation.setDeviceMetricsOverride', { width: 640, height: 900, deviceScaleFactor: 1, mobile: false })

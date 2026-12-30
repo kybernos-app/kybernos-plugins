@@ -125,13 +125,13 @@ try {
   if (!(await openSettings(page))) { console.error('○ inconclusive: Settings did not open'); process.exit(3) }
   if (!(await goToSettingsPage(page, 'Kybernos Suite', { marker: `!!document.querySelector('[data-kb="suite"] .kbsu-seg')` }))) { console.error('○ inconclusive: the Kybernos Suite page did not open'); process.exit(3) }
   const segs = await ev(`Array.from(document.querySelectorAll('[data-kb="suite"] .kbsu-seg button')).map((b) => b.innerText.replace(/\\s+/g, ' ').trim()).join('|')`)
-  check('Plugins is a sixth segment next to Featured, All, Installed, Available and Updates, with a count', /Updates\d+\|Plugins\d+/.test(segs ?? ''), segs)
+  check('Plugins is a sixth segment next to Featured, All, Installed, Available and Updates, with a count', /(Updates|Mises à jour)\d+\|Plugins\d+/.test(segs ?? ''), segs)
   await clickText(page, 'Plugins', { within: '[data-kb="suite"] .kbsu-seg' })
   check('the Plugins list opens', await until(`!!document.querySelector('[data-kb="plugins"]')`))
   check('the header offers « Add a plugin » there and not on the module tabs', await has('[data-kb="plugins-add"]'))
-  check('the demo plugin is a card: a folder of this computer, so Local, and waiting for the person\'s OK', await until(`!!document.querySelector('${card('acme/live-vet')}')`) && /Local/.test((await text(card('acme/live-vet') + ' [data-kb="plugin-level"]')) ?? '') && /Needs your OK/.test((await text(card('acme/live-vet') + ' [data-kb="plugin-state"]')) ?? ''))
-  check('the AI\'s drafts wait under the list: two, one ready', (await count('[data-kb="plugins-draft"]')) === 2 && /Ready to install/.test((await text('[data-kb="plugins-drafts"]')) ?? ''))
-  check('the summary says how many plugins and that they are data only', /plugin/.test((await text('[data-kb="plugins-summary"]')) ?? '') && /data only/.test((await text('[data-kb="plugins-summary"]')) ?? ''))
+  check('the demo plugin is a card: a folder of this computer, so Local, and waiting for the person\'s OK', await until(`!!document.querySelector('${card('acme/live-vet')}')`) && /Local/.test((await text(card('acme/live-vet') + ' [data-kb="plugin-level"]')) ?? '') && /Needs your OK|Attend ton accord/.test((await text(card('acme/live-vet') + ' [data-kb="plugin-state"]')) ?? ''))
+  check('the AI\'s drafts wait under the list: two, one ready', (await count('[data-kb="plugins-draft"]')) === 2 && /Ready to install|Prêt à installer/.test((await text('[data-kb="plugins-drafts"]')) ?? ''))
+  check('the summary says how many plugins and that they are data only', /plugin/.test((await text('[data-kb="plugins-summary"]')) ?? '') && /data only|des données seulement/.test((await text('[data-kb="plugins-summary"]')) ?? ''))
   await shot('1-plugins-list')
 
   console.log('a plugin\'s page, and reading before accepting')
@@ -140,7 +140,7 @@ try {
   await shot('2-plugin-page')
   await press('[data-kb="plugin-tab-permissions"]')
   const perm = (await text('[data-kb="plugin-permissions"]')) ?? ''
-  check('Permissions: no code, no site, gives instructions to the agents', /Runs code on your computer[\s\S]*No: data only/.test(perm) && /Gives instructions to your agents[\s\S]*Yes/.test(perm), perm)
+  check('Permissions: no code, no site, gives instructions to the agents', /(Runs code on your computer|Exécute du code sur ton ordinateur)[\s\S]*(No: data only|Non : des données seulement)/.test(perm) && /(Gives instructions to your agents|Donne des instructions à tes agents)[\s\S]*(Yes|Oui)/.test(perm), perm)
   await press('[data-kb="plugin-tab-compat"]')
   check('Compatibility: the ranges it needs, and the point it extends', /kybernos\/core/.test((await text('[data-kb="plugin-compat"]')) ?? '') && /domain-pack/.test((await text('[data-kb="plugin-compat"]')) ?? ''))
   await press('[data-kb="plugin-tab-description"]')
@@ -148,22 +148,27 @@ try {
   await press('[data-kb="plugin-read"]')
   check('« Read and accept » opens a dialog with the plugin\'s text, in full', await until(`!!document.querySelector('[data-kb="plugins-read-section"]')`) && /Live check vet/.test((await text('[data-kb="plugins-dialog"]')) ?? ''))
   const readText = (await text('[data-kb="plugins-dialog"]')) ?? ''
-  check('every automation prompt of the pack is on the page, and so is the raw file', edu.goals.every((g) => (g.automations ?? []).every((a) => readText.includes(a.prompt.en.slice(0, 40)))) && /Show the file as it is/.test(readText))
+  const promptShown = (p) => [p.en, p.fr].filter((s) => typeof s === 'string' && s !== '').some((s) => readText.includes(s.slice(0, 40)))
+  check('every automation prompt of the pack is on the page, and so is the raw file', edu.goals.every((g) => (g.automations ?? []).every((a) => promptShown(a.prompt))) && /Show the file as it is|Voir le fichier tel quel/.test(readText))
   check('the dialog is a labelled modal, outside Settings\' own box', await ev(`(() => { const d = document.querySelector('[data-kb="plugins-dialog"]'); return !!d && d.getAttribute('role') === 'dialog' && d.getAttribute('aria-modal') === 'true' && d.closest('.kbsu-portal') !== null && d.closest('.kbsu-portal').parentElement === document.body })()`))
   await shot('3-read-dialog')
   const before1 = (await api('/kybernos/domains')).json.packs.length
   check('before the OK its pack is not offered to the onboarding', !(await api('/kybernos/domains')).json.packs.some((p) => p.id === 'livevet'))
   await press('[data-kb="plugins-accept"]')
-  check('Accept saves the OK: the dialog closes and the plugin is Active', await until(`!document.querySelector('[data-kb="plugins-dialog"]')`) && await until(`/Active/.test((document.querySelector('[data-kb="plugin-fiche"] .kbsu-hero') || {}).innerText || '')`, 15000))
+  check('Accept saves the OK: the dialog closes and the plugin is Active', await until(`!document.querySelector('[data-kb="plugins-dialog"]')`) && await until(`/Active|Actif/.test((document.querySelector('[data-kb="plugin-fiche"] .kbsu-hero') || {}).innerText || '')`, 15000))
   check('its field of work is now on the onboarding\'s list, marked as coming from the plugin', (await api('/kybernos/domains')).json.packs.length === before1 + 1 && (await api('/kybernos/domains')).json.packs.find((p) => p.id === 'livevet')?.from === 'acme/live-vet')
   check('the page offers to withdraw the OK', await until(`!!document.querySelector('[data-kb="plugin-accepted"]')`))
 
   console.log('the switch is DSH\'s')
+  // The switch is disabled while DSH's own plugin manager is busy: wait until it can be pressed again.
+  const switchReady = () => until(`(() => { const b = document.querySelector('[data-kb="plugin-fiche"] [data-kb="plugin-switch"]'); return !!b && b.disabled === false })()`, 20000)
+  await switchReady()
   await press('[data-kb="plugin-fiche"] [data-kb="plugin-switch"]')
-  check('switching it off goes through DSH: the profile no longer selects the bundle, and the page says Off', await until(`!!/Off/.test((document.querySelector('[data-kb="plugin-fiche"] .kbsu-hero') || {}).innerText || '')`, 20000) && !(readProfile().dsh?.profile?.bundles ?? []).includes(NAME))
+  check('switching it off goes through DSH: the profile no longer selects the bundle, and the page says Off', await until(`/Off|Désactivé/.test((document.querySelector('[data-kb="plugin-fiche"] .kbsu-hero') || {}).innerText || '')`, 20000) && !(readProfile().dsh?.profile?.bundles ?? []).includes(NAME))
   check('its field of work is gone from the onboarding\'s list while it is off', !(await api('/kybernos/domains')).json.packs.some((p) => p.id === 'livevet'))
+  await switchReady()
   await press('[data-kb="plugin-fiche"] [data-kb="plugin-switch"]')
-  check('and switching it on again brings it back', await until(`!!/Active/.test((document.querySelector('[data-kb="plugin-fiche"] .kbsu-hero') || {}).innerText || '')`, 20000) && (readProfile().dsh?.profile?.bundles ?? []).includes(NAME))
+  check('and switching it on again brings it back', await until(`/Active|Actif/.test((document.querySelector('[data-kb="plugin-fiche"] .kbsu-hero') || {}).innerText || '')`, 20000) && (readProfile().dsh?.profile?.bundles ?? []).includes(NAME))
 
   console.log('« Add a plugin »')
   await press('[data-kb="plugin-retour"]')
@@ -184,7 +189,7 @@ try {
 
   console.log('Remove goes through DSH')
   await press('[data-kb="plugin-remove"]')
-  check('Remove asks first, and says the person\'s files are not touched', await until(`!!document.querySelector('[data-kb="plugin-remove-confirm"]')`) && /not touched/.test((await text('[data-kb="plugin-remove-confirm"]')) ?? ''))
+  check('Remove asks first, and says the person\'s files are not touched', await until(`!!document.querySelector('[data-kb="plugin-remove-confirm"]')`) && /not touched|pas touchés/.test((await text('[data-kb="plugin-remove-confirm"]')) ?? ''))
   await press('[data-kb="plugin-remove-go"]')
   check('DSH removed the package and the page is back on the list without it', await until(`!!document.querySelector('[data-kb="plugins"]') && !document.querySelector('${card('acme/live-two')}')`, 120000) && !(TWO in (readProfile().dependencies ?? {})))
 

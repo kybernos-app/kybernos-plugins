@@ -157,20 +157,47 @@ export async function runPayLive(scenes, options = {}) {
       }
       return (await schemeNow()) === want
     }
-    // The model picker of the message box, as a person uses it.
+    // The model picker of the message box (v5), as a person uses it: Auto Mode first opens on its pane, « I choose » shows
+    // the list, a click on a row only drafts the choice, and the host receives it on « Confirm » (or on the extra « Apply » step).
     const pickModel = async (name) => {
       if ((await text('.kbmsl-trigger')) === name) return true
       await press('.kbmsl-trigger')
       await settle()
-      const mark = () => val(`(() => { const e = Array.from(document.querySelectorAll('button, [role="option"], [role="menuitem"], div')).filter((x) => { const r = x.getBoundingClientRect(); return r.width > 150 && r.height > 0 && r.height < 60 && (x.innerText || '').trim().split('\\n')[0] === ${JSON.stringify(name)} })[0]; if (!e) return false; e.setAttribute('data-x-model', ${JSON.stringify(name)}); return true })()`)
+      const chooseMe = '[data-kb="model-seat-who-me"]'
+      if (await until(() => exists(chooseMe), 1500)) {
+        if (!(await press(chooseMe))) return false
+        await settle()
+      }
+      const mark = () => val(`(() => {
+        const rows = Array.from(document.querySelectorAll('[data-kbmsl-row]')).filter((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
+        let e = rows.find((x) => String((x.querySelector('.name b') || {}).textContent || '').trim() === ${JSON.stringify(name)})
+        if (!e) e = rows.find((x) => String(x.innerText || '').trim().split('\\n')[0].trim() === ${JSON.stringify(name)})
+        if (!e) return false
+        e.setAttribute('data-x-model', ${JSON.stringify(name)})
+        return true
+      })()`)
       if ((await until(mark, 4000)) !== true) {
+        await press('[data-kb="model-seat-search"]')
         await page.send('Input.insertText', { text: name })
         await settle()
         await until(mark, 4000)
       }
-      await press('[data-x-model="' + name + '"]')
-      const picked = (await until(async () => (await text('.kbmsl-trigger')) === name, 6000)) === true
-      if (await exists('.kbmsl-menu')) await pressKey('Escape')
+      if (!(await press('[data-x-model="' + name + '"]'))) return false
+      await settle()
+      const confirm = '[data-kb="model-seat-confirm"]'
+      if (await until(() => exists(confirm), 3000)) {
+        if (!(await press(confirm))) return false
+        await settle()
+      }
+      const askApply = '[data-kb="model-seat-ask-apply"]'
+      if (await until(async () => (await exists(askApply)) || !(await exists('.kbmsl-menu')), 2500)) {
+        if (await exists(askApply)) {
+          if (!(await press(askApply))) return false
+          await settle()
+        }
+      }
+      const picked = (await until(async () => (await text('.kbmsl-trigger')) === name, 10000)) === true
+      if (!picked && await exists('.kbmsl-menu')) await pressKey('Escape')
       return picked
     }
     // A spinner or a tick the shell's rounded-square corners would turn into a squircle.
