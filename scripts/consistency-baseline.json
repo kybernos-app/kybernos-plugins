@@ -3,6 +3,7 @@
   "cssPrefixes": {
     "kapg": [
       "kybernos-adaptive-ui",
+      "kybernos-plugin",
       "kybernos-webapp-creator"
     ],
     "kas": [
@@ -57,6 +58,10 @@
       "kybernos-cloud",
       "kybernos-plugin"
     ],
+    "kbch": [
+      "kybernos-changes",
+      "kybernos-plugin"
+    ],
     "kbcl": [
       "kybernos-call",
       "kybernos-mobile"
@@ -64,6 +69,14 @@
     "kbcp": [
       "kybernos-composio",
       "kybernos-mobile"
+    ],
+    "kbdb": [
+      "kybernos-dashboards",
+      "kybernos-plugin"
+    ],
+    "kbdoc": [
+      "kybernos-documents",
+      "kybernos-plugin"
     ],
     "kbf": [
       "kybernos-cloud",
@@ -102,8 +115,16 @@
       "kybernos-models",
       "kybernos-plugin"
     ],
+    "kbmo": [
+      "kybernos-modeleur",
+      "kybernos-plugin"
+    ],
     "kbmp": [
       "kybernos-models",
+      "kybernos-plugin"
+    ],
+    "kbmt": [
+      "kybernos-motion",
       "kybernos-plugin"
     ],
     "kbnm": [
@@ -114,11 +135,19 @@
       "kybernos-mobile",
       "kybernos-plugin"
     ],
+    "kbrec": [
+      "kybernos-db",
+      "kybernos-plugin"
+    ],
     "kbs": [
       "kybernos-mobile",
       "kybernos-plugin",
       "kybernos-sessions",
       "kybernos-skills"
+    ],
+    "kbsd": [
+      "kybernos-plugin",
+      "kybernos-slides"
     ],
     "kbsf": [
       "kybernos-mobile",
@@ -129,6 +158,10 @@
       "kybernos-plugin",
       "kybernos-slash"
     ],
+    "kbsm": [
+      "kybernos-plugin",
+      "kybernos-summary"
+    ],
     "kbt": [
       "kybernos-plugin",
       "kybernos-skills"
@@ -137,8 +170,20 @@
       "kybernos-plugin",
       "kybernos-theme"
     ],
+    "kbtk": [
+      "kybernos-plugin",
+      "kybernos-team-chat"
+    ],
     "kbv": [
       "kybernos-mobile",
+      "kybernos-plugin"
+    ],
+    "kbwc": [
+      "kybernos-plugin",
+      "kybernos-webapp-creator"
+    ],
+    "kc": [
+      "kybernos-adaptive-ui",
       "kybernos-plugin"
     ],
     "kf": [
@@ -148,6 +193,14 @@
     ],
     "kml": [
       "kybernos-modeles-locaux",
+      "kybernos-plugin"
+    ],
+    "ktv": [
+      "kybernos-adaptive-ui",
+      "kybernos-plugin"
+    ],
+    "kyo": [
+      "kybernos-office",
       "kybernos-plugin"
     ]
   },
@@ -401,6 +454,9 @@
     "var(--kb-fs-12,12px)",
     "var(--kb-fs-13,13px)",
     "var(--kb-fs-14,14px)",
+    "var(--kb-fs-lg)",
+    "var(--kb-fs-md)",
+    "var(--kb-fs-xs)",
     "var(--kb-fs-xs, 12px)",
     "var(--kb-nav-fs)",
     "var(--kb-nav-fs,13px)",

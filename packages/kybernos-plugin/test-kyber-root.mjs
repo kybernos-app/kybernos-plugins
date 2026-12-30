@@ -42,10 +42,15 @@ const createStart = host.indexOf('const createKyber = async (args) => {')
 const createBody = host.slice(createStart, host.indexOf('\n    const ', createStart + 40))
 check('and nothing of the old workspace-only choice is left in it (an undefined name made the route fail once)', createBody.length > 2000 && !/\bwsRoot\b/.test(createBody) && createBody.includes('rootId: target.id'), createBody.length)
 const kit = client.slice(client.indexOf('const installOne = async (row) => {'), client.indexOf('const remember = (row) => {'))
-check('the starter kit asks for the home store', kit.includes("host.call('kybers/create'") && /\bhome: true\b/.test(kit), kit.length)
-check('nothing else asks for it on a desktop (the Teams page still writes into the project)', (client.match(/home: true/g) || []).length === 1)
+// Only creation requests choose storage. A navigation row can also mark itself as Home.
+const requests = client.match(/host\.call\(\s*['"]kybers\/create['"]\s*,\s*\{[\s\S]*?\}\s*\)[ \t]*;?$/gm) || []
+const calls = client.match(/host\.call\(\s*['"]kybers\/create['"]/g) || []
+check('all three creation requests are inspected', requests.length === 3 && calls.length === requests.length, requests.length)
+const alwaysHome = requests.filter(r => /\bhome\s*:\s*true\b/.test(r))
+check('the starter kit asks for the home store', alwaysHome.some(r => kit.includes(r)), kit.length)
+check('nothing else asks for it on a desktop (the Teams page still writes into the project)', alwaysHome.length === 1)
 // A phone has no project: what is installed from the Marketplace or cloned goes to the person's home, where the Danger Zone can remove it (recette 2026-11-08, N5)
-const phoneHome = client.match(/home: kbOnPhone\(\) \? true : undefined,/g) || []
+const phoneHome = requests.filter(r => /\bhome:\s*kbOnPhone\(\) \? true : undefined,/.test(r))
 check('on a phone, installing a template and cloning a team ask for the home store', phoneHome.length === 2, phoneHome.length)
 check('...and the request carries `home` only as the boolean true, so a desktop sends nothing (JSON drops undefined)', JSON.stringify({ home: undefined, name: 'x' }) === '{"name":"x"}')
 
