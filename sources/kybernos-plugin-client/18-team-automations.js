@@ -1102,9 +1102,15 @@
 
     // Home is a projection, never a second task store. Rows navigate only;
     // approvals and execution stay behind the existing detail-page checks.
-    const KbAutomationHomeGroup = ({ title, rows, onOpen, activity }) => {
+    const KbAutomationHomeGroup = ({ title, rows, onOpen, activity, empty }) => {
       const [limit, setLimit] = React.useState(5)
-      if (rows.length === 0) return null
+      if (rows.length === 0) {
+        return empty !== undefined && empty !== null && empty !== ''
+          ? h('section', { className: 'kba-card kba-jcard kba-home-group' },
+            h('h2', null, title),
+            h('p', { className: 'kba-home-empty', 'data-kb': 'home-nothing-waiting' }, empty))
+          : null
+      }
       return h('section', { className: 'kba-card kba-jcard kba-home-group' },
         h('h2', null, title),
         rows.slice(0, limit).map((row) => {
@@ -1116,16 +1122,83 @@
         }),
         rows.length > 5 ? h('button', { type: 'button', className: 'kba-btn', onClick: () => setLimit(limit < rows.length ? limit + 10 : 5) }, kbt(limit < rows.length ? 'tasks.home.more' : 'tasks.home.less')) : null)
     }
-    const KbAutomationHome = ({ tasks, sums, onOpen, onList, moduleFrame }) => {
+    // The shared explanation of the three guarantees behind a new automation: checks, a trial where nothing leaves, then the person's yes.
+    const KbAutoHowDialog = ({ onClose }) => {
+      React.useEffect(() => {
+        const onKey = (e) => { if (e !== null && e.key === 'Escape') { e.stopPropagation(); onClose() } }
+        document.addEventListener('keydown', onKey, true)
+        return () => document.removeEventListener('keydown', onKey, true)
+      }, [])
+      const row = (k, icon, title, desc) => h('div', { key: k, className: 'kba-how-row' },
+        h('span', { className: 'kba-ob-icon' }, Icon(icon, 18)),
+        h('div', { className: 'kba-how-txt' }, h('b', null, title), h('span', null, desc)))
+      return h('div', { className: 'kb-task-modal-scrim', onMouseDown: (e) => { if (e !== null && e.target === e.currentTarget) onClose() } },
+        h('div', { className: 'kb-task-modal kb-task-confirm', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'kba-how-title', 'data-kb': 'automation-how' },
+          h('h3', { id: 'kba-how-title' }, Icon('zap', 16), kbt('tasks.home.how.title')),
+          h('div', { className: 'kba-how-list' },
+            row('checks', 'list', kbt('tasks.home.how.checks'), kbt('tasks.home.how.checks.d')),
+            row('trial', 'shield', kbt('tasks.home.how.trial'), kbt('tasks.home.how.trial.d')),
+            row('yes', 'check', kbt('tasks.home.how.yes'), kbt('tasks.home.how.yes.d'))),
+          h('div', { className: 'kb-task-foot' },
+            h('button', { type: 'button', className: 'kb-task-btn', autoFocus: true, onClick: onClose }, kbt('tasks.home.how.close')))))
+    }
+    const KbAutomationHome = (props) => {
+      const { tasks, sums, onOpen, onList, moduleFrame } = props
       const data = kbAutomationHome(tasks, Date.now(), sums)
-      const group = (title, rows, activity) => h(KbAutomationHomeGroup, { title, rows, onOpen, activity })
+      const suggested = (Array.isArray(props.suggestions) ? props.suggestions : []).filter((t) => t !== null && typeof t === 'object').slice(0, 2)
+      const initiatives = (Array.isArray(props.initiatives) ? props.initiatives : []).filter((it) => it !== null && typeof it === 'object')
+      const initShown = initiatives.slice(0, Math.max(0, 2 - suggested.length))
+      const waitingTotal = typeof props.waitingCount === 'number' && Number.isFinite(props.waitingCount) ? props.waitingCount : suggested.length + initiatives.length
+      const shown = suggested.length + initShown.length
+      const group = (title, rows, activity, empty) => h(KbAutomationHomeGroup, { title, rows, onOpen, activity, empty })
+      const ideaRow = (t) => {
+        const sum = kbSuggestionSummary(t)
+        const why = sum.why !== '' ? sum.why : sum.what
+        return h('div', { key: 'idea-' + t.id, className: 'kba-idea', 'data-kb': 'home-idea' },
+          h('div', { className: 'kba-idea-main' },
+            h('strong', { className: 'kba-idea-t' }, t.name),
+            why !== '' ? h('span', { className: 'kba-idea-s' }, why) : null),
+          h('div', { className: 'kba-idea-acts' },
+            h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'home-idea-no', onClick: () => { if (typeof props.onDiscardSuggestion === 'function') props.onDiscardSuggestion(t.id) } }, kbt('tasks.home.ideas.no')),
+            h('button', { type: 'button', className: 'kba-btn pri', 'data-kb': 'home-idea-add', onClick: () => { if (typeof props.onAcceptSuggestion === 'function') props.onAcceptSuggestion(t.id) } }, kbt('tasks.sug.add'))))
+      }
+      const initRow = (it) => {
+        const ev = it.evidence !== null && typeof it.evidence === 'object' ? it.evidence : {}
+        const proof = [Number.isFinite(ev.n) && ev.n > 0 ? String(ev.n) : '', typeof ev.span === 'string' ? ev.span : '', typeof ev.where === 'string' ? ev.where : ''].filter((s) => s !== '').join(' · ')
+        return h('div', { key: 'init-' + it.id, className: 'kba-idea', 'data-kb': 'home-idea' },
+          h('div', { className: 'kba-idea-main' },
+            h('strong', { className: 'kba-idea-t' }, it.title),
+            proof !== '' ? h('span', { className: 'kba-idea-s' }, proof) : null),
+          h('div', { className: 'kba-idea-acts' },
+            h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'home-idea-review', onClick: () => { if (typeof props.onSuggestions === 'function') props.onSuggestions() } }, kbt('tasks.home.ideas.review'))))
+      }
+      const ideasCard = h('section', { className: 'kba-card kba-jcard kba-home-group kba-ideas', 'data-kb': 'home-ideas' },
+        h('h2', null, kbt('tasks.home.ideas.title')),
+        waitingTotal === 0 || shown === 0
+          ? h('p', { className: 'kba-home-empty', 'data-kb': 'home-ideas-empty' }, kbt('tasks.home.ideas.empty'))
+          : h(React.Fragment, null, suggested.map(ideaRow), initShown.map(initRow)),
+        waitingTotal > shown ? h('button', { type: 'button', className: 'kba-btn kba-idea-more', 'data-kb': 'home-ideas-all', onClick: () => { if (typeof props.onSuggestions === 'function') props.onSuggestions() } }, kbt('tasks.home.ideas.all')) : null)
+      const startStep = (n, key, onClick, primary) => h('li', { key, className: 'kba-home-step', 'data-kb': 'home-start-' + key },
+        h('span', { className: 'kba-home-num', 'aria-hidden': 'true' }, String(n)),
+        h('span', { className: 'kba-home-steptxt' },
+          h('strong', null, kbt('tasks.home.start.' + key + '.title')),
+          h('span', null, kbt('tasks.home.start.' + key + '.desc'))),
+        h('button', { type: 'button', className: 'kba-btn' + (primary ? ' pri' : ''), 'data-kb': 'home-start-' + key + '-btn', onClick }, kbt('tasks.home.start.' + key + '.btn')))
+      const startCard = h('section', { className: 'kba-card kba-jcard kba-home-group kba-start', 'data-kb': 'home-start' },
+        h('h2', null, kbt('tasks.home.start.title')),
+        h('ol', { className: 'kba-home-steps' },
+          startStep(1, 'step1', () => { if (typeof props.onTell === 'function') props.onTell() }, true),
+          startStep(2, 'step2', () => { if (typeof props.onTemplates === 'function') props.onTemplates() }, false),
+          startStep(3, 'step3', () => { if (typeof props.onHow === 'function') props.onHow() }, false)))
       if (moduleFrame === true) {
         // Decisions precede the summary. Only show figures derived from this snapshot.
         const kpi = (label, value) => h('div', { className: 'kba-kpi', key: label },
           h('span', { className: 'kba-kpi-l' }, label),
           h('strong', { className: 'kba-kpi-v' }, String(value)))
         return h('div', { className: 'kba-home kba-home-module', 'data-kb': 'automation-home' },
-          group(kbt('tasks.home.attention'), data.attention),
+          group(kbt('tasks.home.waiting'), data.attention, false, kbt('tasks.home.nothingWaiting')),
+          ideasCard,
+          startCard,
           h('div', { className: 'kba-home-kpis', 'data-kb': 'automation-home-kpis' },
             kpi(kbt('tasks.module.yours'), data.total),
             kpi(kbt('tasks.home.attention'), data.attention.length),
@@ -1138,7 +1211,9 @@
           group(kbt('tasks.home.recent'), data.recent, true))
       }
       return h('div', { className: 'kba-home', 'data-kb': 'automation-home' },
-        group(kbt('tasks.home.attention'), data.attention),
+        group(kbt('tasks.home.waiting'), data.attention, false, kbt('tasks.home.nothingWaiting')),
+        ideasCard,
+        startCard,
         h('button', { type: 'button', className: 'kba-jrow kba-card', onClick: onList },
           h('strong', null, kbt('tasks.home.enabled').replace('{enabled}', String(data.enabled)).replace('{total}', String(data.total))),
           h('span', { className: 'kba-jwhen' }, kbt('tasks.tab.yours'))),
@@ -1625,6 +1700,9 @@
       const guidePair = React.useState(false)
       const guide = guidePair[0]
       const setGuide = guidePair[1]
+      const howOpenPair = React.useState(false)
+      const howOpen = howOpenPair[0]
+      const setHowOpen = howOpenPair[1]
       const deadRef = React.useRef(false)
       const msgTimer = React.useRef(null)
       // Redraws when the menu's watcher learns that a run started or ended.
@@ -2167,14 +2245,58 @@
         const viewBtns = [viewBtn('flow', 'flowView'), viewBtn('text', 'textView'), viewBtn('code', 'codeView')]
         const frame = (inner) => h('div', { className: 'kbfc kbfc-frame', 'data-kb': 'flow-frame' }, h('div', { className: 'kbfc-body' }, inner), h('div', { className: 'kbfc-tools' }, viewBtns), h('span', { className: 'kbfc-note' }, kbt('tasks.flow.hint')))
         const folderOf = (() => { const c = kbWsChoice(t.workspaceHint, kbPinsSnapshots().items); return c.kind === 'ws' ? c.name : kbt(c.kind === 'gone' ? 'tasks.ws.meta.gone' : 'tasks.ws.meta.dedicated') })()
-        const bodyEl = tab === 'versions' ? h(KbTaskVersions, { key: t.id, task: t, onCreated: refresh, notify: toast }) : tab === 'overview'
-          ? h(KbAutoSheet, { key: t.id, task: t, uses: wfUses, sums: wfSums, logos: appLogos, scheduleLabel: kbScheduleLabel(t), nextRun: t.nextRun ? kbWhenOf(t.nextRun) : '', machineTz: kbMachineTz(), folderText: folderOf, steps: kbTaskSteps(t).length,
-            onEditChat: () => editInChat(t), onEditText: () => { setView('text'); setTab('flow'); setNodeSel(null) }, onEdit: () => setModal(t), onWorkflow: () => setTab('flow'), onSessions: () => setTab('sessions'),
-            onCreateHook: () => { setTab('flow'); genHook() }, onShowHook: () => { setTab('flow'); setNodeSel('hook') },
-            whereBody: h(KbWhereTab, { key: t.id, bare: true, task: t, computers: computersPair[0].list, connected: computersPair[0].connected === true, tasks: tasks,
-              link: (cloud, onLinked) => cloudLink(t.id, cloud, onLinked),
-              setTeam: async (team) => { let r = null; try { r = await host.call('kybers/tasks', { action: 'team-set', id: t.id, team }) } catch (e) { r = null } return r !== null && r !== undefined && r.ok === true },
-              onChanged: refresh }) })
+        const sheetProps = { key: t.id, task: t, uses: wfUses, sums: wfSums, logos: appLogos, scheduleLabel: kbScheduleLabel(t), nextRun: t.nextRun ? kbWhenOf(t.nextRun) : '', machineTz: kbMachineTz(), folderText: folderOf, steps: kbTaskSteps(t).length,
+          onEditChat: () => editInChat(t), onEditText: () => { setView('text'); setTab('flow'); setNodeSel(null) }, onEdit: () => setModal(t), onWorkflow: () => setTab('flow'), onSessions: () => setTab('sessions'),
+          onCreateHook: () => { setTab('flow'); genHook() }, onShowHook: () => { setTab('flow'); setNodeSel('hook') },
+          whereBody: h(KbWhereTab, { key: t.id, bare: true, task: t, computers: computersPair[0].list, connected: computersPair[0].connected === true, tasks: tasks,
+            link: (cloud, onLinked) => cloudLink(t.id, cloud, onLinked),
+            setTeam: async (team) => { let r = null; try { r = await host.call('kybers/tasks', { action: 'team-set', id: t.id, team }) } catch (e) { r = null } return r !== null && r !== undefined && r.ok === true },
+            onChanged: refresh }) }
+        const autoSettings = kbAutoSheetOf(t)
+        const autoRow = (k, label, value, extra) => h('div', { key: k, className: 'kba-autoset-row', 'data-kb': 'detail-setting-' + k },
+          h('span', { className: 'kba-autoset-k' }, label),
+          h('span', { className: 'kba-autoset-v' }, value),
+          extra || null)
+        const versionsAllowed = moduleMode && !t.cloud && !t.published && !t.suggested && !kbIsReminder(t)
+        const autoSettingsEl = h('div', { className: 'kba-autoset', 'data-kb': 'detail-settings' },
+          h('section', { className: 'kba-card kba-sheet-card' },
+            h('div', { className: 'kba-sheet-ch' }, Icon('settings', 15), h('span', null, kbt('tasks.autoset.title'))),
+            h('div', { className: 'kba-autoset-rows' },
+              autoRow('name', kbt('tasks.autoset.name'), kbCoreName(t, kbTplPick) || t.id, h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'detail-setting-edit', onClick: () => setModal(t) }, kbt('tasks.autoset.edit'))),
+              autoRow('schedule', kbt('tasks.autoset.schedule'), kbScheduleLabel(t)),
+              autoRow('workspace', kbt('tasks.autoset.workspace'), folderOf),
+              autoRow('chat', kbt('tasks.autoset.chat'), autoSettings.chat === 'home' ? kbt('tasks.autoset.chat.same') : kbt('tasks.autoset.chat.new')))),
+          h('section', { className: 'kba-card kba-sheet-card' },
+            h('div', { className: 'kba-sheet-ch' }, Icon('monitor', 15), h('span', null, kbt('tasks.autoset.where'))),
+            h('div', { className: 'kba-autoset-body' }, sheetProps.whereBody)),
+          h('section', { className: 'kba-card kba-sheet-card' },
+            h('div', { className: 'kba-sheet-ch' }, Icon('link', 15), h('span', null, kbt('tasks.autoset.webhook'))),
+            h('div', { className: 'kba-autoset-acts' },
+              autoSettings.hooked
+                ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'detail-hook-show', onClick: () => { setTab('flow'); setNodeSel('hook') } }, kbt('tasks.autoset.hook.show'))
+                : h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'detail-hook-create', onClick: () => { setTab('flow'); genHook() } }, kbt('tasks.autoset.hook.create')))),
+          h('section', { className: 'kba-card kba-sheet-card' },
+            h('div', { className: 'kba-sheet-ch' }, Icon('copy', 15), h('span', null, kbt('tasks.autoset.copy'))),
+            h('div', { className: 'kba-autoset-acts' },
+              h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'detail-clone', onClick: () => cloneTask({ _t: t, name: kbCoreName(t, kbTplPick) || t.id }) }, kbt('tasks.autoset.duplicate')),
+              h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'detail-export', onClick: () => exportTask({ _t: t, name: kbCoreName(t, kbTplPick) || t.id }) }, kbt('tasks.autoset.export')))),
+          h('section', { className: 'kba-card kba-sheet-card' },
+            h('div', { className: 'kba-sheet-ch' }, Icon('trash', 15), h('span', null, kbt('tasks.autoset.danger'))),
+            h('div', { className: 'kba-autoset-acts' },
+              h('button', { type: 'button', className: 'kba-btn kba-danger', 'data-kb': 'detail-delete', onClick: () => askDelete(t.id, kbCoreName(t, kbTplPick) || t.id, kbCoreOf(t) !== null) }, kbt('tasks.autoset.delete')))),
+          versionsAllowed
+            ? h('section', { className: 'kba-card kba-sheet-card', 'data-kb': 'detail-versions' },
+              h('div', { className: 'kba-sheet-ch' }, Icon('gitBranch', 15), h('span', null, kbt('tasks.autoset.versions'))),
+              h(KbTaskVersions, { key: t.id, task: t, onCreated: refresh, notify: toast }))
+            : null)
+        const tabRunsCount = kbt('tasks.tab.sessions').replace('{n}', String(t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' ? kbwRunsFor(cloudRunsPair[0][t.cloud.computerId], t.id).length : kbRunsOf(t.history).length))
+        const tabRunsLabel = kbt('tasks.tab.runsCount').replace('{n}', String(t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' ? kbwRunsFor(cloudRunsPair[0][t.cloud.computerId], t.id).length : kbRunsOf(t.history).length))
+        const bodyEl = tab === 'overview'
+          ? h(KbAutoSheet, sheetProps)
+          : tab === 'safety'
+          ? h(KbAutoSheet, Object.assign({}, sheetProps, { key: t.id + '-safety', only: ['safety', 'cost'] }))
+          : tab === 'settings'
+          ? autoSettingsEl
           : tab === 'sessions'
           ? (() => {
             const localPane = h(KbRunsPane, {
@@ -2262,45 +2384,50 @@
             onRefuse: () => gateAskRefuse(t),
           }),
           h('div', { className: 'kba-sub', role: 'tablist', 'data-kb': 'detail-tabs' },
-            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'overview' ? 'true' : 'false', className: tab === 'overview' ? 'on' : '', 'data-kb': 'tab-overview', onClick: () => setTab('overview') }, kbe('Overview')),
-            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'flow' ? 'true' : 'false', className: tab === 'flow' ? 'on' : '', 'data-kb': 'tab-flow', onClick: () => setTab('flow') }, kbt('tasks.tab.workflow')),
-            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'sessions' ? 'true' : 'false', className: tab === 'sessions' ? 'on' : '', 'data-kb': 'tab-sessions', onClick: () => setTab('sessions') }, kbt('tasks.tab.sessions').replace('{n}', String(t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' ? kbwRunsFor(cloudRunsPair[0][t.cloud.computerId], t.id).length : kbRunsOf(t.history).length))),
-            moduleMode && !t.cloud && !t.published && !t.suggested && !kbIsReminder(t) ? h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'versions', className: tab === 'versions' ? 'on' : '', 'data-kb': 'tab-versions', onClick: () => setTab('versions') }, kbt('tasks.versions.title')) : null),
+            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'overview' ? 'true' : 'false', className: tab === 'overview' ? 'on' : '', 'data-kb': 'tab-overview', onClick: () => setTab('overview') }, kbt('tasks.tab.overview')),
+            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'flow' ? 'true' : 'false', className: tab === 'flow' ? 'on' : '', 'data-kb': 'tab-flow', onClick: () => setTab('flow') }, kbt('tasks.tab.steps')),
+            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'sessions' ? 'true' : 'false', className: tab === 'sessions' ? 'on' : '', 'data-kb': 'tab-sessions', 'aria-label': tabRunsLabel, title: tabRunsCount, onClick: () => setTab('sessions') }, kbt('tasks.tab.runs')),
+            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'safety' ? 'true' : 'false', className: tab === 'safety' ? 'on' : '', 'data-kb': 'tab-safety', onClick: () => setTab('safety') }, kbt('tasks.tab.safety')),
+            h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'settings' ? 'true' : 'false', className: tab === 'settings' ? 'on' : '', 'data-kb': 'tab-settings', onClick: () => setTab('settings') }, kbt('tasks.tab.settings'))),
           h('div', { className: 'kba-body' }, bodyEl),
           (msg !== null ? h('div', { className: 'kba-toast', role: 'status' }, h('span', { className: 'kba-kdot ok' }), h('span', { style: { flex: 1 } }, msg), h('button', { type: 'button', 'aria-label': kbt('tasks.dismiss'), onClick: () => setMsg(null) }, '\u2715')) : null),
           (confirmAsk !== null ? h(KbConfirm, { title: confirmAsk.title, body: confirmAsk.body, confirmLabel: confirmAsk.confirmLabel, onConfirm: confirmAsk.onConfirm, onClose: () => setConfirm(null) }) : null),
           (modal !== null ? h(KbTaskModal, { task: modal, onClose: () => setModal(null), onSaved: (m) => { setModal(null); toast(m); refresh() } }) : null))
       }
 
-      // ── accueil « première automation » (port maquette d'onboarding)
-      // Trois portes (planification, déclencheur, avancé) qui mènent toutes à
-      // l'entretien automation-creator dans un chat : l'accueil remplace la
-      // liste quand elle est VIDE, et le bouton Aide ( ? ) de l'en-tête le
-      // rouvre au-dessus de la liste.
+      // Start Here (the onboarding shown to an empty account and reopened by 「 ? 」):
+      // three steps that match the 28 December mockup. Every action really exists:
+      // Tell Kaby opens the automation-creator chat, See the templates opens Discover,
+      // and How it works shows the checks, the trial and the person's yes.
       const debuterAutomation = () => {
         try { kbStartChatText(kbt('tasks.wiz.chat.launch')) } catch (e) { /* chat unavailable: nothing else to open */ }
       }
-      const kbaOnboard = (avecFermeture) => h('section', { className: 'kba-onboard', 'data-kb': 'automations-onboarding', 'aria-label': kbe('Create your first automation') },
+      const kbaOnboard = (avecFermeture) => h('section', { className: 'kba-onboard', 'data-kb': 'automations-onboarding', 'aria-label': kbt('tasks.onboard.aria') },
         (avecFermeture === true ? h('button', { type: 'button', className: 'kba-ob-close', 'data-kb': 'automation-help-close', 'aria-label': kbt('tasks.help.close'), title: kbt('tasks.help.close'), onClick: () => setGuide(false) }, '\u2715') : null),
-        h('h2', { className: 'kba-ob-title' }, kbe('Create your first automation')),
+        h('span', { className: 'kba-ob-badge', 'aria-hidden': 'true' }, Icon('bot', 18)),
+        h('h2', { className: 'kba-ob-title' }, kbt('tasks.home.start.title')),
         (avecFermeture === true ? h('p', { className: 'kba-ob-sub kba-ob-lead', 'data-kb': 'automation-help-lead' }, kbt('tasks.subtitle')) : null),
-        h('p', { className: 'kba-ob-sub', 'data-kb': 'automation-onboard-sub' }, kbe('Schedule recurring work, trigger on a specific event, or describe in words when your teams should act.')),
-        h('div', { className: 'kba-ob-grid' },
-          h('button', { type: 'button', className: 'kba-ob-card', 'data-kb': 'onboard-schedule', onClick: debuterAutomation },
-            h('span', { className: 'kba-ob-icon' }, Icon('clock', 18)),
-            h('span', { className: 'kba-ob-h' }, kbe('Scheduling')),
-            h('span', { className: 'kba-ob-p' }, kbe('Automate recurring work: pick when and how often the team should run.'))),
-          h('button', { type: 'button', className: 'kba-ob-card', 'data-kb': 'onboard-trigger', onClick: debuterAutomation },
-            h('span', { className: 'kba-ob-icon' }, Icon('zap', 18)),
-            h('span', { className: 'kba-ob-h' }, kbe('Trigger')),
-            h('span', { className: 'kba-ob-p' }, kbe('Pick an event and define what the team does when it happens.'))),
-          h('button', { type: 'button', className: 'kba-ob-card', 'data-kb': 'onboard-advanced', onClick: debuterAutomation },
-            h('span', { className: 'kba-ob-icon' }, Icon('sparkles', 18)),
-            h('span', { className: 'kba-ob-h' }, kbe('Advanced automation'), h('span', { className: 'kba-ob-beta' }, kbe('Beta'))),
-            h('span', { className: 'kba-ob-p' }, kbe('Describe in words when the team should act and what it should do.')))),
-        h('div', { className: 'kba-ob-cta' },
-          h('button', { type: 'button', className: 'kba-new-btn', 'data-kb': 'new-automation-onboard', onClick: debuterAutomation }, kbe('Get started')),
-          h('span', { className: 'kba-ob-ctanote', 'data-kb': 'automation-onboard-note' }, kbe('The guided assistant asks the questions, drafts the workflow text, then saves the real task.'))))
+        h('p', { className: 'kba-ob-sub', 'data-kb': 'automation-onboard-sub' }, kbt('tasks.onboard.sub')),
+        h('ol', { className: 'kba-ob-steps' },
+          h('li', { className: 'kba-ob-step', 'data-kb': 'onboard-tell' },
+            h('span', { className: 'kba-ob-num', 'aria-hidden': 'true' }, '1'),
+            h('span', { className: 'kba-ob-steptxt' },
+              h('strong', null, kbt('tasks.home.start.step1.title')),
+              h('span', null, kbt('tasks.home.start.step1.desc'))),
+            h('button', { type: 'button', className: 'kba-btn pri', 'data-kb': 'new-automation-onboard', onClick: debuterAutomation }, kbt('tasks.home.start.step1.btn'))),
+          h('li', { className: 'kba-ob-step', 'data-kb': 'onboard-templates' },
+            h('span', { className: 'kba-ob-num', 'aria-hidden': 'true' }, '2'),
+            h('span', { className: 'kba-ob-steptxt' },
+              h('strong', null, kbt('tasks.home.start.step2.title')),
+              h('span', null, kbt('tasks.home.start.step2.desc'))),
+            h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'onboard-templates-btn', onClick: () => { setGuide(false); setSection('discover') } }, kbt('tasks.home.start.step2.btn'))),
+          h('li', { className: 'kba-ob-step', 'data-kb': 'onboard-how' },
+            h('span', { className: 'kba-ob-num', 'aria-hidden': 'true' }, '3'),
+            h('span', { className: 'kba-ob-steptxt' },
+              h('strong', null, kbt('tasks.home.start.step3.title')),
+              h('span', null, kbt('tasks.home.start.step3.desc'))),
+            h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'onboard-how-btn', onClick: () => setHowOpen(true) }, kbt('tasks.home.start.step3.btn')))),
+        h('span', { className: 'kba-ob-ctanote', 'data-kb': 'automation-onboard-note' }, kbt('tasks.onboard.note')))
 
       // ── écran liste : tâches réelles uniquement
       // Action primaire du gabarit : `trailing` de la barre quand elle est là,
@@ -2354,13 +2481,24 @@
         : null
       const mainContent = (
         (section === 'suggestions' ? (sug.length === 0 && initEl === null ? h('div', { className: 'kba-card' }, h('div', { className: 'kba-empty', 'data-kb': 'suggestions-empty' }, kbt('tasks.sug.tabempty'))) : null)
-          : section === 'settings' ? h(KbAutomationsSettings)
+          : section === 'settings' ? h(KbAutomationsSettings, {
+            onOpenRules: () => { setDetail(null); setNodeSel(null); setSection('rules') },
+            onOpenTeam: team.phase !== 'absent' ? () => { setDetail(null); setNodeSel(null); setSection('team') } : null,
+            teamPending: team.phase === 'ready' && team.counts ? team.counts.pending : 0,
+          })
           : moduleMode && section !== 'discover' && section !== 'team' && loadErr !== null ? kbaLoadError()
           : moduleMode && (section === 'rules' || section === 'journal') && tasks === null ? kbaSkeleton()
           : section === 'rules' ? h(KbAutomationRules, { items, refresh, onOpen: (id) => { setDetail(id); setTab('overview'); setNodeSel(null) } })
           : section === 'home' && loadErr !== null ? kbaLoadError()
-          : section === 'home' && list.length > 0 ? h(KbAutomationHome, {
+          : section === 'home' && (list.length > 0 || sug.length > 0 || initWaiting > 0) ? h(KbAutomationHome, {
             tasks: items.map((item) => ({ ...item._t, name: item.name })), sums: listSums, onList: () => setSection('yours'), moduleFrame: moduleMode,
+            suggestions: sug, initiatives: initView.items, waitingCount,
+            onTell: debuterAutomation,
+            onTemplates: () => { setGuide(false); setDetail(null); setNodeSel(null); setSection('discover') },
+            onHow: () => setHowOpen(true),
+            onSuggestions: () => { setDetail(null); setNodeSel(null); setSection('suggestions') },
+            onAcceptSuggestion: (id) => act('accept', id),
+            onDiscardSuggestion: (id) => act('delete', id),
             onOpen: (row) => {
               const task = list.find((entry) => entry.id === row.id)
               if (!task) return
@@ -2401,6 +2539,7 @@
       const autoToasts = [
         (msg !== null ? h('div', { className: 'kba-toast', role: 'status' }, h('span', { className: 'kba-kdot ok' }), h('span', { style: { flex: 1 } }, msg), h('button', { type: 'button', 'aria-label': kbt('tasks.dismiss'), onClick: () => setMsg(null) }, '\u2715')) : null),
         (confirmAsk !== null ? h(KbConfirm, { title: confirmAsk.title, body: confirmAsk.body, confirmLabel: confirmAsk.confirmLabel, onConfirm: confirmAsk.onConfirm, onClose: () => setConfirm(null) }) : null),
+        (howOpen === true ? h(KbAutoHowDialog, { onClose: () => setHowOpen(false) }) : null),
         (modal !== null ? h(KbTaskModal, { task: modal, onClose: () => setModal(null), onSaved: (m, extra) => { setModal(null); toast(m); refresh(); if (extra !== null && extra !== undefined && typeof extra.openWebhookOf === 'string') { setDetail(extra.openWebhookOf); setTab('flow'); setView('flow'); setNodeSel('hook') } } }) : null),
       ]
       // The module frame: the same rail and header as the native app screens, drawn by the shared pure renderers.
@@ -2423,12 +2562,9 @@
         const teamPending = team.phase === 'ready' && team.counts ? team.counts.pending : 0
         const sideRows = [
           { html: sideRow('home', 'house', kbt('tasks.home.title')), home: true },
-          waitingCount > 0 ? { html: sideRow('suggestions', 'bookOpen', kbt('tasks.tab.suggestions').replace('{n}', String(waitingCount)), waitingCount) } : null,
           { html: sideRow('yours', 'zap', kbt('tasks.module.yours')) },
-          team.phase !== 'absent' ? { html: sideRow('team', 'users', kbt('kbta.team'), teamPending) } : null,
-          { html: sideRow('journal', 'activity', kbt('tasks.module.journal')) },
+          { html: sideRow('journal', 'activity', kbt('tasks.tab.runs')) },
           { html: sideRow('calendar', 'calendar', kbt('tb.view.calendar')) },
-          { html: sideRow('rules', 'sliders', kbt('tasks.module.rules')) },
           { html: sideRow('discover', 'layers', kbt('tasks.module.discover')) },
           { html: sideRow('settings', 'settings', kbt('tasks.module.settings')) },
         ].filter(Boolean)

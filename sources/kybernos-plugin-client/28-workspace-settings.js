@@ -1247,6 +1247,27 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-home .kba-btn{align-self:center;margin:0;min-height:36px}
 .kba-home>.kba-card.kba-jrow{border:1px solid var(--dsw-alias-border-l1);flex-direction:row}
 @media(max-width:600px){.kba-home .kba-btn{min-height:40px}}
+.kba-home-empty{margin:0;padding:0 16px 14px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
+.kba-idea{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--dsw-alias-border-l1);min-width:0}
+.kba-idea-main{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 240px}
+.kba-idea-t{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.kba-idea-s{font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.kba-idea-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kba-home .kba-idea-acts .kba-btn{margin:0}
+.kba-home .kba-idea-more{align-self:flex-start;margin:0 16px 12px}
+.kba-home-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;min-width:0}
+.kba-home-step{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--dsw-alias-border-l1);min-width:0}
+.kba-home-num{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:10px;background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);font-size:13px;font-weight:600}
+.kba-home-steptxt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
+.kba-home-steptxt strong{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.kba-home-steptxt span{font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.kba-home-step .kba-btn{flex:none;margin:0}
+.kba-idea-acts .kba-btn{height:auto;min-height:34px}
+.kba-how-list{display:flex;flex-direction:column;gap:12px;min-width:0}
+.kba-how-row{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.kba-how-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kba-how-txt b{font-size:13.5px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.kba-how-txt span{font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
 .kba-jcard{display:flex;flex-direction:column;padding:2px 0}
 .kba-jrow{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;width:100%;min-height:52px;padding:8px 16px;border:0;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;text-align:start;cursor:pointer}
 .kba-jrow:first-child{border-top:0}
@@ -1421,6 +1442,15 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-ob-p{margin:0;font-size:13.5px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
 .kba-ob-cta{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;row-gap:6px;margin-top:14px}
 .kba-ob-ctanote{font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-tertiary);max-width:52ch}
+.kba-ob-badge{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:12px;background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);flex:none}
+.kba-ob-steps{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:10px;width:100%;max-width:720px}
+.kba-ob-step{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);text-align:start;min-width:0}
+.kba-ob-num{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:11px;background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary);font-size:14px;font-weight:600}
+.kba-ob-steptxt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
+.kba-ob-steptxt strong{font-size:15px;font-weight:600;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.kba-ob-steptxt span{font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.kba-ob-step .kba-btn{flex:none;margin:0}
+.kba-ob-ctanote{text-align:center}
 .kba-crumb{border:0;background:transparent;color:var(--dsw-alias-label-secondary);padding:0;font:inherit;font-size:13px;cursor:pointer}
 .kba-crumb:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}
 /* détail */
@@ -1644,6 +1674,19 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kba-sheet-fold{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;font-size:13px;color:var(--dsw-alias-label-primary)}
 .kba-sheet-fold .kba-sheet-note{order:5;flex:0 0 100%}
 .kba-sheet .kba-btn{height:28px;padding:0 10px;font-size:12.5px}
+.kba-autoset{display:flex;flex-direction:column;gap:14px;min-width:0;padding-bottom:24px;overflow-y:auto}
+.kba-autoset .kba-sheet-card{padding:12px 0;gap:0}
+.kba-autoset .kba-sheet-ch{padding:0 16px 6px}
+.kba-autoset-rows{display:flex;flex-direction:column}
+.kba-autoset-row{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--dsw-alias-border-l1);min-width:0}
+.kba-autoset-k{flex:0 0 120px;font-size:12.5px;color:var(--dsw-alias-label-secondary)}
+.kba-autoset-v{flex:1 1 180px;min-width:0;font-size:13.5px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.kba-autoset-body{padding:4px 16px 12px;min-width:0}
+.kba-autoset-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px 4px}
+.kba-autoset .kba-btn{height:auto;min-height:34px}
+.kba-autoset .kba-danger{color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l1))}
+.kba-autoset .kba-versions{padding:2px 16px 8px}
+@media(max-width:600px){.kba-home-step,.kba-ob-step{align-items:flex-start}.kba-home-step .kba-btn,.kba-ob-step .kba-btn{width:100%}.kba-autoset-k{flex-basis:100%}}
 .kba-flowwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
 .kba-flowwrap>.kba-flowrow{flex:1 0 auto}
 .kba-more{position:relative;display:inline-flex}

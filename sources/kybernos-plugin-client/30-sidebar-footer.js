@@ -425,7 +425,7 @@ body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-al
     // How many runs in a row without a failure make an automation stable (the same choices as automation-settings.mjs).
     const KB_STABLE_CHOICES = [3, 5, 10, 20]
     const kbStableChoice = (n) => (KB_STABLE_CHOICES.indexOf(n) >= 0 ? n : 5)
-    const KbAutomationsSettings = () => {
+    const KbAutomationsSettings = (props) => {
       const pair = React.useState({ loaded: false, showNativeTasks: false, paused: false, autoSkill: false, stableAfter: 5, error: false, unavailable: false })
       const st = pair[0]
       // How loaded the computer is and how many automations may run at once (read-only; a host without the route shows no row).
@@ -471,25 +471,36 @@ body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-al
           onClick: () => { if (st.unavailable !== true) change(key, st[key] !== true) },
           onKeyDown: (e) => { if ((e.key === ' ' || e.key === 'Enter') && st.unavailable !== true) { e.preventDefault(); change(key, st[key] !== true) } },
         }, h('span', { className: 'kba-toggle-knob' })))
+      const group = (id, titleKey, rows) => h('section', { key: id, className: 'kbac-group', 'data-kb': 'automation-settings-group-' + id },
+        h('h3', { className: 'kbac-group-title' }, kbt(titleKey)),
+        h('div', { className: 'kbac-list' }, rows))
+      const stableRow = h('div', { className: 'kbac-row', key: 'stableAfter', 'data-kb': 'automation-setting-stableAfter' },
+        h('div', { className: 'kbac-row-txt' }, h('span', { className: 'kbac-row-l' }, kbt('kbauto.set.stable')), h('span', { className: 'kbac-row-d' }, kbt('kbauto.set.stable.d'))),
+        h('span', { className: 'kbac-seg', role: 'group', 'aria-label': kbt('kbauto.set.stable') }, KB_STABLE_CHOICES.map((n) => h('button', { key: n, type: 'button', className: 'kbac-segb' + (st.stableAfter === n ? ' on' : ''), 'aria-pressed': st.stableAfter === n ? 'true' : 'false', 'data-kb': 'stable-' + n,
+          onClick: () => { if (st.unavailable !== true && st.stableAfter !== n) change('stableAfter', n) } }, String(n)))))
+      const loadRow = ld === null ? null : h('div', { className: 'kbac-row', key: 'load', 'data-kb': 'automation-load', 'data-level': ld.level },
+        h('div', { className: 'kbac-row-txt' },
+          h('span', { className: 'kbac-row-l' }, kbt('kbauto.set.load')),
+          h('span', { className: 'kbac-row-d' }, kbt('kbauto.set.load.' + (ld.level === 'busy' || ld.level === 'high' ? ld.level : (ld.maxParallel === 1 ? 'ok1' : 'ok'))).replace('{max}', String(ld.maxParallel)) +
+            (Array.isArray(ld.reasons) === true && ld.reasons.length > 0 ? ' (' + ld.reasons.map((x) => kbt('kbauto.set.load.why.' + x)).join(', ') + ')' : '')),
+          h('span', { className: 'kbac-row-d' }, kbt('kbauto.set.load.count').replace('{n}', String(ld.inFlight)).replace('{w}', String(ld.waiting)) +
+            (ld.subagents !== null && typeof ld.subagents === 'object' && ld.subagents.refused > 0 ? ' · ' + kbt('kbauto.set.load.refused').replace('{n}', String(ld.subagents.refused)) : ''))),
+        h(KbLoadGauge, { load: ld }) || h('span', { className: 'kbac-load kbac-load-ok' }, kbt('kbauto.set.load.off')))
+      const whereRow = h('div', { className: 'kbac-row', key: 'where' }, h('div', { className: 'kbac-row-txt' }, h('span', { className: 'kbac-row-d' }, kbt('kbauto.set.where'))))
+      const moduleLinks = props !== null && typeof props === 'object' && (typeof props.onOpenRules === 'function' || typeof props.onOpenTeam === 'function')
+        ? h('section', { className: 'kbac-group', 'data-kb': 'automation-settings-module' },
+          h('h3', { className: 'kbac-group-title' }, kbt('kbauto.set.group.module')),
+          h('div', { className: 'kbac-links' },
+            typeof props.onOpenRules === 'function' ? h('button', { type: 'button', className: 'kbac-link', 'data-kb': 'automation-open-rules', onClick: props.onOpenRules }, Icon('sliders', 14), h('span', null, kbt('tasks.module.rules'))) : null,
+            typeof props.onOpenTeam === 'function' ? h('button', { type: 'button', className: 'kbac-link', 'data-kb': 'automation-open-team', onClick: props.onOpenTeam }, Icon('users', 14), h('span', null, kbt('kbta.team') + (props.teamPending > 0 ? ' · ' + String(props.teamPending) : ''))) : null))
+        : null
       return h('div', { className: 'kbac-page' },
-        h(KbacHead, { title: kbt('kbui.automations.set'), sub: kbt('kbauto.set.sub'), help: 'automation-settings' }),
-        h('div', { className: 'kbac-list' },
-          sw('paused', 'kbauto.set.paused', 'kbauto.set.paused.d'),
-          sw('showNativeTasks', 'kbauto.set.native', 'kbauto.set.native.d'),
-          sw('autoSkill', 'kbauto.set.skill', 'kbauto.set.skill.d'),
-          h('div', { className: 'kbac-row', key: 'stableAfter', 'data-kb': 'automation-setting-stableAfter' },
-            h('div', { className: 'kbac-row-txt' }, h('span', { className: 'kbac-row-l' }, kbt('kbauto.set.stable')), h('span', { className: 'kbac-row-d' }, kbt('kbauto.set.stable.d'))),
-            h('span', { className: 'kbac-seg', role: 'group', 'aria-label': kbt('kbauto.set.stable') }, KB_STABLE_CHOICES.map((n) => h('button', { key: n, type: 'button', className: 'kbac-segb' + (st.stableAfter === n ? ' on' : ''), 'aria-pressed': st.stableAfter === n ? 'true' : 'false', 'data-kb': 'stable-' + n,
-              onClick: () => { if (st.unavailable !== true && st.stableAfter !== n) change('stableAfter', n) } }, String(n))))),
-          ld === null ? null : h('div', { className: 'kbac-row', key: 'load', 'data-kb': 'automation-load', 'data-level': ld.level },
-            h('div', { className: 'kbac-row-txt' },
-              h('span', { className: 'kbac-row-l' }, kbt('kbauto.set.load')),
-              h('span', { className: 'kbac-row-d' }, kbt('kbauto.set.load.' + (ld.level === 'busy' || ld.level === 'high' ? ld.level : (ld.maxParallel === 1 ? 'ok1' : 'ok'))).replace('{max}', String(ld.maxParallel)) +
-                (Array.isArray(ld.reasons) === true && ld.reasons.length > 0 ? ' (' + ld.reasons.map((x) => kbt('kbauto.set.load.why.' + x)).join(', ') + ')' : '')),
-              h('span', { className: 'kbac-row-d' }, kbt('kbauto.set.load.count').replace('{n}', String(ld.inFlight)).replace('{w}', String(ld.waiting)) +
-                (ld.subagents !== null && typeof ld.subagents === 'object' && ld.subagents.refused > 0 ? ' · ' + kbt('kbauto.set.load.refused').replace('{n}', String(ld.subagents.refused)) : ''))),
-            h(KbLoadGauge, { load: ld }) || h('span', { className: 'kbac-load kbac-load-ok' }, kbt('kbauto.set.load.off'))),
-          h('div', { className: 'kbac-row', key: 'where' }, h('div', { className: 'kbac-row-txt' }, h('span', { className: 'kbac-row-d' }, kbt('kbauto.set.where'))))),
+        h(KbacHead, { title: kbt('kbauto.set.title'), sub: kbt('kbauto.set.sub'), help: 'automation-settings' }),
+        group('all', 'kbauto.set.group.all', [ sw('paused', 'kbauto.set.paused', 'kbauto.set.paused.d') ]),
+        group('computer', 'kbauto.set.group.computer', [ loadRow, whereRow ]),
+        group('learn', 'kbauto.set.group.learn', [ sw('autoSkill', 'kbauto.set.skill', 'kbauto.set.skill.d'), stableRow ]),
+        group('kybernos', 'kbauto.set.group.kybernos', [ sw('showNativeTasks', 'kbauto.set.native', 'kbauto.set.native.d') ]),
+        moduleLinks,
         st.unavailable === true ? h('p', { className: 'kb8-sub', role: 'status' }, kbt('kbauto.set.unavailable')) : null,
         st.error === true ? h('p', { className: 'kb8-sub', role: 'alert' }, kbt('kbauto.set.error')) : null)
     }
@@ -501,11 +512,16 @@ body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-al
 [data-slot="settings.section"]:has(.kbac-page){width:100%;max-width:none}
 .kbac-page{display:flex;flex-direction:column;gap:20px;max-width:720px;min-width:0;margin-inline:0}
 .kbac-head{display:flex;flex-direction:column;min-width:0}
+.kbac-group{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kbac-group-title{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary)}
 .kbac-list{display:flex;flex-direction:column}
 .kbac-row{display:flex;align-items:center;flex-wrap:wrap;gap:16px;padding:16px 0;border-top:1px solid var(--dsw-alias-border-l1);min-width:0;max-width:100%}
 .kbac-row-txt{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%;flex:1 1 auto}
 .kbac-row-l{font-size:14px;font-weight:500;color:var(--dsw-alias-label-primary);min-width:0;max-width:100%;overflow-wrap:anywhere}
 .kbac-row-d{font-size:13px;line-height:1.45;color:var(--dsw-alias-label-secondary);min-width:0;max-width:100%;overflow-wrap:anywhere}
+.kbac-links{display:flex;flex-wrap:wrap;gap:10px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1)}
+.kbac-link{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;cursor:pointer}
+.kbac-link:hover{border-color:var(--dsw-alias-border-l3)}
 .kbac-load{flex:0 1 auto;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary);max-width:100%}
 .kbac-gauge{--kbg:var(--dsw-alias-state-success-primary);flex:0 0 auto;display:inline-flex;align-items:center;gap:10px}
 .kbac-gauge-busy{--kbg:var(--dsw-alias-state-warn-primary)}

@@ -796,6 +796,9 @@
     const kbAutoSheetCosts = new Map()
     const KbAutoSheet = (props) => {
       const t = props.task
+      // A subset of the cards can be drawn alone (the Safety tab reuses the safety and cost cards unchanged).
+      const only = Array.isArray(props.only) ? props.only : null
+      const wants = (k) => only === null || only.indexOf(k) >= 0
       const f = kbAutoSheetOf(t)
       const uses = props.uses
       const sums = props.sums !== null && typeof props.sums === 'object' ? props.sums : {}
@@ -904,9 +907,16 @@
           h('span', { style: { flex: 1 } }), btn('steps-show', kbe('Show'), props.onWorkflow)) : null)])
       // The cards share one grid (1, 2 or 3 columns by the width of the sheet). « What it can use » holds long lists of chips, so it takes a whole row.
       return h('div', { className: 'kba-sheet', 'data-kb': 'automation-sheet' },
-        prompt,
-        typeof globalThis[Symbol.for('kybernos.vaultScope')] === 'function' && t.id ? globalThis[Symbol.for('kybernos.vaultScope')](h, { scope: 'automation', id: t.id }) : null,
-        h('div', { className: 'kba-sheet-grid' }, when, where, who, canUse, safety, costCard, recent))
+        wants('prompt') ? prompt : null,
+        wants('prompt') && typeof globalThis[Symbol.for('kybernos.vaultScope')] === 'function' && t.id ? globalThis[Symbol.for('kybernos.vaultScope')](h, { scope: 'automation', id: t.id }) : null,
+        h('div', { className: 'kba-sheet-grid' },
+          wants('when') ? when : null,
+          wants('where') ? where : null,
+          wants('who') ? who : null,
+          wants('uses') ? canUse : null,
+          wants('safety') ? safety : null,
+          wants('cost') ? costCard : null,
+          wants('runs') ? recent : null))
     }
     // The chat's Journal shell, set by the workflows-v2 block further down (it stays null if that block did not start): the Sessions pane reads a run with it.
     let kbJournalShell = null
