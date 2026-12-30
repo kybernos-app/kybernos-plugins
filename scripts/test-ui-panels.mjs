@@ -88,12 +88,16 @@ check('Right-pane layout keeps the shared gutter, wrapping and touch sizes', () 
   assert.ok(css.includes('.kbsm>.kbsm-head{--kb-panel-head-space:var(--kb-s-2)}'))
 })
 check('Panel touch targets include the native picker and links but exclude other views', () => {
-  const media = layer.match(/@media\s*\(max-width:760px\),\s*\(pointer:coarse\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/)?.[1]
-  assert.ok(media, 'missing mobile and coarse pointer scope')
+  // Settings, panels and viewers have separate blocks at the same breakpoint.
+  const media = [...layer.matchAll(/@media\s*\(max-width:760px\),\s*\(pointer:coarse\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)]
+  assert.ok(media.length, 'missing mobile and coarse pointer scope')
   const group = panelRules.find(([s]) => s.startsWith('[data-sidebar-right-panel] [data-kb-panel-control]'))
   assert.ok(group, 'missing shared panel targets')
   const [selector, body] = group
-  assert.ok(media.replace(/\s*([>,])\s*/g, '$1').includes(selector))
+  const targets = media.flatMap(([, css]) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)])
+    .filter(([, s]) => s.trim().replace(/\s*([>,])\s*/g, '$1') === selector)
+  assert.equal(targets.length, 1, 'one complete panel target rule inside the touch breakpoint')
+  assert.equal(targets[0][2].replace(/\s/g, ''), body)
   assert.deepEqual(selector.split(',').sort(), [
     '[data-kb-panel-control]', '.kbsm .kbsm-toggle', '.kbsm .kbsm-sec-head',
     '.dshdb-bar>.dshdb-select', '.dshdb-bar>.dshdb-hbtn', '.dshdb-pills>.dshdb-pill',

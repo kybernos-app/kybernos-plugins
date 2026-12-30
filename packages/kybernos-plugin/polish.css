@@ -68,6 +68,19 @@ body .kb4-menu .kb4-ncsolo:active{transform:scale(.99)}
 /* the small section labels (Pinned, …) share one size and weight */
 body .kbpin_label{font-size:12px;font-weight:var(--kb-fw-medium);letter-spacing:.01em}
 
+/* Settings: keep Close outside the scrollport, at the logical end in both
+   directions. Preserve the opening inset (54px desktop / 58px plus safe area
+   on phones). Share and Publish also use .kbsp-body but are not settings. */
+[data-kb="settings-popup-box"]>[data-kb="settings-popup-close"]{position:static;flex:none;align-self:flex-end;box-sizing:border-box;margin-block:14px 4px;margin-inline-end:14px}
+[data-kb="settings-popup-box"]>[data-kb="settings-popup-close"]:focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:2px}
+[data-kb="settings-popup-box"]>.kbsp-body[data-slot="settings.section"]{padding-top:4px}
+[data-kb="settings-popup-box"]>.kbsp-body[data-slot="settings.section"] [data-kb="page-head"]:has(>.kbhp-tail){display:flex;align-items:center}
+[data-kb="settings-popup-box"]>.kbsp-body[data-slot="settings.section"] [data-kb="page-head"]>.kbhp-tail{flex:none}
+[data-kb="settings-popup-box"]>.kbsp-body[data-slot="settings.section"] [data-kb="page-head"]>.kbhp-title{min-width:0;overflow-wrap:anywhere}
+@media (max-width:760px),(pointer:coarse){
+  [data-kb="settings-popup-box"]>[data-kb="settings-popup-close"]{width:var(--kb-touch);height:var(--kb-touch);margin-block-start:calc(6px + env(safe-area-inset-top));margin-inline-end:6px}
+}
+
 /* Right pane: new plugins can opt in with data-kb-panel-title on their main heading.
    Only match the outer header of existing panels, not documents, pinned cards or full-screen views. */
 [data-sidebar-right-panel] :is(.kc.kp-board,.kbsm,.kbrec){box-sizing:border-box;padding:var(--kb-s-3) var(--kb-s-3) var(--kb-s-5)}
