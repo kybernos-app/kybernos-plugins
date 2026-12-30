@@ -56,29 +56,29 @@ window.__ModuleLoader__.load({
           try {
             const r = await fetch('/kybernos-models/pool', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
             const j = await r.json().catch(() => null)
-            if (!j || j.ok !== true) { setMsg('Impossible : ' + String(j && j.error ? j.error : 'erreur')); return false }
+            if (!j || j.ok !== true) { setMsg(kbsSay('Impossible de modifier la clé.', 'Could not update the key.')); return false }
             load(); return true
-          } catch (e) { setMsg('Impossible : réseau'); return false } finally { setBusy(false) }
+          } catch (e) { setMsg(kbsSay('Erreur réseau.', 'Network error.')); return false } finally { setBusy(false) }
         }
         const keys = state.pools[route] || []
         const nowMs = Date.now()
         const rows = keys.map((e) => {
           const cool = e.cooldownUntil != null && Date.parse(e.cooldownUntil) > nowMs
-          const badge = e.disabled === true ? 'désactivée' : (cool ? 'en pause' : 'active')
+          const badge = e.disabled === true ? kbsSay('désactivée', 'disabled') : (cool ? kbsSay('en pause', 'paused') : 'active')
           return h('div', { key: e.id, className: 'kbpv-pool-row', 'data-kbm': 'pool-key' },
             h('span', { className: 'kbpv-pool-name' }, e.label || e.ref),
             h('span', { className: 'kbpv-pool-state' }, badge),
             h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', disabled: ro === true || busy, 'data-kbm': e.disabled === true ? 'pool-enable' : 'pool-disable',
-              onClick: () => post({ route, op: e.disabled === true ? 'enable' : 'disable', ...(e.disabled === true ? {} : { id: e.id, reason: 'désactivée depuis AI Providers' }) }) }, e.disabled === true ? 'Réactiver' : 'Désactiver'))
+              onClick: () => post({ route, id: e.id, op: e.disabled === true ? 'enable' : 'disable', ...(e.disabled === true ? {} : { reason: kbsSay('Désactivée depuis Fournisseurs IA', 'Disabled from AI Providers') }) }) }, e.disabled === true ? kbsSay('Réactiver', 'Enable') : kbsSay('Désactiver', 'Disable')))
         })
         return h('div', { className: 'kbpv-zone kbpv-pool', 'data-kbm': 'pool-section' },
-          h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, 'Clés (pool)'), h('span', null, 'Une clé par session (cache préservé) ; la clé déjà configurée devient la clé 1.'))),
+          h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, kbsSay('Clés (pool)', 'Keys (pool)')), h('span', null, kbsSay('Une clé par session (cache préservé) ; la clé déjà configurée devient la clé 1.', 'One key per session to preserve the cache. The existing key becomes key 1.')))),
           msg !== null ? h('div', { className: 'kbpv-fail', role: 'alert', 'data-kbm': 'pool-msg' }, msg) : null,
           rows.length > 0 ? h('div', { className: 'kbpv-pool-rows' }, rows) : null,
           h('div', { className: 'kbpv-pool-add' },
-            h('input', { type: 'password', className: 'kbm-in-input kbpv-in', placeholder: 'Nouvelle clé API', autoComplete: 'off', 'data-kbm': 'pool-key-input', value: key, onChange: (ev) => setKey(ev.target.value) }),
-            h('input', { className: 'kbm-in-input kbpv-in', placeholder: 'Nom (optionnel)', autoComplete: 'off', 'data-kbm': 'pool-label-input', value: label, onChange: (ev) => setLabel(ev.target.value) }),
-            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kbm': 'pool-add', disabled: ro === true || busy || key.trim() === '', onClick: async () => { const ok = await post({ route, op: 'add', key: key.trim(), ...(label.trim() !== '' ? { label: label.trim() } : {}) }); if (ok) { setKey(''); setLabel('') } } }, 'Ajouter une clé')))
+            h('input', { type: 'password', className: 'kbm-in-input kbpv-in', placeholder: kbsSay('Nouvelle clé API', 'New API key'), autoComplete: 'off', 'data-kbm': 'pool-key-input', value: key, onChange: (ev) => setKey(ev.target.value) }),
+            h('input', { className: 'kbm-in-input kbpv-in', placeholder: kbsSay('Nom (optionnel)', 'Name (optional)'), autoComplete: 'off', 'data-kbm': 'pool-label-input', value: label, onChange: (ev) => setLabel(ev.target.value) }),
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kbm': 'pool-add', disabled: ro === true || busy || key.trim() === '', onClick: async () => { const ok = await post({ route, op: 'add', key: key.trim(), ...(label.trim() !== '' ? { label: label.trim() } : {}) }); if (ok) { setKey(''); setLabel('') } } }, kbsSay('Ajouter une clé', 'Add key'))))
       }
 
       // ── language: what Kybernos resolved, otherwise English ────────────────────

@@ -15,11 +15,11 @@
 // key of a NEW session: once a session has a key, it keeps it while that key is usable.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { homedir } from 'node:os'
+import { dshHome } from './session-guard.mjs'
 import { randomUUID } from 'node:crypto'
 
 export const POOL_VERSION = 1
-export const POOL_FILE = join(homedir(), '.dsh', 'kybernos-models', 'provider-keys.json')
+export const POOL_FILE = join(dshHome(), 'kybernos-models', 'provider-keys.json')
 export const FAIL_THRESHOLD = 3
 export const RATE_COOLDOWN_MS = 60_000
 export const TRANSIENT_COOLDOWN_MS = 60_000

@@ -22,7 +22,10 @@ const adaptiveSrc = ['app.jsx', 'view.jsx', 'totals.jsx', 'counter.jsx', 'trade.
 
 check('Modeleur: speed presets carry aria-pressed and follow VITESSE', () => {
   for (const speed of ['0.5', '1', '2', '4']) {
-    assert.match(modeleur, new RegExp(`'kbmo-sp' \\+ \\(VITESSE === ${speed.replace('.', '\\.')} \\? ' on' : ''\\), 'aria-pressed': VITESSE === ${speed.replace('.', '\\.')}`))
+    const buttons = modeleur.split('\n').filter(line => line.includes("h('button',") && line.includes(`VITESSE = ${speed};`))
+    assert.equal(buttons.length, 1, `one preset for ${speed}×`)
+    assert.ok(buttons[0].includes(`className: 'kbmo-sp' + (VITESSE === ${speed} ? ' on' : '')`))
+    assert.ok(buttons[0].includes(`'aria-pressed': VITESSE === ${speed},`))
   }
 })
 check('Modeleur: Grid, view, Spin and drawing toggles carry aria-pressed; no manual classList toggle', () => {
