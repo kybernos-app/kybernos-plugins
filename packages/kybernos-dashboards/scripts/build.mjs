@@ -31,7 +31,7 @@ export function inline (src, name) {
   return `const ${name} = (() => {\n${code.trimEnd()}\nreturn { ${names.join(', ')} }\n})()`
 }
 
-const SOURCES = ['src/plugin.js']
+const SOURCES = ['src/operations.js', 'src/plugin.js']
 
 export function assemble () {
   const core = [inline(read('model.mjs'), 'model'), inline(read('chart-core.mjs'), 'chart'), inline(read('sample.mjs'), 'sample')].join('\n')

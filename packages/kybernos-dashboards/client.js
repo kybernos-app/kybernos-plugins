@@ -775,6 +775,7 @@ window.__ModuleLoader__.load({
         kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
         board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), thumb = optional field drawn as a picture on top of each pipeline card: a files field or a text field whose value is an image URL (http(s), a site path, or a relative picture path served by this bundle\'s capture route). Defaults to the first files column, then to the first listColumns entry with format "image". filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format? (number|compact|percent|image),bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
         table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent|image),bar?}] (the first is the row label). format:"image" draws a text field that holds an image URL (http(s), a site path, or a relative picture path served by this bundle\'s capture route) as a thumbnail, falling back to its text when the picture cannot be loaded. sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
+        liveOperations: { w: 12, h: 8, bound: false, about: 'Interactive sample map. Only on explicit selection in a saved dashboard: read finished chat turns live or replay a period. No execution.' },
         missionSample: { w: 4, h: 4, bound: false, about: 'Fictional Studio Forma demo only. Never use for real data. Section: briefing, operations, decision, business, learning, resources or journal.' },
         note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
         carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
@@ -845,6 +846,9 @@ window.__ModuleLoader__.load({
         }
         const field = (key, d) => { const v = cut(raw[key], 40); return v !== '' ? v : d }
         switch (type) {
+          case 'liveOperations':
+            w.section = 'operations'
+            break
           case 'missionSample':
             if (!['briefing', 'operations', 'decision', 'business', 'learning', 'resources', 'journal'].includes(raw.section)) {
               errors.push(at + ': unknown mission sample section, dropped')
@@ -2142,6 +2146,227 @@ window.__ModuleLoader__.load({
       return { sampleParts }
       })()
       return (function (model, chart, sample) {
+        // ── src/operations.js
+        // Native operations player. The sample topology is never applied to recorded turns.
+        function LiveOperations ({ scenario, canRead, inView }) {
+          const [mode, setMode] = useState('sample')
+          useEffect(() => { if (!canRead) setMode('sample') }, [canRead])
+          const real = canRead && (mode === 'live' || mode === 'history')
+          return h(OpsPlayer, { key: mode + Boolean(real), real, mode: !real && mode === 'live' ? 'sample' : mode, setMode, scenario, canRead, inView })
+        }
+
+        const opsLocal = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+        const opsTime = ms => new Date(ms).toTimeString().slice(0, 8)
+
+        function OpsPlayer ({ real, mode, setMode, scenario, canRead, inView }) {
+          const replay = mode === 'history' || mode === 'replay'
+          const demo = useMemo(opsDemo, [])
+          const [bounds] = useState(() => real ? [Date.now()-86400000,Date.now()] : [demo[0].at,demo[demo.length-1].at])
+          const [draft,setDraft] = useState(() => bounds.map(opsLocal))
+          const [range,setRange] = useState(bounds)
+          const [snapshot,setSnapshot] = useState(null)
+          const [paused,setPaused] = useState(replay || (!real && reduceMotion()))
+          const [speed,setSpeed] = useState(1)
+          const [cursor,setCursor] = useState(replay ? 0 : 9)
+          const [zoom,setZoom] = useState(true)
+          const root = useRef(null)
+          const narrow = useSize(root).w < 680
+          const [choice,update] = scenario
+          const invalid = draft.some(x=>!Number.isFinite(Date.parse(x))) || draft[0]>draft[1] || (real && Date.parse(draft[0]) < Date.now()-720*3600000)
+          const pending = draft.some((d,i)=>d!==opsLocal(range[i]))
+          const live = real && !replay
+          useEffect(() => {
+            if (!real || (live && paused)) return
+            const controller = new AbortController()
+            let timer
+            async function read () {
+              const end = live ? Date.now() : range[1], start = live ? end-86400000 : range[0]
+              // Round up with a small allowance for the time between client and server clocks.
+              const hours = Math.min(720, Math.max(1,Math.ceil((Date.now()-start+60000)/3600000)))
+              try {
+                const r = await fetch('/kybernos-log/turns?hours='+hours,{method:'GET',credentials:'same-origin',cache:'no-store',signal:controller.signal})
+                const j = await r.json()
+                if (!r.ok || !j.ok || !Array.isArray(j.turns)) throw Error('turns')
+                const rows = j.turns.filter(t=>Number.isFinite(t?.at) && t.at>=start && t.at<=end && ['completed','failed'].includes(t.status)).map(t=>({
+                  at:t.at, tools:Number.isFinite(t.started) && t.started>0 && Number.isFinite(t.tools)? t.tools:null, title:t.status==='failed'?kt('Échec','Failed'):kt('Tour terminé','Completed turn'), failed:t.status==='failed',
+                  text:Number.isFinite(t.started) && t.started>0 && t.started<=t.at ? ((t.at-t.started)/1000).toFixed(1)+' s · '+t.tools+kt(' appels d’outils',' tool calls') : kt('Début et durée inconnus','Start and duration unknown')
+                })).sort((a,b)=>a.at-b.at)
+                if (!controller.signal.aborted) { setSnapshot({rows,partial:j.turns.length>=5000}); setCursor(live?Math.max(0,rows.length-1):0) }
+              } catch { if (!controller.signal.aborted) setSnapshot({rows:[],error:true}) }
+              if (live && !controller.signal.aborted) timer=setTimeout(read,30000)
+            }
+            read()
+            return ()=>{ controller.abort(); clearTimeout(timer) }
+          },[real,range,live,paused && live])
+          const events = real ? snapshot?.rows || [] : demo.filter(e=>e.at>=range[0] && e.at<=range[1])
+          const last = events.length-1, index = Math.min(cursor,last), current=events[index]
+          const moving = inView && !paused && !live && last>0
+          useEffect(()=>{
+            if (!moving) return
+            if (replay && index===last) { setPaused(true); return }
+            const timer=setTimeout(()=>setCursor((index+1)%(last+1)),2600/speed)
+            return ()=>clearTimeout(timer)
+          },[moving,index,last,speed,replay])
+          const feed = useRef(null)
+          const inspect = i=>{
+            setPaused(true)
+            setCursor(i)
+            if (feed.current) feed.current.scrollTop = 0
+          }
+          const btn = (key,label,click,props={})=>h('button',{key,type:'button','data-ops':key,onClick:click,...props},label)
+          const apply = ()=>{setPaused(true);setCursor(0);setSnapshot(null);setRange([Date.parse(draft[0]),Date.parse(draft[1])+59999])}
+          const message = real && !snapshot ? (live && paused ? 'Pause' : kt('Lecture…','Loading…')) : snapshot?.error ? kt('Journal indisponible','Journal unavailable') : !current ? kt('Aucun événement sur cette période','No events in this period') : ''
+          const recorded = real ? kt('Journal des chats','Chat history') : kt('Données fictives','Sample data')
+          const decision = !real && !replay
+          const cards = events.slice(Math.max(0,index-39),index+1).reverse()
+          const choose = value=>update(s=>({...s,choice:value}))
+          return h('div',{ref:root,className:'kbdb-ops','data-mc':'operations'},
+            h('div',{className:'op-left'},
+              h('div',{className:'op-heading'},
+                h('div',{className:'op-bar op-title'},h('i',{className:'op-dot',style:paused?{background:'#efa122'}:{}}),'LIVE BUSINESS OPERATIONS',h('span',{style:{color:'var(--green)'}},recorded+' · '+(index+1)+' / '+events.length+kt(' événements',' events'))),
+                h('div',{className:'op-bar'},btn('sample',kt('Démo','Sample'),()=>setMode('sample'),{'aria-pressed':mode==='sample'}),btn('live',canRead? kt('Direct','Live'):kt('Direct hors ligne','Live offline'),()=>setMode('live'),{disabled:!canRead,'aria-pressed':!!live}),
+                  btn('replay','↺ Replay',()=>setMode(real?'history':'replay'),{'aria-pressed':replay}),
+                  replay && canRead && btn('source',real?kt('Revoir la démo','Replay sample'):kt('Revoir mes chats','Replay my chats'),()=>setMode(real?'replay':'history')),
+                  btn('pause',paused?(index===last&&!live?'↺ '+kt('Relire','Restart'):'▶ '+kt('Lecture','Play')):'Ⅱ Pause',()=>{if(paused && index===last && !live)setCursor(0);setPaused(!paused)},{disabled:(!live && last<1) || (replay && pending)}),
+                  !live && [.5,1,2].map(n=>btn('speed'+n,n+'×',()=>setSpeed(n),{'aria-pressed':speed===n})),
+                  !real && narrow && btn('zoom',zoom?kt('Vue entière','Fit'):kt('Parcours actif','Active flow'),()=>setZoom(!zoom),{className:'op-mobile'})),
+                replay && h('div',{className:'op-bar',style:{marginTop:8}},draft.map((v,i)=>h('label',{key:i},i?kt(' Au ',' To '):kt('Du ','From '),h('input',{type:'datetime-local',value:v,onChange:e=>{setPaused(true);setDraft(draft.map((d,k)=>k===i?e.target.value:d))}}))),btn('apply',kt('Appliquer','Apply'),apply,{disabled:invalid}),invalid && kt('Période invalide ou antérieure à 30 jours','Invalid range or older than 30 days'))),
+              h('div',{className:'op-map'},message ? h('b',{style:{margin:'auto'},role:'status'},message) : real ? h(OpsHistory,{events,index,inspect}) : h(OpsMap,{events,index,inspect,moving,speed,compact:narrow && zoom}),
+              ),
+              replay && current && h('div',{className:'op-bar op-transport'},btn('prev','◀',()=>inspect(index-1),{disabled:index===0,'aria-label':kt('Précédent','Previous')}),opsTime(current.at),h('input',{type:'range','data-ops':'seek',min:0,max:last,value:index,'aria-label':kt('Événement','Event'),onChange:e=>inspect(Number(e.target.value))}),btn('next','▶',()=>inspect(index+1),{disabled:index===last,'aria-label':kt('Suivant','Next')}),kt('Lecture seule','Read only')),
+              h('div',{className:'op-bar op-tools'},real ? (live ? kt('24 h · relevé toutes les 30 s','24 h · every 30 s') : kt('Tours terminés · 30 jours maximum','Finished turns · up to 30 days')) : [kt('OUTILS SIMULÉS','SAMPLE TOOLS'),...['Stripe','Gmail','Studio Forma'].map(t=>h('span',{key:t},t))], replay && kt(' · 2,6 s par événement à 1×',' · 2.6 s per event at 1×'))),
+            h('div',{className:'op-feed',ref:feed},h('div',{className:'op-bar'},decision?kt('Décisions & activité','Decisions & activity'):kt('Activité','Activity'),h('span',{style:{color:'var(--amber)'}},replay?kt('Lecture seule','Read only'):decision&&!choice.choice?kt('1 décision','1 decision'):live?'24 h':'Studio Forma')),
+              snapshot?.partial && h('p',{role:'status'},kt('Limite de 5 000 tours atteinte. Historique potentiellement incomplet.','5,000 turn limit reached. History may be incomplete.')),
+              decision && h('div',{className:'op-card op-alert'},h('div',{className:'op-bar'},'◆ Horizon · '+kt('Simulation','Simulation')),h('b',null,choice.choice?(choice.choice==='split'?kt('Portail vendredi, tableau de bord lundi.','Portal Friday, dashboard Monday.'):kt('Tout lundi.','All Monday.'))+kt(' Brouillon non envoyé.',' Unsent draft.'):kt('Formation vendredi. Le tableau de bord sera prêt lundi. Que livrer vendredi ?','Training Friday. The dashboard will be ready Monday. What ships Friday?')),h('div',null,choice.choice?btn('change',kt('Modifier','Change'),()=>choose('')):[btn('split',kt('Portail vendredi','Portal Friday'),()=>choose('split')),btn('monday',kt('Tout lundi','All Monday'),()=>choose('monday'))])),
+              cards.map((e,i)=>btn('row'+(index-i),h(React.Fragment,null,h('span',{className:'op-bar',style:e.failed?{color:'var(--amber)'}:{}},'● '+e.title,h('time',null,opsTime(e.at))),e.text,paused && !i && h('div',{style:{marginTop:6,color:'var(--kbdb-t2)'}},new Date(e.at).toLocaleDateString(langBase()==='fr'?'fr-FR':'en-US')+' · '+(real?kt('Fin du tour','Turn end'):e.node.slice(0,2).join(' → ')))),()=>inspect(index-i),{'data-ops':'event',className:'op-card'+(!i&&paused?' op-focus':'')}))))
+        }
+
+        function OpsHistory ({ events,index,inspect }) {
+          const rows=events.slice(Math.max(0,index-11),index+1)
+          const peak=Math.max(1,...rows.map(e=>e.tools || 0))
+          return h('div',{style:{width:'100%',padding:20}},h('b',null,kt('Appels d’outils par tour · tous les chats','Tool calls per turn · all chats')),
+            h('div',{style:{display:'flex',gap:4,alignItems:'end',height:140}},rows.map((e,i)=>h('button',{key:i,title:opsTime(e.at)+' · '+e.title,'aria-label':opsTime(e.at)+' · '+e.title,onClick:()=>inspect(index-rows.length+1+i),style:{flex:1,padding:0,height:26+100*(e.tools||0)/peak,background:e.failed?'var(--amber)':'var(--green)',borderRadius:6,color:'var(--paper)',opacity:i===rows.length-1?1:.8}},e.tools ?? '–'))),
+            h('div',{className:'op-bar',style:{justifyContent:'space-between',marginTop:9}},opsTime(rows[0].at),h('span',{style:{color:'var(--green)'}},kt('Terminé','Completed')),h('span',{style:{color:'var(--amber)'}},kt('Échec','Failed')),opsTime(events[index].at)))
+        }
+
+        const operationsCSS = `
+        .kbdb-grid .kbdb-w:has(.kbdb-ops){grid-column:span 12;grid-row:span 9;padding:0;overflow:hidden}
+        .kbdb-grid .kbdb-w:has(.kbdb-ops)>.kbdb-wb{container-type:inline-size;margin:0;overflow:auto}
+        .kbdb-grid .kbdb-w:has(.kbdb-ops)>.kbdb-wh,.kbdb-grid .kbdb-w:has(.kbdb-ops)>.kbdb-wf{display:none}
+        .kbdb-ops{--line:var(--kbdb-b2);--paper:var(--kbdb-l1);--mist:color-mix(in srgb,var(--paper),var(--kbdb-t3) 6%);--green:color-mix(in srgb,var(--kbdb-s3),black 34%);--amber:color-mix(in srgb,var(--kbdb-s4),black 42%);display:grid;grid-template-columns:70% 30%;height:100%;flex:none;font:12px/1.45 system-ui;color:var(--kbdb-t1)}
+        [data-ds-dark-theme] .kbdb-ops{--green:color-mix(in srgb,var(--kbdb-s3),white 38%);--amber:color-mix(in srgb,var(--kbdb-s4),white 35%)}
+        .kbdb-ops :is(button,input){border:1px solid var(--line);background:var(--mist);border-radius:20px;padding:5px 11px;color:inherit;font:600 11px/1.3 ui-monospace,monospace;cursor:pointer;min-width:0}
+        .kbdb-ops button:hover:not(:disabled),.kbdb-ops button:focus-visible{border-color:var(--kbdb-accent)}
+        .kbdb-ops button:disabled{opacity:.55;cursor:default}
+        .kbdb-ops button[aria-pressed=true]{background:var(--kbdb-accent);color:white}
+        .kbdb-ops .op-left{display:flex;flex-direction:column;min-width:0;min-height:0}
+        .kbdb-ops .op-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:600 11px/1.4 ui-monospace,monospace}
+        .kbdb-ops .op-heading{padding:13px 16px 10px;border-bottom:1px solid var(--line)}
+        .kbdb-ops .op-title{margin-bottom:10px;gap:11px}
+        .kbdb-ops .op-dot{width:8px;height:8px;border-radius:50%;background:var(--kbdb-s3);outline:1px solid color-mix(in srgb,var(--kbdb-s3),transparent 55%);outline-offset:4px}
+        .kbdb-ops .op-map{flex:1;min-height:240px;display:flex;overflow:auto;align-items:center}
+        .kbdb-ops svg{width:100%;height:100%;display:block;flex:none}
+        .kbdb-ops svg text{fill:var(--kbdb-t1);font:700 11px system-ui;text-anchor:middle}
+        .kbdb-ops svg .op-sub{fill:var(--kbdb-t2);font:500 9.5px ui-monospace,monospace}
+        .kbdb-ops svg [role=button]{cursor:pointer}
+        .kbdb-ops svg [role=button]:is(:focus,:hover) circle{stroke:var(--kbdb-s1);stroke-width:3}
+        .kbdb-ops .op-tools,.kbdb-ops .op-transport{padding:9px 14px;border-top:1px solid var(--line);background:var(--mist);color:var(--kbdb-t2)}
+        .kbdb-ops .op-tools span{background:var(--paper);border:1px solid var(--line);padding:3px 8px;border-radius:6px;color:var(--kbdb-t1)}
+        .kbdb-ops .op-transport input[type=range]{flex:1;min-width:75px;accent-color:var(--kbdb-accent);padding:0}
+        .kbdb-ops input[type=datetime-local]{border-radius:7px;background:var(--paper);max-width:100%;padding:5px}
+        .kbdb-ops .op-feed{background:var(--mist);border-left:1px solid var(--line);overflow:auto;padding:0 12px 12px}
+        .kbdb-ops .op-feed>.op-bar{padding:13px 3px;border-bottom:1px solid var(--line);justify-content:space-between}
+        .kbdb-ops .op-card{display:block;width:100%;text-align:left;background:var(--paper);border:1px solid var(--line);padding:11px 13px;border-radius:14px;margin-top:9px;font:12px/1.5 system-ui;overflow-wrap:anywhere}
+        .kbdb-ops .op-card .op-bar{margin-bottom:5px;color:var(--green);text-transform:uppercase}
+        .kbdb-ops time{margin-left:auto;font-weight:400;color:var(--kbdb-t2)}
+        .kbdb-ops .op-alert{background:color-mix(in srgb,var(--paper),var(--kbdb-s4) 9%);border-color:var(--kbdb-s4)}
+        .kbdb-ops .op-alert .op-bar{color:var(--amber)}
+        .kbdb-ops .op-alert button{margin:8px 5px 0 0;background:var(--paper)}
+        .kbdb-ops .op-alert button:first-of-type{background:var(--kbdb-s3);color:black}
+        .kbdb-ops .op-focus{border-color:var(--kbdb-s1);background:color-mix(in srgb,var(--paper),var(--kbdb-s1) 6%)}
+        .kbdb-ops .op-mobile{display:none}
+        @container kbdb (max-width:900px){.kbdb-grid .kbdb-w:has(.kbdb-ops){grid-row:span 14;grid-column:span 12}}
+        @container (max-width:900px){.kbdb-ops{grid-template-columns:100%;grid-template-rows:auto minmax(270px,1fr)}.kbdb-ops .op-feed{border-left:0;border-top:1px solid var(--line)}.kbdb-ops .op-map{height:365px;flex:none}.kbdb-ops .op-heading{padding:12px}.kbdb-ops .op-mobile{display:block}}
+        @container (max-width:680px){.kbdb-ops .op-map{height:290px}.kbdb-ops .op-tools{display:none}.kbdb-ops .op-title{font-size:10px}.kbdb-ops .op-bar{gap:5px}.kbdb-ops button{padding:6px 9px}}
+        `
+
+        function opsDemo () {
+          const start = new Date(2026, 11, 18, 9).getTime()
+          const groups = [kt('Devis client', 'Client quote'), 'Horizon', kt('Facturation', 'Billing'), kt('Campagne', 'Campaign')]
+          const nodes = [
+            [kt('Demande','Request'), 'Gmail', 1], [kt('Devis','Quote'), 'Noé', 0], [kt('Stock','Stock'), 'Lina', 3], [kt('Relecture','Review'), 'Noé', 4],
+            [kt('Appel','Call'), 'Léa', 2], [kt('Planning','Schedule'), 'Alix', 3], [kt('Décision','Decision'), 'Horizon', 4],
+            [kt('Facture','Invoice'), 'Gmail', 1], [kt('Contrôle','Check'), 'Kaby', 3], [kt('Banque','Bank'), 'EUR', 3], [kt('Rapproché','Matched'), 'Stripe', 3],
+            ['Brief', 'Studio', 0], [kt('Création','Design'), 'Maya', 0], [kt('Visuels','Artwork'), 'Maya', 3]
+          ]
+          const order = [7, 0, 4, 11, 8, 1, 5, 9, 12, 6, 2, 10, 3, 13]
+          const descriptions = [
+            kt('Demande de devis reçue par e-mail.', 'Quote request received by email.'), kt('Noé prépare une première estimation.', 'Noé prepares an estimate.'), kt('Lina confirme la disponibilité des articles.', 'Lina confirms availability.'), kt('Noé relit le devis avant validation.', 'Noé reviews the quote before approval.'),
+            kt('Léa confirme la formation de vendredi.', 'Léa confirms Friday training.'), kt('Alix vérifie les dates : portail vendredi, tableau de bord lundi.', 'Alix checks the dates: portal Friday, dashboard Monday.'), kt('Horizon attend un choix de livraison. Aucun message envoyé.', 'Horizon awaits a delivery choice. Nothing sent.'),
+            kt('Facture reçue dans la boîte du studio.', 'Invoice received by the studio.'), kt('Kaby vérifie le montant et la référence.', 'Kaby checks the amount and reference.'), kt('Le virement correspondant est identifié.', 'Matching transfer found.'), kt('Facture et règlement rapprochés.', 'Invoice and payment matched.'),
+            kt('Le studio transmet le brief à Maya.', 'The studio shares the brief with Maya.'), kt('Maya prépare deux variantes de la campagne.', 'Maya prepares two campaign variants.'), kt('Deux visuels prêts pour la revue.', 'Two visuals ready for review.')
+          ]
+          return order.map((id, i) => {
+            const group = id < 4 ? 0 : id < 7 ? 1 : id < 11 ? 2 : 3
+            return { at: start + i * 120000, id, group, title: groups[group], text: descriptions[id], node: nodes[id] }
+          })
+        }
+
+        function OpsMap ({ events, index, inspect, moving, speed, compact }) {
+          const svg = useRef(null)
+          useEffect(() => {
+            const el = svg.current
+            if (moving && !reduceMotion()) el.unpauseAnimations(); else el.pauseAnimations()
+          }, [moving])
+          const colors = ['#0898b9', '#ed4938', '#6557fa', '#008b77', '#ed4991']
+          const icons = ['M-5 -3H2V3H-5Z M2 0L6 -3V3Z','M-5 -3H5V4H-5Z M-5 -3L0 1L5 -3','M3 -3Q-3 -5 -3 -2C-3 1 3 -1 3 2Q3 5 -3 3 M0 -5V5','M-5 -2L0 -5L5 -2Z M-4 0V3 M0 0V3 M4 0V3 M-5 5H5','M-2 -2A2 2 0 1 0 2 -2A2 2 0 1 0 -2 -2 M-4 4Q0 -2 4 4','M-4 0L-1 3L4 -3']
+          const sources = [[kt('Appels & vidéo','Calls & video'),kt('Rendez-vous','Meetings')],[kt('E-mails','Emails'),kt('Demandes','Requests')],['Stripe',kt('Règlements','Payments')],[kt('Banque','Bank'),kt('Comptabilité','Accounting')],[kt('Équipe','Team'),'Studio Forma']]
+          const centers = [[455,105],[704,105],[455,305],[704,305]]
+          const focus = events[index]
+          const paths = [], labels = []
+          function link (d, color, active, key) {
+            paths.push(h('path', { key, d, fill: 'none', stroke: color, opacity: active ? .62 : .19, strokeWidth: active ? 1.6 : 1 }))
+            if (active && !key.startsWith('n') && !reduceMotion()) paths.push(h('g', { key: 'p'+key }, h('circle',{r:9,fill:color,opacity:.22}), h('circle',{r:5,fill:color,style:{filter:'blur(1px)'}}),h('circle',{r:2,fill:'white'}), h('animateMotion', { path:d, dur:(2.8/speed)+'s', repeatCount:'indefinite' })))
+          }
+          function orb (key,x,y,icon,label,sub,dy,selected,action,dim) {
+            const source = key[0] === 's', color = colors[icon] || '#05976f'
+            const text = { x:source ? -19 : 0, y:dy, style:{textAnchor:source?'end':'middle'} }
+            labels.push(h('g',{key,transform:`translate(${x} ${y})`,opacity:dim ? .65 : 1,...(action ? {role:'button',tabIndex:0,'aria-label':label+' · '+sub,onClick:action,onKeyDown:e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();action()}}} : {})},
+              h('circle',{r:source?13:10.5,fill:color,style:{filter:`drop-shadow(0 1px 6px ${color}66)`}}),
+              selected && h('circle',{r:15,fill:'none',stroke:color,strokeWidth:1.6}),
+              h('path',{d:icons[icon],fill:'none',stroke:'white',strokeWidth:1.4,strokeLinejoin:'round',strokeLinecap:'round'}),
+              h('text',text,label),h('text',{...text,y:dy+12,className:'op-sub'},sub)))
+          }
+          const channel = [1,0,3,4][focus?.group]
+          sources.forEach(([a,b],i)=>{
+            if (compact) return
+            const y=57+i*74
+            link(`M140 ${y} C204 ${y} 202 205 268 205`,i===channel?colors[i]:'#8290a4',i===channel,'src'+i)
+            orb('s'+i,140,y,i,a,b,-2,false)
+          })
+          centers.forEach(([x,y],g)=>{
+            if (compact && focus.group!==g) return
+            const col=['#04966c','#079dc1','#e68416','#039e88'][g], active=focus?.group===g
+            const group=events.filter(e=>e.group===g).sort((a,b)=>a.id-b.id)
+            const pts=g%2?[[-59,-23],[59,-23],[0,41]]:[[-67,0],[0,-40],[67,0],[0,40]]
+            if (!group.length) return
+            const [entryX,entryY] = pts[group[0].id-[0,4,7,11][g]]
+            const bend = g===1 || g===3 ? 205 : y+entryY
+            link(`M268 205 C350 205 ${x-144} ${bend} ${x+entryX} ${y+entryY}`,col,active,'g'+g)
+            paths.push(h('ellipse',{key:'e'+g,cx:x,cy:y,rx:90,ry:58,fill:'none',stroke:col,strokeDasharray:'3 6',opacity:.43}))
+            group.forEach(e=>{
+              const p=e.id-[0,4,7,11][g], [dx,dy]=pts[p], seen=events.indexOf(e)<=index
+              const prior=pts[p-1]
+              if(prior) link(`M${x+prior[0]} ${y+prior[1]}L${x+dx} ${y+dy}`,col,seen && group.some(t=>t.id===e.id-1),'n'+e.id)
+              orb('n'+e.id,x+dx,y+dy,seen && e!==focus && e.id!==6?5:e.node[2],e.node[0],e.node[1],dy<0?-31:25,e===focus,seen?()=>inspect(events.indexOf(e)):null,!seen)
+            })
+            if(group.length) labels.push(h('g',{key:'t'+g,transform:`translate(${x} ${y})`},h('rect',{x:-51,y:-10,width:102,height:20,rx:10,fill:'var(--paper)',stroke:col,strokeOpacity:.5}),h('text',{y:3.5,style:{font:'600 10px ui-monospace,monospace',fill:g===2?'var(--amber)':'var(--kbdb-t1)'}},group[0].title)))
+          })
+          return h('svg',{ref:svg,viewBox:compact ? `${centers[focus.group][0]-146} ${centers[focus.group][1]-100} 292 200` : '0 0 850 410','aria-label':kt('Parcours simulés','Sample routes')},
+            h('path',{d:'M455 105H704V305H455Z',fill:'none',stroke:'#eea945',opacity:.32,strokeDasharray:'4 8'}),paths,labels,
+            h('circle',{cx:268,cy:205,r:24,fill:'#2563eb',style:{filter:'drop-shadow(0 0 15px #2563eb80)'}}),h('text',{x:268,y:213,style:{fontSize:23,fill:'white'}},'K'),h('text',{x:268,y:245},'Kaby'),h('text',{x:268,y:258,className:'op-sub'},kt('Coordination','Chief of staff')))
+        }
+
         // ── src/plugin.js
         // src/plugin.js: body of the browser factory (assembled by scripts/build.mjs, which pastes model.mjs and chart-core.mjs
         // in front of it as `model` and `chart`). In scope: `require` (DSH's module loader), `model`, `chart`.
@@ -2283,23 +2508,15 @@ window.__ModuleLoader__.load({
         .kbdb-mc .mc-main{font-size:clamp(16px,5cqw,22px);font-weight:650;letter-spacing:-.02em}
         .kbdb-mc .mc-line{display:grid;grid-template-columns:46px minmax(50px,95px) 1fr;gap:10px;border-bottom:1px solid var(--kbdb-b1);padding-bottom:5px}
         .kbdb-mc time,.kbdb-mc small{color:var(--kbdb-t2);font-size:12px}
-        .kbdb-mc .mc-track{display:grid;grid-template-columns:1fr 10% 1.25fr 10% 1fr;align-items:center;gap:0;min-height:47px}
-        .kbdb-mc .mc-track b{padding:7px;background:var(--kbdb-l2);border-radius:8px;line-height:1.3}
-        .kbdb-mc .mc-track small{display:block;font-weight:400}
-        .kbdb-mc .mc-track i{height:2px;background:var(--kbdb-b3);position:relative}
-        .kbdb-mc .mc-track i:after{content:'';position:absolute;top:-2px;left:45%;background:var(--kbdb-s1);width:6px;height:6px;border-radius:50%}
-        @media(prefers-reduced-motion:no-preference){.kbdb-w[data-inview] .kbdb-mc .mc-track i:after{animation:kbdb-move-hop 2.8s linear infinite}}
-        .kbdb-mc .mc-track b:last-child{border-left:3px solid var(--kbdb-s3)}
-        .kbdb-mc .mc-track.pending b:last-child{border-color:var(--kbdb-s4)}
         .kbdb-mc .mc-meter{height:10px;background:var(--kbdb-s3);overflow:hidden;border-radius:6px}
         .kbdb-mc .mc-meter div{background:var(--kbdb-s1);height:100%}
         .kbdb-mc .mc-bars{display:flex;gap:7px;align-items:end;height:68px}
         .kbdb-mc .mc-bars div{flex:1;background:var(--kbdb-s1);border-radius:4px 4px 0 0}
         .kbdb-mc .mc-bars div:not(:last-child){opacity:.55}
         .kbdb-mc .kbdb-btn{height:auto;white-space:normal;min-height:30px;align-self:start;text-align:left}
-        @keyframes kbdb-move-hop{from{transform:translateX(-1.5cqw);opacity:.2}50%{opacity:1}to{transform:translateX(1.5cqw);opacity:.2}}
-        @container (max-width:380px){.kbdb-mc .mc-track{font-size:12px;grid-template-columns:30% 5% 30% 5% 30%}.kbdb-mc .mc-track b{padding:4px}.kbdb-mc .mc-line{grid-template-columns:42px 1fr;gap:3px}.kbdb-mc .mc-line span{grid-column:2}}
-        @container kbdb (max-width:860px){.kbdb-grid .kbdb-w[data-type="missionSample"]{grid-column:span 12;grid-row:span 4}.kbdb-grid .kbdb-w:has([data-mc="briefing"]){grid-row:span 3}.kbdb-grid .kbdb-w:has([data-mc="journal"]){grid-row:span 6}.kbdb-grid .kbdb-w:has([data-mc="operations"]){grid-row:span 5}}
+        @container (max-width:380px){.kbdb-mc .mc-line{grid-template-columns:42px 1fr;gap:3px}.kbdb-mc .mc-line span{grid-column:2}}
+        @container kbdb (max-width:860px){.kbdb-grid .kbdb-w[data-type="missionSample"]{grid-column:span 12;grid-row:span 4}.kbdb-grid .kbdb-w:has([data-mc="briefing"]){grid-row:span 3}.kbdb-grid .kbdb-w:has([data-mc="journal"]){grid-row:span 6}}
+        ${operationsCSS}
         .kbdb-w[data-type="flow"] .kbdb-chart{min-width:680px}
         .kbdb-note-small{color:var(--kbdb-t3);font-size:11.5px;margin-top:4px}
 
@@ -4574,15 +4791,9 @@ window.__ModuleLoader__.load({
           const main = text => h('div', { className: 'mc-main' }, text)
           const row = (...children) => h('div', { className: 'mc-row' }, ...children)
           const panel = (...children) => h('div', { className: 'kbdb-mc', 'data-mc': section }, ...children)
-          const step = (title, label) => h('b', null, title, h('small', null, label))
-          const track = (name, who, task, status, pending) => h('div', { className: 'mc-track' + (pending ? ' pending' : '') }, step('Kaby', name), h('i'), step(who, task), h('i'), step(status, name))
           const event = (at, who, text) => h('div', { className: 'mc-line' }, h('time', null, at), h('b', null, who), h('span', null, text))
           switch (section) {
             case 'briefing': return panel(row(main('Studio Forma'), h('b', null, kt('3 missions · 12 tâches terminées en 7 jours', '3 missions · 12 tasks completed in 7 days')), h('span', { role: 'status' }, choice ? plan : kt('Horizon : une décision avant 16 h.', 'Horizon: one decision due by 4 pm.')), action('reset', kt('Rejouer', 'Replay'), { choice: '', rule: false })))
-            case 'operations': return panel(
-              track('Horizon', 'Léa + Alix', kt('Dates vérifiées', 'Dates checked'), choice ? kt('Brouillon prêt', 'Draft ready') : kt('À décider', 'Your decision'), !choice),
-              track(kt('Devis', 'Quote'), 'Noé + Lina', kt('Contrôle du stock', 'Stock check'), kt('En revue', 'In review')),
-              track(kt('Campagne', 'Campaign'), 'Maya', kt('Deux visuels', 'Two visuals'), kt('En création', 'In progress')))
             case 'decision': return choice ? panel(h('b', null, kt('Brouillon · Rien envoyé', 'Draft · Nothing sent')), h('span', null, choice === 'split' ? kt('Le portail ouvrira vendredi pour la formation. Le tableau de bord suivra lundi.', 'The portal opens Friday for training. The dashboard follows on Monday.') : kt('Nous proposons une livraison complète lundi. Pouvons-nous reporter la formation ?', 'We propose a full launch Monday. Can we move the training?')), action('change', kt('Modifier le choix', 'Change choice'), { choice: '' })) : panel(
               h('b', null, kt('Horizon · Que livrer vendredi ?', 'Horizon · What ships Friday?')),
               h('span', null, kt('Formation vendredi. Le tableau de bord ne sera prêt que lundi.', 'Training is Friday. The dashboard will not be ready until Monday.')),
@@ -4604,7 +4815,7 @@ window.__ModuleLoader__.load({
           }
         }
 
-        function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onResize, onRetry, useSample, onOpenRow, scenario }) {
+        function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onResize, onRetry, useSample, onOpenRow, scenario, canRead }) {
           const root = useRef(null)
           const railRef = useRef(null)
           const inView = useInView(root)
@@ -4645,7 +4856,8 @@ window.__ModuleLoader__.load({
               case 'board': body = h(BoardBody, common); break
               case 'carousel': body = h(CarouselBody, Object.assign({ railRef }, common)); break
               case 'approvals': body = h(ApprovalsBody, Object.assign({ railRef }, common)); break
-              case 'missionSample': body = h(MissionSample, { section: wd.section, scenario }); break
+              case 'liveOperations': body = h(LiveOperations, { scenario, canRead, inView }); break
+              case 'missionSample': body = wd.section === 'operations' ? h(LiveOperations, { scenario, canRead: false, inView }) : h(MissionSample, { section: wd.section, scenario }); break
               case 'note': body = h(NoteBody, common); break
               case 'flow': body = h(FlowBody, common); break
               case 'sankey': body = h(SankeyBody, common); break
@@ -4927,7 +5139,7 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'kbdb-btn sm', onClick: toggleSample }, kt('Voir mes vraies données', 'Show my real data'))) : null,
             h('div', { className: 'kbdb-grid' + (edit ? ' kbdb-edit' : ''), 'data-kb': 'dashboards-grid' },
               widgets.map((w, i) => h(Widget, {
-                scenario,
+                scenario, canRead: Boolean(fid) && !edit && !useSample,
                 key: w.id + ':' + tick + (useSample ? ':s' : ''), wd: w, index: i, tick, edit, compact: compact === true, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick, useSample, onOpenRow: setDrawer,
                 onPatch: (patch) => setW(w.id, patch), onRemove: () => remove(w.id), onMove: move, onWiden: (d) => widen(w.id, d),
                 // A strip widget is pinned to three columns on the wide page: once the person gives it another width through the
@@ -5012,6 +5224,7 @@ window.__ModuleLoader__.load({
               return [0, 1, 2].map((i) => '<rect class="mi-ink" x="4" y="' + (5 + i * 8) + '" width="16" height="3" rx="1.5"/>' + [0, 1, 2, 3, 4, 5].map((k) => '<rect class="' + (i === 1 && k === 3 ? 'kbdb-tone-err' : 'kbdb-tone-ok') + '" x="' + (24 + k * 3.6) + '" y="' + (4 + i * 8) + '" width="2.4" height="5" rx=".8"/>').join('')).join('')
             case 'tiles':
               return [0, 1, 2, 3, 4, 5].map((i) => '<rect x="' + (3 + (i % 3) * 14.5) + '" y="' + (4 + Math.floor(i / 3) * 12) + '" width="13" height="10" rx="2" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + ((i % 5) + 1) + '" x="' + (4.5 + (i % 3) * 14.5) + '" y="' + (6.5 + Math.floor(i / 3) * 12) + '" width="5" height="5" rx="1.2"/>').join('')
+            case 'liveOperations':
             case 'missionSample':
             case 'note':
               return '<rect class="mi-ink" x="5" y="6" width="26" height="2.6" rx="1.3"/><rect class="mi-dim" x="5" y="12" width="36" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="17" width="31" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="22" width="20" height="2.2" rx="1.1"/>'

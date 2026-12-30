@@ -138,23 +138,15 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-mc .mc-main{font-size:clamp(16px,5cqw,22px);font-weight:650;letter-spacing:-.02em}
 .kbdb-mc .mc-line{display:grid;grid-template-columns:46px minmax(50px,95px) 1fr;gap:10px;border-bottom:1px solid var(--kbdb-b1);padding-bottom:5px}
 .kbdb-mc time,.kbdb-mc small{color:var(--kbdb-t2);font-size:12px}
-.kbdb-mc .mc-track{display:grid;grid-template-columns:1fr 10% 1.25fr 10% 1fr;align-items:center;gap:0;min-height:47px}
-.kbdb-mc .mc-track b{padding:7px;background:var(--kbdb-l2);border-radius:8px;line-height:1.3}
-.kbdb-mc .mc-track small{display:block;font-weight:400}
-.kbdb-mc .mc-track i{height:2px;background:var(--kbdb-b3);position:relative}
-.kbdb-mc .mc-track i:after{content:'';position:absolute;top:-2px;left:45%;background:var(--kbdb-s1);width:6px;height:6px;border-radius:50%}
-@media(prefers-reduced-motion:no-preference){.kbdb-w[data-inview] .kbdb-mc .mc-track i:after{animation:kbdb-move-hop 2.8s linear infinite}}
-.kbdb-mc .mc-track b:last-child{border-left:3px solid var(--kbdb-s3)}
-.kbdb-mc .mc-track.pending b:last-child{border-color:var(--kbdb-s4)}
 .kbdb-mc .mc-meter{height:10px;background:var(--kbdb-s3);overflow:hidden;border-radius:6px}
 .kbdb-mc .mc-meter div{background:var(--kbdb-s1);height:100%}
 .kbdb-mc .mc-bars{display:flex;gap:7px;align-items:end;height:68px}
 .kbdb-mc .mc-bars div{flex:1;background:var(--kbdb-s1);border-radius:4px 4px 0 0}
 .kbdb-mc .mc-bars div:not(:last-child){opacity:.55}
 .kbdb-mc .kbdb-btn{height:auto;white-space:normal;min-height:30px;align-self:start;text-align:left}
-@keyframes kbdb-move-hop{from{transform:translateX(-1.5cqw);opacity:.2}50%{opacity:1}to{transform:translateX(1.5cqw);opacity:.2}}
-@container (max-width:380px){.kbdb-mc .mc-track{font-size:12px;grid-template-columns:30% 5% 30% 5% 30%}.kbdb-mc .mc-track b{padding:4px}.kbdb-mc .mc-line{grid-template-columns:42px 1fr;gap:3px}.kbdb-mc .mc-line span{grid-column:2}}
-@container kbdb (max-width:860px){.kbdb-grid .kbdb-w[data-type="missionSample"]{grid-column:span 12;grid-row:span 4}.kbdb-grid .kbdb-w:has([data-mc="briefing"]){grid-row:span 3}.kbdb-grid .kbdb-w:has([data-mc="journal"]){grid-row:span 6}.kbdb-grid .kbdb-w:has([data-mc="operations"]){grid-row:span 5}}
+@container (max-width:380px){.kbdb-mc .mc-line{grid-template-columns:42px 1fr;gap:3px}.kbdb-mc .mc-line span{grid-column:2}}
+@container kbdb (max-width:860px){.kbdb-grid .kbdb-w[data-type="missionSample"]{grid-column:span 12;grid-row:span 4}.kbdb-grid .kbdb-w:has([data-mc="briefing"]){grid-row:span 3}.kbdb-grid .kbdb-w:has([data-mc="journal"]){grid-row:span 6}}
+${operationsCSS}
 .kbdb-w[data-type="flow"] .kbdb-chart{min-width:680px}
 .kbdb-note-small{color:var(--kbdb-t3);font-size:11.5px;margin-top:4px}
 
@@ -2429,15 +2421,9 @@ function MissionSample ({ section, scenario }) {
   const main = text => h('div', { className: 'mc-main' }, text)
   const row = (...children) => h('div', { className: 'mc-row' }, ...children)
   const panel = (...children) => h('div', { className: 'kbdb-mc', 'data-mc': section }, ...children)
-  const step = (title, label) => h('b', null, title, h('small', null, label))
-  const track = (name, who, task, status, pending) => h('div', { className: 'mc-track' + (pending ? ' pending' : '') }, step('Kaby', name), h('i'), step(who, task), h('i'), step(status, name))
   const event = (at, who, text) => h('div', { className: 'mc-line' }, h('time', null, at), h('b', null, who), h('span', null, text))
   switch (section) {
     case 'briefing': return panel(row(main('Studio Forma'), h('b', null, kt('3 missions · 12 tâches terminées en 7 jours', '3 missions · 12 tasks completed in 7 days')), h('span', { role: 'status' }, choice ? plan : kt('Horizon : une décision avant 16 h.', 'Horizon: one decision due by 4 pm.')), action('reset', kt('Rejouer', 'Replay'), { choice: '', rule: false })))
-    case 'operations': return panel(
-      track('Horizon', 'Léa + Alix', kt('Dates vérifiées', 'Dates checked'), choice ? kt('Brouillon prêt', 'Draft ready') : kt('À décider', 'Your decision'), !choice),
-      track(kt('Devis', 'Quote'), 'Noé + Lina', kt('Contrôle du stock', 'Stock check'), kt('En revue', 'In review')),
-      track(kt('Campagne', 'Campaign'), 'Maya', kt('Deux visuels', 'Two visuals'), kt('En création', 'In progress')))
     case 'decision': return choice ? panel(h('b', null, kt('Brouillon · Rien envoyé', 'Draft · Nothing sent')), h('span', null, choice === 'split' ? kt('Le portail ouvrira vendredi pour la formation. Le tableau de bord suivra lundi.', 'The portal opens Friday for training. The dashboard follows on Monday.') : kt('Nous proposons une livraison complète lundi. Pouvons-nous reporter la formation ?', 'We propose a full launch Monday. Can we move the training?')), action('change', kt('Modifier le choix', 'Change choice'), { choice: '' })) : panel(
       h('b', null, kt('Horizon · Que livrer vendredi ?', 'Horizon · What ships Friday?')),
       h('span', null, kt('Formation vendredi. Le tableau de bord ne sera prêt que lundi.', 'Training is Friday. The dashboard will not be ready until Monday.')),
@@ -2459,7 +2445,7 @@ function MissionSample ({ section, scenario }) {
   }
 }
 
-function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onResize, onRetry, useSample, onOpenRow, scenario }) {
+function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onResize, onRetry, useSample, onOpenRow, scenario, canRead }) {
   const root = useRef(null)
   const railRef = useRef(null)
   const inView = useInView(root)
@@ -2500,7 +2486,8 @@ function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch
       case 'board': body = h(BoardBody, common); break
       case 'carousel': body = h(CarouselBody, Object.assign({ railRef }, common)); break
       case 'approvals': body = h(ApprovalsBody, Object.assign({ railRef }, common)); break
-      case 'missionSample': body = h(MissionSample, { section: wd.section, scenario }); break
+      case 'liveOperations': body = h(LiveOperations, { scenario, canRead, inView }); break
+      case 'missionSample': body = wd.section === 'operations' ? h(LiveOperations, { scenario, canRead: false, inView }) : h(MissionSample, { section: wd.section, scenario }); break
       case 'note': body = h(NoteBody, common); break
       case 'flow': body = h(FlowBody, common); break
       case 'sankey': body = h(SankeyBody, common); break
@@ -2782,7 +2769,7 @@ function DashboardView ({ dash, fid, tick, edit, compact, flashIds, onChange, on
       h('button', { type: 'button', className: 'kbdb-btn sm', onClick: toggleSample }, kt('Voir mes vraies données', 'Show my real data'))) : null,
     h('div', { className: 'kbdb-grid' + (edit ? ' kbdb-edit' : ''), 'data-kb': 'dashboards-grid' },
       widgets.map((w, i) => h(Widget, {
-        scenario,
+        scenario, canRead: Boolean(fid) && !edit && !useSample,
         key: w.id + ':' + tick + (useSample ? ':s' : ''), wd: w, index: i, tick, edit, compact: compact === true, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick, useSample, onOpenRow: setDrawer,
         onPatch: (patch) => setW(w.id, patch), onRemove: () => remove(w.id), onMove: move, onWiden: (d) => widen(w.id, d),
         // A strip widget is pinned to three columns on the wide page: once the person gives it another width through the
@@ -2867,6 +2854,7 @@ function miniGlyph (s) {
       return [0, 1, 2].map((i) => '<rect class="mi-ink" x="4" y="' + (5 + i * 8) + '" width="16" height="3" rx="1.5"/>' + [0, 1, 2, 3, 4, 5].map((k) => '<rect class="' + (i === 1 && k === 3 ? 'kbdb-tone-err' : 'kbdb-tone-ok') + '" x="' + (24 + k * 3.6) + '" y="' + (4 + i * 8) + '" width="2.4" height="5" rx=".8"/>').join('')).join('')
     case 'tiles':
       return [0, 1, 2, 3, 4, 5].map((i) => '<rect x="' + (3 + (i % 3) * 14.5) + '" y="' + (4 + Math.floor(i / 3) * 12) + '" width="13" height="10" rx="2" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + ((i % 5) + 1) + '" x="' + (4.5 + (i % 3) * 14.5) + '" y="' + (6.5 + Math.floor(i / 3) * 12) + '" width="5" height="5" rx="1.2"/>').join('')
+    case 'liveOperations':
     case 'missionSample':
     case 'note':
       return '<rect class="mi-ink" x="5" y="6" width="26" height="2.6" rx="1.3"/><rect class="mi-dim" x="5" y="12" width="36" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="17" width="31" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="22" width="20" height="2.2" rx="1.1"/>'

@@ -155,6 +155,66 @@ if (process.argv.includes('--mission')) {
     await click('rule'); await click('reset')
     check('replay resets both choices', await text('journal') === first && (await text('learning')).includes('Simuler'))
     check('no demo writes or reads', await page.evaluate(() => window.__demoCalls.length === 0))
+    await page.evaluate(() => {
+      const now = Date.now()
+      const turn = (session, minutes, status) => {
+        const at = now - minutes * 60000
+        return { session, at, started: at - 15000, status, tools: 2 }
+      }
+      const turns = [turn('old', 25 * 60, 'completed'), turn('one', 20, 'completed'), turn('two', 5, 'failed')]
+      const titles = Object.fromEntries(turns.map(t => [t.session, 'PRIVATE-TITLE-' + t.session]))
+      window.__opsCalls = []
+      // The gallery independently polls its dashboard revision while the widget is mounted.
+      window.__shellRead = (url, method) => method === 'GET' && String(url).split('?')[0] === '/kybernos-dashboards/state'
+      window.fetch = async (url, init) => {
+        const method = init?.method || url?.method || 'GET'
+        if (window.__shellRead(url, method)) return Response.json({ ok: false })
+        const allowed = method === 'GET' && /^\/kybernos-log\/turns\?hours=\d+$/.test(String(url))
+        window.__opsCalls.push(allowed || method + ' ' + url)
+        if (!allowed) throw Error('Unexpected operations request')
+        // Deliberately include the older turn to exercise the client-side replay cutoff.
+        return Response.json({ ok: true, turns, titles })
+      }
+    })
+    const events = page.locator('[data-ops=event]')
+    const privateTitlesHidden = () => page.evaluate(() => !document.body.innerHTML.includes('PRIVATE-TITLE-'))
+    await page.locator('[data-ops=live]').click()
+    await events.first().waitFor()
+    check('live operations hide private titles', await privateTitlesHidden())
+    await page.locator('[data-ops=replay]').click()
+    const seek = page.locator('[data-ops=seek]')
+    await seek.waitFor()
+    check('replay starts on the first event', await events.count() === 1)
+    await seek.press('End')
+    check('24-hour replay includes only the two recent turns', await events.count() === 2)
+    check('replay hides private titles', await privateTitlesHidden())
+    await events.last().click()
+    check('inspection freezes the timeline on the chosen event', await seek.inputValue() === '0' && await page.locator('[data-ops=split]').count() === 0)
+    const local = minutes => page.evaluate(m => {
+      const d = new Date(Date.now() - m * 60000)
+      return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+    }, minutes)
+    const dates = page.locator('[data-mc=operations] input[type=datetime-local]')
+    await dates.first().fill(await local(10))
+    await dates.last().fill(await local(15))
+    check('reversed replay period cannot be applied', await page.locator('[data-ops=apply]').isDisabled())
+    await dates.last().fill(await local(1))
+    await page.locator('[data-ops=apply]').click()
+    await events.first().waitFor()
+    check('custom period selects just the recent failure', await events.count() === 1 && (await events.first().innerText()).toLowerCase().includes('échec'))
+    await page.locator('[data-ops=sample]').click()
+    await page.evaluate(() => {
+      window.fetch = (url, opts) => new Promise((resolve, reject) => {
+        if (window.__shellRead(url, opts?.method || 'GET')) return reject(Error('shell read'))
+        window.__opsCalls.push(opts.method === 'GET' && url.startsWith('/kybernos-log/turns?hours='))
+        opts.signal.addEventListener('abort', () => { window.__opsAborted = true; reject(Error('aborted')) })
+      })
+    })
+    await page.locator('[data-ops=live]').click()
+    await page.locator('[data-ops=pause]').click()
+    await page.waitForFunction(() => window.__opsAborted)
+    check('pause interrupts an in-flight live read', await page.evaluate(() => window.__opsAborted))
+    check('operations only read turn history, never write', await page.evaluate(() => window.__opsCalls.length > 0 && window.__opsCalls.every(x => x === true)), await page.evaluate(() => window.__opsCalls))
     check('no rendering errors', errors.length === 0, errors)
     if (failed) process.exitCode = 1
   } finally { await browser.close() }

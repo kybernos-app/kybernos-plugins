@@ -28,8 +28,8 @@ for (const p of PRESETS) {
   if (p.id === 'mission-control-sample') {
     const ws = v.dashboard.widgets
     ok('Studio Forma: seven ordered sections', ws.map(w => w.section).join() === 'briefing,operations,decision,business,learning,resources,journal')
-    ok('Studio Forma: no real source or binding', ws.every(w => w.type === 'missionSample' && !w.source && !w.bind) && !v.dashboard.sample)
-    const dirty = M.validateDashboard({ widgets: [{ ...ws[0], source: { provider: 'kaby.journal' } }, { ...ws[1], section: 'bad' }] })
+    ok('Studio Forma: no real source or binding', ws.every(w => w.type === (w.section === 'operations' ? 'liveOperations' : 'missionSample') && !w.source && !w.bind) && !v.dashboard.sample)
+    const dirty = M.validateDashboard({ widgets: [{ ...ws[0], source: { provider: 'kaby.journal' } }, { ...ws[2], section: 'bad' }] })
     ok('Studio Forma: rejects unknown sections and strips sources', dirty.errors.length > 0 && dirty.dashboard.widgets.length === 1 && !dirty.dashboard.widgets[0].source)
   } else ok(p.id + ': leads with the numbers', ['card'].includes(v.dashboard.widgets[0].type))
   // only local sources: a preset must work on a machine with no account and no connected app

@@ -173,12 +173,12 @@ export const PRESETS = [
     desc: 'Studio Forma · Fictional data only. Compare two launch dates without sending a message. Choices reset when you leave.',
     widgets: [
       { type: 'missionSample', section: 'briefing', title: 'Kaby briefing', w: 12, h: 2 },
-      { type: 'missionSample', section: 'operations', title: 'Live operations', w: 8, h: 4 },
+      { type: 'liveOperations', section: 'operations', title: 'Live operations', w: 12, h: 8 },
       { type: 'missionSample', section: 'decision', title: 'Human decisions', w: 4, h: 4 },
       { type: 'missionSample', section: 'business', title: 'My business', w: 4, h: 4 },
       { type: 'missionSample', section: 'learning', title: 'Intelligence', w: 4, h: 4 },
       { type: 'missionSample', section: 'resources', title: 'Resources', w: 4, h: 4 },
-      { type: 'missionSample', section: 'journal', title: 'Activity journal', w: 12, h: 4 },
+      { type: 'missionSample', section: 'journal', title: 'Activity journal', w: 8, h: 4 },
     ],
   },
   {
