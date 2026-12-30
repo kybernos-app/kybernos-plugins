@@ -122,14 +122,83 @@ no absolute paths):
 `file.sha256` is the SHA256 of the exact HTML bytes written. The manifest is what
 `creator-share` checks before preparing captions or accepting a challenge code.
 
+## Building the three standalone games (`scripts/build.mjs`)
+
+`scripts/build.mjs` assembles offline HTML games from one shared frame,
+`templates/frame.html`, and three Canvas engines in `engines/`. It uses only Node
+built-in modules and never launches a browser, contacts the network or commits.
+The built files are self-contained and distinct from the Orbite 30 pilot (their
+challenge tags differ from `O30`).
+
+```sh
+# Build all three games into a directory (created if missing; existing targets are never overwritten).
+node scripts/build.mjs all <new-dir> [--seed <uint32>] [--level <1-3>]
+
+# Build a single game (puzzle, fusion or arcade). --title is only for a single game.
+node scripts/build.mjs <puzzle|fusion|arcade> <new-dir> \
+  [--title "<display title>"] [--seed <uint32>] [--level <1-3>]
+
+# Help
+node scripts/build.mjs --help
+```
+
+`all` writes, in this order:
+
+| Type | Output | Default `--title` | Play | Accent / base |
+| --- | --- | --- | --- | --- |
+| `puzzle` | `puzzle.html` | Phare de nuit | Tap tiles to rotate them so the lighthouse lights up | gold `#ffd166` / dark navy `#0b1730` |
+| `fusion` | `fusion.html` | Jardin lunaire | Plant in an empty cell next to 3 identical blooms; they bloom in a cascade | mint `#8ff0c0` / dark green `#0b2a21` |
+| `arcade` | `arcade.html` | Canyon solaire | Steer the aircraft with tap/drag or the arrow keys, avoid barriers and cross the central medallions | peach `#ffb38a` / dark plum `#24122e` |
+
+Options and substitutions:
+
+- `--title` (single game only; rejected with `all`) is sanitized with the same
+  rule as `scaffold`: trimmed, whitespace collapsed, at most 60 characters, only
+  letters, digits, spaces and `' ’ - – — : ! ? , ( ) . · « » + &`. Empty,
+  overlong or unsafe titles are refused. It is HTML-escaped where the frame uses
+  `%%TITLE%%` (`<title>` and `<h1>`); guide and hint stay per game.
+- `--seed` is an unsigned 32-bit integer, `0..4294967295`. Without it, the seed
+  is the current UTC calendar date as `YYYYMMDD` (for example `20261230`), so it
+  changes daily at 00:00 UTC and every game in one `all` build shares it.
+- `--level` is `1` (Découverte), `2` (Classique, the default) or `3` (Expert).
+- Placeholders substituted in `templates/frame.html`: `%%TITLE%%`, `%%COLOR%%`
+  (accent), `%%BASE%%` (base), `%%ENGINE%%` (the engine source verbatim) and
+  `%%CONFIG%%` (JSON object `{ type, base, color, tag, seed, level, guide, hint }`).
+  Unknown or missing placeholders and engines containing `</script` abort the
+  build before any write.
+- `config.tag` is `<TYPE>-1-<fingerprint>`: `PUZZLE`, `FUSION` or `ARCADE`, then
+  `-1-`, then the first 8 uppercase hex digits of the SHA-256 of the exact engine
+  source (`engines/<type>.js`). The frame displays challenge codes as
+  `TAG-LEVEL-SEEDHEX`, so any engine edit changes the tag and invalidates old codes.
+
+Examples:
+
+```sh
+node scripts/build.mjs all ./dist
+node scripts/build.mjs puzzle ./dist --title "Phare d’hiver" --seed 42 --level 3
+node scripts/build.mjs arcade ./dist --level 1
+```
+
+Exit codes: `0` success, `1` build failure (missing engine or template, refused
+overwrite, invalid template/engine), `2` usage error (bad type, option, seed,
+level or title). No overwrite: existing target files make the build fail before
+anything is written; all inputs are rendered in memory first, and files written
+by a failing build are removed. The success output lists each file, title,
+byte size, SHA256, tag, palette, seed and level.
+
+Self-test without a browser: build into a fresh temporary directory, then check
+the generated HTML (placeholders gone, config readable in the inline script,
+tags matching the engines, titles escaped).
+
 ## Usage counter
 
-Each successful `scaffold` or `verify` call increments a local counter at
+Each successful `scaffold`, `verify` or `build` call increments a local counter at
 `${DSH_HOME:-~/.dsh}/kybernos/skill-usage/creator-game.json` (override the folder
 with `KYBERNOS_SKILL_USAGE_DIR`, disable with `KYBERNOS_SKILL_USAGE=0`). It stores
 only `skill`, `calls`, per-command counts `byCommand`, `firstUsedAt` and
 `lastUsedAt` — never paths, titles, arguments, code or content. `--check` uses a
-temporary counter. Counter failures never break a command.
+temporary counter. `build` reuses `recordUsage` exported by `scripts/game.mjs`,
+which counts it under `other`. Counter failures never break a command.
 
 ## Rules
 
