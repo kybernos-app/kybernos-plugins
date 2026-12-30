@@ -245,15 +245,19 @@ console.log('\n── provider screen: the real module factory, with a stub host
     return { status: 200, ok: true, json: async () => ({ ok: true, pools: { [route]: [{ id: 'one', label: 'First' }, { id: 'two', disabled: true }, { id: 'three', cooldownUntil: new Date(Date.now() + 60000).toISOString() }] } }) }
   }
   const win = { __ModuleLoader__: { load: mod => mod.factory(() => ({ Component: class {}, createElement () {} })) } }
-  new Function('window', 'fetch', src.replace('// KB-SCREEN-SEAM-END', 'window.test = { KBM, KBS, kbsSeam, connect: remote => { kbCtx = { remote } } }; return;'))(win, fakeFetch)
+  new Function('window', 'fetch', src.replace('// KB-SCREEN-SEAM-END', 'window.test = { KBM, KBS, kbsSeam, kbsCanPool, connect: remote => { kbCtx = { remote } } }; return;'))(win, fakeFetch)
   const { KBM, KBS, kbsSeam } = win.test
   const call = (op, ...args) => kbsSeam(op, args)
   KBM.routes = ['openai-codex']
   const openai = () => call('list').provs.find(x => x.id === 'openai')
   ok('Codex alone does not provide an OpenAI API key pool', openai().st === 'ok' && !openai().pool)
   const hybrids = ['openai', 'anthropic', 'google']
-  const others = ['kybernos', 'ollama-local', 'groq']
-  KBM.routes.push(...hybrids, ...others)
+  const free = ['groq', 'openrouter']
+  const others = ['kybernos', 'ollama-local', 'deepseek-account']
+  const companion = 'groq-custom-chat'
+  KBM.ds = { 'llm-deepseek-account': { value: {}, base: {} } }
+  KBS.calls = { keyServices: [{ id: 'voice', name: 'Voice', fields: [] }] }
+  KBM.routes.push(...hybrids, ...free, ...others, companion)
   KBM.userProviders = Object.fromEntries(KBM.routes.map(id => [id, { apiKeyEnv: 'TEST_API_KEY' }]))
   KBM.keys = { TEST_API_KEY: true }
   const all = call('list').provs
@@ -261,7 +265,14 @@ console.log('\n── provider screen: the real module factory, with a stub host
     const maker = all.find(x => x.id === id)
     ok(`${id}: a hybrid with an active API route supports pooling`, maker.kind === 'sub' && maker.key === 'ok' && maker.ways.some(w => w.k === 'api' && w.st === 'ok') && maker.pool)
   }
-  ok('managed, local and free-only providers have no pool', others.every(id => all.find(x => x.id === id)?.pool === false))
+  for (const id of free) {
+    const card = all.find(x => x.id === id)
+    ok(`${id}: free API routes with keys support pooling in both views`, card.kind === 'free' && card.key === 'ok' && card.pool && win.test.kbsCanPool(id))
+  }
+  ok('free catalogue entries without an open route have no pool', all.some(x => x.kind === 'free' && !x.route && !x.pool))
+  ok('managed, local and DSH providers have no pool', others.every(id => all.find(x => x.id === id)?.pool === false && !win.test.kbsCanPool(id)))
+  ok('call services, subscription routes and custom companions have no independent pool', all.some(x => x.kind === 'call' && !x.pool) && !all.some(x => x.id === companion) && !win.test.kbsCanPool(companion) && !win.test.kbsCanPool('openai-codex'))
+  KBM.ds = {}; KBS.calls = null
   Object.assign(KBM, { writable: true, routes: [route], userProviders: { [route]: { apiKeyEnv: 'AI_GATEWAY_API_KEY' } }, keys: { AI_GATEWAY_API_KEY: true } })
   const cards = () => call('list').provs.filter(x => x.id === passId)
   const [tp] = cards()

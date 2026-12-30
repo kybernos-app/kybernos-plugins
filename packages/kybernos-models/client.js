@@ -6897,12 +6897,11 @@ window.__ModuleLoader__.load({
           description: kbsSay(`Pass API · ${featured.length} modèles phares`, `Token Pass · ${featured.length} featured models`),
           available: !known.includes(entry.id) && kbCompanionOf(entry.id, known) === null }
       }
-      // The API route belongs to the maker, never the subscription adapter.
-      // Google is both a hybrid maker and a free-key catalogue entry.
+      // Pool the logical API route regardless of price, never a subscription or a companion.
       const kbsCanPool = (route) => {
-        if (!kbsMain(route) || route === chatRoute || KB_MANAGED_ROUTES.includes(route) || subscriptionFor(route) || kbsCode(route) === 'none') return false
-        const tier = kbPvTier(route, kbMOBJ(KBM.userProviders)[route])
-        return tier === 'premium' || (tier === 'free' && Object.values(KBS_MAKER).includes(route))
+        if (!kbsMain(route) || route === chatRoute || KB_MANAGED_ROUTES.includes(route) || subscriptionFor(route)) return false
+        if (kbProvOf(route) !== route || kbsDs(route) !== null || kbsCode(route) === 'none') return false
+        return kbPvTier(route, kbMOBJ(KBM.userProviders)[route]) !== 'local'
       }
       const kbsProviders = () => {
         const out = []
@@ -6934,7 +6933,7 @@ window.__ModuleLoader__.load({
         for (const e of KB_FREE_KEYS) push(kbsProvider(e.id, 'free', 'none', { t: e.nom }))
         for (const x of out) {
           if (tp && x.id === tp.id) Object.assign(x, { t: tp.t, description: tp.description, featured: tp.featured, logo: kbsLogo(tp.id) || 'vercel', plan: true })
-          x.pool = !x.ds && (x.kind === 'key' || x.ways.some((w) => w.k === 'api')) && kbsCanPool(x.id)
+          x.pool = kbsCanPool(x.id)
           const e = KB_FREE_KEYS.filter((y) => y.id === x.id)[0]
           if (e !== undefined && x.kind === 'free') { x.quota = m('kb.fk.' + e.id + '.quota'); x.note = m('kb.fk.' + e.id + '.note'); x.getKey = e.cle }
         }
