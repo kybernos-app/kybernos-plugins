@@ -131,6 +131,23 @@ const rule = (sel) => {
   assert.equal(kbPinsSubagentsRunning(listWithExt, new Map([['c1', { running: true }]]), 'session-ext'), 0, 'V10-B1: external subagent is never counted as running')
   assert.equal(kbPinsSubagentsRunning(list, statuses, 'session-none'), 0, 'no catalogue, none running')
   assert.equal(kbPinsSubagentsRunning(null, statuses, 'x'), 0, 'a missing store is zero, never a throw')
+  // OWN-261230-01: parent idle, children running only in the sessions store, projection catalogue absent or empty.
+  const noCat = {
+    byId: {
+      c1: { id: 'c1', parentId: 'p', running: true },
+      c2: { id: 'c2', parentId: 'session-p', running: true },
+      c3: { id: 'c3', parentId: 'p', running: false },
+      other: { id: 'other', parentId: 'q', running: true },
+      ext: { id: 'ext', parentId: 'p', running: true, mode: 'external' },
+    },
+    projectionsBySession: {},
+  }
+  assert.equal(kbPinsSubagentsRunning(noCat, new Map(), 'p'), 2, 'missing catalogue: running children come from the sessions store, never double counted')
+  const emptyCat = { ...noCat, projectionsBySession: { p: { values: { subagentCatalog: [] } } } }
+  assert.equal(kbPinsSubagentsRunning(emptyCat, new Map([['c3', { running: true }]]), 'p'), 3, 'an empty catalogue falls back too and the status Map still wins')
+  const both = { byId: { c1: { id: 'c1', parentId: 'p', running: true } }, projectionsBySession: { p: { values: { subagentCatalog: [{ id: 'c1' }] } } } }
+  assert.equal(kbPinsSubagentsRunning(both, new Map(), 'p'), 1, 'catalogue and store naming the same child: counted once')
+  assert.equal(state({ running: false }, undefined, kbPinsSubagentsRunning(noCat, new Map(), 'p')), 'ongoing:Subagents running', 'parent idle + children running via byId without subagentCatalog → ongoing dot')
   ok('the status dot of a pinned row follows DSH\'s own order (pending, running or sub-agents, completed, idle) and finds the session under either id form')
 
   // The folder row of a workspace (2026-11-02): a chat that runs or has delivered must be visible in the menu even while its folder is folded.

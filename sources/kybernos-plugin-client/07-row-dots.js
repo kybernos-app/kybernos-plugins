@@ -15,12 +15,34 @@ const kbPinsPick = (map, id) => {
 /** How many sub-agents of session `id` are running: its catalogue's children, each by DSH's status Map, else by the sessions store. */
 const kbPinsSubagentsRunning = (list, statuses, id) => {
   try {
+    const bare = String(id).replace(/^session-/, '')
     const proj = kbPinsPick(list.projectionsBySession, id)
     const catalog = proj !== undefined && proj !== null && proj.values !== undefined && proj.values !== null ? proj.values.subagentCatalog : undefined
-    if (Array.isArray(catalog) !== true) return 0
+    let children = null
+    if (Array.isArray(catalog) === true && catalog.length > 0) {
+      children = catalog
+    } else {
+      // OWN-261230-01: the projections store is cleared on reconnect and rebuilt asynchronously; while the catalogue is missing or
+      // empty the child rows of `sessions.list.byId` still prove activity, so the spinner does not silently vanish.
+      children = []
+      const byId = list.byId !== null && typeof list.byId === 'object' ? list.byId : null
+      if (byId !== null) {
+        for (const key of Object.keys(byId)) {
+          const row = byId[key]
+          if (row === null || typeof row !== 'object') continue
+          const parent = typeof row.parentId === 'string' ? row.parentId.replace(/^session-/, '') : ''
+          if (parent !== bare) continue
+          if (row.mode === 'external' || row.origin === 'external') continue
+          children.push({ id: typeof row.id === 'string' && row.id !== '' ? row.id : key })
+        }
+      }
+    }
     let n = 0
-    for (const child of catalog) {
+    const seen = new Set()
+    for (const child of children) {
       if (child === null || typeof child !== 'object' || typeof child.id !== 'string') continue
+      if (seen.has(child.id)) continue
+      seen.add(child.id)
       // External subagents are never running on this host (same rule as dsh-client-ui-subagent, V10-B1).
       if (child.mode === 'external') continue
       const st = kbPinsPick(statuses, child.id)
@@ -172,7 +194,8 @@ const kbPinsChevron = () => {
 const kbPinsSectionRender = (section) => {
   // No rebuild under the user's fingers: a title edit or a drag in progress
   // (the last `emit` catches up at the end of the gesture).
-  if (kbPinsEditing !== null || kbPinsDragActive() === true) return
+  // Still refresh the dots: the status must follow a running chat even while the rows stay frozen.
+  if (kbPinsEditing !== null || kbPinsDragActive() === true) { kbPinsStatusApply(section); return }
   const replie = kbPinsReplie()
   const groups = kbPinsModel()
   const total = kbPinsState.workspaces.length + kbPinsState.sessions.length
