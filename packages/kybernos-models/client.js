@@ -6779,12 +6779,48 @@ window.__ModuleLoader__.load({
           return await res.json()
         } catch (e) { return null }
       }
+      // One ordered chain per subscription and for the GPU provider. A status probe that started before a write,
+      // or an older read, can therefore never overwrite the newer answer; identical warm probes are coalesced.
+      const KBS_SUB_CHAIN = {}
+      const KBS_STATUS_PROM = {}
+      let KBS_GPU_CHAIN = Promise.resolve()
+      let KBS_GPU_LOADING = null
+      const kbsOnGpuChain = (fn) => {
+        const p = KBS_GPU_CHAIN.catch(() => {}).then(fn)
+        KBS_GPU_CHAIN = p.catch(() => {})
+        return p
+      }
+      const kbsGpuLoad = () => {
+        if (KBS_GPU_LOADING !== null) return KBS_GPU_LOADING
+        const p = kbsOnGpuChain(() => gpuRequest('load'))
+        KBS_GPU_LOADING = p
+        p.finally(() => { if (KBS_GPU_LOADING === p) KBS_GPU_LOADING = null }).catch(() => {})
+        return p
+      }
       const kbsSub = async (provider, action, more) => {
-        const data = await kbsJson('/kybernos-models/subscriptions', { provider, action, ...(more || {}) })
-        if (data === null || data.ok !== true) throw new Error(m(action === 'status' ? 'kb.chat.error' : 'kb.sub.fail'))
-        KBS.subs[provider] = { ...data, at: Date.now() }
-        kbmNotify()
-        return KBS.subs[provider]
+        const run = (KBS_SUB_CHAIN[provider] || Promise.resolve()).catch(() => {}).then(async () => {
+          const data = await kbsJson('/kybernos-models/subscriptions', { provider, action, ...(more || {}) })
+          if (data === null || data.ok !== true) {
+            if (action === 'status') {
+              const prev = kbPvIsObj(KBS.subs[provider]) ? KBS.subs[provider] : {}
+              KBS.subs[provider] = { ...prev, connected: prev.connected === true, checked: false, error: true, at: Date.now() }
+              kbmNotify()
+            }
+            throw new Error(m(action === 'status' ? 'kb.chat.error' : 'kb.sub.fail'))
+          }
+          KBS.subs[provider] = { ...data, at: Date.now() }
+          kbmNotify()
+          return KBS.subs[provider]
+        })
+        KBS_SUB_CHAIN[provider] = run.catch(() => {})
+        return run
+      }
+      const kbsSubStatus = (provider) => {
+        if (KBS_STATUS_PROM[provider] !== undefined) return KBS_STATUS_PROM[provider]
+        const p = kbsSub(provider, 'status')
+        KBS_STATUS_PROM[provider] = p
+        p.finally(() => { if (KBS_STATUS_PROM[provider] === p) delete KBS_STATUS_PROM[provider] }).catch(() => {})
+        return p
       }
       const kbsLogo = (id) => {
         if (id === chatRoute) return 'openai'
@@ -6870,7 +6906,7 @@ window.__ModuleLoader__.load({
         const s = subscriptionFor(id)
         const row = kbsRow(id)
         if (s.tasksOnly === true) return row !== null && row.connexion === true ? 'ok' : (row !== null && row.installe === true ? 'todo' : 'none')
-        if (KBM.local.indexOf(id) >= 0) { const st = KBS.subs[id]; return kbPvIsObj(st) && st.connected === false ? 'todo' : 'ok' }
+        if (KBM.local.indexOf(id) >= 0) { const st = KBS.subs[id]; return !kbPvIsObj(st) ? 'checking' : (st.connected === false ? 'todo' : 'ok') }
         const st = KBS.subs[id]
         return (kbPvIsObj(st) ? st.installed === true : row !== null && row.installe === true) ? 'todo' : 'none'
       }
@@ -6911,7 +6947,7 @@ window.__ModuleLoader__.load({
         const gone = cloud !== null && kbPvIsObj(cloud.state) && (cloud.state.models_off === true || cloud.models_off === true)
         if (cloud !== null || KBM.routes.indexOf('kybernos') >= 0) push(kbsProvider('kybernos', 'kyb', cloud !== null && cloud.connected !== true ? 'none' : (gone ? 'off' : 'ok'), { t: 'Kybernos Models', logo: '' }))
         if (kbPvIsObj(KBS.gpu)) push(kbsProvider('kybernos-gpu', 'kyb', KBS.gpu.connected === true && KBS.gpu.configured === true ? (KBS.gpu.enabled === true ? 'ok' : 'off') : 'none', { t: 'Kybernos GPU', logo: '' }))
-        const best = (l) => ['bad', 'ok', 'todo', 'off', 'none'].filter((s) => l.indexOf(s) >= 0)[0] || 'none'
+        const best = (l) => ['bad', 'ok', 'checking', 'todo', 'off', 'none'].filter((s) => l.indexOf(s) >= 0)[0] || 'none'
         for (const s of [subscriptions[0], { id: chatRoute, app: 'Codex', nom: 'ChatGPT' }].concat(subscriptions.slice(2), [subscriptions[1]])) {
           const maker = KBS_MAKER[s.id]
           const p = maker || s.id
@@ -7000,9 +7036,9 @@ window.__ModuleLoader__.load({
           kbmNotify()
           kbsList()
           // First paint must not wait for CLI probes, the GPU catalogue or engine discovery: let them fill in, then redraw.
-          if (gpuBooting) void gpuRequest('load').then((g) => { KBS.gpu = g; kbmNotify(); try { kbsList() } catch (e) { /* the view went away */ } }).catch(() => { /* the summary stands */ })
+          if (gpuBooting) void kbsGpuLoad().then((g) => { KBS.gpu = g; kbmNotify(); try { kbsList() } catch (e) { /* the view went away */ } }).catch(() => { /* the summary stands */ })
           if (KBM.local.length > 0) {
-            void Promise.all(KBM.local.map((id) => kbsSub(id, 'status').catch(() => null))).then(() => { kbmNotify(); try { kbsList() } catch (e) { /* the view went away */ } })
+            void Promise.all(KBM.local.map((id) => kbsSubStatus(id).catch(() => null))).then(() => { kbmNotify(); try { kbsList() } catch (e) { /* the view went away */ } })
           }
           for (const route of bare) {
             KBS.bare[route] = true
@@ -7073,13 +7109,16 @@ window.__ModuleLoader__.load({
         return true
       }
       const kbsGpu = async (change, enabled) => {
-        const now = await gpuRequest('load')
-        const selected = change(now.selected)
-        const on = enabled === undefined ? now.enabled : enabled
-        const pick = on && selected.length === 0 ? now.models.map((x) => x.id) : selected
-        if (on && pick.length === 0) throw new Error(m('kb.gpu.empty'))
-        KBS.gpu = await gpuRequest('save', { scope: now.scope, enabled: on, selected: pick })
-        await kbMLoad()
+        await kbsOnGpuChain(async () => {
+          const now = await gpuRequest('load')
+          const selected = change(now.selected)
+          const on = enabled === undefined ? now.enabled : enabled
+          const pick = on && selected.length === 0 ? now.models.map((x) => x.id) : selected
+          if (on && pick.length === 0) throw new Error(m('kb.gpu.empty'))
+          KBS.gpu = await gpuRequest('save', { scope: now.scope, enabled: on, selected: pick })
+          await kbMLoad()
+        })
+        kbmNotify()
         return true
       }
       const kbsSwitch = async (p, on) => {
@@ -7195,7 +7234,7 @@ window.__ModuleLoader__.load({
           if (x.sub !== '' && x.sub !== chatRoute && x.tasksOnly !== true) await kbsSub(x.sub, 'status').catch(() => null)
           let chat = null
           if (x.sub === chatRoute) chat = await accountRequest('status').catch(() => null)
-          if (p === 'kybernos-gpu' && x.st !== 'none') { try { KBS.gpu = await gpuRequest('load') } catch (e) { /* the summary stands */ } }
+          if (p === 'kybernos-gpu' && x.st !== 'none') { try { KBS.gpu = await kbsGpuLoad() } catch (e) { /* the summary stands */ } }
           void kbsSyncExtra(); void kbsScoresExtra()
           const st = kbPvIsObj(KBS.subs[x.sub]) ? KBS.subs[x.sub] : null
           const s = subscriptionFor(x.sub) || {}

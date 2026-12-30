@@ -239,14 +239,16 @@ console.log('\n── provider screen: the real module factory, with a stub host
   const calls = []
   const route = 'vercel-ai-gateway', passId = 'vercel-token-pass'
   let failRead = false
+  let subResponder = null
   const fakeFetch = async (path, o = {}) => {
     calls.push([path, o.method || 'GET', o.body && JSON.parse(o.body)])
     if (failRead && !o.method) throw new Error('offline')
+    if (path === '/kybernos-models/subscriptions' && subResponder !== null) return subResponder(JSON.parse(o.body))
     return { status: 200, ok: true, json: async () => ({ ok: true, pools: { [route]: [{ id: 'one', label: 'First' }, { id: 'two', disabled: true }, { id: 'three', cooldownUntil: new Date(Date.now() + 60000).toISOString() }] } }) }
   }
   const win = { __ModuleLoader__: { load: mod => mod.factory(() => ({ Component: class {}, createElement () {} })) } }
-  new Function('window', 'fetch', src.replace('// KB-SCREEN-SEAM-END', 'window.test = { KBM, KBS, kbsSeam, kbsCanPool, connect: remote => { kbCtx = { remote } } }; return;'))(win, fakeFetch)
-  const { KBM, KBS, kbsSeam } = win.test
+  new Function('window', 'fetch', src.replace('// KB-SCREEN-SEAM-END', 'window.test = { KBM, KBS, kbsSeam, kbsCanPool, kbsSub, kbsSubState, connect: remote => { kbCtx = { remote } } }; return;'))(win, fakeFetch)
+  const { KBM, KBS, kbsSeam, kbsSub, kbsSubState } = win.test
   const call = (op, ...args) => kbsSeam(op, args)
   KBM.routes = ['openai-codex']
   const openai = () => call('list').provs.find(x => x.id === 'openai')
@@ -310,10 +312,34 @@ console.log('\n── provider screen: the real module factory, with a stub host
   const added = await call('key', passId, 'dummy')
   ok('the key action creates a separate pass on the gateway endpoint with nine models', added.n === 9 && providers[passId].baseURL === catalogue.url && saved.join() === 'VERCEL_TOKEN_PASS_API_KEY' && cards().length === 1)
   ok('host pool siblings are not providers or models after reload', !call('list').provs.some(x => x.id.endsWith('-kbkey2')) && !call('list').mods.some(x => x.m === 'hidden'))
+  // Two background status probes for the same local subscription: the older answer must never overwrite the newer one.
+  KBM.local = ['claude-local']
+  delete KBS.subs['claude-local']
+  ok('a local subscription reads as checking before its first status answer', kbsSubState('claude-local') === 'checking')
+  let answerFirst, answerSecond
+  let statusCalls = 0
+  subResponder = () => new Promise((resolve) => {
+    statusCalls += 1
+    const reply = (data) => resolve({ status: 200, ok: true, json: async () => data })
+    if (statusCalls === 1) answerFirst = reply
+    else if (statusCalls === 2) answerSecond = reply
+  })
+  const firstProbe = kbsSub('claude-local', 'status')
+  const secondProbe = kbsSub('claude-local', 'status')
+  await new Promise((r) => setTimeout(r, 5))
+  ok('one subscription probe runs at a time, so answers cannot cross', statusCalls === 1)
+  answerFirst({ ok: true, connected: false, installed: true, models: [] })
+  await firstProbe
+  await new Promise((r) => setTimeout(r, 5))
+  ok('the first (older) probe leaves the provider needing setup and the newer one has started', statusCalls === 2 && kbsSubState('claude-local') === 'todo')
+  answerSecond({ ok: true, connected: true, installed: true, models: [] })
+  await secondProbe
+  ok('the newer subscription answer is the one kept, not overwritten by the older', kbsSubState('claude-local') === 'ok' && KBS.subs['claude-local'].connected === true)
   const readBody = src.slice(src.indexOf('const kbsRead = async'), src.indexOf('// ── what a provider says when it is asked ──'))
   ok('the first read renders before CLI subscription probes, GPU catalog load and bare-route discovery',
     readBody.length > 0 && !/snapshot\.then\(\(\) => Promise\.all\(KBM\.local/.test(readBody) && !/await Promise\.all\(bare\.map/.test(readBody) && !/await gpuRequest\('load'\)/.test(readBody)
-    && /KBS\.ready = true/.test(readBody) && /if \(KBM\.local\.length > 0\)/.test(readBody) && /for \(const route of bare\)/.test(readBody))
+    && /KBS\.ready = true/.test(readBody) && /if \(KBM\.local\.length > 0\)/.test(readBody) && /for \(const route of bare\)/.test(readBody)
+    && /kbsSubStatus\(/.test(readBody) && /kbsGpuLoad\(/.test(readBody))
 }
 
 console.log('\n── provider writes: the actions, against a fake settings and credential store ──')
