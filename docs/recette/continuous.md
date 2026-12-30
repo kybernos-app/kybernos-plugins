@@ -29,7 +29,7 @@ Each run attaches to an `alm_version` named after the commit and to one `test_pl
 
 ## Commands
 
-Run from the repository root (`/Users/miled/kybernos-projects/kybernos-plugins` on this computer):
+Run from the repository root:
 
 ```sh
 # Rank packs and explain why (on-demand: show these to the owner; they choose)
@@ -48,6 +48,20 @@ node scripts/recette/run.mjs loop --interval 30 --max-age-hours 24
 Common options: `--json` for machine output, `--db <id>` to name an ALM base, `--sandbox` for a disposable base that never touches the owner's data, `--days` for the change window, `--cycles` to bound a loop.
 
 `propose` never writes. `run` names packs explicitly. `auto` and `loop` follow the planner and the standing lanes; they do not ask for confirmation on every pack. A failure is recorded and the loop moves on; it never spins on one stubborn case.
+
+## Idle-only scheduler (macOS, opt-in, instead of `loop`)
+
+```sh
+node scripts/recette/idle.mjs --check                     # one read-only diagnostic, no recipe
+node scripts/recette/idle.mjs --interval 300 --from 22 --until 7
+node ~/.dsh/tools/tests-broker.mjs run --name recette-idle --class medium --timeout 600 --cwd "$PWD" -- node scripts/test-recette-idle.mjs
+```
+
+Hours are local, start inclusive and end exclusive (default 0–24). The foreground scheduler checks every `--interval` seconds (300) after each attempt. It requires the caller's console session, `--idle` seconds without HID input or recent wake (minimum 600), no display/system sleep prevention assertion, normal memory pressure and no active heavy, medium or Chrome lease. Defaults: `--load 1.3` per core, `--cpu 75` percent, `--memory 3072` MiB available, `--disk 15` decimal GB free (minimum 15). Unknown probes defer. The governor still enforces its own limits.
+
+The scheduler holds `idle-lock.sqlite` in the profile's recette directory. It requests a unique `heavy --chrome --wait 0` lease and rechecks before calling `auto` under the existing loop lock. Watch stdout/stderr for timestamped decisions, group IDs and exits. Ctrl-C stops the scheduler. During a run an external one-second poll withdraws admission on activity, a conflicting lease, a monitoring gap or an unsafe measurement. The worker group gets TERM then KILL after 1.5 s. Completed results stay; pending cases become `blocked` with `idle-interrupted:` evidence, not product failures. The interrupted run does not refresh the pack's due date; retry waits at least the idle threshold.
+
+Requires the local governor CLI, readable lease database, working macOS probes and permission to signal the worker. No LaunchAgent is installed or enabled. No checks run during sleep; reaction is on resume, not real-time. Presentation detection relies on power assertions, not knowledge of what is on screen. Queued requests without a lease and unmanaged work are not visible; the governor can itself queue human jobs behind an admitted heavy lease. Detached descendants that create their own session escape group signals. An abrupt scheduler kill or inaccessible ALM can prevent finalization; inspect the run before restarting.
 
 ## Live in the right pane
 

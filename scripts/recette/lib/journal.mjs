@@ -39,7 +39,11 @@ export function readAlmHistory (db, packs) {
   }
   const lastMs = {}
   const playsByPackRun = new Map()
-  for (const row of db.list('test_result')) {
+  const results = db.list('test_result')
+  // Keep the evidence, but an interrupted pack has not satisfied its due date.
+  const interrupted = new Set(results.filter(r => r.values.verdict === 'blocked' && r.values.evidence?.startsWith('idle-interrupted:')).map(r => r.values.run))
+  for (const row of results) {
+    if (interrupted.has(row.values.run)) continue
     const ref = refByCase.get(row.values.case)
     const at = Date.parse(row.values.played_at || '')
     if (ref === undefined || !Number.isFinite(at)) continue

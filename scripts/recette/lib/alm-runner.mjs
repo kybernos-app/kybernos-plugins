@@ -102,7 +102,7 @@ async function executeCase (repo, c) {
  * Plays one started run and records every verdict. On failure an ALM bug is opened (or the existing one is reused);
  * the bug rule of ALM links its scenario. Evidence is the script, commit, exit code and SHA-256 of the local log.
  */
-export async function playPackRun (db, dbId, root, { runId, scenarioId, versionId, caseIds, pack, repo, commit, artifactsDir, projectId = null, actor = ALM_ACTOR, onEvent = () => {} }) {
+export async function playPackRun (db, dbId, root, { runId, scenarioId, versionId, caseIds, pack, repo, commit, artifactsDir, projectId = null, actor = ALM_ACTOR, onEvent = () => {}, guard }) {
   const progress = must(runProgress(db, runId), 'progress')
   if (progress.count.not_run === 0) return { runId, results: [], progress: progress.count }
   const reserved = must(claim(db, { run: runId, scenario: scenarioId, hours: 2 }, actor, 'agent'), 'claim')
@@ -112,11 +112,14 @@ export async function playPackRun (db, dbId, root, { runId, scenarioId, versionI
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const results = []
   for (const it of items) {
+    guard?.check()
     const c = it.c
     const row = db.get('test_result', it.id)
     if (row === null) throw new Error('recette: result row disappeared ' + it.id)
     onEvent({ type: 'case-start', runId, ref: c.ref, title: fr(c.title) })
     const out = await withActivity(root, { db: dbId, run: runId, commits: commit, result: row.id, rev: row.rev }, () => executeCase(repo, c))
+    // A script may catch TERM and return an ordinary exit code. Never publish that as a verdict.
+    guard?.check()
     const logPath = join(dir, c.ref + '.log')
     const text = 'case: ' + c.ref + '\nscript: ' + c.script + '\ncommit: ' + commit + '\nverdict: ' + out.verdict + '\nnote: ' + out.note + '\n\n' + out.log
     writeFileSync(logPath, text, { mode: 0o600 })
@@ -146,10 +149,12 @@ export async function playPackRun (db, dbId, root, { runId, scenarioId, versionI
 }
 
 /** Ensure pack + version, start the run, play every case and return the final counts. */
-export async function runPack ({ db, dbId, root, repo, pack, commit, environment = 'local-isolated', actor = ALM_ACTOR, projectId = null, again = true, recetteDir, onEvent = () => {} }) {
+export async function runPack ({ db, dbId, root, repo, pack, commit, environment = 'local-isolated', actor = ALM_ACTOR, projectId = null, again = true, recetteDir, onEvent = () => {}, guard }) {
+  guard?.check()
   const started = startPackRun(db, { pack, commit, environment, actor, projectId, again })
+  guard?.started(dbId, started.runId)
   const artifactsDir = join(recetteDir || join(root, 'recette'), 'runs')
-  const played = await playPackRun(db, dbId, root, { ...started, pack, repo, commit, artifactsDir, projectId, actor, onEvent })
+  const played = await playPackRun(db, dbId, root, { ...started, pack, repo, commit, artifactsDir, projectId, actor, onEvent, guard })
   const progress = must(runProgress(db, started.runId), 'progress')
   return { ...started, results: played.results, progress: progress.count, runStatus: progress.run.status, bugs: progress.bugs }
 }
