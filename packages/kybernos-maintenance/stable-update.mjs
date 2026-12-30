@@ -63,6 +63,20 @@ export async function lireCopiePromue ({ root, racine }, dep) {
   } catch (e) { return null }
 }
 
+/**
+ * Cheap test of « this install is a promoted copy »: realpath + versions/ prefix + state.json, no git at all.
+ * Used by the lightweight watcher answer (`GET /stable?run=1`), where only the current run matters.
+ */
+export function estCopiePromue ({ root, racine }, dep) {
+  const d = avec(dep)
+  try {
+    const vrai = d.vrai(racine)
+    if (!vrai.startsWith(d.vrai(root) + sep + 'versions' + sep)) return false
+    const etat = JSON.parse(d.lire(join(root, 'state.json')))
+    return etat !== null && typeof etat === 'object' && typeof etat.current === 'string' && etat.current !== ''
+  } catch (e) { return false }
+}
+
 /** The last run, from its file. A « running » whose process is gone did not finish: it is told as interrupted. */
 export function dernierRun (root, dep) {
   const d = avec(dep)
@@ -180,8 +194,13 @@ export async function startLocalCandidate (sha) {
  * The route, without the HTTP: `{ method, origin, corps, root, racine, port }` → `{ status, body }`. The caller has already checked the Origin is local (origineOK);
  * a write also needs one to be present at all, and the boolean `confirm: true`.
  */
-export async function traiterStable ({ method, origin, corps, root, racine, port }, dep) {
+export async function traiterStable ({ method, origin, corps, root, racine, port, runSeul }, dep) {
   if (method === 'GET') {
+    // Lightweight poll for the global update badge: no git, only « promoted? » and the run file (+ gate progress).
+    if (runSeul === true) {
+      const promue = estCopiePromue({ root, racine }, dep)
+      return { status: 200, body: { ok: true, promoted: promue, run: promue ? runForPage(root, dep) : null } }
+    }
     const copie = await lireCopiePromue({ root, racine }, dep)
     return copie === null ? { status: 200, body: { ok: true, promoted: false } } : { status: 200, body: { ok: true, ...copie, run: runForPage(root, dep) } }
   }

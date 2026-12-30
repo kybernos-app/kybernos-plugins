@@ -857,9 +857,9 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       return { ...info, stable: st, pending: retard > 0 ? { kind: 'promue', cible: String(st.dev).slice(0, 7), installee: String(st.courant).slice(0, 7), requis: false, note: '', retard, ...(Number.isInteger(st.nombre) && st.nombre > 0 ? { nombre: st.nombre } : {}) } : null }
     }
     /** The host's answer for THIS install (`promoted: false` when it is not a promoted copy). Null when it says nothing usable. `appel` is fetch (a seam for the tests). */
-    const stableFetch = async (appel) => {
+    const stableFetch = async (appel, chemin) => {
       try {
-        const r = await (appel || fetch)('/kybernos-maintenance/stable', { cache: 'no-store' })
+        const r = await (appel || fetch)(chemin || '/kybernos-maintenance/stable', { cache: 'no-store' })
         if (r.ok !== true) return null
         const o = await r.json()
         return o !== null && typeof o === 'object' && o.ok === true ? o : null
@@ -946,6 +946,15 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         '.kbmu-b:disabled{opacity:.6;cursor:default}',
         '.kbmu-b.main{border-color:transparent;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base)}',
         '.kbmu-b.main:hover{opacity:.9;background:var(--dsw-alias-label-primary)}',
+        // The global update badge: visible on every page while a promoted run is going (or after a terminal state seen here).
+        // Sits below the dialog scrim and above the launch card, and collapses to a one-line pill at the top centre on phones.
+        '.kbmu-run{position:fixed;right:16px;bottom:16px;z-index:2147482500;display:flex;align-items:center;gap:8px;box-sizing:border-box;max-width:min(440px,calc(100vw - 32px));padding:8px 14px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,#26262a);color:var(--dsw-alias-label-primary);box-shadow:0 10px 28px rgba(0,0,0,.4);font:inherit;font-size:12.5px;font-weight:600;line-height:1.3;cursor:pointer;animation:kbmu-in .18s ease-out}',
+        '.kbmu-run:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+        '.kbmu-run .kbmu-dot{flex:none}',
+        '.kbmu-run-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '@media (max-width:760px){.kbmu-run{top:calc(env(safe-area-inset-top,0px) + 8px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);max-width:calc(100vw - 96px);font-size:13px;animation-name:kbmu-in-phone}}',
+        '@media (max-width:760px){body:has([data-shortcut-modal="settings"]:not([hidden],[aria-hidden="true"])) .kbmu-run{display:none}}',
+        '@media (prefers-reduced-motion:reduce){.kbmu-run{animation:none}}',
         '.kbmu-link{border:none;background:none;padding:0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:2px;cursor:pointer}',
         '.kbmu-scrim{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:16px}',
         '.kbmu-dlg{box-sizing:border-box;width:100%;max-width:460px;max-height:calc(100vh - 32px);overflow:auto;padding:20px;border-radius:20px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,#26262a);color:var(--dsw-alias-label-primary);box-shadow:0 24px 64px rgba(0,0,0,.55);font-size:13.5px;line-height:1.5}',
@@ -1171,6 +1180,13 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         if (objet && (r.error === 'busy' || r.error === 'busy-unknown')) proposerForcer()
         return false
       }
+      // Feed the global badge from this run as soon as it starts here.
+      if (typeof r.startedAt === 'number') {
+        if (updVeille.vu !== r.startedAt) { updVeille.vu = r.startedAt; updVeille.fini = 0; updVeille.ack = 0; updVeille.reloadFait = false }
+        updVeille.run = { state: 'running', startedAt: r.startedAt }
+        updVeille.contact = dep.maintenant()
+        updRunDessiner(dep)
+      }
       const showRun = (run) => {
         if (dep.stable) dep.stable.run = run
         const { checked, total } = run.progress || {}
@@ -1201,13 +1217,18 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         try { const x = await dep.appel('/kybernos-maintenance/stable', { cache: 'no-store' }); o = x.ok === true ? await x.json() : null } catch (e) { o = null }
         if (activeFollower !== dep) return false
         if (o === null || typeof o !== 'object' || o.ok !== true) {
-          if (dep.maintenant() - lastContact > 600000) { statut.textContent = motPromu('perdu'); rendre(); return false }
+          if (dep.maintenant() - lastContact > 600000) {
+            statut.textContent = motPromu('perdu'); rendre()
+            if (activeFollower === dep) activeFollower = null
+            return false
+          }
           continue
         }
         // The file of an EARLIER run is still there until this one writes its own: only a run that started with this click counts.
         const run = o.run
         if (run === null || run === undefined || typeof run.startedAt !== 'number' || run.startedAt < r.startedAt) continue
         lastContact = dep.maintenant()
+        updRunVoir(o, dep)
         if (run.state === 'running') { showRun(run); continue }
         if (dep.stable) dep.stable.run = run
         if (run.state === 'done') {
@@ -1215,18 +1236,228 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           fin()
           barre(false)
           try { window.__kbUpdate = null; window.dispatchEvent(new Event('kybernos:update')) } catch (e) { /* no window */ }
-          if (run.why === 'restart-needed') { statut.textContent = motPromu('manuel'); return false }
+          if (run.why === 'restart-needed') {
+            statut.textContent = motPromu('manuel')
+            updRunDessiner(dep)
+            if (activeFollower === dep) activeFollower = null
+            return false
+          }
           statut.textContent = motPromu('fini')
+          updVeille.reloadFait = true
           await dep.pause(1500)
           dep.recharger()
+          if (activeFollower === dep) activeFollower = null
           return true
         }
         statut.textContent = motPromu(run.why === 'busy' ? 'occupe' : 'echec')
         if (run.why === 'busy') statut.setAttribute('data-tone', 'warn')
         rendre()
         if (run.why === 'busy') proposerForcer()
+        if (activeFollower === dep) activeFollower = null
         return false
       }
+    }
+
+    // ── Global update badge + watcher (promoted copy) ───────────────────────
+    // The dialog's progress bar only exists while the dialog is open. The tiered watcher below owns one global pill, visible on every page:
+    // 30 s while idle on a visible tab, 2 s as soon as a run is going, nothing at all while the tab is hidden. Clicking opens the same
+    // dialog in resume mode (never a second POST). A terminal run is shown only on the page that saw it running: a stale `done` file
+    // left in app-promote.json never pops up or reloads a fresh page.
+    const KB_RUN_POLL = 2000
+    const KB_RUN_IDLE = 30000
+    const KB_RUN_GIVEUP = 600000
+    const updVeille = { stable: null, run: null, vu: 0, fini: 0, ack: 0, timer: null, delay: null, busy: false, reloadFait: false, contact: 0, dep: null, actif: false }
+
+    /** Pure words of a promoted run, in plain language: what is happening, never a code. Same bounds as showRun. */
+    const motRun = (run) => {
+      if (run === null || typeof run !== 'object') return ''
+      if (run.state === 'running') {
+        const p = run.progress !== null && typeof run.progress === 'object' ? run.progress : {}
+        const ok = Number.isSafeInteger(p.checked) && Number.isSafeInteger(p.total) && p.total > 0 && p.checked >= 0 && p.checked <= p.total
+        return ok ? kt('Mise à jour en cours — ' + p.checked + ' / ' + p.total, 'Update in progress — ' + p.checked + ' / ' + p.total)
+          : kt('Mise à jour en cours…', 'Update in progress…')
+      }
+      if (run.state === 'done') return run.why === 'restart-needed'
+        ? kt('Mise à jour installée — redémarre l’application', 'Update installed — restart the app')
+        : kt('Mise à jour installée', 'Update installed')
+      if (run.state === 'failed') return run.why === 'busy'
+        ? kt('Mise à jour bloquée — conversations en cours', 'Update blocked — chats running')
+        : kt('Mise à jour échouée — ton appli est comme avant', 'Update failed — your app is as it was')
+      return ''
+    }
+    const updRunLabel = (maintenant) => {
+      const r = updVeille.run
+      if (r === null || typeof r !== 'object') return ''
+      if (r.state === 'running') {
+        if (updVeille.contact > 0 && maintenant - updVeille.contact > KB_RUN_GIVEUP) return motPromu('perdu')
+        return motRun(r)
+      }
+      if (updVeille.vu === 0 || r.startedAt !== updVeille.vu || updVeille.ack === r.startedAt) return ''
+      if (r.state === 'done') return r.why === 'restart-needed' ? motRun(r) : ''
+      if (r.state === 'failed') return motRun(r)
+      return ''
+    }
+    const updRunDep = () => ({
+      appel: (...a) => fetch(...a),
+      visible: () => (typeof document === 'undefined' || document.visibilityState !== 'hidden'),
+      planifier: (fn, ms) => setTimeout(fn, ms),
+      annuler: (id) => clearTimeout(id),
+      maintenant: () => Date.now(),
+      recharger: () => { try { window.location.reload() } catch (e) { /* no window */ } }
+    })
+    const updRunDessiner = (dep) => {
+      if (typeof document === 'undefined') return
+      const d = dep || updVeille.dep || updRunDep()
+      const label = updRunLabel(d.maintenant())
+      const badge = document.querySelector('.kbmu-run')
+      if (label === '') { if (badge !== null) badge.remove(); return }
+      if (badge === null) {
+        upCss()
+        updCloseCard()
+        const b = upEl('button', 'kbmu-run')
+        b.type = 'button'
+        const dot = upEl('span', 'kbmu-dot'); dot.setAttribute('aria-hidden', 'true'); b.appendChild(dot)
+        const txt = upEl('span', 'kbmu-run-text', label); txt.setAttribute('aria-live', 'polite'); b.appendChild(txt)
+        b.title = label
+        b.addEventListener('click', () => { void updRunOuvrir() })
+        document.body.appendChild(b)
+      } else {
+        const txt = badge.querySelector('.kbmu-run-text')
+        if (txt !== null && txt.textContent !== label) txt.textContent = label
+        if (badge.title !== label) badge.title = label
+      }
+    }
+    const updRunArreter = (d) => {
+      const dd = d || updVeille.dep
+      if (updVeille.timer !== null) {
+        try { (dd && typeof dd.annuler === 'function' ? dd.annuler : clearTimeout)(updVeille.timer) } catch (e) { /* already gone */ }
+        updVeille.timer = null
+      }
+      updVeille.delay = null
+    }
+    const updRunPlanifier = (d, ms) => {
+      updRunArreter(d)
+      updVeille.delay = ms
+      updVeille.timer = d.planifier(() => { updVeille.timer = null; void updRunTick(d) }, ms)
+    }
+    /** Feed the watcher from a full /stable answer (the dialog's follower or an already full poll). */
+    const updRunVoir = (o, d) => {
+      if (o === null || typeof o !== 'object' || o.ok !== true || o.promoted !== true) { updRunDessiner(d); return }
+      const run = o.run !== null && typeof o.run === 'object' ? o.run : null
+      const dd = d || updVeille.dep
+      const maintenant = dd && typeof dd.maintenant === 'function' ? dd.maintenant() : Date.now()
+      if (run !== null && typeof run.startedAt === 'number') {
+        if (run.state === 'running') {
+          if (run.startedAt >= updVeille.vu) {
+            if (run.startedAt !== updVeille.vu) { updVeille.vu = run.startedAt; updVeille.fini = 0; updVeille.ack = 0; updVeille.reloadFait = false }
+            updVeille.run = run
+            updVeille.contact = maintenant
+          }
+        } else if (updVeille.vu !== 0 && run.startedAt === updVeille.vu && updVeille.fini !== run.startedAt) {
+          updVeille.fini = run.startedAt
+          updVeille.run = run
+        }
+      }
+      if (o.dev !== undefined || o.retard !== undefined) updVeille.stable = o
+      updRunDessiner(dd)
+    }
+    const updRunTick = async (dep) => {
+      const d = dep || updVeille.dep
+      if (d === null || typeof d !== 'object') return false
+      if (d.visible() !== true) { updRunArreter(d); return false }
+      if (updVeille.busy === true) return false
+      const maintenant = () => d.maintenant()
+      const encoreActif = () => updVeille.run !== null && updVeille.run.state === 'running' && updVeille.fini !== updVeille.vu &&
+        !(updVeille.contact > 0 && maintenant() - updVeille.contact > KB_RUN_GIVEUP)
+      if (activeFollower !== null) {
+        // The dialog's follower polls already and feeds updRunVoir on each answer: never stack a second GET every 2 s.
+        updRunDessiner(d)
+        const actif = encoreActif()
+        updRunPlanifier(d, actif ? KB_RUN_POLL : KB_RUN_IDLE)
+        return actif
+      }
+      updVeille.busy = true
+      let st = null
+      try { st = await stableFetch(d.appel, '/kybernos-maintenance/stable?run=1') } finally { updVeille.busy = false }
+      if (d.visible() !== true) { updRunArreter(d); return false }
+      const now = d.maintenant()
+      if (st !== null && st.promoted === true) {
+        if (st.dev !== undefined || st.retard !== undefined) updVeille.stable = st
+        const run = st.run !== null && typeof st.run === 'object' ? st.run : null
+        if (run !== null && typeof run.startedAt === 'number') {
+          if (run.state === 'running') {
+            if (run.startedAt >= updVeille.vu) {
+              if (run.startedAt !== updVeille.vu) { updVeille.vu = run.startedAt; updVeille.fini = 0; updVeille.ack = 0; updVeille.reloadFait = false }
+              updVeille.run = run
+              updVeille.contact = now
+            }
+          } else if (updVeille.vu !== 0 && run.startedAt === updVeille.vu && updVeille.fini !== run.startedAt) {
+            updVeille.fini = run.startedAt
+            updVeille.run = run
+            if (run.state === 'done' && run.why !== 'restart-needed') {
+              updRunDessiner(d)
+              if (updVeille.reloadFait !== true) { updVeille.reloadFait = true; d.recharger() }
+              updRunArreter(d)
+              return true
+            }
+          }
+        }
+      }
+      updRunDessiner(d)
+      const actif = encoreActif()
+      updRunPlanifier(d, actif ? KB_RUN_POLL : KB_RUN_IDLE)
+      return actif
+    }
+    const updRunVeiller = (dep) => {
+      if (updVeille.actif === true) { void updRunTick(updVeille.dep); return }
+      const d = Object.assign(updRunDep(), dep || {})
+      updVeille.dep = d
+      updVeille.actif = true
+      try {
+        document.addEventListener('visibilitychange', () => {
+          if (d.visible() === true) { updRunArreter(d); void updRunTick(d) } else updRunArreter(d)
+        })
+        window.addEventListener('focus', () => { if (d.visible() === true) { updRunArreter(d); void updRunTick(d) } })
+        window.addEventListener('pagehide', () => updRunArreter(d))
+      } catch (e) { /* no window/document */ }
+      void updRunTick(d)
+    }
+    /** Click on the badge: open the existing dialog in follow mode, from the freshest full answer. One GET, never a POST. */
+    const updRunOuvrir = async (dep) => {
+      const d = Object.assign(updRunDep(), dep || {})
+      let st = null
+      try { st = await stableFetch(d.appel) } catch (e) { st = null }
+      if (st === null) st = updVeille.stable
+      const base = upd.info !== null && typeof upd.info === 'object' ? upd.info : {}
+      let info = upd.info !== null ? { ...base } : {}
+      const run = st !== null && st.promoted === true && st.run !== null && typeof st.run === 'object' ? st.run : null
+      if (st !== null && st.promoted === true) info = { ...info, stable: st }
+      if (run !== null && run.state === 'running') {
+        updVeille.stable = st
+        if (typeof run.startedAt === 'number' && run.startedAt !== updVeille.vu) { updVeille.vu = run.startedAt; updVeille.fini = 0; updVeille.ack = 0; updVeille.reloadFait = false }
+        updVeille.run = run
+        updVeille.contact = d.maintenant()
+        updRunDessiner(d)
+        // The dialog only enters its promoted branch when pending exists: build it from the real versions, never a made-up count.
+        info = {
+          ...info,
+          stable: st,
+          pending: {
+            kind: 'promue',
+            cible: String(st.dev || run.to || '').slice(0, 7),
+            installee: String(st.courant || run.from || '').slice(0, 7),
+            requis: false, note: '',
+            retard: Number.isInteger(st.retard) ? st.retard : 0
+          }
+        }
+      } else if (run !== null && typeof run.startedAt === 'number' && run.startedAt === updVeille.vu &&
+        (run.state === 'failed' || (run.state === 'done' && run.why === 'restart-needed'))) {
+        updVeille.run = run
+        updVeille.ack = run.startedAt
+        updRunDessiner(d)
+      }
+      updDialog(info, d)
+      if (upd.info === null) void updCheck(false, false)
     }
 
     /** The words of the cloud computer's update, in plain language: what is happening, never a code. `refus` = the closed code the cloud plugin answered. */
@@ -1290,7 +1521,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
     }
 
     /** The dialog: versions, what changes, the steps to follow — or "you are up to date". */
-    const updDialog = (info) => {
+    const updDialog = (info, d) => {
       upCss()
       updCloseCard()
       const old = document.querySelector('.kbmu-scrim')
@@ -1306,6 +1537,12 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       document.addEventListener('keydown', onKey, true)
       scrim.addEventListener('mousedown', (e) => { if (e.target === scrim) close() })
 
+      // A terminal run seen by this page (failed, interrupted, busy, or installed pending restart) is said in words when the dialog is reopened.
+      const stableRun = info !== null && info.stable !== null && typeof info.stable === 'object' && info.stable.run !== null && typeof info.stable.run === 'object' ? info.stable.run : null
+      const runVuIci = stableRun !== null && typeof stableRun.startedAt === 'number' && stableRun.startedAt === updVeille.vu && stableRun.state !== 'running'
+      const motTerminal = !runVuIci ? '' : stableRun.state === 'failed'
+        ? motPromu(stableRun.why === 'busy' ? 'occupe' : 'echec')
+        : (stableRun.state === 'done' ? motPromu(stableRun.why === 'restart-needed' ? 'manuel' : 'fini') : '')
       const title = upEl('h2', 'kbmu-title')
       dlg.setAttribute('aria-label', p !== null ? kt('Mise à jour disponible', 'Update available') : kt('Tu es à jour', 'You are up to date'))
       const ico = upEl('span', 'kbmu-ico', p !== null ? '↓' : '✓')
@@ -1314,6 +1551,12 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       const heading = document.createTextNode(p !== null ? kt('Mise à jour disponible', 'Update available') : kt('Tu es à jour', 'You are up to date'))
       title.appendChild(heading)
       dlg.appendChild(title)
+      if (motTerminal !== '') {
+        const noteFin = upEl('p', 'kbmu-note', motTerminal)
+        noteFin.setAttribute('data-kb', 'upd-run-note')
+        if (stableRun.state === 'failed' && stableRun.why === 'busy') noteFin.setAttribute('data-tone', 'warn')
+        dlg.appendChild(noteFin)
+      }
 
       const rows = upEl('div', 'kbmu-rows')
       const row = (k, v) => { const r = upEl('div', 'kbmu-row'); r.appendChild(upEl('span', null, k)); r.appendChild(upEl('b', null, v)); rows.appendChild(r) }
@@ -1437,6 +1680,8 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true && viaPromu !== true && mode !== 'heberge') step(kt('Redémarre Kybernos si le robot le demande. Une photo est prise avant : en cas d’échec, tout revient à l’état d’avant.', 'Restart Kybernos if asked. A snapshot is taken first: if anything fails, everything goes back to how it was.'))
         if (viaSuite !== true && viaMoteur !== true && viaOrdinateur !== true && viaGit !== true && viaPromu !== true) dlg.appendChild(steps)
         plier()
+      } else if (motTerminal !== '') {
+        // The terminal run note above is the message; no extra « check did not complete » line.
       } else if (info !== null && info.checkedAt) {
         let quand = ''
         try { quand = new Date(info.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } catch (e) { quand = '' }
@@ -1478,7 +1723,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           dlg.setAttribute('aria-label', heading.data)
           for (const button of foot.querySelectorAll('button')) if (button !== go) button.hidden = state !== 'retry'
         }
-        const follow = (resume) => updPromuRun(go, statutMaj, fin, { barre: barreMaj, stable: info.stable, phase, resume })
+        const follow = (resume) => updPromuRun(go, statutMaj, fin, Object.assign({ barre: barreMaj, stable: info.stable, phase, resume }, d || {}))
         const go = upBtn(viaMoteur === true ? kt('Corriger automatiquement', 'Fix automatically') : kt('Mettre à jour et redémarrer', 'Update and restart'), 'kbmu-b main',
           () => { void (viaPromu === true ? follow(null) : updRun(go, statutMaj, fin, viaMoteur === true ? p.cible : undefined, { barre: barreMaj })) })
         go.setAttribute('data-kb', 'upd-go')
@@ -1503,6 +1748,9 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
     const updCard = (info) => {
       const p = info.pending
       if (upd.cardUp === true || document.querySelector('.kbmu-scrim') !== null) return
+      // Never stack the launch card on the global badge (a run going, or a terminal reminder shown on this page).
+      const runBadge = updVeille.run
+      if (runBadge !== null && (runBadge.state === 'running' ? updVeille.contact > 0 : (updVeille.vu !== 0 && runBadge.startedAt === updVeille.vu && updVeille.ack !== runBadge.startedAt && (runBadge.state === 'failed' || (runBadge.state === 'done' && runBadge.why === 'restart-needed'))))) return
       let vue = null
       try { vue = window.sessionStorage.getItem('kybernos.update.card') } catch (e) { vue = null }
       if (vue === p.cible) return
@@ -1543,6 +1791,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       setTimeout(() => { void updCheck(false, false) }, 15000)
       setInterval(() => { void updCheck(false, false) }, KB_UPD_EVERY)
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - upd.last > KB_UPD_EVERY) void updCheck(false, false) })
+      try { updRunVeiller() } catch (e) { /* the badge watcher is best-effort */ }
     }
 
     // The export contract of a cordis entry: the services the context MUST
@@ -1562,7 +1811,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         // Update detection: never blocks startup.
         try { updBoot() } catch (e) { try { console.warn('[kybernos-maintenance] update detection unavailable', e) } catch (e2) { /* console */ } }
       },
-      __test: { fusionnerSigne, fusionnerOrdinateur, ordinateurFetch, updOrdinateurRun, motOrdinateur, updDialog, modeMiseAJour, updRelancer, updRun, updAttendreRetour, updPublish, progressMaj, fusionnerPromue, stableFetch, updPromuRun, motMaj, ligneVersion, versionPlugin, versionApp, zoneTexte, statutDe, etatValide, lireOuvert, ecrireOuvert, CLE_DETAILS, ID_DETAILS, modeSimple, Page, FR, EN }
+      __test: { fusionnerSigne, fusionnerOrdinateur, ordinateurFetch, updOrdinateurRun, motOrdinateur, updDialog, modeMiseAJour, updRelancer, updRun, updAttendreRetour, updPublish, progressMaj, fusionnerPromue, stableFetch, updPromuRun, motMaj, ligneVersion, versionPlugin, versionApp, zoneTexte, statutDe, etatValide, lireOuvert, ecrireOuvert, CLE_DETAILS, ID_DETAILS, modeSimple, Page, FR, EN, motRun, updRunEtat: updVeille, updRunTick, updRunVoir, updRunVeiller, updRunArreter, updRunDessiner, updRunOuvrir, updRunLabel, arreterSuivi: () => { activeFollower = null } }
     }
   }
 }))

@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { demarrerMiseAJour, dernierRun, gateProgress, lireCopiePromue, stableRoot, traiterStable } from './stable-update.mjs'
+import { demarrerMiseAJour, dernierRun, estCopiePromue, gateProgress, lireCopiePromue, stableRoot, traiterStable } from './stable-update.mjs'
 
 const ici = dirname(fileURLToPath(import.meta.url))
 const bac = realpathSync(mkdtempSync(join(tmpdir(), 'kb-stable-update-')))
@@ -150,6 +150,20 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   assert.deepEqual(hors, { status: 200, body: { ok: true, promoted: false } }, 'off a promoted copy the answer is « no », never an error')
   ok('GET says what this copy is, or plainly « not promoted »')
 
+  // Lightweight run-only poll (global update badge): no git at all, just the run file (and gate progress).
+  const sansGit = { ...d(), git: async () => { throw new Error('git must not run for ?run=1') } }
+  assert.equal(estCopiePromue({ root, racine }, sansGit), true)
+  assert.equal(estCopiePromue({ root, racine: join(bac, 'a-checkout') }, sansGit), false)
+  put(join(root, 'app-promote.json'), JSON.stringify({ state: 'running', pid: 4242, startedAt: 5, to: 'def456def456' }))
+  const leger = await traiterStable({ method: 'GET', root, racine, port: 3080, runSeul: true }, d({ git: async () => { throw new Error('git must not run for ?run=1') } }))
+  assert.equal(leger.status, 200); assert.equal(leger.body.ok, true); assert.equal(leger.body.promoted, true)
+  assert.equal(leger.body.run.state, 'running'); assert.equal(leger.body.run.startedAt, 5)
+  assert.equal('retard' in leger.body, false, 'the lightweight answer carries no git-derived fields')
+  const legerHors = await traiterStable({ method: 'GET', root: join(bac, 'none'), racine: join(bac, 'co'), port: 3080, runSeul: true }, sansGit)
+  assert.deepEqual(legerHors, { status: 200, body: { ok: true, promoted: false, run: null } }, 'not a promoted copy: plainly false, no run')
+  rmSync(join(root, 'app-promote.json'))
+  ok('GET ?run=1 answers promoted + run without launching git; off a promoted copy it is plainly false; the full GET is unchanged')
+
   const sans = await traiterStable({ method: 'POST', origin: '', corps: { confirm: true }, root, racine, port: 3080 }, d())
   assert.equal(sans.status, 403); assert.equal(sans.body.ok, false, 'a write needs a browser\'s Origin')
   const sansConfirm = await traiterStable({ method: 'POST', origin: 'http://127.0.0.1:3080', corps: {}, root, racine, port: 3080 }, d())
@@ -281,6 +295,7 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   const index = readFileSync(join(ici, 'index.js'), 'utf8')
   assert.ok(/path: '\/kybernos-maintenance\/stable'/.test(index), 'the route is registered')
   assert.ok(/origineOK\(req\)/.test(index.slice(index.indexOf("path: '/kybernos-maintenance/stable'"), index.indexOf('registered\')', index.indexOf("path: '/kybernos-maintenance/stable'")))), 'behind the same origin guard as its neighbours')
+  assert.ok(/run=1/.test(index) && /runSeul/.test(index), 'the route forwards ?run=1 to the lightweight answer')
   const runner = readFileSync(join(ici, 'stable-promote-run.mjs'), 'utf8')
   assert.ok(/force === 'force' \? \['--force'\] : \[\]/.test(runner), 'the runner passes --force only when told force')
   ok('the route sits behind the origin guard; the runner forces only when told')

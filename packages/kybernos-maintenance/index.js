@@ -630,7 +630,8 @@ export function apply (ctx) {
           for await (const morceau of req) { texte += morceau; if (texte.length > 2000) { envoyer(res, 413, { ok: false, error: 'too large' }); return } }
           try { corps = JSON.parse(texte) } catch (e) { corps = null }
         }
-        const r = await traiterStable({ method: req.method, origin: String(req.headers.origin || ''), corps, root: stableRoot(), racine: REPO, port: req.socket && typeof req.socket.localPort === 'number' ? req.socket.localPort : 3080 })
+        const runSeul = /[?&]run=1(?:&|$)/.test(String(req.url || ''))
+        const r = await traiterStable({ method: req.method, origin: String(req.headers.origin || ''), corps, root: stableRoot(), racine: REPO, port: req.socket && typeof req.socket.localPort === 'number' ? req.socket.localPort : 3080, runSeul })
         envoyer(res, r.status, r.body)
       } catch (e) { envoyer(res, 500, { ok: false, error: String(e && e.message ? e.message : e) }) }
     } })

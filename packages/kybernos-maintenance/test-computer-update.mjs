@@ -488,4 +488,273 @@ ok('a cloud computer with a newer version ready: one button, what is kept, nothi
   ok('the launch card says « Update » when one click does it, « See how » when there are steps')
 }
 
+// ── the global update badge + its watcher (promoted copy) ───────────────────────────────────────────────────────
+// Owner: « je n'ai aucun indicateur visuel » while a promote runs. One pill owned by maintenance, on every page; 30 s idle, 2 s during a run,
+// stopped while the tab is hidden; a click opens the existing dialog in resume mode (no second POST); a stale done file never resurfaces.
+{
+  const resetRun = () => {
+    Object.assign(T.updRunEtat, { stable: null, run: null, vu: 0, fini: 0, ack: 0, timer: null, delay: null, busy: false, reloadFait: false, contact: 0, dep: null })
+    const b = body.querySelector('.kbmu-run'); if (b !== null) b.remove()
+  }
+  const mot = (run) => T.motRun(run)
+  for (const [l, running, done, manual, busy, echec] of [
+    ['en', 'Update in progress — 576 / 1217', 'Update installed', 'Update installed — restart the app', 'Update blocked — chats running', 'Update failed — your app is as it was'],
+    ['fr', 'Mise à jour en cours — 576 / 1217', 'Mise à jour installée', 'Mise à jour installée — redémarre l’application', 'Mise à jour bloquée — conversations en cours', 'Mise à jour échouée — ton appli est comme avant'],
+  ]) {
+    lang = l
+    assert.equal(mot({ state: 'running', progress: { checked: 576, total: 1217 } }), running)
+    assert.equal(mot({ state: 'running', progress: { checked: 0, total: 1 } }), running.replace('576 / 1217', '0 / 1'))
+    assert.equal(mot({ state: 'running', progress: { checked: 1, total: 1 } }), running.replace('576 / 1217', '1 / 1'))
+    for (const p of [{ checked: 0, total: 0 }, { checked: 2, total: 1 }, { checked: 1.5, total: 2 }, { checked: 1, total: 2.5 }, { checked: -1, total: 2 }, undefined, null, {}]) {
+      assert.equal(mot({ state: 'running', progress: p }), running.replace(' — 576 / 1217', '…'), 'invalid progress never shows numbers (' + l + '): ' + JSON.stringify(p))
+    }
+    assert.equal(mot({ state: 'done', why: null }), done)
+    assert.equal(mot({ state: 'done', why: 'restart-needed' }), manual)
+    assert.equal(mot({ state: 'failed', why: 'busy' }), busy)
+    assert.equal(mot({ state: 'failed', why: 'failed' }), echec)
+    assert.equal(mot({ state: 'failed', why: 'interrupted' }), echec)
+    assert.equal(mot(null), ''); assert.equal(mot('x'), ''); assert.equal(mot({}), '')
+  }
+  ok('the global badge words: FR/EN progress with bounds (no N / 0, no overrun, no floats) and plain terminal labels')
+
+  let clock = 0
+  const watcher = (bodies, extra = {}) => {
+    const calls = []; const plan = []
+    const dep = {
+      calls, plan, reload: 0,
+      appel: async (url, o) => {
+        calls.push([String(url), (o && o.method) || 'GET'])
+        const a = bodies.shift()
+        if (a instanceof Error) throw a
+        if (a === null) return { ok: false, status: 500, json: async () => null }
+        return { ok: true, status: 200, json: async () => a }
+      },
+      visible: () => true,
+      planifier: (fn, ms) => { plan.push(ms); return plan.length },
+      annuler: () => {},
+      maintenant: () => clock,
+      recharger: () => { dep.reload += 1 },
+      ...extra
+    }
+    return dep
+  }
+  const full = (run) => ({ ok: true, promoted: true, courant: 'abc123abc123', dev: 'def456def456', retard: 7, nouveautes: ['x'], run })
+  lang = 'en'
+
+  // running → 2 s cadence, lightweight URL, badge appears; same count is not rewritten; idle/none → 30 s.
+  resetRun(); clock = 1000
+  let d = watcher([full({ state: 'running', startedAt: 100, progress: { checked: 576, total: 1217 } }),
+    full({ state: 'running', startedAt: 100, progress: { checked: 600, total: 1217 } }),
+    full({ state: 'running', startedAt: 100, progress: { checked: 600, total: 1217 } })])
+  assert.equal(await T.updRunTick(d), true)
+  assert.deepEqual(d.calls[0], ['/kybernos-maintenance/stable?run=1', 'GET'])
+  assert.equal(d.plan[d.plan.length - 1], 2000, 'running: poll every 2 s')
+  let badge = body.querySelector('.kbmu-run'); assert.ok(badge !== null && badge.tag === 'button', 'one real button, not a nested control')
+  assert.equal(badge.querySelector('.kbmu-run-text').textContent, 'Update in progress — 576 / 1217')
+  assert.equal(badge.querySelector('.kbmu-run-text').attrs['aria-live'], 'polite')
+  assert.ok(badge.querySelector('.kbmu-dot') !== null, 'amber dot beside the words')
+  const txt = badge.querySelector('.kbmu-run-text')
+  assert.equal(await T.updRunTick(d), true)
+  assert.equal(body.querySelector('.kbmu-run').querySelector('.kbmu-run-text').textContent, 'Update in progress — 600 / 1217')
+  assert.equal(d.plan[d.plan.length - 1], 2000)
+  assert.equal(await T.updRunTick(d), true)
+  assert.equal(body.querySelectorAll('.kbmu-run').length, 1, 'never two badges')
+  assert.equal(body.querySelector('.kbmu-run').querySelector('.kbmu-run-text'), txt, 'same node: unchanged text is not re-announced')
+  ok('watcher: first tick at boot uses GET ?run=1; a running run shows the pill and switches the cadence to 2 s, updating in place')
+
+  // hidden tab: no fetch, no timer; visible again: immediate tick.
+  resetRun(); clock = 2000
+  let visible = false
+  d = watcher([full({ state: 'running', startedAt: 100, progress: { checked: 1, total: 2 } })], { visible: () => visible })
+  assert.equal(await T.updRunTick(d), false)
+  assert.equal(d.calls.length, 0, 'hidden: no fetch'); assert.equal(d.plan.length, 0, 'hidden: no timer')
+  visible = true
+  assert.equal(await T.updRunTick(d), true)
+  assert.equal(d.calls.length, 1, 'visible again: immediate fetch'); assert.equal(d.plan[d.plan.length - 1], 2000)
+  ok('watcher: a hidden tab neither fetches nor schedules; becoming visible ticks immediately (also wired on visibilitychange/focus)')
+
+  // single-flight: two concurrent ticks make one GET; the second does not schedule.
+  resetRun(); clock = 3000
+  let liberer = null; const callsSF = []
+  const dsf = { appel: (url) => { callsSF.push(url); return new Promise((r) => { liberer = () => r({ ok: true, status: 200, json: async () => full({ state: 'running', startedAt: 100 }) }) }) }, visible: () => true, planifier: (fn, ms) => ms, annuler: () => {}, maintenant: () => clock, recharger: () => {} }
+  const p1 = T.updRunTick(dsf); const p2 = await T.updRunTick(dsf)
+  assert.equal(p2, false); assert.equal(callsSF.length, 1, 'second concurrent tick returned before any fetch')
+  liberer(); assert.equal(await p1, true)
+  ok('watcher: single-flight — a second tick while a fetch is in flight does nothing and stacks no timer')
+
+  // stale run older than one already seen running is ignored.
+  resetRun(); clock = 4000
+  d = watcher([full({ state: 'running', startedAt: 100 }), full({ state: 'running', startedAt: 50 })])
+  assert.equal(await T.updRunTick(d), true)
+  clock = 5000; assert.equal(await T.updRunTick(d), true)
+  assert.equal(T.updRunEtat.run.startedAt, 100, 'older run ignored')
+  assert.equal(T.updRunEtat.contact, 4000, 'older run does not count as contact')
+  ok('watcher: an older run (startedAt before the run already seen running) is ignored, as in the dialog follower')
+
+  // running → done seen here: badge cleared, reload exactly once; a next tick never reloads again.
+  resetRun(); clock = 6000
+  d = watcher([full({ state: 'running', startedAt: 100 }), full({ state: 'done', startedAt: 100, why: null }), full({ state: 'done', startedAt: 100, why: null })])
+  assert.equal(await T.updRunTick(d), true)
+  assert.ok(body.querySelector('.kbmu-run') !== null)
+  assert.equal(await T.updRunTick(d), true)
+  assert.equal(d.reload, 1, 'reload once when done'); assert.equal(body.querySelector('.kbmu-run'), null, 'badge cleared on done')
+  clock = 7000
+  assert.equal(await T.updRunTick(d), false)
+  assert.equal(d.reload, 1, 'a further tick never reloads again')
+  assert.equal(d.plan[d.plan.length - 1], 30000, 'back to 30 s once the run is over')
+  assert.equal(body.querySelector('.kbmu-run'), null)
+  ok('watcher: running → done seen here clears the pill and reloads exactly once; no further reload ever')
+
+  // fresh page with a stale done/failed file: nothing, no reload.
+  resetRun(); clock = 8000
+  d = watcher([full({ state: 'done', startedAt: 99, why: null })])
+  assert.equal(await T.updRunTick(d), false)
+  assert.equal(d.reload, 0, 'fresh page never reloads on a stale done'); assert.equal(body.querySelector('.kbmu-run'), null)
+  assert.equal(d.plan[d.plan.length - 1], 30000)
+  resetRun(); clock = 8000
+  d = watcher([full({ state: 'failed', startedAt: 99, why: 'failed' })])
+  assert.equal(await T.updRunTick(d), false)
+  assert.equal(d.reload, 0); assert.equal(body.querySelector('.kbmu-run'), null, 'a stale failure is not resurrected')
+  ok('watcher: a fresh page seeing a stale done/failed run shows nothing and never reloads')
+
+  // done + restart-needed and failed/busy/interrupted: badge shown, no reload, 30 s cadence.
+  for (const [run, re] of [
+    [{ state: 'done', startedAt: 100, why: 'restart-needed' }, /^Update installed — restart the app$/],
+    [{ state: 'failed', startedAt: 100, why: 'busy' }, /^Update blocked — chats running$/],
+    [{ state: 'failed', startedAt: 100, why: 'failed' }, /^Update failed — your app is as it was$/],
+    [{ state: 'failed', startedAt: 100, why: 'interrupted' }, /^Update failed — your app is as it was$/],
+  ]) {
+    resetRun(); clock = 9000
+    d = watcher([full({ state: 'running', startedAt: 100 }), full(run)])
+    await T.updRunTick(d); clock = 11000; const res = await T.updRunTick(d)
+    assert.equal(d.reload, 0, 'terminal failure/restart-needed never reloads: ' + run.why)
+    assert.ok(body.querySelector('.kbmu-run') !== null)
+    const t = body.querySelector('.kbmu-run').querySelector('.kbmu-run-text').textContent
+    assert.match(t, re); assert.ok(!/\b(busy|interrupted)\b/.test(t) && !/failed/.test(t.replace('Update failed', '')), 'no raw code in the badge: ' + t)
+    assert.equal(d.plan[d.plan.length - 1], 30000, 'terminal state falls back to the idle cadence')
+    assert.equal(res, false)
+  }
+  ok('watcher: done+restart-needed and failed/interrupted/busy keep a plain-language badge, never reload, and slow back to 30 s')
+
+  // ten minutes without contact during a run: « the app did not come back », cadence back to 30 s.
+  resetRun(); clock = 100000
+  lang = 'en'
+  d = watcher([full({ state: 'running', startedAt: 100, progress: { checked: 5, total: 9 } }), null, null])
+  await T.updRunTick(d); assert.equal(d.plan[d.plan.length - 1], 2000)
+  clock = 100000 + 600001
+  const actif = await T.updRunTick(d)
+  assert.equal(actif, false, 'given up after ten minutes without contact')
+  assert.match(body.querySelector('.kbmu-run').querySelector('.kbmu-run-text').textContent, /did not come back/)
+  assert.equal(d.plan[d.plan.length - 1], 30000, 'falls back to the 30 s cadence')
+  assert.equal(d.reload, 0)
+  ok('watcher: ten minutes of failed contacts during a run switches to « the app did not come back » and back to 30 s')
+}
+
+// ── click on the badge and terminal note in the reopened dialog ─────────────────────────────────────────────────
+{
+  const resetRun = () => {
+    Object.assign(T.updRunEtat, { stable: null, run: null, vu: 0, fini: 0, ack: 0, timer: null, delay: null, busy: false, reloadFait: false, contact: 0, dep: null })
+    const b = body.querySelector('.kbmu-run'); if (b !== null) b.remove()
+  }
+  const hote = { ok: true, checkedAt: 'T', pack: { installee: '0.1.2', latest: '0.1.3', disponible: true, joignable: true, depot: 'https://github.com/kybernos-app/kybernos-plugins', git: true }, moteur: { installee: '0.2.3-alpha.3', latest: '0.2.3-alpha.3' }, pending: { kind: 'kybernos', cible: '0.1.3', installee: '0.1.2', requis: false, note: '' } }
+  const baseStable = { ok: true, promoted: true, courant: 'abc123abc123', dev: 'def456def456', retard: 7, nouveautes: ['fix: one'], run: null }
+  const avecRun = (run) => ({ ...baseStable, run })
+  const promueDe = (run) => ({ ...hote, stable: avecRun(run), pending: { kind: 'promue', cible: 'def456d', installee: 'abc123a', requis: false, note: '', retard: 7 } })
+  const reply = (body) => ({ ok: true, status: 200, json: async () => body })
+  const avantFetch = globalThis.fetch
+  const tick = () => new Promise((r) => setTimeout(r, 10))
+
+  // Click while running, with no prior update check (upd.info === null): opens the dialog in resume mode, bar visible, no POST.
+  resetRun(); T.updPublish(null)
+  const running = avecRun({ state: 'running', startedAt: 100, progress: { checked: 576, total: 1117 } })
+  const appels = []
+  const dep = {
+    appel: async (url, o) => { appels.push([String(url), (o && o.method) || 'GET']); return reply(running) },
+    pause: () => new Promise(() => {}),
+    maintenant: () => 5000,
+    recharger: () => { throw new Error('must not reload while running') },
+    visible: () => true
+  }
+  globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({}) })
+  try {
+    await T.updRunOuvrir(dep)
+    await tick()
+  } finally { globalThis.fetch = avantFetch }
+  assert.ok(appels.length >= 1 && appels.every(([, m]) => m === 'GET'), 'click on the badge: GET only, never a POST')
+  assert.ok(appels.every(([u]) => u === '/kybernos-maintenance/stable'), 'one full GET /stable, no update POST: ' + JSON.stringify(appels))
+  let scrim = body.querySelector('.kbmu-scrim'); assert.ok(scrim !== null, 'the existing dialog is opened')
+  let txt = textOf(scrim)
+  assert.match(txt, /Mise à jour en cours|Update in progress/, 'title says a run is going, not « Tu es à jour »')
+  assert.ok(!/You are up to date|Tu es à jour/.test(txt))
+  const bar = scrim.querySelector('.kbmu-bar'); assert.ok(bar !== null && bar.tag === 'progress')
+  assert.equal(bar.attrs.value, '576'); assert.equal(bar.attrs.max, '1117')
+  assert.ok(!('hidden' in bar.attrs), 'progress bar is visible')
+  assert.match(txt, /Tests: 576 \/ 1117 files checked\./, 'resume shows measured progress from the run, without any POST')
+  assert.ok(body.querySelector('.kbmu-run') !== null, 'badge is mounted behind the dialog too')
+  T.arreterSuivi()
+  for (const e of body.querySelectorAll('.kbmu-scrim')) e.remove()
+  ok('click on the running badge: opens the dialog on the existing run (resume, visible bar with measured progress), GET only, no second POST')
+
+  // Terminal notes when reopened: failed/busy/restart-needed, in both languages, never a raw code; button stays usable to retry.
+  for (const [l, run, re, go] of [
+    ['en', { state: 'failed', why: 'busy' }, /Update blocked: some chats are running/, 'Update and restart'],
+    ['fr', { state: 'failed', why: 'busy' }, /Mise à jour bloquée : des conversations/, 'Mettre à jour et redémarrer'],
+    ['en', { state: 'failed', why: 'failed' }, /did not complete/, 'Update and restart'],
+    ['en', { state: 'failed', why: 'interrupted' }, /did not complete/, 'Update and restart'],
+    ['en', { state: 'done', why: 'restart-needed' }, /Restart the app to finish/, 'Update and restart'],
+    ['fr', { state: 'done', why: 'restart-needed' }, /Redémarre l’appli/, 'Mettre à jour et redémarrer'],
+  ]) {
+    lang = l
+    T.updRunEtat.vu = 100
+    const dd = dialogue(promueDe({ startedAt: 100, ...run }))
+    const note = dd.querySelector('[data-kb="upd-run-note"]')
+    assert.ok(note !== null, 'terminal note is shown for ' + run.state + '/' + run.why + ' (' + l + ')')
+    assert.match(note.textContent, re)
+    assert.ok(!/busy|failed|interrupted|undefined/.test(note.textContent), 'note has no raw code: ' + note.textContent)
+    assert.equal(mainButton(dd).textContent, go)
+    assert.equal(mainButton(dd).disabled, false, 'the retry button stays usable')
+    // A fresh page (run not seen here) shows no note.
+    T.updRunEtat.vu = 0
+    const frais = dialogue(promueDe({ startedAt: 100, ...run }))
+    assert.equal(frais.querySelector('[data-kb="upd-run-note"]'), null, 'never a stale terminal note on a fresh page')
+  }
+  ok('reopened dialog after failed/busy/interrupted or restart-needed: plain-language note FR/EN, retry button usable, never shown for a run not seen here')
+
+  // Click on a failed badge: acknowledges it (badge removed), opens the dialog with the note; no POST, no reload.
+  lang = 'en'; resetRun(); T.updRunEtat.vu = 100
+  T.updRunEtat.run = { state: 'failed', startedAt: 100, why: 'busy' }
+  T.updRunEtat.contact = 9000
+  T.updRunDessiner()
+  assert.ok(body.querySelector('.kbmu-run') !== null, 'failed badge is shown')
+  T.updPublish(promueDe({ state: 'failed', startedAt: 100, why: 'busy' }))
+  const apre = []
+  const depFin = {
+    appel: async (url, o) => { apre.push([String(url), (o && o.method) || 'GET']); return reply(avecRun({ state: 'failed', startedAt: 100, why: 'busy' })) },
+    pause: () => new Promise(() => {}),
+    maintenant: () => 9000,
+    recharger: () => { throw new Error('must not reload on failure') }
+  }
+  await T.updRunOuvrir(depFin)
+  assert.equal(T.updRunEtat.ack, 100, 'clicking the failed badge acknowledges that run')
+  assert.equal(body.querySelector('.kbmu-run'), null, 'acknowledged failure badge is removed')
+  scrim = body.querySelector('.kbmu-scrim'); assert.ok(scrim !== null)
+  assert.match(textOf(scrim.querySelector('[data-kb="upd-run-note"]')), /Update blocked: some chats are running/)
+  assert.ok(apre.every(([, m]) => m === 'GET'), 'no POST on a terminal click')
+  for (const e of body.querySelectorAll('.kbmu-scrim')) e.remove()
+  ok('click on a failed badge acknowledges it (badge gone), opens the dialog with the plain note, never posts or reloads')
+
+  // Wiring and placement: CSS layers, mobile pill, launch card suspended while a run shows, click wired to the opener.
+  const css = SOURCE.slice(SOURCE.indexOf('const upCss = () => {'))
+  assert.ok(/\.kbmu-run\{position:fixed;right:16px;bottom:16px;z-index:2147482500;/.test(css), 'desktop pill bottom-right, below the dialog scrim')
+  assert.ok(/\.kbmu-scrim\{position:fixed;inset:0;z-index:2147483000;/.test(css) && /\.kbmu-card\{position:fixed;right:16px;bottom:16px;z-index:2147482000;/.test(css), 'layers: card < badge < scrim')
+  assert.ok(/@media \(max-width:760px\)\{\.kbmu-run\{top:calc\(env\(safe-area-inset-top,0px\) \+ 8px\);bottom:auto;left:50%;right:auto;transform:translateX\(-50%\);/.test(css), 'phone: one-line pill at the top centre, clear of the composer')
+  assert.ok(/\.kbmu-run-text\{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/.test(css), 'long labels ellipsise')
+  assert.ok(/addEventListener\('click', \(\) => \{ void updRunOuvrir\(\) \}\)/.test(SOURCE), 'the badge click opens the dialog')
+  assert.ok(/const runBadge = updVeille\.run/.test(SOURCE) && /runBadge\.state === 'running' \? updVeille\.contact > 0/.test(SOURCE) && /runBadge\.state === 'failed'/.test(SOURCE), 'the launch card never collides with the global badge (running or terminal reminder)')
+  assert.ok(/try \{ updRunVeiller\(\) \}/.test(SOURCE), 'the watcher starts with the plugin boot')
+  const veille = SOURCE.slice(SOURCE.indexOf('const updRunVeiller = (dep) => {'), SOURCE.indexOf('const updRunOuvrir = async'))
+  assert.ok(/void updRunTick\(d\)/.test(veille) && /visibilitychange/.test(veille) && /'focus'/.test(veille) && /'pagehide'/.test(veille), 'first tick at boot and catch-up on visible/focus, timer stopped on pagehide')
+  ok('the badge is wired: layered CSS, mobile pill, ellipsis, boot tick, visibility/focus catch-up, no card collision, click → opener')
+}
+
 console.log('\n' + pass + ' checks passed')
