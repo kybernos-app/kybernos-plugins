@@ -5,8 +5,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { blockPending, lock, schedule, supervise } from './recette/idle.mjs'
-import { defaults, defer, leases, options } from './recette/lib/idle.mjs'
+import { blockPending, lock, makeGuard, schedule, supervise } from './recette/idle.mjs'
+import { defaults, defer, leases, options, waiting } from './recette/lib/idle.mjs'
 import { openContext } from './recette/lib/context.mjs'
 import { runPack } from './recette/lib/alm-runner.mjs'
 import { readAlmHistory } from './recette/lib/journal.mjs'
@@ -35,8 +35,14 @@ try {
   gov.exec("UPDATE leases SET status='released' WHERE name='foreign'")
   assert.deepEqual(leases('own', file), { busy: false, pgid: 42 })
   assert.equal(leases(undefined, file).busy, true)
-  gov.close()
-  console.log('PASS exclusive lock, reacquisition and foreign/own lease isolation')
+  gov.exec("UPDATE leases SET status='released' WHERE name='own'; UPDATE leases SET status='active',cls='light',expires_at=9999999999999 WHERE name='foreign'")
+  assert.equal(defer({ ...good, ...leases(undefined, file) }), 'governor busy or unavailable')
+  gov.exec("UPDATE leases SET status='active' WHERE name='own'")
+  assert.deepEqual(leases('own', file), { busy: true, pgid: 42 })
+  assert.equal(await waiting(41, () => '41\n'), false)
+  assert.equal(await waiting(41, () => '41\n43\n'), true)
+  await assert.rejects(waiting(41, () => { throw Error('unreadable') }), /unreadable/)
+  console.log('PASS exclusive lock, foreign light without Chrome, own lease isolation and queued requests')
 
   const controller = new AbortController()
   let time = 0
@@ -51,39 +57,63 @@ try {
   assert.equal(await supervise({ folder, limits: defaults, report: () => {}, measure: () => good,
     start: () => spawn(process.execPath, ['-e', 'process.exit(75)'], { stdio: 'ignore' }),
   }), 'deferred')
+  assert.equal(await supervise({ folder, limits: defaults, report: () => {}, measure: () => good,
+    start: () => spawn(process.execPath, ['-e', 'process.exit(0)'], { stdio: 'ignore' }),
+  }), 'finished')
+  for (const normal of [false, true]) {
+    assert.equal(await supervise({ folder, limits: defaults, report: () => {}, measure: () => good,
+      start (name, args, grant) {
+        const worker = spawn(process.execPath, ['-e', 'process.exit(1)'], { stdio: 'ignore' })
+        writeFileSync(grant + '.pgid', String(worker.pid))
+        if (normal) writeFileSync(grant + '.finished', '1')
+        return worker
+      },
+    }), normal ? 'nonzero exit' : 'interrupted')
+  }
   console.log('PASS deferred launch and cooldown without sleeping')
 
   const pack = { id: 'idle-test', title: { fr: 'Idle' }, cases: [1, 2].map(position => ({ position, ref: 'IDLE-' + position, title: { fr: 'Case ' + position }, script: position + '.mjs', runtime: 'node', severity: 'p2', level: 'critical', timeoutSec: 5 })) }
   writeFileSync(join(folder, '1.mjs'), 'process.exit(0)')
   writeFileSync(join(folder, '2.mjs'), 'process.exit(1)')
-  let ref, checks = 0
-  const guard = { started (dbId, runId) { ref = { dbId, runId } }, check () { if (++checks === 5) throw Error('withdrawn') } }
-  await assert.rejects(runPack({ ...ctx, repo: folder, pack, commit: 'a'.repeat(40), guard }), /withdrawn/)
+  const grant = join(folder, 'between-polls')
+  writeFileSync(grant, '')
+  const readings = [600, 600, 600, 0]
+  const guard = makeGuard(grant, 600, () => readings.shift())
+  await assert.rejects(runPack({ ...ctx, repo: folder, pack, commit: 'a'.repeat(40), guard }), /HID activity/)
+  const ref = JSON.parse(readFileSync(grant + '.run'))
+  assert.equal(existsSync(grant), false)
   assert.equal(ctx.db.list('bug').length, 0)
+  console.log('PASS HID return between polls rolls back verdict and bug creation')
   const pending = ctx.db.list('test_result').find(r => r.values.verdict === 'not_run')
   const bug = ctx.db.create('bug', { title: 'Existing', status: 'open', severity: 'p2', nature: 'technical', cases: [pending.values.case] }, 'test').record
   assert.ok(ctx.db.update('bug', bug.id, { status: 'to_verify' }, 'test').ok)
 
-  for (const reason of ['HID activity', 'governor busy or unavailable', 'unknown measurement: offline']) {
+  async function interrupt (reason, foreign) {
+    const stop = new AbortController()
     let child, base, closed = false
     const ready = join(folder, reason + '.ready')
     const term = ready + '.term'
     const deadline = Date.now() + 5000
-    const status = await supervise({ folder, limits: defaults, poll: 20, grace: 150, report: () => {},
+    const status = await supervise({ folder, signal: stop.signal, limits: defaults, poll: 20, report: () => {},
       start (name, args, grant) {
         base = grant
-        // The leader exits on TERM. Its child deliberately ignores TERM.
+        // The runner exits on TERM. Its child deliberately ignores TERM.
         const stubborn = `process.on('SIGTERM',()=>{}); require('fs').writeFileSync(${JSON.stringify(ready)},String(process.pid)); setInterval(()=>{},1000)`
-        child = spawn(process.execPath, ['-e', `process.on('SIGTERM',()=>{require('fs').writeFileSync(${JSON.stringify(term)},String(require('fs').existsSync(${JSON.stringify(base)})));process.exit(0)});require('child_process').spawn(process.execPath,['-e',${JSON.stringify(stubborn)}]);`], { detached: true, stdio: 'ignore' })
-        writeFileSync(base + '.pgid', String(child.pid)); writeFileSync(base + '.run', JSON.stringify(ref))
+        const runner = `process.on('SIGTERM',()=>{require('fs').writeFileSync(${JSON.stringify(term)},String(require('fs').existsSync(${JSON.stringify(base)})));process.exit(0)});require('child_process').spawn(process.execPath,['-e',${JSON.stringify(stubborn)}]);`
+        const source = `import { leadGroup } from ${JSON.stringify(new URL('./recette/idle.mjs', import.meta.url).href)}; process.exitCode = await leadGroup(${JSON.stringify(base)}, ${JSON.stringify(['-e', runner])}, 150)`
+        child = spawn(process.execPath, ['--input-type=module', '-e', source], { detached: true, stdio: 'ignore' })
+        gov.prepare("UPDATE leases SET pid=?,pgid=? WHERE name='own'").run(child.pid, child.pid)
+        writeFileSync(base + '.run', JSON.stringify(ref))
         return child
       },
       measure () {
         if (Date.now() > deadline) throw Error('fixture timeout')
         const m = { ...good, pgid: child.pid }
         if (!existsSync(ready)) return m
+        if (reason === 'lease lost') { writeFileSync(base + '.pgid', String(foreign.pid)); return m }
+        if (reason === 'scheduler stopped') { stop.abort(); return m }
         if (reason.startsWith('unknown')) throw Error('offline')
-        return reason.startsWith('HID') ? { ...m, idle: 0 } : { ...m, busy: true }
+        return reason.startsWith('HID') ? { ...m, idle: 0 } : { ...m, ...leases('own', file) }
       },
       closeRun (actual, why) { assert.deepEqual(actual, ref); assert.equal(why, reason); blockPending(ctx.db, ref.runId, why); closed = true },
     })
@@ -95,11 +125,25 @@ try {
       await sleep(20)
     }
     for (const pid of [child.pid, grandchild]) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+    assert.equal(process.kill(foreign.pid, 0), true)
     console.log('PASS grant closed, TERM and group KILL:', reason)
   }
+  const foreign = spawn(process.execPath, ['-e', 'process.stdin.resume()'], { detached: true, stdio: ['pipe', 'ignore', 'ignore'] })
+  try {
+    gov.prepare("UPDATE leases SET pid=?,pgid=? WHERE name='foreign'").run(foreign.pid, foreign.pid)
+    for (const reason of ['HID activity', 'governor busy or unavailable', 'unknown measurement: offline', 'scheduler stopped', 'lease lost']) await interrupt(reason, foreign)
+  } finally { foreign.stdin.end(); gov.close() }
   assert.deepEqual(ctx.db.list('test_result').map(r => r.values.verdict).sort(), ['blocked', 'passed'])
   assert.equal(ctx.db.list('bug').length, 1)
   assert.equal(ctx.db.get('bug', bug.id).values.status, 'to_verify')
   assert.equal(readAlmHistory(ctx.db, [pack]).lastPlayed[pack.id], undefined)
   console.log('PASS partial ALM evidence retained, interrupted case blocked, no bug created or verified, pack still due')
+  const next = join(folder, 'release-check')
+  writeFileSync(next, '')
+  writeFileSync(join(folder, '2.mjs'), 'process.exit(0)')
+  const values = [600, 600, 600, 0]
+  await assert.rejects(runPack({ ...ctx, repo: folder, pack, commit: 'b'.repeat(40), guard: makeGuard(next, 600, () => values.shift()) }), /HID activity/)
+  assert.equal(ctx.db.get('bug', bug.id).values.status, 'to_verify')
+  assert.equal(ctx.db.list('test_result').filter(r => r.values.verdict === 'not_run').length, 1)
+  console.log('PASS interrupted green rolls back bug verification before commit')
 } finally { ctx.cleanup() }

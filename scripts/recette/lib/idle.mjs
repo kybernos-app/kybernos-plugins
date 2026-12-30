@@ -41,19 +41,36 @@ export function leases (name, file = join(govDir, 'gov.sqlite')) {
   const db = new DatabaseSync(file, { readOnly: true })
   try {
     // Even stale active rows prevent admission until the governor cleans them up.
-    const rows = db.prepare("SELECT name, cls, pid, pgid, expires_at FROM leases WHERE status='active' AND (cls IN ('heavy','medium') OR chrome=1)").all()
-    const own = rows.find(r => r.name === name && r.cls === 'heavy' && r.pid === r.pgid && Number.isSafeInteger(r.pid) && r.pid > 1 && r.expires_at >= Date.now())
+    const rows = db.prepare("SELECT name, cls, chrome, pid, pgid, expires_at FROM leases WHERE status='active'").all()
+    const own = rows.find(r => name && r.name === name && r.cls === 'heavy' && r.chrome === 1 && r.pid === r.pgid && Number.isSafeInteger(r.pid) && r.pid > 1 && r.expires_at >= Date.now())
     return { busy: rows.some(r => r !== own), pgid: own?.pgid }
   } finally { db.close() }
 }
 
 const run = promisify(execFile)
 const probe = async (file, ...args) => (await run(file, args, { timeout: 700, killSignal: 'SIGKILL', env: { LC_ALL: 'C' } })).stdout
-export async function sample (name) {
-  const [hid, power, wake, pressure, vm, ps, root] = await Promise.all([
+// Waiting governor requests have no lease yet. Broker rows can outlive a crash,
+// so check live CLI PIDs only, never inspect or log their command arguments.
+export async function waiting (ownGovernor, read = probe) {
+  try {
+    const pids = await read('/usr/bin/pgrep', '-f', '^([^[:space:]]*/)?node[[:space:]]+([^[:space:]]*/)?(agents-gov|tests-broker)\\.mjs[[:space:]]+run([[:space:]]|$)')
+    return pids.trim().split(/\s+/).some(pid => Number(pid) !== ownGovernor)
+  } catch (e) {
+    if (e.code === 1 && !e.killed) return false // pgrep: no matches
+    throw e
+  }
+}
+
+export function hidSeconds (text) {
+  return Math.min(...[...text.matchAll(/"HIDIdleTime"\s*=\s*(\d+)\s*$/gm)].map(x => Number(x[1]) / 1e9))
+}
+
+export async function sample (name, ownGovernor) {
+  const [hid, power, wake, pressure, vm, ps, root, queued] = await Promise.all([
     probe('/usr/sbin/ioreg', '-r', '-c', 'IOHIDSystem', '-d', '1'), probe('/usr/bin/pmset', '-g', 'assertions'),
     probe('/usr/sbin/sysctl', '-n', 'kern.waketime'), probe('/usr/sbin/sysctl', '-n', 'kern.memorystatus_vm_pressure_level'),
     probe('/usr/bin/vm_stat'), probe('/bin/ps', '-A', '-o', '%cpu='), probe('/usr/sbin/ioreg', '-n', 'Root', '-d', '1'),
+    waiting(ownGovernor),
   ])
   const uid = process.getuid()
   const sessions = root.match(/"IOConsoleUsers"\s*=\s*(.*)/)?.[1].match(/\{[^{}]+\}/g) || []
@@ -62,10 +79,10 @@ export async function sample (name) {
   const disk = statfsSync(homedir())
   const pages = ['free', 'inactive', 'speculative'].map(k => Number(vm.match(new RegExp('Pages ' + k + ':\\s+(\\d+)'))?.[1]))
   const lastWake = Number(wake.match(/sec = (\d+),/)?.[1])
-  const idle = [...hid.matchAll(/"HIDIdleTime"\s*=\s*(\d+)\s*$/gm)].map(x => Number(x[1]) / 1e9)
+  const { busy, pgid } = leases(name)
   return {
-    ...leases(name), console: uid > 0 && statSync('/dev/console').uid === uid && active.length === 1 && Number(active[0].match(/"kCGSSessionUserIDKey"=(\d+)/)?.[1]) === uid,
-    idle: Math.min(...idle), awake: lastWake === 0 ? uptime() : Date.now() / 1000 - lastWake,
+    busy: busy || queued, pgid, console: uid > 0 && statSync('/dev/console').uid === uid && active.length === 1 && Number(active[0].match(/"kCGSSessionUserIDKey"=(\d+)/)?.[1]) === uid,
+    idle: hidSeconds(hid), awake: lastWake === 0 ? uptime() : Date.now() / 1000 - lastWake,
     presentation: !/^\s*PreventUserIdleDisplaySleep\s+0\s*$/m.test(power) || !/^\s*PreventSystemSleep\s+0\s*$/m.test(power),
     normal: pressure.trim() === '1', memory: pages.reduce((a, b) => a + b) * Number(vm.match(/page size of (\d+)/)?.[1]) / 1048576,
     load: loadavg()[0] / cores, cpu: ps.trim() ? ps.trim().split(/\s+/).reduce((a, b) => a + Number(b), 0) / cores : NaN,

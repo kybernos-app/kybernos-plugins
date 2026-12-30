@@ -126,21 +126,28 @@ export async function playPackRun (db, dbId, root, { runId, scenarioId, versionI
     const hash = createHash('sha256').update(text).digest('hex')
     const evidence = c.script + ' · ' + commit + ' · ' + out.note + ' · sha256:' + hash + ' · log: ' + relative(root, logPath)
     let bugId = null
-    if (out.verdict === 'failed') {
-      const existing = findBugForCase(db, it.case)
-      if (existing !== null) bugId = existing.id
-      else {
-        const bug = must(db.create('bug', {
-          title: '[' + c.ref + '] ' + fr(c.title), ref: c.ref, status: 'open', severity: c.severity, nature: 'technical',
-          seen_in: versionId, found_in: runId, cases: [it.case],
-          summary: 'Le cas ' + c.ref + ' a échoué (' + out.note + ').',
-          description: 'Script : ' + c.script + '. Preuve : ' + evidence,
-          evidence, ...(projectId ? { project: projectId } : {}),
-        }, actor), 'bug').record
-        bugId = bug.id
+    const publish = () => {
+      guard?.publish()
+      if (out.verdict === 'failed') {
+        const existing = findBugForCase(db, it.case)
+        if (existing !== null) bugId = existing.id
+        else {
+          const bug = must(db.create('bug', {
+            title: '[' + c.ref + '] ' + fr(c.title), ref: c.ref, status: 'open', severity: c.severity, nature: 'technical',
+            seen_in: versionId, found_in: runId, cases: [it.case],
+            summary: 'Le cas ' + c.ref + ' a échoué (' + out.note + ').',
+            description: 'Script : ' + c.script + '. Preuve : ' + evidence,
+            evidence, ...(projectId ? { project: projectId } : {}),
+          }, actor), 'bug').record
+          bugId = bug.id
+        }
       }
+      const recorded = recordResult(db, { result: it.id, verdict: out.verdict, evidence, ...(bugId === null ? {} : { bugs: [bugId] }) }, actor, 'agent')
+      // Re-sample just before commit. Roll back bug creation, verification and the verdict together.
+      guard?.publish()
+      return recorded
     }
-    const verdict = must(recordResult(db, { result: it.id, verdict: out.verdict, evidence, ...(bugId === null ? {} : { bugs: [bugId] }) }, actor, 'agent'), 'record result')
+    const verdict = must(guard ? db.together(publish) : publish(), 'record result')
     const result = { ref: c.ref, caseId: it.case, resultId: it.id, verdict: out.verdict, note: out.note, evidence, bugId: bugId || verdict.bugs?.[0] || null, verified: verdict.verified || [], reopened: verdict.reopened || [], logPath, sha256: hash }
     results.push(result)
     onEvent({ type: 'case-end', runId, ...result })

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The scheduler stays outside the governor's process group, even during synchronous ALM or git work.
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { recordResult } from '../../packages/kybernos-db/modules/alm.mjs'
 import { ALM_ACTOR } from './lib/alm-runner.mjs'
 import { dshHomeOf, openContext } from './lib/context.mjs'
-import { defer, options, sample } from './lib/idle.mjs'
+import { defer, hidSeconds, options, sample } from './lib/idle.mjs'
 import { main } from './run.mjs'
 
 const self = fileURLToPath(import.meta.url)
@@ -45,17 +45,70 @@ async function worker (name, args) {
   const base = join(dir, name)
   let stopped = false
   process.on('SIGTERM', () => { stopped = true })
-  const m = await sample(name)
+  const m = await sample(name, process.ppid)
   const reason = defer(m, options(args))
   if (reason || m.pgid !== process.pid) { log('deferred:', reason || 'lease not confirmed'); return 75 }
+  if (stopped || !existsSync(base)) return 75
+  log('auto started', name, 'pgid', process.pid)
+  return leadGroup(base, [self, '--auto', name, ...args])
+}
+
+function withdraw (base) {
+  try { unlinkSync(base) } catch (e) { if (e.code !== 'ENOENT') throw e }
+}
+
+// Stay alive as group leader throughout escalation. A live PID cannot be reused;
+// neither a stale file nor an untrusted measurement ever supplies a signal target.
+export async function leadGroup (base, command, grace = 1500) {
   writeFileSync(base + '.tmp', String(process.pid), { flag: 'wx', mode: 0o600 })
   renameSync(base + '.tmp', base + '.pgid')
-  const guard = {
-    check () { if (stopped || !existsSync(base)) throw Error('Idle grant withdrawn') },
+  const parent = process.ppid
+  let stopping = false
+  process.on('SIGTERM', () => { stopping = true })
+  if (!existsSync(base)) return 75
+  const runner = spawn(process.execPath, command, { stdio: 'inherit' })
+  let result
+  runner.once('error', () => { stopping = true })
+  runner.once('exit', (code, sig) => { if (sig) stopping = true; else result = code })
+  while (!stopping && parent === process.ppid && existsSync(base)) {
+    if (result !== undefined) {
+      writeFileSync(base + '.finished', String(result), { mode: 0o600 })
+      return result
+    }
+    await sleep(50)
+  }
+  withdraw(base)
+  process.kill(-process.pid, 'SIGTERM')
+  await sleep(grace)
+  process.kill(-process.pid, 'SIGKILL')
+}
+
+function currentIdle () {
+  return hidSeconds(execFileSync('/usr/sbin/ioreg', ['-r', '-c', 'IOHIDSystem', '-d', '1'], { encoding: 'utf8', timeout: 700, killSignal: 'SIGKILL' }))
+}
+
+export function makeGuard (base, threshold, readIdle = currentIdle) {
+  return {
+    check () { if (!existsSync(base)) throw Error('Idle grant withdrawn') },
+    publish () {
+      let seconds
+      try { seconds = readIdle() } catch { /* fail closed */ }
+      if (!Number.isFinite(seconds) || seconds < threshold) {
+        withdraw(base)
+        throw Error('HID activity or unavailable before verdict')
+      }
+      this.check()
+    },
     started (dbId, runId) { writeFileSync(base + '.run', JSON.stringify({ dbId, runId }), { flag: 'wx', mode: 0o600 }) },
   }
-  guard.check()
-  log('auto started', name, 'pgid', process.pid)
+}
+
+async function auto (name, args) {
+  if (!/^idle-[0-9a-f-]{36}$/.test(name)) throw Error('Invalid lease name')
+  const base = join(dir, name)
+  if (Number(readFileSync(base + '.pgid')) !== process.ppid) return 75
+  const guard = makeGuard(base, options(args).idle)
+  guard.publish()
   return main(['auto'], { out: console.log, err: console.error, guard })
 }
 
@@ -64,12 +117,7 @@ function launch (name, args) {
     '--name', name, '--timeout', '1800', '--', process.execPath, self, '--worker', name, ...args], { stdio: 'inherit', detached: true })
 }
 
-function signalGroup (pid, signal) {
-  if (!Number.isSafeInteger(pid) || pid <= 1) throw Error('Invalid process group')
-  try { process.kill(-pid, signal) } catch (e) { if (e.code !== 'ESRCH') throw e }
-}
-
-export async function supervise ({ folder = dir, args = [], limits, signal, measure = sample, start = launch, report = log, closeRun = reconcile, poll = 1000, grace = 1500 }) {
+export async function supervise ({ folder = dir, args = [], limits, signal, measure = sample, start = launch, report = log, closeRun = reconcile, poll = 1000 }) {
   const name = 'idle-' + randomUUID()
   const base = join(folder, name)
   writeFileSync(base, '', { flag: 'wx', mode: 0o600 })
@@ -89,8 +137,8 @@ export async function supervise ({ folder = dir, args = [], limits, signal, meas
       await sleep(poll, undefined, { signal: halt.signal }).catch(() => {})
       if (halt.signal.aborted) break
       try {
-        const m = await measure(name)
-        if (halt.signal.aborted) break // a completed governor may already have released its lease
+        const m = await measure(name, child.pid)
+        if (halt.signal.aborted || existsSync(base + '.finished')) break // a completed governor may already have released its lease
         const now = Date.now()
         reason = now < last || now - last > poll + 1500 ? 'watchdog gap' : defer(m, limits)
         last = now
@@ -103,16 +151,9 @@ export async function supervise ({ folder = dir, args = [], limits, signal, meas
       const { code, sig } = await done
       if (sig || code === 124 || code === 143) reason = 'governor terminated or timed out'
     }
-    // Withdraw permission before sending any signal; only the worker that validated
-    // this unique lease can have published a process group. Never target a queued job.
-    unlinkSync(base)
-    if (reason && existsSync(base + '.pgid')) {
-      const pid = Number(readFileSync(base + '.pgid'))
-      signalGroup(pid, 'SIGTERM')
-      await sleep(grace)
-      signalGroup(pid, 'SIGKILL') // includes stubborn children even if the group leader exited
-    }
+    withdraw(base)
     const result = await done
+    if (!reason && existsSync(base + '.pgid') && !existsSync(base + '.finished')) reason = 'worker interrupted'
     const ref = existsSync(base + '.run') && JSON.parse(readFileSync(base + '.run', 'utf8'))
     if (ref && (reason || result.code !== 0)) closeRun(ref, reason || 'worker exited without completing')
     const status = reason ? 'interrupted' : result.code === 75 ? 'deferred' : result.code === 0 ? 'finished' : 'nonzero exit'
@@ -120,7 +161,7 @@ export async function supervise ({ folder = dir, args = [], limits, signal, meas
     return status
   } finally {
     signal?.removeEventListener('abort', cancel)
-    for (const path of [base, base + '.tmp', base + '.pgid', base + '.run']) if (existsSync(path)) unlinkSync(path)
+    for (const suffix of ['', '.tmp', '.pgid', '.finished', '.run']) withdraw(base + suffix)
   }
 }
 
@@ -145,6 +186,7 @@ export async function schedule ({ args = [], signal, measure = sample, run = sup
 if (process.argv[1] === self) {
   const args = process.argv.slice(2)
   if (args[0] === '--worker') process.exitCode = await worker(args[1], args.slice(2))
+  else if (args[0] === '--auto') process.exitCode = await auto(args[1], args.slice(2))
   else if (args[0] === '--check') log('admission:', defer(await sample(), options(args.slice(1))) || 'eligible')
   else {
     const db = lock(dir)
