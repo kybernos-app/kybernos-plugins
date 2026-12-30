@@ -21,3 +21,18 @@ button.rt:hover{box-shadow:0 0 0 1.5px var(--line2)}.rt[data-cut]{outline:1.5px 
   .lh>.x,.lr>.x,.lh>.st,.lr>.st{padding-left:8px!important;padding-right:4px!important}}
 .lw>.ban{margin-right:7px}.mi.two small{white-space:normal}.mi.two{height:auto}
 .old{margin:12px 7px 4px}.old .bt:disabled{opacity:.6}
+/* Touch targets: keep the list density while the pin buttons and row links reach 24×24 px (WCAG 2.5.8).
+   Narrow screens get a 44 px invisible hit area around the same visible box. */
+html.kbsc .hb{position:relative;place-items:center;width:24px;height:24px;margin:-4px}
+html.kbsc .lr>.t{position:relative;min-height:24px;padding-block:3px}
+@media(max-width:760px){
+  html.kbsc .hb::before{content:"";position:absolute;inset:-10px}
+  html.kbsc .lr>.t{padding-block:2px}
+  html.kbsc .lr>.t::before{content:"";position:absolute;inset:-10px 0}
+}
+/* The request status summary keeps its labels whole: the column gets more room and a long status wraps instead of being ellipsized. */
+@media(min-width:481px){
+  body[data-t=request] .bn .ld button{height:auto;min-height:28px;padding-block:3px}
+  body[data-t=request] .bn .ld button span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;line-height:1.2}
+}
+@media(min-width:1001px){body[data-t=request] .bn:not(.min){grid-template-columns:116px minmax(220px,320px) minmax(0,1fr) 28px}}

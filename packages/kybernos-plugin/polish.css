@@ -47,6 +47,10 @@ body[data-ds-dark-theme]{
   --kb-elev-3:0 2px 4px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.04);
   --kb-elev-4:0 4px 8px rgba(0,0,0,.35),0 24px 64px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.05);
 }
+/* Light scheme: DSH's tertiary grey (#81858C) is 3.55:1 on the sidebar (#F9FAFB), below AA 4.5:1 for
+   section labels and timestamps. A darker tertiary (#6B707A) gives 4.76:1 on #F9FAFB, 4.97:1 on
+   white and 4.59:1 on #F5F6F7; the dark scheme keeps its own token. */
+body:not([data-ds-dark-theme]){--dsw-alias-label-tertiary:#6B707A}
 
 /* ── Sidebar: one row height, one radius, one type size for every list (menu, pinned apps, « Add app ») ── */
 body .kb4-menu .kb4-item,body .kb-pin-row,body .kb-pin-add{min-height:var(--kb-nav-h);border-radius:var(--kb-nav-r);transition:background-color var(--kb-dur-fast) var(--kb-ease),color var(--kb-dur-fast) var(--kb-ease)}
