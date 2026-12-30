@@ -15,6 +15,10 @@ const modeleur = read('packages/kybernos-modeleur/client.js')
 const search = read('packages/kybernos-search/client.js')
 const db = read('packages/kybernos-db/client.js')
 const strip = read('sources/kybernos-plugin-client/25c-right-pane.js')
+const layer = read('packages/kybernos-plugin/polish.css').replace(/\/\*[\s\S]*?\*\//g, '')
+const panelRules = [...layer.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .map(([, selector, body]) => [selector.trim().replace(/\s*([>,])\s*/g, '$1'), body.replace(/\s/g, '')])
+  .filter(([s]) => s.includes('[data-sidebar-right-panel]'))
 const adaptive = read('packages/kybernos-adaptive-ui/client.js')
 const adaptiveSrc = ['app.jsx', 'view.jsx', 'totals.jsx', 'counter.jsx', 'trade.jsx']
   .map((f) => read('packages/kybernos-adaptive-ui/src/' + f))
@@ -60,16 +64,13 @@ check('Right-pane strip: scoped selectors, no hardcoded hash, 44px targets, 390p
   for (const token of ['RifKSG_', 'P3OORG_', 'PkMOCK_']) assert.ok(!strip.includes(token), 'no CSS module hash ' + token)
 })
 check('Right-pane title contract covers the three live structures without matching inner cards', () => {
-  const layer = read('packages/kybernos-plugin/polish.css').replace(/\/\*[\s\S]*?\*\//g, '')
-  const rules = [...layer.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-  const titleRules = rules.filter(([, s]) => s.includes('[data-kb-panel-title]'))
+  const titleRules = panelRules.filter(([s]) => s.includes('[data-kb-panel-title]'))
   assert.equal(titleRules.length, 1)
-  const [, selectors, declarations] = titleRules[0]
+  const [selectors, style] = titleRules[0]
   const scope = '[data-sidebar-right-panel] '
   assert.deepEqual(selectors.split(',').map(s => s.trim()).sort(), [
     '[data-kb-panel-title]', '.kc.kp-board>.kc-head>h2', '.kbsm>.kbsm-head>.kbsm-h', '.kbrec>.kbrec-head>.kbrec-title'
   ].map(s => scope + s).sort())
-  const style = declarations.replace(/\s/g, '')
   for (const pair of ['font-size:var(--kb-fs-lg)', 'font-weight:var(--kb-fw-semibold)', 'overflow-wrap:anywhere', 'margin:0']) {
     assert.ok(style.split(';').includes(pair), pair)
   }
@@ -80,22 +81,46 @@ check('Right-pane title contract covers the three live structures without matchi
   assert.match(read('packages/kybernos-summary/client.js'), /className: 'kbsm-head' \},\s*h\('h2', \{ className: 'kbsm-h'/)
 })
 check('Right-pane layout keeps the shared gutter, wrapping and touch sizes', () => {
-  const css = read('packages/kybernos-plugin/polish.css')
+  const css = layer
   assert.match(css, /\[data-sidebar-right-panel\] :is\(\.kc\.kp-board,\.kbsm,\.kbrec\)\{[^}]*padding:var\(--kb-s-3\)/)
   assert.match(css, /\[data-sidebar-right-panel\] :is\(\.kc\.kp-board>\.kc-head,\.kbsm>\.kbsm-head,\.kbrec>\.kbrec-head\)\{[^}]*flex-wrap:wrap/)
   assert.ok(css.includes('margin:0 0 var(--kb-panel-head-space,0)'))
   assert.ok(css.includes('.kbsm>.kbsm-head{--kb-panel-head-space:var(--kb-s-2)}'))
-  assert.match(css, /\[data-sidebar-right-panel\] \.kbsm :is\(\.kbsm-toggle,\.kbsm-sec-head\)\{[^}]*min-height:var\(--kb-touch\)/)
+})
+check('Panel touch targets include the native picker and links but exclude other views', () => {
+  const media = layer.match(/@media\s*\(max-width:760px\),\s*\(pointer:coarse\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/)?.[1]
+  assert.ok(media, 'missing mobile and coarse pointer scope')
+  const group = panelRules.find(([s]) => s.startsWith('[data-sidebar-right-panel] [data-kb-panel-control]'))
+  assert.ok(group, 'missing shared panel targets')
+  const [selector, body] = group
+  assert.ok(media.replace(/\s*([>,])\s*/g, '$1').includes(selector))
+  assert.deepEqual(selector.split(',').sort(), [
+    '[data-kb-panel-control]', '.kbsm .kbsm-toggle', '.kbsm .kbsm-sec-head',
+    '.dshdb-bar>.dshdb-select', '.dshdb-bar>.dshdb-hbtn', '.dshdb-pills>.dshdb-pill',
+    '[data-kb="webapps-pane"] .kbwc-row>.kbwc-btn', '.kbtk-bar>.kbtk-s', '.kbtk-f>button'
+  ].map(s => '[data-sidebar-right-panel] ' + s).sort())
+  const focus = panelRules.find(([s]) => s.includes('[data-kb-panel-control]') && s.endsWith(':focus-visible'))
+  assert.ok(focus && focus[1].includes('outline:2pxsolidvar(--dsw-alias-label-primary,currentColor)'))
+  const focused = focus[0].match(/^\[data-sidebar-right-panel\] :is\(([\s\S]*)\):focus-visible$/)[1].trim().split(',')
+  assert.deepEqual(focused.map(s => '[data-sidebar-right-panel] ' + s).sort(), selector.split(',').sort())
+  for (const axis of ['width', 'height']) assert.ok(body.split(';').includes(`min-${axis}:var(--kb-touch)`))
+  assert.match(layer, /--kb-touch:44px/)
+  assert.match(layer, /\.kbtk-bar>\.kbtk-s::before\{inset:0\}/)
+})
+check('Narrow database and Webapps toolbars adapt inside a wide window too', () => {
+  assert.match(layer, /@container kb-db-panel \(max-width:420px\)\s*\{\s*\[data-sidebar-right-panel\] \.dshdb-root>\.dshdb-pills\{[^}]*repeat\(2,minmax\(0,1fr\)\)/)
+  const rule = name => panelRules.find(([s]) => s === '[data-sidebar-right-panel] ' + name)?.[1] || ''
+  assert.ok(rule('.dshdb-root').includes('container:kb-db-panel/inline-size'))
+  assert.ok(rule('.dshdb-pills>.dshdb-pill').includes('white-space:normal'))
+  assert.ok(rule('[data-kb="webapps-pane"] .kbwc-row').includes('flex-wrap:wrap'))
+  assert.ok(rule('[data-kb="webapps-pane"] .kbwc-row>.kbwc-note').includes('flex-basis:100%'))
+  assert.ok(rule('.kbtk-bar>.kbtk-s>i').includes('flex:none'))
 })
 check('Only board section headings and the compact Webapps empty state opt into panel overrides', () => {
-  const layer = read('packages/kybernos-plugin/polish.css').replace(/\/\*[\s\S]*?\*\//g, '')
-  const rules = [...layer.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .map(([, selector, body]) => [selector.trim().replace(/\s*([>,])\s*/g, '$1'), body.replace(/\s/g, '')])
-    .filter(([s]) => s.includes('[data-sidebar-right-panel]'))
-  const sections = rules.filter(([s]) => /\bh3\b/.test(s))
+  const sections = panelRules.filter(([s]) => /\bh3\b/.test(s))
   assert.deepEqual(sections.map(([s]) => s), ['[data-sidebar-right-panel] .kc.kp-board>:is(.kapg-own,.ktv-own,.ktv-ready)>h3'])
   assert.ok(sections[0][1].includes('font-size:var(--kb-fs-md)'))
-  const empty = rules.find(([s]) => s === '[data-sidebar-right-panel] [data-kb="webapps-pane"]>.kbwc-empty')
+  const empty = panelRules.find(([s]) => s === '[data-sidebar-right-panel] [data-kb="webapps-pane"]>.kbwc-empty')
   for (const prop of ['padding:var(--kb-s-3)', 'opacity:1', 'color:var(--dsw-alias-label-secondary,inherit)']) {
     assert.ok(empty && empty[1].split(';').includes(prop), prop)
   }

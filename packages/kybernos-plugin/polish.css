@@ -86,8 +86,46 @@ body .kbpin_label{font-size:12px;font-weight:var(--kb-fw-medium);letter-spacing:
   font-size:var(--kb-fs-md);font-weight:var(--kb-fw-semibold);line-height:1.4;overflow-wrap:anywhere
 }
 [data-sidebar-right-panel] [data-kb="webapps-pane"]>.kbwc-empty{padding:var(--kb-s-3);opacity:1;color:var(--dsw-alias-label-secondary,inherit)}
+/* A docked panel can be narrow even on a large display. Keep the four views in
+   reading order and leave the diagram and its own scroll surface untouched. */
+[data-sidebar-right-panel] .dshdb-root{container:kb-db-panel / inline-size;width:100%;min-width:0}
+[data-sidebar-right-panel] .dshdb-root>.dshdb-bar{flex-wrap:wrap;flex-shrink:0}
+[data-sidebar-right-panel] .dshdb-bar>.dshdb-select{flex:1 1 7rem;max-width:100%}
+[data-sidebar-right-panel] .dshdb-root>.dshdb-pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex-shrink:0}
+[data-sidebar-right-panel] .dshdb-pills>.dshdb-pill{height:auto;min-height:var(--kb-field-h);white-space:normal;overflow-wrap:anywhere}
+@container kb-db-panel (max-width:420px){
+  [data-sidebar-right-panel] .dshdb-root>.dshdb-pills{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* In a compact app list the name, slug and confirmation can each be longer
+   than the pane. The full Projects page uses the same classes, not this root. */
+[data-sidebar-right-panel] [data-kb="webapps-pane"],
+[data-sidebar-right-panel] [data-kb="webapps-pane"] :is(.kbwc,.kbwc-card){grid-template-columns:minmax(0,1fr);min-width:0}
+[data-sidebar-right-panel] [data-kb="webapps-pane"] .kbwc-row{flex-wrap:wrap;gap:var(--kb-s-2);min-width:0;overflow-wrap:anywhere}
+[data-sidebar-right-panel] [data-kb="webapps-pane"] .kbwc-row>.kbwc-note{flex-basis:100%}
+[data-sidebar-right-panel] [data-kb="webapps-pane"] .kbwc-row>.kbwc-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:100%;white-space:normal}
+[data-sidebar-right-panel] .kbtk-bar{flex-wrap:wrap}
+[data-sidebar-right-panel] .kbtk-bar>.kbtk-s{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+[data-sidebar-right-panel] .kbtk-bar>.kbtk-s>i{flex:none}
+[data-sidebar-right-panel] :is(
+  [data-kb-panel-control],.kbsm .kbsm-toggle,.kbsm .kbsm-sec-head,
+  .dshdb-bar>.dshdb-select,.dshdb-bar>.dshdb-hbtn,.dshdb-pills>.dshdb-pill,
+  [data-kb="webapps-pane"] .kbwc-row>.kbwc-btn,.kbtk-bar>.kbtk-s,.kbtk-f>button
+):focus-visible{
+  outline:2px solid var(--dsw-alias-label-primary,currentColor);outline-offset:2px
+}
+/* Opt in on the interactive element, never the glyph or the switch track. */
 @media (max-width:760px),(pointer:coarse){
-  [data-sidebar-right-panel] .kbsm :is(.kbsm-toggle,.kbsm-sec-head){min-height:var(--kb-touch);min-width:var(--kb-touch)}
+  [data-sidebar-right-panel] [data-kb-panel-control],
+  [data-sidebar-right-panel] .kbsm .kbsm-toggle,
+  [data-sidebar-right-panel] .kbsm .kbsm-sec-head,
+  [data-sidebar-right-panel] .dshdb-bar>.dshdb-select,
+  [data-sidebar-right-panel] .dshdb-bar>.dshdb-hbtn,
+  [data-sidebar-right-panel] .dshdb-pills>.dshdb-pill,
+  [data-sidebar-right-panel] [data-kb="webapps-pane"] .kbwc-row>.kbwc-btn,
+  [data-sidebar-right-panel] .kbtk-bar>.kbtk-s,
+  [data-sidebar-right-panel] .kbtk-f>button{min-height:var(--kb-touch);min-width:var(--kb-touch)}
+  /* The labelled switch is already 44px tall; do not extend its hit area into the next row. */
+  [data-sidebar-right-panel] .kbtk-bar>.kbtk-s::before{inset:0}
 }
 
 /* ── Buttons: DSH's capsule is the scale (shared-ui.css is generated from DSH's primitives; its values are these) ── */
