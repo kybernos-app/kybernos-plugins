@@ -310,6 +310,10 @@ console.log('\n── provider screen: the real module factory, with a stub host
   const added = await call('key', passId, 'dummy')
   ok('the key action creates a separate pass on the gateway endpoint with nine models', added.n === 9 && providers[passId].baseURL === catalogue.url && saved.join() === 'VERCEL_TOKEN_PASS_API_KEY' && cards().length === 1)
   ok('host pool siblings are not providers or models after reload', !call('list').provs.some(x => x.id.endsWith('-kbkey2')) && !call('list').mods.some(x => x.m === 'hidden'))
+  const readBody = src.slice(src.indexOf('const kbsRead = async'), src.indexOf('// ── what a provider says when it is asked ──'))
+  ok('the first read renders before CLI subscription probes, GPU catalog load and bare-route discovery',
+    readBody.length > 0 && !/snapshot\.then\(\(\) => Promise\.all\(KBM\.local/.test(readBody) && !/await Promise\.all\(bare\.map/.test(readBody) && !/await gpuRequest\('load'\)/.test(readBody)
+    && /KBS\.ready = true/.test(readBody) && /if \(KBM\.local\.length > 0\)/.test(readBody) && /for \(const route of bare\)/.test(readBody))
 }
 
 console.log('\n── provider writes: the actions, against a fake settings and credential store ──')

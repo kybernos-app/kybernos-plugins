@@ -6985,25 +6985,32 @@ window.__ModuleLoader__.load({
         KBS.busy = (async () => {
           const snapshot = kbMLoading || (force === true || KBM.loadError || KBM.writable === null ? kbMLoad() : Promise.resolve())
           const [workers, gpu, calls, cloud] = await Promise.all([kbsJson('/kybernos-workers/state'), kbsJson('/kybernos-cloud/gpu/provider?summary=1'), kbsJson('/kybernos-call/status'), kbsJson('/kybernos-cloud/status'),
-            KB_CATALOGUE === PROV_CATALOG ? kbQuickCatalogue() : null, snapshot.then(() => Promise.all(KBM.local.map((id) => kbsSub(id, 'status').catch(() => null))))])
+            KB_CATALOGUE === PROV_CATALOG ? kbQuickCatalogue() : null, snapshot])
           KBS.workers = workers !== null && workers.ok === true && Array.isArray(workers.workers) ? workers.workers : null
           KBS.profile = workers !== null && typeof workers.profil === 'string' ? workers.profil : null
           KBS.calls = calls !== null && calls.ok !== false ? calls : null
           KBS.cloud = cloud !== null && cloud.ok === true ? cloud : null
           KBS.gpu = gpu !== null && gpu.ok === true ? { ...gpu, models: KBS.gpu !== null && Array.isArray(KBS.gpu.models) ? KBS.gpu.models : [], selected: KBS.gpu !== null && Array.isArray(KBS.gpu.selected) ? KBS.gpu.selected : [] } : null
-          if (KBS.gpu !== null && KBS.gpu.enabled === true) { try { KBS.gpu = await gpuRequest('load') } catch (e) { /* the summary stands */ } }
           // A provider that declares no list: the engine's own catalogue says what it serves.
           const declared = new Set(KBM.models.map((mo) => mo.route))
           const bare = KBM.routes.filter((route) => route !== TOKEN_PASS && !declared.has(route) && KBS.bare[route] !== true)
-          await Promise.all(bare.map(async (route) => {
-            KBS.bare[route] = true
-            const out = await kbFetchEngine(kbMApi(), { provider: route }).catch(() => null)
-            if (out !== null && out.kind === 'found' && KBS.cands[route] === undefined) KBS.cands[route] = out.models
-          }))
+          const gpuBooting = KBS.gpu !== null && KBS.gpu.enabled === true
           KBS.ready = true
           KBS.at = Date.now()
           kbmNotify()
           kbsList()
+          // First paint must not wait for CLI probes, the GPU catalogue or engine discovery: let them fill in, then redraw.
+          if (gpuBooting) void gpuRequest('load').then((g) => { KBS.gpu = g; kbmNotify(); try { kbsList() } catch (e) { /* the view went away */ } }).catch(() => { /* the summary stands */ })
+          if (KBM.local.length > 0) {
+            void Promise.all(KBM.local.map((id) => kbsSub(id, 'status').catch(() => null))).then(() => { kbmNotify(); try { kbsList() } catch (e) { /* the view went away */ } })
+          }
+          for (const route of bare) {
+            KBS.bare[route] = true
+            void kbFetchEngine(kbMApi(), { provider: route }).then((out) => {
+              if (out !== null && out.kind === 'found' && KBS.cands[route] === undefined) KBS.cands[route] = out.models
+              kbmNotify(); try { kbsList() } catch (e) { /* the view went away */ }
+            }).catch(() => { /* the provider list stays as it is */ })
+          }
           void kbMScoreListLoad(force === true)
           void kbMSyncBackground()
           void kbsSyncExtra()
