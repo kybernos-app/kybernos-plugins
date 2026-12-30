@@ -2065,14 +2065,27 @@ window.__ModuleLoader__.load({
       }
       /** Hide / unhide by hand (owner, 2026-11-19: « ya pas de système, hide, unhide ? »). The switch is Ctrl/⌘+Shift+H (the tab under the top
        *  edge was removed on 2026-12-09: nobody knew what it was for). Pinned = the top bar stays in place as DSH draws it; unpinned = it hides to the
-       *  sliver and comes back on hover. Kept in this browser's localStorage (a per-viewer convenience; a private window forgets it). */
+       *  sliver and comes back on hover. Kept in this browser's localStorage (a per-viewer convenience; a private window forgets it).
+       *  In the macOS Electron app (own profile, no visible pin control) an unchosen state starts pinned so the chat's top bar stays fixed;
+       *  the stored choice wins, and an explicit unpin writes '0' instead of clearing the key so it is never mistaken for "never chosen".
+       *  The web keeps its default (auto-hide on, unpinned until the user pins). */
       const PIN_KEY = 'kybernos.top-bar-pinned'
       const PIN_ATTR = 'data-kbth-pin-top'
       const pinBind = (doc) => {
         const root = doc.documentElement
         const win = doc.defaultView
-        const read = () => { try { return win.localStorage.getItem(PIN_KEY) === '1' } catch (e) { return false } }
-        const write = (v) => { try { if (v) win.localStorage.setItem(PIN_KEY, '1'); else win.localStorage.removeItem(PIN_KEY) } catch (e) { /* no storage: it lasts until the page closes */ } }
+        const electronMac = () => {
+          try { return typeof root.getAttribute === 'function' && root.getAttribute('data-kb-electron') === 'darwin' } catch (e) { return false }
+        }
+        const read = () => {
+          try {
+            const v = win.localStorage.getItem(PIN_KEY)
+            if (v === '1') return true
+            if (v === '0') return false
+            return electronMac()
+          } catch (e) { return electronMac() }
+        }
+        const write = (v) => { try { win.localStorage.setItem(PIN_KEY, v ? '1' : '0') } catch (e) { /* no storage: it lasts until the page closes */ } }
         let pinned = read()
         const apply = () => { try { if (pinned) root.setAttribute(PIN_ATTR, '1'); else root.removeAttribute(PIN_ATTR) } catch (e) { /* no document element */ } }
         const toggle = () => { pinned = !pinned; write(pinned); apply() }

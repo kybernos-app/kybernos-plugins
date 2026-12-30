@@ -1285,7 +1285,7 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
     const attrs = new Map()
     const store = new Map()
     const handlers = {}
-    const root = { setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k) }
+    const root = { setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k), getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null) }
     const win = { localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } }
     let hasBar = true
     const doc = { documentElement: root, defaultView: win, querySelector: () => (hasBar ? {} : null), addEventListener: (t, f) => { handlers[t] = f }, removeEventListener: (t, f) => { if (handlers[t] === f) delete handlers[t] } }
@@ -1308,6 +1308,63 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
     const off3 = T.pinBind(doc); ok.push(key({}) === true && pinned()); off3()         // storage refused: it still works for this page
     if (!ok.every((v) => v === true)) console.log('    steps:', JSON.stringify(ok))
     return ok.every((v) => v === true)
+  })())
+  check('bars on hover: the macOS Electron app starts pinned until the user chooses, remembers an explicit unpin, and leaves the web on auto-hide', (() => {
+    const make = (electronAttr, initial, blocked) => {
+      const attrs = new Map(electronAttr === null ? [] : [['data-kb-electron', electronAttr]])
+      const store = new Map(initial === null ? [] : [[T.PIN_KEY, initial]])
+      const handlers = {}
+      const root = {
+        setAttribute: (k, v) => attrs.set(k, v),
+        removeAttribute: (k) => attrs.delete(k),
+        getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null)
+      }
+      const ls = blocked
+        ? { getItem () { throw new Error('blocked') }, setItem () { throw new Error('blocked') }, removeItem () { throw new Error('blocked') } }
+        : { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) }
+      const win = { localStorage: ls }
+      const doc = { documentElement: root, defaultView: win, querySelector: () => ({}), addEventListener: (t, f) => { handlers[t] = f }, removeEventListener: (t, f) => { if (handlers[t] === f) delete handlers[t] } }
+      const key = () => handlers.keydown({ shiftKey: true, metaKey: true, ctrlKey: false, altKey: false, code: 'KeyH', key: 'H', preventDefault () {}, stopPropagation () {} })
+      return { store, key, bind: () => T.pinBind(doc), pinned: () => attrs.get(T.PIN_ATTR) === '1' }
+    }
+    const ok = []
+    // macOS Electron, never chosen: pinned before any key, and no choice written on the user's behalf.
+    let h = make('darwin', null)
+    let off = h.bind()
+    ok.push(h.pinned() && !h.store.has(T.PIN_KEY))
+    // Explicit unpin through the shortcut is stored as '0' and respected on the next bind.
+    h.key(); off()
+    ok.push(!h.pinned() && h.store.get(T.PIN_KEY) === '0')
+    off = h.bind(); ok.push(!h.pinned()); off()
+    // Pinning again stores '1' and survives a rebind.
+    off = h.bind(); h.key(); off()
+    ok.push(h.store.get(T.PIN_KEY) === '1')
+    off = h.bind(); ok.push(h.pinned()); off()
+    // A stored explicit choice always wins over the Electron default.
+    h = make('darwin', '0'); off = h.bind(); ok.push(!h.pinned()); off()
+    h = make('darwin', '1'); off = h.bind(); ok.push(h.pinned()); off()
+    // Storage blocked in Electron: it still starts pinned for this page.
+    h = make('darwin', null, true); off = h.bind(); ok.push(h.pinned()); h.key(); ok.push(!h.pinned()); off()
+    // Web (no marker, or another platform): auto-hide default unchanged, unpinned until the user chooses.
+    h = make(null, null); off = h.bind(); ok.push(!h.pinned() && !h.store.has(T.PIN_KEY))
+    h.key(); ok.push(h.pinned() && h.store.get(T.PIN_KEY) === '1')
+    h.key(); ok.push(!h.pinned() && h.store.get(T.PIN_KEY) === '0'); off()
+    h = make('win32', null); off = h.bind(); ok.push(!h.pinned()); off()
+    // Web with a stored '1': still pinned as before.
+    h = make(null, '1'); off = h.bind(); ok.push(h.pinned()); off()
+    // A fake root without getAttribute is tolerated and falls back to the web default.
+    const attrs = new Map()
+    const plainRoot = { setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k) }
+    const plainDoc = { documentElement: plainRoot, defaultView: { localStorage: { getItem: () => null, setItem () {} } }, querySelector: () => ({}), addEventListener () {}, removeEventListener () {} }
+    const offPlain = T.pinBind(plainDoc); ok.push(attrs.get(T.PIN_ATTR) === undefined); offPlain()
+    if (!ok.every((v) => v === true)) console.log('    steps:', JSON.stringify(ok))
+    return ok.every((v) => v === true)
+  })())
+  check('bars on hover: the pinned rule comes after and overrides the hidden top bar inside the same media query', (() => {
+    const x = css({ autoHideBars: true })
+    const hide = x.indexOf('transform:translateY(calc(-100% + 6px))')
+    const pin = x.indexOf('html[data-kbth-pin-top] [class*="_centerCol"] header[class*="_header"]:has(>[class*="_headerLeading"]){position:relative;transform:none;box-shadow:none;transition:none}')
+    return hide > 0 && pin > hide && pin < x.lastIndexOf('}')
   })())
   check('bars on hover: the switch of the look studio tells about the shortcut, and no longer about a tab', /Ctrl\/⌘\+Maj\+H/.test(SOURCE) && /Ctrl\/⌘\+Shift\+H/.test(SOURCE) && !/languette sous le bord/.test(SOURCE))
   check('bars on hover: it is a toggle of the look studio\'s sidebar panel', /ldToggle\(say\('Barres au survol', 'Bars on hover'\), S\.autoHideBars, \(\) => commit\(\{ autoHideBars: !S\.autoHideBars \}\)/.test(SOURCE))
