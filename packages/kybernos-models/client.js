@@ -49,8 +49,8 @@ window.__ModuleLoader__.load({
           void kbsOps.poolList(route)
           return off
         }, [route])
-        const { rows, busy, error, words } = kbsOps.poolView(route)
-        const locked = ro === true || busy
+        const { rows, busy, stale, error, words } = kbsOps.poolView(route)
+        const locked = ro === true || busy || stale
         return h('div', { className: 'kbpv-zone kbpv-pool', 'data-kbm': 'pool-section', 'aria-busy': busy },
           h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, words.title), h('span', null, words.hint))),
           busy ? h('span', { role: 'status' }, words.loading) : null,
@@ -6982,7 +6982,7 @@ window.__ModuleLoader__.load({
       /** What the page above asks for card by card, read together when the module opens, then at most once a minute unless `force`. */
       const kbsRead = async (force) => {
         if (KBS.busy !== null) return KBS.busy
-        if (force !== true && KBS.ready === true && Date.now() - KBS.at < 60000) return true
+        if (force !== true && KBS.ready === true && !KBM.loadError && !kbMLoading && Date.now() - KBS.at < 60000) return true
         KBS.busy = (async () => {
           const snapshot = kbMLoading || (force === true || KBM.loadError || KBM.writable === null ? kbMLoad() : Promise.resolve())
           const [workers, gpu, calls, cloud] = await Promise.all([kbsJson('/kybernos-workers/state'), kbsJson('/kybernos-cloud/gpu/provider?summary=1'), kbsJson('/kybernos-call/status'), kbsJson('/kybernos-cloud/status'),
@@ -6994,11 +6994,13 @@ window.__ModuleLoader__.load({
           KBS.gpu = gpu !== null && gpu.ok === true ? { ...gpu, models: KBS.gpu !== null && Array.isArray(KBS.gpu.models) ? KBS.gpu.models : [], selected: KBS.gpu !== null && Array.isArray(KBS.gpu.selected) ? KBS.gpu.selected : [] } : null
           if (KBS.gpu !== null && KBS.gpu.enabled === true) { try { KBS.gpu = await gpuRequest('load') } catch (e) { /* the summary stands */ } }
           // A provider that declares no list: the engine's own catalogue says what it serves.
-          for (const route of KBM.routes) if (KBM.models.every((mo) => mo.route !== route) && KBS.bare[route] !== true) {
+          const declared = new Set(KBM.models.map((mo) => mo.route))
+          const bare = KBM.routes.filter((route) => route !== TOKEN_PASS && !declared.has(route) && KBS.bare[route] !== true)
+          await Promise.all(bare.map(async (route) => {
             KBS.bare[route] = true
             const out = await kbFetchEngine(kbMApi(), { provider: route }).catch(() => null)
             if (out !== null && out.kind === 'found' && KBS.cands[route] === undefined) KBS.cands[route] = out.models
-          }
+          }))
           KBS.ready = true
           KBS.at = Date.now()
           kbmNotify()
@@ -7140,22 +7142,30 @@ window.__ModuleLoader__.load({
             button: disabled ? kbsSay('Réactiver', 'Enable') : kbsSay('Désactiver', 'Disable'),
             state: disabled ? kbsSay('désactivée', 'disabled') : (paused ? kbsSay('en pause', 'paused') : 'active'), tone: disabled ? 'gray' : (paused ? 'orange' : 'green') }
         })
-        return { words, rows, busy: !state || !!state.pending, error: state && state.error }
+        return { words, rows, busy: !state || !!state.pending, stale: !!(state && state.stale), error: state && state.error }
       }
       const kbsPoolRequest = (route, body) => {
         const path = '/kybernos-models/pool'
         const state = kbsPools.get(route) || { keys: [] }
         if (state.pending) return body ? Promise.resolve(false) : state.pending
-        if (body && KBM.writable === false) return Promise.resolve(false)
+        if (body && (state.stale || KBM.writable === false)) return Promise.resolve(false)
         kbsPools.set(route, state)
         state.error = ''
         state.pending = (async () => {
           if (body) {
             const posted = await kbsJson(path, body)
             if (!posted || posted.ok !== true) { state.error = kbsSay('Impossible de modifier la clé.', 'Could not update the key.'); return false }
+            state.saved = true
           }
           const data = await kbsJson(path)
-          if (!data || !data.ok || !data.pools) { state.error = kbsSay('Impossible de lire les clés.', 'Could not load keys.'); return !!body }
+          if (!data || !data.ok || !kbPvIsObj(data.pools)) {
+            state.stale = true
+            state.keys = []
+            state.error = state.saved ? kbsSay('Modification enregistrée. Impossible de relire les clés. Utilise « Relire » avant toute autre modification.', 'Change saved. Could not reload keys. Select Reload before making another change.') : kbsSay('Impossible de lire les clés.', 'Could not load keys.')
+            return !!body
+          }
+          state.saved = false
+          state.stale = false
           state.keys = Array.isArray(data.pools[route]) ? data.pools[route] : []
           return true
         })().finally(() => { state.pending = null; kbsPoolNotify() })

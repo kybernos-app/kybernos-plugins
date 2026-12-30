@@ -238,8 +238,10 @@ console.log('\n── provider screen: the real module factory, with a stub host
 {
   const calls = []
   const route = 'vercel-ai-gateway', passId = 'vercel-token-pass'
+  let failRead = false
   const fakeFetch = async (path, o = {}) => {
     calls.push([path, o.method || 'GET', o.body && JSON.parse(o.body)])
+    if (failRead && !o.method) throw new Error('offline')
     return { status: 200, ok: true, json: async () => ({ ok: true, pools: { [route]: [{ id: 'one', label: 'First' }, { id: 'two', disabled: true }, { id: 'three', cooldownUntil: new Date(Date.now() + 60000).toISOString() }] } }) }
   }
   const win = { __ModuleLoader__: { load: mod => mod.factory(() => ({ Component: class {}, createElement () {} })) } }
@@ -279,6 +281,15 @@ console.log('\n── provider screen: the real module factory, with a stub host
   await call('poolToggle', route, 'two', 'enable')
   ok('each pool write refreshes metadata, never returning the input', calls.every(([path]) => path === '/kybernos-models/pool') && calls.map(x => x[1]).join() === 'GET,POST,GET,POST,GET,POST,GET' && !JSON.stringify(call('poolView', route)).includes('dummy'))
   ok('pool operations send the route, entry and action', JSON.stringify(calls.filter(x => x[2]).map(x => x[2])) === JSON.stringify([{ route, op: 'add', key: 'dummy', label: 'Spare' }, { route, id: 'one', op: 'disable' }, { route, id: 'two', op: 'enable' }]))
+  failRead = true
+  const before = calls.length
+  const posted = await call('poolAdd', route, 'dummy')
+  const stale = call('poolView', route)
+  ok('a successful write followed by a failed GET is acknowledged and locked', posted && stale.stale && !stale.busy && stale.error.includes('Change saved') && !stale.rows.length)
+  ok('writes stay locked after a failed reload', !(await call('poolList', route)) && !(await call('poolAdd', route, 'dummy')) && !(await call('poolToggle', route, 'one', 'disable')) && call('poolView', route).stale)
+  failRead = false
+  await call('poolList', route)
+  ok('reload unlocks without replaying the POST', !call('poolView', route).stale && calls.slice(before).map(x => x[1]).join() === 'POST,GET,GET,GET')
   const providers = { ...KBM.userProviders, [route + '-kbkey2']: { models: [{ id: 'hidden' }] } }, saved = []
   win.test.connect({ settings: {
     describe: async () => ({ ok: true, value: { writable: true, namespaces: [{ ns: 'llm-pi-ai', user: { providers }, value: { providers }, revision: 1 }] } }),

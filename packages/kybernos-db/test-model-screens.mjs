@@ -93,15 +93,16 @@ test('the record renders the seam view, never another provider catalogue or pool
   assert.match(render(x), /Keys \(pool\).*mopooltoggle:acme\|one\|disable.*mopooltoggle:acme\|two\|enable.*New API keypassword.*mopooladd:acme/)
   view.busy = true
   assert.doesNotMatch(render(x), /mopooladd|mopooltoggle/)
-  view.busy = false; view.error = 'Could not load keys'
+  view.busy = false; view.stale = true; view.error = 'Change saved. Could not reload keys.'
   assert.match(render(x), /role="alert".*mopoolread:acme/)
+  assert.doesNotMatch(render(x), /mopooladd|mopooltoggle/)
 })
 
 test('first provider render waits for one core read and no auxiliary read; refresh remains explicit', async () => {
   const b = box({}), reads = [], timers = [], background = []
   let kit
   Object.assign(b, { APP: {}, document: { documentElement: {} }, $: () => ({}), QS: { get: () => 'prov|' }, D: () => ({ key: 'prov' }), TB: {}, watchDocTheme () {}, addEventListener () {}, setInterval: (f, ms) => timers.push(ms),
-    host: () => (op, args) => { if (op === 'read') reads.push(args[0]); if (op === 'list') return list([prov()], []) },
+    clearTimeout () {}, host: () => (op, args) => { if (op === 'read') reads.push(args[0]); if (op === 'list') return { ready: true, ...list([prov()], []) } },
     fetch: async path => { background.push(path); return { json: async () => ({ ok: false }) } },
     kitStart: async o => { kit = o; await o.read(); b.S.page = 'doc'; o.tidy({}, false) },
     todoO () {}, ideasO () {}, KEPT: {}, pill () {}, partF () {}, mqT: b.fe })
@@ -114,6 +115,23 @@ test('first provider render waits for one core read and no auxiliary read; refre
   b.S.page = 'home'; assert.deepEqual(plain(b.needs()), ['health', 'seat', 'around', 'sum', 'ans', 'quota', 'rt'])
   await Promise.all([b.once('health'), b.once('health')]); assert.equal(background.length, 1)
   await b.once('health'); assert.equal(background.length, 2)
+})
+
+test('slow startup preserves a deep link; pending and failed snapshots cannot replace the last valid list', async () => {
+  const b = box({}), main = { addEventListener () {} }
+  let slow, finish, opened, snapshot = { ready: true, ...list([prov()], []) }
+  Object.assign(b, { APP: {}, document: { documentElement: {} }, $: () => main, QS: { get: () => 'prov|acme' }, T1: () => ({ name: 'providers' }), watchDocTheme () {}, addEventListener () {}, setInterval () {}, clearTimeout () {},
+    setTimeout: (f, ms) => { if (ms === 12000) slow = f }, host: () => op => op === 'read' ? new Promise(resolve => { finish = resolve }) : op === 'list' ? snapshot : null,
+    kitStart: async o => { opened = o.first() }, todoO () {}, ideasO () {}, KEPT: {}, pill () {}, partF () {}, mqT: b.fe })
+  runInNewContext(pages.slice(pages.indexOf('const cutO ='), pages.indexOf('const tryDo =')) + pages.slice(pages.indexOf('const homePanelsO =')) + ';globalThis.snapshot = () => [mlList(), ML.list.provs[0]?.id]', b)
+  const start = b.KB_START()
+  slow(); assert.match(main.innerHTML, /Still reading/); assert.equal(opened, undefined)
+  finish(); await start
+  assert.deepEqual(plain(opened), { dt: 'providers', name: 'acme' })
+  for (const flags of [{ ready: false }, { ready: true, error: 'offline' }]) {
+    snapshot = { ...list([], []), ...flags }
+    assert.deepEqual(plain(b.snapshot()), [false, 'acme'])
+  }
 })
 
 test('the health of a model is its last use, kept with its moment, and nothing is asked to know it', () => {

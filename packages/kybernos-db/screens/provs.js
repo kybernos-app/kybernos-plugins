@@ -34,7 +34,12 @@ const KIND1 = { dsh: moT('Connecté avec ton compte DeepSeek.', 'Signs in with y
 const VOICE1 = { voice: moT('Écoute ou parle pendant les appels.', 'Listens or speaks during calls.'), face: moT('Un visage pour les appels vidéo.', 'A face for video calls.'), line: moT('Porte les appels audio et vidéo.', 'Carries the audio and video calls.') };
 
 /* ---------- reading ---------- */
-const mlList = () => { const l = mlTryNow(() => mlS('list')); if (l && Array.isArray(l.provs)) ML.list = l; return !!ML.list; }, mlTryNow = f => { try { return f(); } catch { return undefined; } };
+const mlList = () => {
+  const l = mlTryNow(() => mlS('list'));
+  if (!l?.ready || l.error || !Array.isArray(l.provs) || !Array.isArray(l.mods)) return false;
+  ML.list = l;
+  return true;
+}, mlTryNow = f => { try { return f(); } catch { return undefined; } };
 const okJ = (j, f = x => x) => j && j.ok !== false ? f(j) : null;
 const MLREAD = {
   access: async () => { const data = await mlJ('/kybernos-auto/routing/access'); ML.access = data?.ok && data.providers && data.models && typeof data.revision === 'string' ? data : null; },

@@ -14,7 +14,7 @@ const poolO = x => {
   if (!x.pool) return '';
   const view = mlS('poolView', x.id);
   if (!view) return '';
-  const { words, rows, busy, error } = view, edit = !busy && ML.list?.writable !== false;
+  const { words, rows, busy, error } = view, edit = !busy && !view.stale && ML.list?.writable !== false;
   const body = (error ? `<p class="merr" role="alert">${h(error)} ${btnS('mopoolread:' + x.id, words.retry, 'soft')}</p>` : '')
     + (busy ? `<p class="hint" role="status">${h(words.loading)}</p>` : '')
     + (rows.length ? lines(rows.map(e => it('key-round', e.label, '', bdg(e.state, e.tone) + (edit ? btnS(`mopooltoggle:${x.id}|${e.id}|${e.action}`, e.button, 'soft') : '')))) : '')
@@ -372,10 +372,16 @@ const mlVisit = () => {
 window.KB_START = async () => {
   document.documentElement.lang = LANG; document.title = APP.name = 'AI Providers & Models'; watchDocTheme(); $('#main').innerHTML = `<div class="em" role="status"><p>${mqT('Lecture de tes fournisseurs…', 'Reading your providers…')}</p></div>`;
   for (let n = 0; n < 60 && !host('__KB_MODEL_SCREEN__'); n++) await new Promise(f => setTimeout(f, 150));
-  const core = mlTry(() => mlS('read'));
-  let loaded = false;
-  await Promise.race([core.then(() => { loaded = true; }), new Promise(f => setTimeout(f, 12000))]);
-  if (loaded) mlList();
+  // Keep the original deep link until a usable snapshot exists. A slow read
+  // changes the status, not the destination; retry reloads the same URL.
+  const status = text => {
+    $('#main').innerHTML = `<div class="em" role="status"><p>${h(text)}</p><button class="bt soft" id="mlretry">${mqT('Réessayer', 'Try again')}</button></div>`;
+    $('#mlretry').addEventListener('click', () => location.reload());
+  };
+  const slow = setTimeout(() => status(mqT('La lecture des fournisseurs continue…', 'Still reading your providers…')), 12000);
+  await mlTry(() => mlS('read'));
+  clearTimeout(slow);
+  if (!mlList()) return status(mqT('La liste ne répond pas.', 'The list is not answering.'));
   mlMake();
   const offPool = mlS('poolSubscribe', () => { if (ML.poolRoute) queueMicrotask(quiet); });
   if (typeof offPool === 'function') addEventListener('pagehide', offPool);
@@ -389,7 +395,6 @@ window.KB_START = async () => {
     first: () => { const [k, id] = cutO(at0); return ['prov', 'mod'].includes(k) ? id && M(k, id) ? { dt: T1(k).name, name: id } : { dt: T1(k).name, ...(k === 'prov' ? { view: 'gallery' } : {}) } : { page: { automode: 'mauto', local: 'mlocal', usage: 'musage' }[id] || 'home' }; },
     tidy: (m, on) => { mlVisit(); if (on && ['use', 'link'].includes(TB.k)) noName(m); if (on && D().key === 'prov' && ML.asked !== S.name) { ML.asked = S.name; detL(S.name); } if (on && D().key === 'mod' && TB.k === 'about' && ML.sc[S.name] === undefined) { const n = S.name; ML.sc[n] = null; mlTry(() => mlS('scores', n)).then(r => { ML.sc[n] = r && !r.bad ? r : null; quiet(); }); } if (!on) { ML.asked = ''; FIXO = ''; } } });
   T1('mod').dview = 'list'; picStart(); band = picBar; draw();
-  if (!loaded) core.then(() => { mlList(); mlMake(); quiet(); });
   /* the lists follow what changes anywhere in the app; how the models answer is read again from time to time, nothing is ever sent to a model */
   let due = 0; mlTry(() => mlS('subscribe', () => { clearTimeout(due); due = setTimeout(() => { if (mlList()) { mlMake(); quiet(); } }, 250); })).then(off => { if (typeof off === 'function') addEventListener('pagehide', off); });
   setInterval(() => { if (document.visibilityState !== 'hidden' && !MK.busy) mlLoad('health', 'seat', 'around'); }, 20000); setInterval(() => { if (document.visibilityState !== 'hidden' && !MK.busy) mlLoad('ans', 'sum', 'quota'); }, 90000);
