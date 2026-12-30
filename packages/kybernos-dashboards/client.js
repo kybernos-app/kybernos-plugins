@@ -2168,31 +2168,49 @@ window.__ModuleLoader__.load({
 
         // Native operations player. The sample topology is never applied to recorded turns.
         function LiveOperations ({ scenario, canRead, inView }) {
-          const [mode, setMode] = useState('sample')
-          useEffect(() => { if (!canRead) setMode('sample') }, [canRead])
+          const [selection, select] = useState({ mode:'sample' })
+          const { mode } = selection
+          useEffect(() => { if (!canRead && ['live','history'].includes(mode)) select({mode:'sample'}) }, [canRead, mode])
           const real = canRead && (mode === 'live' || mode === 'history')
-          return h(OpsPlayer, { key: mode + Boolean(real), real, mode: !real && mode === 'live' ? 'sample' : mode, setMode, scenario, canRead, inView })
+          return h(OpsPlayer, { key: JSON.stringify(selection)+Boolean(real), real, selection, select, scenario, canRead, inView })
         }
 
         const opsLocal = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
         const opsTime = ms => new Date(ms).toTimeString().slice(0, 8)
+        const opsDay = ms => opsLocal(ms).slice(0,10)
+        const opsDate = ms => new Date(ms).toLocaleDateString(langBase()==='fr'?'fr-FR':'en-US',{day:'numeric',month:'short',year:'numeric'})
+        function opsMidnight (ms, offset=0) {
+          const d = new Date(ms)
+          return new Date(d.getFullYear(), d.getMonth(), d.getDate()+offset).getTime()
+        }
+        function opsRange (period, now, real) {
+          const end = real ? now : opsMidnight(now,1)-1
+          if (period==='rolling') return [now-86400000,now]
+          if (period==='yesterday') return [opsMidnight(now,-1),opsMidnight(now)-1]
+          return [opsMidnight(now,period==='month'?-29:period==='week'?-6:0),end]
+        }
 
-        function OpsPlayer ({ real, mode, setMode, scenario, canRead, inView }) {
+        function OpsPlayer ({ real, selection, select, scenario, canRead, inView }) {
+          const { mode, overview=false, period=real?'rolling':'today' } = selection
+          const setMode = mode => select({mode})
           const replay = mode === 'history' || mode === 'replay'
-          const demo = useMemo(opsDemo, [])
-          const [bounds] = useState(() => real ? [Date.now()-86400000,Date.now()] : [demo[0].at,demo[demo.length-1].at])
-          const [draft,setDraft] = useState(() => bounds.map(opsLocal))
-          const [range,setRange] = useState(bounds)
+          const [now] = useState(Date.now)
+          const demo = useMemo(()=>opsDemo(now),[now])
+          const [range] = useState(()=>selection.range || opsRange(period,now,real))
+          const [draft,setDraft] = useState(() => range.map(opsLocal))
+          const [custom,setCustom] = useState(false)
+          const [limit,setLimit] = useState(40)
+          const journal = (key,dates) => select({mode:real?'history':'replay', period:key, range:dates || opsRange(key,Date.now(),real), overview:true, revision:(selection.revision||0)+1})
           const [snapshot,setSnapshot] = useState(null)
           const [paused,setPaused] = useState(replay || (!real && reduceMotion()))
           const [speed,setSpeed] = useState(1)
-          const [cursor,setCursor] = useState(replay ? 0 : 9)
+          const [cursor,setCursor] = useState(overview ? Number.MAX_SAFE_INTEGER : replay ? 0 : 9)
           const [zoom,setZoom] = useState(true)
           const root = useRef(null)
           const narrow = useSize(root).w < 680
           const [choice,update] = scenario
           const invalid = draft.some(x=>!Number.isFinite(Date.parse(x))) || draft[0]>draft[1] || (real && Date.parse(draft[0]) < Date.now()-720*3600000)
-          const pending = draft.some((d,i)=>d!==opsLocal(range[i]))
+          const pending = custom && draft.some((d,i)=>d!==opsLocal(range[i]))
           const live = real && !replay
           useEffect(() => {
             if (!real || (live && paused)) return
@@ -2210,7 +2228,7 @@ window.__ModuleLoader__.load({
                   at:t.at, tools:Number.isFinite(t.started) && t.started>0 && Number.isFinite(t.tools)? t.tools:null, title:t.status==='failed'?kt('Échec','Failed'):kt('Tour terminé','Completed turn'), failed:t.status==='failed',
                   text:Number.isFinite(t.started) && t.started>0 && t.started<=t.at ? ((t.at-t.started)/1000).toFixed(1)+' s · '+t.tools+kt(' appels d’outils',' tool calls') : kt('Début et durée inconnus','Start and duration unknown')
                 })).sort((a,b)=>a.at-b.at)
-                if (!controller.signal.aborted) { setSnapshot({rows,partial:j.turns.length>=5000}); setCursor(live?Math.max(0,rows.length-1):0) }
+                if (!controller.signal.aborted) { setSnapshot({rows,partial:j.turns.length>=5000}); setCursor(live || overview ?Math.max(0,rows.length-1):0) }
               } catch { if (!controller.signal.aborted) setSnapshot({rows:[],error:true}) }
               if (live && !controller.signal.aborted) timer=setTimeout(read,30000)
             }
@@ -2233,32 +2251,49 @@ window.__ModuleLoader__.load({
             if (feed.current) feed.current.scrollTop = 0
           }
           const btn = (key,label,click,props={})=>h('button',{key,type:'button','data-ops':key,onClick:click,...props},label)
-          const apply = ()=>{setPaused(true);setCursor(0);setSnapshot(null);setRange([Date.parse(draft[0]),Date.parse(draft[1])+59999])}
+          const apply = ()=>journal('custom',[Date.parse(draft[0]),Date.parse(draft[1])+59999])
+          const presets = [['today',kt('Aujourd’hui','Today')],['yesterday',kt('Hier','Yesterday')],['week',kt('7 jours','7 days')],['month',kt('30 jours','30 days')]]
+          const dateLabel = opsDate(range[0]) + (period==='custom' ? ' '+opsTime(range[0]).slice(0,5) : '') + (opsDay(range[0])!==opsDay(range[1]) || period==='custom' ? ' → '+(opsDay(range[0])!==opsDay(range[1])?opsDate(range[1])+' ':'')+(period==='custom'?opsTime(range[1]).slice(0,5):'') : '')
+          const mapEvents = !real && current ? events.filter(e=>opsDay(e.at)===opsDay(current.at)) : []
+          const mapStart = events.indexOf(mapEvents[0])
           const message = real && !snapshot ? (live && paused ? 'Pause' : kt('Lecture…','Loading…')) : snapshot?.error ? kt('Journal indisponible','Journal unavailable') : !current ? kt('Aucun événement sur cette période','No events in this period') : ''
           const recorded = real ? kt('Journal des chats','Chat history') : kt('Données fictives','Sample data')
           const decision = !real && !replay
           const total = real || !current ? null : events.slice(0,index+1).reduce((sum,e)=>sum+e.cents,0)
-          const cards = events.slice(Math.max(0,index-39),index+1).reverse()
+          const cards = events.slice(Math.max(0,index-limit+1),index+1).reverse()
           const choose = value=>update(s=>({...s,choice:value}))
           return h('div',{ref:root,className:'kbdb-ops','data-mc':'operations'},
             h('div',{className:'op-left'},
               h('div',{className:'op-heading'},
                 h('div',{className:'op-bar op-title'},h('i',{className:'op-dot',style:paused?{background:'#efa122'}:{}}),'LIVE BUSINESS OPERATIONS',h('span',{style:{color:'var(--green)'}},recorded+' · '+(index+1)+' / '+events.length+kt(' événements',' events')),h('span',{className:'op-total','data-ops':'total'},real ? kt('Coût IA indisponible','AI cost unavailable') : kt('Cumul IA estimé : ','Est. AI total: ')+(total===null?'—':opsCost(total)))),
                 h('div',{className:'op-bar'},btn('sample',kt('Démo','Sample'),()=>setMode('sample'),{'aria-pressed':mode==='sample'}),btn('live',canRead? kt('Direct','Live'):kt('Direct hors ligne','Live offline'),()=>setMode('live'),{disabled:!canRead,'aria-pressed':!!live}),
-                  btn('replay','↺ Replay',()=>setMode(real?'history':'replay'),{'aria-pressed':replay}),
+                  btn('replay','↺ Replay',()=>{
+                    if (!replay) return setMode(real?'history':'replay')
+                    inspect(0)
+                    if (last>0) setPaused(false)
+                  },{'aria-pressed':replay,disabled:pending || (replay && !current)}),
+                  replay && current && index<last && btn('journal',kt('Tout le journal','Full journal'),()=>inspect(last)),
                   replay && canRead && btn('source',real?kt('Revoir la démo','Replay sample'):kt('Revoir mes chats','Replay my chats'),()=>setMode(real?'replay':'history')),
-                  btn('pause',paused?(index===last&&!live?'↺ '+kt('Relire','Restart'):'▶ '+kt('Lecture','Play')):'Ⅱ Pause',()=>{if(paused && index===last && !live)setCursor(0);setPaused(!paused)},{disabled:(!live && last<1) || (replay && pending)}),
+                  btn('pause',paused?(index===last&&!live?'↺ '+kt('Relire','Restart'):'▶ '+kt('Lecture','Play')):'Ⅱ Pause',()=>{if(paused && index===last && !live)setCursor(0);setPaused(!paused)},{disabled:(!live && last<1) || pending}),
                   !live && [.5,1,2].map(n=>btn('speed'+n,n+'×',()=>setSpeed(n),{'aria-pressed':speed===n})),
                   !real && narrow && btn('zoom',zoom?kt('Vue entière','Fit'):kt('Parcours actif','Active flow'),()=>setZoom(!zoom),{className:'op-mobile'})),
-                replay && h('div',{className:'op-bar',style:{marginTop:8}},draft.map((v,i)=>h('label',{key:i},i?kt(' Au ',' To '):kt('Du ','From '),h('input',{type:'datetime-local',value:v,onChange:e=>{setPaused(true);setDraft(draft.map((d,k)=>k===i?e.target.value:d))}}))),btn('apply',kt('Appliquer','Apply'),apply,{disabled:invalid}),invalid && kt('Période invalide ou antérieure à 30 jours','Invalid range or older than 30 days'))),
-              h('div',{className:'op-map'},message ? h('b',{style:{margin:'auto'},role:'status'},message) : real ? h(OpsHistory,{events,index,inspect}) : h(OpsMap,{events,index,inspect,moving,speed,compact:narrow && zoom}),
+                h('div',{className:'op-bar op-period','aria-label':kt('Période du journal','Journal period')},
+                  h('b',null,kt('Période','Period')),
+                  presets.map(([key,label])=>btn(key,label,()=>journal(key),{'aria-pressed':!custom && period===key})),
+                  btn('custom',kt('Personnalisée','Custom'),()=>{setDraft(range.map(opsLocal));setCustom(!custom);setPaused(true)},{'aria-expanded':custom,'aria-pressed':custom || period==='custom'}),
+                  h('span',{'data-ops':'dates'},live?kt('Dernières 24 h','Last 24 h'):dateLabel)),
+                custom && h('div',{className:'op-bar',style:{marginTop:8}},draft.map((v,i)=>h('label',{key:i},i?kt(' Au ',' To '):kt('Du ','From '),h('input',{type:'datetime-local',value:v,onChange:e=>{setPaused(true);setDraft(draft.map((d,k)=>k===i?e.target.value:d))}}))),btn('apply',kt('Appliquer','Apply'),apply,{disabled:invalid}),invalid && kt('Période invalide ou antérieure à 30 jours','Invalid range or older than 30 days'))),
+              h('div',{className:'op-map'},message ? h('b',{style:{margin:'auto'},role:'status'},message) : real ? h(OpsHistory,{events,index,inspect}) : h(OpsMap,{events:mapEvents,index:index-mapStart,inspect:i=>inspect(i+mapStart),moving,speed,compact:narrow && zoom}),
               ),
               replay && current && h('div',{className:'op-bar op-transport'},btn('prev','◀',()=>inspect(index-1),{disabled:index===0,'aria-label':kt('Précédent','Previous')}),opsTime(current.at),h('input',{type:'range','data-ops':'seek',min:0,max:last,value:index,'aria-label':kt('Événement','Event'),onChange:e=>inspect(Number(e.target.value))}),btn('next','▶',()=>inspect(index+1),{disabled:index===last,'aria-label':kt('Suivant','Next')}),kt('Lecture seule','Read only')),
               h('div',{className:'op-bar op-tools'},real ? (live ? kt('24 h · relevé toutes les 30 s','24 h · every 30 s') : kt('Tours terminés · 30 jours maximum','Finished turns · up to 30 days')) : [kt('OUTILS SIMULÉS','SAMPLE TOOLS'),...Object.keys(opsMarks).map(t=>h('span',{key:t},opsLogo(t,15),t==='Calendar'?kt('Agenda','Calendar'):t))], replay && kt(' · 2,6 s par événement à 1×',' · 2.6 s per event at 1×'))),
-            h('div',{className:'op-feed',ref:feed},h('div',{className:'op-bar'},decision?kt('Décisions & activité','Decisions & activity'):kt('Activité','Activity'),h('span',{style:{color:'var(--amber)'}},replay?kt('Lecture seule','Read only'):decision&&!choice.choice?kt('1 décision','1 decision'):live?'24 h':'Studio Forma')),
+            h('div',{className:'op-feed',ref:feed},h('div',{className:'op-bar'},decision?kt('Décisions & activité','Decisions & activity'):kt('Journal d’activité','Activity journal'),h('span',{style:{color:'var(--amber)'}},replay?kt('Lecture seule','Read only'):decision&&!choice.choice?kt('1 décision','1 decision'):live?'24 h':'Studio Forma')),
               snapshot?.partial && h('p',{role:'status'},kt('Limite de 5 000 tours atteinte. Historique potentiellement incomplet.','5,000 turn limit reached. History may be incomplete.')),
               decision && h('div',{className:'op-card op-alert'},h('div',{className:'op-bar'},'◆ Horizon · '+kt('Simulation','Simulation')),h('b',null,choice.choice?(choice.choice==='split'?kt('Portail vendredi, tableau de bord lundi.','Portal Friday, dashboard Monday.'):kt('Tout lundi.','All Monday.'))+kt(' Brouillon non envoyé.',' Unsent draft.'):kt('Formation vendredi. Le tableau de bord sera prêt lundi. Que livrer vendredi ?','Training Friday. The dashboard will be ready Monday. What ships Friday?')),h('div',null,choice.choice?btn('change',kt('Modifier','Change'),()=>choose('')):[btn('split',kt('Portail vendredi','Portal Friday'),()=>choose('split')),btn('monday',kt('Tout lundi','All Monday'),()=>choose('monday'))])),
-              cards.map((e,i)=>btn('row'+(index-i),h(React.Fragment,null,h('span',{className:'op-bar',style:e.failed?{color:'var(--amber)'}:{}},e.app && opsLogo(e.app,16),e.title,h('time',null,opsTime(e.at)),!real && h('strong',{'data-ops':'cost',title:kt('Coût IA estimé · démo','Estimated AI cost · sample')},opsCost(e.cents))),e.text,paused && !i && h('div',{style:{marginTop:6,color:'var(--kbdb-t2)'}},new Date(e.at).toLocaleDateString(langBase()==='fr'?'fr-FR':'en-US')+' · '+(real?kt('Fin du tour','Turn end'):e.node.slice(0,2).join(' → ')))),()=>inspect(index-i),{'data-ops':'event',className:'op-card'+(!i&&paused?' op-focus':'')}))))
+              cards.map((e,i)=>h(React.Fragment,{key:index-i},
+                (!i || opsDay(e.at)!==opsDay(cards[i-1].at)) && h('div',{className:'op-day','data-ops':'day'},opsDate(e.at)),
+                btn('row'+(index-i),h(React.Fragment,null,h('span',{className:'op-bar',style:e.failed?{color:'var(--amber)'}:{}},e.app && opsLogo(e.app,16),e.title,h('time',null,opsTime(e.at)),!real && h('strong',{'data-ops':'cost',title:kt('Coût IA estimé · démo','Estimated AI cost · sample')},opsCost(e.cents))),e.text,paused && !i && h('div',{style:{marginTop:6,color:'var(--kbdb-t2)'}},new Date(e.at).toLocaleDateString(langBase()==='fr'?'fr-FR':'en-US')+' · '+(real?kt('Fin du tour','Turn end'):e.node.slice(0,2).join(' → ')))),()=>inspect(index-i),{'data-ops':'event',className:'op-card'+(!i&&paused?' op-focus':'')}))),
+              index+1>limit && btn('more',kt('Voir les événements précédents','Show older events'),()=>setLimit(n=>n+40),{style:{marginTop:10}})))
         }
 
         function OpsHistory ({ events,index,inspect }) {
@@ -2270,7 +2305,7 @@ window.__ModuleLoader__.load({
         }
 
         const operationsCSS = `
-        .kbdb-grid .kbdb-w:has(.kbdb-ops){grid-column:span 12;grid-row:span 9;padding:0;overflow:hidden}
+        .kbdb-grid .kbdb-w:has(.kbdb-ops){grid-column:span 12;grid-row:span 10;padding:0;overflow:hidden}
         .kbdb-grid .kbdb-w:has(.kbdb-ops)>.kbdb-wb{container-type:inline-size;margin:0;overflow:auto}
         .kbdb-grid .kbdb-w:has(.kbdb-ops)>.kbdb-wh,.kbdb-grid .kbdb-w:has(.kbdb-ops)>.kbdb-wf{display:none}
         .kbdb-ops{--line:var(--kbdb-b2);--paper:var(--kbdb-l1);--mist:color-mix(in srgb,var(--paper),var(--kbdb-t3) 6%);--green:color-mix(in srgb,var(--kbdb-s3),black 34%);--amber:color-mix(in srgb,var(--kbdb-s4),black 42%);display:grid;grid-template-columns:70% 30%;height:100%;flex:none;font:12px/1.45 system-ui;color:var(--kbdb-t1)}
@@ -2281,6 +2316,11 @@ window.__ModuleLoader__.load({
         .kbdb-ops button[aria-pressed=true]{background:var(--kbdb-accent);color:white}
         .kbdb-ops .op-left{display:flex;flex-direction:column;min-width:0;min-height:0}
         .kbdb-ops .op-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:600 11px/1.4 ui-monospace,monospace}
+        .kbdb-ops .op-period{margin-top:11px;padding-top:10px;border-top:1px solid var(--line);font-family:system-ui}
+        .kbdb-ops .op-period button{font:600 11px/1.3 system-ui;border-radius:7px;padding:5px 9px}
+        .kbdb-ops .op-period button[aria-pressed=true]{color:var(--kbdb-t1);border-color:var(--kbdb-accent);background:color-mix(in srgb,var(--kbdb-accent),transparent 90%)}
+        .kbdb-ops .op-period span{margin-left:auto;color:var(--kbdb-t2)}
+        .kbdb-ops .op-day{font:600 11px/1.4 system-ui;color:var(--kbdb-t2);padding:10px 2px 0}
         .kbdb-ops .op-heading{padding:13px 16px 10px;border-bottom:1px solid var(--line)}
         .kbdb-ops .op-title{margin-bottom:10px;gap:11px}
         .kbdb-ops .op-dot{width:8px;height:8px;border-radius:50%;background:var(--kbdb-s3);outline:1px solid color-mix(in srgb,var(--kbdb-s3),transparent 55%);outline-offset:4px}
@@ -2308,13 +2348,15 @@ window.__ModuleLoader__.load({
         .kbdb-ops .op-alert button:first-of-type{background:var(--kbdb-s3);color:black}
         .kbdb-ops .op-focus{border-color:var(--kbdb-s1);background:color-mix(in srgb,var(--paper),var(--kbdb-s1) 6%)}
         .kbdb-ops .op-mobile{display:none}
-        @container kbdb (max-width:900px){.kbdb-grid .kbdb-w:has(.kbdb-ops){grid-row:span 14;grid-column:span 12}}
+        @container kbdb (max-width:900px){.kbdb-grid .kbdb-w:has(.kbdb-ops){grid-row:span 16;grid-column:span 12}}
         @container (max-width:900px){.kbdb-ops{grid-template-columns:100%;grid-template-rows:auto minmax(270px,1fr)}.kbdb-ops .op-feed{border-left:0;border-top:1px solid var(--line)}.kbdb-ops .op-map{height:365px;flex:none}.kbdb-ops .op-heading{padding:12px}.kbdb-ops .op-mobile{display:block}}
         @container (max-width:680px){.kbdb-ops .op-map{height:290px}.kbdb-ops .op-tools{display:none}.kbdb-ops .op-title{font-size:10px}.kbdb-ops .op-bar{gap:5px}.kbdb-ops button{padding:6px 9px}}
         `
 
-        function opsDemo () {
-          const start = new Date(2026, 11, 18, 9).getTime()
+        function opsDemo (now) {
+          const morning = new Date(now)
+          morning.setHours(9,0,0,0)
+          const start = +morning
           const groups = [kt('Devis client', 'Client quote'), 'Horizon', kt('Facturation', 'Billing'), kt('Campagne', 'Campaign')]
           const nodes = [
             [kt('Demande','Request'), 'Gmail', 1], [kt('Devis','Quote'), 'Noé', 0], [kt('Stock','Stock'), 'Lina', 3], [kt('Relecture','Review'), 'Noé', 4],
@@ -2332,10 +2374,20 @@ window.__ModuleLoader__.load({
             kt('Facture reçue dans la boîte du studio.', 'Invoice received by the studio.'), kt('Kaby vérifie le montant et la référence.', 'Kaby checks the amount and reference.'), kt('Le virement correspondant est identifié.', 'Matching transfer found.'), kt('Facture et règlement rapprochés.', 'Invoice and payment matched.'),
             kt('Le studio transmet le brief à Maya.', 'The studio shares the brief with Maya.'), kt('Maya prépare deux variantes de la campagne.', 'Maya prepares two campaign variants.'), kt('Deux visuels prêts pour la revue.', 'Two visuals ready for review.')
           ]
-          return order.map((id, i) => {
+          const sample = order.map((id, i) => {
             const group = id < 4 ? 0 : id < 7 ? 1 : id < 11 ? 2 : 3
             return { at: start + i * 120000, id, group, cents:costs[id], app:apps[id], title: groups[group], text: descriptions[id], node: nodes[id] }
           })
+          // One route per prior day. Keep each day's topology separate during playback.
+          const history = []
+          for (let days=29; days>0; days--) {
+            const date = new Date(start)
+            date.setDate(date.getDate()-days)
+            date.setHours(9+days%7)
+            const ids = days===1 ? [7,8,9,10,0] : [[0,1],[4,5],[11,12],[7,8]][days%4]
+            ids.forEach((id,i)=>history.push({...sample.find(e=>e.id===id), at:+date+i*120000}))
+          }
+          return history.concat(sample)
         }
 
         function OpsMap ({ events, index, inspect, moving, speed, compact }) {
